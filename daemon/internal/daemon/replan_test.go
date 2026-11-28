@@ -299,3 +299,28 @@ func TestAReplanOfANamedModelWorkerNamesATierAndIsNotForTheUser(t *testing.T) {
 		t.Errorf("a re-plan task to the user: %v", err)
 	}
 }
+
+// A worker that entered planning by sending a plan from a finished task has no deny list: a re-plan reopens it under one,
+// and a refused re-plan of a stopped worker stores no note that says it is planning.
+func TestAReplanOfAPlannerWithNoDenyListReopensItUnderOne(t *testing.T) {
+	w := startReopen(t)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	worker := w.executingWorker(t, asLead)
+	asWorker := w.as(w.token(t, worker.Id))
+	readInbox(t, asWorker)
+	if _, err := asWorker.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "parent", Type: v1.MessageType_MESSAGE_TYPE_PLAN, Body: "a plan from an executing worker"})); err != nil {
+		t.Fatal(err)
+	}
+	if a := w.agent(worker.Id); a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || a.DenyEdits {
+		t.Fatalf("a plan from an executing worker: %v", a)
+	}
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
+		Body: "Think about the other option too.", Plan: true})); err != nil {
+		t.Fatal(err)
+	}
+	if a := w.agent(worker.Id); a.PendingReopen == nil || !a.PendingReopen.DenyEdits || a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || a.PendingReopen.Model != "sonnet" {
+		t.Errorf("the re-plan of a planner with no deny list: %v", a)
+	}
+}

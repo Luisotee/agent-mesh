@@ -695,8 +695,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK {
 			msgBody = withOpenCodeBodyNote(to.Kind, req.Msg.Body)
 		}
+		var replanText string
 		if replan {
-			msgBody += "\n\n" + d.replanNote(t.Reader, to)
+			replanText = "\n\n" + d.replanNote(t.Reader, to)
+			msgBody += replanText
 		}
 		willPrep := stopped(to) && resumes(req.Msg.Type) && prep != nil && prepTarget != nil && to.Id == prepTarget.Id
 		// A task, answer or question to an agent whose process is gone brings it back, in its own conversation,
@@ -713,6 +715,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				switch rv, err := d.revive(t, to, spec); {
 				case connect.CodeOf(err) == connect.CodeResourceExhausted || connect.CodeOf(err) == connect.CodeFailedPrecondition:
 					out.ResumeError = err.Error()
+					msgBody = strings.TrimSuffix(msgBody, replanText) // the worker did not go back to planning: the note would lie
 					var ce *connect.Error
 					if errors.As(err, &ce) {
 						out.ResumeError = ce.Message()

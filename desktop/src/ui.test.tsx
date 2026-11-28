@@ -431,6 +431,17 @@ describe('AgentPanel', () => {
     expect(client.sendMessage.mock.calls[0]?.[0]).toMatchObject({ plan: true, tier: 'top' })
   })
 
+  it("offers the host's own tiers for the agent's CLI as the planning tier", async () => {
+    const { host, wrap } = fixture()
+    fixtureHost = host
+    host.store.setState({ settings: Object.fromEntries(['tiers.claude.light.model', 'tiers.claude.deep.effort'].map((k) => [k, {} as never])) })
+    panel(wrap)
+    const dialog = await openSend()
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Plan first' }))
+    const options = within(within(dialog).getByRole('combobox', { name: 'Planning tier' })).getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['The tier it planned on', 'light', 'deep'])
+  })
+
   it("keeps the dialog open and says why when the host couldn't bring a stopped agent back", async () => {
     const { host, wrap, client } = fixture()
     fixtureHost = host
