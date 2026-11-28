@@ -424,6 +424,7 @@ describe('AgentPanel', () => {
     const again = await openSend()
     await userEvent.type(within(again).getByLabelText('Message', { exact: true }), 'think about options')
     await userEvent.click(within(again).getByRole('checkbox', { name: 'Plan first' }))
+    expect(within(again).getAllByRole('option').map((o) => o.textContent)).toEqual(expect.arrayContaining(['light', 'mid', 'strong', 'top']))
     await userEvent.selectOptions(within(again).getByRole('combobox', { name: 'Planning tier' }), 'top')
     await userEvent.click(within(again).getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(client.sendMessage).toHaveBeenCalledTimes(1))

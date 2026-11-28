@@ -220,7 +220,7 @@ func backTier(a *v1.Agent) string {
 // replanTier is the tier a re-plan runs on when none is named: the one the agent planned on (still its Tier while it
 // executes), else strong, which is where research and design are planned.
 func replanTier(a *v1.Agent) string {
-	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.Tier != "" {
+	if (a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING || a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING) && a.Tier != "" {
 		return a.Tier
 	}
 	return "strong"
@@ -231,6 +231,10 @@ func replanTier(a *v1.Agent) string {
 // tier (replanTier).
 func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort string) (string, string, string, error) {
 	what := a.Name + "'s planning"
+	if a.Pinned && tier == "" && model == "" && effort == "" {
+		return "", "", "", failedPrecondition("%s runs on a named model, which covers its whole task: name the tier to plan on (--tier), "+
+			"or an effort (--effort) to plan on its own model", a.Name)
+	}
 	switch {
 	case model != "":
 		m, e, err := d.pickFor(r, a, "", model, effort, what)
@@ -258,7 +262,8 @@ func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort s
 // first plan. A worker already planning with nothing to change takes the task as more work for its plan.
 func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) error {
 	if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && tier == "" && effort == "" {
-		return nil
+		cm, ce, _ := target(a)
+		return d.reserveCheck(tx.Reader, a.RunId, a.Kind, cm, ce, "re-planning "+a.Name, isReviewer(a))
 	}
 	cm, ce, cd := target(a)
 	back := backTier(a)

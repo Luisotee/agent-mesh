@@ -8,6 +8,7 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { AgentRole, MessageType } from '@/gen/agentmesh/v1/types_pb'
 import type { AgentTab, HostRuntime } from '@/model'
 import { ChatView } from './chat-view'
+import { tiersOf } from './spawn-dialogs'
 import { TerminalView } from './terminal-view'
 import { ShellPanel } from './shell-panel'
 import { viewShown } from './view-switch'
@@ -48,9 +49,6 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">{children}</div>
 }
 
-/** The tiers a re-plan can name (`tiers.<cli>.<tier>`). */
-const PLAN_TIERS = ['light', 'mid', 'strong', 'top']
-
 const SEND_TYPES: Array<[MessageType, string]> = [
   [MessageType.TASK, 'Task'],
   [MessageType.ANSWER, 'Answer'],
@@ -80,6 +78,9 @@ function SendForm({ host, agentId, onDone }: { host: HostRuntime; agentId: strin
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
+  const settings = useHostState(host, (s) => s.settings)
+  // The tiers this host has for the agent's CLI, as the spawn dialog offers them.
+  const tiers = tiersOf(settings, agent?.kind ?? '')
   const [plan, setPlan] = useState(false)
   const [tier, setTier] = useState('')
   // A root, an asker and a reviewer have no plan phase to go back to.
@@ -126,7 +127,7 @@ function SendForm({ host, agentId, onDone }: { host: HostRuntime; agentId: strin
             {plan && (
               <Select aria-label="Planning tier" className="h-7 w-40 text-xs" value={tier} onChange={(e) => setTier(e.target.value)}>
                 <option value="">The tier it planned on</option>
-                {PLAN_TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+                {tiers.map((t) => <option key={t} value={t}>{t}</option>)}
               </Select>
             )}
           </div>

@@ -237,3 +237,65 @@ func TestAnExitPlanModeFromAPlannerIsItsPlanReport(t *testing.T) {
 		t.Errorf("approving the reported plan: %v", err)
 	}
 }
+
+// The setting is read when a planner launches: turned off while it plans in plan mode, its ExitPlanMode still reaches its
+// parent as its plan, not a prompt held for the user.
+func TestAnExitPlanModeStillReachesTheParentAfterTheSettingIsTurnedOff(t *testing.T) {
+	w := startReopen(t)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	lead, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Slug: "plan2",
+		Tier: "strong", Plan: true, Task: "plan the fix"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := res.Msg.Agent
+	before := w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE)
+	waitFor(t, "its task delivered", func() bool {
+		msgs, _ := w.d.Store().Read(ctx).Inbox(worker.Id, true)
+		return len(msgs) > 0 && msgs[0].DeliveredAt != nil
+	})
+	before = w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE)
+	readInbox(t, w.as(w.token(t, worker.Id)))
+	w.set(t, "plan_mode.claude", false)
+	w.typeInto(before, "/exitplan\r")
+	waitFor(t, "the plan report", func() bool {
+		msgs, _ := w.d.Store().Read(ctx).Inbox(lead.Id, true)
+		for _, m := range msgs {
+			if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN && m.From.Id == worker.Id {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// A re-plan that can't be: a named model covers the whole task, so it names a tier or an effort; and the user is not
+// a worker to send back to planning.
+func TestAReplanOfANamedModelWorkerNamesATierAndIsNotForTheUser(t *testing.T) {
+	w := startReopen(t)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Slug: "named",
+		Model: "haiku", Task: "Direct task (no plan): do it"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := res.Msg.Agent
+	w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE)
+	task := v1.MessageType_MESSAGE_TYPE_TASK
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: task, Body: "Think about it.", Plan: true})); code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a re-plan of a named-model worker with no tier: %v", err)
+	}
+	if a := w.agent(worker.Id); a.Phase != v1.AgentPhase_AGENT_PHASE_UNSPECIFIED || a.PendingReopen != nil {
+		t.Errorf("the refusal changed the worker: %v", a)
+	}
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: task, Body: "Think about it.", Plan: true, Effort: "high"})); err != nil {
+		t.Errorf("a re-plan at an effort on its own model: %v", err)
+	}
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "user", Type: task, Body: "x", Plan: true})); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("a re-plan task to the user: %v", err)
+	}
+}

@@ -427,6 +427,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		return nil, invalid("no message type given")
 	}
 	if req.Msg.To == userRecipient {
+		if req.Msg.Plan || req.Msg.Tier != "" || req.Msg.Effort != "" {
+			return nil, invalid("--plan, --tier and --effort send a worker back to planning: they are not for the user")
+		}
 		return d.sendToUser(ctx, req)
 	}
 	if strings.TrimSpace(req.Msg.About) != "" && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_TASK {
@@ -683,7 +686,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		}
-		if !stopped(to) && !replan { // a follow-up round for a finished Claude worker: compacted before the message rings (a re-plan's reopen takes its place)
+		if !stopped(to) && !replan { // a follow-up round for a finished Claude worker: compacted before the message rings (a re-plan asks for none: it enters planning with its context, and `compact.*` applies when its plan is approved)
 			if err := d.requestFollowupCompaction(t, to, req.Msg.Type, req.Msg.Body); err != nil {
 				return err
 			}

@@ -286,8 +286,9 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 
 	// A worker planning in Claude's plan mode: its ExitPlanMode is the plan it reports to its parent.
 	if kind == v1.PermissionKind_PERMISSION_KIND_PLAN && a.Role == v1.AgentRole_AGENT_ROLE_WORKER &&
-		a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && owesParent(a) && d.planModeFor(r, a.Kind) {
-		return d.planFromExit(ctx, a, p.Plan), nil
+		a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && owesParent(a) {
+		// Whatever the setting says now: it is read at launch, and a planner already in plan mode must still reach its parent.
+		return d.planFromExit(ctx, a, p.Plan, p.ToolUseId), nil
 	}
 
 	// Whose prompt it is. A question or a plan is the user's. A tool prompt goes to the agent's parent, unless it has
@@ -499,11 +500,16 @@ func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
 // plans folder too once it went, as `mesh send --type plan --body @file` has it), and answers the hook with a refusal that says so:
 // the worker stays in plan mode, ends its turn and waits for the answer, as after any plan. A refusal of the send (it
 // has unread instructions, say) is the refusal's reason, so the plan is sent again once that is dealt with.
-func (d *Daemon) planFromExit(ctx context.Context, a *v1.Agent, plan string) *connect.Response[v1.RequestPermissionResponse] {
+func (d *Daemon) planFromExit(ctx context.Context, a *v1.Agent, plan, toolUseID string) *connect.Response[v1.RequestPermissionResponse] {
 	deny := func(why string) *connect.Response[v1.RequestPermissionResponse] {
 		return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "deny", Reason: why})
 	}
-	_, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "parent", Type: v1.MessageType_MESSAGE_TYPE_PLAN, Body: plan}))
+	// One send for one ExitPlanMode call: a hook retried by Claude Code replays it instead of reporting twice.
+	var meta *v1.RequestMeta
+	if toolUseID != "" {
+		meta = &v1.RequestMeta{MutationId: "exitplan:" + a.Id + ":" + toolUseID}
+	}
+	_, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: meta, To: "parent", Type: v1.MessageType_MESSAGE_TYPE_PLAN, Body: plan}))
 	if err != nil {
 		var ce *connect.Error
 		msg := err.Error()
