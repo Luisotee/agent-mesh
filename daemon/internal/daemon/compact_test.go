@@ -35,6 +35,9 @@ func startCompact(t *testing.T, tweaks ...func(*daemon.AgentConfig)) *compactWor
 	cw := &compactWorld{}
 	all := append([]func(*daemon.AgentConfig){func(c *daemon.AgentConfig) {
 		c.CompactQuietWait, c.CompactStartWait, c.CompactTimeout, c.ContextEvery = 400*time.Millisecond, 800*time.Millisecond, 10*time.Second, 100*time.Millisecond
+		// A live compaction that the CLI reported done waits for its transcript to show it (production default 20 s):
+		// here the fake writes the boundary at once, and the wait is the test's own bound, not the production one.
+		c.CompactSettle = 2 * time.Second
 		c.RunCLI = cw.run
 	}}, tweaks...)
 	cw.reopenWorld = startReopen(t, all...)
@@ -535,14 +538,18 @@ func TestAFollowUpRoundCompactsAFinishedWorkerBeforeTheMessageRings(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The ring waits for the live compaction (up to CompactTimeout, 10 s, which a loaded host can nearly use up), so
-		// the wait carries that and a margin: 15 s timed out once at load 8.
-		waitForWithinSaying(t, 45*time.Second, "the follow-up delivered", func() bool { return w.delivered(t, worker.Id, m.Msg.Message.Id) },
-			func() string {
-				a := w.agent(worker.Id)
-				return fmt.Sprintf("agent %v (%q), pending compaction %v, reopen %v, compactions %v, runs %d", a.State, a.StateDetail,
-					a.PendingCompaction, a.PendingReopen, w.compacted(t, run.Id, worker.Id), len(w.compactions()))
-			})
+		// The ring waits for the live compaction (bounded here by CompactTimeout 10 s and CompactSettle 2 s), so wait
+		// for the compaction on its own budget first: a stall in it must not consume the ring's wait as well. (The one
+		// 45 s wait for both timed out once in a full gate, at load 8.)
+		say := func() string {
+			a := w.agent(worker.Id)
+			return fmt.Sprintf("agent %v (%q), pending compaction %v, reopen %v, compactions %v, runs %d", a.State, a.StateDetail,
+				a.PendingCompaction, a.PendingReopen, w.compacted(t, run.Id, worker.Id), len(w.compactions()))
+		}
+		waitForWithinSaying(t, 45*time.Second, "the follow-up compaction", func() bool {
+			return w.agent(worker.Id).PendingCompaction == nil
+		}, say)
+		waitForWithinSaying(t, 45*time.Second, "the follow-up delivered", func() bool { return w.delivered(t, worker.Id, m.Msg.Message.Id) }, say)
 		readInbox(t, asWorker)
 		return m.Msg.Message
 	}

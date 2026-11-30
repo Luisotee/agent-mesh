@@ -85,7 +85,7 @@ export type ExitKind = 'finished' | 'stopped' | 'failed'
  * exit code -1 with no detail, as an older host stored it). The live `agentExited` event's reason (`killed`, `stopped`,
  * `lost`, `reopen failed: …`) stands in for the detail until the app reloads the agent.
  */
-export function exitKind(a: Agent): ExitKind {
+export function exitKind(a: Pick<Agent, 'exitCode' | 'stateDetail'>): ExitKind {
   if (a.stateDetail === 'lost') return 'failed'
   if (a.stateDetail === 'killed' || a.stateDetail === 'killed by signal' || a.stateDetail === 'stopped') return 'stopped'
   return a.exitCode === 0 ? 'finished' : 'failed'

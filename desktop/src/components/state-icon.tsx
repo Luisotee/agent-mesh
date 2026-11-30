@@ -11,13 +11,16 @@ import { cn } from '@/lib/utils'
  * purpose, a message wakes it), a gauge at its usage limit, an octagon with a mark its last turn ended in an error.
  * A changed state cross-fades: the new icon comes in as the old one goes, so a row shows the change instead of blinking.
  */
-export function StateIcon({ agent, className }: { agent: Agent; className?: string }) {
+/** What the icon needs of an agent: the overview rows carry the state only, the store's records the exit too. */
+type StateGlyph = Pick<Agent, 'state'> & Partial<Pick<Agent, 'exitCode' | 'stateDetail'>>
+
+export function StateIcon({ agent, className }: { agent: StateGlyph; className?: string }) {
   const still = !!useReducedMotion()
   return (
     <span className={cn('relative inline-grid size-4 shrink-0 place-items-center', className)}>
       <AnimatePresence>
         <m.span
-          key={agent.state === AgentState.EXITED ? `exited:${exitKind(agent)}` : String(agent.state)}
+          key={agent.state === AgentState.EXITED ? `exited:${exitKindOf(agent)}` : String(agent.state)}
           className="col-start-1 row-start-1 grid size-full place-items-center"
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -31,7 +34,9 @@ export function StateIcon({ agent, className }: { agent: Agent; className?: stri
   )
 }
 
-function Icon({ agent }: { agent: Agent }) {
+const exitKindOf = (agent: StateGlyph) => exitKind({ exitCode: agent.exitCode ?? 0, stateDetail: agent.stateDetail ?? '' })
+
+function Icon({ agent }: { agent: StateGlyph }) {
   const shape = 'size-full'
   switch (agent.state) {
     case AgentState.STARTING:
@@ -43,7 +48,7 @@ function Icon({ agent }: { agent: Agent }) {
     case AgentState.NEEDS_INPUT:
       return <CircleAlert aria-label="needs you" className={cn(shape, 'text-state-needs')} />
     case AgentState.EXITED:
-      switch (exitKind(agent)) {
+      switch (exitKindOf(agent)) {
         case 'stopped':
           return <Square aria-label="stopped" className={cn(shape, 'text-state-idle')} />
         case 'finished':
