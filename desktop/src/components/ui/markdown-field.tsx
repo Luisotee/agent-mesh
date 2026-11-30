@@ -33,29 +33,8 @@ export type MarkdownFieldProps = Omit<React.ComponentProps<'textarea'>, 'value' 
 export function MarkdownField({ value, onValueChange, onSend, maxHeight = '40vh', className, onKeyDown, ref, style, ...props }: MarkdownFieldProps) {
   const own = React.useRef<HTMLTextAreaElement>(null)
   React.useImperativeHandle(ref, () => own.current!, [])
-  // Grow with the text, up to maxHeight, then scroll.
-  const fit = React.useCallback(() => {
-    const el = own.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + 2}px`
-  }, [])
-  React.useLayoutEffect(fit, [value, fit])
-  // Measured again when its width changes: a field drawn while hidden (the chat behind the terminal) measured nothing.
-  React.useEffect(() => {
-    const el = own.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    let width = -1
-    const ro = new ResizeObserver(([e]) => {
-      const w = e?.contentRect.width ?? 0
-      if (w !== width) {
-        width = w
-        fit()
-      }
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [fit])
+  // It grows with its text in CSS (`field-sizing: content`, Chromium 123+): no scrollHeight read, so no page layout on
+  // every keystroke or mount, and a field drawn hidden needs no re-measuring.
   return (
     <Textarea
       {...props}
@@ -64,7 +43,7 @@ export function MarkdownField({ value, onValueChange, onSend, maxHeight = '40vh'
       value={value}
       rows={1}
       style={{ maxHeight, ...style }}
-      className={cn('min-h-9 resize-none overflow-y-auto', className)}
+      className={cn('min-h-9 resize-none overflow-y-auto field-sizing-content', className)}
       onChange={(e) => onValueChange(e.target.value)}
       onKeyDown={(e) => {
         onKeyDown?.(e)

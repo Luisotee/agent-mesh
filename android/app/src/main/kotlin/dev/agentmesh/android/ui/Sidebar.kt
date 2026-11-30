@@ -139,7 +139,7 @@ fun rememberSidebar(): SidebarModel {
                 val w = waitingFor(s)
                 val name = rt.host?.name ?: rt.hostId
                 val up = s.conn is ConnState.Ready
-                side.add(SidebarHost(rt.hostId, name, up, !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting, s.runs, s.agents, w.mapTo(HashSet()) { it.agent.id }, s.agentWaits, s.shells.orEmpty().map { ShellRow(it.id, it.repo, if (it.hasStartedAt()) it.startedAt.seconds * 1000 else 0L, it.exited) }))
+                side.add(SidebarHost(rt.hostId, name, up, !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting, s.runs, s.agents, w.mapTo(HashSet()) { it.agent.id }, s.agentWaits, s.shells.orEmpty().map { ShellRow(it.id, it.repo, if (it.hasStartedAt()) it.startedAt.seconds * 1000 else 0L, it.exited) }, s.pullRequests))
                 status.add(HostStatus(rt.hostId, name, up, !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting, isReadOnlyDevice(s), noteOf(s.conn)))
                 w.forEach { waiting.add(WaitingItem(rt, it)) }
                 // Only what is for the user counts: the rest is in the list, but is no news.
@@ -417,7 +417,8 @@ fun shellScreenId(shellId: String) = "shell:$shellId"
 @Composable
 private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
     val lead = r.lead
-    val here = lead != null && current == (r.hostId to lead.id)
+    // The lead's row is marked when its chat is open and when the run's overview is.
+    val here = (lead != null && current == (r.hostId to lead.id)) || current == (r.hostId to "run:${r.run.id}")
     var menu by remember { mutableStateOf(false) }
     val canAdd = canAct && r.run.status == RunStatus.RUN_STATUS_OPEN
     // The host counts a reopen that is on its way as a process: it refuses to delete the run.

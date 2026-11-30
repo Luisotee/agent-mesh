@@ -32,6 +32,8 @@ import dev.agentmesh.gen.agentmesh.v1.CheckModelsRequest
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
 import dev.agentmesh.gen.agentmesh.v1.GetCostRequest
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
+import dev.agentmesh.gen.agentmesh.v1.GetRunOverviewRequest
+import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
@@ -102,7 +104,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost",
+    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
     "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
 )
@@ -219,6 +221,12 @@ interface MeshApi {
 
     /** What each idle agent waits on (its background job, a wait it declared, an answer owed), as the host says. */
     suspend fun listAgentWaits(): List<AgentWaitRow>
+
+    /**
+     * One run as the user who comes back to it needs it (the host derives it from stored state; `sinceSeq` is what this
+     * device last saw, so the host counts what happened since). A fake that doesn't need it answers an empty overview.
+     */
+    suspend fun getRunOverview(runId: String, sinceSeq: Long = 0): RunOverview = RunOverview.getDefaultInstance()
 
     /** The pull requests of the change workers of [runId], from GitHub (the host caches two minutes). */
     suspend fun listPullRequests(runId: String): List<AgentPullRequests>
@@ -390,6 +398,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listAgentWaits(): List<AgentWaitRow> =
         service.listAgentWaits(ListAgentWaitsRequest.getDefaultInstance()).ok().waitsList
+
+    override suspend fun getRunOverview(runId: String, sinceSeq: Long): RunOverview =
+        service.getRunOverview(GetRunOverviewRequest.newBuilder().setRunId(runId).setSinceSeq(sinceSeq).build()).ok().overview
 
     override suspend fun listPullRequests(runId: String): List<AgentPullRequests> =
         service.listPullRequests(ListPullRequestsRequest.newBuilder().setRunId(runId).build()).ok().agentsList

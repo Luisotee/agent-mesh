@@ -207,6 +207,11 @@ func (d *Daemon) resumeLost(ctx context.Context, id string) error {
 		if !stopped(cur) || cur.State == v1.AgentState_AGENT_STATE_RETIRED || cur.PendingReopen != nil {
 			return nil
 		}
+		if _, gone, err := parentRetired(tx.Reader, cur); err != nil {
+			return err
+		} else if gone {
+			return nil // an asker or reviewer whose parent was retired has nobody to answer: nothing to revive
+		}
 		if cur.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 			model, effort, _ := target(cur)
 			if err := d.reserveCheck(tx.Reader, cur.RunId, cur.Kind, model, effort, "resuming "+cur.Name, isReviewer(cur)); err != nil {

@@ -3,6 +3,7 @@ package dev.agentmesh.android.derive
 import dev.agentmesh.android.store.createdMillis
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
@@ -29,6 +30,8 @@ data class SidebarHost(
     val agentWaits: Map<String, AgentWait> = emptyMap(),
     /** The host's project shells (`ListShells`): each shows under the project whose folder it runs in. */
     val shells: List<ShellRow> = emptyList(),
+    /** The change workers' pull requests (`ListPullRequests`), by agent id: a lead card counts what merged. */
+    val pullRequests: Map<String, AgentPullRequests> = emptyMap(),
 )
 
 /** A worker of a run, with its read-only agents (reviewers, askers) folded into it and the workers it started under it. */
@@ -52,6 +55,12 @@ data class LeadRow(
     val last: Long,
     /** Closed, or nothing in it is alive: it folds under "Earlier". */
     val earlier: Boolean,
+    /** Agents starting or working now, for a lead card's counts. */
+    val working: Int = 0,
+    /** Pull requests merged, for a lead card's counts. */
+    val merged: Int = 0,
+    /** Agents failed, lost, limited or in error, for a lead card's counts. */
+    val trouble: Int = 0,
 ) {
     val title: String get() = run.title.ifEmpty { lead?.name ?: run.id }
 }
@@ -152,6 +161,9 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
                 needs = all.count { it.state == AgentState.AGENT_STATE_NEEDS_INPUT || it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
                 earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none(::alive)),
+                working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING },
+                merged = all.sumOf { a -> h.pullRequests[a.id]?.pullRequestsList?.count { it.state == "merged" } ?: 0 },
+                trouble = all.count(::inTrouble),
             ),
         )
     }
@@ -242,3 +254,18 @@ fun searchProjects(rows: List<ProjectRow>, query: String): List<ProjectRow> {
         if (runs.isEmpty() && earlier.isEmpty() && also.isEmpty()) null else p.copy(runs = runs, earlier = earlier, also = also)
     }
 }
+
+/** An agent whose state asks the user to look: failed, lost, limited or in error (the host's `inTrouble`). */
+private fun inTrouble(a: Agent): Boolean = when (a.state) {
+    AgentState.AGENT_STATE_LIMITED, AgentState.AGENT_STATE_ERROR, AgentState.AGENT_STATE_UNKNOWN -> true
+    AgentState.AGENT_STATE_EXITED -> a.exitCode != 0 || a.stateDetail == "lost"
+    else -> false
+}
+
+/** "2 working · 3 merged · 1 in trouble · 1 needs you", a lead card's counts (the desktop's `countsLine`); empty when nothing. */
+fun countsLine(working: Int, merged: Int, trouble: Int, needs: Int): String = listOfNotNull(
+    if (working > 0) "$working working" else null,
+    if (merged > 0) "$merged merged" else null,
+    if (trouble > 0) "$trouble in trouble" else null,
+    if (needs > 0) "$needs ${if (needs == 1) "needs" else "need"} you" else null,
+).joinToString(" · ")
