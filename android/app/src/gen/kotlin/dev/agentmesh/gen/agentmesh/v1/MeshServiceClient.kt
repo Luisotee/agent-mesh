@@ -1081,6 +1081,53 @@ public class MeshServiceClient(
 
 
   /**
+   *  The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+   *  device installed. Any actor may list them; only a device installs or removes one.
+   */
+  override suspend fun listPlugins(request: ListPluginsRequest, headers: Headers): ResponseMessage<ListPluginsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListPlugins",
+      dev.agentmesh.gen.agentmesh.v1.ListPluginsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListPluginsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+   *  resolved commit. Declarative only: installing runs no plugin code.
+   */
+  override suspend fun installPlugin(request: InstallPluginRequest, headers: Headers): ResponseMessage<InstallPluginResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/InstallPlugin",
+      dev.agentmesh.gen.agentmesh.v1.InstallPluginRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.InstallPluginResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Remove an installed plugin and its content. Built-in plugins cannot be removed.
+   */
+  override suspend fun removePlugin(request: RemovePluginRequest, headers: Headers): ResponseMessage<RemovePluginResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RemovePlugin",
+      dev.agentmesh.gen.agentmesh.v1.RemovePluginRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RemovePluginResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
    */
   override suspend fun addPeer(request: AddPeerRequest, headers: Headers): ResponseMessage<AddPeerResponse> = client.unary(
