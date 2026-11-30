@@ -363,7 +363,7 @@ func TestTheBriefListsTheProfilesBeyondTheTiers(t *testing.T) {
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
 	if _, err := w.device.Mesh.SetProfile(ctx, connect.NewRequest(&v1.SetProfileRequest{Meta: meta(""), Name: "quick",
-		Json: `{"note":"quick work","kind":"claude","tier":"mid","model":["haiku"],"effort":"low"}`})); err != nil {
+		Body: `{"note":"quick work","kind":"claude","tier":"mid","model":["haiku"],"effort":"low"}`})); err != nil {
 		t.Fatal(err)
 	}
 	brief, err := asLead.GetBrief(ctx, connect.NewRequest(&v1.GetBriefRequest{}))
@@ -372,7 +372,7 @@ func TestTheBriefListsTheProfilesBeyondTheTiers(t *testing.T) {
 	}
 	text := brief.Msg.Text
 	for _, want := range []string{"profiles beyond the tiers", "quick (claude mid, haiku, low): quick work",
-		"odd (claude): BROKEN:"} {
+		"odd (plugin:agent-mesh): BROKEN:"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the brief is missing %q:\n%s", want, text)
 		}
