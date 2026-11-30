@@ -2276,6 +2276,32 @@ describe('ChatView', () => {
     expect(screen.queryByText('question number 839')).toBeNull()
   })
 
+  it('follows the newest window again once a reader who loaded earlier history scrolls back to the end', async () => {
+    const tail = Array.from({ length: 90 }, (_, i) => create(TranscriptEntrySchema, { id: `e${i}`, kind: TranscriptKind.USER, text: `question number ${i}`, offset: BigInt(i) }))
+    const older = Array.from({ length: 10 }, (_, i) => create(TranscriptEntrySchema, { id: `old${i}`, kind: TranscriptKind.USER, text: `older number ${i}`, offset: BigInt(-10 + i) }))
+    const read = vi.fn(async (req: { offset: bigint; backward: boolean }) =>
+      req.backward && req.offset !== -1n ? res(older, { startOffset: -10n, endOffset: 0n, atStart: true }) : res(tail, { startOffset: 0n, endOffset: 90n }),
+    )
+    const c = chat({ read })
+    render(c.ui)
+    await screen.findByText('question number 89')
+    // All of the held page, then an earlier one from the host: "Load earlier" draws everything held.
+    await userEvent.click(screen.getByRole('button', { name: 'Show earlier (30 more)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Load earlier' }))
+    expect(await screen.findByText('older number 0')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show earlier/ })).toBeNull()
+    // Up to read it, then back to the end: the window follows the newest 60 again (the history stays a "Show earlier" away).
+    const scroller = screen.getByTestId('chat')
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 10_000 })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 1_000 })
+    scroller.scrollTop = 0
+    fireEvent.scroll(scroller)
+    scroller.scrollTop = 9_000
+    fireEvent.scroll(scroller)
+    expect(screen.getByRole('button', { name: 'Show earlier (40 more)' })).toBeInTheDocument()
+    expect(screen.queryByText('older number 0')).toBeNull()
+  })
+
   it('draws the newest blocks when the same session\'s record comes back shorter than the window was', async () => {
     const long = Array.from({ length: 150 }, (_, n) => entry(`q${n}`, TranscriptKind.USER, { text: `question number ${n}` }))
     const short = Array.from({ length: 40 }, (_, n) => entry(`s${n}`, TranscriptKind.USER, { text: `short ${n}` }))

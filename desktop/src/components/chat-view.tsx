@@ -379,9 +379,14 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
         data-testid="chat"
         onScroll={(e) => {
           const el = e.currentTarget
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-          if (stick.current) seenLast.current = items[items.length - 1]?.id
-          setAway(!stick.current)
+          const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+          const wasAway = !stick.current
+          stick.current = atEnd
+          // Back at the end after reading history ("Load earlier" draws it all): follow the newest window again, so the
+          // transcript may trim the history it outgrew. A stick restore the layout did is not the reader moving (`wasAway`).
+          if (atEnd && wasAway && win.current.all) win.current = { session: win.current.session, all: false }
+          if (atEnd) seenLast.current = items[items.length - 1]?.id
+          setAway(!atEnd)
         }}
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-md border bg-surface p-3"
       >

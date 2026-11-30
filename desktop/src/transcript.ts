@@ -39,10 +39,29 @@ export function withEarlier(t: Transcript, res: ReadTranscriptResponse): Transcr
  */
 export function trimmed(t: Transcript, keep: number): Transcript {
   if (t.entries.length <= keep) return t
-  let n = t.entries.length - keep
-  // A line's first entry, and one that starts a block: a tool's result does not (it would lose its call).
-  while (n < t.entries.length && (t.entries[n]!.offset === t.entries[n - 1]!.offset || t.entries[n]!.kind === TranscriptKind.TOOL_RESULT)) n++
-  if (n >= t.entries.length) return t
+  // The first entry of the record line `i` is in.
+  const lineStart = (i: number) => {
+    if (i >= t.entries.length) return t.entries.length
+    while (i > 0 && t.entries[i]!.offset === t.entries[i - 1]!.offset) i--
+    return i
+  }
+  let n = lineStart(t.entries.length - keep)
+  // A cut may not begin on a tool's result (it would lose the call it answers): begin on the next line instead.
+  while (n < t.entries.length && t.entries[n]!.kind === TranscriptKind.TOOL_RESULT) n = lineStart(n + 1)
+  // A result can be kept while its call was dropped (a mesh line between them, or a tool that answered late): move the
+  // cut back to that call, and to the first entry of its line. Each pass only moves it earlier, so this ends.
+  for (;;) {
+    const calls = new Map<string, number>()
+    for (let i = 0; i < n; i++) if (t.entries[i]!.kind === TranscriptKind.TOOL_CALL) calls.set(t.entries[i]!.toolUseId, i)
+    let back = -1
+    for (let i = n; i < t.entries.length && back < 0; i++) {
+      const e = t.entries[i]!
+      if (e.kind === TranscriptKind.TOOL_RESULT && calls.has(e.toolUseId)) back = calls.get(e.toolUseId)!
+    }
+    if (back < 0) break
+    n = lineStart(back)
+  }
+  if (n <= 0 || n >= t.entries.length) return t
   const entries = t.entries.slice(n)
   return { ...t, entries, start: entries[0]!.offset, atStart: false }
 }

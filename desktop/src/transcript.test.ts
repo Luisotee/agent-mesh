@@ -65,11 +65,11 @@ describe('trimming what a following chat holds', () => {
     // 21 entries: 10 two-entry lines and a tool call and its result alone.
     const entries = [...lined(10), create(TranscriptEntrySchema, { id: 'call', kind: TranscriptKind.TOOL_CALL, tool: 'Bash', toolUseId: 't', offset: 1000n })]
     const t = held(entries)
-    // A cut at the newest 4 falls inside line 9: it moves to the line's start, then past the result line (which is a line
-    // of its own) to the call.
+    // A cut at the newest 4 falls inside line 8: it moves back to that line's first entry, so the kept window is 5
+    // entries from line 8 (about the newest 4) and reading back from its start returns whole lines.
     const cut = trimmed(t, 4)
-    expect(cut.entries[0]!.id).toBe('e9.0')
-    expect(cut.start).toBe(900n)
+    expect(cut.entries[0]!.id).toBe('e8.0')
+    expect(cut.start).toBe(800n)
   })
 
   it('never cuts off a result whose call it keeps, and leaves a short transcript alone', () => {
@@ -84,6 +84,22 @@ describe('trimming what a following chat holds', () => {
     // Offsets that cannot be told apart (an adapter that sets none) leave it as it is rather than guess a cut.
     const same = held(Array.from({ length: 10 }, (_, n) => create(TranscriptEntrySchema, { id: `s${n}`, kind: TranscriptKind.USER, text: `${n}`, offset: 0n })))
     expect(trimmed(same, 4)).toBe(same)
+  })
+
+  it('moves the cut back to a call whose result is kept, when a line between them would have hidden it', () => {
+    // A mesh line sits between a tool call and its result (a late answer, or a doorbell typed while a tool ran): a cut on
+    // the mesh line would keep the result and drop the call, drawn as an unnamed tool until a page is read back.
+    const line = (id: string, kind: TranscriptKind, offset: number, o: Partial<{ text: string; tool: string; toolUseId: string }> = {}) => create(TranscriptEntrySchema, { id, kind, offset: BigInt(offset), ...o })
+    const entries = [
+      ...Array.from({ length: 5 }, (_, i) => line(`u${i}`, TranscriptKind.USER, i * 100)),
+      line('call', TranscriptKind.TOOL_CALL, 500, { tool: 'Bash', toolUseId: 't' }),
+      line('mesh', TranscriptKind.MESH, 600),
+      line('result', TranscriptKind.TOOL_RESULT, 700, { toolUseId: 't' }),
+      ...Array.from({ length: 6 }, (_, i) => line(`w${i}`, TranscriptKind.USER, 800 + i * 100)),
+    ]
+    // 14 entries, keep 8: the cut would start on the mesh line (index 6).
+    const cut = trimmed(held(entries), 8)
+    expect(cut.entries.map((e) => e.id).slice(0, 3)).toEqual(['call', 'mesh', 'result'])
   })
 
   it('joins a page read back above the cut', () => {
