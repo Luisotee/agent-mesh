@@ -109,12 +109,16 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 
 // askerFor is what a fresh asker of an ask runs on: the asker role when the ask names no tier and no model (its
 // kind, when named, narrows the role to that CLI), else the tier path of `pick` on the kind named (Claude by
-// default).
+// default). A model with no kind names its CLI by an `opencode/` or `opencode-go/` prefix, or is refused, as in
+// `askKind`.
 func (d *Daemon) askerFor(ctx context.Context, r store.Reader, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e string, err error) {
 	if tier == "" && model == "" {
 		return d.askerChoice(ctx, r, runID, repo, kind, effort, what, skip)
 	}
-	k = orClaude(kind)
+	if k, err = askKind(kind, model); err != nil {
+		return "", "", "", err
+	}
+	k = orClaude(k)
 	d.warmOpenCodeModels(ctx, k)
 	m, e, err = d.pickIn(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, what, false)
 	return k, m, e, err
