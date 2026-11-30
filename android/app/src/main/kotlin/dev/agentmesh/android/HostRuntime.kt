@@ -141,6 +141,7 @@ class HostRuntime(
             _synced.collect {
                 loadMessages()
                 loadSettings()
+                loadProfiles()
             }
         }
     }
@@ -352,6 +353,16 @@ class HostRuntime(
     /** The client for an action, or null while no attempt has built one. */
     fun api(): MeshApi? = current
 
+    private suspend fun loadProfiles() {
+        val api = current ?: return
+        try {
+            val list = api.listProfiles()
+            _state.update { it.copy(profiles = list) }
+        } catch (e: ApiException) {
+            log("couldn't load the host's profiles: ${e.message}")
+        }
+    }
+
     private suspend fun loadSettings() {
         val api = current ?: return
         try {
@@ -519,7 +530,10 @@ class HostRuntime(
             noticeFor(frame.event, now(), s.clockSkewMs)?.let { _notices.tryEmit(it) }
         }
         _state.update { applyFrame(it, frame) }
-        if (frame.hasEvent()) refresher.event(frame.event)
+        if (frame.hasEvent()) {
+            refresher.event(frame.event)
+            if (frame.event.hasSettingChanged() && frame.event.settingChanged.key == "profiles") scope.launch { loadProfiles() }
+        }
         // Straight from the frame, as the desktop does: a quick reconnect would be folded away in a state flow.
         if (frame.hasSnapshot() || frame.hasResumed()) {
             refresher.synced()

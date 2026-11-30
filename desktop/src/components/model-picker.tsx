@@ -28,6 +28,7 @@ const pendingLabel = (agent: Agent) => pendingText(agent).replace(/^Switching to
 export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agent: Agent; disabled?: boolean }) {
   const app = useApp()
   const settings = useHostState(host, (s) => s.settings)
+  const profiles = useHostState(host, (s) => s.profiles)
   const tiers = useMemo(() => tiersOf(settings, agent.kind), [settings, agent.kind])
   // The host's list is read the first time the chip is used, not for every composer drawn; the menu shows a skeleton
   // until it is here.
@@ -56,7 +57,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
       },
     )
   }
-  const pick = async (to: { tier?: string; model?: string; effort?: string }) => {
+  const pick = async (to: { tier?: string; model?: string; effort?: string; profile?: string }) => {
     try {
       await switchAgent(host.client, agent.id, to)
     } catch (e) {
@@ -68,8 +69,12 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
   const runTier = agent.phase === AgentPhase.EXECUTING && agent.execTier ? agent.execTier : agent.tier
   // The listed family the agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`).
   const current = families.filter((f) => !!agent.model && agent.model.toLowerCase().includes(f.toLowerCase())).sort((a, b) => b.length - a.length)[0]
+  const myProfiles = profiles.filter((p) => p.kind === agent.kind && p.source !== 'tier' && !p.error)
+  const runProfile = agent.phase === AgentPhase.EXECUTING && agent.execProfile ? agent.execProfile : agent.profile
   const entries: MenuEntry[] = [
-    ...(tiers.length > 0 ? [{ heading: 'Tier' } as const, ...tiers.map((t) => ({ label: t, checked: runTier === t, onSelect: () => void pick({ tier: t }) }))] : []),
+    ...(tiers.length > 0 ? [{ heading: 'Tier' } as const, ...tiers.map((t) => ({ label: t, checked: runTier === t && !runProfile, onSelect: () => void pick({ tier: t }) }))] : []),
+    ...(myProfiles.length > 0 ? [{ heading: 'Profile' } as const, ...myProfiles.map((p) => ({ label: `${p.name}: ${p.note}`, checked: p.name === runProfile, onSelect: () => void pick({ profile: p.name }) }))] : []),
+    ...(myProfiles.length > 0 ? ['separator' as const] : []),
     ...(tiers.length > 0 ? ['separator' as const] : []),
     { heading: 'Model' },
     ...(loading ? [{ loading: 'Reading the models' } as const] : []),

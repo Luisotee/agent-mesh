@@ -40,7 +40,7 @@ import { WaitingList } from './components/waiting-list'
 import type { ConnState } from './connection'
 import { AppContext, useApp, useHostState } from './context'
 import { messagesOf } from './derive'
-import { SettingSchema$ as SettingDescriptor, SettingSchemaSchema, AgentPhase, AgentRole, AgentSchema, AgentState, ReopenSchema, MessageSchema, MessageType, RunSchema, RunStatus, QueuedPromptSchema, UserNoticeSchema, type QueuedPrompt } from './gen/agentmesh/v1/types_pb'
+import { SettingSchema$ as SettingDescriptor, SettingSchemaSchema, AgentPhase, AgentRole, AgentSchema, AgentState, ReopenSchema, MessageSchema, MessageType, RunSchema, RunStatus, QueuedPromptSchema, UserNoticeSchema, ProfileSchema, type QueuedPrompt } from './gen/agentmesh/v1/types_pb'
 import { fromJson } from '@bufbuild/protobuf'
 import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import { createAppModel, type HostRuntime } from './model'
@@ -705,6 +705,26 @@ describe('SpawnDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start agent' }))
     await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(2))
     expect(client.spawnAgent.mock.calls[1]![0]).toMatchObject({ role: AgentRole.WORKER, tier: 'strong' })
+  })
+
+  it('sends a profile, not a tier, when one is chosen', async () => {
+    const { host, wrap, client } = fixture()
+    host.store.setState({
+      agents: {},
+      profiles: [create(ProfileSchema, { name: 'quick', kind: 'claude', tier: 'strong', note: 'quick work', source: 'user' })],
+    })
+    const { SpawnDialog } = await import('./components/spawn-dialogs')
+    render(wrap(<SpawnDialog host={host} runId="r1" trigger={<button type="button">add</button>} />))
+    await userEvent.click(screen.getByRole('button', { name: 'add' }))
+    await userEvent.type(screen.getByLabelText('Repository'), '/p/app')
+    await userEvent.type(screen.getByLabelText('Slug'), 'fix')
+    await userEvent.selectOptions(screen.getByLabelText('Profile'), 'quick')
+    // The profile sets the tier class; the tier select shows it and cannot be changed.
+    expect(screen.getByLabelText('Tier')).toHaveValue('strong')
+    expect(screen.getByLabelText('Tier')).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Start agent' }))
+    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
+    expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ profile: 'quick', tier: '' })
   })
 
   it('offers the tiers the host defines for the CLI, and never leaves a worker with none', async () => {

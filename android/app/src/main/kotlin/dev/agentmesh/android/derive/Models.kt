@@ -2,6 +2,7 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
+import dev.agentmesh.gen.agentmesh.v1.Profile
 
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
@@ -35,3 +36,7 @@ fun tiersOf(settingKeys: Collection<String>, kind: String): List<String> {
     }
     return if (found.isNotEmpty()) found.toList() else FALLBACK_TIERS
 }
+
+/** The host's own and plugins' profiles for a CLI: a built-in (`source: "tier"`) is already in the tier list. */
+fun profilesOf(profiles: List<Profile>, kind: String): List<Profile> =
+    profiles.filter { it.kind == kind && it.source != "tier" && it.error.isEmpty() }

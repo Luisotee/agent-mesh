@@ -15,7 +15,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setRunHeadline', 'setAgentAbout', 'recordDecision'] as const
+export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setRunHeadline', 'setAgentAbout', 'recordDecision'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -42,14 +42,16 @@ export const listPermissions = (c: MeshClient) => c.listPermissions({})
 export const decidePermission = (c: MeshClient, id: string, decision: 'allow' | 'deny', why = '', extra: { answers?: Array<{ question: string; labels: string[]; other: string }>; mode?: string } = {}) =>
   c.decidePermission({ meta: meta(), id, decision, why, answers: extra.answers ?? [], mode: extra.mode ?? '' })
 
-export type SpawnInput = Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' | 'kind' | 'tier' | 'model' | 'effort' | 'task'> & {
+export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' | 'kind' | 'tier' | 'model' | 'effort' | 'task'>, 'profile'> & {
+  /** A host profile to run on; empty for the tier. */
+  profile?: string
   role: AgentRole
   /** The branch or commit the new worktree starts from; empty: the repo's default branch. */
   base?: string
   /** A plain agent: the user's own conversation with the CLI, a root with no task that the mesh never resets or briefs. */
   plain?: boolean
 }
-export const spawnAgent = (c: MeshClient, input: SpawnInput) => c.spawnAgent({ meta: meta(), ...input })
+export const spawnAgent = (c: MeshClient, input: SpawnInput) => c.spawnAgent({ meta: meta(), ...input, profile: input.profile ?? '' })
 
 /**
  * Starts the setup agent, or lands on the one that runs: a lead agent in a run of its own that helps connect repos,
@@ -81,8 +83,8 @@ export const approveAgent = (c: MeshClient, agent: string) => c.approveAgent({ m
  * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). The host
  * refuses what it can't do and says why (already on it, at the quota reserve, a free model of a repo that wants none).
  */
-export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string }) =>
-  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', next: false, why: '' })
+export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string }) =>
+  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', next: false, why: '' })
 
 /** The model families each CLI lists (the host reuses a check up to a day old). */
 export const checkModels = (c: MeshClient) => c.checkModels({ meta: meta(), check: false, ack: [] })
@@ -189,6 +191,8 @@ export const listProjects = (c: MeshClient, repo = '', quick = false) => c.listP
 export const holdPullRequest = (c: MeshClient, url: string, release = false) => c.holdPullRequest({ meta: meta(), url, release })
 
 export const listSettings = (c: MeshClient, prefix = '') => c.listSettings({ prefix })
+
+export const listProfiles = (c: MeshClient) => c.listProfiles({})
 
 /** Set a setting to a JSON value; the host checks it against the setting's schema and says what's wrong. */
 export const setSetting = (c: MeshClient, key: string, value: JsonValue) => c.setSetting({ meta: meta(), key, value: fromJson(ValueSchema, value) })

@@ -34,6 +34,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.EFFORTS
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.pendingText
+import dev.agentmesh.android.derive.profilesOf
 import dev.agentmesh.android.derive.runsOn
 import dev.agentmesh.android.derive.tiersOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -47,7 +48,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier) {
     var open by androidx.compose.runtime.saveable.rememberSaveable(agent.id) { mutableStateOf(false) }
-    val text = runsOn(agent).ifEmpty { agent.kind }
+    val text = (runsOn(agent).ifEmpty { agent.kind }) + (agent.profile.ifEmpty { agent.execProfile }.let { if (it.isEmpty()) "" else " · $it" })
     Surface(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.then(if (canChange) Modifier.clickable { open = true }.testTag("change-model") else Modifier),
@@ -64,14 +65,16 @@ fun PendingSwitch(agent: Agent, modifier: Modifier = Modifier) {
     if (pending.isNotEmpty()) Text(pending, modifier.testTag("pending-switch"), style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
 }
 
-private enum class By(val label: String) { Tier("A tier"), Model("A model"), Effort("Effort only") }
+private enum class By(val label: String) { Tier("A tier"), Profile("A profile"), Model("A model"), Effort("Effort only") }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val tiers = remember(state.settings.keys, agent.kind) { tiersOf(state.settings.keys, agent.kind) }
+    val profiles = remember(state.profiles, agent.kind) { profilesOf(state.profiles, agent.kind) }
     var by by remember { mutableStateOf(By.Tier) }
+    var profile by remember { mutableStateOf("") }
     var tier by remember { mutableStateOf(if (agent.tier in tiers) agent.tier else tiers.first()) }
     var model by remember { mutableStateOf("") }
     var effort by remember { mutableStateOf("") }
@@ -92,6 +95,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
                 val api = runtime.connectedApi()
                 when (by) {
                     By.Tier -> api.switchAgent(agent.id, tier = tier)
+                    By.Profile -> api.switchAgent(agent.id, profile = profile)
                     By.Model -> api.switchAgent(agent.id, model = model.trim(), effort = effort)
                     By.Effort -> api.switchAgent(agent.id, effort = effort)
                 }
@@ -107,7 +111,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
         }
     }
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
-    val ready = connected && when (by) { By.Tier -> tier.isNotEmpty(); By.Model -> model.isNotBlank(); By.Effort -> effort.isNotEmpty() }
+    val ready = connected && when (by) { By.Tier -> tier.isNotEmpty(); By.Profile -> profile.isNotEmpty(); By.Model -> model.isNotBlank(); By.Effort -> effort.isNotEmpty() }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Change ${agent.name}'s model", style = MaterialTheme.typography.titleMedium)
@@ -119,6 +123,9 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
                 By.Tier -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tiers.forEach { t -> FilterChip(selected = tier == t, onClick = { tier = t }, label = { Text(t) }, modifier = Modifier.testTag("tier-$t")) }
                 }
+                By.Profile -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    profiles.forEach { p -> FilterChip(selected = profile == p.name, onClick = { profile = p.name }, label = { Text(p.name) }, modifier = Modifier.testTag("profile-${p.name}")) }
+                }
                 By.Model -> {
                     OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Model") }, singleLine = true, placeholder = { Text("sonnet") },
                         supportingText = { Text(if (families.isNotEmpty()) "The families the host lists for ${agent.kind}, or any model id." else "A model name or family.") })
@@ -126,7 +133,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
                 }
                 By.Effort -> {}
             }
-            if (by != By.Tier) {
+            if (by == By.Model || by == By.Effort) {
                 Text(if (by == By.Model) "Effort (optional: the model's own when none)" else "Effort (same model, its cache kept)", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EFFORTS.forEach { e -> FilterChip(selected = effort == e, onClick = { effort = if (effort == e && by == By.Model) "" else e }, label = { Text(e) }, modifier = Modifier.testTag("effort-$e")) }

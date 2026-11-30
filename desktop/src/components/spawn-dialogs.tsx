@@ -8,7 +8,7 @@ import { Field } from '@/components/ui/label'
 import { Input, Select } from '@/components/ui/input'
 import { useHostState } from '@/context'
 import { knownRepos } from '@/derive'
-import { AgentRole } from '@/gen/agentmesh/v1/types_pb'
+import { AgentRole, type Profile } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { vendorOfKind } from '@/vendor'
 import { RunAutonomyFields, useRunAutonomy } from './run-autonomy'
@@ -79,10 +79,16 @@ export function tiersOf(settings: Record<string, unknown>, kind: string): string
   return found.size > 0 ? [...found] : FALLBACK_TIERS
 }
 
+/** The host's own and plugins' profiles for a CLI: a built-in (`source: "tier"`) is already in the tier list. */
+export function profilesOf(profiles: Profile[], kind: string): Profile[] {
+  return profiles.filter((p) => p.kind === kind && p.source !== 'tier' && !p.error)
+}
+
 /** SpawnAgent: start an agent in a new worktree of a repo on the host. */
 export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId: string; trigger: ReactElement }) {
   const agents = useHostState(host, (s) => s.agents)
   const settings = useHostState(host, (s) => s.settings)
+  const profiles = useHostState(host, (s) => s.profiles)
   const hasLead = Object.values(agents).some((a) => a.runId === runId && a.role === AgentRole.ROOT)
   const [open, setOpen] = useState(false)
   const [repo, setRepo] = useState('')
@@ -92,22 +98,25 @@ export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId
   const [kind, setKind] = useState('claude')
   // What the user chose; unset, the tier shown is the default for the role (see `tier` below).
   const [chosen, setChosen] = useState<string | undefined>()
+  const [profile, setProfile] = useState('')
   const [model, setModel] = useState('')
   const [task, setTask] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const repos = knownRepos(agents)
   const tiers = useMemo(() => tiersOf(settings, kind.trim()), [settings, kind])
+  const choices = useMemo(() => profilesOf(profiles, kind.trim()), [profiles, kind])
+  const chosenProfile = choices.find((p) => p.name === profile)
   // Every agent but a lead runs on a tier or a model the user names: the host has no default model, so a worker
   // always has a tier (`mid` when the host has one, else its first). A lead, the user's own session, may take the
   // CLI's default (no tier).
-  const tier = role === AgentRole.ROOT ? (chosen ?? '') : chosen && tiers.includes(chosen) ? chosen : tiers.includes('mid') ? 'mid' : tiers[0]!
+  const tier = chosenProfile ? chosenProfile.tier : role === AgentRole.ROOT ? (chosen ?? '') : chosen && tiers.includes(chosen) ? chosen : tiers.includes('mid') ? 'mid' : tiers[0]!
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      await spawnAgent(host.client, { runId, repo: repo.trim(), slug: slug.trim(), role, kind: kind.trim(), tier, model: model.trim(), effort: '', task: task.trim() })
+      await spawnAgent(host.client, { runId, repo: repo.trim(), slug: slug.trim(), role, kind: kind.trim(), tier: chosenProfile ? '' : tier, profile: chosenProfile ? profile : '', model: model.trim(), effort: '', task: task.trim() })
       setOpen(false)
       setSlug('')
       setTask('')
@@ -125,6 +134,7 @@ export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId
         if (o) {
           setRole(defaultRole)
           setChosen(undefined)
+          setProfile('')
         }
         setOpen(o)
       }}
@@ -152,9 +162,15 @@ export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId
               </div>
             </Field>
             <Field label="Tier" hint="What the host runs it on: each tier is a model and effort in the host's settings.">
-              <Select value={tier} onChange={(e) => setChosen(e.target.value)}>
+              <Select value={tier} disabled={!!chosenProfile} onChange={(e) => setChosen(e.target.value)}>
                 {role === AgentRole.ROOT && <option value="">The CLI's default</option>}
                 {tiers.map((t) => <option key={t} value={t}>{t}</option>)}
+              </Select>
+            </Field>
+            <Field label="Profile" hint="A named pick beyond the tiers: it sets the tier, a chain, efforts, MCP servers and tools.">
+              <Select value={profile} onChange={(e) => setProfile(e.target.value)}>
+                <option value="">None (a tier)</option>
+                {choices.map((p) => <option key={p.name} value={p.name}>{p.name}: {p.note}</option>)}
               </Select>
             </Field>
             <Field label="Model" hint="Only if you want one named; it replaces the tier's model.">

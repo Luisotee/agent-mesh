@@ -116,4 +116,12 @@ class DeriveTest {
             assertTrue(dev.agentmesh.android.ui.shapeOf(other) != dev.agentmesh.android.ui.shapeOf(st))
         }
     }
+
+    @Test fun `profiles for a CLI are its own and the plugins', not the built-in tiers`() {
+        val quick = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("quick").setKind("claude").setTier("mid").setSource("user").build()
+        val builtin = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("claude-mid").setKind("claude").setTier("mid").setSource("tier").build()
+        val broken = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("odd").setKind("claude").setTier("mid").setSource("plugin:agent-mesh").setError("bad").build()
+        val other = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("gem").setKind("agy").setTier("mid").setSource("user").build()
+        assertEquals(listOf("quick"), dev.agentmesh.android.derive.profilesOf(listOf(quick, builtin, broken, other), "claude").map { it.name })
+    }
 }
