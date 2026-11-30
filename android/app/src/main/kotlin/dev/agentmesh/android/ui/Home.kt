@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.WaitingKind
 import dev.agentmesh.android.derive.allWorkers
+import dev.agentmesh.android.derive.countsLine
 import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.hueOf
 import dev.agentmesh.android.derive.repoName
@@ -54,6 +55,7 @@ import dev.agentmesh.android.notify.Tab
 fun HomeScreen(
     model: SidebarModel, onMenu: (() -> Unit)?, onAgent: (hostId: String, agentId: String, Tab) -> Unit, onLive: () -> Unit,
     onNewLead: (hostId: String) -> Unit, onPair: () -> Unit, onAdd: () -> Unit, onAddAgent: (hostId: String, runId: String) -> Unit = { _, _ -> },
+    onRun: (hostId: String, runId: String) -> Unit = { _, _ -> },
 ) {
     val container = LocalContainer.current
     val writable = model.hosts.filter { !it.readOnly }
@@ -103,9 +105,8 @@ fun HomeScreen(
             items(live, key = { "run:${it.hostId}:${it.run.id}" }) { r ->
                 val canAdd = r.run.status == dev.agentmesh.gen.agentmesh.v1.RunStatus.RUN_STATUS_OPEN && model.hosts.none { h -> h.hostId == r.hostId && h.readOnly }
                 LeadCard(r, model.many, model.hosts.firstOrNull { it.hostId == r.hostId }?.name.orEmpty(), canAdd) {
-                    // A run with no agent yet offers to start one (when this device may).
-                    val lead = r.lead
-                    if (lead != null) onAgent(r.hostId, lead.id, Tab.Chat)
+                    // The card is the run: a tap opens its overview (where its agents are). A run with no agent yet offers to start one.
+                    if (r.lead != null) onRun(r.hostId, r.run.id)
                     else if (canAdd) onAddAgent(r.hostId, r.run.id)
                 }
             }
@@ -135,9 +136,11 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
                     style = MaterialTheme.typography.labelMedium, color = hue, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    lead?.let(::statusSentence) ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    r.run.headline.ifEmpty { lead?.let(::statusSentence) ?: "No agent yet" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (attention) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val counts = countsLine(r.working, r.merged, r.needs)
+                if (counts.isNotEmpty()) Text(counts, Modifier.testTag("run-counts"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 val workers = allWorkers(r.workers).size
                 val extras = listOfNotNull(
                     if (workers > 0) "$workers ${if (workers == 1) "worker" else "workers"}" else null,

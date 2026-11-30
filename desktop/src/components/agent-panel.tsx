@@ -8,6 +8,7 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { AgentRole, MessageType } from '@/gen/agentmesh/v1/types_pb'
 import type { AgentTab, HostRuntime } from '@/model'
 import { ChatView } from './chat-view'
+import { RunOverview } from './run-overview'
 import { tiersOf } from './spawn-dialogs'
 import { TerminalView } from './terminal-view'
 import { ShellPanel } from './shell-panel'
@@ -35,10 +36,17 @@ function AgentBody({ host, agentId, view }: { host: HostRuntime; agentId: string
   // A restored tab shows before the host's first snapshot: its agent is not missing, only not here yet.
   if (!agent) return <Empty>{synced ? "That agent isn't on this host any more." : 'Connecting to the host…'}</Empty>
   const hasTerminal = canTerminal && !!agent.terminalId
-  // The terminal, when the agent has one; else the chat (its terminal went away).
-  const shown = viewShown(tab, hasTerminal)
+  // Only a lead has its run's overview; any other agent falls back to its chat.
+  const isLead = agent.role === AgentRole.ROOT
+  const wanted = viewShown(tab, hasTerminal)
+  const shown = !isLead && wanted === 'run' ? 'chat' : wanted
   return (
     <article aria-label={agent.name} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+      {isLead && (
+        <section className="flex min-h-0 flex-1 flex-col" hidden={shown !== 'run'}>
+          <RunOverview host={host} runId={agent.runId} />
+        </section>
+      )}
       <ChatView host={host} agentId={agent.id} active={shown === 'chat'} onTerminal={() => setTab('terminal')} />
       {hasTerminal && <TerminalView host={host} agentId={agent.id} active={shown === 'terminal'} />}
     </article>

@@ -128,6 +128,7 @@ function GridTile({ tile, host, now, many }: { tile: Tile; host?: HostRuntime; n
           {tile.run && <Chip>{tile.run.title || tile.run.id}</Chip>}
           <Chip>{BUCKET_LABEL[bucket]}</Chip>
         </Chips>
+        {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
         <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait)}</span>
         <ul aria-label="Recent" className="mt-1 flex flex-col gap-1 text-xs leading-snug">
           {tail.lines.map((l) => (

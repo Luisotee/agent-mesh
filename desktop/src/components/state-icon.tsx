@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
  * done, a square stopped by you, a crossed octagon failed, a question mark unknown, a moon retired (stopped on
  * purpose, a message wakes it), a gauge at its usage limit, an octagon with a mark its last turn ended in an error.
  */
-export function StateIcon({ agent, className }: { agent: Agent; className?: string }) {
+export function StateIcon({ agent, className }: { agent: Pick<Agent, 'state'> & Partial<Pick<Agent, 'exitCode' | 'stateDetail'>>; className?: string }) {
   // A changed state is a different icon, drawn new: it fades in. The spinner has its own animation, which the fade would override.
   const c = cn('size-4 shrink-0 animate-state-in motion-reduce:animate-none', className)
   switch (agent.state) {
@@ -22,7 +22,7 @@ export function StateIcon({ agent, className }: { agent: Agent; className?: stri
     case AgentState.NEEDS_INPUT:
       return <CircleAlert aria-label="needs you" className={cn(c, 'text-state-needs')} />
     case AgentState.EXITED:
-      switch (exitKind(agent)) {
+      switch (exitKind({ exitCode: agent.exitCode ?? 0, stateDetail: agent.stateDetail ?? '' })) {
         case 'stopped':
           return <Square aria-label="stopped" className={cn(c, 'text-state-idle')} />
         case 'finished':
