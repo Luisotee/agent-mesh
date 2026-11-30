@@ -466,7 +466,7 @@ private fun AgentMenuItems(hostId: String, agent: Agent, canAct: Boolean, a: Sid
     DropdownMenuItem(text = { Text("Open") }, onClick = { dismiss(); a.openAgent(hostId, agent.id, Tab.Chat) }, modifier = Modifier.testTag("menu-open"))
     if (canAct) {
         DropdownMenuItem(text = { Text("Open its terminal") }, enabled = live && agent.terminalId.isNotEmpty(), onClick = { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }, modifier = Modifier.testTag("menu-terminal"))
-        DropdownMenuItem(text = { Text("Stop ${agent.name}…") }, enabled = live, onClick = { dismiss(); act(hostId, AgentAction.StopAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-stop-agent"))
+        DropdownMenuItem(text = { Text("Shut down ${agent.name}…") }, enabled = live, onClick = { dismiss(); act(hostId, AgentAction.StopAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-stop-agent"))
         DropdownMenuItem(text = { Text("Retire ${agent.name}…") }, enabled = live, onClick = { dismiss(); act(hostId, AgentAction.RetireAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-retire-agent"))
     }
     DropdownMenuItem(text = { Text("Copy the worktree path") }, enabled = agent.worktree.isNotEmpty(), onClick = { dismiss(); copy(context, agent.worktree) }, modifier = Modifier.testTag("menu-copy-worktree"))
