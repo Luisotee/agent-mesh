@@ -1210,6 +1210,9 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	if usedKinds["agy"] {
 		_, _ = d.agyUsageRows(ctx, true, false)
 	}
+	if len(activeGo) > 0 {
+		d.goUsage(ctx, true, false)
+	}
 
 	now := d.now()
 	for _, run := range runs {

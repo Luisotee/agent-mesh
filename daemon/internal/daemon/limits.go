@@ -61,7 +61,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	}
 	// Every Go model shares one allowance: a usage-window limit holds them all at once, so the chain walk and a
 	// second agent don't move onto another Go model that is locked too. A plain 429 retry holds only its model.
-	if goModel(a.Kind, a.Model) && goUsageWindow(rl.Message) {
+	if !rl.AllModels && goModel(a.Kind, a.Model) && goUsageWindow(rl.Message) {
 		model = goGroup
 	}
 	return tx.PutModelLimit(a.Kind, model, until)

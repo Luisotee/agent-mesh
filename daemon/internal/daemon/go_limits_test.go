@@ -71,7 +71,6 @@ func TestOpenCodeGoLockoutHoldsEveryGoModel(t *testing.T) {
 	if b.Model != goFree {
 		t.Errorf("a second agent started on %q, want the free model while Go is held", b.Model)
 	}
-	_ = strings.TrimSpace("")
 }
 
 // A Go model at its plan's reserve is skipped for the next model (the free one); it is picked again under the line.

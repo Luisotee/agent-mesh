@@ -275,8 +275,12 @@ Notifications that reach a phone with its app closed, through UnifiedPush (`inte
 
 **OpenCode Go's meter by hand** (never echo the key):
 ```
-curl -s -H "Authorization: Bearer $(python3 -c 'import json;print(json.load(open("$HOME/.local/share/opencode/auth.json"))["opencode-go"]["key"])')" https://opencode.ai/inference/go/v1/usage
+KEY=$(python3 -c 'import json;print(json.load(open("/home/ubuntu/.local/share/opencode/auth.json"))["opencode-go"]["key"])')
+curl -s --config - https://opencode.ai/inference/go/v1/usage <<EOF
+header = "Authorization: Bearer $KEY"
+EOF
 ```
+The key goes through curl's config on stdin, never its argv (visible in `ps`).
 
 What the fakes could not show, run against a dev meshd with the real CLIs in throwaway repos (2026-11-26, run mfb6a; Claude Code 2.1.332, agy 1.5.18, Copilot CLI 1.0.116). The method: a state dir of its own (`meshd --state /tmp/x`, `--agent-env AGENT_MESH_HOOK_CAPTURE=<dir>` to keep every hook payload with its time), the light tiers, one-line tasks; `bin/screendump` for the screens; no `~/.local/state`, no herdr, no global settings.
 

@@ -119,7 +119,6 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 	}
 	asker := res.Agents[0]
 	w.waitState(asker.Id, v1.AgentState_AGENT_STATE_IDLE)
-	_ = asker
 
 	// A reviewer round's OpenCode slot takes the allowed Go model too.
 	w.set(t, "review.reviewers.small", []any{[]any{"opencode"}})
@@ -147,7 +146,6 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 	if err == nil || connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "opencode.go_models") {
 		t.Errorf("a resumed asker onto a now-disallowed Go model: want FailedPrecondition naming opencode.go_models, got %v", err)
 	}
-	_ = asker
 }
 
 // A peer asker (and a plain one) named onto a Go model the host doesn't allow is refused: a worker spawning an

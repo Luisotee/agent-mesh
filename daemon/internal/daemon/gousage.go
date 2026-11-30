@@ -177,6 +177,9 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 	usageFile, failedFile := d.paths.GoUsage(), d.paths.GoUsageFailed()
 	disk, diskOK := readGoMeter(usageFile)
 	if !force && diskOK && now.Sub(disk.FetchedAt) <= goUsageTTL {
+		if network && goMeterLocked(disk, now) {
+			d.applyGoMeterHolds(ctx, disk) // heal a cache written without its hold (a crash between the two)
+		}
 		return disk, true
 	}
 	key, kerr := d.goKey()
@@ -220,7 +223,18 @@ func (d *Daemon) applyGoMeterHolds(ctx context.Context, m goMeter) {
 		}
 	}
 	if until.IsZero() {
-		return
+		// No window is locked: clear a group hold the endpoint has recovered from early.
+		if goMeterLocked(m, d.now()) {
+			until = d.now().Add(d.holdTime(d.store.Read(ctx)))
+		} else {
+			err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+				return tx.DeleteModelLimit(opencode.Kind, goGroup)
+			})
+			if err != nil && ctx.Err() == nil {
+				d.log.Warn("clearing the OpenCode Go lockout", "err", err)
+			}
+			return
+		}
 	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		return tx.PutModelLimit(opencode.Kind, goGroup, until)
@@ -306,7 +320,7 @@ func (d *Daemon) goModelAtReserveCached(model string, lim reserveLimits, reviewe
 		}
 		weekly := key != "rolling"
 		line, _, held := lim.held(w.Percent, weekly, reviewer)
-		if held && !w.ResetsAt.IsZero() && now.Before(w.ResetsAt) {
+		if held && (w.ResetsAt.IsZero() || now.Before(w.ResetsAt)) {
 			return &goReserveHit{key: key, used: w.Percent, line: line, resets: w.ResetsAt}
 		}
 	}
