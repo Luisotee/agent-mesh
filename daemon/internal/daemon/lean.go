@@ -23,8 +23,8 @@ import (
 // with the same `claude.mcp`, `claude.mcp_keep` and spawn names, so the shared-server lease covers both.
 func mcpAgentKind(kind string) bool { return kind == claude.Kind || kind == opencode.Kind }
 
-// leanMCPFile is an agent's `--mcp-config` file, in its own state folder (mode 0600: a server's config may carry
-// secrets, and the folder is 0700).
+// leanMCPFile is an agent's MCP file (Claude's `--mcp-config`, OpenCode's `mcp` source), in its own state folder
+// (mode 0600: a server's config may carry secrets, and the folder is 0700).
 func (d *Daemon) leanMCPFile(agentID string) string {
 	return filepath.Join(d.paths.Agent(agentID), "mcp.json")
 }
@@ -82,7 +82,8 @@ func filterAddedPlugins(xs, added []string) []string {
 // leanLaunch is the lean policy of a Claude agent's launch (design §11): the deny list of its role, the skills and
 // plugins hidden, `--system-prompt-snapshot off` once a built-in tool was added back, and the file of the MCP
 // servers it loads (`claude.mcp` `repo`, `claude.mcp_keep`, and the agent's `mcp`). nil when the agent isn't
-// Claude or `claude.lean` is off. env is the agent's.
+// Claude or `claude.lean` is off. An OpenCode agent gets the MCP file alone (its adapter inlines it into
+// OPENCODE_CONFIG_CONTENT); the other fields are Claude's. env is the agent's.
 func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]string) (*adapterv1.LeanLaunch, error) {
 	if a.Kind == opencode.Kind {
 		// An OpenCode agent's MCP servers, the same policy as a lean Claude one; the adapter inlines them into
