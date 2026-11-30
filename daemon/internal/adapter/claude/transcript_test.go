@@ -16,6 +16,7 @@ const (
 	kCall   = agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL
 	kResult = agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT
 	kMesh   = agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_MESH
+	kEvent  = agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT
 )
 
 // Lines in the shapes Claude Code 2.1.x writes (cut down to the fields read).
@@ -42,6 +43,24 @@ const (
 	lBoundary    = `{"type":"system","subtype":"compact_boundary"}`
 	lEdit        = `{"type":"assistant","uuid":"a4","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_3","name":"Edit","input":{"file_path":"/w/README.md","old_string":"a","new_string":"b"}}]}}`
 	lUnknownTool = `{"type":"assistant","uuid":"a5","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_4","name":"Odd","input":{"x":1,"y":"z"}}]}}`
+
+	// A background task's notification, a monitor's event and an interrupt marker: what the CLI writes into the
+	// conversation itself, which is an event and not the user's prompt. Claude marks none of them.
+	lTask      = `{"type":"user","uuid":"u11","timestamp":"2026-11-26T19:29:00.000Z","origin":{"kind":"task-notification"},"promptSource":"system","message":{"role":"user","content":"<task-notification>\n<task-id>t1</task-id>\n<status>completed</status>\n<summary>Background command \"go test ./...\" completed (exit code 0)</summary>\n<note>fires each time</note>\n<result>a long output</result>\n</task-notification>"}}`
+	lTaskEvent = `{"type":"user","uuid":"u12","origin":{"kind":"task-notification"},"message":{"role":"user","content":[{"type":"text","text":"<task-notification>\n<task-id>m1</task-id>\n<summary>Monitor event: \"gate\"</summary>\n<event>[Monitor expired after 10m with no events delivered.]</event>\n</task-notification>"}]}}`
+	// A real interrupt: the record says it was one (`interruptedMessageId`), or marks it as the harness's (`rowSource`).
+	lInterrupted     = `{"type":"user","uuid":"u14","interruptedMessageId":"msg_01","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}`
+	lInterruptedTool = `{"type":"user","uuid":"u15","rowSource":"harness","message":{"role":"user","content":"[Request interrupted by user for tool use]"}}`
+	// The user typed the marker as a prompt: the record carries neither signal, so it stays theirs.
+	lTypedInterrupt = `{"type":"user","uuid":"u16","message":{"role":"user","content":"[Request interrupted by user]"}}`
+	// A record from before the CLI marked the notification's `origin`: only its shape tells it apart.
+	lTaskOld = `{"type":"user","uuid":"u16","message":{"role":"user","content":"<task-notification>\n<task-id>t3</task-id>\n<status>killed</status>\n<summary>Background command \"watch\" was stopped because the system is running low on memory</summary>\n</task-notification>"}}`
+	// The record says it is one but its body says nothing readable.
+	lTaskBare = `{"type":"user","uuid":"u19","origin":{"kind":"task-notification"},"message":{"role":"user","content":"<task-notification>\n<task-id>t4</task-id>\n</task-notification>"}}`
+	// The user's own: they typed the marker, or pasted a notification.
+	lTypedTask   = `{"type":"user","uuid":"u17","message":{"role":"user","content":"why does a <task-notification> show up here?"}}`
+	lTypedStarts = `{"type":"user","uuid":"u20","message":{"role":"user","content":"<task-notification> keeps showing in my chat, why?"}}`
+	lPastedTask  = `{"type":"user","uuid":"u18","message":{"role":"user","content":"<pasted_content id=\"p1\"><task-notification><summary>x</summary></task-notification></pasted_content id=\"p1\">"}}`
 )
 
 func entryKinds(es []*agentmeshv1.TranscriptEntry) string {
@@ -96,6 +115,39 @@ func TestTranscriptShowsTheConversationAndNothingElse(t *testing.T) {
 	}
 	if es := entries(t, lResultList); len(es) != 1 || es[0].Text != "boom\n[image]" || !es[0].IsError {
 		t.Errorf("result list: %v", es)
+	}
+}
+
+func TestTranscriptShowsWhatTheCLIWroteItselfAsAnEvent(t *testing.T) {
+	// A background job's or a monitor's notification and an interrupted turn are events: the user didn't say them,
+	// so they never show as their prompt.
+	for _, c := range []struct{ line, text string }{
+		{lTask, `Background command "go test ./..." completed (exit code 0)`},
+		{lTaskOld, `Background command "watch" was stopped because the system is running low on memory`},
+		{lTaskBare, "Background task finished"},
+		{lTaskEvent, `Monitor event: "gate" — [Monitor expired after 10m with no events delivered.]`},
+		{lInterrupted, "The user interrupted the turn."},
+		{lInterruptedTool, "The user interrupted the tool call."},
+	} {
+		es := entries(t, c.line)
+		if len(es) != 1 || es[0].Kind != kEvent || es[0].Text != c.text {
+			t.Errorf("%q: %v", c.line[:40], es)
+		}
+	}
+	// What the user typed around the marker, or pasted whole, is still theirs.
+	if es := entries(t, lTypedTask); len(es) != 1 || es[0].Kind != kUser || es[0].Text != "why does a <task-notification> show up here?" {
+		t.Errorf("typed about a notification: %v", es)
+	}
+	// Only a whole notification is one: a prompt that begins by naming the tag is still the user's.
+	if es := entries(t, lTypedStarts); len(es) != 1 || es[0].Kind != kUser || es[0].Text != "<task-notification> keeps showing in my chat, why?" {
+		t.Errorf("typed starting with the tag: %v", es)
+	}
+	// And a marker the user typed, with no signal from the record, is their prompt (so rewind keeps it).
+	if es := entries(t, lTypedInterrupt); len(es) != 1 || es[0].Kind != kUser || es[0].Text != "[Request interrupted by user]" {
+		t.Errorf("typed marker: %v", es)
+	}
+	if es := entries(t, lPastedTask); len(es) != 1 || es[0].Kind != kUser || es[0].Text != "<task-notification><summary>x</summary></task-notification>" {
+		t.Errorf("a pasted notification is the user's text: %v", es)
 	}
 }
 

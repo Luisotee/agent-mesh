@@ -1008,6 +1008,14 @@ function ChatBlockView({ block, agentId, running, waiting = false }: { block: Bl
           {block.entry.text}
         </pre>
       )
+    case 'event':
+      // What the CLI wrote into the conversation itself (a background job's notification, an interrupted turn): an
+      // event, not the user's prompt.
+      return (
+        <p className="text-center text-xs text-muted-foreground" data-kind="event">
+          {block.entry.text}
+        </p>
+      )
     case 'asked':
       return <AskedRow call={block.call} waiting={waiting} />
     case 'tools':
