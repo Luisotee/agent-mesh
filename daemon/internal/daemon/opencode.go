@@ -431,7 +431,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 						// yet, and a locked meter agrees with it.
 						if goUsageWindow(hit.Message) {
 							gate = true
-						} else if m, mok := d.goUsage(ctx, false, false); mok && goMeterLocked(m) {
+						} else if m, mok := d.goUsage(ctx, false, false); mok && goMeterLocked(m, d.now()) {
 							gate = true
 						}
 					}
@@ -607,7 +607,7 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 	// A Go agent that looks stalled may be at Go's shared lockout, which is not on the screen: the meter settles it
 	// and the agent goes LIMITED instead of a stall alert.
 	if goModel(a.Kind, a.Model) {
-		if m, ok := d.goUsage(ctx, true, false); ok && goMeterLocked(m) {
+		if m, ok := d.goUsage(ctx, true, false); ok && goMeterLocked(m, d.now()) {
 			ev := &adapterv1.AgentEvent{
 				Time: timestamppb.New(d.now()),
 				Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{Message: goMeterMessage(m), ResetIn: goResetIn(m, d.now())}},

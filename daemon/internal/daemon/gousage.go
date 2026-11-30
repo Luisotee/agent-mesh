@@ -237,12 +237,17 @@ func later(a, b time.Time) time.Time {
 	return a
 }
 
-// goMeterLocked reports whether Go's rolling window is at its limit (the shared lockout).
-func goMeterLocked(m goMeter) bool {
+// goMeterLocked reports whether Go's rolling window is at its limit (the shared lockout), and, when the window
+// names a reset, that it has not passed: a stale cache past its reset is not a lockout.
+func goMeterLocked(m goMeter, now time.Time) bool {
 	for _, w := range m.Windows {
-		if w.Key == "rolling" {
-			return (w.Status != "" && w.Status != "ok") || w.Percent >= 100
+		if w.Key != "rolling" {
+			continue
 		}
+		if !w.ResetsAt.IsZero() && !now.Before(w.ResetsAt) {
+			return false
+		}
+		return (w.Status != "" && w.Status != "ok") || w.Percent >= 100
 	}
 	return false
 }
