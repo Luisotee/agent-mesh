@@ -42,6 +42,8 @@ public  final class Agent extends
     executorId_ = "";
     profile_ = "";
     execProfile_ = "";
+    hostId_ = "";
+    remoteId_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -2957,6 +2959,145 @@ public  final class Agent extends
   private void clearBridge() {
 
     bridge_ = false;
+  }
+
+  public static final int HOST_ID_FIELD_NUMBER = 52;
+  private java.lang.String hostId_;
+  /**
+   * <pre>
+   * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+   * local agent.
+   * </pre>
+   *
+   * <code>string host_id = 52 [json_name = "hostId"];</code>
+   * @return The hostId.
+   */
+  @java.lang.Override
+  public java.lang.String getHostId() {
+    return hostId_;
+  }
+  /**
+   * <pre>
+   * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+   * local agent.
+   * </pre>
+   *
+   * <code>string host_id = 52 [json_name = "hostId"];</code>
+   * @return The bytes for hostId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getHostIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(hostId_);
+  }
+  /**
+   * <pre>
+   * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+   * local agent.
+   * </pre>
+   *
+   * <code>string host_id = 52 [json_name = "hostId"];</code>
+   * @param value The hostId to set.
+   */
+  private void setHostId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    hostId_ = value;
+  }
+  /**
+   * <pre>
+   * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+   * local agent.
+   * </pre>
+   *
+   * <code>string host_id = 52 [json_name = "hostId"];</code>
+   */
+  private void clearHostId() {
+
+    hostId_ = getDefaultInstance().getHostId();
+  }
+  /**
+   * <pre>
+   * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+   * local agent.
+   * </pre>
+   *
+   * <code>string host_id = 52 [json_name = "hostId"];</code>
+   * @param value The bytes for hostId to set.
+   */
+  private void setHostIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    hostId_ = value.toStringUtf8();
+
+  }
+
+  public static final int REMOTE_ID_FIELD_NUMBER = 53;
+  private java.lang.String remoteId_;
+  /**
+   * <pre>
+   * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+   * </pre>
+   *
+   * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+   * @return The remoteId.
+   */
+  @java.lang.Override
+  public java.lang.String getRemoteId() {
+    return remoteId_;
+  }
+  /**
+   * <pre>
+   * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+   * </pre>
+   *
+   * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+   * @return The bytes for remoteId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRemoteIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(remoteId_);
+  }
+  /**
+   * <pre>
+   * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+   * </pre>
+   *
+   * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+   * @param value The remoteId to set.
+   */
+  private void setRemoteId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    remoteId_ = value;
+  }
+  /**
+   * <pre>
+   * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+   * </pre>
+   *
+   * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+   */
+  private void clearRemoteId() {
+
+    remoteId_ = getDefaultInstance().getRemoteId();
+  }
+  /**
+   * <pre>
+   * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+   * </pre>
+   *
+   * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+   * @param value The bytes for remoteId to set.
+   */
+  private void setRemoteIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    remoteId_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -6075,6 +6216,149 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+     * local agent.
+     * </pre>
+     *
+     * <code>string host_id = 52 [json_name = "hostId"];</code>
+     * @return The hostId.
+     */
+    @java.lang.Override
+    public java.lang.String getHostId() {
+      return instance.getHostId();
+    }
+    /**
+     * <pre>
+     * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+     * local agent.
+     * </pre>
+     *
+     * <code>string host_id = 52 [json_name = "hostId"];</code>
+     * @return The bytes for hostId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getHostIdBytes() {
+      return instance.getHostIdBytes();
+    }
+    /**
+     * <pre>
+     * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+     * local agent.
+     * </pre>
+     *
+     * <code>string host_id = 52 [json_name = "hostId"];</code>
+     * @param value The hostId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHostId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setHostId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+     * local agent.
+     * </pre>
+     *
+     * <code>string host_id = 52 [json_name = "hostId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHostId() {
+      copyOnWrite();
+      instance.clearHostId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+     * local agent.
+     * </pre>
+     *
+     * <code>string host_id = 52 [json_name = "hostId"];</code>
+     * @param value The bytes for hostId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHostIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setHostIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+     * </pre>
+     *
+     * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+     * @return The remoteId.
+     */
+    @java.lang.Override
+    public java.lang.String getRemoteId() {
+      return instance.getRemoteId();
+    }
+    /**
+     * <pre>
+     * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+     * </pre>
+     *
+     * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+     * @return The bytes for remoteId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRemoteIdBytes() {
+      return instance.getRemoteIdBytes();
+    }
+    /**
+     * <pre>
+     * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+     * </pre>
+     *
+     * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+     * @param value The remoteId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRemoteId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRemoteId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+     * </pre>
+     *
+     * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRemoteId() {
+      copyOnWrite();
+      instance.clearRemoteId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+     * </pre>
+     *
+     * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+     * @param value The bytes for remoteId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRemoteIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRemoteIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -6143,15 +6427,17 @@ public  final class Agent extends
             "profile_",
             "execProfile_",
             "bridge_",
+            "hostId_",
+            "remoteId_",
           };
           java.lang.String info =
-              "\u00003\u0000\u0001\u000133\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u00005\u0000\u0001\u000155\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
-              "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u0007";
+              "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
