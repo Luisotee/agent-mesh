@@ -270,7 +270,7 @@ A **declarative plugin** is a folder with a `plugin.json` manifest at its root a
 
 - The **share folder is the built-in plugin** (`agent-mesh`). Bundled plugins live under `<share>/plugins/<name>/`; installed ones under `<state>/plugins/<name>/`. A plugin that ships skills also carries `.claude-plugin/plugin.json` (Claude Code loads a folder only with it); a profile-only plugin does not need one.
 - `internal/plugin` reads them; `internal/daemon/plugins.go` lists the share, then bundled, then installed, first name wins. `AGENT_MESH_PLUGIN_DIRS` carries the folders to an agent, one absolute path per line, share first; a Claude launch appends one `--plugin-dir` per folder (repeatable, checked in Claude Code 2.1.332) and turns off the user's same-named copies for that session, as it already does for the share. A relative share and a folder without the Claude manifest are left out.
-- `plugin.lock.json` beside an installed plugin records its source, the commit it was pinned to, when it was installed and its content. There is no plugin table: the folder is the record. At most 20 plugins.
+- `plugin.lock.json` beside an installed plugin records its source, the commit it was pinned to, when it was installed and its content. There is no plugin table: the folder is the record. Installs are capped at 20 (`plugin.MaxCount`), so an agent's plugin argv stays short.
 - The install/list/remove actions (`mesh plugin install|list|remove`) are the next change; until then a plugin folder is placed by hand.
 
 ## Delivery tests and hook fixtures
