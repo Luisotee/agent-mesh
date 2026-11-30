@@ -138,8 +138,9 @@ func TestAgyWeeklyRowsHaveTheWeeklyReserve(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w.set(t, "quota_stop", 90)
-	w.set(t, "quota_stop_weekly", 95)
+	// agy's own keys: a bare quota_stop (a host's Claude line) no longer moves agy, whose default is 100.
+	w.set(t, "quota_stop.agy", 90)
+	w.set(t, "quota_stop_weekly.agy", 95)
 
 	read(50, 8) // 92% of the week used: under 95
 	if err := guard(w, run.Id, "agy", "hydrogen", false); err != nil {
@@ -166,7 +167,8 @@ func TestAgyWeeklyRowsHaveTheWeeklyReserve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Msg.QuotaStopWeekly != 95 || u.Msg.ReviewsOnlyAgy != 70 || u.Msg.ReviewsOnlyClaude != 100 {
+	// QuotaStopWeekly is Claude's (the plan the top-level pair describes): agy's 95 is its own key and no global field.
+	if u.Msg.QuotaStopWeekly != 90 || u.Msg.ReviewsOnlyAgy != 70 || u.Msg.ReviewsOnlyClaude != 100 {
 		t.Errorf("GetUsage lines = weekly %d, agy %d, claude %d", u.Msg.QuotaStopWeekly, u.Msg.ReviewsOnlyAgy, u.Msg.ReviewsOnlyClaude)
 	}
 	for _, r := range u.Msg.AgyRows {

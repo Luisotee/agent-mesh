@@ -2596,6 +2596,40 @@ message GetUsageResponse {
   repeated PoolSize pools = 12;
   // OpenCode's models held at a limit now, with when each is free again (it has per-model caps, no percent).
   repeated string held = 13;
+  // OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+  repeated GoUsageWindow go = 14;
+  // OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+  repeated FreeModelLimit free_limits = 15;
+  // When Go's meter was read, and how: "live", "cache" or "none: <why>".
+  google.protobuf.Timestamp go_fetched_at = 16;
+  string go_source = 17;
+}
+
+// One of OpenCode Go's meter windows.
+message GoUsageWindow {
+  // "rolling" (5h), "weekly" or "monthly".
+  string key = 1;
+  // "5h", "week", "month".
+  string label = 2;
+  double used = 3;
+  // "ok" or "rate-limited".
+  string status = 4;
+  google.protobuf.Timestamp resets_at = 5;
+  // The window's reserve (quota_stop / quota_stop_weekly for this plan), and how far through it time is.
+  double reserve = 6;
+  double elapsed = 7;
+  // "ahead", "under" or "" (on pace).
+  string pace = 8;
+}
+
+// One of OpenCode's free models hit at a limit over the last 7 days.
+message FreeModelLimit {
+  string model = 1;
+  int32 hits = 2;
+  google.protobuf.Timestamp last_hit = 3;
+  google.protobuf.Timestamp resets_at = 4;
+  // A median of the tokens used between resets, per day, once there are at least 3 hits; 0 when unknown.
+  int64 est_daily_tokens = 5;
 }
 
 // A plan window's size, measured from the tokens counted between two readings of it.
