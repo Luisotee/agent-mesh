@@ -169,9 +169,13 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		return nil, err
 	}
 	defer c.HTTP.CloseIdleConnections()
+	// B runs this as the guest run's ROOT, which must say what a worker is for; a caller that may leave it out
+	// (a device or a worker, not a root) gets it derived here the way a local spawn does.
+	about, _ := spawnAbout(m, role, run)
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: m.Kind, Model: m.Model, Effort: m.Effort,
-		Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: m.About, Mcp: m.Mcp, Reviews: m.Reviews, Meta: m.Meta,
+		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews,
+		Profile: m.Profile, ExecProfile: m.ExecProfile, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
@@ -234,13 +238,11 @@ func mirrorOf(runID string, h *v1.Host, actor *v1.Actor, a *v1.Agent, now time.T
 // remoteSend forwards one message to a mirror agent's host and stores the local mirror of it.
 func (d *Daemon) remoteSend(ctx context.Context, c *remote.Client, link remoteRunLink, actor *v1.Actor, localRunID string,
 	to *v1.Agent, m *v1.SendMessageRequest, mid string, r store.Reader) (*v1.SendMessageResponse, error) {
-	re := m.Re
-	if re != "" {
+	re := ""
+	if m.Re != "" {
 		// The report answers a task that went over earlier: name it there by the remote id kept on its mirror.
-		if local, err := localMessageByRemote(r, localRunID, re); err == nil && local != "" {
-			re = local
-		} else {
-			re = ""
+		if local, err := r.MessageByID(m.Re); err == nil && local.RunId == localRunID && local.RemoteId != "" {
+			re = local.RemoteId
 		}
 	}
 	res, err := c.Mesh.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{
@@ -345,13 +347,13 @@ func (d *Daemon) resumeRemoteMirrors(ctx context.Context) {
 
 func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string) error {
 	r := d.store.Read(ctx)
-	h, err := r.GetHost(l.HostID)
+	h, err := r.GetHostByHostID(l.HostID)
 	if errors.Is(err, store.ErrNotFound) {
 		return err
 	} else if err != nil {
 		return err
 	}
-	local, err := r.GetRemoteRunByRunID(h.HostId, l.RunID)
+	local, err := r.GetRemoteRunByRunID(h.Id, l.RunID)
 	if err != nil {
 		return err
 	}
@@ -377,7 +379,8 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 		}
 		ra := res.Msg.Agent
 		if ra.State == mirror.State && ra.StateDetail == mirror.StateDetail &&
-			ra.NeedsInput == mirror.NeedsInput && ra.Phase == mirror.Phase && ra.ExitCode == mirror.ExitCode {
+			ra.NeedsInput == mirror.NeedsInput && ra.Phase == mirror.Phase && ra.ExitCode == mirror.ExitCode &&
+			proto.Equal(ra.LastActivity, mirror.LastActivity) {
 			continue
 		}
 		mirror.State, mirror.StateDetail, mirror.NeedsInput = ra.State, ra.StateDetail, ra.NeedsInput
@@ -401,17 +404,20 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			return err
 		}
 		for _, msg := range res.Msg.Messages {
-			*after = msg.Id
 			if msg.RemoteId != "" || msg.ToId != l.BridgeAgentID {
+				*after = msg.Id
 				continue
 			}
 			mirror, ok := byRemote[msg.From.GetId()]
 			if !ok {
+				*after = msg.Id
 				continue
 			}
 			if err := d.importRemoteMessage(ctx, r, h, local.LocalRunId, mirror, msg); err != nil {
-				d.log.Debug("import remote message", "message", msg.Id, "err", err)
+				// Leave the cursor on this message: the next tick retries it (dedupe makes that safe).
+				return err
 			}
+			*after = msg.Id
 		}
 		if !res.Msg.More {
 			return nil

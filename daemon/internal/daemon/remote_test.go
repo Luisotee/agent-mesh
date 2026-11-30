@@ -10,7 +10,9 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/shortdir"
 )
 
@@ -60,7 +62,7 @@ func TestRemoteSpawnMirrorsAndForwards(t *testing.T) {
 
 	res, err := a.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
 		Meta: meta("remote-spawn"), RunId: run.Id, Repo: repo, Slug: "remote-one", Task: "say hello",
-		Tier: "mid", About: "remote worker", Host: host.Id,
+		Tier: "mid", Host: host.Id,
 	}))
 	if err != nil {
 		t.Fatalf("A SpawnAgent on B: %v", err)
@@ -114,6 +116,37 @@ func TestRemoteSpawnMirrorsAndForwards(t *testing.T) {
 	if !tasked {
 		t.Fatalf("the task never reached B's worker: %+v", msgs.Msg.Messages)
 	}
+	// The mirror loop follows the guest run by the other daemon's id (not this host's row id) and imports the
+	// worker's report: the bug that killed the loop on its first pass.
+	wtok, err := fsutil.ReadSecret(statedir.Paths{Dir: b.state}.AgentToken(worker.Id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wc := b.as(wtok)
+	if _, err := wc.ReadInbox(context.Background(), connect.NewRequest(&v1.ReadInboxRequest{})); err != nil {
+		t.Fatalf("B worker read its task: %v", err)
+	}
+	if _, err := wc.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
+		Meta: meta("remote-report"), To: bridge.Id, Type: v1.MessageType_MESSAGE_TYPE_DONE, Body: "first report",
+	})); err != nil {
+		t.Fatalf("B worker report: %v", err)
+	}
+	if err := a.d.MirrorOnceForTest(context.Background(), host.HostId, guest.Id); err != nil {
+		t.Fatalf("A mirror pass: %v", err)
+	}
+	mirrored, err := a.device.Mesh.ListMessages(context.Background(), connect.NewRequest(&v1.ListMessagesRequest{RunId: run.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, m := range mirrored.Msg.Messages {
+		if m.Body == "first report" && m.From != nil && m.From.Id == mirror.Id && m.RemoteId != "" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the worker's report never reached A's run: %+v", mirrored.Msg.Messages)
+	}
 	// A message to the mirror goes over to the worker.
 	if _, err := a.device.Mesh.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
 		Meta: meta("remote-send"), To: mirror.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "one more thing",
@@ -144,8 +177,8 @@ func TestRemoteSpawnMirrorsAndForwards(t *testing.T) {
 			remoteIDs++
 		}
 	}
-	if remoteIDs != 2 {
-		t.Fatalf("local mirrors of the two messages = %d, want 2: %+v", remoteIDs, local.Msg.Messages)
+	if remoteIDs != 3 {
+		t.Fatalf("local mirrors of the two sent messages and the report = %d, want 3: %+v", remoteIDs, local.Msg.Messages)
 	}
 	// A worker's report on B comes back as a message from the mirror in A's run, once.
 	ctx := context.Background()

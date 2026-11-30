@@ -311,7 +311,9 @@ func (d *Daemon) accountability(ctx context.Context) {
 		inputAfter = time.Duration(v.(float64) * float64(time.Second))
 	}
 	for _, a := range agents {
-		if !owesParent(a) || ctx.Err() != nil {
+		// A mirror has no process or terminal here: its state and activity come from its host, and a nudge would go
+		// nowhere (the remote loop reports an unreachable host to the lead separately).
+		if !owesParent(a) || a.RemoteId != "" || a.Bridge || ctx.Err() != nil {
 			continue
 		}
 		shown := d.view(a)
