@@ -68,6 +68,7 @@ class HostRefresher(
     private var waitingLoading = -1
     private var prsLoading = -1
     private var waitsLoading = -1
+    private var waitsAgain = false
     private val waitingFailed = AtomicBoolean(false)
     private val waitingComplained = AtomicBoolean(false)
     private val agentsComplained = AtomicBoolean(false)
@@ -146,7 +147,11 @@ class HostRefresher(
         if (stopped || !ready) return
         val e0 = synchronized(lock) {
             val e = epoch.get()
-            if (waitsLoading == e) return
+            if (waitsLoading == e) {
+                // One call at a time; what changed meanwhile is asked for once this call is done.
+                waitsAgain = true
+                return
+            }
             waitsLoading = e
             e
         }

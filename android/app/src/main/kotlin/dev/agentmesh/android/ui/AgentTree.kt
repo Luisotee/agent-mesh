@@ -43,29 +43,25 @@ fun stripAgents(row: LeadRow, current: Agent, waits: Map<String, AgentWait>, sho
     val out = ArrayList<Agent>()
     fun walk(w: WorkerRow) {
         out.add(w.agent)
-        w.helpers.filter { showResting || live(it) }.forEach { out.add(it) }
+        // A reviewer or asker is the last chip's count, never a chip of its own.
         w.workers.filter { showResting || workerLive(it) }.forEach(::walk)
     }
     row.lead?.let { out.add(it) }
-    row.helpers.filter { showResting || live(it) }.forEach { out.add(it) }
     row.workers.filter { showResting || workerLive(it) }.forEach(::walk)
     // The open agent is always reachable, even when it is over and folded away.
     if (out.none { it.id == current.id }) out.add(current)
     return out
 }
 
-/** Every reviewer and asker of the run that the strip shows (its last chip): live ones unless [showResting]. */
-fun stripHelpers(row: LeadRow, waits: Map<String, AgentWait>, current: Agent, showResting: Boolean): List<Agent> {
-    fun live(a: Agent) = isActive(a, a.id in row.waiting, waits[a.id], a.id == current.id)
-    val helpers = row.helpers + row.workers.flatMap { allHelpers(it) }
-    return if (showResting) helpers else helpers.filter(::live)
-}
+/** Every reviewer and asker of the run, as the strip's last chip counts them ("·2 reviews"): they are not rows of their own. */
+fun stripHelpers(row: LeadRow): List<Agent> = row.helpers + row.workers.flatMap { allHelpers(it) }
 
 private fun allHelpers(w: WorkerRow): List<Agent> = w.helpers + w.workers.flatMap(::allHelpers)
 
-/** How many agents of the run the strip keeps out as resting. */
+/** How many agents of the run the strip keeps out as resting (a reviewer or asker is always in the chip, never counted here). */
 fun restingCount(row: LeadRow, waits: Map<String, AgentWait>, current: Agent): Int {
-    val all = listOfNotNull(row.lead) + row.helpers + row.workers.flatMap { listOf(it.agent) + allHelpers(it) }
+    fun workers(w: WorkerRow): List<Agent> = listOf(w.agent) + w.workers.flatMap(::workers)
+    val all = listOfNotNull(row.lead) + row.workers.flatMap(::workers)
     return (all.size - stripAgents(row, current, waits, showResting = false).size).coerceAtLeast(0)
 }
 
@@ -85,7 +81,7 @@ fun TreeStrip(
     var asked by rememberSaveable { mutableStateOf("") }
     val showResting = asked == scope
     val agents = stripAgents(row, current, waits, showResting)
-    val helpers = stripHelpers(row, waits, current, showResting)
+    val helpers = stripHelpers(row)
     val resting = restingCount(row, waits, current)
     if (agents.size < 2 && helpers.isEmpty() && resting == 0) return
     Row(

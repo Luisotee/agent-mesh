@@ -46,13 +46,13 @@ class AgentTreeTest {
     }
 
     @Test fun `every agent shows when the resting ones are asked for`() {
-        assertEquals(listOf("lead", "working", "idle", "rev", "own", "asked"), stripAgents(row, working, waits, showResting = true).map { it.id })
-        assertEquals(listOf("rev"), stripHelpers(row, waits, working, showResting = true).map { it.id })
-        assertEquals(emptyList<String>(), stripHelpers(row, waits, working, showResting = false).map { it.id })
+        assertEquals(listOf("lead", "working", "idle", "own", "asked"), stripAgents(row, working, waits, showResting = true).map { it.id })
+        // The reviewer is the chip's count always, whether it rests or not.
+        assertEquals(listOf("rev"), stripHelpers(row).map { it.id })
     }
 
     @Test fun `the resting count is what the strip keeps out`() {
-        // idle and its ended reviewer rest; the lead, the working one, own (its own wait) and asked (waits on the user) show.
-        assertEquals(2, restingCount(row, waits, working))
+        // idle rests; the lead, the working one, own (its own wait) and asked (waits on the user) show; the reviewer is the chip.
+        assertEquals(1, restingCount(row, waits, working))
     }
 }

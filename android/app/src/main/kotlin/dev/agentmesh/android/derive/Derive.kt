@@ -130,8 +130,8 @@ fun holdsOnItsOwn(w: AgentWait?): Boolean =
 
 /**
  * Whether an agent is live, for the drawer's tree and the strip: working, starting, needing input, limited, in error or
- * unknown; an idle one only when something waits on it, it owes an answer, or it holds on its own; a run's lead, the open
- * agent and one that just started always. A finished or stopped agent is resting. The desktop's `isActive`.
+ * unknown; an idle one only when something waits on it, it owes an answer, or it holds on its own; a run's lead and the
+ * open agent always. A finished or stopped agent is resting. The desktop's `isActive`.
  */
 fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boolean {
     if (keep || a.role == AgentRole.AGENT_ROLE_ROOT) return true

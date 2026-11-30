@@ -52,6 +52,7 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.leadRowOf
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.ui.chat.ChatTab
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
@@ -132,7 +133,11 @@ fun AgentScreen(
             Text("This agent isn't on the host (any more).", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Scaffold
         }
-        val row = remember(state.runs, state.agents, agentId) { leadRowOf(SidebarHost(runtime.hostId, "", true, false, state.runs, state.agents, emptySet()), agentId) }
+        // What waits (the user's, and a worker's plan to its lead) keeps an idle agent live in the strip, as on the desktop.
+        val row = remember(state.runs, state.agents, state.waiting, state.messages, state.agentWaits, agentId) {
+            val waiting = waitingAllFor(state).mapTo(HashSet()) { it.agent.id }
+            leadRowOf(SidebarHost(runtime.hostId, "", true, false, state.runs, state.agents, waiting, agentWaits = state.agentWaits), agentId)
+        }
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
             // The model the agent runs on (a tap changes it) and a switch under way.
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
