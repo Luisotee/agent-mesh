@@ -769,7 +769,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 							return failedPrecondition("every model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain, ", "), soonest.UTC().Format(time.RFC3339))
 						}
-						return failedPrecondition("no free model in the %s %s chain (%s) to move %s to",
+						return failedPrecondition("no model of the %s %s chain (%s) may run (held, or an OpenCode Go model not in `opencode.go_models`); nothing to move %s to",
 							a.Kind, phaseTier, strings.Join(chain, ", "), a.Name)
 					}
 				} else {

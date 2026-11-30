@@ -356,7 +356,7 @@ var opencodeGoAllowed = []string{
 
 // opencodeStrongNote: OpenCode's strong tier is DeepSeek on Go, which plans well-scoped work it then executes; open
 // design and the daemon's hardest parts still plan on Claude, and the root picks per task.
-const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). DeepSeek V4.1 Flash is the cheap Go model the chains use; the dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the shared allowance many times faster and are refused unless added to `opencode.go_models`"
+const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). DeepSeek V4.1 Flash is the cheap Go model the chains use; the dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the shared allowance many times faster and are refused, not even by name, unless added to `opencode.go_models`"
 
 // tierDefaults are the shipped tiers (docs/model-routing-research.md, section 5). effort is what the tier plans and
 // works at; exec is what a planned task executes at once `mesh approve` picks the tier without an effort (Opus

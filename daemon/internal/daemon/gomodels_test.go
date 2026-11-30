@@ -183,3 +183,69 @@ func TestRetiringAWorkerRetiresItsPeerAskersAndTheyStayRetired(t *testing.T) {
 		t.Errorf("a resume of a retired parent's asker: want a refusal, got %v", err)
 	}
 }
+
+// A quota move whose chain ends in a disallowed Go model has nowhere to go: it is refused, never landing on it.
+func TestGoModelNextRefusedAtTheEndOfTheChain(t *testing.T) {
+	w := startReopen(t, fastPass, goModelsListed)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	repo := gitRepo(t)
+	w.set(t, "tiers.opencode.mid.model", []any{"opencode/deepseek-v4.1-flash-free", "opencode-go/glm-5.3"})
+	res, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
+		RunId: run.Id, Repo: repo, Slug: "go-last", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind, Tier: "mid"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := w.opencodeTurn(t, w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE), "hello")
+	if a.Model != "opencode/deepseek-v4.1-flash-free" {
+		t.Fatalf("started on %q", a.Model)
+	}
+	_, err = w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: a.Id, Next: true}))
+	if err == nil || !strings.Contains(err.Error(), "opencode.go_models") {
+		t.Errorf("--next onto the last, disallowed Go model: want a refusal naming opencode.go_models, got %v", err)
+	}
+	if got := w.agent(a.Id); got.Model != "opencode/deepseek-v4.1-flash-free" {
+		t.Errorf("the refused --next moved it to %q", got.Model)
+	}
+}
+
+// A task sent to a stopped agent on a Go model the host no longer allows is stored (not lost to a failed write), and
+// the send says why it stayed stopped.
+func TestGoModelSendToAStoppedAgentStoresTheTaskAndTheReason(t *testing.T) {
+	w := startReviews(t, fastPass, goModelsListed)
+	ctx := context.Background()
+	res, err := w.asRoot.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
+		RunId: w.run.Id, Repo: w.pr.repo, Slug: "go-stopped", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind,
+		Model: "opencode-go/deepseek-v4.1-flash"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := w.opencodeTurn(t, w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE), "hello")
+	if _, err := w.asRoot.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: a.Id})); err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(a.Id, v1.AgentState_AGENT_STATE_RETIRED)
+	w.set(t, "opencode.go_models", []any{})
+	sent, err := w.asRoot.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: a.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "one more thing"}))
+	if err != nil {
+		t.Fatalf("a send must store the task, not fail: %v", err)
+	}
+	if sent.Msg.Resumed != nil || !strings.Contains(sent.Msg.ResumeError, "opencode.go_models") {
+		t.Errorf("a task to the stopped agent: resumed %v, reason %q", sent.Msg.Resumed, sent.Msg.ResumeError)
+	}
+	if got := w.agent(a.Id); got.State != v1.AgentState_AGENT_STATE_RETIRED {
+		t.Errorf("the agent left %v", got.State)
+	}
+}
+
+// An OpenCode root that names no tier or model runs on OpenCode's own default, which the daemon can't check: refused.
+func TestGoModelOpenCodeRootWithNoModelRefused(t *testing.T) {
+	w := startReopen(t, fastPass, goModelsListed)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test root",
+		RunId: run.Id, Repo: gitRepo(t), Slug: "oc-root", Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: opencode.Kind}))
+	if err == nil || connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "opencode.go_models") {
+		t.Errorf("an OpenCode root with no tier or model: want InvalidArgument naming opencode.go_models, got %v", err)
+	}
+}
