@@ -32,10 +32,11 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
+	buildinfo "github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
-// Version is mesh-term's version.
-const Version = "0.1.0-dev"
+// Version is mesh-term's version (the release tag in a released binary).
+var Version = buildinfo.Version
 
 // Defaults.
 const (

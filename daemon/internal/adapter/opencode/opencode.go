@@ -99,9 +99,87 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 	}), nil
 }
 
-// DecodeHook returns empty: OpenCode has no hooks.
-func (a *Adapter) DecodeHook(context.Context, *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
-	return connect.NewResponse(&adapterv1.DecodeHookResponse{}), nil
+// statusCodeOf reads an error's status code, which OpenCode reports as a number or a string; anything else is 0
+// (an unreadable one must not make the whole event a DecodeError).
+func statusCodeOf(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var n int
+	if json.Unmarshal(raw, &n) == nil {
+		return n
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		n, _ = strconv.Atoi(strings.TrimSpace(s))
+	}
+	return n
+}
+
+// DecodeHook reads the mesh plugin's event (`share/opencode/mesh-plugin.js`). A turn's end is a TurnEnded. A turn that
+// failed is classified here, by one rule: the abort error is an idle end (as the poll treats `MessageAbortedError`), a
+// usage or availability error is a RateLimited (the poll's `ClassifyReplyError`, so a limit the plugin reports first is
+// not overwritten as a plain error), and everything else a TurnFailed. A payload it can't read is a DecodeError; an
+// event it doesn't know, or one of another session (a subagent's child session), is nothing.
+func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
+	m := req.Msg
+	out := &adapterv1.DecodeHookResponse{}
+	emit := func(ev *adapterv1.AgentEvent) {
+		ev.Time = m.FiredAt
+		out.Events = append(out.Events, ev)
+	}
+	var p struct {
+		Event     string `json:"event"`
+		SessionID string `json:"sessionID"`
+		Error     *struct {
+			Name         string          `json:"name"`
+			Message      string          `json:"message"`
+			StatusCode   json.RawMessage `json:"statusCode"`
+			ResponseBody string          `json:"responseBody"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(m.Payload, &p); err != nil {
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_DecodeError{DecodeError: &adapterv1.DecodeError{Error: err.Error()}}})
+		return connect.NewResponse(out), nil
+	}
+	// One session's turn at a time: an event of another session (a `task` subagent's child session) is nothing, and so
+	// is one that arrives before the daemon has learned the agent's session id — the poll of opencode.db ends that
+	// first turn, late but safely, rather than risking a child's event for the parent's.
+	if p.SessionID != "" && p.SessionID != m.SessionId {
+		return connect.NewResponse(out), nil
+	}
+	switch p.Event {
+	case "idle":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+	case "error":
+		e := p.Error
+		if e == nil {
+			e = &struct {
+				Name         string          `json:"name"`
+				Message      string          `json:"message"`
+				StatusCode   json.RawMessage `json:"statusCode"`
+				ResponseBody string          `json:"responseBody"`
+			}{}
+		}
+		if e.Name == "MessageAbortedError" {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+			return connect.NewResponse(out), nil
+		}
+		if hit, ok := ClassifyReplyError("hook", e.Name, e.Message, e.ResponseBody, statusCodeOf(e.StatusCode)); ok {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{
+				Message: hit.Message, ResetIn: hit.ResetIn}}})
+			return connect.NewResponse(out), nil
+		}
+		text := firstLine(e.Message)
+		if text == "" {
+			text = firstLine(e.Name)
+		}
+		if text == "" {
+			text = "the model call failed"
+		}
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{Error: text}}})
+	}
+	return connect.NewResponse(out), nil
 }
 
 // DescribeModel returns empty: OpenCode model IDs do not encode effort.
@@ -779,7 +857,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		guard := func(name string) string {
 			return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(share, "opencode", name))}).String()
 		}
-		plugins := []string{guard("kill-guard.js")}
+		// The mesh plugin reports a turn's end (and a failed one) through `mesh hook opencode` at once, and refuses the
+		// `question` tool: OpenCode has no hooks, and a worker's question is its parent's.
+		plugins := []string{guard("mesh-plugin.js"), guard("kill-guard.js")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
 			// A read-only or planning agent's bash is fenced by patterns; this closes what no pattern sees, a bare
 			// redirect (`> file`, `>> file`), which OpenCode 1.19.6 runs with no rule asked.
@@ -970,6 +1050,9 @@ type SessionInfo struct {
 	// UpdatedAt is when the open reply (Status "working") last changed: the later of its own row and its newest
 	// part's. A reply that stays open with this unchanged for minutes is stalled. Zero when the DB doesn't say.
 	UpdatedAt time.Time
+	// ToolRunning is whether the open reply's newest part is a tool call still running (a bash command, a test suite):
+	// the reply is not a stalled stream then, it is a long tool, and the daemon gives it longer.
+	ToolRunning bool
 }
 
 type opencodeMessage struct {
@@ -1068,6 +1151,7 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 	if lastMsg.Role == "user" || (lastMsg.Role == "assistant" && (lastMsg.Time.Completed == 0 || lastMsg.Finish == "tool-calls") && lastMsg.Error == nil) {
 		out.Status = "working"
 		out.UpdatedAt = replyUpdatedAt(db, lastID)
+		out.ToolRunning = latestPartRunning(db, lastID)
 		return out, nil
 	}
 	if lastMsg.Role == "assistant" && lastMsg.Error != nil {
@@ -1107,6 +1191,37 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 
 // replyUpdatedAt is when a message, or any of its parts, last changed, from the DB's time_updated columns; zero when
 // they can't be read (an older schema), so no stall is ever read from a DB that doesn't say.
+// latestPartRunning reports whether a message has a tool call still running (a part whose state says "running"), not
+// only whether its newest one is: one assistant message can issue parallel tool calls, and one of them finishing while
+// another runs must not drop the longer tool threshold. An older schema, or a part that can't be read, says no: the
+// plain stall threshold applies then.
+func latestPartRunning(db *sql.DB, messageID string) bool {
+	rows, err := db.Query(`SELECT data FROM part WHERE message_id = ?`, messageID)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) != nil {
+			continue
+		}
+		var p struct {
+			Type  string `json:"type"`
+			State struct {
+				Status string `json:"status"`
+			} `json:"state"`
+		}
+		if json.Unmarshal([]byte(raw), &p) != nil {
+			continue
+		}
+		if p.Type == "tool" && p.State.Status == "running" {
+			return true
+		}
+	}
+	return false
+}
+
 func replyUpdatedAt(db *sql.DB, messageID string) time.Time {
 	var ms sql.NullInt64
 	if err := db.QueryRow(`SELECT time_updated FROM message WHERE id = ?`, messageID).Scan(&ms); err != nil || !ms.Valid {

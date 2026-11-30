@@ -189,6 +189,26 @@ func TestAFreshQuestionStartsAnAskerWithTheReadOnlyPrefix(t *testing.T) {
 	}
 }
 
+// A model with a CLI prefix names its kind; a model with no prefix and no --kind is refused instead of starting a
+// Claude agent on it. Both a fresh asker and a single reviewer.
+func TestAnAskModelNamesItsCLIOrIsRefused(t *testing.T) {
+	w := startReviews(t)
+	ctx := context.Background()
+	w.pr.push(t, "the feature")
+	fresh := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Model: "opencode/go-model", Body: "Where is the retry logic?"}).Agents[0]
+	if fresh.Kind != "opencode" {
+		t.Fatalf("a fresh asker on an opencode/ model runs on %q, want opencode", fresh.Kind)
+	}
+	one := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: w.pr.url(), Size: "small", Model: "opencode-go/deepseek-v4.1-flash"})
+	if len(one.Agents) != 1 || one.Agents[0].Kind != "opencode" {
+		t.Fatalf("a single reviewer on an opencode-go/ model: %v", one.Agents)
+	}
+	_, err := w.asRoot.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Model: "sonnet", Body: "x"}))
+	if code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "--kind") || !strings.Contains(err.Error(), "opencode/") {
+		t.Fatalf("a model with no CLI prefix and no --kind: %v", err)
+	}
+}
+
 func TestAskingAnExistingAgentSendsItAReadOnlyTaskAndResumesARetiredOne(t *testing.T) {
 	w := startReviews(t)
 	ctx := context.Background()

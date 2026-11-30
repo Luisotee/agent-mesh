@@ -366,9 +366,10 @@ func guardPlugins(t *testing.T, env map[string]string) []string {
 // rules, but a redirect is invisible to them). Every agent but a standalone session loads the kill guard.
 func TestTheRedirectGuardsOfAFencedAndAnUnfencedBash(t *testing.T) {
 	share := filepath.Join(shortdir.New(t), "share")
+	mesh := "file://" + share + "/opencode/mesh-plugin.js"
 	kill := "file://" + share + "/opencode/kill-guard.js"
-	readonly := []string{kill, "file://" + share + "/opencode/readonly-guard.js"}
-	edit := []string{kill, "file://" + share + "/opencode/edit-guard.js"}
+	readonly := []string{mesh, kill, "file://" + share + "/opencode/readonly-guard.js"}
+	edit := []string{mesh, kill, "file://" + share + "/opencode/edit-guard.js"}
 	for _, c := range []struct {
 		name       string
 		role       agentmeshv1.AgentRole

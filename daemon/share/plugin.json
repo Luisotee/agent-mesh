@@ -1,0 +1,8 @@
+{
+  "name": "agent-mesh",
+  "description": "agent-mesh's own declarative plugin: the skills its agents and users run, and later the profiles and prompts it ships.",
+  "api": 1,
+  "kind": "declarative",
+  "content": ["skills"],
+  "about": "The share folder installed by install.sh. meshd loads its skills for each Claude agent with --plugin-dir; agy agents read the SKILL.md files, and install.sh links them into ~/.claude/skills and ~/.gemini/config/skills. A profile in profiles/<name>.md is reachable as agent-mesh:<name>."
+}

@@ -1,0 +1,11 @@
+{
+  "name": "make-concise",
+  "description": "Rewrite a repo's rules files concisely without losing a rule.",
+  "author": {
+    "name": "Luisotee"
+  },
+  "homepage": "https://github.com/Luisotee/agent-mesh",
+  "repository": "https://github.com/Luisotee/agent-mesh",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": ["rules", "documentation", "claude-md", "agents-md"]
+}
