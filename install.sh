@@ -131,11 +131,24 @@ unit_path_dropin() { # a unit's drop-in: the PATH of this shell (systemd's own i
 
 daemon_install() {
   local go stage unit created=() d
-  go="$(find_go)" || { echo "install.sh: needs Go (go on PATH, or ~/.local/go/bin/go)" >&2; return 1; }
-  local need
-  for need in cmd share/protocol share/skills; do
-    [[ -d "$REPO/daemon/$need" ]] || { echo "install.sh: $REPO/daemon/$need is missing; nothing was changed" >&2; return 1; }
-  done
+  # A release archive is a prebuilt tree: bin/, share/, packaging/ and rules/ at the root, no daemon/cmd to
+  # build from. It installs the same way, with no Go on the host.
+  local prebuilt=0
+  if [[ ! -d "$REPO/daemon/cmd" && -x "$REPO/bin/mesh" ]]; then
+    prebuilt=1
+    local need
+    for need in share/protocol share/skills packaging/systemd; do
+      [[ -d "$REPO/$need" ]] || { echo "install.sh: $REPO/$need is missing; nothing was changed" >&2; return 1; }
+    done
+  else
+    go="$(find_go)" || { echo "install.sh: needs Go (go on PATH, or ~/.local/go/bin/go)" >&2; return 1; }
+    local need
+    for need in cmd share/protocol share/skills; do
+      [[ -d "$REPO/daemon/$need" ]] || { echo "install.sh: $REPO/daemon/$need is missing; nothing was changed" >&2; return 1; }
+    done
+  fi
+  local share_src="$REPO/daemon/share" unit_src="$REPO/daemon/packaging/systemd"
+  if [[ "$prebuilt" == 1 ]]; then share_src="$REPO/share"; unit_src="$REPO/packaging/systemd"; fi
   has claude || has agy || echo "warning: neither Claude Code (claude) nor agy is on PATH; the daemon needs at least one to run agents (and its units get this PATH)" >&2
   # The folders this run creates are removed again if it fails before installing anything.
   d="$DAEMON_LIB"
@@ -143,19 +156,27 @@ daemon_install() {
   mkdir -p "$DAEMON_LIB"
   stage="$(mktemp -d "$DAEMON_LIB/.stage.XXXXXX")"
   trap 'rm -rf "$stage"; for d in "${created[@]}"; do rmdir "$d" 2>/dev/null || true; done' RETURN
-  # Everything is built before anything is replaced: a failed build leaves the installed daemon as it was.
-  echo "building the daemon (go build)..."
+  # Everything is ready before anything is replaced: a failed build or copy leaves the installed daemon as it was.
   mkdir -p "$stage/bin"
-  local pkgs=()
-  for b in "${DAEMON_BINS[@]}"; do pkgs+=("./cmd/$b"); done
-  (cd "$REPO/daemon" && "$go" build -trimpath -tags "$DAEMON_TAGS" -o "$stage/bin/" "${pkgs[@]}") \
-    || { echo "install.sh: the build failed; nothing was changed" >&2; return 1; }
+  if [[ "$prebuilt" == 1 ]]; then
+    echo "installing the prebuilt release (no build)..."
+    for b in "${DAEMON_BINS[@]}"; do
+      cp "$REPO/bin/$b" "$stage/bin/$b" \
+        || { echo "install.sh: $REPO/bin/$b is missing; nothing was changed" >&2; return 1; }
+    done
+  else
+    echo "building the daemon (go build)..."
+    local pkgs=()
+    for b in "${DAEMON_BINS[@]}"; do pkgs+=("./cmd/$b"); done
+    (cd "$REPO/daemon" && "$go" build -trimpath -tags "$DAEMON_TAGS" -o "$stage/bin/" "${pkgs[@]}") \
+      || { echo "install.sh: the build failed; nothing was changed" >&2; return 1; }
+  fi
   for b in "${DAEMON_BINS[@]}"; do
-    [[ -x "$stage/bin/$b" ]] || { echo "install.sh: the build made no $b; nothing was changed" >&2; return 1; }
+    [[ -x "$stage/bin/$b" ]] || { echo "install.sh: no $b was staged; nothing was changed" >&2; return 1; }
   done
   # Every fallible copy is made before the first replacement; what follows is renames.
-  cp -R "$REPO/daemon/share" "$stage/share" \
-    || { echo "install.sh: copying daemon/share failed; nothing was changed" >&2; return 1; }
+  cp -R "$share_src" "$stage/share" \
+    || { echo "install.sh: copying $share_src failed; nothing was changed" >&2; return 1; }
   mkdir -p "$DAEMON_LIB/bin"
   # One rename per file: a running meshd or mesh-term keeps the old inode, so an upgrade never breaks it.
   local term_changed=0 had_term=0
@@ -170,8 +191,8 @@ daemon_install() {
   echo "installed $DAEMON_LIB/share"
   mkdir -p "$UNIT_DIR"
   for unit in "${DAEMON_UNITS[@]}"; do
-    [[ "$unit" != agent-mesh-term.service ]] || same "$REPO/daemon/packaging/systemd/$unit" "$UNIT_DIR/$unit" || term_changed=1
-    cp "$REPO/daemon/packaging/systemd/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
+    [[ "$unit" != agent-mesh-term.service ]] || same "$unit_src/$unit" "$UNIT_DIR/$unit" || term_changed=1
+    cp "$unit_src/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
     mkdir -p "$UNIT_DIR/$unit.d"
     unit_path_dropin >"$UNIT_DIR/$unit.d/path.conf.new"
     if [[ "$unit" == agent-mesh-term.service ]]; then
