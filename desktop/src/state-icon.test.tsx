@@ -7,14 +7,18 @@ import { AgentSchema, AgentState } from './gen/agentmesh/v1/types_pb'
 const exited = (exitCode: number, stateDetail: string) => create(AgentSchema, { id: 'a', name: 'a', state: AgentState.EXITED, exitCode, stateDetail })
 
 describe('StateIcon motion', () => {
-  it('keeps the working spinner spinning (the fade-in of a changed state would override it) and fades the others in', () => {
-    const { unmount } = render(<StateIcon agent={create(AgentSchema, { id: 'a', name: 'a', state: AgentState.WORKING })} />)
+  it('cross-fades a changed state: the new icon comes in as the old one goes, and the spinner keeps spinning', async () => {
+    const agent = (state: AgentState) => create(AgentSchema, { id: 'a', name: 'a', state })
+    const { rerender } = render(<StateIcon agent={agent(AgentState.IDLE)} />)
+    expect(screen.getByLabelText('idle')).toBeInTheDocument()
+    rerender(<StateIcon agent={agent(AgentState.WORKING)} />)
+    // The fade is the wrapper's (opacity and scale, motion's), so the spinner's own animation is not overridden.
     const spin = screen.getByLabelText('working')
     expect(spin).toHaveClass('animate-spin')
-    expect(spin).not.toHaveClass('animate-state-in')
-    unmount()
-    render(<StateIcon agent={create(AgentSchema, { id: 'a', name: 'a', state: AgentState.IDLE })} />)
-    expect(screen.getByLabelText('idle')).toHaveClass('animate-state-in')
+    const fade = spin.parentElement!
+    expect(fade.className).not.toContain('animate-state-in')
+    // jsdom draws no frames: the wrapper starts faded and motion takes it to 1 in the real window.
+    expect(fade.getAttribute('style')).toMatch(/opacity: 0/)
   })
 })
 

@@ -173,8 +173,9 @@ public interface ResumeAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-   * had, dropping any exclusive server another live agent now holds.
+   * Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+   * an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+   * carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
    * </pre>
    *
    * <code>repeated string mcp = 12 [json_name = "mcp"];</code>
@@ -184,8 +185,9 @@ public interface ResumeAgentRequestOrBuilder extends
       getMcpList();
   /**
    * <pre>
-   * Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-   * had, dropping any exclusive server another live agent now holds.
+   * Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+   * an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+   * carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
    * </pre>
    *
    * <code>repeated string mcp = 12 [json_name = "mcp"];</code>
@@ -194,8 +196,9 @@ public interface ResumeAgentRequestOrBuilder extends
   int getMcpCount();
   /**
    * <pre>
-   * Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-   * had, dropping any exclusive server another live agent now holds.
+   * Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+   * an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+   * carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
    * </pre>
    *
    * <code>repeated string mcp = 12 [json_name = "mcp"];</code>
@@ -205,8 +208,9 @@ public interface ResumeAgentRequestOrBuilder extends
   java.lang.String getMcp(int index);
   /**
    * <pre>
-   * Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-   * had, dropping any exclusive server another live agent now holds.
+   * Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+   * an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+   * carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
    * </pre>
    *
    * <code>repeated string mcp = 12 [json_name = "mcp"];</code>

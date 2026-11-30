@@ -1902,8 +1902,8 @@ type SpawnAgentRequest struct {
 	// The execution tier, when known before the plan is read; ApproveAgent may name another.
 	ExecTier string `protobuf:"bytes,13,opt,name=exec_tier,json=execTier,proto3" json:"exec_tier,omitempty"`
 	// Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-	// such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-	// (else every server loads already).
+	// such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+	// claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
 	Mcp []string `protobuf:"bytes,14,rep,name=mcp,proto3" json:"mcp,omitempty"`
 	// Who runs the review rounds of this worker's PR: "worker", "relay" (the worker runs them as a relay, for a risky PR)
 	// or "root"; empty means the `review.by` setting.
@@ -6950,8 +6950,9 @@ type ResumeAgentRequest struct {
 	Compact string `protobuf:"bytes,10,opt,name=compact,proto3" json:"compact,omitempty"`
 	// What the compaction keeps, instead of the default for the task.
 	Focus string `protobuf:"bytes,11,opt,name=focus,proto3" json:"focus,omitempty"`
-	// Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-	// had, dropping any exclusive server another live agent now holds.
+	// Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+	// an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+	// carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
 	Mcp []string `protobuf:"bytes,12,rep,name=mcp,proto3" json:"mcp,omitempty"`
 	// With a task: what the agent is for from now on (see `SendMessageRequest.about`).
 	About         string `protobuf:"bytes,13,opt,name=about,proto3" json:"about,omitempty"`
