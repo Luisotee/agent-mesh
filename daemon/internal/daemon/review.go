@@ -38,6 +38,7 @@ const (
 		"Don't run the full suite or the repo's gates and don't read CI; run a targeted test only when a hunk needs it. " +
 		"Judge every hunk, then stop, with at most 10 findings."
 	reviewSince      = " An earlier review covered this PR up to %s: review only what changed since (`git diff %s %s`), the fixes for that review."
+	reviewNoChange   = " You last reviewed it at %s and the head has not moved: there is no new commit to review. Say that; if you expected fixes, they were not pushed."
 	reviewAgain      = " You last reviewed it at %s: say which of your earlier findings are fixed, and review what changed since (`git diff %s %s`)."
 	reviewAgainWhole = " You last reviewed it at %s, but the branch was rebased or merged its base since, so `git diff %s %s` holds more " +
 		"than the fixes: review the whole PR again and say which of your earlier findings are fixed."
@@ -79,8 +80,12 @@ type reviewSpec struct {
 func reviewTask(s reviewSpec) string {
 	pr := s.pr
 	head := short(pr.Head)
+	noNew := s.last != "" && short(s.last) == head
 	change := fmt.Sprintf(reviewShowOnly, pr.Show)
-	if s.material != "" {
+	switch {
+	case noNew:
+		change = "the head has not moved since your last review."
+	case s.material != "":
 		change = fmt.Sprintf(reviewMaterialNote, pr.Show)
 	}
 	where := fmt.Sprintf(reviewFresh, change)
@@ -90,8 +95,12 @@ func reviewTask(s reviewSpec) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, reviewPrefix, pr.URL, " at "+head, where)
 	b.WriteString(" " + reviewBudget)
-	b.WriteString(s.material)
+	if !noNew {
+		b.WriteString(s.material)
+	}
 	switch {
+	case noNew:
+		fmt.Fprintf(&b, reviewNoChange, short(s.last))
 	case s.last != "" && s.narrow && s.reused:
 		fmt.Fprintf(&b, reviewAgain, short(s.last), short(s.last), head)
 	case s.last != "" && s.narrow:
@@ -105,7 +114,7 @@ func reviewTask(s reviewSpec) string {
 	if n := strings.TrimSpace(s.body); n != "" {
 		b.WriteString("\n\nNotes from your parent:\n" + n)
 	}
-	if s.kind == "claude" {
+	if s.kind == "claude" && !noNew {
 		target := pr.URL
 		if s.last != "" && s.narrow {
 			target = short(s.last) + ".." + head

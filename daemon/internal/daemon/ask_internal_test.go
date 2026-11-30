@@ -66,6 +66,8 @@ func TestReviewTaskReadsLikeBinMeshsWithTheDaemonsWaitLine(t *testing.T) {
 				"/code-review high 012345678..abcdef012", "Its target covers only the commits since your last review"}, nil},
 		"asked again": {reviewSpec{pr: pr, kind: "agy", last: last, narrow: true, reused: true},
 			[]string{"You last reviewed it at 012345678: say which of your earlier findings are fixed"}, []string{"An earlier review covered"}},
+		"no new commit": {reviewSpec{pr: pr, kind: "claude", level: "high", last: pr.Head, narrow: true, reused: true},
+			[]string{"You last reviewed it at abcdef012 and the head has not moved: there is no new commit to review"}, []string{"An earlier review covered", "review only what changed"}},
 		"rebased": {reviewSpec{pr: pr, kind: "agy", last: last, reused: true},
 			[]string{"the branch was rebased or merged its base since", "review the whole PR again"}, nil},
 		"stays": {reviewSpec{pr: pr, kind: "claude", level: "high", last: last, narrow: true, reused: true, stayAt: last, stayWhy: "it is still working"},

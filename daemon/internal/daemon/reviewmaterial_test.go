@@ -79,6 +79,22 @@ func TestReviewMaterialCarriesTheHandWrittenChangeAndLeavesGeneratedCodeOut(t *t
 	if !strings.Contains(narrow, "a.go") {
 		t.Errorf("narrow material:\n%s", narrow)
 	}
+	// A re-review with no new commit has no change to hand over: the task says the head did not move.
+	if m := d.reviewMaterial(context.Background(), dir, pr, head); m != "" {
+		t.Errorf("material at the reviewed head: %q", m)
+	}
+}
+
+func TestLastDiffFileNamesTheFileTheCutStoppedIn(t *testing.T) {
+	for diff, want := range map[string]string{
+		"diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n":           "a.go",
+		"diff --git a/x/a.go b/x/a.go\ndiff --git a/y/b.go b/y/b.go\n": "y/b.go",
+		"no header here\n": "",
+	} {
+		if got := lastDiffFile(diff); got != want {
+			t.Errorf("lastDiffFile(%q) = %q, want %q", diff, got, want)
+		}
+	}
 }
 
 func TestCutUTF8CutsAtANewlineOrARuneBoundary(t *testing.T) {
