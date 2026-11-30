@@ -6,6 +6,7 @@ import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Run
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
 
@@ -25,6 +26,8 @@ data class SidebarHost(
     val agents: Map<String, Agent>,
     /** The agents that wait on the user. */
     val waiting: Set<String>,
+    /** What each idle agent waits on (`ListAgentWaits`), by agent id: an idle one holding on its own is live. */
+    val agentWaits: Map<String, AgentWait> = emptyMap(),
     /** The host's project shells (`ListShells`): each shows under the project whose folder it runs in. */
     val shells: List<ShellRow> = emptyList(),
     /** The change workers' pull requests (`ListPullRequests`), by agent id: a lead card counts what merged. */
@@ -42,6 +45,10 @@ data class LeadRow(
     val lead: Agent?,
     val helpers: List<Agent>,
     val workers: List<WorkerRow>,
+    /** The run's ended agents (exited, retired) the drawer keeps out of its tree: one quiet "Ended (N)" fold at its end. */
+    val ended: List<Agent>,
+    /** The agents of the run that wait on the user, by id. */
+    val waiting: Set<String>,
     /** Agents of the run that wait on the user. */
     val needs: Int,
     /** The run's latest activity (ms). */
@@ -94,14 +101,23 @@ private fun Run.createdMs() = if (hasCreatedAt()) createdAt.seconds * 1000 else 
 /** The nodes minus the archived ones, an archived agent's children lifted into its place (they may still run). */
 private fun unarchived(nodes: List<TreeNode>): List<TreeNode> = nodes.flatMap { if (it.agent.archived) unarchived(it.children) else listOf(it) }
 
-private class Split(val helpers: List<Agent>, val workers: List<WorkerRow>)
+private class Split(val helpers: List<Agent>, val workers: List<WorkerRow>, val ended: List<Agent>)
 
 /** A tree node's workers and helpers: read-only agents fold into the agent above them, at any depth under it. */
-private fun split(nodes: List<TreeNode>, leadRepo: String): Split {
+private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boolean): Split {
     val helpers = ArrayList<Agent>()
     val workers = ArrayList<WorkerRow>()
+    val ended = ArrayList<Agent>()
     for (n in unarchived(nodes)) {
-        val under = split(n.children, leadRepo)
+        val under = split(n.children, leadRepo, shown)
+        ended.addAll(under.ended)
+        // An agent the drawer keeps out (an ended one) goes to the fold, and what it started stays in its place.
+        if (!shown(n.agent)) {
+            ended.add(n.agent)
+            helpers.addAll(under.helpers)
+            workers.addAll(under.workers)
+            continue
+        }
         if (helper(n.agent)) {
             // Whatever a read-only agent started folds in with it.
             helpers.add(n.agent)
@@ -109,20 +125,26 @@ private fun split(nodes: List<TreeNode>, leadRepo: String): Split {
             helpers.addAll(flat(under.workers))
         } else workers.add(WorkerRow(n.agent, under.helpers, under.workers, n.agent.repo.isNotEmpty() && n.agent.repo != leadRepo))
     }
-    return Split(helpers, workers)
+    return Split(helpers, workers, ended)
 }
 
 private fun flat(rows: List<WorkerRow>): List<Agent> = rows.flatMap { listOf(it.agent) + it.helpers + flat(it.workers) }
 
-/** Every agent of a lead row: the lead, its workers and their helpers. */
-fun LeadRow.agents(): List<Agent> = listOfNotNull(lead) + helpers + flat(workers)
+/** Every agent of a lead row: the lead, its workers, their helpers and the ended ones folded away. */
+fun LeadRow.agents(): List<Agent> = listOfNotNull(lead) + helpers + flat(workers) + ended
 
 /** The workers of a lead row, at any depth. */
 fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(it) + allWorkers(it.workers) }
 
-/** The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived left out). */
-fun leadRows(h: SidebarHost): List<LeadRow> {
+/**
+ * The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived
+ * left out). With [hideEnded], an ended agent stays in the tree only while it needs attention (something waits on the
+ * user from it, or it exited by failing: a crash, a lost terminal); one stopped or retired on purpose, or that finished,
+ * folds into [LeadRow.ended].
+ */
+fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
     val out = ArrayList<LeadRow>()
+    val shown: (Agent) -> Boolean = { a -> !hideEnded || alive(a) || a.id in h.waiting || (a.state == AgentState.AGENT_STATE_EXITED && exitKind(a) == ExitKind.Failed) }
     for (t in buildTrees(h.runs, h.agents)) {
         val roots = unarchived(t.roots)
         if (t.roots.isNotEmpty() && roots.isEmpty()) continue
@@ -130,11 +152,12 @@ fun leadRows(h: SidebarHost): List<LeadRow> {
         val leadAt = roots.indexOfFirst { it.agent.role == AgentRole.AGENT_ROLE_ROOT }.coerceAtLeast(0)
         val lead = roots.getOrNull(leadAt)
         val rest = roots.filterIndexed { i, _ -> i != leadAt }
-        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty())
-        val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, 0, 0, false)
+        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown)
+        val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, parts.ended, emptySet(), 0, 0, false)
         val all = base.agents()
         out.add(
             base.copy(
+                waiting = all.filter { it.state == AgentState.AGENT_STATE_NEEDS_INPUT || it.id in h.waiting }.mapTo(LinkedHashSet()) { it.id },
                 needs = all.count { it.state == AgentState.AGENT_STATE_NEEDS_INPUT || it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
                 earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none(::alive)),
@@ -170,7 +193,7 @@ fun buildProjects(hosts: List<SidebarHost>, pins: Map<String, List<String>>): Li
         for (repo in pins[h.hostId].orEmpty()) get(h, repo)
         // A shell shows under its folder's project, which it makes appear when no run is there; an ended one is not offered again.
         for (sh in h.shells) if (!sh.exited && sh.repo.isNotEmpty()) get(h, sh.repo).shells.add(sh)
-        for (r in leadRows(h)) {
+        for (r in leadRows(h, hideEnded = true)) {
             val p = get(h, r.lead?.repo.orEmpty())
             if (r.earlier) p.earlier.add(r) else { p.runs.add(r); p.needs += r.needs }
             p.last = maxOf(p.last, r.last)

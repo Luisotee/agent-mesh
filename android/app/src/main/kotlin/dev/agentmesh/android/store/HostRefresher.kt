@@ -30,6 +30,9 @@ private const val RETRY_PRS_MS = 1_000L
  * changing state, exiting or being retired, a run stopping. A list that was on its way while one of those arrived may be
  * stale: it is shown, and fetched again after the pause.
  *
+ * What each idle agent waits on (`ListAgentWaits`: its background job, a wait it declared, an answer owed) is read on that
+ * same pause and every [waitsEveryMs]: a job ends and a deadline passes with no event.
+ *
  * The pull requests (`ListPullRequests`, which the host caches for two minutes) are read at connect and every
  * [prsEveryMs]; a PR that changes between is told by an event [applyFrame] applies itself.
  *
@@ -51,6 +54,7 @@ class HostRefresher(
     private val debounceMs: Long = 200,
     private val agentsEveryMs: Long = 30_000,
     private val prsEveryMs: Long = 60_000,
+    private val waitsEveryMs: Long = 15_000,
 ) {
     private val lock = Any()
     private var life: Job = SupervisorJob(scope.coroutineContext[Job])
@@ -65,11 +69,14 @@ class HostRefresher(
     private var prsLoading = -1
     private var permLoading = -1
     private var permAgain = false
+    private var waitsLoading = -1
+    private var waitsAgain = false
     private val waitingFailed = AtomicBoolean(false)
     private val waitingComplained = AtomicBoolean(false)
     private val agentsComplained = AtomicBoolean(false)
     private val prsComplained = AtomicBoolean(false)
     private val permComplained = AtomicBoolean(false)
+    private val waitsComplained = AtomicBoolean(false)
     private var tickers: List<Job> = emptyList()
 
     private fun launch(block: suspend CoroutineScope.() -> Unit): Job? = synchronized(lock) {
@@ -130,6 +137,44 @@ class HostRefresher(
                 delay(debounceMs)
                 synchronized(lock) { pause = null }
                 loadWaiting()
+                loadAgentWaits()
+            }
+        }
+    }
+
+    /**
+     * What each idle agent waits on (`ListAgentWaits`): a background job ends and a deadline passes with no event, so it is
+     * read again every [waitsEveryMs] as well as whenever an event could change it.
+     */
+    private suspend fun loadAgentWaits() {
+        if (stopped || !ready) return
+        val e0 = synchronized(lock) {
+            val e = epoch.get()
+            if (waitsLoading == e) {
+                // One call at a time; what changed meanwhile is asked for once this call is done.
+                waitsAgain = true
+                return
+            }
+            waitsLoading = e
+            e
+        }
+        try {
+            val api = api() ?: return
+            val rows = api.listAgentWaits()
+            if (stopped || epoch.get() != e0) return
+            waitsComplained.set(false)
+            update { withAgentWaits(it, rows) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An older host doesn't know the action; said once. The words stay as they were.
+            if (epoch.get() == e0) complain(waitsComplained, "list what the idle agents wait on", e)
+        } finally {
+            synchronized(lock) { if (waitsLoading == e0) waitsLoading = -1 }
+            // What changed while the call was out is asked for once it is done (the desktop's `waitsAgain`).
+            if (waitsAgain && epoch.get() == e0 && !stopped) {
+                waitsAgain = false
+                loadAgentWaits()
             }
         }
     }
@@ -248,10 +293,11 @@ class HostRefresher(
         when (e.payloadCase) {
             Event.PayloadCase.MESSAGE_SENT -> {
                 val t = e.messageSent.message.type
-                if (t == MessageType.MESSAGE_TYPE_PLAN || t == MessageType.MESSAGE_TYPE_QUESTION || t == MessageType.MESSAGE_TYPE_ANSWER) {
-                    waitingTouches.incrementAndGet()
-                    schedule()
-                }
+                val changesWaiting = t == MessageType.MESSAGE_TYPE_PLAN || t == MessageType.MESSAGE_TYPE_QUESTION || t == MessageType.MESSAGE_TYPE_ANSWER
+                // These change what an idle agent waits on (`ListAgentWaits`), not what waits on the user.
+                val changesWaits = t == MessageType.MESSAGE_TYPE_WAIT || t == MessageType.MESSAGE_TYPE_TASK || t == MessageType.MESSAGE_TYPE_DONE || t == MessageType.MESSAGE_TYPE_FAILED
+                if (changesWaiting) waitingTouches.incrementAndGet()
+                if (changesWaiting || changesWaits) schedule()
             }
             Event.PayloadCase.AGENT_SPAWNED, Event.PayloadCase.AGENT_STATE_CHANGED, Event.PayloadCase.AGENT_EXITED, Event.PayloadCase.AGENT_RETIRED -> {
                 agentTouches.incrementAndGet()
@@ -279,6 +325,7 @@ class HostRefresher(
         if (stopped) return
         newEpoch()
         launch { loadWaiting() }
+        launch { loadAgentWaits() }
         launch { loadPullRequests() }
         launch { loadPermissions() }
     }
@@ -290,6 +337,7 @@ class HostRefresher(
         agentsComplained.set(false)
         prsComplained.set(false)
         permComplained.set(false)
+        waitsComplained.set(false)
         waitingFailed.set(false)
     }
 
@@ -300,6 +348,7 @@ class HostRefresher(
             agentTouches.incrementAndGet()
             prTouches.incrementAndGet()
             permAgain = false
+            waitsAgain = false
             pause?.cancel()
             pause = null
         }
@@ -317,6 +366,7 @@ class HostRefresher(
             tickers = listOfNotNull(
                 launch { while (isActive) { delay(agentsEveryMs); loadAgents() } },
                 launch { while (isActive) { delay(prsEveryMs); loadPullRequests() } },
+                launch { while (isActive) { delay(waitsEveryMs); loadAgentWaits() } },
             )
         }
     }

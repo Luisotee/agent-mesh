@@ -452,6 +452,47 @@ public  final class ModelPhaseCost extends
 
   }
 
+  public static final int PROVIDER_USD_FIELD_NUMBER = 14;
+  private double providerUsd_;
+  /**
+   * <pre>
+   * What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+   * 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+   * </pre>
+   *
+   * <code>double provider_usd = 14 [json_name = "providerUsd"];</code>
+   * @return The providerUsd.
+   */
+  @java.lang.Override
+  public double getProviderUsd() {
+    return providerUsd_;
+  }
+  /**
+   * <pre>
+   * What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+   * 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+   * </pre>
+   *
+   * <code>double provider_usd = 14 [json_name = "providerUsd"];</code>
+   * @param value The providerUsd to set.
+   */
+  private void setProviderUsd(double value) {
+    
+    providerUsd_ = value;
+  }
+  /**
+   * <pre>
+   * What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+   * 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+   * </pre>
+   *
+   * <code>double provider_usd = 14 [json_name = "providerUsd"];</code>
+   */
+  private void clearProviderUsd() {
+
+    providerUsd_ = 0D;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ModelPhaseCost parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1008,6 +1049,49 @@ public  final class ModelPhaseCost extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+     * 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+     * </pre>
+     *
+     * <code>double provider_usd = 14 [json_name = "providerUsd"];</code>
+     * @return The providerUsd.
+     */
+    @java.lang.Override
+    public double getProviderUsd() {
+      return instance.getProviderUsd();
+    }
+    /**
+     * <pre>
+     * What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+     * 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+     * </pre>
+     *
+     * <code>double provider_usd = 14 [json_name = "providerUsd"];</code>
+     * @param value The providerUsd to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProviderUsd(double value) {
+      copyOnWrite();
+      instance.setProviderUsd(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+     * 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+     * </pre>
+     *
+     * <code>double provider_usd = 14 [json_name = "providerUsd"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProviderUsd() {
+      copyOnWrite();
+      instance.clearProviderUsd();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ModelPhaseCost)
   }
   @java.lang.Override
@@ -1037,11 +1121,12 @@ public  final class ModelPhaseCost extends
             "output_",
             "total_",
             "effort_",
+            "providerUsd_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0000\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0002" +
-              "\u0004\u0000\u0005\u0002\u0006\u0002\u0007\u0002\b\u0002\t\u0002\n\u0002\u000b\u0002" +
-              "\f\u0002\r\u0208";
+              "\u0000\u000e\u0000\u0000\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0002\u0004\u0000\u0005\u0002\u0006\u0002\u0007\u0002\b\u0002\t\u0002\n\u0002" +
+              "\u000b\u0002\f\u0002\r\u0208\u000e\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

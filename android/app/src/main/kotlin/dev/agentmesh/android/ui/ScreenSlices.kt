@@ -14,6 +14,7 @@ import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
@@ -67,6 +68,8 @@ data class AgentScreenState(
     val agent: Agent?,
     val run: Run?,
     val row: LeadRow?,
+    /** What each idle agent waits on (`ListAgentWaits`): the header's words and the strip's liveness. */
+    val waits: Map<String, AgentWait>,
     val clockSkewMs: Long,
     val readOnly: Boolean,
 )
@@ -79,7 +82,11 @@ fun HostState.agentScreenState(hostId: String, agentId: String): AgentScreenStat
     return AgentScreenState(
         agent = agent,
         run = agent?.let { runs[it.runId] },
-        row = agent?.let { leadRowOf(SidebarHost(hostId, "", true, false, runs, shown, emptySet()), agentId) },
+        waits = agentWaits,
+        row = agent?.let {
+            val waiting = waitingAllFor(this).mapTo(HashSet()) { w -> w.agent.id }
+            leadRowOf(SidebarHost(hostId, "", true, false, runs, shown, waiting, agentWaits = agentWaits), agentId)
+        },
         clockSkewMs = clockSkewMs,
         readOnly = isReadOnlyDevice(this),
     )

@@ -41,6 +41,8 @@ import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitRow
+import dev.agentmesh.gen.agentmesh.v1.ListAgentWaitsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPullRequestsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListWaitingRequest
@@ -79,6 +81,12 @@ import dev.agentmesh.gen.agentmesh.v1.RequestMeta
 import dev.agentmesh.gen.agentmesh.v1.ResetSettingRequest
 import dev.agentmesh.gen.agentmesh.v1.RevokeSelfRequest
 import dev.agentmesh.gen.agentmesh.v1.SetSettingRequest
+import dev.agentmesh.gen.agentmesh.v1.Schedule
+import dev.agentmesh.gen.agentmesh.v1.ScheduleRun
+import dev.agentmesh.gen.agentmesh.v1.ListSchedulesRequest
+import dev.agentmesh.gen.agentmesh.v1.ListScheduleRunsRequest
+import dev.agentmesh.gen.agentmesh.v1.EnableScheduleRequest
+import dev.agentmesh.gen.agentmesh.v1.DisableScheduleRequest
 import dev.agentmesh.gen.agentmesh.v1.Setting
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsRequest
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse
@@ -106,10 +114,11 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
     "listPermissions", "decidePermission",
     "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
+    "listSchedules", "listScheduleRuns", "enableSchedule", "disableSchedule",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -222,6 +231,9 @@ interface MeshApi {
     /** What waits on the user, as the host says (`mesh waiting`). */
     suspend fun listWaiting(): List<Waiting>
 
+    /** What each idle agent waits on (its background job, a wait it declared, an answer owed), as the host says. */
+    suspend fun listAgentWaits(): List<AgentWaitRow>
+
     /**
      * One run as the user who comes back to it needs it (the host derives it from stored state; `sinceSeq` is what this
      * device last saw, so the host counts what happened since). A fake that doesn't need it answers an empty overview.
@@ -244,6 +256,16 @@ interface MeshApi {
     suspend fun holdPullRequest(url: String, release: Boolean): List<PullRequest>
 
     suspend fun getUsage(refresh: Boolean = false): GetUsageResponse
+
+    /** The host's schedules: what starts a run or a worker on a cron spec or an event. */
+    suspend fun listSchedules(): List<Schedule>
+
+    /** A schedule's run history, newest first. */
+    suspend fun listScheduleRuns(scheduleId: String, limit: Int = 20): List<ScheduleRun>
+
+    suspend fun enableSchedule(id: String): Schedule
+
+    suspend fun disableSchedule(id: String): Schedule
 
     /** Opens a run with a title (a device may start one; its lead is spawned into it next). */
     suspend fun startRun(title: String): Run
@@ -405,6 +427,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listWaiting(): List<Waiting> = service.listWaiting(ListWaitingRequest.getDefaultInstance()).ok().waitingList
 
+    override suspend fun listAgentWaits(): List<AgentWaitRow> =
+        service.listAgentWaits(ListAgentWaitsRequest.getDefaultInstance()).ok().waitsList
+
     override suspend fun getRunOverview(runId: String, sinceSeq: Long): RunOverview =
         service.getRunOverview(GetRunOverviewRequest.newBuilder().setRunId(runId).setSinceSeq(sinceSeq).build()).ok().overview
 
@@ -424,6 +449,17 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.holdPullRequest(HoldPullRequestRequest.newBuilder().setMeta(newMeta()).setUrl(url).setRelease(release).build()).ok().pullRequestsList
 
     override suspend fun getUsage(refresh: Boolean): GetUsageResponse = service.getUsage(GetUsageRequest.newBuilder().setRefresh(refresh).build()).ok()
+
+    override suspend fun listSchedules(): List<Schedule> = service.listSchedules(ListSchedulesRequest.getDefaultInstance()).ok().schedulesList
+
+    override suspend fun listScheduleRuns(scheduleId: String, limit: Int): List<ScheduleRun> =
+        service.listScheduleRuns(ListScheduleRunsRequest.newBuilder().setScheduleId(scheduleId).setLimit(limit).build()).ok().runsList
+
+    override suspend fun enableSchedule(id: String): Schedule =
+        service.enableSchedule(EnableScheduleRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok().schedule
+
+    override suspend fun disableSchedule(id: String): Schedule =
+        service.disableSchedule(DisableScheduleRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok().schedule
 
     override suspend fun getCost(runId: String, since: String, agents: Boolean): GetCostResponse =
         service.getCost(GetCostRequest.newBuilder().setRunId(runId).setSince(since).setAgents(agents).build()).ok()

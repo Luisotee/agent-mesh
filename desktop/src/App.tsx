@@ -27,6 +27,7 @@ import { NewWorkspaceDialog } from '@/components/workspace-dialog'
 import { PairPanel } from '@/components/pair-panel'
 import { SettingsPanel } from '@/components/settings-panel'
 import { UsagePanel } from '@/components/usage-panel'
+import { SchedulesPanel } from '@/components/schedules-panel'
 import { useShortcuts } from '@/shortcuts'
 import { appPrefs } from '@/prefs'
 import { applyTheme, themeByName } from '@/theme'
@@ -200,12 +201,14 @@ function MainPane({ host }: { host: HostRuntime }) {
   const settingsOpen = useAppState((s) => s.settingsOpen)
   const pairOpen = useAppState((s) => s.pairOpen)
   const usageOpen = useAppState((s) => s.usageOpen)
+  const schedulesOpen = useAppState((s) => s.schedulesOpen)
   const agentId = useAppState((s) => (s.hostId === host.info.id ? s.agentId : undefined))
   const side = useAppState((s) => s.side)
   const watchOpen = useAppState((s) => s.watchOpen)
   if (settingsOpen) return <SettingsPanel host={host} />
   if (pairOpen) return <PairPanel key={host.info.id} host={host} />
   if (usageOpen) return <UsagePanel host={host} />
+  if (schedulesOpen) return <SchedulesPanel host={host} />
   if (watchOpen) return <WatchAll />
   if (side.length > 0) return <Panes host={host} agentId={agentId} />
   if (!agentId) return <EmptyPane host={host} />
