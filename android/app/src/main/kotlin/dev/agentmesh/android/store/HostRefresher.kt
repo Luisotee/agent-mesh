@@ -64,6 +64,7 @@ class HostRefresher(
     private var waitingLoading = -1
     private var prsLoading = -1
     private var permLoading = -1
+    private var permAgain = false
     private val waitingFailed = AtomicBoolean(false)
     private val waitingComplained = AtomicBoolean(false)
     private val agentsComplained = AtomicBoolean(false)
@@ -179,7 +180,11 @@ class HostRefresher(
         if (stopped || !ready) return
         val e0 = synchronized(lock) {
             val e = epoch.get()
-            if (permLoading == e) return
+            if (permLoading == e) {
+                // One call at a time; a change that arrived meanwhile is read again once this call is done.
+                permAgain = true
+                return
+            }
             permLoading = e
             e
         }
@@ -196,6 +201,10 @@ class HostRefresher(
             if (epoch.get() == e0) complain(permComplained, "list the permission prompts", e)
         } finally {
             synchronized(lock) { if (permLoading == e0) permLoading = -1 }
+            if (permAgain && epoch.get() == e0 && !stopped) {
+                permAgain = false
+                loadPermissions()
+            }
         }
     }
 

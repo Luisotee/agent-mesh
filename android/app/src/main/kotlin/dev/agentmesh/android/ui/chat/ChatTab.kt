@@ -195,7 +195,7 @@ fun ChatTab(
     // The prompts this agent waits on that only the user answers: cards at the foot of the conversation.
     val prompts = remember(host.permissions, agentId) { promptsFor(host.permissions, agentId) }
     // The tool calls a held prompt names, so a question's row says it is the one waiting.
-    val waitingTools = remember(host.permissions) { host.permissions.mapNotNullTo(HashSet()) { it.toolUseId.ifEmpty { null } } }
+    val waitingTools = remember(prompts) { prompts.mapNotNullTo(HashSet()) { it.toolUseId.ifEmpty { null } } }
     val waitingOn = remember(host.waiting, host.runs, host.agents, host.messages, agentId) {
         waitingAllFor(host).filter { it.agent.id == agentId }.mapNotNull { it.message?.id }.toSet()
     }

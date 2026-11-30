@@ -76,8 +76,8 @@ private fun rememberDecide(runtime: HostRuntime, p: PendingPermission): Decide {
                 } catch (e: Exception) {
                     // A prompt someone else answered first (at the terminal, from another device) is not an error to retry.
                     if (e is ApiException && e.code == Code.NOT_FOUND) {
+                        // The card stays with this line (every button off) until the next listing takes it away.
                         gone = true
-                        runtime.noteAnswered(p.id)
                         error = "Already answered (at its terminal, from another device, or it ran out)."
                     } else {
                         error = say(e)
@@ -158,7 +158,12 @@ private fun Question(q: PromptQuestion, index: Int, picks: Picks, onPicks: (Pick
     val chosen = pick?.labels.orEmpty()
     val preview = previewOf(q, picks)
     Column(Modifier.testTag("question-$index"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(q.question, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (q.header.isNotEmpty()) Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(q.header, Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(q.question, style = MaterialTheme.typography.bodyMedium)
+        }
         q.optionsList.forEach { o ->
             Row(
                 Modifier.fillMaxWidth().clickable(enabled = !disabled) { onPicks(pickOption(picks, q, o.label)) }.padding(vertical = 2.dp).testTag("option-$index-${o.label}"),
@@ -228,7 +233,7 @@ private fun ToolCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     val off = !canAct || d.busy || d.gone
     Card(p, "Permission") {
         Column(Modifier.testTag("tool-card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("wants to use ${p.tool}", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium)
+            Text("wants to use ${p.tool}", style = MaterialTheme.typography.bodyMedium)
             if (p.summary.isNotEmpty()) Text(p.summary, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp), style = MonoSmall)
             if (denying) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

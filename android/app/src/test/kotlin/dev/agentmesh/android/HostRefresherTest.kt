@@ -165,6 +165,36 @@ class HostRefresherTest {
         }
     }
 
+    /** A host whose permission listing waits for the test, call by call. */
+    private class GatedPerms(val api: RecordingApi) : dev.agentmesh.android.net.MeshApi by api {
+        val gates = ArrayDeque<kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>>()
+        val asked = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        override suspend fun listPermissions(): List<dev.agentmesh.gen.agentmesh.v1.PendingPermission> {
+            asked += 1
+            return if (gates.isEmpty()) emptyList() else gates.removeFirst().await()
+        }
+    }
+
+    @Test fun `a permission change during a listing is listed again after it`() = runTest {
+        val gated = GatedPerms(RecordingApi())
+        val first = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        val second = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        gated.gates.addLast(first); gated.gates.addLast(second)
+        val rig = Rig(gated, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.synced(); runCurrent()
+        assertEquals(1, gated.asked.size)
+        // The change arrives while the listing is out: nothing is asked yet, and the flag holds the re-read.
+        rig.refresher.event(permissionChanged(2, "p1").event); runCurrent()
+        assertEquals(1, gated.asked.size)
+        first.complete(listOf(dev.agentmesh.gen.agentmesh.v1.PendingPermission.newBuilder().setId("p1").setAgentId("w1").build()))
+        runCurrent()
+        // The stale answer is shown, then the change is read again.
+        assertEquals(2, gated.asked.size)
+        second.complete(emptyList()); runCurrent()
+        assertEquals(emptyList<String>(), rig.state.permissions.map { it.id })
+        rig.refresher.stop()
+    }
+
     @Test fun `after stop nothing is asked, not even the retry an event had scheduled`() = runTest {
         val gated = GatedPrs(RecordingApi())
         val first = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.AgentPullRequests>>()

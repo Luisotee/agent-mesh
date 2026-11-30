@@ -552,6 +552,8 @@ class AgentChatScreenTest {
         show(host(worker))
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("prompt-card").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Which color do you want?").assertIsDisplayed()
+        // The question's header is its badge.
+        compose.onNodeWithText("Color").assertIsDisplayed()
         compose.onNodeWithTag("prompt-answer").assertIsNotEnabled()
         compose.onNodeWithTag("option-0-Red").performClick()
         compose.onNodeWithTag("prompt-answer").performClick()
@@ -585,12 +587,58 @@ class AgentChatScreenTest {
         show(host(worker))
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-card").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("rm -rf build").assertIsDisplayed()
+        compose.onNodeWithText("wants to use Bash").assertIsDisplayed()
         compose.onNodeWithTag("tool-deny").performClick()
         compose.onNodeWithTag("tool-why").performTextInput("not this repo")
         compose.onNodeWithTag("tool-deny-send").performClick()
         compose.waitUntil(5_000) { api.decisions.isNotEmpty() }
         assertEquals("deny", api.decisions.last()[1])
         assertEquals("not this repo", api.decisions.last()[2])
+    }
+
+    @Test fun `a question can be dismissed, and a plan sent back with what to change`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            permissionList = listOf(pending("p1", PermissionKind.PERMISSION_KIND_QUESTION).addQuestions(
+                PromptQuestion.newBuilder().setQuestion("Which color do you want?").addOptions(PromptOption.newBuilder().setLabel("Red")),
+            ).build())
+        }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("question-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("prompt-dismiss").performClick()
+        compose.waitUntil(5_000) { api.decisions.isNotEmpty() }
+        assertEquals("deny", api.decisions.last()[1])
+        assertTrue((api.decisions.last()[2] as String).isNotEmpty())
+    }
+
+    @Test fun `a plan can be sent back with what to change`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            permissionList = listOf(pending("p1", PermissionKind.PERMISSION_KIND_PLAN).setPlan("# The plan").build())
+        }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("plan-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("plan-changes").performClick()
+        compose.onNodeWithTag("plan-why").performTextInput("change the third step")
+        compose.onNodeWithTag("plan-send-back").performClick()
+        compose.waitUntil(5_000) { api.decisions.isNotEmpty() }
+        assertEquals("deny", api.decisions.last()[1])
+        assertEquals("change the third step", api.decisions.last()[2])
+    }
+
+    @Test fun `a prompt answered elsewhere says so and its card waits for the next list`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            permissionList = listOf(pending("p1", PermissionKind.PERMISSION_KIND_TOOL).setTool("Bash").build())
+            failDecide = ApiException(Code.NOT_FOUND, "[not_found] no such prompt")
+        }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tool-allow").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Already answered (at its terminal, from another device, or it ran out).").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun `a question already asked is a row that says it waits, then what was answered`() {
