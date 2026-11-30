@@ -1,5 +1,6 @@
 package dev.agentmesh.android
 
+import dev.agentmesh.android.derive.QuotaLine
 import dev.agentmesh.android.derive.QuotaTone
 import dev.agentmesh.android.derive.countsLine
 import dev.agentmesh.android.derive.SidebarHost
@@ -7,15 +8,16 @@ import dev.agentmesh.android.derive.buildProjects
 import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.leadRows
 import dev.agentmesh.android.derive.projectKey
-import dev.agentmesh.android.derive.quotaLines
+import dev.agentmesh.android.derive.quotaSections
+import dev.agentmesh.android.derive.quotaTip
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.tone
-import dev.agentmesh.android.derive.usageView
 import dev.agentmesh.android.derive.visibleProjects
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgyTierPick
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsageWindow
@@ -143,7 +145,7 @@ class ProjectsTest {
         assertEquals(1, searchProjects(rows, "shop").single().runs.size)
     }
 
-    @Test fun `the quota lines are Claude's windows and agy's fullest row, green then amber then red`() {
+    @Test fun `the quota footer is a section per provider, its short windows and the agy row that matters`() {
         val u = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
             .setClaude(
                 ClaudeUsage.newBuilder().addAtReserve("7 d").addAtReserve("Opus")
@@ -153,11 +155,104 @@ class ProjectsTest {
             )
             .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Pro").setLeft(60))
             .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Flash").setLeft(5))
-        val lines = quotaLines(usageView(u.build()))
-        assertEquals(listOf("Claude 5 h", "Claude 7 d", "Claude Opus", "agy Gemini Flash"), lines.map { it.label })
-        assertEquals(listOf(QuotaTone.Ok, QuotaTone.Warn, QuotaTone.Over, QuotaTone.Warn), lines.map { it.tone })
-        assertEquals(95.0, lines.last().used, 0.0)
-        assertFalse(quotaLines(usageView(GetUsageResponse.getDefaultInstance())).isNotEmpty())
+        val sections = quotaSections(u.build())
+        assertEquals(listOf("Claude", "agy"), sections.map { it.name })
+        assertEquals(listOf("5h", "7d", "Opus"), sections[0].lines.map { it.label })
+        assertEquals(listOf(QuotaTone.Ok, QuotaTone.Warn, QuotaTone.Over), sections[0].lines.map { it.tone })
+        // No tier says what agy is used for: the fullest row stands for it.
+        assertEquals(listOf("Flash"), sections[1].lines.map { it.label })
+        assertEquals(95.0, sections[1].lines.single().used, 0.0)
+        assertTrue(quotaSections(GetUsageResponse.getDefaultInstance()).isEmpty())
+    }
+
+    @Test fun `a tier whose model names the agy row picks it, when the host matched no label`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Pro").setLeft(80))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Flash").setLeft(30))
+            .addAgyTiers(AgyTierPick.newBuilder().setTier("mid").setModel("flash"))
+            .setSplitReserves(true).setQuotaStopWeekly(70).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
+            .build()
+        assertEquals(listOf("Flash"), quotaSections(u)[0].lines.map { it.label })
+    }
+
+    @Test fun `the window labels read 5h and 7d, and a model window keeps its model`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(
+                ClaudeUsage.newBuilder().addAtReserve("seven-day Opus window")
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("five_hour").setLabel("five-hour window").setUsed(10.0))
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("seven_day").setLabel("seven-day window").setUsed(20.0))
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("seven_day_opus").setLabel("seven-day Opus window").setUsed(100.0)),
+            ).build()
+        assertEquals(listOf("5h", "7d", "7d Opus"), quotaSections(u)[0].lines.map { it.label })
+    }
+
+    @Test fun `an agy row a tier starts on is the one the footer shows, and minor windows wait for the reserve`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(
+                ClaudeUsage.newBuilder()
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("five_hour").setLabel("five-hour window").setUsed(40.0).setReserve(80))
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("seven_day_opus").setLabel("seven-day Opus window").setUsed(20.0)),
+            )
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Pro").setLeft(80))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Flash").setLeft(30))
+            .addAgyTiers(AgyTierPick.newBuilder().setTier("mid").setModel("gemini-3-pro").setGroup("Gemini").setLabel("Pro"))
+            .setSplitReserves(true).setQuotaStopWeekly(70).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
+            .build()
+        val sections = quotaSections(u)
+        // The Opus window is minor and off its reserve: it is left to Usage and cost.
+        assertEquals(listOf("5h"), sections[0].lines.map { it.label })
+        assertEquals(80, sections[0].lines.single().reserve)
+        assertEquals(listOf("Pro"), sections[1].lines.map { it.label })
+        assertEquals(20.0, sections[1].lines.single().used, 0.0)
+    }
+
+    @Test fun `a minor window comes back for PR reviews or at the reserve`() {
+        fun windows(vararg used: Pair<String, Double>) = ClaudeUsage.newBuilder().apply {
+            used.forEach { (key, u) ->
+                val label = when (key) { "five_hour" -> "five-hour window"; "seven_day_opus" -> "seven-day Opus"; else -> key }
+                addWindows(ClaudeUsageWindow.newBuilder().setKey(key).setLabel(label).setUsed(u))
+            }
+        }
+        val reviews = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(windows("five_hour" to 20.0, "seven_day_opus" to 80.0).addReviewsOnly("seven-day Opus"))
+        assertEquals(listOf("5h" to false, "7d Opus" to true), quotaSections(reviews.build())[0].lines.map { it.label to it.reviewsOnly })
+        val atReserve = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(windows("five_hour" to 20.0, "seven_day_opus" to 95.0).addAtReserve("seven-day Opus"))
+        assertEquals(listOf("5h" to false, "7d Opus" to true), quotaSections(atReserve.build())[0].lines.map { it.label to it.atReserve })
+    }
+
+    @Test fun `the fullest agy row stands in when no tier says which is used, and an unused pool at the reserve shows`() {
+        fun base(tiers: Boolean) = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini 4 Neon").setLabel("Neon").setLeft(60))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini and Claude models").setLabel("Shared").setLeft(80))
+            .apply { if (tiers) addAgyTiers(AgyTierPick.newBuilder().setTier("strong").setModel("Gemini 4 Neon")) }
+        // No tier says what the chain starts on: the fullest row (the lowest left) stands for agy.
+        assertEquals(listOf("Neon"), quotaSections(base(false).build())[0].lines.map { it.label })
+        // An unused pool at its reserve shows beside the row a tier starts on.
+        val spent = base(true)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini and Claude models").setLabel("Shared").setLeft(5).setAtReserve(true))
+        assertEquals(listOf("Shared" to true, "Neon" to false), quotaSections(spent.build())[0].lines.map { it.label to it.atReserve })
+    }
+
+    @Test fun `no tier name matches the real agy rows, so the fullest one stands`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini Models").setLabel("Weekly Limit Remaining").setLeft(70).setResets("2026-12-03T07:11:12Z"))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Claude and GPT models").setLabel("Five Hour Limit Remaining").setLeft(40))
+            .addAgyTiers(AgyTierPick.newBuilder().setTier("light").setModel("flash").setHasLeft(true).setLeft(70))
+            .setSplitReserves(true).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
+            .build()
+        assertEquals(listOf("Five Hour Limit Remaining" to 60.0), quotaSections(u)[0].lines.map { it.label to it.used })
+    }
+
+    @Test fun `a quota bar tells a screen reader the reset, the reviews-only line and the reserve`() {
+        val now = 1_700_000_000_000L
+        val line = QuotaLine("7d Opus", "Claude seven-day Opus", 80.0, false, 90, reviewsOnly = true, resetsAtMs = now + 60 * 60_000)
+        assertEquals(
+            "Claude seven-day Opus: 80% used, resets in 1 h 0 min, only PR reviews start on it now, the host starts nothing new from 90%",
+            quotaTip(line, now) { "never" },
+        )
+        // A reserve of 100 is no line, and agy's own span reads as it gave it.
+        assertEquals("agy Pro: 90% used, resets in 3h", quotaTip(QuotaLine("Pro", "agy Pro", 90.0, false, 100, resetsIn = "3h"), now) { "never" })
     }
 
     @Test fun `the drawer folds ended agents into one Ended fold, and keeps one that failed or waits`() {
