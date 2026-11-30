@@ -273,19 +273,52 @@ func LeanMCPConfig(env map[string]string, repo, mode string, keep, extra, except
 // skills, then the daemon's once it replaced them) and the daemon's share folder before the rename.
 var meshPluginNames = []string{"agent-mesh", "agent-mesh-daemon"}
 
+// PluginDirs are the plugin folders a launch loads: AGENT_MESH_PLUGIN_DIRS, one absolute path per line with
+// the share first, else the share from AGENT_MESH_SHARE. A folder is a Claude plugin only with its own
+// `.claude-plugin/plugin.json`, so one without it is skipped (a profile-only plugin has no skills to load).
+func PluginDirs(env map[string]string) []string {
+	var candidates []string
+	for _, dir := range strings.Split(env["AGENT_MESH_PLUGIN_DIRS"], "\n") {
+		if dir = strings.TrimSpace(dir); dir != "" {
+			candidates = append(candidates, dir)
+		}
+	}
+	if len(candidates) == 0 && env["AGENT_MESH_SHARE"] != "" {
+		candidates = []string{env["AGENT_MESH_SHARE"]}
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, dir := range candidates {
+		if !filepath.IsAbs(dir) || seen[dir] {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".claude-plugin", "plugin.json")); err != nil {
+			continue
+		}
+		seen[dir] = true
+		out = append(out, dir)
+	}
+	return out
+}
+
 // sharePluginName is the name in the share folder's `.claude-plugin/plugin.json`, "" without one.
 func sharePluginName(share string) string {
 	name, _ := readObject(filepath.Join(share, ".claude-plugin", "plugin.json"))["name"].(string)
 	return name
 }
 
-// shadowedPlugins are the user's enabled copies of the mesh's own plugin (`name@marketplace`), which a launch with
-// `--plugin-dir <share>` turns off for that session (the user's own sessions keep theirs). Checked live on Claude
-// Code 2.1.332: an inline plugin of the same name replaces the installed one (no duplicates), but one of another
-// name loads beside it, and a daemon agent then lists two sets of skills (`agent-mesh-daemon:delegate` beside the
-// installed `agent-mesh:delegate-claude`, which points at bin/mesh).
-func shadowedPlugins(env map[string]string, share string) map[string]any {
-	names := append([]string{sharePluginName(share)}, meshPluginNames...)
+// shadowedPlugins are the user's enabled copies of the plugins a launch loads (`name@marketplace`), which a
+// launch with `--plugin-dir` turns off for that session (the user's own sessions keep theirs). Checked live on
+// Claude Code 2.1.332: an inline plugin of the same name replaces the installed one (no duplicates), but one of
+// another name loads beside it, and a daemon agent then lists two sets of skills (`agent-mesh-daemon:delegate`
+// beside the installed `agent-mesh:delegate-claude`, which points at bin/mesh).
+func shadowedPlugins(env map[string]string, dirs []string) map[string]any {
+	names := append([]string{}, meshPluginNames...)
+	for _, dir := range dirs {
+		if n := sharePluginName(dir); n != "" {
+			names = append(names, n)
+		}
+	}
 	off := map[string]any{}
 	for _, k := range UserPlugins(env) {
 		for _, n := range names {

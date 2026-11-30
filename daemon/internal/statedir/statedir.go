@@ -47,6 +47,12 @@ func (p Paths) Term() string { return filepath.Join(p.Dir, "term") }
 // Worktrees is where agents' worktrees go unless the daemon is told otherwise.
 func (p Paths) Worktrees() string { return filepath.Join(p.Dir, "worktrees") }
 
+// Plugins is where installed declarative plugins live, one folder each (`internal/plugin`).
+func (p Paths) Plugins() string { return filepath.Join(p.Dir, "plugins") }
+
+// Plugin is one installed plugin's folder.
+func (p Paths) Plugin(name string) string { return filepath.Join(p.Plugins(), name) }
+
 // RunDir is a run's own folder, where its agents write plans, reports and tasks (and the root its notes): the
 // protocol's `$(mesh dir)`. The daemon makes it with the run, and names it to every agent in $AGENT_MESH_RUN_DIR.
 func (p Paths) RunDir(run string) string { return filepath.Join(p.Dir, "runs", run) }

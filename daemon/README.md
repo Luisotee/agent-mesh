@@ -25,7 +25,7 @@ The Go daemon that replaces herdr and the old `bin/mesh` script, the mesh every 
 - `internal/daemon/compact.go`, `reset.go`, `brief.go`, `reminder.go`: context management; `internal/adapter/*/context.go`: measuring a conversation and planning a headless compaction; `internal/cli/protocol.go`: `mesh protocol`.
 - `internal/testutil/fakeclaude`, `internal/testutil/fakeagy`, `internal/testutil/fakeopencode`, `internal/testutil/fakecopilot`: the fake CLIs the tests run (turns and hooks, no network). `internal/testutil/screendump`: prints what a terminal of a host shows (its repaint, the raw output with `--replay`) and what an input-box profile reads from it, and can type into it (`--write`) or attach at another size; a debugging aid for the live checks ("Live checks"), built by hand: `go build -o bin/ ./internal/testutil/screendump`.
 - `packaging/systemd/`: the two user units for production (`install.sh` installs them).
-- `share/`: the protocol and skills daemon agents follow (`protocol/`: `PROTOCOL.md` for every agent, `ORCHESTRATE.md`, `ROOT_CARD.md`, `PLAN_TEMPLATE.md`, `SETUP.md`; `skills/`; `.claude-plugin/plugin.json`), see "Protocol and skills".
+- `share/`: the protocol and skills daemon agents follow (`protocol/`: `PROTOCOL.md` for every agent, `ORCHESTRATE.md`, `ROOT_CARD.md`, `PLAN_TEMPLATE.md`, `SETUP.md`; `skills/`; `plugin.json` its declarative-plugin manifest, and `.claude-plugin/plugin.json` Claude Code's), see "Protocol and skills" and "Plugins".
 - `cmd/mesh`, `internal/cli`: the CLI (`mesh`), generated from the registry at run time.
 - `e2e/`: the end-to-end test of the real binaries (`TestEndToEnd`).
 
@@ -253,6 +253,25 @@ Notifications that reach a phone with its app closed, through UnifiedPush (`inte
 - **The first doorbell of each process** (a new terminal: a spawn, a resume, a reopen, a restart of meshd) ends with `(first one here: read <share>/protocol/PROTOCOL.md once, and follow it)`; a root's names `ROOT_CARD.md`, which tells it to read `PROTOCOL.md` too. The path is absolute, since the agent's CLI doesn't expand variables in what is typed to it. Later doorbells of the same process don't repeat it. The global rules block (`rules/global-snippet.md`) says the same for agents that read it first: the file the doorbell names, else `$AGENT_MESH_SHARE/protocol/PROTOCOL.md`, else `~/.config/agent-mesh/PROTOCOL.md` (the installed copy, linked by `install.sh`).
 - **The "How do I …" map:** `PROTOCOL.md`'s section of that name (`mesh protocol how-do-i`) is the one place that says how to watch, talk to, approve, attach to or see what waits. Every kind of agent is pointed at it: `mesh help` ends with its line, a worker's `PROTOCOL.md` holds it, the root card names it, and the user's own session gets a bullet of it in the global snippet and in the `delegate*` skills' hand-off (`mesh open <agent>` is a device's command: an agent can't run it and tells the user to).
 - **Skills:** `delegate` (the user's own session starts a run and a root and stops; the root is the supervisor), `delegate-review` (a root runs the review), `self-review`, `check-plan`, `find-peers` (the user's session searches and registers peers with `mesh add-peer`), `harvest-peers` (a root asks the peers with `mesh ask --peers`, checks their findings and reports; `HARVEST.md` holds the briefs) and `make-concise` (rewrites a repo's rules files concisely, run by that repo's own agent).
+
+## Plugins
+
+A **declarative plugin** is a folder with a `plugin.json` manifest at its root and the content folders that manifest declares. Nothing in it runs: v1 loads `skills/` (`skills/<name>/SKILL.md`, as Claude Code loads a plugin's skills) and `profiles/` (`profiles/<name>.md`, the agent profiles). `themes`, `prompts`, `protocol` and `settings` are accepted in a manifest but refused at install for now. Unknown keys warn, never fail a load; a declared folder that is missing is an error on that plugin.
+
+```json
+{
+  "name": "make-concise",
+  "description": "shorten a repo's rules files without losing a rule",
+  "api": 1,
+  "kind": "declarative",
+  "content": ["skills"]
+}
+```
+
+- The **share folder is the built-in plugin** (`agent-mesh`). Bundled plugins live under `<share>/plugins/<name>/`; installed ones under `<state>/plugins/<name>/`. A plugin that ships skills also carries `.claude-plugin/plugin.json` (Claude Code loads a folder only with it); a profile-only plugin does not need one.
+- `internal/plugin` reads them; `internal/daemon/plugins.go` lists the share, then bundled, then installed, first name wins. `AGENT_MESH_PLUGIN_DIRS` carries the folders to an agent, one absolute path per line, share first; a Claude launch appends one `--plugin-dir` per folder (repeatable, checked in Claude Code 2.1.332) and turns off the user's same-named copies for that session, as it already does for the share. A relative share and a folder without the Claude manifest are left out.
+- `plugin.lock.json` beside an installed plugin records its source, the commit it was pinned to, when it was installed and its content. There is no plugin table: the folder is the record. At most 20 plugins.
+- The install/list/remove actions (`mesh plugin install|list|remove`) are the next change; until then a plugin folder is placed by hand.
 
 ## Delivery tests and hook fixtures
 
