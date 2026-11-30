@@ -34,6 +34,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -148,16 +149,30 @@ func planOf(kind string) string {
 // plan's row is unset (an older host's setting), else `def`.
 func (d *Daemon) percentSettingPlan(r store.Reader, base, plan string, def float64) float64 {
 	planKey := base + "." + plan
-	if _, ok := d.schema.Lookup(planKey); !ok {
+	leaf, ok := d.schema.Lookup(planKey)
+	if !ok {
 		return d.percentSetting(r, base, def) // no per-plan leaf (Copilot): the bare key
 	}
 	if _, err := r.Setting(planKey); err == nil {
-		return d.percentSetting(r, planKey, def) // this plan's own setting
+		return d.percentSetting(r, planKey, def) // this plan's own setting, or one the host set
 	}
-	if _, err := r.Setting(base); err == nil {
-		return d.percentSetting(r, base, def) // an older host's bare setting
+	// A plan with a default of its own (agy and OpenCode Go ship 100: they may run out) is not moved by a bare
+	// setting, which is how a host reaches the CLIs that share its default (Claude's 90). A bare `quota_stop` meant
+	// for Claude must not reserve a plan that opted out.
+	if bare, ok := d.schema.Lookup(base); ok {
+		if pd, _ := leaf.Default.(float64); pd == 0 || pd == bareDefault(bare) {
+			if _, err := r.Setting(base); err == nil {
+				return d.percentSetting(r, base, def)
+			}
+		}
 	}
-	return d.percentSetting(r, planKey, def) // the plan leaf's default (Claude 90, agy and Go 100)
+	return d.percentSetting(r, planKey, def)
+}
+
+// bareDefault is a leaf's default as a percent.
+func bareDefault(l settings.Leaf) float64 {
+	v, _ := l.Default.(float64)
+	return v
 }
 
 // reserveLimits are the lines of one CLI's quota: the percent used at which a short window and a weekly window take
@@ -1016,6 +1031,71 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 				}
 				out.Held = append(out.Held, fmt.Sprintf("opencode %s until %s", model, l.Until.UTC().Format(time.RFC3339)))
 			}
+		}
+	}
+
+	// OpenCode Go's meter and the free models' recent hits.
+	gm, goOK := d.goUsage(ctx, true, refresh)
+	golim := d.reserveLimits(r, opencode.Kind)
+	if goOK {
+		if !gm.FetchedAt.IsZero() {
+			out.GoFetchedAt = timestamppb.New(gm.FetchedAt)
+		}
+		if refresh {
+			out.GoSource = "live"
+		} else {
+			out.GoSource = "cache"
+		}
+		nowGo := d.now()
+		for _, w := range gm.Windows {
+			gw := &v1.GoUsageWindow{Key: w.Key, Label: goWindowLabel(w.Key), Used: w.Percent, Status: w.Status, Reserve: golim.weekly}
+			if w.Key == "rolling" {
+				gw.Reserve = golim.short
+			}
+			if !w.ResetsAt.IsZero() {
+				gw.ResetsAt = timestamppb.New(w.ResetsAt)
+			}
+			gw.Elapsed = goWindowElapsed(w, nowGo)
+			gw.Pace = goPace(w.Percent, gw.Elapsed)
+			out.Go = append(out.Go, gw)
+		}
+	} else {
+		out.GoSource = "none: no OpenCode Go key or no reading"
+	}
+	if hits, err := r.ModelLimitHits(opencode.Kind, d.now().Add(-7*24*time.Hour)); err == nil && len(hits) > 0 {
+		type agg struct {
+			hits         int32
+			last, resets time.Time
+			tokens       []int64
+		}
+		by := map[string]*agg{}
+		var models []string
+		for _, h := range hits {
+			a := by[h.Model]
+			if a == nil {
+				a = &agg{}
+				by[h.Model] = a
+				models = append(models, h.Model)
+			}
+			a.hits++
+			if h.HitAt.After(a.last) {
+				a.last = h.HitAt
+			}
+			if h.ResetsAt.After(a.resets) {
+				a.resets = h.ResetsAt
+			}
+			a.tokens = append(a.tokens, h.TokensSinceReset)
+		}
+		sort.Strings(models)
+		for _, m := range models {
+			a := by[m]
+			fl := &v1.FreeModelLimit{Model: m, Hits: a.hits, LastHit: timestamppb.New(a.last), ResetsAt: timestamppb.New(a.resets)}
+			if len(a.tokens) >= 3 {
+				sorted := append([]int64(nil), a.tokens...)
+				sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
+				fl.EstDailyTokens = sorted[len(sorted)/2]
+			}
+			out.FreeLimits = append(out.FreeLimits, fl)
 		}
 	}
 

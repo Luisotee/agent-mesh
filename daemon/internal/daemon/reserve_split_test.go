@@ -138,8 +138,9 @@ func TestAgyWeeklyRowsHaveTheWeeklyReserve(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w.set(t, "quota_stop", 90)
-	w.set(t, "quota_stop_weekly", 95)
+	// agy's own keys: a bare quota_stop (a host's Claude line) no longer moves agy, whose default is 100.
+	w.set(t, "quota_stop.agy", 90)
+	w.set(t, "quota_stop_weekly.agy", 95)
 
 	read(50, 8) // 92% of the week used: under 95
 	if err := guard(w, run.Id, "agy", "hydrogen", false); err != nil {

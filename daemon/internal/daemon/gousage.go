@@ -35,7 +35,7 @@ const (
 const goGroup = opencodeGoPrefix + "*"
 
 // goPrice is a listed model's prices per 1M tokens.
-type goPrice struct{ in, out float64 }
+type goPrice struct{ in, out, cacheRead, cacheWrite float64 }
 
 // goWindow is one of Go's meter windows.
 type goWindow struct {
@@ -284,6 +284,60 @@ func goMeterMessage(m goMeter) string {
 	return "OpenCode Go usage limit reached (meter)"
 }
 
+// goWindowLabel is a meter window's short label.
+func goWindowLabel(key string) string {
+	switch key {
+	case "rolling":
+		return "5h"
+	case "weekly":
+		return "week"
+	case "monthly":
+		return "month"
+	}
+	return key
+}
+
+// goWindowLength is a meter window's length.
+func goWindowLength(key string) time.Duration {
+	switch key {
+	case "rolling":
+		return 5 * time.Hour
+	case "weekly":
+		return 7 * 24 * time.Hour
+	case "monthly":
+		return 30 * 24 * time.Hour
+	}
+	return 0
+}
+
+// goWindowElapsed is how far through a window time is, 0-100.
+func goWindowElapsed(w goWindow, now time.Time) float64 {
+	length := goWindowLength(w.Key)
+	if length <= 0 || w.ResetsAt.IsZero() {
+		return 0
+	}
+	left := w.ResetsAt.Sub(now)
+	elapsed := 100 * (1 - left.Seconds()/length.Seconds())
+	if elapsed < 0 {
+		return 0
+	}
+	if elapsed > 100 {
+		return 100
+	}
+	return elapsed
+}
+
+// goPace says whether a window's use runs ahead of its elapsed time or well under it.
+func goPace(used, elapsed float64) string {
+	if used >= 30 && used-elapsed >= 15 {
+		return "ahead"
+	}
+	if elapsed >= 50 && elapsed > 0 && used/elapsed*100 <= 60 {
+		return "under"
+	}
+	return ""
+}
+
 // goResetIn is the duration until Go's rolling window resets, for a RateLimited event.
 func goResetIn(m goMeter, now time.Time) string {
 	if w, ok := goWindowOf(m, "rolling"); ok && !w.ResetsAt.IsZero() {
@@ -325,6 +379,14 @@ func (d *Daemon) goModelAtReserveCached(model string, lim reserveLimits, reviewe
 		}
 	}
 	return nil
+}
+
+// openCodePrice is a listed model's prices per 1M tokens.
+func (d *Daemon) openCodePrice(model string) (goPrice, bool) {
+	d.rt.openCode.mu.Lock()
+	defer d.rt.openCode.mu.Unlock()
+	p, ok := d.rt.openCode.prices[model]
+	return p, ok
 }
 
 // goModelPricedCheap reports whether a Go model's listed input and output prices are at or below DeepSeek's. It is

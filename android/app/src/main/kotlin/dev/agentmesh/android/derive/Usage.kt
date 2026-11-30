@@ -23,6 +23,10 @@ class QuotaBar(
 
 class AgyRow(val group: String, val label: String, val left: Int, val resets: String, val atReserve: Boolean, val reviewsOnly: Boolean = false)
 
+class GoWindow(val key: String, val label: String, val used: Double, val status: String, val reserve: Int, val resetsAtMs: Long?)
+
+class FreeLimit(val model: String, val hits: Int, val lastHitMs: Long?, val resetsAtMs: Long?, val estDailyTokens: Long)
+
 class AgyTier(val tier: String, val model: String, val left: Int?, val notes: List<String>)
 
 class UsageView(
@@ -43,6 +47,12 @@ class UsageView(
     val warnings: List<String>,
     /** The windows and rows past the reviews-only line but under the reserve, named. */
     val reviewsOnlyWarnings: List<String>,
+    /** OpenCode Go's meter windows; empty when the host has no reading. */
+    val go: List<GoWindow>,
+    val goSource: String,
+    val goFetchedAtMs: Long?,
+    /** OpenCode's free models hit at a limit over the last 7 days. */
+    val freeLimits: List<FreeLimit>,
 )
 
 fun usageView(u: GetUsageResponse): UsageView {
@@ -59,11 +69,14 @@ fun usageView(u: GetUsageResponse): UsageView {
     // predates the weekly reserve sends no flags: its one reserve, from `min_quota`, is read as before.
     val agy = u.agyRowsList.map { AgyRow(it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly) }
     val tiers = u.agyTiersList.map { AgyTier(it.tier, it.model, if (it.hasLeft) it.left else null, it.notesList) }
+    val go = u.goList.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null) }
+    val freeLimits = u.freeLimitsList.map { FreeLimit(it.model, it.hits, if (it.hasLastHit()) it.lastHit.toMillis() else null, if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.estDailyTokens) }
     val warnings = claude.filter { it.atReserve }.map { "Claude ${it.label}" } + agy.filter { it.atReserve }.map { "agy ${it.group} ${it.label}" }
     val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { "Claude ${it.label}" } + agy.filter { it.reviewsOnly }.map { "agy ${it.group} ${it.label}" }
     return UsageView(
         reserve, reserveWeekly, if (split) u.reviewsOnlyClaude else 100, if (split) u.reviewsOnlyAgy else 100,
         claude, u.claude.source, if (u.claude.hasFetchedAt()) u.claude.fetchedAt.toMillis() else null, agy, tiers, warnings, reviewsOnlyWarnings,
+        go, u.goSource, if (u.hasGoFetchedAt()) u.goFetchedAt.toMillis() else null, freeLimits,
     )
 }
 
@@ -79,6 +92,7 @@ val QuotaLine.tone: QuotaTone get() = if (used >= 100) QuotaTone.Over else if (a
 fun quotaLines(v: UsageView): List<QuotaLine> {
     val rows = v.claude.map { QuotaLine("Claude ${it.label}", it.used, it.atReserve, it.resetsAtMs) }.toMutableList()
     v.agy.minByOrNull { it.left }?.let { rows.add(QuotaLine("agy ${it.group} ${it.label}".trim(), 100.0 - it.left, it.atReserve, null)) }
+    v.go.forEach { rows.add(QuotaLine("Go ${it.label}", it.used, it.reserve < 100 && it.used >= it.reserve, it.resetsAtMs)) }
     return rows
 }
 
@@ -138,7 +152,10 @@ fun costView(r: GetCostResponse): CostView {
         CostRow("${it.kind} · ${it.sessions} sessions, ${it.calls} calls", tokens(it.total), "${String.format(Locale.US, "%.1f", it.tokenShare)}% of tokens · ${split(it.input, it.w1 + it.w5, it.output, it.read)}", approx(it.usd))
     }))
     if (r.byModelCount > 0) sections.add(CostSection("By model and phase", r.byModelList.map {
-        CostRow("${it.model} · ${it.phase.ifEmpty { "-" }} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), approx(it.usd))
+        val cost = if (it.providerUsd != 0.0 || it.model.startsWith("opencode-go/") || it.model.startsWith("opencode/")) {
+            String.format(Locale.US, "%.2f (%s)", it.providerUsd, if (it.model.startsWith("opencode-go/")) "Go" else "free")
+        } else approx(it.usd)
+        CostRow("${it.model} · ${it.phase.ifEmpty { "-" }} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), cost)
     }))
     if (r.agentsCount > 0) sections.add(CostSection("By agent", r.agentsList.map {
         val name = if (it.run.isNotEmpty() && !r.scope.startsWith("run ")) "${it.run}:${it.name}" else it.name

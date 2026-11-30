@@ -10,7 +10,7 @@ import type { GetUsageResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
-import { WINDOWS, costView, resetText, usageView, type CostTable, type QuotaBar } from '@/usage'
+import { WINDOWS, costView, resetText, tokens, usageView, type CostTable, type QuotaBar } from '@/usage'
 
 /** How often the open screen asks the host again (the host caches readings itself). */
 const POLL_MS = 60_000
@@ -134,6 +134,38 @@ function UsageOf({ host }: { host: HostRuntime }) {
               ))}
               {view.claude.length > 0 && view.claudeSource && view.claudeSource !== 'live' && <p className="text-xs text-muted-foreground">From the {view.claudeSource}{view.claudeFetchedAt ? `, read ${view.claudeFetchedAt.toLocaleTimeString()}` : ''}.</p>}
             </div>
+            <div className="flex flex-col gap-2.5">
+              <h3 className="text-xs font-semibold">OpenCode Go</h3>
+              {view.go.length === 0 && <p className="text-xs text-muted-foreground">{view.goSource || 'No OpenCode Go reading on this host'}.</p>}
+              {view.go.map((w) => (
+                <Bar
+                  key={w.key}
+                  bar={{ key: w.key, label: w.label, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt }}
+                  now={now}
+                />
+              ))}
+              {view.go.length > 0 && view.goSource && view.goSource !== 'live' && <p className="text-xs text-muted-foreground">From the {view.goSource}{view.goFetchedAt ? `, read ${view.goFetchedAt.toLocaleTimeString()}` : ''}.</p>}
+            </div>
+            {view.freeLimits.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3 className="text-xs font-semibold">OpenCode free models</h3>
+                <table className="w-full text-[13px]">
+                  <tbody>
+                    {view.freeLimits.map((f) => (
+                      <tr key={f.model} className="border-b last:border-0">
+                        <td className="py-1 pr-3 font-mono text-xs">{f.model}</td>
+                        <td className="py-1 pr-3 text-right tabular-nums">{f.hits} hit(s) this week</td>
+                        <td className="py-1 text-xs text-muted-foreground">
+                          {f.lastHit ? `last ${f.lastHit.toLocaleTimeString()}, ` : ''}
+                          {f.resetsAt ? `resets ${f.resetsAt.toLocaleTimeString()}` : ''}
+                          {f.estDailyTokens > 0 ? ` (≈ ${tokens(f.estDailyTokens)} tokens a day)` : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               <h3 className="text-xs font-semibold">agy</h3>
               {view.agy.length === 0 && <p className="text-xs text-muted-foreground">No quota rows (agy gave none, or is not installed).</p>}

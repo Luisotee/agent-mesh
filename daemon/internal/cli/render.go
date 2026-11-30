@@ -181,6 +181,46 @@ func renderUsage(m proto.Message, w io.Writer) {
 	} else {
 		fmt.Fprintln(w, "Claude: unknown (no reading)")
 	}
+	if len(u.Go) > 0 {
+		parts := make([]string, 0, len(u.Go))
+		for _, gw := range u.Go {
+			res := "?"
+			if gw.ResetsAt != nil {
+				res = gw.ResetsAt.AsTime().Local().Format("15:04")
+			}
+			parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", gw.Label, gw.Used, res))
+		}
+		line := "OpenCode Go: " + strings.Join(parts, " · ")
+		if u.GoSource != "" && u.GoSource != "live" {
+			line += " [" + u.GoSource + "]"
+		}
+		fmt.Fprintln(w, line)
+		for _, gw := range u.Go {
+			if gw.Pace != "" {
+				fmt.Fprintf(w, "  ⚠ %s: %s\n", gw.Label, gw.Pace)
+			}
+		}
+	} else if u.GoSource != "" {
+		fmt.Fprintln(w, "OpenCode Go: "+u.GoSource)
+	}
+	if len(u.FreeLimits) > 0 {
+		var parts []string
+		for _, f := range u.FreeLimits {
+			last, res := "?", "?"
+			if f.LastHit != nil {
+				last = f.LastHit.AsTime().Local().Format("15:04")
+			}
+			if f.ResetsAt != nil {
+				res = f.ResetsAt.AsTime().Local().Format("15:04")
+			}
+			line := fmt.Sprintf("%s %d hit(s) this week, last %s, resets %s", f.Model, f.Hits, last, res)
+			if f.EstDailyTokens > 0 {
+				line += fmt.Sprintf(" (≈ %s tokens a day)", tokensText(f.EstDailyTokens))
+			}
+			parts = append(parts, line)
+		}
+		fmt.Fprintln(w, "Free models: "+strings.Join(parts, " · "))
+	}
 	if len(u.AgyRows) > 0 {
 		fmt.Fprintln(w)
 		for _, r := range u.AgyRows {
@@ -400,7 +440,7 @@ func renderCost(m proto.Message, w io.Writer) {
 			rows = append(rows, []string{
 				bm.Model, dash(bm.Effort), phase, fmt.Sprint(bm.Calls),
 				tokensText(bm.Input), tokensText(bm.W1 + bm.W5), tokensText(bm.Output), tokensText(bm.Total), tokensText(bm.Read),
-				fmt.Sprintf("%.2f", bm.Usd), tokensText(bm.CtxPerCall), fmt.Sprint(bm.OutPerCall),
+				costCell(bm), tokensText(bm.CtxPerCall), fmt.Sprint(bm.OutPerCall),
 			})
 		}
 		printTable(w, []string{"model", "effort", "phase", "calls", "input", "cache write", "output", "total", "cache read", "≈ $", "ctx/call", "out/call"}, rows)
@@ -803,4 +843,17 @@ func dash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// costCell is a by-model row's dollars: Claude's API-equivalent price, or the OpenCode provider's own (reported or
+// estimated), marked as Go or free.
+func costCell(bm *v1.ModelPhaseCost) string {
+	if bm.ProviderUsd != 0 || strings.HasPrefix(bm.Model, "opencode-go/") || strings.HasPrefix(bm.Model, "opencode/") {
+		kind := "free"
+		if strings.HasPrefix(bm.Model, "opencode-go/") {
+			kind = "Go"
+		}
+		return fmt.Sprintf("%.2f (%s)", bm.ProviderUsd, kind)
+	}
+	return fmt.Sprintf("%.2f", bm.Usd)
 }

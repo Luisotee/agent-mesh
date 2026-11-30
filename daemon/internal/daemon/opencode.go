@@ -156,7 +156,14 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 		prices := make(map[string]goPrice, len(listing))
 		for m, info := range listing {
 			if info.Cost.Input != nil && info.Cost.Output != nil {
-				prices[m] = goPrice{in: *info.Cost.Input, out: *info.Cost.Output}
+				p := goPrice{in: *info.Cost.Input, out: *info.Cost.Output}
+				if info.Cost.Cache.Read != nil {
+					p.cacheRead = *info.Cost.Cache.Read
+				}
+				if info.Cost.Cache.Write != nil {
+					p.cacheWrite = *info.Cost.Cache.Write
+				}
+				prices[m] = p
 			}
 		}
 		d.rt.openCode.prices = prices
