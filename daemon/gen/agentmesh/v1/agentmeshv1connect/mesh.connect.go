@@ -224,6 +224,29 @@ const (
 	MeshServiceRemovePeerProcedure = "/agentmesh.v1.MeshService/RemovePeer"
 	// MeshServiceImportPeersProcedure is the fully-qualified name of the MeshService's ImportPeers RPC.
 	MeshServiceImportPeersProcedure = "/agentmesh.v1.MeshService/ImportPeers"
+	// MeshServiceCreateScheduleProcedure is the fully-qualified name of the MeshService's
+	// CreateSchedule RPC.
+	MeshServiceCreateScheduleProcedure = "/agentmesh.v1.MeshService/CreateSchedule"
+	// MeshServiceUpdateScheduleProcedure is the fully-qualified name of the MeshService's
+	// UpdateSchedule RPC.
+	MeshServiceUpdateScheduleProcedure = "/agentmesh.v1.MeshService/UpdateSchedule"
+	// MeshServiceListSchedulesProcedure is the fully-qualified name of the MeshService's ListSchedules
+	// RPC.
+	MeshServiceListSchedulesProcedure = "/agentmesh.v1.MeshService/ListSchedules"
+	// MeshServiceGetScheduleProcedure is the fully-qualified name of the MeshService's GetSchedule RPC.
+	MeshServiceGetScheduleProcedure = "/agentmesh.v1.MeshService/GetSchedule"
+	// MeshServiceEnableScheduleProcedure is the fully-qualified name of the MeshService's
+	// EnableSchedule RPC.
+	MeshServiceEnableScheduleProcedure = "/agentmesh.v1.MeshService/EnableSchedule"
+	// MeshServiceDisableScheduleProcedure is the fully-qualified name of the MeshService's
+	// DisableSchedule RPC.
+	MeshServiceDisableScheduleProcedure = "/agentmesh.v1.MeshService/DisableSchedule"
+	// MeshServiceDeleteScheduleProcedure is the fully-qualified name of the MeshService's
+	// DeleteSchedule RPC.
+	MeshServiceDeleteScheduleProcedure = "/agentmesh.v1.MeshService/DeleteSchedule"
+	// MeshServiceListScheduleRunsProcedure is the fully-qualified name of the MeshService's
+	// ListScheduleRuns RPC.
+	MeshServiceListScheduleRunsProcedure = "/agentmesh.v1.MeshService/ListScheduleRuns"
 	// MeshServiceGetCostProcedure is the fully-qualified name of the MeshService's GetCost RPC.
 	MeshServiceGetCostProcedure = "/agentmesh.v1.MeshService/GetCost"
 	// MeshServiceCheckModelsProcedure is the fully-qualified name of the MeshService's CheckModels RPC.
@@ -506,6 +529,26 @@ type MeshServiceClient interface {
 	// Register the peers of bin/mesh's peers.json (read only): the clone, group, about and upstream. A conversation of
 	// bin/mesh does not come across (a peer's asker is a fresh one each ask).
 	ImportPeers(context.Context, *connect.Request[v1.ImportPeersRequest]) (*connect.Response[v1.ImportPeersResponse], error)
+	// Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
+	// or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
+	// not a run's work); a schedule records its creator and stops when that device is revoked.
+	CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error)
+	// Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
+	// recomputes its next fire from now.
+	UpdateSchedule(context.Context, *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.UpdateScheduleResponse], error)
+	// Every schedule, enabled or not, newest first.
+	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
+	// One schedule by id.
+	GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error)
+	// Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
+	// not replayed).
+	EnableSchedule(context.Context, *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error)
+	// Turn a schedule off. A fire already under way is not cancelled.
+	DisableSchedule(context.Context, *connect.Request[v1.DisableScheduleRequest]) (*connect.Response[v1.DisableScheduleResponse], error)
+	// Delete a schedule and its history. A fire already under way is not cancelled.
+	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
+	// A schedule's run history, newest first.
+	ListScheduleRuns(context.Context, *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -1042,6 +1085,54 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ImportPeers")),
 			connect.WithClientOptions(opts...),
 		),
+		createSchedule: connect.NewClient[v1.CreateScheduleRequest, v1.CreateScheduleResponse](
+			httpClient,
+			baseURL+MeshServiceCreateScheduleProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CreateSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		updateSchedule: connect.NewClient[v1.UpdateScheduleRequest, v1.UpdateScheduleResponse](
+			httpClient,
+			baseURL+MeshServiceUpdateScheduleProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("UpdateSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		listSchedules: connect.NewClient[v1.ListSchedulesRequest, v1.ListSchedulesResponse](
+			httpClient,
+			baseURL+MeshServiceListSchedulesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListSchedules")),
+			connect.WithClientOptions(opts...),
+		),
+		getSchedule: connect.NewClient[v1.GetScheduleRequest, v1.GetScheduleResponse](
+			httpClient,
+			baseURL+MeshServiceGetScheduleProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		enableSchedule: connect.NewClient[v1.EnableScheduleRequest, v1.EnableScheduleResponse](
+			httpClient,
+			baseURL+MeshServiceEnableScheduleProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("EnableSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		disableSchedule: connect.NewClient[v1.DisableScheduleRequest, v1.DisableScheduleResponse](
+			httpClient,
+			baseURL+MeshServiceDisableScheduleProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DisableSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSchedule: connect.NewClient[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse](
+			httpClient,
+			baseURL+MeshServiceDeleteScheduleProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DeleteSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		listScheduleRuns: connect.NewClient[v1.ListScheduleRunsRequest, v1.ListScheduleRunsResponse](
+			httpClient,
+			baseURL+MeshServiceListScheduleRunsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListScheduleRuns")),
+			connect.WithClientOptions(opts...),
+		),
 		getCost: connect.NewClient[v1.GetCostRequest, v1.GetCostResponse](
 			httpClient,
 			baseURL+MeshServiceGetCostProcedure,
@@ -1245,6 +1336,14 @@ type meshServiceClient struct {
 	editPeer            *connect.Client[v1.EditPeerRequest, v1.EditPeerResponse]
 	removePeer          *connect.Client[v1.RemovePeerRequest, v1.RemovePeerResponse]
 	importPeers         *connect.Client[v1.ImportPeersRequest, v1.ImportPeersResponse]
+	createSchedule      *connect.Client[v1.CreateScheduleRequest, v1.CreateScheduleResponse]
+	updateSchedule      *connect.Client[v1.UpdateScheduleRequest, v1.UpdateScheduleResponse]
+	listSchedules       *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
+	getSchedule         *connect.Client[v1.GetScheduleRequest, v1.GetScheduleResponse]
+	enableSchedule      *connect.Client[v1.EnableScheduleRequest, v1.EnableScheduleResponse]
+	disableSchedule     *connect.Client[v1.DisableScheduleRequest, v1.DisableScheduleResponse]
+	deleteSchedule      *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
+	listScheduleRuns    *connect.Client[v1.ListScheduleRunsRequest, v1.ListScheduleRunsResponse]
 	getCost             *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
 	checkModels         *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel        *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
@@ -1657,6 +1756,46 @@ func (c *meshServiceClient) ImportPeers(ctx context.Context, req *connect.Reques
 	return c.importPeers.CallUnary(ctx, req)
 }
 
+// CreateSchedule calls agentmesh.v1.MeshService.CreateSchedule.
+func (c *meshServiceClient) CreateSchedule(ctx context.Context, req *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error) {
+	return c.createSchedule.CallUnary(ctx, req)
+}
+
+// UpdateSchedule calls agentmesh.v1.MeshService.UpdateSchedule.
+func (c *meshServiceClient) UpdateSchedule(ctx context.Context, req *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.UpdateScheduleResponse], error) {
+	return c.updateSchedule.CallUnary(ctx, req)
+}
+
+// ListSchedules calls agentmesh.v1.MeshService.ListSchedules.
+func (c *meshServiceClient) ListSchedules(ctx context.Context, req *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error) {
+	return c.listSchedules.CallUnary(ctx, req)
+}
+
+// GetSchedule calls agentmesh.v1.MeshService.GetSchedule.
+func (c *meshServiceClient) GetSchedule(ctx context.Context, req *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error) {
+	return c.getSchedule.CallUnary(ctx, req)
+}
+
+// EnableSchedule calls agentmesh.v1.MeshService.EnableSchedule.
+func (c *meshServiceClient) EnableSchedule(ctx context.Context, req *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error) {
+	return c.enableSchedule.CallUnary(ctx, req)
+}
+
+// DisableSchedule calls agentmesh.v1.MeshService.DisableSchedule.
+func (c *meshServiceClient) DisableSchedule(ctx context.Context, req *connect.Request[v1.DisableScheduleRequest]) (*connect.Response[v1.DisableScheduleResponse], error) {
+	return c.disableSchedule.CallUnary(ctx, req)
+}
+
+// DeleteSchedule calls agentmesh.v1.MeshService.DeleteSchedule.
+func (c *meshServiceClient) DeleteSchedule(ctx context.Context, req *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
+	return c.deleteSchedule.CallUnary(ctx, req)
+}
+
+// ListScheduleRuns calls agentmesh.v1.MeshService.ListScheduleRuns.
+func (c *meshServiceClient) ListScheduleRuns(ctx context.Context, req *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error) {
+	return c.listScheduleRuns.CallUnary(ctx, req)
+}
+
 // GetCost calls agentmesh.v1.MeshService.GetCost.
 func (c *meshServiceClient) GetCost(ctx context.Context, req *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
 	return c.getCost.CallUnary(ctx, req)
@@ -1985,6 +2124,26 @@ type MeshServiceHandler interface {
 	// Register the peers of bin/mesh's peers.json (read only): the clone, group, about and upstream. A conversation of
 	// bin/mesh does not come across (a peer's asker is a fresh one each ask).
 	ImportPeers(context.Context, *connect.Request[v1.ImportPeersRequest]) (*connect.Response[v1.ImportPeersResponse], error)
+	// Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
+	// or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
+	// not a run's work); a schedule records its creator and stops when that device is revoked.
+	CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error)
+	// Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
+	// recomputes its next fire from now.
+	UpdateSchedule(context.Context, *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.UpdateScheduleResponse], error)
+	// Every schedule, enabled or not, newest first.
+	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
+	// One schedule by id.
+	GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error)
+	// Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
+	// not replayed).
+	EnableSchedule(context.Context, *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error)
+	// Turn a schedule off. A fire already under way is not cancelled.
+	DisableSchedule(context.Context, *connect.Request[v1.DisableScheduleRequest]) (*connect.Response[v1.DisableScheduleResponse], error)
+	// Delete a schedule and its history. A fire already under way is not cancelled.
+	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
+	// A schedule's run history, newest first.
+	ListScheduleRuns(context.Context, *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -2517,6 +2676,54 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ImportPeers")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceCreateScheduleHandler := connect.NewUnaryHandler(
+		MeshServiceCreateScheduleProcedure,
+		svc.CreateSchedule,
+		connect.WithSchema(meshServiceMethods.ByName("CreateSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceUpdateScheduleHandler := connect.NewUnaryHandler(
+		MeshServiceUpdateScheduleProcedure,
+		svc.UpdateSchedule,
+		connect.WithSchema(meshServiceMethods.ByName("UpdateSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListSchedulesHandler := connect.NewUnaryHandler(
+		MeshServiceListSchedulesProcedure,
+		svc.ListSchedules,
+		connect.WithSchema(meshServiceMethods.ByName("ListSchedules")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceGetScheduleHandler := connect.NewUnaryHandler(
+		MeshServiceGetScheduleProcedure,
+		svc.GetSchedule,
+		connect.WithSchema(meshServiceMethods.ByName("GetSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceEnableScheduleHandler := connect.NewUnaryHandler(
+		MeshServiceEnableScheduleProcedure,
+		svc.EnableSchedule,
+		connect.WithSchema(meshServiceMethods.ByName("EnableSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDisableScheduleHandler := connect.NewUnaryHandler(
+		MeshServiceDisableScheduleProcedure,
+		svc.DisableSchedule,
+		connect.WithSchema(meshServiceMethods.ByName("DisableSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDeleteScheduleHandler := connect.NewUnaryHandler(
+		MeshServiceDeleteScheduleProcedure,
+		svc.DeleteSchedule,
+		connect.WithSchema(meshServiceMethods.ByName("DeleteSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListScheduleRunsHandler := connect.NewUnaryHandler(
+		MeshServiceListScheduleRunsProcedure,
+		svc.ListScheduleRuns,
+		connect.WithSchema(meshServiceMethods.ByName("ListScheduleRuns")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceGetCostHandler := connect.NewUnaryHandler(
 		MeshServiceGetCostProcedure,
 		svc.GetCost,
@@ -2795,6 +3002,22 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRemovePeerHandler.ServeHTTP(w, r)
 		case MeshServiceImportPeersProcedure:
 			meshServiceImportPeersHandler.ServeHTTP(w, r)
+		case MeshServiceCreateScheduleProcedure:
+			meshServiceCreateScheduleHandler.ServeHTTP(w, r)
+		case MeshServiceUpdateScheduleProcedure:
+			meshServiceUpdateScheduleHandler.ServeHTTP(w, r)
+		case MeshServiceListSchedulesProcedure:
+			meshServiceListSchedulesHandler.ServeHTTP(w, r)
+		case MeshServiceGetScheduleProcedure:
+			meshServiceGetScheduleHandler.ServeHTTP(w, r)
+		case MeshServiceEnableScheduleProcedure:
+			meshServiceEnableScheduleHandler.ServeHTTP(w, r)
+		case MeshServiceDisableScheduleProcedure:
+			meshServiceDisableScheduleHandler.ServeHTTP(w, r)
+		case MeshServiceDeleteScheduleProcedure:
+			meshServiceDeleteScheduleHandler.ServeHTTP(w, r)
+		case MeshServiceListScheduleRunsProcedure:
+			meshServiceListScheduleRunsHandler.ServeHTTP(w, r)
 		case MeshServiceGetCostProcedure:
 			meshServiceGetCostHandler.ServeHTTP(w, r)
 		case MeshServiceCheckModelsProcedure:
@@ -3154,6 +3377,38 @@ func (UnimplementedMeshServiceHandler) RemovePeer(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) ImportPeers(context.Context, *connect.Request[v1.ImportPeersRequest]) (*connect.Response[v1.ImportPeersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ImportPeers is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.CreateScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CreateSchedule is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) UpdateSchedule(context.Context, *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.UpdateScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.UpdateSchedule is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListSchedules is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetSchedule is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) EnableSchedule(context.Context, *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.EnableSchedule is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DisableSchedule(context.Context, *connect.Request[v1.DisableScheduleRequest]) (*connect.Response[v1.DisableScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DisableSchedule is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteSchedule is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListScheduleRuns(context.Context, *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListScheduleRuns is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
