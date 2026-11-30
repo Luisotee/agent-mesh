@@ -757,7 +757,10 @@ type Agent struct {
 	// Where `about` came from: "set" (a parent or device wrote it: a derived one never replaces it), "plan" (its plan's
 	// title), "task" (its task's first line), "peer" (its peer's own description) or "run" (the run's title, for a lead).
 	// The line the daemon writes for a question or a review it starts counts as "set". Empty: none yet.
-	AboutSource   string `protobuf:"bytes,46,opt,name=about_source,json=aboutSource,proto3" json:"about_source,omitempty"`
+	AboutSource string `protobuf:"bytes,46,opt,name=about_source,json=aboutSource,proto3" json:"about_source,omitempty"`
+	// A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+	PlannerId     string `protobuf:"bytes,47,opt,name=planner_id,json=plannerId,proto3" json:"planner_id,omitempty"`
+	ExecutorId    string `protobuf:"bytes,48,opt,name=executor_id,json=executorId,proto3" json:"executor_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1110,6 +1113,20 @@ func (x *Agent) GetAbout() string {
 func (x *Agent) GetAboutSource() string {
 	if x != nil {
 		return x.AboutSource
+	}
+	return ""
+}
+
+func (x *Agent) GetPlannerId() string {
+	if x != nil {
+		return x.PlannerId
+	}
+	return ""
+}
+
+func (x *Agent) GetExecutorId() string {
+	if x != nil {
+		return x.ExecutorId
 	}
 	return ""
 }
@@ -4574,7 +4591,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xe9\f\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xa9\r\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -4632,7 +4649,11 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x05plain\x18+ \x01(\bR\x05plain\x12\x19\n" +
 	"\bhad_turn\x18, \x01(\bR\ahadTurn\x12\x14\n" +
 	"\x05about\x18- \x01(\tR\x05about\x12!\n" +
-	"\fabout_source\x18. \x01(\tR\vaboutSource\"\x9c\x02\n" +
+	"\fabout_source\x18. \x01(\tR\vaboutSource\x12\x1d\n" +
+	"\n" +
+	"planner_id\x18/ \x01(\tR\tplannerId\x12\x1f\n" +
+	"\vexecutor_id\x180 \x01(\tR\n" +
+	"executorId\"\x9c\x02\n" +
 	"\x06Reopen\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x16\n" +

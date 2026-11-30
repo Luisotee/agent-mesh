@@ -198,6 +198,9 @@ message Agent {
   // title), "task" (its task's first line), "peer" (its peer's own description) or "run" (the run's title, for a lead).
   // The line the daemon writes for a question or a review it starts counts as "set". Empty: none yet.
   string about_source = 46;
+  // A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+  string planner_id = 47;
+  string executor_id = 48;
 }
 
 // AgentPhase is where an agent is in a task that has a plan: planning until approved, then executing.

@@ -495,6 +495,19 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	}
 	out := &v1.ApproveAgentResponse{}
 	actor := auth.ActorFrom(ctx)
+	if m.Kind != "" {
+		r := d.store.Read(ctx)
+		a, err := d.FindAgent(r, actor, m.Agent)
+		if err != nil {
+			return nil, err
+		}
+		if err := mayMove(actor, a, "approve"); err != nil {
+			return nil, err
+		}
+		if a.Kind != m.Kind {
+			return d.handOver(ctx, actor, a, m)
+		}
+	}
 	{
 		r := d.store.Read(ctx)
 		if a, err := d.FindAgent(r, actor, m.Agent); err == nil {
