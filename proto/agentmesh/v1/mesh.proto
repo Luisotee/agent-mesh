@@ -8,6 +8,7 @@ import "agentmesh/v1/chat.proto";
 import "agentmesh/v1/commands.proto";
 import "agentmesh/v1/context.proto";
 import "agentmesh/v1/options.proto";
+import "agentmesh/v1/plugin.proto";
 import "agentmesh/v1/pr.proto";
 import "agentmesh/v1/report.proto";
 import "agentmesh/v1/tools.proto";
@@ -935,6 +936,49 @@ service MeshService {
       summary: "List the peers (registered projects) by group, with what each is for and when it was last asked"
     };
   }
+
+  // The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+  // device installed. Any actor may list them; only a device installs or removes one.
+  rpc ListPlugins(ListPluginsRequest) returns (ListPluginsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "plugin"
+      summary: "List the declarative plugins this host carries, with what each provides and any warning"
+    };
+  }
+
+  // Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+  // resolved commit. Declarative only: installing runs no plugin code.
+  rpc InstallPlugin(InstallPluginRequest) returns (InstallPluginResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "plugin-install"
+      summary: "Install a declarative plugin from a folder or a git URL pinned to a commit (device only)"
+    };
+  }
+
+  // Remove an installed plugin and its content. Built-in plugins cannot be removed.
+  rpc RemovePlugin(RemovePluginRequest) returns (RemovePluginResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "plugin-remove"
+      summary: "Remove an installed declarative plugin and its content (device only)"
+    };
+  }
+
 
   // Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
   rpc AddPeer(AddPeerRequest) returns (AddPeerResponse) {
