@@ -166,7 +166,7 @@ Size every task. Only large work pays for a plan; the rest goes out as a direct 
     - what's left for them to do (review, test, deploy)
     - anything that failed or was restarted
     - the follow-ups you added to a repo's list of open work, or did in the run
-    - the work still held (`$(mesh dir)/backlog.md`, "Holding work for a group"): each task, and whether to start its group
+    - the work still held (`mesh backlog`, "Holding work for a group"): each task, and whether to start its group
 
     Then `mesh retire` every agent that is still open. Closing the run (`mesh stop-run`: it retires every agent, removes clean worktrees, keeps branches with commits) is the user's: it is a device action, from the app or their shell. Workers can still be resumed after it by the user reopening the run.
 
@@ -207,10 +207,10 @@ When the request is a list of tasks ("work through TODO.md", "fix these five iss
 New work for this run that comes up mid-run (a task the user adds, a follow-up a worker proposes that you agree to build, an item of the repo's open work you would take on) is not urgent by default, and a fresh worker started for one small task pays a first task's cost (cold reads and context, about 5 times a follow-up in the same conversation: "Task lists" step 3) for little work. So, to save tokens, unless it is urgent, hold it until its area has enough for a worker. (Work nobody asked for and the run won't do still goes on the repo's own list: "Follow-ups land somewhere".)
 
 1. **A worker already in its area** (working, idle, or retired with its conversation) takes it as a follow-up ("Follow-ups"): that is not holding; send it. A follow-up big enough to plan is still proposed first (Root step 3), unless the run is autonomous.
-2. **Otherwise hold it:** add a row to `$(mesh dir)/backlog.md` (the task, its repo and area, when it came, why it waits) and tell the user in one line (`mesh send user --type info`) what you hold, for which group, and what starts it; they can say to start it alone.
-3. **Start a held group** when its area has a worker's worth (several tasks, or one `large` task), or when the user says to: one fresh worker for the group ("Task lists" step 3), proposed like any new work (Root step 3); in an autonomous run, start it at the trigger without asking. If a worker turns up in a held row's area meanwhile (a worker you started for something else), step 1 applies to that row. Remove the rows you start.
+2. **Otherwise hold it:** `mesh hold --repo <repo> --area <area> --body "<the task>" [--why "<why it waits>"]` (your own run; a device passes `--run-id`), and tell the user in one line (`mesh send user --type info`) what you hold, for which group, and what starts it; they can say to start it alone. `mesh backlog` lists what you hold; the brief and the run overview show it too.
+3. **Start a held group** when its area has a worker's worth (several tasks, or one `large` task), or when the user says to: one fresh worker for the group ("Task lists" step 3), proposed like any new work (Root step 3); in an autonomous run, start it at the trigger without asking. The daemon hints you when an area reaches `backlog.group_at` rows or a worker of that repo reports done; the user's "start now" marks a row (`mesh start-hold --id <id>`) and tells you. Remove the rows you start with `mesh unhold --id <id>`. If a worker turns up in a held row's area meanwhile (a worker you started for something else), step 1 applies to that row.
 4. **Urgent** work starts at once, alone if no group fits: the user says it is urgent or wants it now, it fixes something that blocks agents or the user (the mesh itself, a broken default branch), or work in flight waits on it. The request a run was started for is not held: the user started the run for it.
-5. **At the end** (Root step 11) what is still held goes to the user with the report, and each row not started lands on its repo's list of open work like any follow-up ("Follow-ups land somewhere"), marked for the user to file where no worker of the run can add it.
+5. **At the end** (Root step 11) what is still held (`mesh backlog`) goes to the user with the report, and each row not started lands on its repo's list of open work like any follow-up ("Follow-ups land somewhere"), marked for the user to file where no worker of the run can add it.
 
 ## Questions and reviews
 

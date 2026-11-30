@@ -289,6 +289,22 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			}
 			out = append(out, fmt.Sprintf("held: %s for %s, until task %s is done (`mesh cancel-held --id %s`)", h.Id, to, h.After, h.Id))
 		}
+		backlog, err := r.BacklogItems(run.Id)
+		if err != nil {
+			return "", err
+		}
+		for _, b := range backlog {
+			where := filepath.Base(b.Repo)
+			if b.Area != "" {
+				where += " / " + b.Area
+			}
+			line := fmt.Sprintf("held for later: %s: %s (`mesh start-hold --id %s` to start, `mesh unhold --id %s` to drop)",
+				where, firstLineOf(b.Body, 80), b.Id, b.Id)
+			if b.RequestedAt != nil {
+				line += " [the user asked to start it]"
+			}
+			out = append(out, line)
+		}
 	}
 	if c, err := d.capacity(r); err == nil {
 		out = append(out, "host: "+c.Line())
