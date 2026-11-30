@@ -9,8 +9,15 @@ import com.connectrpc.simpleTimeouts
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import com.connectrpc.protocols.NetworkProtocol
+import dev.agentmesh.gen.agentmesh.v1.AddAttachmentRequest
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressRequest
+import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse
+import dev.agentmesh.gen.agentmesh.v1.GetPromptSuggestionRequest
+import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsRequest
+import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
 import dev.agentmesh.gen.agentmesh.v1.InterruptAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.ListProjectsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPromptsRequest
@@ -37,6 +44,8 @@ import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitRow
+import dev.agentmesh.gen.agentmesh.v1.ListAgentWaitsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPullRequestsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListWaitingRequest
@@ -65,6 +74,7 @@ import dev.agentmesh.gen.agentmesh.v1.ListMessagesResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.SendMessageRequest
+import dev.agentmesh.gen.agentmesh.v1.SendMessageResponse
 import dev.agentmesh.gen.agentmesh.v1.HelloRequest
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.ListSettingsRequest
@@ -108,7 +118,8 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
+    "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "listSchedules", "listScheduleRuns", "enableSchedule", "disableSchedule",
@@ -142,7 +153,8 @@ interface MeshApi {
     /** One page of a run's messages, oldest first, after the message with [afterId] (empty: from the start). */
     suspend fun listMessages(runId: String, afterId: String): ListMessagesResponse
 
-    suspend fun sendMessage(to: String, type: MessageType, body: String): Message
+    /** The stored message, and the host's reason if it could not resume an agent it was sent to (`resume_error`). */
+    suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): SendMessageResponse
 
     /** Approves an agent's plan: it moves to its execution model in the same conversation. Returns the stored answer. */
     suspend fun approveAgent(agent: String): Message
@@ -224,6 +236,24 @@ interface MeshApi {
     /** What waits on the user, as the host says (`mesh waiting`). */
     suspend fun listWaiting(): List<Waiting>
 
+    /** What each idle agent waits on (its background job, a wait it declared, an answer owed), as the host says. */
+    suspend fun listAgentWaits(): List<AgentWaitRow>
+
+    /** An agent's progress: its context size and window, and where the host acts on the conversation ([GetAgentProgressResponse.marks]). */
+    suspend fun getAgentProgress(agent: String): GetAgentProgressResponse
+
+    /** The commands an agent's CLI accepts when typed at its prompt (`ListAgentCommands`); `supported` is false for a CLI with no list. */
+    suspend fun listAgentCommands(agent: String): ListAgentCommandsResponse
+
+    /** Claude Code's suggested next prompt, read from the agent's screen: empty when it shows none. */
+    suspend fun getPromptSuggestion(agent: String): String
+
+    /**
+     * Stores a file on the agent's host for a prompt to name ([AddAttachment]): [data] at most 10 MB. An image keeps its own
+     * extension (png, jpg, jpeg, gif, webp); any other file is kept under [name]. Returns the path the prompt names.
+     */
+    suspend fun addAttachment(agent: String, name: String, data: ByteArray): String
+
     /**
      * One run as the user who comes back to it needs it (the host derives it from stored state; `sinceSeq` is what this
      * device last saw, so the host counts what happened since). A fake that doesn't need it answers an empty overview.
@@ -255,7 +285,7 @@ interface MeshApi {
      * Starts an agent in a new git worktree of [repo] on a branch of [runId]: a lead or a worker, of [kind] (a CLI), on a [tier]
      * or a named [model] (a worker always has one of the two), given [task] as its first message once ready.
      */
-    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String): SpawnAgentResponse
+    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean = false): SpawnAgentResponse
 
     /** The repos the host knows (its `repos.dir` folders and where agents worked), with their branches. */
     suspend fun listProjects(): List<Project>
@@ -331,8 +361,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun listMessages(runId: String, afterId: String): ListMessagesResponse =
         service.listMessages(ListMessagesRequest.newBuilder().setRunId(runId).setAfterId(afterId).setLimit(PAGE).build()).ok()
 
-    override suspend fun sendMessage(to: String, type: MessageType, body: String): Message =
-        service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).build()).ok().message
+    override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): SendMessageResponse =
+        service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).setPlan(plan).setTier(tier).build()).ok()
 
     override suspend fun approveAgent(agent: String): Message =
         service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().message
@@ -408,6 +438,24 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun listWaiting(): List<Waiting> = service.listWaiting(ListWaitingRequest.getDefaultInstance()).ok().waitingList
 
+    override suspend fun listAgentWaits(): List<AgentWaitRow> =
+        service.listAgentWaits(ListAgentWaitsRequest.getDefaultInstance()).ok().waitsList
+
+    override suspend fun getAgentProgress(agent: String): GetAgentProgressResponse =
+        service.getAgentProgress(GetAgentProgressRequest.newBuilder().setAgent(agent).build()).ok()
+
+    override suspend fun listAgentCommands(agent: String): ListAgentCommandsResponse =
+        service.listAgentCommands(ListAgentCommandsRequest.newBuilder().setAgent(agent).build()).ok()
+
+    override suspend fun getPromptSuggestion(agent: String): String =
+        service.getPromptSuggestion(GetPromptSuggestionRequest.newBuilder().setAgent(agent).build()).ok().text
+
+    override suspend fun addAttachment(agent: String, name: String, data: ByteArray): String =
+        service.addAttachment(
+            AddAttachmentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setName(name)
+                .setData(com.google.protobuf.ByteString.copyFrom(data)).build(),
+        ).ok().path
+
     override suspend fun getRunOverview(runId: String, sinceSeq: Long): RunOverview =
         service.getRunOverview(GetRunOverviewRequest.newBuilder().setRunId(runId).setSinceSeq(sinceSeq).build()).ok().overview
 
@@ -435,10 +483,10 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun startRun(title: String): Run = service.startRun(StartRunRequest.newBuilder().setMeta(newMeta()).setTitle(title).build()).ok().run
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String): SpawnAgentResponse =
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): SpawnAgentResponse =
         service.spawnAgent(
             SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setRepo(repo).setSlug(slug).setRole(role).setKind(kind)
-                .setTier(tier).setModel(model).setTask(task).build(),
+                .setTier(tier).setModel(model).setTask(task).setPlain(plain).build(),
         ).ok()
 
     override suspend fun listProjects(): List<Project> = service.listProjects(ListProjectsRequest.getDefaultInstance()).ok().projectsList

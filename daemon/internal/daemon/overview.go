@@ -207,6 +207,9 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 	if len(out.DonePrs) > overviewDonePRs {
 		out.DonePrs = out.DonePrs[:overviewDonePRs]
 	}
+	if out.Backlog, err = r.BacklogItems(runID); err != nil {
+		return nil, err
+	}
 	if out.Held, err = r.HeldTasks(runID); err != nil {
 		return nil, err
 	}
