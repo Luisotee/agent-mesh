@@ -904,9 +904,10 @@ func TestFeedbackTellsAShortFailedCheckThatRanStepsAndNotOneThatRanNothing(t *te
 	w.head = "1111111aaaa"
 	w.rollup = []any{fail("lint", "09:17:19Z", "09:17:20Z"), fail("billing", "09:17:19Z", "09:17:21Z")}
 	w.mu.Lock()
-	w.checkRuns = []map[string]any{
+	w.checkRuns = []map[string]any{ // newest first, as the API lists them
 		{"name": "lint", "steps": []any{map[string]any{"name": "Set up job"}}},
 		{"name": "billing", "steps": []any{}},
+		{"name": "billing", "steps": []any{map[string]any{"name": "Set up job"}}}, // an older run of the same name
 	}
 	w.mu.Unlock()
 	w.publish()

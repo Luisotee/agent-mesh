@@ -232,8 +232,9 @@ func ranChecksAreNeeded(rollup []map[string]any) bool {
 	return false
 }
 
-// checkRunsRan reads a commit's check runs and says, for each name, whether any of them ran a job step. nil when there
-// is nothing to tell (no failure short enough to be doubtful, or the read failed: the duration decides then).
+// checkRunsRan reads a commit's check runs and says, for each name, whether its newest run took a job step (the API
+// lists them newest first, and a re-run adds a newer run of the same name). nil when there is nothing to tell (no
+// failure short enough to be doubtful, or the read failed: the duration decides then).
 func (d *Daemon) checkRunsRan(ctx context.Context, dir, repo, head string, rollup []map[string]any) map[string]bool {
 	if repo == "" || head == "" || !ranChecksAreNeeded(rollup) {
 		return nil
@@ -253,7 +254,10 @@ func (d *Daemon) checkRunsRan(ctx context.Context, dir, repo, head string, rollu
 	}
 	ran := map[string]bool{}
 	for _, c := range res.CheckRuns {
-		ran[c.Name] = ran[c.Name] || len(c.Steps) > 0
+		if _, seen := ran[c.Name]; seen {
+			continue // the API lists newest first: the run the rollup names is the first of its name
+		}
+		ran[c.Name] = len(c.Steps) > 0
 	}
 	return ran
 }
