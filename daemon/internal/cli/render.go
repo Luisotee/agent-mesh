@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -41,6 +42,7 @@ var renderers = map[string]struct {
 	"ask":             {func() proto.Message { return &v1.AskResponse{} }, renderAsk},
 	"asks":            {func() proto.Message { return &v1.ListAsksResponse{} }, renderAsks},
 	"overview":        {func() proto.Message { return &v1.GetRunOverviewResponse{} }, renderOverview},
+	"backlog":         {func() proto.Message { return &v1.ListBacklogResponse{} }, renderBacklog},
 }
 
 type streamState struct {
@@ -754,6 +756,36 @@ func renderAsk(m proto.Message, w io.Writer) {
 }
 
 // renderAsks prints one line per ask (how many members answered, the verdicts given) and its answers file.
+// renderBacklog prints the work a run holds for later, oldest first: its id, repo and area, the day it was held and
+// the task's first line, then why it waits.
+func renderBacklog(m proto.Message, w io.Writer) {
+	items := m.(*v1.ListBacklogResponse).Items
+	if len(items) == 0 {
+		fmt.Fprintln(w, "no work held for later")
+		return
+	}
+	for _, b := range items {
+		where := filepath.Base(b.Repo)
+		if b.Area != "" {
+			where += " / " + b.Area
+		}
+		body := strings.TrimSpace(b.Body)
+		if i := strings.IndexByte(body, '\n'); i >= 0 {
+			body = body[:i]
+		}
+		if r := []rune(body); len(r) > 90 {
+			body = string(r[:89]) + "…"
+		}
+		fmt.Fprintf(w, "%s  %s  held %s  %s\n", b.Id, where, b.CreatedAt.AsTime().Format("2006-01-02"), body)
+		if b.Why != "" {
+			fmt.Fprintf(w, "    why: %s\n", b.Why)
+		}
+		if b.RequestedAt != nil {
+			fmt.Fprintln(w, "    the user asked to start it")
+		}
+	}
+}
+
 func renderAsks(m proto.Message, w io.Writer) {
 	asks := m.(*v1.ListAsksResponse).Asks
 	if len(asks) == 0 {

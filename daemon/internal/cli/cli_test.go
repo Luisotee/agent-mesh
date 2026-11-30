@@ -926,3 +926,26 @@ func TestRenderPairDrawsAQRCodeAndTheLink(t *testing.T) {
 		t.Error("pair has no --format flag")
 	}
 }
+
+func TestRenderBacklog(t *testing.T) {
+	at := timestamppb.New(time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC))
+	res := &v1.ListBacklogResponse{Items: []*v1.BacklogItem{
+		{Id: "b1", Repo: "/p/shop-api", Area: "relay", Body: "Fix the retry loop\n\nmore", Why: "waits for the group", CreatedAt: at},
+		{Id: "b2", Repo: "/p/shop-api", Body: "Second", CreatedAt: at, RequestedAt: at},
+	}}
+	var out bytes.Buffer
+	if err := renderText("backlog", res, &out); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	for _, want := range []string{
+		"b1  shop-api / relay  held 2026-11-29  Fix the retry loop",
+		"why: waits for the group",
+		"b2  shop-api  held 2026-11-29  Second",
+		"the user asked to start it",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("renderBacklog lacks %q: %q", want, got)
+		}
+	}
+}
