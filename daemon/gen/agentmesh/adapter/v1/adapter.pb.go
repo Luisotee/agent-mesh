@@ -219,7 +219,10 @@ type PlanLaunchRequest struct {
 	Standalone bool `protobuf:"varint,16,opt,name=standalone,proto3" json:"standalone,omitempty"`
 	// The agent is a worker in its plan phase: start the CLI in its own plan mode too (Claude `--permission-mode plan`),
 	// on top of the deny list, which stays the enforcement. An adapter with no plan mode ignores it.
-	PlanMode      bool `protobuf:"varint,17,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	PlanMode bool `protobuf:"varint,17,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
+	// Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The
+	// adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.
+	CompactAt     int32 `protobuf:"varint,18,opt,name=compact_at,json=compactAt,proto3" json:"compact_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -371,6 +374,13 @@ func (x *PlanLaunchRequest) GetPlanMode() bool {
 		return x.PlanMode
 	}
 	return false
+}
+
+func (x *PlanLaunchRequest) GetCompactAt() int32 {
+	if x != nil {
+		return x.CompactAt
+	}
+	return 0
 }
 
 // LeanLaunch is the policy of a lean Claude session (design §11 of docs/design.md): tools, skills and plugins
@@ -2544,7 +2554,7 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12+\n" +
 	"\x11verified_versions\x18\x03 \x03(\tR\x10verifiedVersions\x12\"\n" +
-	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"\xff\x04\n" +
+	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"\x9e\x05\n" +
 	"\x11PlanLaunchRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1d\n" +
 	"\n" +
@@ -2567,7 +2577,9 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\n" +
 	"standalone\x18\x10 \x01(\bR\n" +
 	"standalone\x12\x1b\n" +
-	"\tplan_mode\x18\x11 \x01(\bR\bplanMode\x1a6\n" +
+	"\tplan_mode\x18\x11 \x01(\bR\bplanMode\x12\x1d\n" +
+	"\n" +
+	"compact_at\x18\x12 \x01(\x05R\tcompactAt\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x83\x02\n" +

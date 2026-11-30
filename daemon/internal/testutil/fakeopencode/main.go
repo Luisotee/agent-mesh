@@ -15,6 +15,7 @@
 //	               box while it retries a limit in its own loop (`■■⬝⬝⬝⬝⬝⬝ Too Many Requests [retrying in 30s attempt #4]`)
 //	/limit-pane-free  the same with `Free usage exceeded, subscribe to Go [retrying in 5h 27m attempt #1]` (seen live)
 //	/limit-pane-gutter  the same line in the `┃` callout older versions drew
+//	/limit-go      the same with Go's shared `5 hour usage limit reached. It will reset in …` line, no DB row
 //	               FAKEOPENCODE_PANE_FIRST=1 draws the line first, writes the DB 600 ms later and the reply another 600 ms after the user's message (a limit on the screen before the DB has the reply)
 //	/unavailable   writes "Upstream request failed: Model is unavailable." reply (status 400)
 //	/error         writes 500 error reply
@@ -282,7 +283,7 @@ func main() {
 		// FAKEOPENCODE_PANE_FIRST: the footer line is drawn before anything is written to the DB, which comes a moment
 		// later (the order the daemon's poll can see on a loaded host: a limit on the screen, a DB with no reply).
 		panePrinted := false
-		if os.Getenv("FAKEOPENCODE_PANE_FIRST") != "" && strings.HasPrefix(line, "/limit-pane") {
+		if os.Getenv("FAKEOPENCODE_PANE_FIRST") != "" && (strings.HasPrefix(line, "/limit-pane") || line == "/limit-go") {
 			fmt.Print(paneLine(line))
 			panePrinted = true
 			time.Sleep(600 * time.Millisecond)
@@ -372,6 +373,10 @@ func main() {
 			if !panePrinted {
 				fmt.Print(paneLine(line))
 			}
+		case "/limit-go":
+			if !panePrinted {
+				fmt.Print(paneLine(line))
+			}
 		case "/unavailable":
 			errObj := map[string]any{
 				"name": "APIError",
@@ -411,6 +416,8 @@ func paneLine(cmd string) string {
 		return "   \u25a0\u25a0\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d Too Many Requests [retrying in 30s attempt #4]        esc interrupt\r\n"
 	case "/limit-pane-free":
 		return "   \u25a0\u25a0\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d Free usage exceeded, subscribe to Go [retrying in 5h 27m attempt #1]        esc interrupt\r\n"
+	case "/limit-go":
+		return "   \u25a0\u25a0\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d 5 hour usage limit reached. It will reset in 3 hours 36 minutes. [retrying in 30s attempt #1]        esc interrupt\r\n"
 	}
 	return "  \u2503  Too Many Requests [retrying in 30s attempt #4]\r\n"
 }

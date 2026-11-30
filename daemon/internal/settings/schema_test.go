@@ -300,6 +300,13 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 		}
 	}
 	for key, want := range map[string]any{
+		"quota_stop.claude":                 90.0,
+		"quota_stop_weekly.claude":          90.0,
+		"quota_stop.agy":                    100.0, // may run out
+		"quota_stop_weekly.agy":             100.0,
+		"quota_stop.opencode-go":            100.0,
+		"quota_stop_weekly.opencode-go":     100.0,
+		"opencode.compact_at":               110000.0,
 		"tiers.agy.light.effort":            "medium",
 		"tiers.claude.strong.effort":        "high",
 		"tiers.claude.strong.exec_effort":   "medium", // Opus executes a plan at medium
