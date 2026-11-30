@@ -90,6 +90,8 @@ message Verdict {
   int32 declined_blocking = 11;
   // The effort the reviewer ran at (`mesh cost` and the root's brief show verdicts per model and effort).
   string effort = 12;
+  // The profile the reviewer's agent ran on (its own names, or `<kind>-<tier>` for a built-in), if any.
+  string profile = 13;
 }
 
 // Ask is the record of one `mesh ask` that started or reached agents.
@@ -186,6 +188,9 @@ message AskRequest {
   // apply only when the conversation is resumed in a new agent; an asker of this run that is given the question
   // keeps what it runs on.
   bool continue = 19;
+  // A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+  // the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+  string profile = 20;
 }
 
 message AskResponse {

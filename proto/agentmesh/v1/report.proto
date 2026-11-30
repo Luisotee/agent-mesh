@@ -40,6 +40,10 @@ message AgentCost {
   // include the agent's subagents, so the agents add up to the response's total_tokens; calls, usd and cold do not
   // (a subagent's dollars are sub_usd).
   int64 total = 16;
+  // The profile its plan or only phase ran on (a name, or `<kind>-<tier>`), and its execution phase's; "pinned"
+  // for an agent on a named model with no tier.
+  string profile = 17;
+  string exec_profile = 18;
 }
 
 message KindCost {
@@ -180,6 +184,18 @@ message GetCostResponse {
   int64 total_read = 13;
   // Per CLI, tokens first, with how exact each is.
   repeated CliCost clis = 14;
+  // The tokens and dollars by profile and phase, all profiles together.
+  repeated ProfileCost profiles = 15;
+}
+
+// ProfileCost is what one profile spent in one phase, over the report's window.
+message ProfileCost {
+  string profile = 1;
+  // "plan", "exec", or "" for a task with no plan phase.
+  string phase = 2;
+  int64 tokens = 3;
+  double usd = 4;
+  int32 agents = 5;
 }
 
 message CheckModelsRequest {
@@ -222,6 +238,8 @@ message ResolveModelRequest {
   string model = 3;
   // Overrides the tier's effort (a named model defaults to its own, else the tier's, else high).
   string effort = 4;
+  // A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+  string profile = 5;
 }
 
 message ChainModel {
@@ -238,6 +256,8 @@ message ResolveModelResponse {
   string effort = 4;
   // The tier's chain, first choice first (OpenCode's `free` expanded); empty for a named model.
   repeated ChainModel chain = 5;
+  // The profile resolved, when one was asked for.
+  string profile = 6;
 }
 
 message CheckConflictsRequest {

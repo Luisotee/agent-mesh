@@ -10,6 +10,7 @@ import dev.agentmesh.gen.agentmesh.v1.Event
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
+import dev.agentmesh.gen.agentmesh.v1.Profile
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.Run
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
@@ -76,6 +77,8 @@ data class HostState(
     val pullRequests: Map<String, AgentPullRequests> = emptyMap(),
     /** The host's settings with their schemas, by key. */
     val settings: Map<String, Setting> = emptyMap(),
+    /** The host's agent profiles (`ListProfiles`), loaded when a connection syncs and again when the `profiles` setting changes. */
+    val profiles: List<Profile> = emptyList(),
     /**
      * The prompts sent to an agent's chat that wait to be typed, by agent id, oldest first: read with `ListPrompts` when
      * its chat is shown (and again after a snapshot), then kept by the `Prompt*` events.

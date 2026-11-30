@@ -22,10 +22,22 @@ func (d *Daemon) ResolveModel(ctx context.Context, req *connect.Request[v1.Resol
 	if kind == "" {
 		kind = "claude"
 	}
-	out := &v1.ResolveModelResponse{Kind: kind, Tier: m.Tier}
-	d.warmForPick(ctx, kind, m)
+	tier, prof := m.Tier, ""
+	if m.Profile != "" {
+		if m.Tier != "" {
+			return nil, invalid("give a tier or a profile, not both: the profile sets its tier")
+		}
+		row, err := d.pickProfile(d.store.Read(ctx), m.Kind, m.Profile)
+		if err != nil {
+			return nil, err
+		}
+		kind, tier, prof = row.Kind, row.Tier, profileRef(row)
+	}
+	key := routeKey(tier, prof)
+	out := &v1.ResolveModelResponse{Kind: kind, Tier: tier, Profile: prof}
+	d.warmForPick(ctx, kind, tier, m.Model, m.Effort)
 	err := d.store.Snapshot(ctx, func(r store.Reader) error {
-		model, effort, err := d.pick(r, kind, m.Tier, m.Model, m.Effort, "the model a spawn would use", false)
+		model, effort, err := d.pick(r, kind, key, m.Model, m.Effort, "the model a spawn would use", false)
 		if err != nil {
 			return err
 		}
@@ -33,7 +45,7 @@ func (d *Daemon) ResolveModel(ctx context.Context, req *connect.Request[v1.Resol
 		if m.Model != "" {
 			return nil
 		}
-		chain, _, err := d.tierChain(r, kind, m.Tier)
+		chain, _, err := d.tierChain(r, kind, key)
 		if err != nil {
 			return err
 		}
@@ -57,13 +69,13 @@ func (d *Daemon) ResolveModel(ctx context.Context, req *connect.Request[v1.Resol
 // so the answer is the spawn's: agy's usage and display names are read (a model at the reserve is skipped) and
 // OpenCode's `free` family is expanded. warmUsage resolves each agy tier's chain at the tier's own effort, so
 // when another effort is asked for the tier's chain is warmed at that one too.
-func (d *Daemon) warmForPick(ctx context.Context, kind string, m *v1.ResolveModelRequest) {
+func (d *Daemon) warmForPick(ctx context.Context, kind, tier, model, effort string) {
 	r := d.store.Read(ctx)
-	extra := []agyResolveKey{{model: m.Model, effort: m.Effort}}
-	if m.Tier != "" && m.Effort != "" {
-		if chain, _, err := d.tierChain(r, kind, m.Tier); err == nil {
+	extra := []agyResolveKey{{model: model, effort: effort}}
+	if tier != "" && effort != "" {
+		if chain, _, err := d.tierChain(r, kind, tier); err == nil {
 			for _, c := range chain {
-				extra = append(extra, agyResolveKey{model: c, effort: m.Effort})
+				extra = append(extra, agyResolveKey{model: c, effort: effort})
 			}
 		}
 	}

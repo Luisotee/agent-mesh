@@ -146,4 +146,50 @@ public interface ApproveAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getReviewsBytes();
+
+  /**
+   * <pre>
+   * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+   * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+   * answers the executor's questions. Empty: approve the planner itself.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  java.lang.String getKind();
+  /**
+   * <pre>
+   * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+   * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+   * answers the executor's questions. Empty: approve the planner itself.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  com.google.protobuf.ByteString
+      getKindBytes();
+
+  /**
+   * <pre>
+   * The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
+   * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
+   * </pre>
+   *
+   * <code>string profile = 11 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
+   * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
+   * </pre>
+   *
+   * <code>string profile = 11 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
 }

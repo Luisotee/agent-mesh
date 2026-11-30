@@ -155,4 +155,24 @@ public interface VerdictOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEffortBytes();
+
+  /**
+   * <pre>
+   * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+   * </pre>
+   *
+   * <code>string profile = 13 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+   * </pre>
+   *
+   * <code>string profile = 13 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
 }

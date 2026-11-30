@@ -754,4 +754,78 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutSourceBytes();
+
+  /**
+   * <pre>
+   * A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+   * </pre>
+   *
+   * <code>string planner_id = 47 [json_name = "plannerId"];</code>
+   * @return The plannerId.
+   */
+  java.lang.String getPlannerId();
+  /**
+   * <pre>
+   * A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+   * </pre>
+   *
+   * <code>string planner_id = 47 [json_name = "plannerId"];</code>
+   * @return The bytes for plannerId.
+   */
+  com.google.protobuf.ByteString
+      getPlannerIdBytes();
+
+  /**
+   * <code>string executor_id = 48 [json_name = "executorId"];</code>
+   * @return The executorId.
+   */
+  java.lang.String getExecutorId();
+  /**
+   * <code>string executor_id = 48 [json_name = "executorId"];</code>
+   * @return The bytes for executorId.
+   */
+  com.google.protobuf.ByteString
+      getExecutorIdBytes();
+
+  /**
+   * <pre>
+   * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+   * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+   * </pre>
+   *
+   * <code>string profile = 49 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+   * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+   * </pre>
+   *
+   * <code>string profile = 49 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
+
+  /**
+   * <pre>
+   * The execution phase's profile: preset at spawn, or named at approval.
+   * </pre>
+   *
+   * <code>string exec_profile = 50 [json_name = "execProfile"];</code>
+   * @return The execProfile.
+   */
+  java.lang.String getExecProfile();
+  /**
+   * <pre>
+   * The execution phase's profile: preset at spawn, or named at approval.
+   * </pre>
+   *
+   * <code>string exec_profile = 50 [json_name = "execProfile"];</code>
+   * @return The bytes for execProfile.
+   */
+  com.google.protobuf.ByteString
+      getExecProfileBytes();
 }

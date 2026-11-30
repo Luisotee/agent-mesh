@@ -33,6 +33,8 @@ Name the task you report on: `--re <id>`, the id in your task's header line in `
 
 `@file` reads the text from a file (`@-` from stdin, `@@` for a literal `@`). Types: `task`, `plan`, `question`, `answer`, `done`, `failed`, `info`, `wait`. A `plan` asks your parent to review it; the reply is an `answer`. While you plan, only a plan sent since your last task or answer can be approved, so after any answer that isn't `approved`, send the plan again, even unchanged. A message longer than a few lines goes through a file under `$(mesh dir)/reports/` (or `plans/`). **Never write mesh files inside the repo.**
 
+An **executor** of a plan handed to another CLI (`mesh approve --kind`) and its **planner** can message each other: `mesh send planner --type question --body "…"` from the executor (an answer comes back), and `mesh send executor --type answer --body "…"` from the planner. The executor's reports (`done`, `failed`, a question to its parent) still go to its parent; the planner stays read-only.
+
 The message is stored when `mesh send` returns, and your parent's doorbell rings at its next idle: there is nothing more to do to deliver it. Never send a message by typing into another agent's terminal: that text reaches no mailbox, log or alert, and can land in the middle of what the user is typing there.
 
 ## How do I …
@@ -42,7 +44,7 @@ A map from what someone wants to the command. `mesh help <command>` has the flag
 | I want to … | Command |
 |---|---|
 | Watch an agent's terminal or type to it | **Tell the user**: `mesh open <agent>` attaches their terminal (`Ctrl-]` detaches); a retired agent's conversation reopens in it. Or the app. Never type into it yourself. |
-| Send an agent a message | `mesh send <agent> --type task\|answer\|info --body …` (`parent` for your parent) |
+| Send an agent a message | `mesh send <agent> --type task\|answer\|info --body …` (`parent` for your parent; `planner`/`executor` for a handed-over plan's pair) |
 | Read my mail | `mesh inbox`; a root also `mesh brief` |
 | See the run's agents and their states | `mesh agents`; one: `mesh agent <agent>`; the timeline: `mesh log` (`--follow`) |
 | See the run at a glance (what waits, who does what, what merged, what is next) | `mesh overview`; say what an agent is for: `mesh about <agent> --text "<line>"` (a root) |
