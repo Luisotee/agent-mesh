@@ -274,7 +274,8 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 		if err != nil {
 			return nil, err
 		}
-		spec := reviewSpec{pr: pr, kind: a.Kind, level: level, body: body, last: m.Since, ownBranch: true}
+		spec := reviewSpec{pr: pr, kind: a.Kind, level: level, body: body, last: m.Since, ownBranch: true,
+			material: d.reviewMaterial(ctx, a.Repo, pr, m.Since)}
 		spec.narrow = narrowSince(ctx, a.Repo, m.Since, pr.Head)
 		spec.reused = m.Since != ""
 		task = reviewTask(spec)
@@ -362,7 +363,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	last := m.Since
 	task := reviewTask(reviewSpec{pr: pr, kind: kind, level: level, body: body, last: last,
-		narrow: narrowSince(ctx, top, last, pr.Head)})
+		narrow: narrowSince(ctx, top, last, pr.Head), material: d.reviewMaterial(ctx, top, pr, last)})
 	mcpNames, _, err := parseMCPArg(m.Mcp)
 	if err != nil {
 		return nil, err
@@ -749,7 +750,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 			return fail(reuse.Name, err.Error())
 		}
 		spec := reviewSpec{pr: j.pr, kind: j.kind, level: j.level, body: j.body, last: reviewedAt, reused: true,
-			narrow: narrowSince(ctx, j.top, reviewedAt, j.pr.Head)}
+			narrow: narrowSince(ctx, j.top, reviewedAt, j.pr.Head), material: d.reviewMaterial(ctx, j.top, j.pr, reviewedAt)}
 		var note string
 		// The move and the read of where it stayed are one step under the worktree's lock; SendMessage takes the
 		// lock itself, so it is let go before.
@@ -815,6 +816,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	if unanswered {
 		spec.last, spec.narrow = "", false
 	}
+	spec.material = d.reviewMaterial(ctx, j.top, j.pr, spec.last)
 	task := reviewTask(spec)
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Effort: effort, Tier: j.tier, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last)}))

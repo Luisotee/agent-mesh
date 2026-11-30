@@ -320,6 +320,7 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 		"review.effort.relay":               "high",
 		"review.tier.large":                 "mid",
 		"review.tier.small":                 "mid",
+		"review.rounds.large":               1.0,
 	} {
 		if got := def(key); got != want {
 			t.Errorf("%s = %v, want %v", key, got, want)
@@ -331,8 +332,8 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 	if got := def("review.reviewers.small").([]any); len(got) != 1 {
 		t.Errorf("a small PR has one reviewer slot: %v", got)
 	}
-	if got := def("review.reviewers.large").([]any); len(got) != 2 {
-		t.Errorf("a large PR has two reviewer slots: %v", got)
+	if got := def("review.reviewers.large").([]any); len(got) != 1 {
+		t.Errorf("a large PR has one reviewer slot like a small one: %v", got)
 	}
 	for _, tier := range []string{"light", "mid", "strong"} {
 		if l, _ := s.Lookup("tiers.agy." + tier + ".note"); tier == "light" && !strings.Contains(l.Default.(string), "agy's plan is small") {
