@@ -1632,7 +1632,9 @@ type ResolveModelRequest struct {
 	// A model the user named, used as it is.
 	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
 	// Overrides the tier's effort (a named model defaults to its own, else the tier's, else high).
-	Effort        string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
+	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
+	// A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+	Profile       string `protobuf:"bytes,5,opt,name=profile,proto3" json:"profile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1691,6 +1693,13 @@ func (x *ResolveModelRequest) GetModel() string {
 func (x *ResolveModelRequest) GetEffort() string {
 	if x != nil {
 		return x.Effort
+	}
+	return ""
+}
+
+func (x *ResolveModelRequest) GetProfile() string {
+	if x != nil {
+		return x.Profile
 	}
 	return ""
 }
@@ -1756,7 +1765,9 @@ type ResolveModelResponse struct {
 	Model  string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
 	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
 	// The tier's chain, first choice first (OpenCode's `free` expanded); empty for a named model.
-	Chain         []*ChainModel `protobuf:"bytes,5,rep,name=chain,proto3" json:"chain,omitempty"`
+	Chain []*ChainModel `protobuf:"bytes,5,rep,name=chain,proto3" json:"chain,omitempty"`
+	// The profile resolved, when one was asked for.
+	Profile       string `protobuf:"bytes,6,opt,name=profile,proto3" json:"profile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1824,6 +1835,13 @@ func (x *ResolveModelResponse) GetChain() []*ChainModel {
 		return x.Chain
 	}
 	return nil
+}
+
+func (x *ResolveModelResponse) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
 }
 
 type CheckConflictsRequest struct {
@@ -2182,22 +2200,24 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\n" +
 	"checked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12.\n" +
 	"\x05kinds\x18\x02 \x03(\v2\x18.agentmesh.v1.KindModelsR\x05kinds\x12\x16\n" +
-	"\x06notice\x18\x03 \x01(\tR\x06notice\"k\n" +
+	"\x06notice\x18\x03 \x01(\tR\x06notice\"\x85\x01\n" +
 	"\x13ResolveModelRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\x04 \x01(\tR\x06effort\">\n" +
+	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x18\n" +
+	"\aprofile\x18\x05 \x01(\tR\aprofile\">\n" +
 	"\n" +
 	"ChainModel\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x1a\n" +
-	"\bstanding\x18\x02 \x01(\tR\bstanding\"\x9c\x01\n" +
+	"\bstanding\x18\x02 \x01(\tR\bstanding\"\xb6\x01\n" +
 	"\x14ResolveModelResponse\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12.\n" +
-	"\x05chain\x18\x05 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\".\n" +
+	"\x05chain\x18\x05 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\x12\x18\n" +
+	"\aprofile\x18\x06 \x01(\tR\aprofile\".\n" +
 	"\x15CheckConflictsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x9c\x01\n" +
 	"\x0eBranchConflict\x12\x12\n" +

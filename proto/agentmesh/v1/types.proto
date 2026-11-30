@@ -198,6 +198,39 @@ message Agent {
   // title), "task" (its task's first line), "peer" (its peer's own description) or "run" (the run's title, for a lead).
   // The line the daemon writes for a question or a review it starts counts as "set". Empty: none yet.
   string about_source = 46;
+  // The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+  // plugin's as `<plugin>:<name>`. Empty for a built-in profile (the tiers, `<kind>-<tier>`) and a named model.
+  string profile = 47;
+  // The execution phase's profile: preset at spawn, or named at approval.
+  string exec_profile = 48;
+}
+
+// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
+// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
+message Profile {
+  string name = 1;
+  // One line on when to pick it.
+  string note = 2;
+  string kind = 3;
+  // The strength class (a tier the kind has).
+  string tier = 4;
+  // The model chain; a profile that names none shows its base tier's.
+  repeated string model = 5;
+  string effort = 6;
+  string exec_effort = 7;
+  string review_effort = 8;
+  repeated string mcp = 9;
+  repeated string tools = 10;
+  // Longer guidance (a file's Markdown body), printed by `mesh profiles --name`.
+  string about = 11;
+  // "tier" (a built-in, read live from `tiers.*`), "user" (the `profiles` setting) or "plugin:<plugin>".
+  string source = 12;
+  // What is wrong with it: it is still listed, and every pick of it is refused with this.
+  string error = 13;
+  // Keys a file or the setting has that no profile field has.
+  repeated string warnings = 14;
+  // The user profile or plugin that hides this one when it is picked by its bare name.
+  string shadowed_by = 16;
 }
 
 // AgentPhase is where an agent is in a task that has a plan: planning until approved, then executing.

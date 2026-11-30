@@ -806,7 +806,10 @@ type AskRequest struct {
 	// the default: ask fresh unless the earlier answer's context is what the question needs. `tier`, `model` and `effort`
 	// apply only when the conversation is resumed in a new agent; an asker of this run that is given the question
 	// keeps what it runs on.
-	Continue      bool `protobuf:"varint,19,opt,name=continue,proto3" json:"continue,omitempty"`
+	Continue bool `protobuf:"varint,19,opt,name=continue,proto3" json:"continue,omitempty"`
+	// A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+	// the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+	Profile       string `protobuf:"bytes,20,opt,name=profile,proto3" json:"profile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -972,6 +975,13 @@ func (x *AskRequest) GetContinue() bool {
 		return x.Continue
 	}
 	return false
+}
+
+func (x *AskRequest) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
 }
 
 type AskResponse struct {
@@ -2263,7 +2273,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\acontext\x18\x18 \x01(\tR\acontext\x12\x1d\n" +
 	"\n" +
 	"relay_step\x18\x19 \x01(\x05R\trelayStep\x12\x19\n" +
-	"\brelay_of\x18\x1a \x01(\tR\arelayOf\"\xe0\x03\n" +
+	"\brelay_of\x18\x1a \x01(\tR\arelayOf\"\xfa\x03\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2286,7 +2296,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\atimeout\x18\x10 \x01(\x05R\atimeout\x12\x10\n" +
 	"\x03mcp\x18\x11 \x03(\tR\x03mcp\x12\x14\n" +
 	"\x05relay\x18\x12 \x01(\bR\x05relay\x12\x1a\n" +
-	"\bcontinue\x18\x13 \x01(\bR\bcontinue\"\xba\x01\n" +
+	"\bcontinue\x18\x13 \x01(\bR\bcontinue\x12\x18\n" +
+	"\aprofile\x18\x14 \x01(\tR\aprofile\"\xba\x01\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +

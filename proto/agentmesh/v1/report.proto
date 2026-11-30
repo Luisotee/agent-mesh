@@ -219,6 +219,8 @@ message ResolveModelRequest {
   string model = 3;
   // Overrides the tier's effort (a named model defaults to its own, else the tier's, else high).
   string effort = 4;
+  // A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+  string profile = 5;
 }
 
 message ChainModel {
@@ -235,6 +237,8 @@ message ResolveModelResponse {
   string effort = 4;
   // The tier's chain, first choice first (OpenCode's `free` expanded); empty for a named model.
   repeated ChainModel chain = 5;
+  // The profile resolved, when one was asked for.
+  string profile = 6;
 }
 
 message CheckConflictsRequest {

@@ -38,6 +38,8 @@ public  final class Agent extends
     reviewBy_ = "";
     about_ = "";
     aboutSource_ = "";
+    profile_ = "";
+    execProfile_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -2658,6 +2660,145 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     aboutSource_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROFILE_FIELD_NUMBER = 47;
+  private java.lang.String profile_;
+  /**
+   * <pre>
+   * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+   * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+   * </pre>
+   *
+   * <code>string profile = 47 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  @java.lang.Override
+  public java.lang.String getProfile() {
+    return profile_;
+  }
+  /**
+   * <pre>
+   * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+   * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+   * </pre>
+   *
+   * <code>string profile = 47 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProfileBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(profile_);
+  }
+  /**
+   * <pre>
+   * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+   * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+   * </pre>
+   *
+   * <code>string profile = 47 [json_name = "profile"];</code>
+   * @param value The profile to set.
+   */
+  private void setProfile(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    profile_ = value;
+  }
+  /**
+   * <pre>
+   * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+   * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+   * </pre>
+   *
+   * <code>string profile = 47 [json_name = "profile"];</code>
+   */
+  private void clearProfile() {
+
+    profile_ = getDefaultInstance().getProfile();
+  }
+  /**
+   * <pre>
+   * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+   * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+   * </pre>
+   *
+   * <code>string profile = 47 [json_name = "profile"];</code>
+   * @param value The bytes for profile to set.
+   */
+  private void setProfileBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    profile_ = value.toStringUtf8();
+
+  }
+
+  public static final int EXEC_PROFILE_FIELD_NUMBER = 48;
+  private java.lang.String execProfile_;
+  /**
+   * <pre>
+   * The execution phase's profile: preset at spawn, or named at approval.
+   * </pre>
+   *
+   * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+   * @return The execProfile.
+   */
+  @java.lang.Override
+  public java.lang.String getExecProfile() {
+    return execProfile_;
+  }
+  /**
+   * <pre>
+   * The execution phase's profile: preset at spawn, or named at approval.
+   * </pre>
+   *
+   * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+   * @return The bytes for execProfile.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getExecProfileBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(execProfile_);
+  }
+  /**
+   * <pre>
+   * The execution phase's profile: preset at spawn, or named at approval.
+   * </pre>
+   *
+   * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+   * @param value The execProfile to set.
+   */
+  private void setExecProfile(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    execProfile_ = value;
+  }
+  /**
+   * <pre>
+   * The execution phase's profile: preset at spawn, or named at approval.
+   * </pre>
+   *
+   * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+   */
+  private void clearExecProfile() {
+
+    execProfile_ = getDefaultInstance().getExecProfile();
+  }
+  /**
+   * <pre>
+   * The execution phase's profile: preset at spawn, or named at approval.
+   * </pre>
+   *
+   * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+   * @param value The bytes for execProfile to set.
+   */
+  private void setExecProfileBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    execProfile_ = value.toStringUtf8();
 
   }
 
@@ -5473,6 +5614,149 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+     * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+     * </pre>
+     *
+     * <code>string profile = 47 [json_name = "profile"];</code>
+     * @return The profile.
+     */
+    @java.lang.Override
+    public java.lang.String getProfile() {
+      return instance.getProfile();
+    }
+    /**
+     * <pre>
+     * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+     * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+     * </pre>
+     *
+     * <code>string profile = 47 [json_name = "profile"];</code>
+     * @return The bytes for profile.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProfileBytes() {
+      return instance.getProfileBytes();
+    }
+    /**
+     * <pre>
+     * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+     * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+     * </pre>
+     *
+     * <code>string profile = 47 [json_name = "profile"];</code>
+     * @param value The profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfile(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProfile(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+     * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+     * </pre>
+     *
+     * <code>string profile = 47 [json_name = "profile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProfile() {
+      copyOnWrite();
+      instance.clearProfile();
+      return this;
+    }
+    /**
+     * <pre>
+     * The profile it runs on for its planning or only phase (`mesh spawn --profile`): a user profile's name, or a
+     * plugin's as `&lt;plugin&gt;:&lt;name&gt;`. Empty for a built-in profile (the tiers, `&lt;kind&gt;-&lt;tier&gt;`) and a named model.
+     * </pre>
+     *
+     * <code>string profile = 47 [json_name = "profile"];</code>
+     * @param value The bytes for profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfileBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProfileBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The execution phase's profile: preset at spawn, or named at approval.
+     * </pre>
+     *
+     * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+     * @return The execProfile.
+     */
+    @java.lang.Override
+    public java.lang.String getExecProfile() {
+      return instance.getExecProfile();
+    }
+    /**
+     * <pre>
+     * The execution phase's profile: preset at spawn, or named at approval.
+     * </pre>
+     *
+     * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+     * @return The bytes for execProfile.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExecProfileBytes() {
+      return instance.getExecProfileBytes();
+    }
+    /**
+     * <pre>
+     * The execution phase's profile: preset at spawn, or named at approval.
+     * </pre>
+     *
+     * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+     * @param value The execProfile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setExecProfile(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setExecProfile(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The execution phase's profile: preset at spawn, or named at approval.
+     * </pre>
+     *
+     * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearExecProfile() {
+      copyOnWrite();
+      instance.clearExecProfile();
+      return this;
+    }
+    /**
+     * <pre>
+     * The execution phase's profile: preset at spawn, or named at approval.
+     * </pre>
+     *
+     * <code>string exec_profile = 48 [json_name = "execProfile"];</code>
+     * @param value The bytes for execProfile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setExecProfileBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setExecProfileBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -5536,15 +5820,17 @@ public  final class Agent extends
             "hadTurn_",
             "about_",
             "aboutSource_",
+            "profile_",
+            "execProfile_",
           };
           java.lang.String info =
-              "\u0000.\u0000\u0001\u0001..\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u00000\u0000\u0001\u000100\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
-              "+\u0007,\u0007-\u0208.\u0208";
+              "+\u0007,\u0007-\u0208.\u0208/\u02080\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

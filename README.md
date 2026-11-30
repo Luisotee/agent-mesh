@@ -79,7 +79,7 @@ A root can hand the work to agy, so the planning and reviewing happen on Claude 
 /delegate with agy: add tests for the date parser in shop-web and admin-web
 ```
 
-The root picks each worker's CLI, model and effort by the task: a tier (`light`, `mid`, `strong`) says how strong, and the pools differ in size (Claude is big, agy's plan small and kept for a second family or for relieving Claude, OpenCode's free models first for the work they do well). An agy worker's `strong` tier plans on the strongest model that still has quota. The tiers are settings (`mesh settings --prefix tiers`): yours to change. The daemon reads Claude's and agy's quotas, moves a worker that hits one to the next model, and by default starts nothing new on a vendor once its quota is 90% used.
+The root picks each worker's CLI, model and effort by the task: a tier (`light`, `mid`, `strong`) says how strong (or a named profile, a tier plus its own chain, efforts, MCP servers and a when-to-use note: `mesh profiles`), and the pools differ in size (Claude is big, agy's plan small and kept for a second family or for relieving Claude, OpenCode's free models first for the work they do well). An agy worker's `strong` tier plans on the strongest model that still has quota. The tiers are settings (`mesh settings --prefix tiers`): yours to change. The daemon reads Claude's and agy's quotas, moves a worker that hits one to the next model, and by default starts nothing new on a vendor once its quota is 90% used.
 
 ![A Claude root opening a PR and starting an agy reviewer beside it](docs/media/delegate.webp)
 <sub>A Claude root opens a PR and has agy review it (the herdr-based predecessor): the reviewer starts on Gemini Flash beside the root, in its own worktree.</sub>

@@ -91,4 +91,24 @@ public interface ResolveModelResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.ChainModel chain = 5 [json_name = "chain"];</code>
    */
   int getChainCount();
+
+  /**
+   * <pre>
+   * The profile resolved, when one was asked for.
+   * </pre>
+   *
+   * <code>string profile = 6 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * The profile resolved, when one was asked for.
+   * </pre>
+   *
+   * <code>string profile = 6 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
 }

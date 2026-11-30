@@ -23,6 +23,7 @@ var renderers = map[string]struct {
 }{
 	"inbox":           {func() proto.Message { return &v1.ReadInboxResponse{} }, renderInbox},
 	"settings":        {func() proto.Message { return &v1.ListSettingsResponse{} }, renderSettings},
+	"profiles":        {func() proto.Message { return &v1.ListProfilesResponse{} }, renderProfiles},
 	"usage":           {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
 	"cost":            {func() proto.Message { return &v1.GetCostResponse{} }, renderCost},
 	"models":          {func() proto.Message { return &v1.CheckModelsResponse{} }, renderModels},
@@ -803,4 +804,42 @@ func dash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// renderProfiles prints one line per profile: its name, source, kind and tier, chain, effort and note; a broken
+// one says why, and a longer about (a plugin file's body) prints under it.
+func renderProfiles(m proto.Message, w io.Writer) {
+	ps := m.(*v1.ListProfilesResponse).Profiles
+	if len(ps) == 0 {
+		fmt.Fprintln(w, "no profiles")
+		return
+	}
+	for _, p := range ps {
+		parts := []string{p.Name, p.Source, p.Kind + "/" + p.Tier}
+		if len(p.Model) > 0 {
+			parts = append(parts, strings.Join(p.Model, ","))
+		}
+		if p.Effort != "" {
+			parts = append(parts, p.Effort)
+		}
+		line := strings.Join(parts, "  ")
+		if p.Note != "" {
+			line += ": " + p.Note
+		}
+		fmt.Fprintln(w, line)
+		if p.Error != "" {
+			fmt.Fprintln(w, "  BROKEN: "+p.Error)
+		}
+		if p.ShadowedBy != "" {
+			fmt.Fprintln(w, "  shadowed by "+p.ShadowedBy)
+		}
+		if len(p.Warnings) > 0 {
+			fmt.Fprintln(w, "  unknown keys: "+strings.Join(p.Warnings, ", "))
+		}
+		if p.About != "" {
+			fmt.Fprintln(w)
+			fmt.Fprintln(w, strings.TrimRight(p.About, "\n"))
+			fmt.Fprintln(w)
+		}
+	}
 }

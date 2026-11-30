@@ -146,4 +146,26 @@ public interface ApproveAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getReviewsBytes();
+
+  /**
+   * <pre>
+   * The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
+   * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
+   * </pre>
+   *
+   * <code>string profile = 10 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
+   * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
+   * </pre>
+   *
+   * <code>string profile = 10 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
 }

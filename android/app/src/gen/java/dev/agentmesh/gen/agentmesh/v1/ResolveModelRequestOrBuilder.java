@@ -89,4 +89,24 @@ public interface ResolveModelRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEffortBytes();
+
+  /**
+   * <pre>
+   * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+   * </pre>
+   *
+   * <code>string profile = 5 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+   * </pre>
+   *
+   * <code>string profile = 5 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
 }

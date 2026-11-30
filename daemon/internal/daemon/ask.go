@@ -80,8 +80,8 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		}
 		return d.askPeers(ctx, actor, m, body)
 	case m.Agent != "":
-		if m.Repo != "" || m.Reviewers != "" || m.Slug != "" || m.Kind != "" || m.Tier != "" || m.Model != "" || m.Effort != "" || len(m.Mcp) > 0 {
-			return nil, invalid("ask an existing agent with its name and a body (or --review): repo, reviewers, slug, kind, tier, model, effort and mcp are for a fresh one")
+		if m.Repo != "" || m.Reviewers != "" || m.Slug != "" || m.Kind != "" || m.Tier != "" || m.Model != "" || m.Effort != "" || m.Profile != "" || len(m.Mcp) > 0 {
+			return nil, invalid("ask an existing agent with its name and a body (or --review): repo, reviewers, slug, kind, tier, model, effort, profile and mcp are for a fresh one")
 		}
 		return d.askAgent(ctx, actor, m, body)
 	case strings.TrimSpace(m.Repo) == "":
@@ -173,13 +173,20 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	if err != nil {
 		return nil, err
 	}
-	// A question that names no tier and no model runs on the asker role (`roles.asker.*`), on the CLI named if any
-	// (the user's MCP servers are Claude's).
+	// A question that names no tier, model or profile runs on the asker role (`roles.asker.*`), on the CLI named
+	// if any (the user's MCP servers are Claude's).
 	kind, model, effort := m.Kind, m.Model, m.Effort
+	if m.Profile != "" {
+		row, err := d.pickProfile(d.store.Read(ctx), m.Kind, m.Profile)
+		if err != nil {
+			return nil, err
+		}
+		kind = row.Kind
+	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
 	if !d.spawnReplays(ctx, actor, meta) {
 		r := d.store.Read(ctx)
-		if m.Tier == "" && m.Model == "" {
+		if m.Tier == "" && m.Model == "" && m.Profile == "" {
 			only := m.Kind
 			if only == "" && len(mcpNames) > 0 {
 				only = "claude"
@@ -197,7 +204,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 		}
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_ASKER, Kind: kind, Model: model, Effort: effort, Tier: m.Tier,
+		Role: v1.AgentRole_AGENT_ROLE_ASKER, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
 		Task: askPrefix + "\n\n" + body, Mcp: mcpNames, About: askAbout(body)}))
 	if err != nil {
 		return nil, err
@@ -306,13 +313,22 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	kind := orClaude(m.Kind)
+	askTier, tierKey := m.Tier, m.Tier
+	if m.Profile != "" {
+		row, err := d.pickProfile(r, m.Kind, m.Profile)
+		if err != nil {
+			return nil, err
+		}
+		kind, askTier = row.Kind, row.Tier
+		tierKey = routeKey(row.Tier, profileRef(row))
+	}
 	level, err := d.settingString(r, "review.level."+m.Size)
 	if err != nil {
 		return nil, err
 	}
 	effort := m.Effort
 	if effort == "" && m.Model == "" {
-		if effort, err = d.reviewEffort(r, kind, m.Tier, false); err != nil {
+		if effort, err = d.reviewEffort(r, kind, tierKey, false); err != nil {
 			return nil, err
 		}
 	}
@@ -338,17 +354,17 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: m.Kind, Model: m.Model, Effort: effort, Tier: m.Tier, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: askTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
 	if err != nil {
 		return nil, err
 	}
 	now := d.now()
 	ask := &v1.Ask{Id: ids.New("k", 10), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
 		Kind: v1.AskKind_ASK_KIND_REVIEW, Status: v1.AskStatus_ASK_STATUS_FINISHED, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
-		Head: pr.Head, Since: last, Size: m.Size, Tier: m.Tier, Body: body, CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
+		Head: pr.Head, Since: last, Size: m.Size, Tier: askTier, Body: body, CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
 		Members: []*v1.AskMember{{AgentId: res.Msg.Agent.Id, Name: res.Msg.Agent.Name, Kind: res.Msg.Agent.Kind, How: "fresh",
 			Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING, Line: "asked alone: its `done` comes to you directly",
-			Model: res.Msg.Agent.Model, Effort: res.Msg.Agent.Effort, Tier: m.Tier, Head: pr.Head}}}
+			Model: res.Msg.Agent.Model, Effort: res.Msg.Agent.Effort, Tier: askTier, Head: pr.Head}}}
 	out := &v1.AskResponse{Ask: ask, Agents: []*v1.Agent{res.Msg.Agent}}
 	if _, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAskProcedure, out, func(tx *store.Tx) error {
 		// The check again, where the ask is stored: another request may have stored one since the first.
@@ -379,8 +395,8 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if len(m.Mcp) > 0 {
 		return nil, invalid("mcp is for a fresh Claude asker or single reviewer, not a round")
 	}
-	if m.Model != "" || m.Kind != "" {
-		return nil, invalid("a round picks its own kinds (--reviewers) on a tier: model and kind are for one reviewer")
+	if m.Model != "" || m.Kind != "" || m.Profile != "" {
+		return nil, invalid("a round picks its own kinds (--reviewers) on a tier: model, kind and profile are for one reviewer")
 	}
 	if m.Tier == "" {
 		return nil, invalid("give the tier the reviewers run on (--tier), or set `review.tier.<size>`")

@@ -186,6 +186,9 @@ message AskRequest {
   // apply only when the conversation is resumed in a new agent; an asker of this run that is given the question
   // keeps what it runs on.
   bool continue = 19;
+  // A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+  // the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+  string profile = 20;
 }
 
 message AskResponse {
