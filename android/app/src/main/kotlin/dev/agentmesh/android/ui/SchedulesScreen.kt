@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,7 +38,6 @@ import dev.agentmesh.gen.agentmesh.v1.Schedule
 import dev.agentmesh.gen.agentmesh.v1.ScheduleEventKind
 import dev.agentmesh.gen.agentmesh.v1.ScheduleMode
 import dev.agentmesh.gen.agentmesh.v1.ScheduleRun
-import dev.agentmesh.gen.agentmesh.v1.ScheduleRunStatus
 import dev.agentmesh.gen.agentmesh.v1.ScheduleTrigger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -116,61 +114,66 @@ fun SchedulesScreen(runtime: HostRuntime, onBack: () -> Unit) {
     }) { pad ->
         when {
             !connected -> Text("Connect to the host to see its schedules.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            loading && schedules.isEmpty() -> CircularProgressIndicator(Modifier.padding(pad).padding(16.dp))
-            error.isNotEmpty() -> Text(error, Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.error)
+            loading && schedules.isEmpty() -> SkeletonRows("Loading the schedules", Modifier.padding(pad).padding(16.dp), rows = 4)
+            schedules.isEmpty() && error.isNotEmpty() -> Text(error, Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.error)
             schedules.isEmpty() -> Text("No schedules yet. Make one from the desktop app or `mesh schedule add`.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("schedules")) {
-                items(schedules, key = { it.id }) { s ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(s.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Text(if (s.enabled) "on" else "off", style = MaterialTheme.typography.labelMedium, color = if (s.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(triggerText(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(targetText(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (s.hasLastRun()) statusText(s.lastRun) else "never fired", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row {
-                            TextButton(onClick = {
-                                scope.launch {
-                                    try {
-                                        if (s.enabled) runtime.awaitApi().disableSchedule(s.id) else runtime.awaitApi().enableSchedule(s.id)
-                                        error = ""
-                                        reload++
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        error = say(e)
+            else -> Column(Modifier.padding(pad)) {
+                if (error.isNotEmpty()) {
+                    Text(error, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error)
+                }
+                LazyColumn(Modifier.fillMaxSize().testTag("schedules")) {
+                    items(schedules, key = { it.id }) { s ->
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(s.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                Text(if (s.enabled) "on" else "off", style = MaterialTheme.typography.labelMedium, color = if (s.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(triggerText(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(targetText(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (s.hasLastRun()) statusText(s.lastRun) else "never fired", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            if (s.enabled) runtime.awaitApi().disableSchedule(s.id) else runtime.awaitApi().enableSchedule(s.id)
+                                            error = ""
+                                            reload++
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            error = say(e)
+                                        }
                                     }
-                                }
-                            }) { Text(if (s.enabled) "Disable" else "Enable") }
-                            TextButton(onClick = {
-                                scope.launch {
-                                    if (historyFor == s.id) { historyFor = null; return@launch }
-                                    try {
-                                        history = runtime.awaitApi().listScheduleRuns(s.id)
-                                        historyFor = s.id
-                                        error = ""
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        error = say(e)
+                                }) { Text(if (s.enabled) "Disable" else "Enable") }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        if (historyFor == s.id) { historyFor = null; return@launch }
+                                        try {
+                                            history = runtime.awaitApi().listScheduleRuns(s.id)
+                                            historyFor = s.id
+                                            error = ""
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            error = say(e)
+                                        }
                                     }
+                                }) { Text("History") }
+                            }
+                            if (historyFor == s.id) {
+                                if (history.isEmpty()) Text("No runs yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                history.forEach { r ->
+                                    Text(
+                                        "${scheduleTime(r.at.seconds)}  ${r.status.name.removePrefix("SCHEDULE_RUN_STATUS_").lowercase()}" +
+                                            (if (r.runId.isNotEmpty()) "  run ${r.runId}" else if (r.detail.isNotEmpty()) "  ${r.detail}" else ""),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                            }) { Text("History") }
-                        }
-                        if (historyFor == s.id) {
-                            if (history.isEmpty()) Text("No runs yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            history.forEach { r ->
-                                Text(
-                                    "${scheduleTime(r.at.seconds)}  ${r.status.name.removePrefix("SCHEDULE_RUN_STATUS_").lowercase()}" +
-                                        (if (r.runId.isNotEmpty()) "  run ${r.runId}" else if (r.detail.isNotEmpty()) "  ${r.detail}" else ""),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
                         }
+                        HorizontalDivider()
                     }
-                    HorizontalDivider()
                 }
             }
         }

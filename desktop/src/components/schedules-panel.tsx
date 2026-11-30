@@ -3,23 +3,24 @@ import { useCallback, useEffect, useState } from 'react'
 import { createSchedule, deleteSchedule, disableSchedule, enableSchedule, listScheduleRuns, listSchedules, type ScheduleInput } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { useHostState } from '@/context'
+import { SkeletonLines } from '@/components/ui/skeleton'
 import { ScheduleEventKind, ScheduleMode, ScheduleRunStatus, type Schedule, type ScheduleRun } from '@/gen/agentmesh/v1/schedule_pb'
 import type { HostRuntime } from '@/model'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
-const modeName = (mode: string) => mode.replace(/^SCHEDULE_MODE_/, '').toLowerCase()
-const statusName = (status: ScheduleRunStatus) => ScheduleRunStatus[status].replace(/^SCHEDULE_RUN_STATUS_/, '').toLowerCase()
+const statusName = (status: ScheduleRunStatus) => (ScheduleRunStatus[status] ?? 'unknown').replace(/^SCHEDULE_RUN_STATUS_/, '').toLowerCase()
 const at = (ts?: { seconds: bigint }) => (ts ? new Date(Number(ts.seconds) * 1000).toLocaleString() : '—')
 
 const triggerText = (s: Schedule) => {
   const trig = s.trigger?.trigger
   if (trig?.case === 'cron') return `cron ${trig.value.spec}${trig.value.timezone ? ` (${trig.value.timezone})` : ''}`
   if (trig?.case === 'event') {
-    const k = ScheduleEventKind[trig.value.kind].replace(/^SCHEDULE_EVENT_KIND_/, '').toLowerCase()
+    const k = (ScheduleEventKind[trig.value.kind] ?? 'unknown').replace(/^SCHEDULE_EVENT_KIND_/, '').toLowerCase()
     return [k, trig.value.repo, trig.value.runId].filter(Boolean).join(' ')
   }
   return '—'
@@ -89,7 +90,7 @@ export function SchedulesPanel({ host }: { host: HostRuntime }) {
       <header className="flex items-center gap-2 border-b px-4 py-3">
         <CalendarClock className="size-4 text-muted-foreground" />
         <h1 className="text-sm font-medium">Schedules</h1>
-        <Badge className="ml-1">{schedules.length}</Badge>
+        {has && !loading && <Badge className="ml-1">{schedules.length}</Badge>}
         <span className="flex-1" />
         <Button size="sm" variant="ghost" aria-label="Refresh" onClick={() => void load()} disabled={loading}>
           <RefreshCw className={loading ? 'animate-spin' : ''} />
@@ -119,6 +120,7 @@ export function SchedulesPanel({ host }: { host: HostRuntime }) {
               />
             )}
             {schedules.length === 0 && !loading && <p className="text-sm text-muted-foreground">No schedules yet.</p>}
+            {loading && schedules.length === 0 && <SkeletonLines label="Reading the schedules" lines={4} />}
             <ul className="divide-y rounded-md border">
               {schedules.map((s) => (
                 <li key={s.id} className="px-3 py-2">
@@ -128,8 +130,15 @@ export function SchedulesPanel({ host }: { host: HostRuntime }) {
                       <span className="block truncate text-xs text-muted-foreground">{triggerText(s)} → {targetText(s)}</span>
                     </span>
                     <Badge className={s.enabled ? '' : 'opacity-60'}>{s.enabled ? 'on' : 'off'}</Badge>
-                    <span className="hidden w-44 shrink-0 text-right text-xs text-muted-foreground sm:block">
-                      {s.lastRun ? `${statusName(s.lastRun.status)} · ${at(s.lastRun.at)}` : 'never fired'}
+                    <span className="hidden w-52 shrink-0 items-center justify-end gap-1 sm:flex">
+                      {s.lastRun ? (
+                        <>
+                          <Chip>{statusName(s.lastRun.status)}</Chip>
+                          <Chip>{at(s.lastRun.at)}</Chip>
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">never fired</span>
+                      )}
                     </span>
                     <Button size="sm" variant="ghost" onClick={() => void toggle(s)}>{s.enabled ? 'Disable' : 'Enable'}</Button>
                     <Button size="sm" variant="ghost" onClick={() => void showHistory(s)}>History</Button>
@@ -201,6 +210,12 @@ function NewSchedule({ host, onCreated }: { host: HostRuntime; onCreated: () => 
 
   async function submit() {
     setError('')
+    const wanted = dailyLimit.trim()
+    const limit = wanted === '' ? 0 : Number(wanted)
+    if (!Number.isInteger(limit) || limit < -1) {
+      setError('The daily limit is a whole number, or -1 for none.')
+      return
+    }
     setBusy(true)
     try {
       const input: ScheduleInput = {
@@ -213,7 +228,7 @@ function NewSchedule({ host, onCreated }: { host: HostRuntime; onCreated: () => 
         about,
         disabled: false,
         catchUp,
-        dailyLimit: dailyLimit === '' ? 0 : Number(dailyLimit),
+        dailyLimit: limit,
       }
       if (kind === 'cron') {
         input.cron = cron

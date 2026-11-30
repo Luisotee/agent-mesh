@@ -6,6 +6,7 @@ import { SchedulesPanel } from './components/schedules-panel'
 import { AppContext } from './context'
 import {
   DisableScheduleResponseSchema,
+  EnableScheduleResponseSchema,
   ListSchedulesResponseSchema,
   ScheduleCronSchema,
   ScheduleMode,
@@ -34,7 +35,7 @@ function fixture() {
       enabled = false
       return create(DisableScheduleResponseSchema, { schedule: schedule(false) })
     }),
-    enableSchedule: vi.fn(async (_req: { id: string }) => create(DisableScheduleResponseSchema, { schedule: schedule(true) })),
+    enableSchedule: vi.fn(async (_req: { id: string }) => create(EnableScheduleResponseSchema, { schedule: schedule(true) })),
   }
   const host = { info: { id: 'h', name: 'home', kind: 'state-dir', target: '/s' }, store, client } as unknown as HostRuntime
   const model = createAppModel({ hosts: { list: async () => [], fixed: false }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as never)
