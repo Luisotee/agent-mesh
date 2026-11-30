@@ -535,6 +535,20 @@ func TestPairingsAndDevicesRoundTrip(t *testing.T) {
 	if all, _ := s.Read(ctx).ListDevices(true, "device-local"); len(all) != 1 || all[0].RevokedAt == nil {
 		t.Errorf("includeRevoked = %+v", all)
 	}
+
+	// A paired host's HOST token is listed and revocable like a device: the relay keeps accepting it until then.
+	if err := s.Write(ctx, by, "", func(tx *Tx) error {
+		return tx.PutToken("hhost", TokenRecord{Class: v1.ActorClass_ACTOR_CLASS_HOST, SubjectID: "host-1", Name: "host B"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := s.Read(ctx).ListDevices(false, "device-local")
+	if err != nil || len(hosts) != 1 || hosts[0].Id != "host-1" || hosts[0].Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		t.Fatalf("ListDevices with a paired host = %+v, %v", hosts, err)
+	}
+	if d, err := s.Read(ctx).GetDevice("host-1"); err != nil || d.Name != "host B" {
+		t.Fatalf("GetDevice(host-1) = %+v, %v", d, err)
+	}
 }
 
 func TestVersionFourDatabaseGainsModelLimitsTableAndRoundTrips(t *testing.T) {

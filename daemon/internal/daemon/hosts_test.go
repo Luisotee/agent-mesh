@@ -171,9 +171,7 @@ func TestGuestRunActsAsBridgeRootUnderItsScope(t *testing.T) {
 		Meta: meta("bridge-rename-own"), RunId: guest.Msg.Run.Id, Title: "remote work (A)",
 	})); err != nil {
 		// RenameRun is a write: the CLI sends meta; a root may rename its own run.
-		if code(err) == connect.CodePermissionDenied {
-			t.Fatalf("bridge root may not rename its own run: %v", err)
-		}
+		t.Fatalf("bridge root rename of its own run = %v, want nil", err)
 	}
 	// Roots may read across runs by design (a lead looks at another run); run work stays in the guest run. The
 	// bridge root holds ROOT's host-wide rights on B too (a paired host is trusted like a paired device).

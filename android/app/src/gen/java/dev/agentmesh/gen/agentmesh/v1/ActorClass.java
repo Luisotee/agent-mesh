@@ -68,6 +68,15 @@ public enum ActorClass
    * <code>ACTOR_CLASS_READ_ONLY_DEVICE = 6;</code>
    */
   ACTOR_CLASS_READ_ONLY_DEVICE(6),
+  /**
+   * <pre>
+   * A paired host's bootstrap token (`mesh pair --for-host`): it may only hello and create a guest run, which
+   * hands it a run-scoped root token for that run. It reads and changes nothing else on this host.
+   * </pre>
+   *
+   * <code>ACTOR_CLASS_HOST = 7;</code>
+   */
+  ACTOR_CLASS_HOST(7),
   UNRECOGNIZED(-1),
   ;
 
@@ -123,6 +132,15 @@ public enum ActorClass
    * <code>ACTOR_CLASS_READ_ONLY_DEVICE = 6;</code>
    */
   public static final int ACTOR_CLASS_READ_ONLY_DEVICE_VALUE = 6;
+  /**
+   * <pre>
+   * A paired host's bootstrap token (`mesh pair --for-host`): it may only hello and create a guest run, which
+   * hands it a run-scoped root token for that run. It reads and changes nothing else on this host.
+   * </pre>
+   *
+   * <code>ACTOR_CLASS_HOST = 7;</code>
+   */
+  public static final int ACTOR_CLASS_HOST_VALUE = 7;
 
 
   @java.lang.Override
@@ -152,6 +170,7 @@ public enum ActorClass
       case 4: return ACTOR_CLASS_REVIEWER;
       case 5: return ACTOR_CLASS_DEVICE;
       case 6: return ACTOR_CLASS_READ_ONLY_DEVICE;
+      case 7: return ACTOR_CLASS_HOST;
       default: return null;
     }
   }
