@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -23,6 +24,9 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/plugin"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
+
+// pluginInstallMu serializes the cap check and the rename of an install; one daemon owns one plugins folder.
+var pluginInstallMu sync.Mutex
 
 // The plugin actions: list what this host carries (any actor), and install or remove a declarative plugin
 // (a device only). Installing copies the folder, never runs it; a git URL is resolved to a full commit and
@@ -64,6 +68,7 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 	if src == "" || strings.HasPrefix(src, "-") {
 		return nil, invalid("give the plugin folder or the git URL to install")
 	}
+	display := redactedSource(src) // errors and the stored source must not carry a URL's credentials
 	ref := m.Ref
 	if ref == "" {
 		ref = "HEAD"
@@ -83,7 +88,7 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 	source, commit := "", ""
 	if isURL(src) {
 		if !cloneURLOK.MatchString(src) {
-			return nil, invalid("%q is not a URL git may clone from here (https, ssh, git, file or user@host:path)", src)
+			return nil, invalid("%q is not a URL git may clone from here (https, ssh, git, file or user@host:path)", display)
 		}
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
@@ -91,19 +96,23 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 		cmd.Env = append(os.Environ(), "GIT_ALLOW_PROTOCOL=https:http:ssh:git:file", "GIT_TERMINAL_PROMPT=0",
 			"GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cloning %s: %v: %s", src, err, strings.TrimSpace(string(out))))
+			message := strings.TrimSpace(string(out))
+			if display != src {
+				message = strings.ReplaceAll(message, src, display)
+			}
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cloning %s: %v: %s", display, err, message))
 		}
 		sha, err := resolvePluginRef(ctx, tree, ref)
 		if err != nil {
-			return nil, invalid("%s has no branch, tag or commit %q", src, ref)
+			return nil, invalid("%s has no branch, tag or commit %q", display, ref)
 		}
 		commit = sha
 		if _, err := git(ctx, tree, "checkout", "--quiet", "--detach", commit); err != nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("checking out %s at %s: %w", src, commit, err))
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("checking out %s at %s: %w", display, commit, err))
 		}
 		os.RemoveAll(filepath.Join(tree, ".git"))
 		if err := checkPluginTree(tree); err != nil {
-			return nil, invalid("plugin %s: %v", src, err)
+			return nil, invalid("plugin %s: %v", display, err)
 		}
 		source = redactedSource(src)
 	} else {
@@ -112,16 +121,16 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 			return nil, invalid("source: %v", err)
 		}
 		if st, err := os.Stat(abs); err != nil || !st.IsDir() {
-			return nil, invalid("%s is not a folder", src)
+			return nil, invalid("%s is not a folder", display)
 		}
 		if err := copyPluginTree(abs, tree); err != nil {
-			return nil, invalid("copying %s: %v", src, err)
+			return nil, invalid("copying %s: %v", display, err)
 		}
 		source = abs
 	}
 	p := plugin.Load(tree, false)
 	if p == nil {
-		return nil, invalid("%s has no %s at its root", src, plugin.ManifestFile)
+		return nil, invalid("%s has no %s at its root", display, plugin.ManifestFile)
 	}
 	if p.Err != "" {
 		return nil, invalid("plugin %s: %s", p.Name, p.Err)
@@ -135,6 +144,10 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 	if slices.Contains(p.Content, "skills") && !plugin.HasClaudeManifest(tree) {
 		return nil, invalid("plugin %s declares skills without %s, so Claude Code would not load them", p.Name, plugin.ClaudeManifest)
 	}
+	// One install at a time for the count and the rename: two concurrent installs at 19 plugins would both
+	// pass the cap and leave 21 folders (and an over-long agent argv). The clone and copy above are outside it.
+	pluginInstallMu.Lock()
+	defer pluginInstallMu.Unlock()
 	installed := 0
 	for _, q := range d.plugins() {
 		if q.Name == p.Name {
@@ -199,15 +212,19 @@ func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.Remov
 	} else if err != nil {
 		return nil, err
 	}
-	out := &v1.RemovePluginResponse{Name: name}
-	// Record the removal first: a request that is refused (expired, a store error) must not have destroyed the
-	// folder, as it would if the delete came first.
-	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
+	// Move the folder aside first: a refused request (expired, a store error) must not have destroyed it, and a
+	// retry that replays a recorded removal must not see it listed. A hidden tombstone is not a plugin.
+	tomb := filepath.Join(d.paths.Plugins(), fmt.Sprintf(".removing-%s-%d", name, d.now().UnixNano()))
+	if err := os.Rename(dir, tomb); err != nil {
 		return nil, err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return nil, connect.NewError(connect.CodeInternal,
-			fmt.Errorf("plugin %s is removed, but its folder %s could not be deleted: %v", name, dir, err))
+	out := &v1.RemovePluginResponse{Name: name}
+	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
+		os.Rename(tomb, dir) // put it back: nothing was removed
+		return nil, err
+	}
+	if err := os.RemoveAll(tomb); err != nil {
+		d.log.Warn("plugin removed but its folder could not be deleted", "plugin", name, "folder", tomb, "error", err)
 	}
 	return connect.NewResponse(out), nil
 }

@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/plugin"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -222,6 +225,10 @@ func TestInstallPluginFromAGitURLIsPinnedToTheResolvedCommit(t *testing.T) {
 	if res.Msg.Plugin.Commit != first || res.Msg.Plugin.Source != "file://"+repo {
 		t.Fatalf("installed at %q from %q, want %s", res.Msg.Plugin.Commit, res.Msg.Plugin.Source, first)
 	}
+	if _, err := d.InstallPlugin(ctx, connect.NewRequest(&v1.InstallPluginRequest{
+		Meta: metaFor("i-bad-ref"), Source: "file://" + repo, Ref: "no-such-branch"})); connectCode(err) != connect.CodeInvalidArgument {
+		t.Errorf("an invalid ref: %v", err)
+	}
 	if res.Msg.Plugin.Description != "gitpng plugin" { // the first commit's manifest
 		t.Errorf("description %q", res.Msg.Plugin.Description)
 	}
@@ -229,6 +236,30 @@ func TestInstallPluginFromAGitURLIsPinnedToTheResolvedCommit(t *testing.T) {
 		t.Errorf(".git was copied: %v", err)
 	}
 }
+
+func TestInstallPluginRefusesPastTheCapAndAnExpiredRequest(t *testing.T) {
+	state, share := pluginState(t)
+	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
+	d := newPluginDaemon(t, state, share)
+	ctx := pluginCtx()
+	for i := 0; i < MaxPluginsForTest(); i++ {
+		writePlugin(t, filepath.Join(state, "plugins", fmt.Sprintf("p%02d", i)), fmt.Sprintf("p%02d", i), []string{"profiles"}, false)
+	}
+	src := t.TempDir()
+	writePlugin(t, src, "over", []string{"skills"}, true)
+	_, err := d.InstallPlugin(ctx, connect.NewRequest(&v1.InstallPluginRequest{Meta: metaFor("i-cap"), Source: src}))
+	if connectCode(err) != connect.CodeResourceExhausted {
+		t.Fatalf("the 21st install: %v", err)
+	}
+	if _, err := d.InstallPlugin(ctx, connect.NewRequest(&v1.InstallPluginRequest{Meta: expiredMetaFor("i-expired"), Source: src})); err == nil {
+		t.Fatal("an expired install was accepted")
+	}
+	if _, err := os.Stat(filepath.Join(state, "plugins", "over")); !os.IsNotExist(err) {
+		t.Errorf("an expired install left a folder: %v", err)
+	}
+}
+
+func MaxPluginsForTest() int { return plugin.MaxCount }
 
 func TestAGitCloneWithASymlinkIsRefused(t *testing.T) {
 	state, share := pluginState(t)
@@ -259,6 +290,24 @@ func TestRedactedSourceStripsURLCredentials(t *testing.T) {
 		if got := redactedSource(src); got != want {
 			t.Errorf("redactedSource(%q) = %q, want %q", src, got, want)
 		}
+	}
+}
+
+func TestAFailingCloneDoesNotEchoCredentials(t *testing.T) {
+	state, share := pluginState(t)
+	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
+	d := newPluginDaemon(t, state, share)
+	// Port 1 refuses at once; the URL carries a token, which no error may repeat.
+	_, err := d.InstallPlugin(pluginCtx(), connect.NewRequest(&v1.InstallPluginRequest{
+		Meta: metaFor("i-1"), Source: "ssh://user:supersecret@127.0.0.1:1/x.git"}))
+	if err == nil {
+		t.Fatal("the clone succeeded")
+	}
+	if strings.Contains(err.Error(), "supersecret") {
+		t.Errorf("the error carries the token: %v", err)
+	}
+	if !strings.Contains(err.Error(), "127.0.0.1:1") {
+		t.Errorf("the error lost the host: %v", err)
 	}
 }
 
