@@ -162,6 +162,27 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	}
 }
 
+// expandEnv is Claude Code's `${VAR}` / `${VAR:-default}` substitution, done here because OpenCode substitutes only
+// `{env:VAR}`: unset with no default is empty, an empty value with a default takes the default.
+func TestExpandEnv(t *testing.T) {
+	env := map[string]string{"SET": "v", "EMPTY": ""}
+	for in, want := range map[string]string{
+		"${SET}":             "v",
+		"${UNSET}":           "",
+		"${UNSET:-fallback}": "fallback",
+		"${EMPTY:-fallback}": "fallback",
+		"${SET:-fallback}":   "v",
+		"${EMPTY}":           "",
+		"plain":              "plain",
+		"{env:SET}":          "{env:SET}",
+		"a${SET}b${UNSET}c":  "avbc",
+	} {
+		if got := expandEnv(in, env); got != want {
+			t.Errorf("expandEnv(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // A planning launch runs as the plan agent's name, in its own namespace: a plan never reuses the agent a session's last
 // message ran on (the built-in `plan` agent keeps a session's stored model), and an exec launch of the same model and
 // effort gets the plain name.

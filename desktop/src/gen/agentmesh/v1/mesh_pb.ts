@@ -3433,8 +3433,9 @@ export type ResumeAgentRequest = Message<"agentmesh.v1.ResumeAgentRequest"> & {
   focus: string;
 
   /**
-   * Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-   * had, dropping any exclusive server another live agent now holds.
+   * Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+   * an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+   * carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
    *
    * @generated from field: repeated string mcp = 12;
    */

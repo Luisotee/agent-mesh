@@ -444,7 +444,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ResumeAgentRequest.about":                 "With a task: what the agent is for from now on (see `SendMessageRequest.about`).",
 	"agentmesh.v1.ResumeAgentRequest.compact":               "Compact the conversation first: \"\" or \"auto\" when it is big enough (`compact.*`), \"yes\" always, \"no\" never.",
 	"agentmesh.v1.ResumeAgentRequest.focus":                 "What the compaction keeps, instead of the default for the task.",
-	"agentmesh.v1.ResumeAgentRequest.mcp":                   "Replace the agent's extra MCP servers on resume (Claude only; \"none\" clears them). Empty carries over what it had, dropping any exclusive server another live agent now holds.",
+	"agentmesh.v1.ResumeAgentRequest.mcp":                   "Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; \"none\" clears them, on Claude only: an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.",
 	"agentmesh.v1.ResumeAgentRequest.plan":                  "The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).",
 	"agentmesh.v1.ResumeAgentRequest.run_id":                "Target run to resume into (defaults to the caller's run for a root, or the stopped agent's run for a device).",
 	"agentmesh.v1.ResumeAgentRequest.task":                  "A task to resume it for; empty brings it back as it was.",

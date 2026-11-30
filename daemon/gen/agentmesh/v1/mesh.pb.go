@@ -6924,8 +6924,9 @@ type ResumeAgentRequest struct {
 	Compact string `protobuf:"bytes,10,opt,name=compact,proto3" json:"compact,omitempty"`
 	// What the compaction keeps, instead of the default for the task.
 	Focus string `protobuf:"bytes,11,opt,name=focus,proto3" json:"focus,omitempty"`
-	// Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-	// had, dropping any exclusive server another live agent now holds.
+	// Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+	// an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+	// carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
 	Mcp []string `protobuf:"bytes,12,rep,name=mcp,proto3" json:"mcp,omitempty"`
 	// With a task: what the agent is for from now on (see `SendMessageRequest.about`).
 	About         string `protobuf:"bytes,13,opt,name=about,proto3" json:"about,omitempty"`

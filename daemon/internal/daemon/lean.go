@@ -366,6 +366,17 @@ func (d *Daemon) heldUnnamed(r store.Reader, a *v1.Agent, env map[string]string)
 	return out, nil
 }
 
+// bringBackNote is how an agent gets an exclusive server back once its holder is done. A Claude agent adds it to its
+// own session (`mesh tools add`, which reopens it). An OpenCode agent cannot: `mesh tools add` is Claude's, and a
+// running agent cannot resume itself (`mesh resume` is for a stopped one), so it asks its parent to stop it and resume
+// it with the server named — the parent's call, since it also has to want the restart.
+func bringBackNote(a *v1.Agent, server string) string {
+	if a.Kind == opencode.Kind {
+		return "once the holder is done, ask your parent to stop you and run `mesh resume " + a.Name + " --mcp " + server + "`"
+	}
+	return "`mesh tools add " + server + "` once the holder is done"
+}
+
 // noteHeldUnnamed tells a launched agent which servers of its repo another agent holds, so stayed out of its MCP
 // file (leanLaunch); false when none did.
 func (d *Daemon) noteHeldUnnamed(tx *store.Tx, a *v1.Agent) (bool, error) {
@@ -378,12 +389,7 @@ func (d *Daemon) noteHeldUnnamed(tx *store.Tx, a *v1.Agent) (bool, error) {
 		left = append(left, fmt.Sprintf("%s (held by %s)", n, holderLabelOrElse(h, a.RunId)))
 	}
 	slices.Sort(left)
-	// `mesh tools add` starts a lean Claude session only; an OpenCode agent takes a server back on a resume.
-	bringBack := "`mesh tools add <name>` once the holder is done"
-	if a.Kind == opencode.Kind {
-		bringBack = "`mesh resume " + a.Name + " --mcp <name>` once the holder is done"
-	}
-	_, err = tellTx(tx, a, "left this repo's exclusive MCP server(s) out of your MCP file: "+strings.Join(left, ", ")+" ("+bringBack+")")
+	_, err = tellTx(tx, a, "left this repo's exclusive MCP server(s) out of your MCP file: "+strings.Join(left, ", ")+" ("+bringBackNote(a, "<name>")+")")
 	return err == nil, err
 }
 
@@ -437,7 +443,7 @@ func (d *Daemon) dropHeldExclusiveMCP(r store.Reader, a *v1.Agent) (string, bool
 	slices.Sort(left)
 	leftNote := ""
 	if len(left) > 0 {
-		leftNote = "left this repo's exclusive MCP server(s) out of its MCP file: " + strings.Join(left, ", ") + " (`mesh tools add <name>` once the holder is done)"
+		leftNote = "left this repo's exclusive MCP server(s) out of its MCP file: " + strings.Join(left, ", ") + " (" + bringBackNote(a, "<name>") + ")"
 	}
 	if len(a.Mcp) == 0 && !a.McpAll {
 		return leftNote, leftNote != "", nil
