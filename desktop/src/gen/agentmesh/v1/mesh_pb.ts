@@ -2197,7 +2197,7 @@ export const AddBacklogItemResponseSchema: GenMessage<AddBacklogItemResponse> = 
  */
 export type ListBacklogRequest = Message<"agentmesh.v1.ListBacklogRequest"> & {
   /**
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    *
    * @generated from field: string run_id = 1;
    */
@@ -5785,7 +5785,8 @@ export const MeshService: GenService<{
     output: typeof AddBacklogItemResponseSchema;
   },
   /**
-   * The work held for later in a run, oldest first. A lead reads its own run's; a device may name one.
+   * The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+   * names one, or every run when it names none.
    *
    * @generated from rpc agentmesh.v1.MeshService.ListBacklog
    */

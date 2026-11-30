@@ -763,7 +763,6 @@ func renderAsk(m proto.Message, w io.Writer) {
 	}
 }
 
-// renderAsks prints one line per ask (how many members answered, the verdicts given) and its answers file.
 // renderBacklog prints the work a run holds for later, oldest first: its id, repo and area, the day it was held and
 // the task's first line, then why it waits.
 func renderBacklog(m proto.Message, w io.Writer) {
@@ -794,6 +793,7 @@ func renderBacklog(m proto.Message, w io.Writer) {
 	}
 }
 
+// renderAsks prints one line per ask (how many members answered, the verdicts given) and its answers file.
 func renderAsks(m proto.Message, w io.Writer) {
 	asks := m.(*v1.ListAsksResponse).Asks
 	if len(asks) == 0 {

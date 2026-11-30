@@ -65,7 +65,19 @@ func TestHeldWorkCanBeRemovedAndItsStartRequested(t *testing.T) {
 		t.Fatalf("RequestBacklogStart: %v %v", res, err)
 	}
 	waitFor(t, "the lead told of the start request", func() bool { return hasBody(inbox(t, h.asLead), "the user asks to start") })
-	// A root cannot see or remove another run's row.
+	// A root cannot see, remove or start another run's row.
+	run2 := startRun(t, h.device.Mesh, "")
+	other, err := h.device.Mesh.AddBacklogItem(ctx, connect.NewRequest(&v1.AddBacklogItemRequest{
+		Meta: meta(""), RunId: run2.Id, Repo: h.a.Repo, Area: "relay", Body: "another run's work"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.asLead.RemoveBacklogItem(ctx, connect.NewRequest(&v1.RemoveBacklogItemRequest{Meta: meta(""), Id: other.Msg.Item.Id})); code(err) != connect.CodeNotFound {
+		t.Fatalf("removing another run's row: %v", err)
+	}
+	if _, err := h.asLead.RequestBacklogStart(ctx, connect.NewRequest(&v1.RequestBacklogStartRequest{Meta: meta(""), Id: other.Msg.Item.Id})); code(err) != connect.CodeNotFound {
+		t.Fatalf("starting another run's row: %v", err)
+	}
 	if _, err := h.asLead.RemoveBacklogItem(ctx, connect.NewRequest(&v1.RemoveBacklogItemRequest{Meta: meta(""), Id: "b-nope"})); err == nil {
 		t.Fatal("removing a row that is none")
 	}

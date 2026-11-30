@@ -4385,7 +4385,7 @@ func (x *AddBacklogItemResponse) GetItem() *BacklogItem {
 
 type ListBacklogRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Only this run's; empty means the caller's run (a lead) or every run (a device).
+	// A lead's own run unless it names another; a device names one, or every run when it names none.
 	RunId         string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

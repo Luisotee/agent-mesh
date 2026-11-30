@@ -12,7 +12,7 @@ public interface ListBacklogRequestOrBuilder extends
 
   /**
    * <pre>
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -21,7 +21,7 @@ public interface ListBacklogRequestOrBuilder extends
   java.lang.String getRunId();
   /**
    * <pre>
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>

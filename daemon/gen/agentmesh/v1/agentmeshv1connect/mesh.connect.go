@@ -361,7 +361,8 @@ type MeshServiceClient interface {
 	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
 	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
 	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
-	// The work held for later in a run, oldest first. A lead reads its own run's; a device may name one.
+	// The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+	// names one, or every run when it names none.
 	ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error)
 	// Drop a held piece of work: it will not be started.
 	RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error)
@@ -1956,7 +1957,8 @@ type MeshServiceHandler interface {
 	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
 	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
 	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
-	// The work held for later in a run, oldest first. A lead reads its own run's; a device may name one.
+	// The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+	// names one, or every run when it names none.
 	ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error)
 	// Drop a held piece of work: it will not be started.
 	RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error)

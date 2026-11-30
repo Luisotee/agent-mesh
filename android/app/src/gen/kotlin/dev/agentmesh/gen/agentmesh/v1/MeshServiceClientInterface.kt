@@ -133,7 +133,8 @@ public interface MeshServiceClientInterface {
   public suspend fun addBacklogItem(request: AddBacklogItemRequest, headers: Headers = emptyMap()): ResponseMessage<AddBacklogItemResponse>
 
   /**
-   *  The work held for later in a run, oldest first. A lead reads its own run's; a device may name one.
+   *  The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+   *  names one, or every run when it names none.
    */
   public suspend fun listBacklog(request: ListBacklogRequest, headers: Headers = emptyMap()): ResponseMessage<ListBacklogResponse>
 

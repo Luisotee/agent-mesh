@@ -21,7 +21,7 @@ public  final class ListBacklogRequest extends
   private java.lang.String runId_;
   /**
    * <pre>
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -33,7 +33,7 @@ public  final class ListBacklogRequest extends
   }
   /**
    * <pre>
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -46,7 +46,7 @@ public  final class ListBacklogRequest extends
   }
   /**
    * <pre>
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -60,7 +60,7 @@ public  final class ListBacklogRequest extends
   }
   /**
    * <pre>
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -71,7 +71,7 @@ public  final class ListBacklogRequest extends
   }
   /**
    * <pre>
-   * Only this run's; empty means the caller's run (a lead) or every run (a device).
+   * A lead's own run unless it names another; a device names one, or every run when it names none.
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -183,7 +183,7 @@ public  final class ListBacklogRequest extends
 
     /**
      * <pre>
-     * Only this run's; empty means the caller's run (a lead) or every run (a device).
+     * A lead's own run unless it names another; a device names one, or every run when it names none.
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -195,7 +195,7 @@ public  final class ListBacklogRequest extends
     }
     /**
      * <pre>
-     * Only this run's; empty means the caller's run (a lead) or every run (a device).
+     * A lead's own run unless it names another; a device names one, or every run when it names none.
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -208,7 +208,7 @@ public  final class ListBacklogRequest extends
     }
     /**
      * <pre>
-     * Only this run's; empty means the caller's run (a lead) or every run (a device).
+     * A lead's own run unless it names another; a device names one, or every run when it names none.
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -223,7 +223,7 @@ public  final class ListBacklogRequest extends
     }
     /**
      * <pre>
-     * Only this run's; empty means the caller's run (a lead) or every run (a device).
+     * A lead's own run unless it names another; a device names one, or every run when it names none.
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -236,7 +236,7 @@ public  final class ListBacklogRequest extends
     }
     /**
      * <pre>
-     * Only this run's; empty means the caller's run (a lead) or every run (a device).
+     * A lead's own run unless it names another; a device names one, or every run when it names none.
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>

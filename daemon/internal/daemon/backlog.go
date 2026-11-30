@@ -64,6 +64,14 @@ func (d *Daemon) AddBacklogItem(ctx context.Context, req *connect.Request[v1.Add
 	out := &v1.AddBacklogItemResponse{}
 	var ring string
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAddBacklogItemProcedure, out, func(t *store.Tx) error {
+		// The run can close between the read above and this write: hold nothing on a closed run.
+		cur, err := t.GetRun(runID)
+		if err != nil {
+			return err
+		}
+		if cur.Status != v1.RunStatus_RUN_STATUS_OPEN {
+			return failedPrecondition("run %s is closed: there is no worker to hold this for", runID)
+		}
 		b := &v1.BacklogItem{Id: ids.New("b", 10), RunId: runID, Repo: top, Area: area, Body: body,
 			Why: strings.TrimSpace(m.Why), From: t.Actor, CreatedAt: tsOf(t.Now())}
 		if err := t.PutBacklogItem(b); err != nil {
@@ -174,13 +182,19 @@ func (d *Daemon) RequestBacklogStart(ctx context.Context, req *connect.Request[v
 		if err != nil {
 			return err
 		}
-		if cur.RequestedAt == nil {
-			cur.RequestedAt = tsOf(t.Now())
-			if err := t.PutBacklogItem(cur); err != nil {
-				return err
-			}
+		if run, err := t.GetRun(cur.RunId); err != nil {
+			return err
+		} else if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+			return failedPrecondition("run %s is closed: nothing will start it", cur.RunId)
 		}
 		out.Item = cur
+		if cur.RequestedAt != nil {
+			return nil // already asked: the mark stands and the lead is not told again
+		}
+		cur.RequestedAt = tsOf(t.Now())
+		if err := t.PutBacklogItem(cur); err != nil {
+			return err
+		}
 		root, err := d.runRoot(t.Reader, cur.RunId)
 		if err != nil {
 			return nil // no lead to tell; the mark is stored

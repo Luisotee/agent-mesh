@@ -348,7 +348,8 @@ service MeshService {
     };
   }
 
-  // The work held for later in a run, oldest first. A lead reads its own run's; a device may name one.
+  // The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+  // names one, or every run when it names none.
   rpc ListBacklog(ListBacklogRequest) returns (ListBacklogResponse) {
     option (action) = {
       actors: [
@@ -2045,7 +2046,7 @@ message AddBacklogItemResponse {
 }
 
 message ListBacklogRequest {
-  // Only this run's; empty means the caller's run (a lead) or every run (a device).
+  // A lead's own run unless it names another; a device names one, or every run when it names none.
   string run_id = 1;
 }
 

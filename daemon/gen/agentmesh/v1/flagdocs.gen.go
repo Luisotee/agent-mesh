@@ -286,7 +286,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ListAgentsRequest.run_id":                 "Empty means every open run.",
 	"agentmesh.v1.ListAsksRequest.pr":                       "Only the asks of this pull request (URL or number).",
 	"agentmesh.v1.ListAsksRequest.run_id":                   "Empty means the caller's own run (every run for a device).",
-	"agentmesh.v1.ListBacklogRequest.run_id":                "Only this run's; empty means the caller's run (a lead) or every run (a device).",
+	"agentmesh.v1.ListBacklogRequest.run_id":                "A lead's own run unless it names another; a device names one, or every run when it names none.",
 	"agentmesh.v1.ListHeldTasksRequest.run_id":              "Only this run's; empty means the caller's run (a lead) or every run (a device).",
 	"agentmesh.v1.ListMCPServersRequest.repo":               "Optional git repository whose local and project MCP config is included: a path, or a bare name of a folder of the repos.dir setting.",
 	"agentmesh.v1.ListMessagesRequest.after_id":             "Only messages after this one (the last of the previous page); empty starts at the oldest.",

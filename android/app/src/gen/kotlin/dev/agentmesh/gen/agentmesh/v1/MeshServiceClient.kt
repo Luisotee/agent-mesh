@@ -368,7 +368,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  The work held for later in a run, oldest first. A lead reads its own run's; a device may name one.
+   *  The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+   *  names one, or every run when it names none.
    */
   override suspend fun listBacklog(request: ListBacklogRequest, headers: Headers): ResponseMessage<ListBacklogResponse> = client.unary(
     request,
