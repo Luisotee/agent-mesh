@@ -23,6 +23,14 @@ ROOT_CLIS=(claude agy)  # the CLI each SKILL_ROOTS / RULE_FILES entry belongs to
 STALE_RULE_FILES=("${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md")
 OPENCODE_RULES="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
 SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers make-concise)
+# Which Claude Code plugin ships a skill: the six mesh skills travel in the share folder's plugin, make-concise
+# in its own bundled plugin under share/plugins/. The two are separate marketplace plugins (and separate skill
+# links), so an install of one does not stand in for the other.
+skill_plugin() { case "$1" in make-concise) echo make-concise;; *) echo agent-mesh;; esac; }
+skill_source() { # the installed copy's folder for a skill
+  if [[ "$1" == make-concise ]]; then echo "$DAEMON_LIB/share/plugins/make-concise/skills/$1"
+  else echo "$DAEMON_LIB/share/skills/$1"; fi
+}
 RETIRED_SKILLS=(delegate-claude-agy delegate-claude delegate-agy)  # the bin/mesh era's; unlinked on install and uninstall
 INSTALLED_PLUGINS="$HOME/.claude/plugins/installed_plugins.json"  # Claude Code's record of installed plugins
 HERDR_PLUGIN_ID="local.mesh-notify"  # the retired herdr plugin: unlinked if an old install left it
@@ -74,13 +82,14 @@ PY
   echo "$( [[ "$add" == 1 ]] && echo updated || echo cleaned ) $file"
 }
 
-claude_plugin_installed() { # the agent-mesh Claude Code plugin, from any marketplace, at user scope
+claude_plugin_user_scope() { # the named agent-mesh Claude Code plugin, from any marketplace, at user scope
+  local name="$1"
   [[ -f "$INSTALLED_PLUGINS" ]] || return 1
-  python3 - "$INSTALLED_PLUGINS" <<'PY'
+  python3 - "$INSTALLED_PLUGINS" "$name" <<'PY'
 import json, sys
 try:
     plugins = json.load(open(sys.argv[1])).get("plugins") or {}
-    found = any(key.split("@")[0] == "agent-mesh" and isinstance(entries, list)
+    found = any(key.split("@")[0] == sys.argv[2] and isinstance(entries, list)
                 and any(isinstance(e, dict) and e.get("scope") == "user" for e in entries)
                 for key, entries in plugins.items())
 except (OSError, ValueError, AttributeError):
@@ -122,11 +131,24 @@ unit_path_dropin() { # a unit's drop-in: the PATH of this shell (systemd's own i
 
 daemon_install() {
   local go stage unit created=() d
-  go="$(find_go)" || { echo "install.sh: needs Go (go on PATH, or ~/.local/go/bin/go)" >&2; return 1; }
-  local need
-  for need in cmd share/protocol share/skills; do
-    [[ -d "$REPO/daemon/$need" ]] || { echo "install.sh: $REPO/daemon/$need is missing; nothing was changed" >&2; return 1; }
-  done
+  # A release archive is a prebuilt tree: bin/, share/, packaging/ and rules/ at the root, no daemon/cmd to
+  # build from. It installs the same way, with no Go on the host.
+  local prebuilt=0
+  if [[ ! -d "$REPO/daemon/cmd" && -x "$REPO/bin/mesh" ]]; then
+    prebuilt=1
+    local need
+    for need in share/protocol share/skills packaging/systemd; do
+      [[ -d "$REPO/$need" ]] || { echo "install.sh: $REPO/$need is missing; nothing was changed" >&2; return 1; }
+    done
+  else
+    go="$(find_go)" || { echo "install.sh: needs Go (go on PATH, or ~/.local/go/bin/go)" >&2; return 1; }
+    local need
+    for need in cmd share/protocol share/skills; do
+      [[ -d "$REPO/daemon/$need" ]] || { echo "install.sh: $REPO/daemon/$need is missing; nothing was changed" >&2; return 1; }
+    done
+  fi
+  local share_src="$REPO/daemon/share" unit_src="$REPO/daemon/packaging/systemd"
+  if [[ "$prebuilt" == 1 ]]; then share_src="$REPO/share"; unit_src="$REPO/packaging/systemd"; fi
   has claude || has agy || echo "warning: neither Claude Code (claude) nor agy is on PATH; the daemon needs at least one to run agents (and its units get this PATH)" >&2
   # The folders this run creates are removed again if it fails before installing anything.
   d="$DAEMON_LIB"
@@ -134,19 +156,27 @@ daemon_install() {
   mkdir -p "$DAEMON_LIB"
   stage="$(mktemp -d "$DAEMON_LIB/.stage.XXXXXX")"
   trap 'rm -rf "$stage"; for d in "${created[@]}"; do rmdir "$d" 2>/dev/null || true; done' RETURN
-  # Everything is built before anything is replaced: a failed build leaves the installed daemon as it was.
-  echo "building the daemon (go build)..."
+  # Everything is ready before anything is replaced: a failed build or copy leaves the installed daemon as it was.
   mkdir -p "$stage/bin"
-  local pkgs=()
-  for b in "${DAEMON_BINS[@]}"; do pkgs+=("./cmd/$b"); done
-  (cd "$REPO/daemon" && "$go" build -trimpath -tags "$DAEMON_TAGS" -o "$stage/bin/" "${pkgs[@]}") \
-    || { echo "install.sh: the build failed; nothing was changed" >&2; return 1; }
+  if [[ "$prebuilt" == 1 ]]; then
+    echo "installing the prebuilt release (no build)..."
+    for b in "${DAEMON_BINS[@]}"; do
+      cp "$REPO/bin/$b" "$stage/bin/$b" \
+        || { echo "install.sh: $REPO/bin/$b is missing; nothing was changed" >&2; return 1; }
+    done
+  else
+    echo "building the daemon (go build)..."
+    local pkgs=()
+    for b in "${DAEMON_BINS[@]}"; do pkgs+=("./cmd/$b"); done
+    (cd "$REPO/daemon" && "$go" build -trimpath -tags "$DAEMON_TAGS" -o "$stage/bin/" "${pkgs[@]}") \
+      || { echo "install.sh: the build failed; nothing was changed" >&2; return 1; }
+  fi
   for b in "${DAEMON_BINS[@]}"; do
-    [[ -x "$stage/bin/$b" ]] || { echo "install.sh: the build made no $b; nothing was changed" >&2; return 1; }
+    [[ -x "$stage/bin/$b" ]] || { echo "install.sh: no $b was staged; nothing was changed" >&2; return 1; }
   done
   # Every fallible copy is made before the first replacement; what follows is renames.
-  cp -R "$REPO/daemon/share" "$stage/share" \
-    || { echo "install.sh: copying daemon/share failed; nothing was changed" >&2; return 1; }
+  cp -R "$share_src" "$stage/share" \
+    || { echo "install.sh: copying $share_src failed; nothing was changed" >&2; return 1; }
   mkdir -p "$DAEMON_LIB/bin"
   # One rename per file: a running meshd or mesh-term keeps the old inode, so an upgrade never breaks it.
   local term_changed=0 had_term=0
@@ -161,8 +191,8 @@ daemon_install() {
   echo "installed $DAEMON_LIB/share"
   mkdir -p "$UNIT_DIR"
   for unit in "${DAEMON_UNITS[@]}"; do
-    [[ "$unit" != agent-mesh-term.service ]] || same "$REPO/daemon/packaging/systemd/$unit" "$UNIT_DIR/$unit" || term_changed=1
-    cp "$REPO/daemon/packaging/systemd/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
+    [[ "$unit" != agent-mesh-term.service ]] || same "$unit_src/$unit" "$UNIT_DIR/$unit" || term_changed=1
+    cp "$unit_src/$unit" "$UNIT_DIR/$unit.tmp" && mv -f "$UNIT_DIR/$unit.tmp" "$UNIT_DIR/$unit"
     mkdir -p "$UNIT_DIR/$unit.d"
     unit_path_dropin >"$UNIT_DIR/$unit.d/path.conf.new"
     if [[ "$unit" == agent-mesh-term.service ]]; then
@@ -245,9 +275,18 @@ done
 if [[ "$PLUGIN" == 1 && "$UNINSTALL" == 1 ]]; then
   echo "install.sh: --plugin and --uninstall don't go together" >&2; echo "$USAGE" >&2; exit 2
 fi
-if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]] && claude_plugin_installed; then
-  PLUGIN=1
-  echo "the agent-mesh Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
+if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]]; then
+  found=()
+  for p in agent-mesh make-concise; do
+    claude_plugin_user_scope "$p" && found+=("$p")
+  done
+  if [[ ${#found[@]} -eq 1 ]]; then
+    echo "the ${found[0]} Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
+  elif [[ ${#found[@]} -gt 1 ]]; then
+    joined="${found[0]}"
+    for p in "${found[@]:1}"; do joined+=" and $p"; done
+    echo "the $joined Claude Code plugins are installed: their skills stay out of ~/.claude/skills"
+  fi
 fi
 
 if [[ "$UNINSTALL" == 1 ]]; then
@@ -279,13 +318,17 @@ for i in "${!SKILL_ROOTS[@]}"; do
   else
     echo "skip: ${ROOT_CLIS[$i]} is not on PATH, so nothing new goes into $root or ${RULE_FILES[$i]}"
   fi
-  if [[ "$PLUGIN" == 1 && "$root" == "$HOME/.claude/skills" ]]; then
-    for skill in "${SKILLS[@]}"; do unlink_if_into "$root/$skill" "$DAEMON_LIB"; done  # the plugin has them
-    continue
-  fi
-  if has "${ROOT_CLIS[$i]}"; then
-    for skill in "${SKILLS[@]}"; do link "$DAEMON_LIB/share/skills/$skill" "$root/$skill"; done
-  fi
+  has "${ROOT_CLIS[$i]}" || continue
+  for skill in "${SKILLS[@]}"; do
+    # Claude Code's own copies: a skill whose plugin the user installed at user scope comes from the plugin,
+    # not from a link of ours (`--plugin` says the same for all of them before the plugins exist).
+    if [[ "$root" == "$HOME/.claude/skills" ]] \
+        && { [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope "$(skill_plugin "$skill")"; }; then
+      unlink_if_into "$root/$skill" "$DAEMON_LIB"
+      continue
+    fi
+    link "$(skill_source "$skill")" "$root/$skill"
+  done
 done
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"

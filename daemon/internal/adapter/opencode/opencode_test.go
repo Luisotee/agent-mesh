@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -159,6 +160,159 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	}
 	if strings.Contains(res2.Msg.Env["OPENCODE_CONFIG_CONTENT"], `"variant"`) {
 		t.Errorf("unexpected variant in %s", res2.Msg.Env["OPENCODE_CONFIG_CONTENT"])
+	}
+}
+
+// The mesh plugin's events are a turn's end and a failed one; an unknown event, another session's, or a payload that
+// can't be read is nothing to apply (the last one a DecodeError, so the log says why).
+func TestDecodeHookReadsTheMeshPluginsEvents(t *testing.T) {
+	a := New()
+	next := func(payload, event, session string) []*adapterv1.AgentEvent {
+		res, err := a.DecodeHook(context.Background(), connect.NewRequest(&adapterv1.DecodeHookRequest{
+			EventName: event, Payload: []byte(payload), SessionId: session, FiredAt: timestamppb.Now()}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Events
+	}
+	if evs := next(`{"event":"idle"}`, "idle", "ses_1"); len(evs) != 1 || evs[0].GetTurnEnded() == nil {
+		t.Errorf("idle: %v", evs)
+	}
+	if evs := next(`{"event":"error"}`, "error", ""); len(evs) != 1 || evs[0].GetTurnFailed() == nil {
+		t.Errorf("error: %v", evs)
+	}
+	// One rule for a failed turn: an abort is an idle end (as the poll treats MessageAbortedError), a limit is a
+	// RateLimited (the poll's own classification, so a limit the plugin reports first is not overwritten), else a
+	// TurnFailed that carries the error's text.
+	if evs := next(`{"event":"error","error":{"name":"MessageAbortedError","message":"aborted"}}`, "error", ""); len(evs) != 1 || evs[0].GetTurnEnded() == nil {
+		t.Errorf("abort: %v", evs)
+	}
+	if evs := next(`{"event":"error","error":{"name":"APIError","message":"usage limit reached. It will reset in 4h","statusCode":429,"responseBody":"GoUsageLimitError"}}`, "error", ""); len(evs) != 1 || evs[0].GetRateLimited() == nil {
+		t.Errorf("limit: %v", evs)
+	}
+	if evs := next(`{"event":"error","error":{"name":"ProviderError","message":"connection reset"}}`, "error", ""); len(evs) != 1 || evs[0].GetTurnFailed().GetError() != "connection reset" {
+		t.Errorf("failure: %v", evs)
+	}
+	if evs := next(`{"event":"idle","sessionID":"ses_1"}`, "idle", "ses_1"); len(evs) != 1 {
+		t.Errorf("its own session: %v", evs)
+	}
+	// The daemon has not learned the agent's session yet (a fresh launch): a session-tagged event is deferred to the
+	// poll rather than risk a child's event for the parent's.
+	if evs := next(`{"event":"idle","sessionID":"ses_1"}`, "idle", ""); len(evs) != 0 {
+		t.Errorf("unknown agent session: %v", evs)
+	}
+	// A session-tagless payload (an older plugin) is applied, as it always was.
+	if evs := next(`{"event":"idle"}`, "idle", "ses_1"); len(evs) != 1 {
+		t.Errorf("no session tag: %v", evs)
+	}
+	// A mismatch on an error is nothing too.
+	if evs := next(`{"event":"error","sessionID":"ses_2","error":{"name":"ProviderError","message":"boom"}}`, "error", "ses_1"); len(evs) != 0 {
+		t.Errorf("another session's error: %v", evs)
+	}
+	// The status code arrives as a number or a string; a string must not make the event a DecodeError.
+	if evs := next(`{"event":"error","error":{"name":"APIError","message":"limited","statusCode":"429","responseBody":"GoUsageLimitError"}}`, "error", ""); len(evs) != 1 || evs[0].GetRateLimited() == nil {
+		t.Errorf("a string status code: %v", evs)
+	}
+	if evs := next(`{"event":"idle","sessionID":"ses_2"}`, "idle", "ses_1"); len(evs) != 0 {
+		t.Errorf("another session: %v", evs)
+	}
+	if evs := next(`not json`, "idle", ""); len(evs) != 1 || evs[0].GetDecodeError() == nil {
+		t.Errorf("malformed: %v", evs)
+	}
+	if evs := next(`{"event":"something"}`, "x", ""); len(evs) != 0 {
+		t.Errorf("unknown: %v", evs)
+	}
+}
+
+// The plugin's real payload, run through node as OpenCode runs it: the event's session id reaches `mesh hook opencode`
+// (so a child session's turn cannot end its parent's), an abort's name is forwarded (DecodeHook classifies it), the
+// idle pair is reported once per session, and the `question` refusal applies to a worker but not a root.
+func TestTheMeshPluginForwardsTheEventAndItsSession(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node to run the plugin with")
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "hook.log")
+	fake := "#!/bin/sh\nbody=$(cat)\nprintf '%s\\n%s\\n' \"$*\" \"$body\" >> " + log + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "mesh"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := filepath.Abs("../../../share/opencode/mesh-plugin.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `const m = await import(process.argv[1])
+const h = await m.MeshPlugin()
+process.env.AGENT_MESH_STATE = "/state"
+process.env.AGENT_MESH_AGENT = "a1"
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+await h.event({ event: { type: "session.status", properties: { sessionID: "ses_child", status: { type: "idle" } } } })
+await h.event({ event: { type: "session.idle", properties: { sessionID: "ses_child" } } })
+await h.event({ event: { type: "session.idle", properties: { sessionID: "ses_other" } } })
+await h.event({ event: { type: "session.error", properties: { sessionID: "ses_child", error: { name: "MessageAbortedError", data: { message: "aborted" } } } } })
+// The error's own idle (OpenCode sets the session idle after it) is the same turn: no second report.
+await h.event({ event: { type: "session.status", properties: { sessionID: "ses_child", status: { type: "idle" } } } })
+// A new turn clears that, and its end is reported.
+await h.event({ event: { type: "session.status", properties: { sessionID: "ses_child", status: { type: "busy" } } } })
+await h.event({ event: { type: "session.idle", properties: { sessionID: "ses_child" } } })
+// A child session (the task tool's subagent) is never reported for the agent.
+await h.event({ event: { type: "session.created", properties: { sessionID: "ses_sub", info: { id: "ses_sub", parentID: "ses_child" } } } })
+await h.event({ event: { type: "session.idle", properties: { sessionID: "ses_sub" } } })
+const out = {}
+process.env.AGENT_MESH_ROLE = "worker"
+try { await h["tool.execute.before"]({ tool: "question" }); out.worker = false } catch { out.worker = true }
+process.env.AGENT_MESH_ROLE = "root"
+try { await h["tool.execute.before"]({ tool: "question" }); out.root = true } catch { out.root = false }
+await sleep(1500)
+console.log(JSON.stringify(out))`
+	cmd := exec.Command(node, "--input-type=module", "-e", script, "file://"+file)
+	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
+	res, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v: %s", err, res)
+	}
+	var answers map[string]bool
+	if err := json.Unmarshal(res, &answers); err != nil {
+		t.Fatal(err)
+	}
+	if !answers["worker"] || !answers["root"] {
+		t.Errorf("the question refusal: worker refused %v, root allowed %v", answers["worker"], answers["root"])
+	}
+	raw, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bodies []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "{") {
+			bodies = append(bodies, line)
+		}
+	}
+	// ses_child: one idle for the pair, the error, then the next turn's idle; ses_other: one idle; never the subagent.
+	if len(bodies) != 4 {
+		t.Fatalf("hook reports (%d): %q", len(bodies), raw)
+	}
+	count := func(sub string) int {
+		n := 0
+		for _, b := range bodies {
+			if strings.Contains(b, sub) {
+				n++
+			}
+		}
+		return n
+	}
+	if n := count(`"event":"idle","sessionID":"ses_child"`); n != 2 {
+		t.Errorf("ses_child idle reports = %d, want 2 (the pair's one, then the next turn's): %q", n, bodies)
+	}
+	if n := count(`"event":"idle","sessionID":"ses_other"`); n != 1 {
+		t.Errorf("ses_other idle reports = %d, want 1: %q", n, bodies)
+	}
+	if n := count(`"name":"MessageAbortedError"`); n != 1 {
+		t.Errorf("error reports = %d, want 1: %q", n, bodies)
+	}
+	if n := count(`ses_sub`); n != 0 {
+		t.Errorf("a child session was reported: %q", bodies)
 	}
 }
 
@@ -677,6 +831,79 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 		}
 		if strings.Contains(cfgJSON, "share/*") {
 			t.Errorf("env %v: a share rule without a share: %s", e, cfgJSON)
+		}
+	}
+}
+
+// An OpenCode Go launch compacts at the mesh's threshold: the provider block sets the model's `limit.input` (the
+// threshold plus its output reservation) and keeps context and output from the listing. A free model or no value
+// sets no provider block.
+func TestPlanLaunchCompactsAnOpenCodeGoModelAtTheMeshThreshold(t *testing.T) {
+	const listing = `opencode-go/deepseek-v4.1-flash
+{
+  "id": "deepseek-v4.1-flash",
+  "providerID": "opencode-go",
+  "status": "active",
+  "cost": {"input": 0.15, "output": 0.6},
+  "capabilities": {"toolcall": true},
+  "limit": {"context": 1000000, "output": 32000},
+  "release_date": "2026-11-10"
+}
+opencode/beam-free
+{
+  "id": "beam-free",
+  "providerID": "opencode",
+  "status": "active",
+  "cost": {"input": 0, "output": 0},
+  "capabilities": {"toolcall": true},
+  "release_date": "2026-10-05"
+}
+`
+	type req struct {
+		model     string
+		compactAt int32
+	}
+	launch := func(r req) (map[string]any, error) {
+		a := New()
+		a.ListModels = func(context.Context, string, map[string]string) (string, error) { return listing, nil }
+		root := t.TempDir()
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "a1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: filepath.Join(root, "wt"),
+			Repo: filepath.Join(root, "proj"), Binary: "/opt/opencode", Model: r.model, Effort: "high", CompactAt: r.compactAt,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		var cfg map[string]any
+		if err := json.Unmarshal([]byte(res.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &cfg); err != nil {
+			return nil, err
+		}
+		return cfg, nil
+	}
+
+	cfg, err := launch(req{model: "opencode-go/deepseek-v4.1-flash", compactAt: 110000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prov, _ := cfg["provider"].(map[string]any)
+	goProv, _ := prov["opencode-go"].(map[string]any)
+	models, _ := goProv["models"].(map[string]any)
+	modelCfg, _ := models["deepseek-v4.1-flash"].(map[string]any)
+	limit, _ := modelCfg["limit"].(map[string]any)
+	if limit["input"] != float64(130000) || limit["context"] != float64(1000000) || limit["output"] != float64(32000) {
+		t.Errorf("provider limit = %v, want input 130000, context 1000000, output 32000", limit)
+	}
+
+	for name, r := range map[string]req{
+		"a free model": {model: "opencode/beam-free", compactAt: 110000},
+		"no threshold": {model: "opencode-go/deepseek-v4.1-flash", compactAt: 0},
+	} {
+		cfg, err := launch(r)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, ok := cfg["provider"]; ok {
+			t.Errorf("%s: provider block set: %v", name, cfg["provider"])
 		}
 	}
 }

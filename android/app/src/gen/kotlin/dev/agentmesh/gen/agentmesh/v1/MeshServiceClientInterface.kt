@@ -407,6 +407,23 @@ public interface MeshServiceClientInterface {
   public suspend fun listPeers(request: ListPeersRequest, headers: Headers = emptyMap()): ResponseMessage<ListPeersResponse>
 
   /**
+   *  The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+   *  device installed. Any actor may list them; only a device installs or removes one.
+   */
+  public suspend fun listPlugins(request: ListPluginsRequest, headers: Headers = emptyMap()): ResponseMessage<ListPluginsResponse>
+
+  /**
+   *  Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+   *  resolved commit. Declarative only: installing runs no plugin code.
+   */
+  public suspend fun installPlugin(request: InstallPluginRequest, headers: Headers = emptyMap()): ResponseMessage<InstallPluginResponse>
+
+  /**
+   *  Remove an installed plugin and its content. Built-in plugins cannot be removed.
+   */
+  public suspend fun removePlugin(request: RemovePluginRequest, headers: Headers = emptyMap()): ResponseMessage<RemovePluginResponse>
+
+  /**
    *  Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
    */
   public suspend fun addPeer(request: AddPeerRequest, headers: Headers = emptyMap()): ResponseMessage<AddPeerResponse>
@@ -426,6 +443,50 @@ public interface MeshServiceClientInterface {
    *  bin/mesh does not come across (a peer's asker is a fresh one each ask).
    */
   public suspend fun importPeers(request: ImportPeersRequest, headers: Headers = emptyMap()): ResponseMessage<ImportPeersResponse>
+
+  /**
+   *  Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
+   *  or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
+   *  not a run's work); a schedule records its creator and stops when that device is revoked.
+   */
+  public suspend fun createSchedule(request: CreateScheduleRequest, headers: Headers = emptyMap()): ResponseMessage<CreateScheduleResponse>
+
+  /**
+   *  Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
+   *  recomputes its next fire from now.
+   */
+  public suspend fun updateSchedule(request: UpdateScheduleRequest, headers: Headers = emptyMap()): ResponseMessage<UpdateScheduleResponse>
+
+  /**
+   *  Every schedule, enabled or not, newest first.
+   */
+  public suspend fun listSchedules(request: ListSchedulesRequest, headers: Headers = emptyMap()): ResponseMessage<ListSchedulesResponse>
+
+  /**
+   *  One schedule by id.
+   */
+  public suspend fun getSchedule(request: GetScheduleRequest, headers: Headers = emptyMap()): ResponseMessage<GetScheduleResponse>
+
+  /**
+   *  Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
+   *  not replayed).
+   */
+  public suspend fun enableSchedule(request: EnableScheduleRequest, headers: Headers = emptyMap()): ResponseMessage<EnableScheduleResponse>
+
+  /**
+   *  Turn a schedule off. A fire already under way is not cancelled.
+   */
+  public suspend fun disableSchedule(request: DisableScheduleRequest, headers: Headers = emptyMap()): ResponseMessage<DisableScheduleResponse>
+
+  /**
+   *  Delete a schedule and its history. A fire already under way is not cancelled.
+   */
+  public suspend fun deleteSchedule(request: DeleteScheduleRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteScheduleResponse>
+
+  /**
+   *  A schedule's run history, newest first.
+   */
+  public suspend fun listScheduleRuns(request: ListScheduleRunsRequest, headers: Headers = emptyMap()): ResponseMessage<ListScheduleRunsResponse>
 
   /**
    *  Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.

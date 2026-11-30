@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -15,9 +16,9 @@ import (
 // opencodeGoPrefix is the provider prefix an OpenCode Go model carries.
 const opencodeGoPrefix = "opencode-go/"
 
-// goModels is the host's allowed OpenCode Go models (`opencode.go_models`).
-func (d *Daemon) goModels(r store.Reader) ([]string, error) {
-	v, err := d.Setting(r, "opencode.go_models")
+// goModels is a list setting of Go models (`opencode.go_models` or `opencode.go_cheap`).
+func (d *Daemon) goModels(r store.Reader, key string) ([]string, error) {
+	v, err := d.Setting(r, key)
 	if err != nil {
 		return nil, err
 	}
@@ -30,27 +31,30 @@ func (d *Daemon) goModels(r store.Reader) ([]string, error) {
 	return out, nil
 }
 
-// goAllowed reports whether model may run: anything that is not an OpenCode Go model passes, and a Go model must be
-// on the host's list. A read error refuses the Go model (the safe side: it never spends the allowance by mistake).
+// goAllowed reports whether model may run: anything that is not an OpenCode Go model passes; a Go model must be on
+// the host's `opencode.go_models` or `opencode.go_cheap` list, or be priced at or below DeepSeek V4.1 Flash ("or
+// cheaper"). A read error refuses the Go model (the safe side: it never spends the allowance by mistake).
 func (d *Daemon) goAllowed(r store.Reader, model string) bool {
 	if !strings.HasPrefix(model, opencodeGoPrefix) {
 		return true
 	}
-	list, err := d.goModels(r)
-	if err != nil {
-		return false
-	}
-	for _, m := range list {
-		if m == model {
-			return true
+	for _, key := range []string{"opencode.go_models", "opencode.go_cheap"} {
+		list, err := d.goModels(r, key)
+		if err != nil {
+			return false
+		}
+		for _, m := range list {
+			if m == model {
+				return true
+			}
 		}
 	}
-	return false
+	return d.goModelPricedCheap(model)
 }
 
 // goRefusal is the error for a Go model the host doesn't allow.
 func (d *Daemon) goRefusal(r store.Reader, model string) error {
-	list, _ := d.goModels(r)
+	list, _ := d.goModels(r, "opencode.go_models")
 	allowed := strings.Join(list, ", ")
 	if allowed == "" {
 		allowed = "none"
@@ -72,6 +76,18 @@ func (d *Daemon) allowGoChain(r store.Reader, chain []string) []string {
 		}
 	}
 	return out
+}
+
+// openCodeCompactAt is `opencode.compact_at` as the PlanLaunch field (0: OpenCode's own limit).
+func (d *Daemon) openCodeCompactAt(ctx context.Context, r store.Reader) int32 {
+	v, err := d.Setting(r, "opencode.compact_at")
+	if err != nil {
+		return 0
+	}
+	if f, ok := v.(float64); ok && f > 0 {
+		return int32(f)
+	}
+	return 0
 }
 
 // reviewChain is the OpenCode order for a review: the free variant of each build model first (when the listing has

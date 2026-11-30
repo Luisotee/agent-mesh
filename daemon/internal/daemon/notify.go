@@ -204,16 +204,13 @@ func (p *pusher) runOf(id string) *runState {
 	return s
 }
 
-// runFinished is the notice for a run whose lead just ended a turn, when the whole run is done: every other agent is
-// exited or retired, or idle having reported done or failed to its parent; nothing of it waits on the user; and no
-// prompt or message to the lead is still to be taken. It fires once, until the run gets work again.
-func (d *Daemon) runFinished(r store.Reader, st *runState, lead *v1.Agent) *notice.Notice {
-	if st.finished {
-		return nil
-	}
+// runQuiescent reports whether a run's lead ended a turn with the whole run done: every other agent is exited or
+// retired, or idle having reported done or failed to its parent; nothing of it waits on the user; and no prompt or
+// message to the lead is still to be taken. Shared by the run-finished notice and a RUN_FINISHED schedule trigger.
+func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
 	agents, err := r.ListAgents(lead.RunId)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	// An idle agent counts as done once it told its own parent so after the last task it was given: the lead for a
 	// worker, the worker for the reviewer or asker it started.
@@ -224,11 +221,11 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, lead *v1.Agent) *noti
 		}
 		inbox, err := r.Inbox(a.ParentId, true)
 		if err != nil {
-			return nil
+			return nil, false
 		}
 		mine, err := r.Inbox(a.Id, true)
 		if err != nil {
-			return nil
+			return nil, false
 		}
 		// The store's order: time to the nanosecond, then id.
 		var lastTask *v1.Message
@@ -252,41 +249,54 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, lead *v1.Agent) *noti
 		case v1.AgentState_AGENT_STATE_EXITED, v1.AgentState_AGENT_STATE_RETIRED:
 		case v1.AgentState_AGENT_STATE_IDLE:
 			if !reported[a.Id] {
-				return nil
+				return nil, false
 			}
 		default:
-			return nil
+			return nil, false
 		}
 	}
 	// What the lead put to the user and nobody answered is still open.
 	// (as `ListWaiting` lists it: not one from an agent that has exited).
 	asked, err := r.Waiting(userRecipient)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	for _, m := range asked {
 		for _, a := range agents {
 			if m.RunId == lead.RunId && a.Id == m.GetFrom().GetId() && a.State != v1.AgentState_AGENT_STATE_EXITED {
-				return nil
+				return nil, false
 			}
 		}
 	}
 	// A plan or question to the lead still open, as `ListWaiting` lists it: not one from an agent that has exited.
 	open, err := r.Waiting(lead.Id)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	for _, m := range open {
 		for _, a := range agents {
 			if a.Id == m.GetFrom().GetId() && a.State != v1.AgentState_AGENT_STATE_EXITED {
-				return nil
+				return nil, false
 			}
 		}
 	}
 	if und, err := r.Undelivered(lead.Id); err != nil || len(und) > 0 {
-		return nil
+		return nil, false
 	}
 	if q, err := r.QueuedPrompts(lead.Id); err != nil || len(q) > 0 {
+		return nil, false
+	}
+	return agents, true
+}
+
+// runFinished is the notice for a run whose lead just ended a turn, when the whole run is done (runQuiescent). It
+// fires once, until the run gets work again.
+func (d *Daemon) runFinished(r store.Reader, st *runState, lead *v1.Agent) *notice.Notice {
+	if st.finished {
+		return nil
+	}
+	agents, ok := runQuiescent(r, lead)
+	if !ok {
 		return nil
 	}
 	st.finished = true
