@@ -333,15 +333,29 @@ var opencodeChain = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-
 // opencodeLight is trivial work: DeepSeek, then the fast one.
 var opencodeLight = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"}
 
-// opencodeGo is the cheap paid OpenCode model, tried before the free ones. The user measured the other Go models
-// spending the same shared allowance many times faster for similar call counts (Kimi about $9.80, GLM about $6.90
-// against DeepSeek's $0.25), so DeepSeek V4.1 Flash is the only Go model in the chains; the rest run only when the
-// root names one. expandChain drops a model OpenCode doesn't list, so a host without Go starts at the free models.
-var opencodeGo = []string{"opencode-go/deepseek-v4.1-flash"}
+// opencodeGoFirst is the Go model a tier chain starts with: DeepSeek V4.1 Flash, the cheap paid one. expandChain drops
+// a model OpenCode doesn't list, so a host without Go starts at the free models.
+var opencodeGoFirst = []string{"opencode-go/deepseek-v4.1-flash"}
+
+// opencodeGoAllowed is the shipped reading of the user's rule for Go: DeepSeek V4.1 Flash or cheaper, meaning at
+// least as many requests per five hours as DeepSeek's 43,300 (or free). That is the two Muse Spark contributors
+// (45,300; they train on request data and this account's console setting refuses them, so they are allowed but kept
+// out of the chains) and Go's free models. The dearer Go models (Kimi about $9.80, GLM about $6.90 against DeepSeek's
+// $0.25 over similar call counts) spend the shared allowance many times faster and are refused unless a host adds
+// one here. `opencode/*-free` (Zen) models are outside this list's scope.
+var opencodeGoAllowed = []string{
+	"opencode-go/deepseek-v4.1-flash",
+	"opencode-go/muse-spark-1.2-contributor",
+	"opencode-go/muse-spark-1.3-contributor",
+	"opencode-go/beam-free",
+	"opencode-go/hungerg-free",
+	"opencode-go/hy4-flash-free",
+	"opencode-go/iceman-contributor-free",
+}
 
 // opencodeStrongNote: OpenCode's strong tier is DeepSeek on Go, which plans well-scoped work it then executes; open
 // design and the daemon's hardest parts still plan on Claude, and the root picks per task.
-const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). DeepSeek V4.1 Flash is the only Go model in the chains, because Kimi, GLM, Qwen Max and MiMo Pro on Go spend the shared allowance many times faster: they run only when the root names one"
+const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). DeepSeek V4.1 Flash is the cheap Go model the chains use; the dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the shared allowance many times faster and are refused unless added to `opencode.go_models`"
 
 // tierDefaults are the shipped tiers (docs/model-routing-research.md, section 5). effort is what the tier plans and
 // works at; exec is what a planned task executes at once `mesh approve` picks the tier without an effort (Opus
@@ -365,8 +379,8 @@ var tierDefaults = []struct {
 	{"copilot", "mid", []string{"auto"}, "medium", "medium", "medium", ""},
 	{"copilot", "strong", []string{"auto"}, "high", "high", "high", ""},
 	{"opencode", "light", opencodeLight, "low", "low", "high", ""},
-	{"opencode", "mid", append(opencodeGo, opencodeChain...), "high", "high", "high", ""},
-	{"opencode", "strong", append(opencodeGo, opencodeChain...), "high", "high", "high", opencodeStrongNote},
+	{"opencode", "mid", append(opencodeGoFirst, opencodeChain...), "high", "high", "high", ""},
+	{"opencode", "strong", append(opencodeGoFirst, opencodeChain...), "high", "high", "high", opencodeStrongNote},
 }
 
 // agyLightNote: agy's plan is small and its light model scores below Claude's and the free ones, so trivial work goes
@@ -490,8 +504,8 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "opencode.stall_after", Label: "OpenCode stall alert after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 900.0,
 			Summary: "seconds an OpenCode agent's open reply may go with no new part or token (a stalled stream, or one long tool call) before its parent is told once; 0 never tells"},
 		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings,
-			Default: []any{opencodeGo[0]},
-			Summary: "the opencode-go/ models this host allows (default: DeepSeek V4.1 Flash only): every Go model shares one allowance, and the others spend it many times faster for similar work, so a spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain). Free models and other kinds are unaffected"},
+			Default: chain(opencodeGoAllowed...),
+			Summary: "the opencode-go/ models this host allows: DeepSeek V4.1 Flash or cheaper, meaning at least as many requests per five hours as DeepSeek's 43,300, or free (the shipped list is today's reading of it: DeepSeek, the two Muse Spark contributors and Go's free models). The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the shared allowance many times faster, so a spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
 		Leaf{Key: "permission.wait", Label: "Hold permission prompts for the root", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,

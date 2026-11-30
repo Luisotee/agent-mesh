@@ -96,8 +96,8 @@ func TestGoModelsResumeRefusedWhenNoLongerListed(t *testing.T) {
 	w.waitState(a.Id, v1.AgentState_AGENT_STATE_RETIRED)
 	w.set(t, "opencode.go_models", []any{})
 	_, err = w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id}))
-	if err == nil || connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "opencode.go_models") {
-		t.Errorf("a resume onto a now-disallowed Go model: want InvalidArgument naming opencode.go_models, got %v", err)
+	if err == nil || connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "opencode.go_models") {
+		t.Errorf("a resume onto a now-disallowed Go model: want FailedPrecondition naming opencode.go_models, got %v", err)
 	}
 	if got := w.agent(a.Id); got.State != v1.AgentState_AGENT_STATE_RETIRED {
 		t.Errorf("the refused resume started it: %v", got.State)
@@ -134,9 +134,9 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 	}
 	w.waitState(asker.Id, v1.AgentState_AGENT_STATE_RETIRED)
 	w.set(t, "opencode.go_models", []any{})
-	_, err := w.asRoot.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: asker.Id}))
-	if err == nil || connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "opencode.go_models") {
-		t.Errorf("a resumed asker onto a now-disallowed Go model: want InvalidArgument naming opencode.go_models, got %v", err)
+	_, err := w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: asker.Id}))
+	if err == nil || connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "opencode.go_models") {
+		t.Errorf("a resumed asker onto a now-disallowed Go model: want FailedPrecondition naming opencode.go_models, got %v", err)
 	}
 }
 

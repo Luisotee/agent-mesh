@@ -39,7 +39,7 @@ func shippedStrengths() map[string]any {
 		"neon":                              "best value per task and our best reviewer; a Claude model should review its work (it codes against retired APIs and rigs tests)",
 		"hydrogen":                          "a fast, cheap executor between Haiku and Sonnet; weak at frontend; many tokens at xhigh",
 		"argon":                             "overtaken by Hydrogen and Neon",
-		"opencode-go/deepseek-v4.1-flash":   "the cheap paid OpenCode model: the strongest free model's strengths (good backend executor, reviewer and asker), paid from Go's shared allowance (about $0.25 for 128 calls), so use it before the free models; Kimi, GLM, Qwen Max and MiMo Pro on Go run only when the root names them",
+		"opencode-go/deepseek-v4.1-flash":   "the cheap paid OpenCode model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker, so it fits any work it is suited to (not only small work); whether the root picks it over a stronger model depends on the run's budget. Paid from Go's shared allowance (about $0.25 for 128 calls), so use it before the free models. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the allowance far faster and are refused unless added to `opencode.go_models`",
 		"opencode/deepseek-v4.1-flash-free": "the strongest free model, 200K context, 32K output, never max effort; zero retention; good backend executor, reviewer and asker",
 		"opencode/hy4-flash-free":           "fast, 1M context; weak in long tool loops; good in reviews",
 		"opencode/seaglass-alpha-free":      "1M context, trains on prompts (acceptable here), no benchmarks; good in reviews",

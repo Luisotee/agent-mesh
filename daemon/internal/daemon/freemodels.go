@@ -169,9 +169,11 @@ func (d *Daemon) dropFree(repo, listed string, chain []string) ([]string, error)
 // stopped agent reports as the reason it could not be resumed. An agent on the CLI's default model ("") can't be
 // told from one on a free model, so it is refused too.
 func (d *Daemon) checkKept(r store.Reader, a *v1.Agent, model string) error {
-	// A Go model the host doesn't allow is never kept, whatever the repo's free-model setting says.
+	// A Go model the host doesn't allow is never kept, whatever the repo's free-model setting says. It is a
+	// FailedPrecondition, as the free-model refusal below is, so a send to a stopped agent stores the message with
+	// the reason instead of failing the write (mesh.go's SendMessage).
 	if a.Kind == opencode.Kind && model != "" && !d.goAllowed(r, model) {
-		return d.goRefusal(r, model)
+		return failedPrecondition("%s", errMessage(d.goRefusal(r, model)))
 	}
 	off := d.freeOffFor(r, a.Kind, a.Repo)
 	if off == "" {

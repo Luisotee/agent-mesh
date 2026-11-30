@@ -264,6 +264,15 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 			t.Errorf("opencode %s chain = %v: want DeepSeek on Go first, then the free DeepSeek, beam and flint just before free", tier, got)
 		}
 	}
+	allowed := def("opencode.go_models").([]any)
+	if len(allowed) != len(opencodeGoAllowed) {
+		t.Fatalf("opencode.go_models = %v, want the shipped DeepSeek-or-cheaper list %v", allowed, opencodeGoAllowed)
+	}
+	for i, m := range opencodeGoAllowed {
+		if allowed[i] != m {
+			t.Errorf("opencode.go_models[%d] = %v, want %s", i, allowed[i], m)
+		}
+	}
 	for key, want := range map[string]any{
 		"tiers.agy.light.effort":            "medium",
 		"tiers.claude.strong.effort":        "high",

@@ -58,7 +58,7 @@ The tier says how strong, the CLI says whose quota. Pick both by the work. Model
 | A large routine PR's review | two model families: OpenCode plus Claude, or agy instead of Claude when Claude wrote the PR | `mid` |
 | A risky PR's review (any size) | a relay ("A relay for a risky PR") | `strong` |
 
-**OpenCode Go is DeepSeek V4.1 Flash only.** Never run Kimi, GLM, Qwen Max, MiMo Pro or any other Go model, for any role: the daemon refuses one that is not in `opencode.go_models` (DeepSeek by default), and a tier chain skips it. The other Go models eat the shared allowance ($9.80 for Kimi, $6.90 for GLM against $0.25 for DeepSeek over similar call counts).
+**OpenCode Go is DeepSeek V4.1 Flash or cheaper.** Run any Go model as cheap as DeepSeek (at least its 43,300 requests per five hours) or free; the shipped `opencode.go_models` is today's reading (DeepSeek, the two Muse Spark contributors and Go's free models). The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) eat the shared allowance many times faster ($9.80 for Kimi, $6.90 for GLM against $0.25 for DeepSeek over similar call counts), so the daemon refuses one that is not in `opencode.go_models` and a tier chain skips it.
 
 **Effort matters as much as the model:** above `high` the tokens and the time grow much faster than the scores, and `low` weakens long tool loops and bug finding.
 - Claude: Sonnet `high`, never `medium` (it is weak there). Opus plans on `high` and, for a plan that left something open, executes it on `medium` (`mesh approve --tier strong` does it by itself: the tier's execution effort `tiers.claude.strong.exec_effort` is `medium`, which beats Sonnet `high` at about its cost; never `--tier mid --effort medium`, which is Sonnet at `medium`; `--effort` overrides); risky work after a plan stays on `high` (`mesh approve --tier strong --effort high`). Haiku `medium`. Fable (`top`) plans on `medium`, `high` for long unattended work.
@@ -69,7 +69,7 @@ The tier says how strong, the CLI says whose quota. Pick both by the work. Model
 
 **In a repo listed in `repos.no_free_models`** skip the free OpenCode models and use Go's DeepSeek (paid, allowed there) or Claude `light` or `mid`.
 
-**The shipped defaults follow this table** (`mesh settings --prefix tiers`, `review`): a host's own settings can differ. Pass `--tier`, `--reviewers` or `--effort` to override a pick.
+**The shipped defaults follow this table** (`mesh settings --prefix tiers`, `review`): a host's own settings can differ. Pass `--tier`, `--reviewers` or `--effort` to override a pick. No model or CLI has a hard rule to plan or to review: the table is guidance, and you pick by the task, its risk, the quota left and the lean.
 
 ### Sizes
 

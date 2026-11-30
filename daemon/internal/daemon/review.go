@@ -278,9 +278,12 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 	if err != nil {
 		return true, ""
 	}
-	chain = d.expandChain(opencode.Kind, chain)
-	chain = d.allowGoChain(r, chain)
+	expanded := d.expandChain(opencode.Kind, chain)
+	chain = d.allowGoChain(r, expanded)
 	if len(chain) == 0 {
+		if len(expanded) > 0 {
+			return false, fmt.Sprintf("every model of the opencode %s tier is an OpenCode Go model not in `opencode.go_models`", tier)
+		}
 		return false, d.openCodeNoFreeError()
 	}
 	if freeOff != "" {

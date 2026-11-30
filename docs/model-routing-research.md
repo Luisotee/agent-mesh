@@ -186,11 +186,11 @@ The order within each cell is the order to try: first choice, then the next when
 | Subagents (Claude Code's Agent tool) | Haiku for a search or a summary | Sonnet for reading code to a conclusion | the caller's Opus except for planning-grade work |
 | `top` tier (Fable, only when the user names it) | Fable `medium` to plan, `high` for long unattended work | – | `xhigh` and `max` (2–5× the cost, self-checking subagents) |
 
-**OpenCode Go (2026-11-29).** DeepSeek V4.1 Flash on Go takes the first-choice column for the free-work roles (executing a clear backend plan, small reviews, askers and peers) before the free models; the rest of this table is unchanged. Every other Go model is refused (`opencode.go_models`), so there is no fallback among them.
+**OpenCode Go (2026-11-29).** DeepSeek V4.1 Flash on Go takes the first-choice column for executing a clear backend plan and for small reviews, before the free models; an asker or peer still starts on the free models unless the root names Go. The rest of this table is unchanged. A Go model dearer than DeepSeek is refused unless a host adds it to `opencode.go_models`.
 
 Standing rules:
 - **agy is a scarce pool.** Use it where it adds a second model family or relieves Claude: second reviews, risky-PR relays, planning or frontend when Claude is near its limit. Never use it for volume, and never for trivial work.
-- **DeepSeek on Go, then the free models,** for the roles that allow them (since 2026-11-29). When their caps run out, fall back to Haiku or Sonnet, never Opus.
+- **DeepSeek on Go, then the free models,** for execution and reviews (since 2026-11-29). When their caps run out, fall back to Haiku or Sonnet, never Opus.
 - **Opus is for planning, risky work and hard reviews.** Most of its 63% share last week was work Sonnet, or Opus at lower effort, could have done.
 
 ### Effort
@@ -245,11 +245,11 @@ On 2026-11-28, following the user's "prioritise using it for PR reviews":
 - `tiers.opencode.mid.model`
 - `tiers.opencode.strong.model`
 
-Both now list `opencode/deepseek-v4.1-flash-free`, then `hy4-flash-free`, `seaglass-alpha-free`, `mimo-v2.6-flash-free`, `beam-free` and finally `free`. To undo: `mesh unset --key tiers.opencode.mid.model` and `mesh unset --key tiers.opencode.strong.model`.
+Both then listed `opencode/deepseek-v4.1-flash-free`, then `hy4-flash-free`, `seaglass-alpha-free`, `mimo-v2.6-flash-free`, `beam-free` and finally `free`. **Changed 2026-11-29:** both now start on `opencode-go/deepseek-v4.1-flash`, then the free models. The shipped defaults now match. To undo the host rows: `mesh unset --key tiers.opencode.mid.model` and `mesh unset --key tiers.opencode.strong.model`.
 
-## 8. OpenCode Go (decided against; subscribed 2026-11-29, DeepSeek only)
+## 8. OpenCode Go (decided against; subscribed 2026-11-29, DeepSeek or cheaper)
 
-> **Changed 2026-11-29:** the user subscribed to Go. Only DeepSeek V4.1 Flash is allowed on it: the shared meter drains in proportion to each model's price, and Kimi and GLM spend it many times faster for similar work. The rest of this section is the measurement behind the original decision; the routing in section 5 now uses DeepSeek on Go before the free models.
+> **Changed 2026-11-29:** the user subscribed to Go. Only DeepSeek V4.1 Flash or a cheaper Go model is allowed: the shared meter drains in proportion to each model's price, and Kimi and GLM spend it many times faster for similar work. The rest of this section is the measurement behind the original decision; the routing in section 5 now uses DeepSeek on Go before the free models.
 
 **How the plan works.** Go is $10 a month (Go Plus $40). It is one shared monthly meter: "The paid models you use on Go share one allowance". Each model's monthly limit only sets how fast it drains that meter. A 5-hour window allows 20% of the month and a week allows 50%.
 
