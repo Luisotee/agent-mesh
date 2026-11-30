@@ -105,10 +105,14 @@ func (d *Daemon) profileSource(dir string) string {
 }
 
 // builtinRow reads one tier as a built-in profile, live from the settings.
-func (d *Daemon) builtinRow(r store.Reader, p tierPair) profileRow {
+func (d *Daemon) builtinRow(r store.Reader, p tierPair) (profileRow, error) {
 	prefix := "tiers." + p.kind + "." + p.tier + "."
 	spec := profile.Spec{Name: builtinName(p.kind, p.tier), Kind: p.kind, Tier: p.tier}
-	spec.Model, _ = d.settingStrings(r, prefix+"model")
+	models, err := d.settingStrings(r, prefix+"model")
+	if err != nil {
+		return profileRow{}, err
+	}
+	spec.Model = models
 	for _, f := range []struct {
 		key string
 		to  *string
@@ -117,18 +121,24 @@ func (d *Daemon) builtinRow(r store.Reader, p tierPair) profileRow {
 		if _, ok := d.schema.Lookup(f.key); !ok {
 			continue
 		}
-		*f.to, _ = d.settingString(r, f.key)
+		if *f.to, err = d.settingString(r, f.key); err != nil {
+			return profileRow{}, err
+		}
 	}
-	return profileRow{Spec: spec, Source: profileSourceTier}
+	return profileRow{Spec: spec, Source: profileSourceTier}, nil
 }
 
 // builtinProfiles reads every tier as a built-in profile, live from the settings.
-func (d *Daemon) builtinProfiles(r store.Reader) []profileRow {
-	var out []profileRow
+func (d *Daemon) builtinProfiles(r store.Reader) ([]profileRow, error) {
+	out := make([]profileRow, 0, len(d.tierPairs()))
 	for _, p := range d.tierPairs() {
-		out = append(out, d.builtinRow(r, p))
+		row, err := d.builtinRow(r, p)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
 	}
-	return out
+	return out, nil
 }
 
 // userProfiles reads the `profiles` setting leaf, one row per key.
@@ -181,8 +191,11 @@ func (d *Daemon) pluginProfiles() []profileRow {
 
 // allProfiles lists the built-ins, then the user's, then the plugins', marking a plugin a user profile shadows
 // and a name two plugins both ship as ambiguous.
-func (d *Daemon) allProfiles(r store.Reader) []profileRow {
-	out := d.builtinProfiles(r)
+func (d *Daemon) allProfiles(r store.Reader) ([]profileRow, error) {
+	out, err := d.builtinProfiles(r)
+	if err != nil {
+		return nil, err
+	}
 	users := d.userProfiles(r)
 	out = append(out, users...)
 	plugins := d.pluginProfiles()
@@ -203,11 +216,11 @@ func (d *Daemon) allProfiles(r store.Reader) []profileRow {
 			plugins[i].ShadowedBy = "ambiguous"
 		}
 	}
-	return append(out, plugins...)
+	return append(out, plugins...), nil
 }
 
 // profileErr checks a profile's static fields and its tier against its kind's: the one error every pick of it
-// is refused with, and what `mesh profiles` shows.
+// is refused with, and what a listing shows.
 func (d *Daemon) profileErr(s profile.Spec) error {
 	if err := s.Check(settings.AgentKinds, settings.Efforts); err != nil {
 		return err
@@ -276,13 +289,19 @@ func (d *Daemon) findProfile(r store.Reader, ref string) (profileRow, error) {
 		return profileRow{}, invalid("an empty profile name")
 	}
 	if pluginName, bare, ok := strings.Cut(name, ":"); ok {
+		if !profile.ValidName(pluginName) || !profile.ValidName(bare) {
+			return profileRow{}, invalid("profile %q: a plugin profile is <plugin>:<name>, each lowercase letters, digits and `-`", name)
+		}
 		if row, found := d.pluginProfile(profileSourcePlugin+":"+pluginName, bare); found {
 			return row, nil
 		}
-		return profileRow{}, notFound("no profile %q in plugin %q (`mesh profiles` lists them)", bare, pluginName)
+		return profileRow{}, notFound("no profile %q in plugin %q (the `profiles` setting and a plugin's `profiles/<name>.md` have them)", bare, pluginName)
+	}
+	if !profile.ValidName(name) {
+		return profileRow{}, invalid("profile name %q: lowercase letters, digits and `-`, starting with a letter or digit, at most 40 characters", name)
 	}
 	if p, ok := d.builtinPairs()[name]; ok {
-		return d.builtinRow(r, p), nil
+		return d.builtinRow(r, p)
 	}
 	if row, found, err := d.userProfile(r, name); err != nil {
 		return profileRow{}, err
@@ -306,7 +325,7 @@ func (d *Daemon) findProfile(r store.Reader, ref string) (profileRow, error) {
 	case 1:
 		return found[0], nil
 	case 0:
-		return profileRow{}, notFound("no profile %q (`mesh profiles` lists them)", name)
+		return profileRow{}, notFound("no profile %q (the `profiles` setting and a plugin's `profiles/<name>.md` have them)", name)
 	default:
 		return profileRow{}, invalid("profile %q comes from more than one plugin: name it <plugin>:%s", name, name)
 	}
@@ -353,7 +372,11 @@ func (d *Daemon) tierRoute(r store.Reader, kind, tier string) (route, error) {
 		if _, ok := d.schema.Lookup(f.key); !ok {
 			continue
 		}
-		*f.to, _ = d.settingString(r, f.key)
+		e, err := d.settingString(r, f.key)
+		if err != nil {
+			return route{}, err
+		}
+		*f.to = e
 	}
 	return out, nil
 }
