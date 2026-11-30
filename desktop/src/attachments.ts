@@ -67,7 +67,7 @@ export const thumbs = new Map<string, string>()
 
 /** At most this many thumbnails are kept, and this many characters of them (a data URL of a 10 MB image is 13 MB). */
 export const MAX_THUMBS = 40
-export const MAX_THUMB_CHARS = 48_000_000
+export const MAX_THUMB_CHARS = 16_000_000
 
 /** Keeps a thumbnail, dropping the oldest past `MAX_THUMBS` or `MAX_THUMB_CHARS` (the new one stays). */
 export function keepThumb(path: string, url: string): void {

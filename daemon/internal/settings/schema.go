@@ -515,6 +515,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds a Claude agent's question, plan or permission prompt that only the user answers (a root's own, a push, an AskUserQuestion, an ExitPlanMode) is held for an app or `mesh permission` to answer, at most 3600; unanswered, it stays on the agent's screen; 0 never holds it"},
 		Leaf{Key: "plan_mode.claude", Label: "Plan in Claude's plan mode", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "a Claude worker in its plan phase also runs in Claude Code's own plan mode, and its ExitPlanMode becomes its plan report; the deny list stays the enforcement. false: the deny list alone. Read at each launch, so a worker already planning keeps the mode it started in"},
+		Leaf{Key: "plan_mode.opencode", Label: "Plan as OpenCode's mesh plan agent", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
+			Summary: "an OpenCode worker in its plan phase runs as the mesh's plan agent — its own agent name per model and effort, so a re-plan or a quota switch holds its model — with its edits denied outside the run's plans; the deny list stays the enforcement and the plan report is still `mesh send --type plan`. false: the plain worker agent. Read at each launch"},
 		Leaf{Key: "delivery.socket", Label: "Use the inbox socket for doorbells", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "write a Claude agent's doorbell into its inbox socket (never into its input box) where it takes cross-session messages; false types every doorbell"},
 		Leaf{Key: "delivery.confirm_after", Label: "Ring again after", Group: GroupDelivery, Advanced: true, Type: Seconds, Default: 10.0,
