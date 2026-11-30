@@ -154,6 +154,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		Env:             baseEnv,
 		ResumeSessionId: a.SessionId,
 		Standalone:      true,
+		CompactAt:       d.openCodeCompactAt(ctx, r),
 	}))
 	if err != nil {
 		return nil, failedPrecondition("planning open for %s: %v", a.Name, err)

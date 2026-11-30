@@ -201,6 +201,12 @@ type ModelCaps struct {
 }
 
 // ModelInfo is one entry parsed from `opencode models --verbose`.
+type ModelLimits struct {
+	Context int `json:"context"`
+	Input   int `json:"input"`
+	Output  int `json:"output"`
+}
+
 type ModelInfo struct {
 	ID           string         `json:"id"`
 	ProviderID   string         `json:"providerID"`
@@ -209,6 +215,7 @@ type ModelInfo struct {
 	Cost         ModelCost      `json:"cost"`
 	Capabilities ModelCaps      `json:"capabilities"`
 	Variants     map[string]any `json:"variants"`
+	Limit        ModelLimits    `json:"limit"`
 }
 
 var modelHeaderRE = regexp.MustCompile(`(?m)^([A-Za-z0-9_.-]+/[A-Za-z0-9_.:@/-]+)[ \t]*\r?$`)
@@ -864,6 +871,26 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			plugins = append(plugins, guard("edit-guard.js"))
 		}
 		cfg["plugin"] = plugins
+	}
+	// An OpenCode Go conversation compacts at the mesh's threshold (OpenCode would otherwise use the model's ~1M
+	// context). OpenCode requires all three `limit` keys, so context and output come from the listing.
+	if m.CompactAt > 0 {
+		if id, ok := strings.CutPrefix(model, "opencode-go/"); ok {
+			ctxLimit, outLimit := 1000000, 32000
+			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
+				if info, ok := listing[model]; ok {
+					if info.Limit.Context > 0 {
+						ctxLimit = info.Limit.Context
+					}
+					if info.Limit.Output > 0 {
+						outLimit = info.Limit.Output
+					}
+				}
+			}
+			cfg["provider"] = map[string]any{"opencode-go": map[string]any{"models": map[string]any{
+				id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
+			}}}
+		}
 	}
 	cfgBytes, err := json.Marshal(cfg)
 	if err != nil {

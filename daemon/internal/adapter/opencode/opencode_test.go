@@ -834,3 +834,76 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 		}
 	}
 }
+
+// An OpenCode Go launch compacts at the mesh's threshold: the provider block sets the model's `limit.input` (the
+// threshold plus its output reservation) and keeps context and output from the listing. A free model or no value
+// sets no provider block.
+func TestPlanLaunchCompactsAnOpenCodeGoModelAtTheMeshThreshold(t *testing.T) {
+	const listing = `opencode-go/deepseek-v4.1-flash
+{
+  "id": "deepseek-v4.1-flash",
+  "providerID": "opencode-go",
+  "status": "active",
+  "cost": {"input": 0.15, "output": 0.6},
+  "capabilities": {"toolcall": true},
+  "limit": {"context": 1000000, "output": 32000},
+  "release_date": "2026-11-10"
+}
+opencode/beam-free
+{
+  "id": "beam-free",
+  "providerID": "opencode",
+  "status": "active",
+  "cost": {"input": 0, "output": 0},
+  "capabilities": {"toolcall": true},
+  "release_date": "2026-10-05"
+}
+`
+	type req struct {
+		model     string
+		compactAt int32
+	}
+	launch := func(r req) (map[string]any, error) {
+		a := New()
+		a.ListModels = func(context.Context, string, map[string]string) (string, error) { return listing, nil }
+		root := t.TempDir()
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "a1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: filepath.Join(root, "wt"),
+			Repo: filepath.Join(root, "proj"), Binary: "/opt/opencode", Model: r.model, Effort: "high", CompactAt: r.compactAt,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		var cfg map[string]any
+		if err := json.Unmarshal([]byte(res.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &cfg); err != nil {
+			return nil, err
+		}
+		return cfg, nil
+	}
+
+	cfg, err := launch(req{model: "opencode-go/deepseek-v4.1-flash", compactAt: 110000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prov, _ := cfg["provider"].(map[string]any)
+	goProv, _ := prov["opencode-go"].(map[string]any)
+	models, _ := goProv["models"].(map[string]any)
+	modelCfg, _ := models["deepseek-v4.1-flash"].(map[string]any)
+	limit, _ := modelCfg["limit"].(map[string]any)
+	if limit["input"] != float64(130000) || limit["context"] != float64(1000000) || limit["output"] != float64(32000) {
+		t.Errorf("provider limit = %v, want input 130000, context 1000000, output 32000", limit)
+	}
+
+	for name, r := range map[string]req{
+		"a free model": {model: "opencode/beam-free", compactAt: 110000},
+		"no threshold": {model: "opencode-go/deepseek-v4.1-flash", compactAt: 0},
+	} {
+		cfg, err := launch(r)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, ok := cfg["provider"]; ok {
+			t.Errorf("%s: provider block set: %v", name, cfg["provider"])
+		}
+	}
+}
