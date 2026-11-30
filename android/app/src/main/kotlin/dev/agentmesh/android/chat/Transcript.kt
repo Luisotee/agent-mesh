@@ -1,6 +1,7 @@
 package dev.agentmesh.android.chat
 
 import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.gen.agentmesh.v1.PromptQuestion
 import dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse
 import dev.agentmesh.gen.agentmesh.v1.TranscriptEntry
 import dev.agentmesh.gen.agentmesh.v1.TranscriptKind
@@ -68,6 +69,8 @@ sealed interface Block {
     data class User(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
     data class Mesh(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
     data class Assistant(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
+    /** A question the agent asked the user (`AskUserQuestion`): what it asked, and what was answered. */
+    data class Asked(override val id: String, val call: ToolCall) : Block { override val at get() = call.at }
     /** What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's. */
     data class Output(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
 
@@ -80,12 +83,16 @@ private fun TranscriptEntry.timeMs(): Long = if (hasTime()) time.toMillis() else
 
 class ToolCall(
     val id: String,
+    /** The CLI's id of the call (`TranscriptEntry.tool_use_id`): what a held prompt of the agent names (`PendingPermission.tool_use_id`). */
+    val toolUseId: String,
     val tool: String,
     val input: String,
     /** What the tool answered; null until it did. */
     var result: TranscriptEntry? = null,
     /** When it was asked, in ms by the host's clock; 0 when unknown. */
     val at: Long = 0,
+    /** For a question the agent asked the user (`AskUserQuestion`): what it asked. */
+    val questions: List<PromptQuestion> = emptyList(),
 )
 
 /** Entries as blocks: consecutive tool calls fold into one block, each call with the result that carries its id. */
@@ -104,14 +111,15 @@ fun toBlocks(entries: List<TranscriptEntry>): List<Block> {
     for (e in entries) {
         when (e.kind) {
             TranscriptKind.TRANSCRIPT_KIND_TOOL_CALL -> {
-                val call = ToolCall(e.id, e.tool, e.toolInput, at = e.timeMs())
+                val call = ToolCall(e.id, e.toolUseId, e.tool, e.toolInput, at = e.timeMs(), questions = e.questionsList)
                 calls[e.toolUseId] = call
-                tools(e.id).add(call)
+                // A question to the user is not folded in with the tools: it is what the agent waited on.
+                if (call.questions.isNotEmpty()) { run = null; blocks.add(Block.Asked(e.id, call)) } else tools(e.id).add(call)
             }
             TranscriptKind.TRANSCRIPT_KIND_TOOL_RESULT -> {
                 val call = calls[e.toolUseId]
                 // A result whose call is before the window we hold: shown on its own, as a call we can't name.
-                if (call != null) call.result = e else tools(e.id).add(ToolCall(e.id, "tool", "", e, e.timeMs()))
+                if (call != null) call.result = e else tools(e.id).add(ToolCall(e.id, e.toolUseId, "tool", "", e, e.timeMs()))
             }
             TranscriptKind.TRANSCRIPT_KIND_USER -> { run = null; blocks.add(Block.User(e.id, e)) }
             TranscriptKind.TRANSCRIPT_KIND_MESH -> { run = null; blocks.add(Block.Mesh(e.id, e)) }
