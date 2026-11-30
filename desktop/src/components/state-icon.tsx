@@ -1,4 +1,5 @@
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Gauge, LoaderCircle, Moon, OctagonAlert, OctagonX, Pause, Square } from 'lucide-react'
+import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { exitKind } from '@/derive'
 import { cn } from '@/lib/utils'
@@ -8,35 +9,60 @@ import { cn } from '@/lib/utils'
  * a pause idle, a spinner working (still when the user prefers reduced motion), a warning needing you, a check
  * done, a square stopped by you, a crossed octagon failed, a question mark unknown, a moon retired (stopped on
  * purpose, a message wakes it), a gauge at its usage limit, an octagon with a mark its last turn ended in an error.
+ * A changed state cross-fades: the new icon comes in as the old one goes, so a row shows the change instead of blinking.
  */
-export function StateIcon({ agent, className }: { agent: Agent; className?: string }) {
-  // A changed state is a different icon, drawn new: it fades in. The spinner has its own animation, which the fade would override.
-  const c = cn('size-4 shrink-0 animate-state-in motion-reduce:animate-none', className)
+/** What the icon needs of an agent: the overview rows carry the state only, the store's records the exit too. */
+type StateGlyph = Pick<Agent, 'state'> & Partial<Pick<Agent, 'exitCode' | 'stateDetail'>>
+
+export function StateIcon({ agent, className }: { agent: StateGlyph; className?: string }) {
+  const still = !!useReducedMotion()
+  return (
+    <span className={cn('relative inline-grid size-4 shrink-0 place-items-center', className)}>
+      <AnimatePresence>
+        <m.span
+          key={agent.state === AgentState.EXITED ? `exited:${exitKindOf(agent)}` : String(agent.state)}
+          className="col-start-1 row-start-1 grid size-full place-items-center"
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.6 }}
+          transition={{ duration: still ? 0 : 0.18 }}
+        >
+          <Icon agent={agent} />
+        </m.span>
+      </AnimatePresence>
+    </span>
+  )
+}
+
+const exitKindOf = (agent: StateGlyph) => exitKind({ exitCode: agent.exitCode ?? 0, stateDetail: agent.stateDetail ?? '' })
+
+function Icon({ agent }: { agent: StateGlyph }) {
+  const shape = 'size-full'
   switch (agent.state) {
     case AgentState.STARTING:
-      return <CircleDashed aria-label="starting" className={cn(c, 'text-state-idle')} />
+      return <CircleDashed aria-label="starting" className={cn(shape, 'text-state-idle')} />
     case AgentState.IDLE:
-      return <Pause aria-label="idle" className={cn(c, 'text-state-idle')} />
+      return <Pause aria-label="idle" className={cn(shape, 'text-state-idle')} />
     case AgentState.WORKING:
-      return <LoaderCircle aria-label="working" className={cn('size-4 shrink-0', className, 'animate-spin text-state-working motion-reduce:animate-none')} />
+      return <LoaderCircle aria-label="working" className={cn(shape, 'animate-spin text-state-working motion-reduce:animate-none')} />
     case AgentState.NEEDS_INPUT:
-      return <CircleAlert aria-label="needs you" className={cn(c, 'text-state-needs')} />
+      return <CircleAlert aria-label="needs you" className={cn(shape, 'text-state-needs')} />
     case AgentState.EXITED:
-      switch (exitKind(agent)) {
+      switch (exitKindOf(agent)) {
         case 'stopped':
-          return <Square aria-label="stopped" className={cn(c, 'text-state-idle')} />
+          return <Square aria-label="stopped" className={cn(shape, 'text-state-idle')} />
         case 'finished':
-          return <CircleCheck aria-label="done" className={cn(c, 'text-state-done')} />
+          return <CircleCheck aria-label="done" className={cn(shape, 'text-state-done')} />
         default:
-          return <OctagonX aria-label="failed" className={cn(c, 'text-state-failed')} />
+          return <OctagonX aria-label="failed" className={cn(shape, 'text-state-failed')} />
       }
     case AgentState.RETIRED:
-      return <Moon aria-label="retired" className={cn(c, 'text-state-idle')} />
+      return <Moon aria-label="retired" className={cn(shape, 'text-state-idle')} />
     case AgentState.LIMITED:
-      return <Gauge aria-label="at its limit" className={cn(c, 'text-state-needs')} />
+      return <Gauge aria-label="at its limit" className={cn(shape, 'text-state-needs')} />
     case AgentState.ERROR:
-      return <OctagonAlert aria-label="error" className={cn(c, 'text-state-failed')} />
+      return <OctagonAlert aria-label="error" className={cn(shape, 'text-state-failed')} />
     default:
-      return <CircleHelp aria-label="unknown" className={cn(c, 'text-state-unknown')} />
+      return <CircleHelp aria-label="unknown" className={cn(shape, 'text-state-unknown')} />
   }
 }

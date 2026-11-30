@@ -15,6 +15,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/profile"
 )
 
 // Type names a value's rule. They are `bin/mesh`'s POLICY_CHECKS names, plus json.
@@ -63,6 +65,9 @@ type Leaf struct {
 	Choices []string
 	// Restart marks a leaf the daemon reads only at start.
 	Restart bool
+	// Validate, when set, is an extra check after the type's, for a leaf whose value carries a structure the type
+	// can't express (the profiles in a json leaf). Its error names what is wrong as the type's does.
+	Validate func(any) error
 }
 
 // The groups of the settings screen, in the order it lists them.
@@ -295,7 +300,38 @@ func Check(l Leaf, v any) (any, error) {
 	default:
 		return nil, fmt.Errorf("%s has unknown type %q", l.Key, l.Type)
 	}
+	if l.Validate != nil {
+		if err := l.Validate(v); err != nil {
+			return nil, err
+		}
+	}
 	return v, nil
+}
+
+// checkProfiles is the `profiles` leaf's extra check: an object from name to a profile, each passing its static
+// checks. The daemon checks a profile's tier against the kind's tiers when it is picked (settings knows none).
+func checkProfiles(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("profiles must be a JSON object from a profile name to its fields")
+	}
+	specs, _, err := profile.ParseJSON(m)
+	if err != nil {
+		return err
+	}
+	builtins := map[string]struct{ kind, tier string }{}
+	for _, t := range tierDefaults {
+		builtins[t.kind+"-"+t.tier] = struct{ kind, tier string }{t.kind, t.tier}
+	}
+	for _, s := range specs {
+		if err := s.Check(AgentKinds, Efforts); err != nil {
+			return err
+		}
+		if b, ok := builtins[s.Name]; ok {
+			return fmt.Errorf("profile %q is the name of a built-in profile: edit tiers.%s.%s.* instead", s.Name, b.kind, b.tier)
+		}
+	}
+	return nil
 }
 
 // tierNotes say when to pick a tier; the tiers are what the root picks per agent and phase (design §9): a model chain and an effort per CLI, and a note
@@ -330,8 +366,33 @@ func chain(models ...string) []any {
 var opencodeChain = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free", "opencode/seaglass-alpha-free",
 	"opencode/mimo-v2.6-flash-free", "opencode/beam-free", "opencode/flint-40b-free", "free"}
 
-// opencodeLight is trivial work: DeepSeek, then the fast one.
-var opencodeLight = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"}
+// opencodeLight is trivial work: DeepSeek on Go. Free models never build (they are for askers and reviewers only): a
+// host without OpenCode Go has no OpenCode build model, and a spawn says so.
+var opencodeLight = []string{"opencode-go/deepseek-v4.1-flash"}
+
+// opencodeGoFirst is the Go model a build tier uses: DeepSeek V4.1 Flash, the cheap paid one. expandChain drops a
+// model OpenCode doesn't list, so a host without Go has no OpenCode build model at all.
+var opencodeGoFirst = []string{"opencode-go/deepseek-v4.1-flash"}
+
+// opencodeGoAllowed is the shipped reading of the user's rule for Go: DeepSeek V4.1 Flash or cheaper, meaning at
+// least as many requests per five hours as DeepSeek's 43,300 (or free). That is the two Muse Spark contributors
+// (45,300; they train on request data and this account's console setting refuses them, so they are allowed but kept
+// out of the chains) and Go's free models. The dearer Go models (Kimi about $9.80, GLM about $6.90 against DeepSeek's
+// $0.25 over similar call counts) spend the shared allowance many times faster and are refused unless a host adds
+// one here. `opencode/*-free` (Zen) models are outside this list's scope.
+var opencodeGoAllowed = []string{
+	"opencode-go/deepseek-v4.1-flash",
+	"opencode-go/muse-spark-1.2-contributor",
+	"opencode-go/muse-spark-1.3-contributor",
+	"opencode-go/beam-free",
+	"opencode-go/hungerg-free",
+	"opencode-go/hy4-flash-free",
+	"opencode-go/iceman-contributor-free",
+}
+
+// opencodeStrongNote: OpenCode's strong tier is DeepSeek on Go, which plans well-scoped work it then executes; open
+// design and the daemon's hardest parts still plan on Claude, and the root picks per task.
+const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). DeepSeek V4.1 Flash is the cheap Go model the chains use; the dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the shared allowance many times faster and are refused, not even by name, unless added to `opencode.go_models`"
 
 // tierDefaults are the shipped tiers (docs/model-routing-research.md, section 5). effort is what the tier plans and
 // works at; exec is what a planned task executes at once `mesh approve` picks the tier without an effort (Opus
@@ -355,8 +416,8 @@ var tierDefaults = []struct {
 	{"copilot", "mid", []string{"auto"}, "medium", "medium", "medium", ""},
 	{"copilot", "strong", []string{"auto"}, "high", "high", "high", ""},
 	{"opencode", "light", opencodeLight, "low", "low", "high", ""},
-	{"opencode", "mid", opencodeChain, "high", "high", "high", ""},
-	{"opencode", "strong", opencodeChain, "high", "high", "high", ""},
+	{"opencode", "mid", opencodeGoFirst, "high", "high", "high", ""},
+	{"opencode", "strong", opencodeGoFirst, "high", "high", "high", opencodeStrongNote},
 }
 
 // agyLightNote: agy's plan is small and its light model scores below Claude's and the free ones, so trivial work goes
@@ -400,6 +461,9 @@ func DefaultLeaves() []Leaf {
 				Summary: who + "the effort of a fresh reviewer on this tier, unless the review names one (a relay step takes `review.effort.relay`)"},
 			Leaf{Key: p + "note", Label: name + "when to pick it", Group: GroupAgents, Advanced: true, Type: String, Default: noteOf(t.tier, t.note), Summary: who + "when the root should pick it"})
 	}
+	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Type: JSON, Default: map[string]any{},
+		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
+		Validate: checkProfiles})
 	ls = append(ls, planLeaves()...)
 	ls = append(ls, roleLeaves()...)
 	reviewLevel := map[string]string{"trivial": "medium", "small": "medium", "large": "high"}
@@ -453,6 +517,23 @@ func DefaultLeaves() []Leaf {
 			Summary: "top folders of repos whose code must not go to OpenCode's free models (some of their providers keep prompts or train on them): nothing there is started on, switched to or picked as a reviewer on a zero-cost model; a zero-cost model is one OpenCode itself lists at no cost, and one it lists no cost for is refused too; a paid OpenCode model is not held back (absolute folders; a leading ~ is the daemon's home: a relative entry matches nothing). Agents already running keep their model; one stopped is not resumed onto a free model, and a root names its model"},
 		Leaf{Key: "tier_lean", Label: "How the root leans", Group: GroupAgents, Type: String, Default: "balanced", Choices: []string{"quality", "balanced", "thrifty"},
 			Summary: "how the root leans when a task could go either way (guidance in `mesh brief` and ORCHESTRATE \"Tiers\", not enforced): quality takes the stronger tier or the higher effort, thrifty the cheaper one and raises it when the work shows it needs more, balanced has no lean: the root judges each task"},
+		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
+			Default: chain(opencodeGoFirst...),
+			Summary: "the OpenCode Go models the host treats as cheaper than DeepSeek V4.1 Flash (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below DeepSeek's): today's shipped reading of the user's DeepSeek-or-cheaper rule, with `opencode.go_models`"},
+		Leaf{Key: "quota_stop.claude", Label: "Stop starting Claude agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
+			Summary: "the five-hour reserve for Claude, per plan; falls back to `quota_stop` when unset"},
+		Leaf{Key: "quota_stop_weekly.claude", Label: "Stop starting Claude agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 90.0,
+			Summary: "the weekly reserve for Claude, per plan; falls back to `quota_stop_weekly` when unset"},
+		Leaf{Key: "quota_stop.agy", Label: "Stop starting agy agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the five-hour reserve for agy, per plan; 100 may run out. Falls back to `quota_stop` when unset"},
+		Leaf{Key: "quota_stop_weekly.agy", Label: "Stop starting agy agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the weekly reserve for agy, per plan; 100 may run out. Falls back to `quota_stop_weekly` when unset"},
+		Leaf{Key: "quota_stop.opencode-go", Label: "Stop starting OpenCode Go agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the five-hour reserve for OpenCode Go, per plan; 100 may run out. Falls back to `quota_stop` when unset"},
+		Leaf{Key: "quota_stop_weekly.opencode-go", Label: "Stop starting OpenCode Go agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the weekly reserve for OpenCode Go, per plan; 100 may run out. Falls back to `quota_stop_weekly` when unset"},
+		Leaf{Key: "opencode.compact_at", Label: "Compact OpenCode on Go at", Group: GroupLimits, Advanced: true, Type: Int, Default: 110000.0,
+			Summary: "input tokens at which an OpenCode Go agent compacts its conversation (OpenCode compacts at its context limit otherwise, about 1M for Go); 0 uses OpenCode's own. Set as the model's `limit.input` in the launch config"},
 		Leaf{Key: "quota_stop", Label: "Stop starting agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
 			Summary: "percent of a vendor's short quota window (Claude's five-hour one, an agy five-hour row) used at which nothing new starts on it"},
 		Leaf{Key: "quota_stop_weekly", Label: "Stop starting agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 90.0,
@@ -479,6 +560,9 @@ func DefaultLeaves() []Leaf {
 			Summary: "after a machine restart (the terminal host dies with it) meshd resumes the agents that were live, each in its own conversation: the root first, then workers with no report since their last task, then the members of open asks, a few seconds apart and within the agent cap, the memory floor and the quota reserve (what is refused is tried again for 10 minutes, then its parent is told); each is told what died with the machine. A worker that had reported stays stopped; false resumes nothing by itself"},
 		Leaf{Key: "opencode.stall_after", Label: "OpenCode stall alert after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 900.0,
 			Summary: "seconds an OpenCode agent's open reply may go with no new part or token (a stalled stream, or one long tool call) before its parent is told once; 0 never tells"},
+		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings,
+			Default: chain(opencodeGoAllowed...),
+			Summary: "the opencode-go/ models this host allows: DeepSeek V4.1 Flash or cheaper, meaning at least as many requests per five hours as DeepSeek's 43,300, or free (the shipped list is today's reading of it: DeepSeek, the two Muse Spark contributors and Go's free models). The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) spend the shared allowance many times faster, so a spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain); add one here to allow it. Zen free models are outside this list"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
 		Leaf{Key: "permission.wait", Label: "Hold permission prompts for the root", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,
@@ -487,6 +571,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds a Claude agent's question, plan or permission prompt that only the user answers (a root's own, a push, an AskUserQuestion, an ExitPlanMode) is held for an app or `mesh permission` to answer, at most 3600; unanswered, it stays on the agent's screen; 0 never holds it"},
 		Leaf{Key: "plan_mode.claude", Label: "Plan in Claude's plan mode", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "a Claude worker in its plan phase also runs in Claude Code's own plan mode, and its ExitPlanMode becomes its plan report; the deny list stays the enforcement. false: the deny list alone. Read at each launch, so a worker already planning keeps the mode it started in"},
+		Leaf{Key: "plan_mode.opencode", Label: "Plan as OpenCode's mesh plan agent", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
+			Summary: "an OpenCode worker in its plan phase runs as the mesh's plan agent — its own agent name per model and effort, so a re-plan or a quota switch holds its model — with its edits denied outside the run's plans; the deny list stays the enforcement and the plan report is still `mesh send --type plan`. false: the plain worker agent. Read at each launch"},
 		Leaf{Key: "delivery.socket", Label: "Use the inbox socket for doorbells", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "write a Claude agent's doorbell into its inbox socket (never into its input box) where it takes cross-session messages; false types every doorbell"},
 		Leaf{Key: "delivery.confirm_after", Label: "Ring again after", Group: GroupDelivery, Advanced: true, Type: Seconds, Default: 10.0,

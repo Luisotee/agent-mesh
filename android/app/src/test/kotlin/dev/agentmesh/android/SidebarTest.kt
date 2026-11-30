@@ -233,7 +233,7 @@ class SidebarTest {
         api = RecordingApi(); NotificationsTest.api = api
         host("wsl", runs, team)
         compose.setContent {
-            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { HomeScreen(rememberSidebar(), null, { h, ag, t -> opened += Triple(h, ag, t) }, {}, {}, {}, {}) } }
+            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { HomeScreen(rememberSidebar(), null, { h, ag, t -> opened += Triple(h, ag, t) }, {}, {}, {}, {}, onRun = { h, r -> opened += Triple(h, r, Tab.Overview) }) } }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("run-card").fetchSemanticsNodes().size == 2 }
         // The title heads the run's card and sits under its waiting row.
@@ -241,7 +241,7 @@ class SidebarTest {
         compose.onNodeWithText("1 worker · 2 reviews").assertIsDisplayed()
         compose.onNodeWithText("Waiting on you (1)").assertIsDisplayed()
         compose.onAllNodesWithTag("run-card")[0].performClick()
-        assertEquals("lead", opened.single().second)
+        assertEquals("r1", opened.single().second)
     }
 
     @Test fun `home asks for a host when there is none`() {

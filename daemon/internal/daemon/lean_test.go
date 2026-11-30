@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 )
 
 // leanArgs reads what a launch's argv says about the lean session: the deny list (every value of the one
@@ -127,6 +128,65 @@ func TestAClaudeAgentLaunchesLeanWithTheKeptAndTheNamedMCPServersAndARootKeepsAs
 	}
 }
 
+// An OpenCode worker gets the same MCP policy as a lean Claude one, inlined into its launch config by its adapter: the
+// kept servers and the ones its spawn names (so the shared-server lease covers both kinds), and the share's skills.
+func TestAnOpenCodeWorkerGetsTheShareSkillsAndTheKeptAndNamedMCPServers(t *testing.T) {
+	share := fakeShare(t, true)
+	argvLog := filepath.Join(t.TempDir(), "oc-argv.jsonl")
+	w := startReopen(t, func(c *daemon.AgentConfig) {
+		c.Share = share
+		c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog
+	})
+	w.userMCPServers(t, "context7", "playwright", "sentry")
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test frontend", Repo: gitRepo(t),
+		Slug: "oc-ui", Kind: "opencode", Tier: "light", Mcp: []string{"playwright"}, Task: "build the page"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	launches := readOpenCodeLaunches(t, argvLog)
+	if len(launches) == 0 {
+		t.Fatal("no opencode launch recorded")
+	}
+	if role := launches[len(launches)-1].Role; role != "worker" {
+		t.Errorf("the worker's AGENT_MESH_ROLE = %q", role)
+	}
+	var cfg struct {
+		Skills struct {
+			Paths []string `json:"paths"`
+		} `json:"skills"`
+		Mcp map[string]struct {
+			Type        string            `json:"type"`
+			Command     []string          `json:"command"`
+			Environment map[string]string `json:"environment"`
+			URL         string            `json:"url"`
+			Enabled     bool              `json:"enabled"`
+		} `json:"mcp"`
+	}
+	if err := json.Unmarshal([]byte(launches[len(launches)-1].Config), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.ToSlash(filepath.Join(share, "skills")); !slices.Equal(cfg.Skills.Paths, []string{want}) {
+		t.Errorf("skills paths = %v, want %s", cfg.Skills.Paths, want)
+	}
+	if len(cfg.Mcp) != 2 {
+		t.Fatalf("mcp = %+v, want context7 and playwright", cfg.Mcp)
+	}
+	pw, ok := cfg.Mcp["playwright"]
+	if !ok || pw.Type != "local" || !pw.Enabled || !slices.Equal(pw.Command, []string{"playwright-cmd"}) || pw.Environment["TOKEN"] != "secret-playwright" {
+		t.Errorf("playwright = %+v", pw)
+	}
+	if _, ok := cfg.Mcp["context7"]; !ok {
+		t.Errorf("context7 (kept) is not in %+v", cfg.Mcp)
+	}
+	if _, ok := cfg.Mcp["sentry"]; ok {
+		t.Errorf("sentry is neither kept, named nor the repo's own: %+v", cfg.Mcp)
+	}
+}
+
 func TestSpawnRefusesMCPServersTheUsersConfigLacksAndOnesAnAgentCannotTake(t *testing.T) {
 	w := startReopen(t)
 	w.userMCPServers(t, "context7")
@@ -150,6 +210,10 @@ func TestSpawnRefusesMCPServersTheUsersConfigLacksAndOnesAnAgentCannotTake(t *te
 	}
 	if err := spawn("claude", "context7"); code(err) != connect.CodeFailedPrecondition {
 		t.Errorf("with claude.lean off: %v", err)
+	}
+	// claude.lean is Claude's: an OpenCode agent's per-launch config is written whatever it says.
+	if err := spawn("opencode", "context7"); err != nil {
+		t.Errorf("an opencode agent with claude.lean off: %v", err)
 	}
 }
 
