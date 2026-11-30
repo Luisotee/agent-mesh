@@ -47,12 +47,13 @@ export function withLater(t: Transcript, res: ReadTranscriptResponse, from: bigi
   return { kind: 'more', transcript: { ...t, entries: [...t.entries, ...res.entries], end: res.endOffset } }
 }
 
-/** What the chat shows, in order: a prompt, a mesh doorbell, a reply, what a typed command printed, a question the agent asked the user, or a run of tool calls with their answers. */
+/** What the chat shows, in order: a prompt, a mesh doorbell, a reply, what a typed command printed, an event the CLI wrote itself, a question the agent asked the user, or a run of tool calls with their answers. */
 export type Block =
   | { kind: 'user'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'mesh'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'assistant'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'output'; id: string; at: number; entry: TranscriptEntry }
+  | { kind: 'event'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'tools'; id: string; at: number; calls: ToolCall[] }
   | { kind: 'asked'; id: string; at: number; call: ToolCall }
 
@@ -116,6 +117,10 @@ export function toBlocks(entries: TranscriptEntry[]): Block[] {
       case TranscriptKind.COMMAND_OUTPUT:
         run = undefined
         blocks.push({ kind: 'output', id: e.id, at: ms(e.time), entry: e })
+        break
+      case TranscriptKind.EVENT:
+        run = undefined
+        blocks.push({ kind: 'event', id: e.id, at: ms(e.time), entry: e })
         break
     }
   }

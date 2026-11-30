@@ -53,6 +53,16 @@ describe('toBlocks', () => {
     expect(blocks[2]).toMatchObject({ kind: 'output', entry: { text: 'Context 12k/200k' } })
   })
 
+  it('shows what the CLI wrote itself as an event, not a tool run or a prompt', () => {
+    const blocks = toBlocks([
+      entry('c', TranscriptKind.TOOL_CALL, { tool: 'Bash', toolUseId: 't' }),
+      entry('e', TranscriptKind.EVENT, { text: 'Background command "go test" completed (exit code 0)' }),
+      entry('c2', TranscriptKind.TOOL_CALL, { tool: 'Read', toolUseId: 't2' }),
+    ])
+    expect(blocks.map((b) => b.kind)).toEqual(['tools', 'event', 'tools'])
+    expect(blocks[1]).toMatchObject({ kind: 'event', entry: { text: 'Background command "go test" completed (exit code 0)' } })
+  })
+
   it('folds consecutive tool calls into one block, each with its own result', () => {
     const blocks = toBlocks([
       entry('1', TranscriptKind.USER, { text: 'go' }),
