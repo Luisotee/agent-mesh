@@ -118,6 +118,7 @@ const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: 
           <VendorIcon kind={a.kind} model={a.model} />
           {tile.isNew && <Badge className="border-primary text-primary">new</Badge>}
         </span>
+        {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
         <Chips>
           <Chip>{ROLE_LABEL[a.role]}</Chip>
           <Chip>{repoName(a.repo)}</Chip>

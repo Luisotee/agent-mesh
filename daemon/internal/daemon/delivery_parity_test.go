@@ -284,6 +284,36 @@ func TestAnAgentAtADialogGetsNoSecondEnterAndTheDoorbellIsGivenUp(t *testing.T) 
 	}
 }
 
+// A worker that exits after a doorbell was typed, before any turn ran, never took it: its own exit moves the
+// activity, but that is no turn. The message stays undelivered, and the next resume rings it again. (Seen once in
+// the wild: a message marked delivered `via=turn` in the same second the worker's process exited.)
+func TestAnExitIsNoTurnSoTheNextResumeRingsTheMessageAgain(t *testing.T) {
+	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_DROP": "99"}, func(c *daemon.AgentConfig) {
+		c.AccountEvery = 200 * time.Millisecond // a retry pass soon enough to settle a ring in the test
+	})
+	w.set(t, "delivery.confirm_after", 5) // long: the exit, not a retry, is what the ring sees next
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	worker := w.spawnUnder(t, asLead, "dies", &v1.SpawnAgentRequest{About: "test worker"})
+	msg := send(t, asLead, worker.Id, v1.MessageType_MESSAGE_TYPE_INFO, "fyi")
+	// The doorbell is typed (and the fake drops it: no turn), then the process exits before a turn starts.
+	waitLines(t, log, 1) // it is logged even though the fake drops it, so no screen race
+	w.typeInto(worker, "/exit\r")
+	w.waitState(worker.Id, v1.AgentState_AGENT_STATE_EXITED)
+	// Past several retry passes: the exit's activity must not count as the doorbell's turn.
+	time.Sleep(1 * time.Second)
+	if got := w.deliveredAt(t, worker.Id, msg.Id); !got.IsZero() {
+		t.Fatalf("the message counts as delivered at %s, from the exit's activity", got)
+	}
+	// The resume starts a new process, and it is rung for the message the dead one never read.
+	if _, err := asLead.ResumeAgent(context.Background(), connect.NewRequest(&v1.ResumeAgentRequest{
+		Meta: meta(""), Agent: worker.Id, Task: "carry on"})); err != nil {
+		t.Fatal(err)
+	}
+	w.waitReopened(t, worker.Id, worker.TerminalId)
+	waitLines(t, log, 2) // a doorbell typed into the new process
+}
+
 // ── the inbox socket ──
 
 // inboxWorld is a world whose fake claude binds a cross-session inbox.
