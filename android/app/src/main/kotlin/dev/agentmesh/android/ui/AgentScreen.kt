@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
@@ -133,11 +132,6 @@ fun AgentScreen(
         }
         val row = remember(state.runs, state.agents, agentId) { leadRowOf(SidebarHost(runtime.hostId, "", true, false, state.runs, state.agents, emptySet()), agentId) }
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
-            // The model the agent runs on (a tap changes it) and a switch under way.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ModelChip(runtime, agent, canChange = canAct, modifier = Modifier.widthIn(max = 260.dp))
-                PendingSwitch(agent, Modifier.weight(1f))
-            }
             TreeStrip(row, agent, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
             AnimatedContent(
                 terminal, Modifier.weight(1f),

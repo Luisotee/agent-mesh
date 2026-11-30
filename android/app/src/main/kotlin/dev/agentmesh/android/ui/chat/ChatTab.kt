@@ -1,7 +1,13 @@
 package dev.agentmesh.android.ui.chat
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -32,6 +38,7 @@ import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.messages.MessageCard
 import dev.agentmesh.android.ui.LocalReducedMotion
+import dev.agentmesh.android.ui.stateColors
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
@@ -52,9 +59,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -75,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
@@ -100,6 +111,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.repeatOnLifecycle
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.Block
 import dev.agentmesh.android.chat.OutState
@@ -110,9 +123,25 @@ import dev.agentmesh.android.chat.POLL_MS
 import dev.agentmesh.android.chat.SETTLE_MS
 import dev.agentmesh.android.chat.ToolCall
 import dev.agentmesh.android.chat.indexOfBlock
+import dev.agentmesh.android.chat.attachName
+import dev.agentmesh.android.chat.attachProblem
+import dev.agentmesh.android.chat.attachRef
+import dev.agentmesh.android.chat.complete
+import dev.agentmesh.android.chat.endsSession
+import dev.agentmesh.android.chat.filterCommands
+import dev.agentmesh.android.chat.invoked
+import dev.agentmesh.android.chat.opensDialog
+import dev.agentmesh.android.chat.popupKey
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.chat.slashQuery
+import dev.agentmesh.android.chat.splitRefs
 import dev.agentmesh.android.chat.toBlocks
 import dev.agentmesh.android.chat.toolsSummary
+import dev.agentmesh.android.derive.ContextMeter
+import dev.agentmesh.android.derive.contextMeter
+import dev.agentmesh.android.derive.contextTone
+import dev.agentmesh.android.derive.markPct
+import dev.agentmesh.android.derive.sizeText
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.store.HostState
@@ -122,9 +151,24 @@ import dev.agentmesh.android.ui.messages.MarkdownCache
 import dev.agentmesh.android.ui.messages.MarkdownText
 import dev.agentmesh.android.ui.messages.isLong
 import dev.agentmesh.android.ui.messages.preview
+import dev.agentmesh.android.ui.ModelChip
+import dev.agentmesh.android.ui.PendingSwitch
 import dev.agentmesh.gen.agentmesh.v1.ActorClass
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange as ComposeTextRange
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -343,7 +387,7 @@ fun ChatTab(
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
-        PromptComposer(runtime, agent, readOnly, connected, draftState, hue, scope, onSending = { stick = true }, openTerminal = openTerminal)
+        PromptComposer(runtime, host, agent, readOnly, connected, draftState, hue, scope, onSending = { stick = true }, openTerminal = openTerminal)
     }
 }
 
@@ -482,8 +526,8 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 
 @Composable
 private fun PromptComposer(
-    runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color, scope: kotlinx.coroutines.CoroutineScope,
-    onSending: () -> Unit, openTerminal: () -> Unit,
+    runtime: HostRuntime, host: HostState, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
+    scope: kotlinx.coroutines.CoroutineScope, onSending: () -> Unit, openTerminal: () -> Unit,
 ) {
     var stopping by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -493,7 +537,9 @@ private fun PromptComposer(
     // interrupt key is known to the host (the desktop's Stop shows for it alone as well).
     val working = agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || atPrompt
     val canStop = agent.kind == "claude"
-    val blank = draft.text.isBlank()
+    // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached.
+    var attachments by remember(agent.id) { mutableStateOf(emptyList<String>()) }
+    val blank = draft.text.isBlank() && attachments.isEmpty()
     // Not at a prompt: Esc there would deny or dismiss the dialog the agent waits on, not stop a turn.
     // Not for a moment after a send either: the box is empty then, and a second tap on the same spot must not stop the turn.
     var sends by remember { mutableIntStateOf(0) }
@@ -501,18 +547,132 @@ private fun PromptComposer(
     // Keyed on the count, so a second send within the second restarts the wait.
     LaunchedEffect(sends) { if (sends > 0) { justSent = true; delay(1_000); justSent = false } }
     val asStop = working && !atPrompt && canStop && blank && !justSent && why.isEmpty()
-    fun send() {
-        val body = draft.text.toString().trim()
-        if (body.isEmpty()) return
+
+    // ── Files the prompt names ──
+    val context = LocalContext.current
+    var attaching by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (attaching) return@rememberLauncherForActivityResult
+        attaching = true
         error = ""
+        scope.launch {
+            try {
+                val picked = readPicked(context, uri) ?: throw IllegalArgumentException("That file couldn't be read.")
+                val problem = attachProblem(picked.bytes.size.toLong())
+                if (problem.isNotEmpty()) throw IllegalArgumentException(problem)
+                val path = runtime.connectedApi().addAttachment(agent.id, attachName(picked.name, picked.type), picked.bytes)
+                attachments = attachments + path
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = say(e)
+            } finally {
+                attaching = false
+            }
+        }
+    }
+
+    // ── The `/` popup: the agent's own commands, from the host ──
+    var commands by remember(agent.id) { mutableStateOf(emptyList<AgentCommand>()) }
+    var commandsAt by remember(agent.id) { mutableStateOf(0L) }
+    var loadingCommands by remember(agent.id) { mutableStateOf(false) }
+    suspend fun loadCommands() {
+        if (loadingCommands) return
+        if (commands.isNotEmpty() && System.currentTimeMillis() - commandsAt < 20_000) return
+        loadingCommands = true
+        try {
+            val res = runtime.awaitApi().listAgentCommands(agent.id)
+            commands = if (res.supported) res.commandsList else emptyList()
+            commandsAt = System.currentTimeMillis()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The next `/` asks again.
+        } finally {
+            loadingCommands = false
+        }
+    }
+    LaunchedEffect(runtime, agent.id, connected) { if (connected) loadCommands() }
+    val text = draft.text.toString()
+    val typed = slashQuery(text, draft.selection.max)
+    val items = remember(typed, commands) { typed?.let { filterCommands(commands, it) } ?: emptyList() }
+    var active by remember { mutableStateOf(0) }
+    LaunchedEffect(typed) { active = 0 }
+    var closedFor by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(typed) { if (typed != null) loadCommands() }
+    val popupOpen = why.isEmpty() && typed != null && closedFor != typed && (items.isNotEmpty() || (loadingCommands && commands.isEmpty()))
+    fun pick(c: AgentCommand) {
+        val (value, caret) = complete(text, c)
+        draft.edit { replace(0, length, value); selection = ComposeTextRange(caret) }
+        active = 0
+    }
+    val onKey: (KeyEvent) -> Boolean = { e ->
+        if (e.type != KeyEventType.KeyDown || !popupOpen) false
+        else {
+            val key = when (e.key) {
+                Key.DirectionDown -> "ArrowDown"
+                Key.DirectionUp -> "ArrowUp"
+                Key.Tab -> "Tab"
+                Key.Enter, Key.NumPadEnter -> "Enter"
+                Key.Escape -> "Escape"
+                else -> ""
+            }
+            val top = items.getOrNull(minOf(active, items.size - 1))
+            val exact = top != null && (listOf(top.name) + top.aliasesList).any { it.equals(typed, ignoreCase = true) }
+            when (val k = popupKey(key, e.isShiftPressed, e.isCtrlPressed || e.isMetaPressed, e.isAltPressed, active, items.size, exact)) {
+                is dev.agentmesh.android.chat.PopupKey.Move -> { active = k.to; true }
+                dev.agentmesh.android.chat.PopupKey.Complete -> { if (top != null) pick(top); true }
+                dev.agentmesh.android.chat.PopupKey.Close -> { closedFor = typed; true }
+                dev.agentmesh.android.chat.PopupKey.None -> false
+            }
+        }
+    }
+
+    // ── Claude Code's suggested next prompt, read while the agent is idle with an empty box ──
+    var suggestion by remember(agent.id) { mutableStateOf("") }
+    LaunchedEffect(agent.id, agent.state, draft.text.isEmpty(), connected) {
+        suggestion = ""
+        if (!connected || why.isNotEmpty() || agent.kind != "claude" || agent.state != AgentState.AGENT_STATE_IDLE || !draft.text.isEmpty()) return@LaunchedEffect
+        // The CLI writes it a moment after the turn ends: a few reads, the first soon.
+        for (gap in listOf(800L, 1_700L, 3_500L, 6_000L)) {
+            delay(gap)
+            try {
+                val s = runtime.awaitApi().getPromptSuggestion(agent.id)
+                if (s.isNotEmpty()) { suggestion = s; break }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Tried again like a read that found nothing.
+            }
+        }
+    }
+
+    // ── What was typed, as the host's commands read it ──
+    var confirming by remember { mutableStateOf<String?>(null) }
+    var commandNote by remember { mutableStateOf("") }
+    fun commit(body: String) {
+        error = ""
+        commandNote = ""
         // The box is emptied at the tap and the prompt is a bubble under the conversation at once, sent in order with the others
         // (now, or when the connection is back): what is typed meanwhile is a new prompt, and a draft saved when the screen is
         // left is not the one in flight. A refusal stays on its bubble, with Retry and Edit.
         draft.clearText()
+        attachments = emptyList()
         justSent = true
         sends++
         onSending()
         runtime.say(agent.id, body)
+        val cmd = invoked(body, commands)
+        if (cmd != null && opensDialog(cmd.command, cmd.args)) commandNote = "That command opens a dialog in the terminal, which the chat can't show."
+    }
+    fun send() {
+        val typedBody = draft.text.toString().trim()
+        val body = (attachments.map(::attachRef) + listOfNotNull(typedBody.ifEmpty { null })).joinToString("\n")
+        if (body.isEmpty()) return
+        // `/exit` and the like end the CLI: ask first. The list may not be here yet, so the question is still asked for the commands the CLIs have.
+        if (endsSession(body, commands)) { confirming = body; return }
+        commit(body)
     }
     fun stop() {
         // One at a time: a second Esc at an agent that already stopped would open Claude's rewind menu.
@@ -531,6 +691,15 @@ private fun PromptComposer(
             }
         }
     }
+    confirming?.let { body ->
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text("End the session?") },
+            text = { Text("${body.trim()} ends ${agent.name}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
+            confirmButton = { TextButton(onClick = { confirming = null; commit(body) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
+        )
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         if (atPrompt && why.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -538,20 +707,174 @@ private fun PromptComposer(
                 OutlinedButton(onClick = openTerminal) { Text("Open the terminal") }
             }
         }
+        // The composer's bar: attach, the model it runs on, and how full its context is.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            IconButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = why.isEmpty() && !attaching, modifier = Modifier.testTag("attach")) {
+                Icon(Icons.Default.Add, "Attach a file")
+            }
+            ModelChip(runtime, agent, canChange = why.isEmpty(), modifier = Modifier.widthIn(max = 190.dp))
+            PendingSwitch(agent, Modifier.weight(1f, fill = false))
+            Box(Modifier.weight(1f))
+            ContextMeterBar(runtime, agent)
+        }
+        if (attaching) Text("Uploading the file…", Modifier.testTag("attaching"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (attachments.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                attachments.forEach { path ->
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(path.substringAfterLast('/').ifEmpty { path }, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            IconButton(onClick = { attachments = attachments - path }, Modifier.size(32.dp).testTag("detach")) { Icon(Icons.Default.Close, "Remove the file", Modifier.size(16.dp)) }
+                        }
+                    }
+                }
+            }
+        }
+        if (suggestion.isNotEmpty() && why.isEmpty() && draft.text.isEmpty()) {
+            TextButton(onClick = { draft.edit { replace(0, length, suggestion); selection = ComposeTextRange(suggestion.length) }; suggestion = "" }, Modifier.testTag("use-suggestion")) {
+                Text("Use: $suggestion", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (popupOpen) CommandPopup(items, active, onActive = { active = it }, onPick = ::pick, loading = loadingCommands)
         // The line round the box takes the project's colour while it is focused. A box that is empty while the agent
         // works has Stop where Send is; typing turns it back into Send, which queues.
         MarkdownField(
-            draft, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp),
+            draft, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp), onKey = onKey,
             placeholder = when { why.isNotEmpty() -> ""; working -> "Write to the agent: it is sent when it finishes its turn." + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
             trailing = {
                 if (asStop) IconButton(onClick = ::stop, enabled = !stopping && connected, modifier = Modifier.testTag("stop")) { Box(Modifier.size(16.dp).background(androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)).semantics { contentDescription = "Stop the agent" }) }
                 else IconButton(onClick = ::send, enabled = why.isEmpty() && !blank, modifier = Modifier.testTag("send")) { Icon(Icons.AutoMirrored.Filled.Send, if (working) "Queue" else "Send") }
             },
         )
+        if (commandNote.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(commandNote, Modifier.weight(1f).testTag("command-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = openTerminal) { Text("Open the terminal") }
+            }
+        }
         // Offline a prompt is still sent: it is a bubble that waits, and goes when the connection is back.
         if (why.isEmpty() && !connected) Text("Not connected to the host: what you send waits here and goes when it is back.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("prompt-offline"))
         if (why.isNotEmpty()) Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("prompt-why"))
         if (error.isNotEmpty()) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("prompt-error"))
+    }
+}
+
+/** What a picked document gives the prompt: its name, its type and its bytes (read up to the host's limit, so a huge file is refused, not loaded). */
+private class Picked(val name: String, val type: String, val bytes: ByteArray)
+
+private fun readPicked(context: Context, uri: Uri): Picked? {
+    val resolver = context.contentResolver
+    var name = "file"
+    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst() && !c.isNull(0)) name = c.getString(0)
+    }
+    val type = resolver.getType(uri).orEmpty()
+    val bytes = resolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > dev.agentmesh.android.chat.MAX_ATTACHMENT) break
+        }
+        out.toByteArray()
+    } ?: return null
+    return Picked(name, type, bytes)
+}
+
+/** The attachment lines of a prompt as chips, above its words: the file's name, marked whether the CLI reads it as an image. */
+@Composable
+private fun RefChips(paths: List<String>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("chat-refs")) {
+        paths.forEach { path ->
+            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(
+                    (if (path.matches(Regex(".*\\.(png|jpe?g|gif|webp)$", RegexOption.IGNORE_CASE))) "image: " else "file: ") + path.substringAfterLast('/').ifEmpty { path },
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * How much of the agent's context window its conversation fills, by the composer: "84k / 200k", a bar with a tick where the
+ * daemon acts on it (a lead's reset, a compaction), amber from the first tick and red from 90%. A tap says what the ticks are.
+ */
+@Composable
+private fun ContextMeterBar(runtime: HostRuntime, agent: Agent) {
+    var progress by remember(agent.id) { mutableStateOf<GetAgentProgressResponse?>(null) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(runtime, agent.id, agent.state) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                try { progress = runtime.awaitApi().getAgentProgress(agent.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+                delay(30_000)
+            }
+        }
+    }
+    val p = progress ?: return
+    val meter: ContextMeter = contextMeter(p.contextTokens, p.contextWindow) ?: return
+    val marks = p.marksList.filter { markPct(it.tokens, p.contextWindow) != null }
+    val tone = contextTone(p.contextTokens, p.contextWindow, marks.map { it.tokens })
+    var open by remember { mutableStateOf(false) }
+    val color = when (tone) { dev.agentmesh.android.derive.QuotaTone.Over -> MaterialTheme.colorScheme.error; dev.agentmesh.android.derive.QuotaTone.Warn -> stateColors.needs; dev.agentmesh.android.derive.QuotaTone.Ok -> MaterialTheme.colorScheme.primary }
+    Row(
+        Modifier.clickable { open = true }.padding(horizontal = 4.dp, vertical = 4.dp).testTag("context-meter"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        BoxWithConstraints(Modifier.size(54.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth((meter.pct / 100f).coerceIn(0f, 1f)).background(color))
+            marks.forEach { m ->
+                val at = markPct(m.tokens, p.contextWindow) ?: return@forEach
+                Box(Modifier.offset(x = maxWidth * (at / 100f).toFloat()).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)))
+            }
+        }
+        Text("${sizeText(p.contextTokens)} / ${sizeText(p.contextWindow)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("Context") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(meter.text, Modifier.testTag("context-text"))
+                marks.forEach { m -> Text("${m.label} at ${sizeText(m.tokens)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("context-mark-${m.setting}")) }
+                Text("The CLI also compacts on its own when it nears full.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+    )
+}
+
+/**
+ * The `/` popup above the composer: the commands that match what is typed, each with its argument hint and description, the
+ * highlighted one taken by a tap or by Tab/Enter on a keyboard. What the host lists, nothing of the app's own.
+ */
+@Composable
+private fun CommandPopup(items: List<AgentCommand>, active: Int, onActive: (Int) -> Unit, onPick: (AgentCommand) -> Unit, loading: Boolean) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("command-popup")) {
+        if (loading && items.isEmpty()) {
+            SkeletonLines("Loading the commands", Modifier.padding(12.dp), lines = 2)
+        } else {
+            LazyColumn(Modifier.heightIn(max = 220.dp).padding(vertical = 4.dp)) {
+                items(items.size, key = { i -> "cmd-${items[i].name}" }) { i ->
+                    val c = items[i]
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(c) }.then(if (i == active) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+                            .padding(horizontal = 12.dp, vertical = 8.dp).testTag("command-${c.name}"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("/${c.name}", style = MonoSmall, color = MaterialTheme.colorScheme.onSurface)
+                        if (c.argumentHint.isNotEmpty()) Text(c.argumentHint, style = MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(c.description, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (c.danger) Text("ends it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        else if (c.dialog != dev.agentmesh.gen.agentmesh.v1.CommandDialog.COMMAND_DIALOG_UNSPECIFIED) Text("terminal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (c.source.isNotEmpty() && c.source != "builtin") Text(c.source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -574,12 +897,16 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
     when (block) {
         // The user's words: a bubble on the right in the project's colour, its corner toward the reader squared off.
         is Block.User -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            val (paths, rest) = remember(block.entry.text) { splitRefs(block.entry.text) }
             Box {
-                Surface(
-                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp), color = bubble,
-                    modifier = Modifier.padding(start = 40.dp).combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
-                ) {
-                    Maybe(select) { Text(block.entry.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
+                Column(Modifier.padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (paths.isNotEmpty()) RefChips(paths)
+                    if (rest.isNotEmpty()) Surface(
+                        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp), color = bubble,
+                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
+                    ) {
+                        Maybe(select) { Text(rest, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
+                    }
                 }
                 MessageMenu(menu, { menu = false }, block.entry.text, quote) { select = true }
             }
@@ -596,6 +923,16 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
                 if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             MessageMenu(menu, { menu = false }, block.entry.text, quote) { select = true }
+        }
+        // What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's.
+        is Block.Output -> Surface(
+            shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().testTag("chat-output"),
+        ) {
+            Text(
+                block.entry.text, Modifier.padding(10.dp), style = MonoSmall,
+                color = if (block.entry.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         is Block.Tools -> ToolsBlock(block, running)
     }

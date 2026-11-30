@@ -394,7 +394,8 @@ class HostRuntime(
         return m
     }
 
-    suspend fun send(to: String, type: MessageType, body: String): Message = stored(live().sendMessage(to, type, body))
+    suspend fun send(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): Message =
+        stored(live().sendMessage(to, type, body, plan, tier))
 
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same

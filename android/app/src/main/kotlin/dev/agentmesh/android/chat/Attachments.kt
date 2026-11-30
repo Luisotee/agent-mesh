@@ -1,0 +1,55 @@
+package dev.agentmesh.android.chat
+
+/**
+ * Files in a prompt: the composer stores each on the agent's host (`AddAttachment`), and the prompt names the path on a line
+ * of its own, `[image: <path>]` for an image and `[file: <path>]` for any other file, which the CLI reads with its file
+ * tool. The desktop's `attachments.ts`, without the thumbnails (the host's files are never fetched back).
+ */
+
+/** The images the host knows by their bytes, by type, with the extension it wants. */
+val IMAGE_TYPES = mapOf("image/png" to ".png", "image/jpeg" to ".jpg", "image/gif" to ".gif", "image/webp" to ".webp")
+const val MAX_ATTACHMENT = 10 shl 20
+
+private val IMAGE_EXT = Regex("\\.(png|jpe?g|gif|webp)$", RegexOption.IGNORE_CASE)
+
+/** Whether a file name or path is an image the host checks the bytes of. */
+fun isImagePath(path: String): Boolean = IMAGE_EXT.containsMatchIn(path)
+
+/** Why a file can't go in a prompt, or "" when it can. */
+fun attachProblem(size: Long): String = when {
+    size > MAX_ATTACHMENT -> "A file is at most 10 MB."
+    size <= 0 -> "That file is empty."
+    else -> ""
+}
+
+/**
+ * The name the host is sent: an image's by its type (the host checks the bytes against the extension, so a screenshot named
+ * "image" or ".hidden" still gets .png), any other file's as it is.
+ */
+fun attachName(name: String, type: String): String {
+    val ext = IMAGE_TYPES[type.lowercase()] ?: return name.ifEmpty { "file" }
+    val base = name.replace(Regex("\\.[^./\\\\]*$"), "").ifEmpty { "image" }
+    return base + ext
+}
+
+fun imageRef(path: String) = "[image: $path]"
+fun fileRef(path: String) = "[file: $path]"
+
+/** The prompt line for a stored attachment, by what the path is. */
+fun attachRef(path: String) = if (isImagePath(path)) imageRef(path) else fileRef(path)
+
+private val REF = Regex("^\\[(?:image|file): (.+)]$")
+
+/** A prompt's attachment paths (images and other files) and the rest of its text. */
+fun splitRefs(text: String): Pair<List<String>, String> {
+    val paths = ArrayList<String>()
+    val rest = text.split("\n").filter { line ->
+        val m = REF.find(line.trim())
+        if (m != null) paths.add(m.groupValues[1])
+        m == null
+    }
+    return paths to rest.joinToString("\n").trimStart()
+}
+
+/** What a prompt line names when it is an attachment line: its path, or null. */
+fun refPath(line: String): String? = REF.find(line.trim())?.groupValues?.get(1)

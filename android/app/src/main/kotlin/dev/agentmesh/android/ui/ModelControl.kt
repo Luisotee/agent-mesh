@@ -3,12 +3,15 @@ package dev.agentmesh.android.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -24,10 +27,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
@@ -41,18 +46,26 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * The CLI, model and effort an agent runs on, as a chip of the top bar; for a device that may act, a tap opens the sheet that
- * changes them (a tier, a model of the host's list for its CLI, or an effort alone: the host reopens the same conversation).
+ * The CLI, model and effort an agent runs on, as a chip by the composer: its vendor's mark and what it runs on, or what a
+ * reopen under way will run on. For a device that may act, a tap opens the choices, and every one is a single `SwitchAgent`
+ * (the host reopens the same conversation): a tier, a model the host lists for the CLI, or an effort.
  */
 @Composable
 fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable(agent.id) { mutableStateOf(false) }
-    val text = runsOn(agent).ifEmpty { agent.kind }
+    var open by rememberSaveable(agent.id) { mutableStateOf(false) }
+    val pending = pendingText(agent)
+    val text = if (pending.isNotEmpty()) pending.replace(Regex("^Switching to "), "→ ").replace(Regex(" \\(.*\\)…$|…$"), "") else runsOn(agent).ifEmpty { agent.kind }
     Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.then(if (canChange) Modifier.clickable { open = true }.testTag("change-model") else Modifier),
     ) {
-        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp).testTag("runs-on"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            VendorIcon(agent.kind, agent.model, size = 14.dp)
+            Text(
+                text, Modifier.testTag("runs-on"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (pending.isNotEmpty()) stateColors.needs else MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
     if (open) ChangeModelSheet(runtime, agent) { open = false }
 }
@@ -64,18 +77,19 @@ fun PendingSwitch(agent: Agent, modifier: Modifier = Modifier) {
     if (pending.isNotEmpty()) Text(pending, modifier.testTag("pending-switch"), style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
 }
 
-private enum class By(val label: String) { Tier("A tier"), Model("A model"), Effort("Effort only") }
-
+/**
+ * The choices, as the desktop's model menu has them: the tiers this host defines for the CLI, the model families the host
+ * lists (and any other id typed), and the efforts. A tap is one `SwitchAgent` and closes the sheet; the host's refusal
+ * (already on it, at the quota reserve) stays in the sheet.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val tiers = remember(state.settings.keys, agent.kind) { tiersOf(state.settings.keys, agent.kind) }
-    var by by remember { mutableStateOf(By.Tier) }
-    var tier by remember { mutableStateOf(if (agent.tier in tiers) agent.tier else tiers.first()) }
-    var model by remember { mutableStateOf("") }
-    var effort by remember { mutableStateOf("") }
     var families by remember { mutableStateOf(emptyList<String>()) }
+    var other by remember { mutableStateOf("") }
+    var typing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -83,18 +97,14 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
     LaunchedEffect(agent.kind) {
         try { families = familiesOf(runtime.awaitApi().checkModels(), agent.kind) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
-    fun submit() {
+    val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
+    fun pick(tier: String = "", model: String = "", effort: String = "") {
         if (busy) return
         busy = true
         error = ""
         scope.launch {
             try {
-                val api = runtime.connectedApi()
-                when (by) {
-                    By.Tier -> api.switchAgent(agent.id, tier = tier)
-                    By.Model -> api.switchAgent(agent.id, model = model.trim(), effort = effort)
-                    By.Effort -> api.switchAgent(agent.id, effort = effort)
-                }
+                runtime.connectedApi().switchAgent(agent.id, tier = tier, model = model, effort = effort)
                 onDismiss()
             } catch (e: CancellationException) {
                 throw e
@@ -106,35 +116,67 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
             }
         }
     }
-    val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
-    val ready = connected && when (by) { By.Tier -> tier.isNotEmpty(); By.Model -> model.isNotBlank(); By.Effort -> effort.isNotEmpty() }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Change ${agent.name}'s model", style = MaterialTheme.typography.titleMedium)
-            Text("The host reopens the same conversation on the new model: nothing is briefed again. Now: ${runsOn(agent).ifEmpty { agent.kind }}${if (agent.tier.isNotEmpty()) " (tier ${agent.tier})" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                By.entries.forEach { b -> FilterChip(selected = by == b, onClick = { by = b }, label = { Text(b.label) }, modifier = Modifier.testTag("by-${b.name}")) }
-            }
-            when (by) {
-                By.Tier -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tiers.forEach { t -> FilterChip(selected = tier == t, onClick = { tier = t }, label = { Text(t) }, modifier = Modifier.testTag("tier-$t")) }
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Change ${agent.name}'s model", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Each pick reopens the same conversation: nothing is briefed again. Now: ${runsOn(agent).ifEmpty { agent.kind }}${if (agent.tier.isNotEmpty()) " (tier ${agent.tier})" else ""}",
+                    Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    item { GroupLabel("Tier") }
+                    items(tiers) { t ->
+                        ChoiceRow("/tier $t", checked = agent.tier == t, enabled = connected && !busy, tag = "tier-$t") { pick(tier = t) }
+                    }
+                    item { GroupLabel("Model") }
+                    items(families) { f ->
+                        ChoiceRow(f, checked = agent.model.contains(f, ignoreCase = true), enabled = connected && !busy, tag = "model-$f") { pick(model = f) }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth().clickable(enabled = connected && !busy) { typing = !typing }.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                            Text(if (typing) "▾ Another model…" else "▸ Another model…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (typing) item {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                other, { other = it }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Model") }, singleLine = true,
+                                placeholder = { Text("a model id of ${agent.kind}") },
+                                supportingText = { Text(if (families.isNotEmpty()) "The families the host lists for ${agent.kind}, or any model id." else "A model name or family.") },
+                            )
+                            Button(onClick = { pick(model = other.trim()) }, enabled = connected && !busy && other.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("model-other")) { Text("Switch to it") }
+                        }
+                    }
+                    item { GroupLabel("Effort") }
+                    item {
+                        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EFFORTS.forEach { e ->
+                                FilterChip(selected = agent.effort == e, onClick = { pick(effort = e) }, enabled = connected && !busy && agent.effort != e, label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
+                            }
+                        }
+                    }
                 }
-                By.Model -> {
-                    OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Model") }, singleLine = true, placeholder = { Text("sonnet") },
-                        supportingText = { Text(if (families.isNotEmpty()) "The families the host lists for ${agent.kind}, or any model id." else "A model name or family.") })
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { families.forEach { f -> FilterChip(selected = model == f, onClick = { model = f }, label = { Text(f) }) } }
-                }
-                By.Effort -> {}
-            }
-            if (by != By.Tier) {
-                Text(if (by == By.Model) "Effort (optional: the model's own when none)" else "Effort (same model, its cache kept)", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EFFORTS.forEach { e -> FilterChip(selected = effort == e, onClick = { effort = if (effort == e && by == By.Model) "" else e }, label = { Text(e) }, modifier = Modifier.testTag("effort-$e")) }
+                if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (!connected) Text("Not connected to the host: reconnect to switch.", Modifier.padding(horizontal = 16.dp).testTag("offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss, enabled = !busy) { Text("Close") }
                 }
             }
-            if (error.isNotEmpty()) Text(error, Modifier.testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (!connected) Text("Not connected to the host: reconnect to switch.", Modifier.testTag("offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = ::submit, enabled = ready && !busy, modifier = Modifier.fillMaxWidth().testTag("switch")) { Text("Switch") }
-        }
+    }
+}
+
+@Composable
+private fun GroupLabel(text: String) {
+    Text(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun ChoiceRow(text: String, checked: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(if (checked) "✓" else " ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

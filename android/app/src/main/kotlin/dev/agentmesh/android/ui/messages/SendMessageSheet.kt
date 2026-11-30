@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.messageLabel
+import dev.agentmesh.android.derive.tiersOf
+import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -46,7 +51,14 @@ private val COMPOSE_TYPES = listOf(MessageType.MESSAGE_TYPE_TASK, MessageType.ME
 @Composable
 fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Unit) {
     val text = rememberTextFieldState()
+    val state by runtime.state.collectAsStateWithLifecycleCompat()
+    val agent = state.agents[agentId]
+    val tiers = remember(state.settings.keys, agent?.kind) { tiersOf(state.settings.keys, agent?.kind.orEmpty()) }
     var type by rememberSaveable(agentId) { mutableStateOf(MessageType.MESSAGE_TYPE_TASK) }
+    // A root, an asker and a reviewer have no plan phase to go back to.
+    var plan by rememberSaveable(agentId) { mutableStateOf(false) }
+    var tier by rememberSaveable(agentId) { mutableStateOf("") }
+    val canPlan = type == MessageType.MESSAGE_TYPE_TASK && agent?.role == AgentRole.AGENT_ROLE_WORKER
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -56,7 +68,7 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
         error = ""
         scope.launch {
             try {
-                runtime.send(agentId, type, text.text.toString().trim())
+                runtime.send(agentId, type, text.text.toString().trim(), plan = plan && canPlan, tier = if (plan && canPlan) tier else "")
                 text.clearText()
                 onDismiss()
             } catch (e: CancellationException) {
@@ -74,6 +86,18 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
             Text("It goes to the agent's mailbox, as the mesh's own messages do.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 COMPOSE_TYPES.forEach { t -> FilterChip(selected = type == t, onClick = { type = t }, label = { Text(messageLabel(t)) }, modifier = Modifier.testTag("type-${messageLabel(t)}")) }
+            }
+            if (canPlan) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("plan-first-row")) {
+                    Checkbox(plan, { plan = it }, Modifier.testTag("plan-first"))
+                    Text("Plan first", Modifier.clickable { plan = !plan })
+                }
+                if (plan) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(selected = tier.isEmpty(), onClick = { tier = "" }, label = { Text("The tier it planned on") }, modifier = Modifier.testTag("plan-tier-default"))
+                        tiers.forEach { t -> FilterChip(selected = tier == t, onClick = { tier = t }, label = { Text(t) }, modifier = Modifier.testTag("plan-tier-$t")) }
+                    }
+                }
             }
             MarkdownField(text, Modifier.fillMaxWidth(), tag = "message-text", placeholder = "Message the agent", minLines = 3, shape = RoundedCornerShape(12.dp))
             if (error.isNotEmpty()) Text(error, Modifier.testTag("message-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
