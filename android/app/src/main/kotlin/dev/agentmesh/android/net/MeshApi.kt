@@ -39,6 +39,8 @@ import dev.agentmesh.gen.agentmesh.v1.CheckModelsRequest
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
 import dev.agentmesh.gen.agentmesh.v1.GetCostRequest
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
+import dev.agentmesh.gen.agentmesh.v1.GetRunOverviewRequest
+import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
@@ -107,7 +109,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listPullRequests", "holdPullRequest", "getUsage", "getCost",
+    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
     "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
@@ -237,6 +239,12 @@ interface MeshApi {
      * extension (png, jpg, jpeg, gif, webp); any other file is kept under [name]. Returns the path the prompt names.
      */
     suspend fun addAttachment(agent: String, name: String, data: ByteArray): String
+
+    /**
+     * One run as the user who comes back to it needs it (the host derives it from stored state; `sinceSeq` is what this
+     * device last saw, so the host counts what happened since). A fake that doesn't need it answers an empty overview.
+     */
+    suspend fun getRunOverview(runId: String, sinceSeq: Long = 0): RunOverview = RunOverview.getDefaultInstance()
 
     /** The pull requests of the change workers of [runId], from GitHub (the host caches two minutes). */
     suspend fun listPullRequests(runId: String): List<AgentPullRequests>
@@ -420,6 +428,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
             AddAttachmentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setName(name)
                 .setData(com.google.protobuf.ByteString.copyFrom(data)).build(),
         ).ok().path
+
+    override suspend fun getRunOverview(runId: String, sinceSeq: Long): RunOverview =
+        service.getRunOverview(GetRunOverviewRequest.newBuilder().setRunId(runId).setSinceSeq(sinceSeq).build()).ok().overview
 
     override suspend fun listPullRequests(runId: String): List<AgentPullRequests> =
         service.listPullRequests(ListPullRequestsRequest.newBuilder().setRunId(runId).build()).ok().agentsList

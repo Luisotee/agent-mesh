@@ -13,12 +13,18 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// leanMCPFile is an agent's `--mcp-config` file, in its own state folder (mode 0600: a server's config may carry
-// secrets, and the folder is 0700).
+// mcpAgentKind reports whether a kind's launch takes the mesh's MCP policy: a Claude agent's lean session
+// (`--mcp-config`) and an OpenCode agent's per-launch `mcp` config both come from the user's Claude MCP definitions,
+// with the same `claude.mcp`, `claude.mcp_keep` and spawn names, so the shared-server lease covers both.
+func mcpAgentKind(kind string) bool { return kind == claude.Kind || kind == opencode.Kind }
+
+// leanMCPFile is an agent's MCP file (Claude's `--mcp-config`, OpenCode's `mcp` source), in its own state folder
+// (mode 0600: a server's config may carry secrets, and the folder is 0700).
 func (d *Daemon) leanMCPFile(agentID string) string {
 	return filepath.Join(d.paths.Agent(agentID), "mcp.json")
 }
@@ -76,8 +82,19 @@ func filterAddedPlugins(xs, added []string) []string {
 // leanLaunch is the lean policy of a Claude agent's launch (design §11): the deny list of its role, the skills and
 // plugins hidden, `--system-prompt-snapshot off` once a built-in tool was added back, and the file of the MCP
 // servers it loads (`claude.mcp` `repo`, `claude.mcp_keep`, and the agent's `mcp`). nil when the agent isn't
-// Claude or `claude.lean` is off. env is the agent's.
+// Claude or `claude.lean` is off. An OpenCode agent gets the MCP file alone (its adapter inlines it into
+// OPENCODE_CONFIG_CONTENT); the other fields are Claude's. env is the agent's.
 func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]string) (*adapterv1.LeanLaunch, error) {
+	if a.Kind == opencode.Kind {
+		// An OpenCode agent's MCP servers, the same policy as a lean Claude one; the adapter inlines them into
+		// OPENCODE_CONFIG_CONTENT. `inherit` (or `mcp_all`) leaves them to the user's own OpenCode config, which loads
+		// anyway, so there is no file, and `claude.lean` (Claude's bundled-tool tax) does not apply to OpenCode.
+		path, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+		if err != nil || path == "" {
+			return nil, err
+		}
+		return &adapterv1.LeanLaunch{McpConfigPath: path}, nil
+	}
 	if a.Kind != claude.Kind || !d.leanOn(ctx) {
 		return nil, nil
 	}
@@ -118,16 +135,28 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		HideClaudeaiSkills:    keepSkills != true && !slices.Contains(a.AddedTools, claude.ClaudeAISkills),
 		DisablePromptSnapshot: a.ToolsAdded,
 	}
-	mode, err := d.settingString(r, "claude.mcp")
+	path, err := d.writeMCPFile(r, a, env)
 	if err != nil {
 		return nil, err
 	}
+	lean.McpConfigPath = path
+	return lean, nil
+}
+
+// writeMCPFile writes the file of the MCP servers a launch loads (the user's Claude config read through `claude.mcp`,
+// `claude.mcp_keep`, the spawn's names and the shared-server lease), and returns its path: "" when the launch loads
+// everything the user's config has (`claude.mcp` `inherit`, or `mcp_all`), where no file is needed.
+func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string) (string, error) {
+	mode, err := d.settingString(r, "claude.mcp")
+	if err != nil {
+		return "", err
+	}
 	if mode == claude.MCPInherit || a.McpAll {
-		return lean, nil
+		return "", nil
 	}
 	keep, err := d.settingStrings(r, "claude.mcp_keep")
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if mode != claude.MCPNone {
 		mode = claude.MCPRepo
@@ -135,7 +164,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 	// A server this launch loads unnamed (its repo's own) that another agent holds stays out of the file.
 	held, err := d.heldUnnamed(r, a, env)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	var except []string
 	for n, h := range held {
@@ -144,20 +173,19 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 	}
 	cfg, missing, err := claude.LeanMCPConfig(env, a.Repo, mode, keep, a.Mcp, except)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if len(missing) > 0 {
 		d.log.Warn("MCP servers the user's Claude config doesn't define are left out", "agent", a.Name, "servers", missing)
 	}
 	path := d.leanMCPFile(a.Id)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
+		return "", err
 	}
 	if err := fsutil.WriteAtomic(path, cfg, 0o600); err != nil {
-		return nil, err
+		return "", err
 	}
-	lean.McpConfigPath = path
-	return lean, nil
+	return path, nil
 }
 
 // parseMCPArg splits comma-separated names and treats a lone "none" as an explicit empty list.
@@ -189,17 +217,18 @@ func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string
 	if len(names) == 0 {
 		return nil
 	}
-	if kind != claude.Kind {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude agents: %s has no lean session to pass servers into", kind))
+	if !mcpAgentKind(kind) {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude and OpenCode agents: %s has no per-launch MCP config to pass servers into", kind))
 	}
 	mode, err := d.settingString(d.store.Read(ctx), "claude.mcp")
 	if err != nil {
 		return err
 	}
-	if !d.leanOn(ctx) || mode == claude.MCPInherit {
-		why := "claude.lean is off"
-		if d.leanOn(ctx) {
-			why = "claude.mcp is `inherit`"
+	lean := d.leanOn(ctx)
+	if mode == claude.MCPInherit || (kind == claude.Kind && !lean) {
+		why := "claude.mcp is `inherit`"
+		if kind == claude.Kind && !lean {
+			why = "claude.lean is off"
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("mcp has nothing to add: %s, so every agent loads all of the user's servers already", why))
 	}
@@ -280,11 +309,11 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 				hold(n, other)
 			}
 		}
-		if other.Kind != claude.Kind {
+		if !mcpAgentKind(other.Kind) {
 			continue
 		}
 		env := d.agentEnv(other, "")
-		if !lean {
+		if other.Kind == claude.Kind && !lean {
 			for n := range claude.KnownMCPServersCached(env, other.Repo, cache) {
 				if exclSet[n] {
 					hold(n, other)
@@ -292,9 +321,14 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 			}
 			continue
 		}
-		_, loaded, _, err := d.mcpLoad(r, other, env, cache)
+		mode, loaded, _, err := d.mcpLoad(r, other, env, cache)
 		if err != nil {
 			return nil, err
+		}
+		if other.Kind == opencode.Kind && mode == claude.MCPInherit {
+			// No file: it loads the user's own OpenCode config, which this daemon does not read as the source of the
+			// lease, so it cannot be said to hold anything unnamed.
+			continue
 		}
 		for _, n := range loaded {
 			if exclSet[n] {
@@ -309,10 +343,10 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 // `claude.mcp` `repo`) that another live agent holds, to that agent. Servers it names are the lease check's, and
 // under `inherit` (or `mcp_all`) nothing is cut, so none are listed.
 func (d *Daemon) heldUnnamed(r store.Reader, a *v1.Agent, env map[string]string) (map[string]*v1.Agent, error) {
-	if a.Kind != claude.Kind {
+	if !mcpAgentKind(a.Kind) {
 		return nil, nil
 	}
-	if !d.leanSetting(r) {
+	if a.Kind == claude.Kind && !d.leanSetting(r) {
 		return nil, nil
 	}
 	mode, loaded, _, err := d.mcpLoad(r, a, env, nil)
@@ -332,6 +366,17 @@ func (d *Daemon) heldUnnamed(r store.Reader, a *v1.Agent, env map[string]string)
 	return out, nil
 }
 
+// bringBackNote is how an agent gets an exclusive server back once its holder is done. A Claude agent adds it to its
+// own session (`mesh tools add`, which reopens it). An OpenCode agent cannot: `mesh tools add` is Claude's, and a
+// running agent cannot resume itself (`mesh resume` is for a stopped one), so it asks its parent to stop it and resume
+// it with the server named — the parent's call, since it also has to want the restart.
+func bringBackNote(a *v1.Agent, server string) string {
+	if a.Kind == opencode.Kind {
+		return "once the holder is done, ask your parent to stop you and run `mesh resume " + a.Name + " --mcp " + server + "`"
+	}
+	return "`mesh tools add " + server + "` once the holder is done"
+}
+
 // noteHeldUnnamed tells a launched agent which servers of its repo another agent holds, so stayed out of its MCP
 // file (leanLaunch); false when none did.
 func (d *Daemon) noteHeldUnnamed(tx *store.Tx, a *v1.Agent) (bool, error) {
@@ -344,7 +389,7 @@ func (d *Daemon) noteHeldUnnamed(tx *store.Tx, a *v1.Agent) (bool, error) {
 		left = append(left, fmt.Sprintf("%s (held by %s)", n, holderLabelOrElse(h, a.RunId)))
 	}
 	slices.Sort(left)
-	_, err = tellTx(tx, a, "left this repo's exclusive MCP server(s) out of your MCP file: "+strings.Join(left, ", ")+" (`mesh tools add <name>` once the holder is done)")
+	_, err = tellTx(tx, a, "left this repo's exclusive MCP server(s) out of your MCP file: "+strings.Join(left, ", ")+" ("+bringBackNote(a, "<name>")+")")
 	return err == nil, err
 }
 
@@ -398,7 +443,7 @@ func (d *Daemon) dropHeldExclusiveMCP(r store.Reader, a *v1.Agent) (string, bool
 	slices.Sort(left)
 	leftNote := ""
 	if len(left) > 0 {
-		leftNote = "left this repo's exclusive MCP server(s) out of its MCP file: " + strings.Join(left, ", ") + " (`mesh tools add <name>` once the holder is done)"
+		leftNote = "left this repo's exclusive MCP server(s) out of its MCP file: " + strings.Join(left, ", ") + " (" + bringBackNote(a, "<name>") + ")"
 	}
 	if len(a.Mcp) == 0 && !a.McpAll {
 		return leftNote, leftNote != "", nil

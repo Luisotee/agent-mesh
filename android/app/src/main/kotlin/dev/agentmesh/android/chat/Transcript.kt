@@ -58,7 +58,7 @@ fun withLater(t: Transcript, res: ReadTranscriptResponse, from: Long = t.end): F
     return Followed.More(t.copy(entries = t.entries + fresh(t, res), end = res.endOffset))
 }
 
-/** What the chat shows, in order: a prompt, a mesh doorbell, a reply, or a run of tool calls with their answers. */
+/** What the chat shows, in order: a prompt, a mesh doorbell, a reply, an event the CLI wrote itself, or a run of tool calls with their answers. */
 sealed interface Block {
     val id: String
 
@@ -70,6 +70,9 @@ sealed interface Block {
     data class Assistant(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
     /** What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's. */
     data class Output(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
+
+    /** What the CLI wrote into the conversation itself (a background job's notification, an interrupted turn): not the user's prompt. */
+    data class Event(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
     data class Tools(override val id: String, val calls: List<ToolCall>) : Block { override val at get() = calls.firstOrNull()?.at ?: 0L }
 }
 
@@ -114,6 +117,7 @@ fun toBlocks(entries: List<TranscriptEntry>): List<Block> {
             TranscriptKind.TRANSCRIPT_KIND_MESH -> { run = null; blocks.add(Block.Mesh(e.id, e)) }
             TranscriptKind.TRANSCRIPT_KIND_ASSISTANT -> { run = null; blocks.add(Block.Assistant(e.id, e)) }
             TranscriptKind.TRANSCRIPT_KIND_COMMAND_OUTPUT -> { run = null; blocks.add(Block.Output(e.id, e)) }
+            TranscriptKind.TRANSCRIPT_KIND_EVENT -> { run = null; blocks.add(Block.Event(e.id, e)) }
             else -> {}
         }
     }

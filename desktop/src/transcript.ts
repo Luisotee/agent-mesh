@@ -31,6 +31,41 @@ export function withEarlier(t: Transcript, res: ReadTranscriptResponse): Transcr
   return { ...t, entries: [...res.entries, ...t.entries], start: res.startOffset, atStart: res.atStart }
 }
 
+/**
+ * What is held after the oldest entries were dropped while following the end: the newest `keep` entries (about), from a
+ * line's first entry (entries of one record line share its offset, so a cut inside a line would lose its earlier entries
+ * when the page is read back) and never between a tool call and its result. `start` moves to the first kept entry, which
+ * "Load earlier" reads back from. A transcript under `keep` entries, or whose cut falls past them, is unchanged.
+ */
+export function trimmed(t: Transcript, keep: number): Transcript {
+  if (t.entries.length <= keep) return t
+  // The first entry of the record line `i` is in.
+  const lineStart = (i: number) => {
+    if (i >= t.entries.length) return t.entries.length
+    while (i > 0 && t.entries[i]!.offset === t.entries[i - 1]!.offset) i--
+    return i
+  }
+  let n = lineStart(t.entries.length - keep)
+  // A cut may not begin on a tool's result (it would lose the call it answers): begin on the next line instead.
+  while (n < t.entries.length && t.entries[n]!.kind === TranscriptKind.TOOL_RESULT) n = lineStart(n + 1)
+  // A result can be kept while its call was dropped (a mesh line between them, or a tool that answered late): move the
+  // cut back to that call, and to the first entry of its line. Each pass only moves it earlier, so this ends.
+  for (;;) {
+    const calls = new Map<string, number>()
+    for (let i = 0; i < n; i++) if (t.entries[i]!.kind === TranscriptKind.TOOL_CALL) calls.set(t.entries[i]!.toolUseId, i)
+    let back = -1
+    for (let i = n; i < t.entries.length && back < 0; i++) {
+      const e = t.entries[i]!
+      if (e.kind === TranscriptKind.TOOL_RESULT && calls.has(e.toolUseId)) back = calls.get(e.toolUseId)!
+    }
+    if (back < 0) break
+    n = lineStart(back)
+  }
+  if (n <= 0 || n >= t.entries.length) return t
+  const entries = t.entries.slice(n)
+  return { ...t, entries, start: entries[0]!.offset, atStart: false }
+}
+
 export type Followed = { kind: 'more'; transcript: Transcript } | { kind: 'same' } | { kind: 'reload' }
 
 /**
@@ -47,12 +82,13 @@ export function withLater(t: Transcript, res: ReadTranscriptResponse, from: bigi
   return { kind: 'more', transcript: { ...t, entries: [...t.entries, ...res.entries], end: res.endOffset } }
 }
 
-/** What the chat shows, in order: a prompt, a mesh doorbell, a reply, what a typed command printed, a question the agent asked the user, or a run of tool calls with their answers. */
+/** What the chat shows, in order: a prompt, a mesh doorbell, a reply, what a typed command printed, an event the CLI wrote itself, a question the agent asked the user, or a run of tool calls with their answers. */
 export type Block =
   | { kind: 'user'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'mesh'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'assistant'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'output'; id: string; at: number; entry: TranscriptEntry }
+  | { kind: 'event'; id: string; at: number; entry: TranscriptEntry }
   | { kind: 'tools'; id: string; at: number; calls: ToolCall[] }
   | { kind: 'asked'; id: string; at: number; call: ToolCall }
 
@@ -116,6 +152,10 @@ export function toBlocks(entries: TranscriptEntry[]): Block[] {
       case TranscriptKind.COMMAND_OUTPUT:
         run = undefined
         blocks.push({ kind: 'output', id: e.id, at: ms(e.time), entry: e })
+        break
+      case TranscriptKind.EVENT:
+        run = undefined
+        blocks.push({ kind: 'event', id: e.id, at: ms(e.time), entry: e })
         break
     }
   }

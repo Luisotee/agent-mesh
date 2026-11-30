@@ -851,8 +851,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -865,8 +865,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -879,8 +879,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -894,8 +894,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -918,8 +918,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -935,8 +935,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -951,8 +951,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -967,8 +967,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -979,8 +979,8 @@ public  final class SpawnAgentRequest extends
   /**
    * <pre>
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-   * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-   * (else every server loads already).
+   * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+   * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2120,8 +2120,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2136,8 +2136,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2150,8 +2150,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2165,8 +2165,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2181,8 +2181,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2199,8 +2199,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2216,8 +2216,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2233,8 +2233,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -2248,8 +2248,8 @@ public  final class SpawnAgentRequest extends
     /**
      * <pre>
      * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-     * such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-     * (else every server loads already).
+     * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+     * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>

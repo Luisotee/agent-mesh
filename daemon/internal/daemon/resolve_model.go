@@ -39,7 +39,7 @@ func (d *Daemon) ResolveModel(ctx context.Context, req *connect.Request[v1.Resol
 		}
 		lim := d.reserveLimits(r, kind)
 		now := d.now()
-		for _, c := range d.expandChain(kind, chain) {
+		for _, c := range d.allowGoChain(r, d.expandChain(kind, chain)) {
 			if c == "" || (kind == opencode.Kind && c == opencode.FreeFamily) {
 				continue
 			}

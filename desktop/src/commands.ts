@@ -256,6 +256,13 @@ export function buildCommands(app: AppModel): Command[] {
         detail: [run.id, many ? h.info.name : '', run.status === RunStatus.CLOSED ? 'closed' : ''].join(' '),
         run: () => (lead ? app.selectAgent(h.info.id, lead.id) : app.selectHost(h.info.id)),
       })
+      out.push({
+        id: `overview:${h.info.id}/${run.id}`,
+        title: `Run overview of ${run.title || run.id}`,
+        group: 'Runs',
+        detail: [run.id, run.headline, many ? h.info.name : '', 'headline decisions working done next'].filter(Boolean).join(' '),
+        run: () => (lead ? app.selectAgent(h.info.id, lead.id, 'run') : app.selectHost(h.info.id)),
+      })
     }
     for (const a of Object.values(hs.agents).sort((x, y) => x.name.localeCompare(y.name))) {
       out.push(...agentCommands(app, h, a, many, hs.runs[a.runId]?.title ?? '', waiting.some((w) => w.hostId === h.info.id && w.agentId === a.id && w.kind === 'plan')))
@@ -265,7 +272,7 @@ export function buildCommands(app: AppModel): Command[] {
 }
 
 function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, runTitle: string, hasPlan: boolean): Command[] {
-  const detail = [ROLE_LABEL[a.role], statusSentence(a, h.store.getState().agentWaits[a.id]), runTitle, a.repo.split('/').pop(), many ? h.info.name : ''].filter(Boolean).join(' · ')
+  const detail = [ROLE_LABEL[a.role], a.about, statusSentence(a, h.store.getState().agentWaits[a.id]), runTitle, a.repo.split('/').pop(), many ? h.info.name : ''].filter(Boolean).join(' · ')
   const cmds: Command[] = [{ id: `agent:${h.info.id}/${a.id}`, title: `Go to ${a.name}`, group: 'Agents', detail, run: () => app.selectAgent(h.info.id, a.id) }]
   const st = app.store.getState()
   const shown = (st.hostId === h.info.id && st.agentId === a.id) || st.side.some((p) => p.hostId === h.info.id && p.agentId === a.id)

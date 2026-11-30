@@ -22,6 +22,7 @@ export function tailLines(entries: TranscriptEntry[], n = 5, width = 140): TailL
     else if (b.kind === 'asked') lines.push({ id: b.id, who: 'agent', text: clip(`Asked: ${b.call.questions.map((q) => q.question).join(' ')}`, width) })
     else if (b.entry.kind === TranscriptKind.USER) lines.push({ id: b.id, who: 'you', text: clip(b.entry.text, width) })
     else if (b.kind === 'output') continue // what a typed command printed: neither the agent's words nor a tool
+    else if (b.kind === 'event') continue // what the CLI wrote itself: not the agent's words either
     else if (b.entry.kind === TranscriptKind.MESH) lines.push({ id: b.id, who: 'mesh', text: clip(b.entry.text, width) })
     else lines.push({ id: b.id, who: 'agent', text: clip(b.entry.text, width) })
   }
