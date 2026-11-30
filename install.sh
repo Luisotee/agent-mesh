@@ -23,6 +23,14 @@ ROOT_CLIS=(claude agy)  # the CLI each SKILL_ROOTS / RULE_FILES entry belongs to
 STALE_RULE_FILES=("${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md")
 OPENCODE_RULES="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
 SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers make-concise)
+# Which Claude Code plugin ships a skill: the six mesh skills travel in the share folder's plugin, make-concise
+# in its own bundled plugin under share/plugins/. The two are separate marketplace plugins (and separate skill
+# links), so an install of one does not stand in for the other.
+skill_plugin() { case "$1" in make-concise) echo make-concise;; *) echo agent-mesh;; esac; }
+skill_source() { # the installed copy's folder for a skill
+  if [[ "$1" == make-concise ]]; then echo "$DAEMON_LIB/share/plugins/make-concise/skills/$1"
+  else echo "$DAEMON_LIB/share/skills/$1"; fi
+}
 RETIRED_SKILLS=(delegate-claude-agy delegate-claude delegate-agy)  # the bin/mesh era's; unlinked on install and uninstall
 INSTALLED_PLUGINS="$HOME/.claude/plugins/installed_plugins.json"  # Claude Code's record of installed plugins
 HERDR_PLUGIN_ID="local.mesh-notify"  # the retired herdr plugin: unlinked if an old install left it
@@ -74,13 +82,14 @@ PY
   echo "$( [[ "$add" == 1 ]] && echo updated || echo cleaned ) $file"
 }
 
-claude_plugin_installed() { # the agent-mesh Claude Code plugin, from any marketplace, at user scope
+claude_plugin_user_scope() { # the named agent-mesh Claude Code plugin, from any marketplace, at user scope
+  local name="$1"
   [[ -f "$INSTALLED_PLUGINS" ]] || return 1
-  python3 - "$INSTALLED_PLUGINS" <<'PY'
+  python3 - "$INSTALLED_PLUGINS" "$name" <<'PY'
 import json, sys
 try:
     plugins = json.load(open(sys.argv[1])).get("plugins") or {}
-    found = any(key.split("@")[0] == "agent-mesh" and isinstance(entries, list)
+    found = any(key.split("@")[0] == sys.argv[2] and isinstance(entries, list)
                 and any(isinstance(e, dict) and e.get("scope") == "user" for e in entries)
                 for key, entries in plugins.items())
 except (OSError, ValueError, AttributeError):
@@ -245,9 +254,10 @@ done
 if [[ "$PLUGIN" == 1 && "$UNINSTALL" == 1 ]]; then
   echo "install.sh: --plugin and --uninstall don't go together" >&2; echo "$USAGE" >&2; exit 2
 fi
-if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]] && claude_plugin_installed; then
-  PLUGIN=1
-  echo "the agent-mesh Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
+if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]]; then
+  if claude_plugin_user_scope agent-mesh || claude_plugin_user_scope make-concise; then
+    echo "the agent-mesh Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
+  fi
 fi
 
 if [[ "$UNINSTALL" == 1 ]]; then
@@ -279,13 +289,17 @@ for i in "${!SKILL_ROOTS[@]}"; do
   else
     echo "skip: ${ROOT_CLIS[$i]} is not on PATH, so nothing new goes into $root or ${RULE_FILES[$i]}"
   fi
-  if [[ "$PLUGIN" == 1 && "$root" == "$HOME/.claude/skills" ]]; then
-    for skill in "${SKILLS[@]}"; do unlink_if_into "$root/$skill" "$DAEMON_LIB"; done  # the plugin has them
-    continue
-  fi
-  if has "${ROOT_CLIS[$i]}"; then
-    for skill in "${SKILLS[@]}"; do link "$DAEMON_LIB/share/skills/$skill" "$root/$skill"; done
-  fi
+  has "${ROOT_CLIS[$i]}" || continue
+  for skill in "${SKILLS[@]}"; do
+    # Claude Code's own copies: a skill whose plugin the user installed at user scope comes from the plugin,
+    # not from a link of ours (`--plugin` says the same for all of them before the plugins exist).
+    if [[ "$root" == "$HOME/.claude/skills" ]] \
+        && { [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope "$(skill_plugin "$skill")"; }; then
+      unlink_if_into "$root/$skill" "$DAEMON_LIB"
+      continue
+    fi
+    link "$(skill_source "$skill")" "$root/$skill"
+  done
 done
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"

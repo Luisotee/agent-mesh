@@ -69,11 +69,18 @@ def gemini_skills(home: Path) -> list[str]:
     return skills(home, ".gemini/config")
 
 
-def plugin_installed(home: Path, scope: str = "user") -> None:
+def skill_source(home: Path, skill: str) -> Path:
+    """Where the installed copy of a skill lives: the share's skills/ or its bundled make-concise plugin."""
+    if skill == "make-concise":
+        return lib(home) / "share" / "plugins" / "make-concise" / "skills" / skill
+    return lib(home) / "share" / "skills" / skill
+
+
+def plugin_installed(home: Path, scope: str = "user", plugins: tuple[str, ...] = ("agent-mesh", "make-concise")) -> None:
     record = home / ".claude" / "plugins" / "installed_plugins.json"
     record.parent.mkdir(parents=True, exist_ok=True)
-    record.write_text(json.dumps({"version": 2, "plugins": {"agent-mesh@agent-mesh": [
-        {"scope": scope, "installPath": "/x", "version": "abc123def456"}]}}))
+    record.write_text(json.dumps({"version": 2, "plugins": {
+        f"{name}@agent-mesh": [{"scope": scope, "installPath": "/x", "version": "abc123def456"}] for name in plugins}}))
 
 
 # ── a fresh install ──
@@ -93,7 +100,7 @@ def test_install_builds_the_daemon_and_links_mesh_the_protocol_and_the_skills_in
         assert skills(tmp_path, root) == SKILLS, root
         for s in SKILLS:
             link = tmp_path / root / "skills" / s
-            assert link.is_symlink() and link.resolve() == (lib(tmp_path) / "share" / "skills" / s).resolve()
+            assert link.is_symlink() and link.resolve() == skill_source(tmp_path, s).resolve(), s
     units = tmp_path / ".config" / "systemd" / "user"
     for unit in ("agent-mesh.service", "agent-mesh-term.service"):
         assert (units / unit).read_text() == (ROOT / "daemon" / "packaging" / "systemd" / unit).read_text()
@@ -145,6 +152,15 @@ def test_a_project_scoped_plugin_doesnt_count(tmp_path):
     plugin_installed(tmp_path, scope="local")
     install(tmp_path)
     assert claude_skills(tmp_path) == SKILLS
+
+
+def test_only_the_skills_of_the_installed_claude_plugins_stay_out(tmp_path):
+    """The share and make-concise are separate plugins: installing one does not cover the other's skill."""
+    plugin_installed(tmp_path, plugins=("agent-mesh",))
+    done = install(tmp_path)
+    assert done.returncode == 0 and "plugin is installed" in done.stdout
+    assert claude_skills(tmp_path) == ["make-concise"]
+    assert gemini_skills(tmp_path) == SKILLS
 
 
 def test_plugin_flag_skips_the_skills_before_the_plugin_is_installed(tmp_path):
