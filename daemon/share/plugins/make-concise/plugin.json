@@ -1,0 +1,8 @@
+{
+  "name": "make-concise",
+  "description": "Rewrite a repo's rules files (CLAUDE.md, AGENTS.md, their imports) concisely without losing a rule, checked by a before/after validator.",
+  "api": 1,
+  "kind": "declarative",
+  "content": ["skills"],
+  "about": "A bundled declarative plugin, shipped in the share folder beside the core agent-mesh plugin. Run it in a repo with that repo's own agent; it is not part of the mesh protocol."
+}

@@ -36,10 +36,11 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil"
+	buildinfo "github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
-// Version is the daemon's version.
-const Version = "0.1.0-dev"
+// Version is the daemon's version (the release tag in a released binary).
+var Version = buildinfo.Version
 
 // ProtocolVersion is the API's major version; a client speaking another one is told which side to upgrade.
 const ProtocolVersion = 1

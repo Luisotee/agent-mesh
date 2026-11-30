@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -271,14 +270,9 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	if m.Lean != nil {
 		extra = leanSettings(m.Env, m.Lean)
 	}
-	share := ""
-	if s := m.Env["AGENT_MESH_SHARE"]; s != "" {
-		if _, err := os.Stat(filepath.Join(s, ".claude-plugin", "plugin.json")); err == nil {
-			share = s
-		}
-	}
-	if share != "" {
-		if off := shadowedPlugins(m.Env, share); len(off) > 0 {
+	pluginDirs := PluginDirs(m.Env)
+	if len(pluginDirs) > 0 {
+		if off := shadowedPlugins(m.Env, pluginDirs); len(off) > 0 {
 			merged := map[string]any{}
 			if cur, ok := extra["enabledPlugins"].(map[string]bool); ok {
 				for k, v := range cur {
@@ -342,9 +336,10 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	argv = append(argv, "--settings", settings)
 	// The daemon's skills, loaded for this session only (never installed into the user's own): the share folder
-	// is a Claude plugin (`.claude-plugin/plugin.json`, `skills/`).
-	if share != "" {
-		argv = append(argv, "--plugin-dir", share)
+	// and the bundled and installed declarative plugins, each a Claude plugin (`.claude-plugin/plugin.json`,
+	// `skills/`). The share is first in the list.
+	for _, dir := range pluginDirs {
+		argv = append(argv, "--plugin-dir", dir)
 	}
 	switch {
 	case m.PlanMode && m.SkipPermissions:

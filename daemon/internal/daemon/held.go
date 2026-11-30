@@ -133,6 +133,20 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 				return err
 			}
 		}
+		max, err := d.settingInt(t.Reader, "held.max")
+		if err != nil {
+			return err
+		}
+		if max > 0 {
+			held, err := t.HeldTasks(to.RunId)
+			if err != nil {
+				return err
+			}
+			if len(held) >= max {
+				return failedPrecondition("%d tasks are already held in this run (`held.max`): let one be sent or cancel it "+
+					"(`mesh held`, `mesh cancel-held --id <id>`)", len(held))
+			}
+		}
 		h := &v1.HeldTask{Id: ids.New("h", 10), RunId: to.RunId, After: after.Id, To: to.Id, Body: m.Body,
 			About: capAbout(m.About), Plan: m.Plan, Tier: m.Tier, Effort: m.Effort, From: t.Actor, CreatedAt: tsOf(t.Now())}
 		if err := t.PutHeldTask(h); err != nil {
@@ -259,6 +273,11 @@ func (d *Daemon) settleHeld(ctx context.Context, id string) {
 	}
 	switch o {
 	case taskOpen:
+		if expire, err := d.secondsSetting(ctx, "held.expire"); err == nil && expire > 0 && h.CreatedAt != nil {
+			if waited := d.now().Sub(h.CreatedAt.AsTime()); waited > expire {
+				d.endHeld(ctx, h, fmt.Sprintf("it expired after %s without the task it waits for (%s) being done", ago(waited), h.After), false)
+			}
+		}
 		return
 	case taskFailed:
 		d.endHeld(ctx, h, fmt.Sprintf("the task it waited for (%s) was reported failed", h.After), false)

@@ -9,10 +9,11 @@ import (
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/cli"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
+	buildinfo "github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
-// Version is mesh's version.
-const Version = "0.1.0-dev"
+// Version is mesh's version (the release tag in a released binary).
+var Version = buildinfo.Version
 
 func main() {
 	env := cli.OSEnv()

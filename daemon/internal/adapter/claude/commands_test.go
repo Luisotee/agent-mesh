@@ -62,7 +62,7 @@ func TestParseInitializeReadsTheCommandsAndTellsWhereEachComesFrom(t *testing.T)
 // The probe must leave no trace: no session file, no hook (the user's, the repo's or ours), no MCP server from a
 // repo's `.mcp.json`, and for a read-only agent the user's settings only.
 func TestTheCommandProbeLeavesNoTrace(t *testing.T) {
-	argv := commandsArgv("claude", "/share", false, `{"disableAllHooks":true}`)
+	argv := commandsArgv("claude", []string{"/share"}, false, `{"disableAllHooks":true}`)
 	if !hasPair(argv, "--settings", `{"disableAllHooks":true}`) {
 		t.Errorf("hooks not disabled: %v", argv)
 	}
@@ -74,7 +74,7 @@ func TestTheCommandProbeLeavesNoTrace(t *testing.T) {
 	if !hasPair(argv, "--plugin-dir", "/share") || !hasPair(argv, "--input-format", "stream-json") || contains(argv, "--setting-sources") {
 		t.Errorf("a worker's probe: %v", argv)
 	}
-	if ro := commandsArgv("claude", "", true, `{"disableAllHooks":true}`); !hasPair(ro, "--setting-sources", "user") || contains(ro, "--plugin-dir") {
+	if ro := commandsArgv("claude", nil, true, `{"disableAllHooks":true}`); !hasPair(ro, "--setting-sources", "user") || contains(ro, "--plugin-dir") {
 		t.Errorf("a read-only agent's probe: %v", ro)
 	}
 }

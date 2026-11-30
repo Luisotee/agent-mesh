@@ -832,7 +832,21 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			out.State = a.State // a hook of the process it stopped, spooled before: nothing to apply
 			return nil
 		}
-		if err := d.applyEvents(tx, a, dec.Msg.Events); err != nil {
+		events := dec.Msg.Events
+		if a.Kind == opencode.Kind && (a.State == v1.AgentState_AGENT_STATE_ERROR || a.State == v1.AgentState_AGENT_STATE_LIMITED) {
+			// A hook's turn end that arrives after its own terminal event (an error, a limit) is the same turn: the
+			// plugin suppresses it and this is the belt for an older one or a raced pair — a late idle never turns a
+			// limited or failed agent idle (and hands it a doorbell its model cannot run).
+			kept := make([]*adapterv1.AgentEvent, 0, len(events))
+			for _, ev := range events {
+				if ev.GetTurnEnded() != nil {
+					continue
+				}
+				kept = append(kept, ev)
+			}
+			events = kept
+		}
+		if err := d.applyEvents(tx, a, events); err != nil {
 			return err
 		}
 		out.State = a.State
@@ -868,6 +882,23 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 // ── spawning ──
 
 var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+
+// mayStart is who may start which role: a device any, the root workers and read-only agents, a worker only
+// read-only agents.
+// roleEnvName is the agent's role as its environment names it (`AGENT_MESH_ROLE`), for a CLI plugin that must know
+// whether its terminal is the user's (a root's is; a worker's is not).
+func roleEnvName(r v1.AgentRole) string {
+	switch r {
+	case v1.AgentRole_AGENT_ROLE_ROOT:
+		return "root"
+	case v1.AgentRole_AGENT_ROLE_ASKER:
+		return "asker"
+	case v1.AgentRole_AGENT_ROLE_REVIEWER:
+		return "reviewer"
+	default:
+		return "worker"
+	}
+}
 
 // mayStart is who may start which role: a device any, the root workers and read-only agents, a worker only
 // read-only agents.
@@ -938,9 +969,13 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	env["TERM"], env["COLORTERM"] = "xterm-256color", "truecolor"
 	env[client.TokenEnv], env[client.StateEnv] = token, d.paths.Dir
 	env["AGENT_MESH_AGENT"], env["AGENT_MESH_RUN"] = a.Id, a.RunId
+	env["AGENT_MESH_ROLE"] = roleEnvName(a.Role)
 	env[client.RunDirEnv] = d.paths.RunDir(a.RunId)
 	if s := d.rt.cfg.Share; filepath.IsAbs(s) {
 		env[client.ShareEnv] = s
+	}
+	if dirs := d.pluginDirs(); len(dirs) > 0 {
+		env[client.PluginDirsEnv] = strings.Join(dirs, "\n")
 	}
 	for k, v := range d.rt.cfg.Env {
 		env[k] = v

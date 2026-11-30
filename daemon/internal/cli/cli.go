@@ -90,7 +90,7 @@ const (
 
 // commandGroups are the commands whose first argument may name a subcommand, `mesh tools add` for the action
 // `tools-add`. Any other command keeps its words as arguments, so `mesh stop run` is not `stop-run`.
-var commandGroups = map[string]bool{"tools": true, "schedule": true}
+var commandGroups = map[string]bool{"tools": true, "schedule": true, "plugin": true}
 
 // spoken is how a user types an action's name: `tools add` for `tools-add`.
 func spoken(cli string) string {
@@ -189,6 +189,11 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 	if len(rest) >= 2 && commandGroups[rest[0]] && !strings.HasPrefix(rest[1], "-") {
 		if sub := find(reg, rest[0]+"-"+rest[1]); sub != nil {
 			a, cmdArgs = sub, rest[2:]
+		} else if rest[1] == "list" {
+			// `mesh tools list` / `mesh plugin list`: the group's own action is its list.
+			if own := find(reg, rest[0]); own != nil {
+				a, cmdArgs = own, rest[2:]
+			}
 		} else if mistypedSubcommand(rest[1]) {
 			fmt.Fprintf(env.Stderr, "mesh %s: unknown subcommand %q (%s; or an agent's name)\n", rest[0], rest[1], strings.Join(subcommands(reg, rest[0]), ", "))
 			return ExitUsage

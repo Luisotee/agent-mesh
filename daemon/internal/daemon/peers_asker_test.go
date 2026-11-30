@@ -66,7 +66,8 @@ func TestAnAskOfPeersTakesTheAskerRoleUnlessTheAskNamesATierAKindOrAModel(t *tes
 	if d := ask(&v1.AskRequest{Kind: "claude"}); d.Model != "haiku" || d.Effort != "medium" {
 		t.Errorf("a named kind %v", d)
 	}
-	if e := ask(&v1.AskRequest{Model: "opus"}); e.Model != "opus" {
+	// A model now also names its CLI; a bare one is refused (`TestAPeerAskModelNamesItsCLIOrIsRefused`).
+	if e := ask(&v1.AskRequest{Kind: "claude", Model: "opus"}); e.Kind != "claude" || e.Model != "opus" {
 		t.Errorf("a named model %v", e)
 	}
 	// The role walks its CLIs in order: agy first when the host says so.

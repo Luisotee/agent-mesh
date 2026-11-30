@@ -1,0 +1,73 @@
+# Releases
+
+agent-mesh publishes GitHub Releases built locally: the repo runs no hosted CI (see `CONTRIBUTING.md`). This file is the runbook. **Publishing is the maintainer's**: `scripts/release.sh` builds, checksums and signs; it never tags, uploads or creates a release.
+
+## Versioning
+
+Tags are `vMAJOR.MINOR.PATCH` (a pre-release may be `v1.2.3-rc1`), on a merge to `main`. `mesh version` and `meshd`'s hello answer print the tag in a released binary (`scripts/release.sh` stamps `daemon/internal/version.Version` with `-ldflags -X`); a checkout prints `0.1.0-dev`.
+
+The API's major (`ProtocolVersion`) changes only with a deliberate break, and `buf breaking` fails a PR that changes the schemas against `main`.
+
+## Build
+
+```bash
+git checkout main && git pull
+scripts/release.sh --version v0.2.0 --out dist --sign-key ~/.minisign/agent-mesh.key
+```
+
+It refuses a dirty tree unless `--allow-dirty`, and warns when `HEAD` is not the version's tag. It builds `linux/amd64` and `linux/arm64` with `CGO_ENABLED=0 -trimpath` and the Tailscale tags the installer also uses, and writes:
+
+```
+dist/agent-mesh_v0.2.0_linux_amd64.tar.gz
+dist/agent-mesh_v0.2.0_linux_arm64.tar.gz
+dist/SHA256SUMS
+dist/SHA256SUMS.minisig
+```
+
+Each archive is one folder with `bin/{meshd,mesh,mesh-term,mesh-relay}`, `share/` (the protocol, the skills and the built-in/bundled plugins), `packaging/systemd/`, `rules/`, `install.sh`, `README.md` and `LICENSE`. Hashes are computed after the binaries are final.
+
+`--no-sign` builds an unverified test archive. A real release is signed with `minisign` (`apt install minisign`, `brew install minisign`, or from [jedisct1/minisign](https://jedisct1.github.io/minisign/)); the secret key stays off the repo. The installer and verifier accept minisign only (a `.sig` from cosign is refused: it cannot be verified against the pinned key here).
+
+## Verify
+
+```bash
+scripts/release.sh --verify dist --pubkey release/minisign.pub
+```
+
+It checks every SHA-256, verifies the signature over `SHA256SUMS` against the **pinned** public key (the key must be in the repo or given by the user: a public key shipped beside the archive proves nothing), checks the artifact set and that the host-arch archive's `bin/mesh version` prints the archive's version. Do this before uploading, and tell users the same command.
+
+The pinned key: generate a key pair once with `minisign -G -p release/minisign.pub -s ~/.minisign/agent-mesh.key`, commit `release/minisign.pub`, and keep the secret key out of the repo and off any shared machine. Rotating it means a new commit and a note in the release.
+
+## Install from a release
+
+```bash
+curl -fsSLO https://github.com/Luisotee/agent-mesh/releases/download/v0.2.0/agent-mesh_v0.2.0_linux_amd64.tar.gz
+curl -fsSLO https://github.com/Luisotee/agent-mesh/releases/download/v0.2.0/SHA256SUMS
+curl -fsSLO https://github.com/Luisotee/agent-mesh/releases/download/v0.2.0/SHA256SUMS.minisig
+scripts/install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
+  --sha256sums SHA256SUMS --minisig SHA256SUMS.minisig --pubkey release/minisign.pub
+```
+
+`scripts/install-release.sh` verifies the signature first (against the pinned key, never a key beside the archive), then the SHA-256 of **this** archive (a `SHA256SUMS` that does not name it is refused), refuses an absolute or `..` path in the archive, extracts it and runs the installer inside, which needs **no Go and no checkout**: it stages `bin/` and `share/` from the tree, installs the systemd units and the links exactly as a checkout install does, and takes the same flags after `--` (`--plugin`, `--uninstall`). Unsigned or sum-less archives are refused unless `--yes` (for one you built yourself). The script also ships inside the archive, so a downloaded release can run its own copy.
+
+`install.sh` in an extracted archive does the same directly: a tree with `bin/`, `share/`, `packaging/` and `rules/` but no `daemon/cmd` is installed prebuilt.
+
+## The apps
+
+The desktop and Android apps are built by their own tools and attached to the same release by hand:
+
+- Linux desktop: `cd desktop && pnpm run pack` (AppImage and deb in `desktop/release/`).
+- Windows desktop: `desktop/scripts/build-windows.sh` from WSL (zip and installer in the Windows Downloads folder; unsigned, so SmartScreen warns).
+- Android: `cd android && ./gradlew assembleRelease` (`android/app/build/outputs/apk/release/app-release.apk`).
+
+The scripts do not run these; they print the commands.
+
+## Publish (the maintainer)
+
+1. Verify `dist` as above, on the machine that built it.
+2. Write the release notes from the PR titles since the last tag.
+3. `git tag v0.2.0 && git push origin v0.2.0`, then create the GitHub Release for the tag and upload the two archives, `SHA256SUMS` and its signature, plus the app assets.
+4. Run `./install.sh` (or the release install) once on the maintainer machine so the installed daemon and skills match the tag.
+5. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
+
+Not done yet: versioned install directories with an atomic `current` switch (`docs/apps.md` "Distribution"), app auto-updates, an F-Droid listing, the Docker image for the daemon, and an install the apps can run for the user. Those stay on `TODO.md`.

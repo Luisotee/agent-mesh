@@ -411,3 +411,46 @@ func TestAHeldRePlanForARootIsRefusedAtOnce(t *testing.T) {
 		t.Fatalf("still held: %d", n)
 	}
 }
+
+// A held task older than held.expire is dropped and the run's lead told, instead of waiting forever.
+func TestAHeldTaskExpiresAndTheLeadIsTold(t *testing.T) {
+	h := startHeld(t)
+	h.set(t, "held.expire", 0.05)
+	t1 := h.task(t, h.a, h.asA, "first")
+	res, err := h.hold(t, h.b, t1.Id, "second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(120 * time.Millisecond)
+	// Another hold makes the daemon settle the run's held tasks again (holdTask's release): the first is expired while
+	// its dependency is still open, so it is dropped and the lead told.
+	if _, err := h.hold(t, h.b, t1.Id, "third"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the lead told it expired", func() bool {
+		msgs := inbox(t, h.asLead)
+		return hasBody(msgs, "expired") && hasBody(msgs, res.Held)
+	})
+	if hasBody(inbox(t, h.asB), "second") {
+		t.Fatal("an expired held task was sent")
+	}
+	for _, hh := range h.held(t) {
+		if hh.Id == res.Held {
+			t.Fatal("the expired held task is still held")
+		}
+	}
+}
+
+// held.max refuses a task once the run holds that many.
+func TestHeldTasksAreCappedPerRun(t *testing.T) {
+	h := startHeld(t)
+	h.set(t, "held.max", 1)
+	t1 := h.task(t, h.a, h.asA, "first")
+	if _, err := h.hold(t, h.b, t1.Id, "second"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.hold(t, h.b, t1.Id, "third")
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "held.max") {
+		t.Fatalf("a second held task: %v", err)
+	}
+}
