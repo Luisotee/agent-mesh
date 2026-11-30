@@ -95,12 +95,12 @@ public interface UpdateScheduleRequestOrBuilder extends
   dev.agentmesh.gen.agentmesh.v1.ScheduleEventKind getEvent();
 
   /**
-   * <code>string event_repo = 8 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 8 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The eventRepo.
    */
   java.lang.String getEventRepo();
   /**
-   * <code>string event_repo = 8 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 8 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for eventRepo.
    */
   com.google.protobuf.ByteString
@@ -154,12 +154,12 @@ public interface UpdateScheduleRequestOrBuilder extends
       getRunIdBytes();
 
   /**
-   * <code>string repo = 13 [json_name = "repo"];</code>
+   * <code>string repo = 13 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The repo.
    */
   java.lang.String getRepo();
   /**
-   * <code>string repo = 13 [json_name = "repo"];</code>
+   * <code>string repo = 13 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for repo.
    */
   com.google.protobuf.ByteString

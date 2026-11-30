@@ -5,6 +5,7 @@ package agentmesh.v1;
 import "google/protobuf/timestamp.proto";
 
 import "agentmesh/v1/actor.proto";
+import "agentmesh/v1/options.proto";
 import "agentmesh/v1/types.proto";
 
 // A schedule starts a run or a worker on a cron spec or on an event of this host. It is the daemon's, not a run's:
@@ -50,7 +51,7 @@ message ScheduleEvent {
   ScheduleEventKind kind = 1;
   // Only events about this repository (a path, or a bare name of a folder of `repos.dir`); empty means any
   // repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
-  string repo = 2;
+  string repo = 2 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
   // Only events of this run; empty means any run of the host.
   string run_id = 3;
 }
@@ -73,7 +74,7 @@ message ScheduleTarget {
   // A WORKER's run: the open run it joins.
   string run_id = 3;
   // The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
-  string repo = 4;
+  string repo = 4 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
   // Names the branch (`mesh/<run>/<slug>`) and the agent; empty derives one from the schedule's name (a WORKER
   // also gets the fire's time, so each fire is a new name).
   string slug = 5;
@@ -160,7 +161,7 @@ message CreateScheduleRequest {
   // The event kind; the other of cron or event.
   ScheduleEventKind event = 6;
   // Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
-  string event_repo = 7;
+  string event_repo = 7 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
   // Only events of this run.
   string event_run_id = 8;
   // RUN starts a new run with a lead; WORKER adds a worker to `run_id`.
@@ -169,7 +170,7 @@ message CreateScheduleRequest {
   string title = 10;
   // A WORKER's open run.
   string run_id = 11;
-  string repo = 12;
+  string repo = 12 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
   string slug = 13;
   string cli = 14;
   string tier = 15;
@@ -200,12 +201,12 @@ message UpdateScheduleRequest {
   string cron = 5;
   string timezone = 6;
   ScheduleEventKind event = 7;
-  string event_repo = 8;
+  string event_repo = 8 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
   string event_run_id = 9;
   ScheduleMode mode = 10;
   string title = 11;
   string run_id = 12;
-  string repo = 13;
+  string repo = 13 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
   string slug = 14;
   string cli = 15;
   string tier = 16;

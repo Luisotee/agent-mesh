@@ -66,7 +66,7 @@ public interface ScheduleTargetOrBuilder extends
    * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string repo = 4 [json_name = "repo"];</code>
+   * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The repo.
    */
   java.lang.String getRepo();
@@ -75,7 +75,7 @@ public interface ScheduleTargetOrBuilder extends
    * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string repo = 4 [json_name = "repo"];</code>
+   * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for repo.
    */
   com.google.protobuf.ByteString

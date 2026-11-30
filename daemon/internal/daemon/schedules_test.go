@@ -259,3 +259,60 @@ func TestScheduleRunListIsNewestFirst(t *testing.T) {
 		t.Fatalf("history order = %v", runs)
 	}
 }
+
+// A WORKER schedule joins the open run it names, and its rolling-day cap stops a second fire.
+func TestScheduleWorkerAndDailyLimit(t *testing.T) {
+	w := startReopen(t)
+	repo := gitRepo(t)
+	run := startRun(t, w.device.Mesh, "worker home")
+	limit := int32(1)
+	s := createSchedule(t, w, &v1.CreateScheduleRequest{
+		Name: "hourly audit", Cron: "* * * * *", Mode: v1.ScheduleMode_SCHEDULE_MODE_WORKER,
+		RunId: run.Id, Repo: repo, Task: "audit it", Cli: "claude", Tier: "mid", About: "audit", DailyLimit: limit,
+	})
+	makeDue(t, w, s.Id)
+	w.d.SchedulePass(context.Background())
+	s = getSchedule(t, w, s.Id)
+	if s.LastRun == nil || s.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED || s.LastRun.RunId != run.Id {
+		t.Fatalf("worker fire = %v, want started in %s", s.LastRun, run.Id)
+	}
+	agents, err := w.device.Mesh.ListAgents(context.Background(), connect.NewRequest(&v1.ListAgentsRequest{RunId: run.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents.Msg.Agents) != 1 || agents.Msg.Agents[0].Id != s.LastRun.AgentId || agents.Msg.Agents[0].Role != v1.AgentRole_AGENT_ROLE_WORKER {
+		t.Fatalf("agents of the run = %v", agents.Msg.Agents)
+	}
+	makeDueBy(t, w, s.Id, 2*time.Minute)
+	w.d.SchedulePass(context.Background())
+	s = getSchedule(t, w, s.Id)
+	if s.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_LIMIT {
+		t.Fatalf("second fire = %v, want skipped_limit", s.LastRun.Status)
+	}
+}
+
+func TestScheduleCatchUp(t *testing.T) {
+	w := startReopen(t)
+	repo := gitRepo(t)
+	s := createSchedule(t, w, &v1.CreateScheduleRequest{
+		Name: "catch up", Cron: "0 3 * * *", CatchUp: true, Mode: v1.ScheduleMode_SCHEDULE_MODE_RUN,
+		Title: "late", Repo: repo, Task: "run late", Cli: "claude", Tier: "mid",
+	})
+	err := w.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		fresh, err := tx.GetSchedule(s.Id)
+		if err != nil {
+			return err
+		}
+		fresh.NextFireAt = timestamppb.New(time.Now().Add(-2 * time.Hour))
+		return tx.PutSchedule(fresh)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.d.ScheduleReconcile(context.Background())
+	s = getSchedule(t, w, s.Id)
+	if s.LastRun == nil || s.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED ||
+		!strings.Contains(s.LastRun.Trigger, "late") {
+		t.Fatalf("catch-up fire = %v, want started late", s.LastRun)
+	}
+}

@@ -107,7 +107,7 @@ public interface CreateScheduleRequestOrBuilder extends
    * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The eventRepo.
    */
   java.lang.String getEventRepo();
@@ -116,7 +116,7 @@ public interface CreateScheduleRequestOrBuilder extends
    * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for eventRepo.
    */
   com.google.protobuf.ByteString
@@ -202,12 +202,12 @@ public interface CreateScheduleRequestOrBuilder extends
       getRunIdBytes();
 
   /**
-   * <code>string repo = 12 [json_name = "repo"];</code>
+   * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The repo.
    */
   java.lang.String getRepo();
   /**
-   * <code>string repo = 12 [json_name = "repo"];</code>
+   * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for repo.
    */
   com.google.protobuf.ByteString

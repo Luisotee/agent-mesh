@@ -371,7 +371,7 @@ public  final class CreateScheduleRequest extends
    * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The eventRepo.
    */
   @java.lang.Override
@@ -383,7 +383,7 @@ public  final class CreateScheduleRequest extends
    * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for eventRepo.
    */
   @java.lang.Override
@@ -396,7 +396,7 @@ public  final class CreateScheduleRequest extends
    * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The eventRepo to set.
    */
   private void setEventRepo(
@@ -410,7 +410,7 @@ public  final class CreateScheduleRequest extends
    * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    */
   private void clearEventRepo() {
 
@@ -421,7 +421,7 @@ public  final class CreateScheduleRequest extends
    * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+   * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The bytes for eventRepo to set.
    */
   private void setEventRepoBytes(
@@ -698,7 +698,7 @@ public  final class CreateScheduleRequest extends
   public static final int REPO_FIELD_NUMBER = 12;
   private java.lang.String repo_;
   /**
-   * <code>string repo = 12 [json_name = "repo"];</code>
+   * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The repo.
    */
   @java.lang.Override
@@ -706,7 +706,7 @@ public  final class CreateScheduleRequest extends
     return repo_;
   }
   /**
-   * <code>string repo = 12 [json_name = "repo"];</code>
+   * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for repo.
    */
   @java.lang.Override
@@ -715,7 +715,7 @@ public  final class CreateScheduleRequest extends
     return com.google.protobuf.ByteString.copyFromUtf8(repo_);
   }
   /**
-   * <code>string repo = 12 [json_name = "repo"];</code>
+   * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The repo to set.
    */
   private void setRepo(
@@ -725,14 +725,14 @@ public  final class CreateScheduleRequest extends
     repo_ = value;
   }
   /**
-   * <code>string repo = 12 [json_name = "repo"];</code>
+   * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    */
   private void clearRepo() {
 
     repo_ = getDefaultInstance().getRepo();
   }
   /**
-   * <code>string repo = 12 [json_name = "repo"];</code>
+   * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The bytes for repo to set.
    */
   private void setRepoBytes(
@@ -1803,7 +1803,7 @@ public  final class CreateScheduleRequest extends
      * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+     * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The eventRepo.
      */
     @java.lang.Override
@@ -1815,7 +1815,7 @@ public  final class CreateScheduleRequest extends
      * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+     * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The bytes for eventRepo.
      */
     @java.lang.Override
@@ -1828,7 +1828,7 @@ public  final class CreateScheduleRequest extends
      * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+     * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The eventRepo to set.
      * @return This builder for chaining.
      */
@@ -1843,7 +1843,7 @@ public  final class CreateScheduleRequest extends
      * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+     * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return This builder for chaining.
      */
     public Builder clearEventRepo() {
@@ -1856,7 +1856,7 @@ public  final class CreateScheduleRequest extends
      * Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string event_repo = 7 [json_name = "eventRepo"];</code>
+     * <code>string event_repo = 7 [json_name = "eventRepo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The bytes for eventRepo to set.
      * @return This builder for chaining.
      */
@@ -2142,7 +2142,7 @@ public  final class CreateScheduleRequest extends
     }
 
     /**
-     * <code>string repo = 12 [json_name = "repo"];</code>
+     * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The repo.
      */
     @java.lang.Override
@@ -2150,7 +2150,7 @@ public  final class CreateScheduleRequest extends
       return instance.getRepo();
     }
     /**
-     * <code>string repo = 12 [json_name = "repo"];</code>
+     * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The bytes for repo.
      */
     @java.lang.Override
@@ -2159,7 +2159,7 @@ public  final class CreateScheduleRequest extends
       return instance.getRepoBytes();
     }
     /**
-     * <code>string repo = 12 [json_name = "repo"];</code>
+     * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The repo to set.
      * @return This builder for chaining.
      */
@@ -2170,7 +2170,7 @@ public  final class CreateScheduleRequest extends
       return this;
     }
     /**
-     * <code>string repo = 12 [json_name = "repo"];</code>
+     * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return This builder for chaining.
      */
     public Builder clearRepo() {
@@ -2179,7 +2179,7 @@ public  final class CreateScheduleRequest extends
       return this;
     }
     /**
-     * <code>string repo = 12 [json_name = "repo"];</code>
+     * <code>string repo = 12 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The bytes for repo to set.
      * @return This builder for chaining.
      */

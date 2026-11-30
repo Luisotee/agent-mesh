@@ -1965,7 +1965,7 @@ var File_agentmesh_v1_schedule_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\n" +
-	"\x1bagentmesh/v1/schedule.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18agentmesh/v1/actor.proto\x1a\x18agentmesh/v1/types.proto\"\x91\x04\n" +
+	"\x1bagentmesh/v1/schedule.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18agentmesh/v1/actor.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\"\x91\x04\n" +
 	"\bSchedule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -1991,16 +1991,16 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\atrigger\">\n" +
 	"\fScheduleCron\x12\x12\n" +
 	"\x04spec\x18\x01 \x01(\tR\x04spec\x12\x1a\n" +
-	"\btimezone\x18\x02 \x01(\tR\btimezone\"o\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\"y\n" +
 	"\rScheduleEvent\x123\n" +
-	"\x04kind\x18\x01 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x04kind\x12\x12\n" +
-	"\x04repo\x18\x02 \x01(\tR\x04repo\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xf0\x02\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x04kind\x12\x1c\n" +
+	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x15\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xfa\x02\n" +
 	"\x0eScheduleTarget\x12.\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1a.agentmesh.v1.ScheduleModeR\x04mode\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x12\n" +
-	"\x04repo\x18\x04 \x01(\tR\x04repo\x12\x12\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x1c\n" +
+	"\x04repo\x18\x04 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x12\n" +
 	"\x04slug\x18\x05 \x01(\tR\x04slug\x12\x10\n" +
 	"\x03cli\x18\x06 \x01(\tR\x03cli\x12\x12\n" +
 	"\x04tier\x18\a \x01(\tR\x04tier\x12\x14\n" +
@@ -2023,23 +2023,23 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x19\n" +
 	"\bagent_id\x18\a \x01(\tR\aagentId\x12\x18\n" +
 	"\atrigger\x18\b \x01(\tR\atrigger\x12\x19\n" +
-	"\bfire_key\x18\t \x01(\tR\afireKey\"\xba\x05\n" +
+	"\bfire_key\x18\t \x01(\tR\afireKey\"\xce\x05\n" +
 	"\x15CreateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bdisabled\x18\x03 \x01(\bR\bdisabled\x12\x12\n" +
 	"\x04cron\x18\x04 \x01(\tR\x04cron\x12\x1a\n" +
 	"\btimezone\x18\x05 \x01(\tR\btimezone\x125\n" +
-	"\x05event\x18\x06 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x05event\x12\x1d\n" +
+	"\x05event\x18\x06 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x05event\x12'\n" +
 	"\n" +
-	"event_repo\x18\a \x01(\tR\teventRepo\x12 \n" +
+	"event_repo\x18\a \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\teventRepo\x12 \n" +
 	"\fevent_run_id\x18\b \x01(\tR\n" +
 	"eventRunId\x12.\n" +
 	"\x04mode\x18\t \x01(\x0e2\x1a.agentmesh.v1.ScheduleModeR\x04mode\x12\x14\n" +
 	"\x05title\x18\n" +
 	" \x01(\tR\x05title\x12\x15\n" +
-	"\x06run_id\x18\v \x01(\tR\x05runId\x12\x12\n" +
-	"\x04repo\x18\f \x01(\tR\x04repo\x12\x12\n" +
+	"\x06run_id\x18\v \x01(\tR\x05runId\x12\x1c\n" +
+	"\x04repo\x18\f \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x12\n" +
 	"\x04slug\x18\r \x01(\tR\x04slug\x12\x10\n" +
 	"\x03cli\x18\x0e \x01(\tR\x03cli\x12\x12\n" +
 	"\x04tier\x18\x0f \x01(\tR\x04tier\x12\x14\n" +
@@ -2055,7 +2055,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"dailyLimit\x12\x19\n" +
 	"\bcatch_up\x18\x19 \x01(\bR\acatchUp\"L\n" +
 	"\x16CreateScheduleResponse\x122\n" +
-	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xca\x05\n" +
+	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xde\x05\n" +
 	"\x15UpdateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -2063,16 +2063,16 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\bdisabled\x18\x04 \x01(\bR\bdisabled\x12\x12\n" +
 	"\x04cron\x18\x05 \x01(\tR\x04cron\x12\x1a\n" +
 	"\btimezone\x18\x06 \x01(\tR\btimezone\x125\n" +
-	"\x05event\x18\a \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x05event\x12\x1d\n" +
+	"\x05event\x18\a \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x05event\x12'\n" +
 	"\n" +
-	"event_repo\x18\b \x01(\tR\teventRepo\x12 \n" +
+	"event_repo\x18\b \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\teventRepo\x12 \n" +
 	"\fevent_run_id\x18\t \x01(\tR\n" +
 	"eventRunId\x12.\n" +
 	"\x04mode\x18\n" +
 	" \x01(\x0e2\x1a.agentmesh.v1.ScheduleModeR\x04mode\x12\x14\n" +
 	"\x05title\x18\v \x01(\tR\x05title\x12\x15\n" +
-	"\x06run_id\x18\f \x01(\tR\x05runId\x12\x12\n" +
-	"\x04repo\x18\r \x01(\tR\x04repo\x12\x12\n" +
+	"\x06run_id\x18\f \x01(\tR\x05runId\x12\x1c\n" +
+	"\x04repo\x18\r \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x12\n" +
 	"\x04slug\x18\x0e \x01(\tR\x04slug\x12\x10\n" +
 	"\x03cli\x18\x0f \x01(\tR\x03cli\x12\x12\n" +
 	"\x04tier\x18\x10 \x01(\tR\x04tier\x12\x14\n" +
@@ -2227,6 +2227,7 @@ func file_agentmesh_v1_schedule_proto_init() {
 		return
 	}
 	file_agentmesh_v1_actor_proto_init()
+	file_agentmesh_v1_options_proto_init()
 	file_agentmesh_v1_types_proto_init()
 	file_agentmesh_v1_schedule_proto_msgTypes[1].OneofWrappers = []any{
 		(*ScheduleTrigger_Cron)(nil),

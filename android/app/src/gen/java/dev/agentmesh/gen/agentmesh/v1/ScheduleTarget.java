@@ -217,7 +217,7 @@ public  final class ScheduleTarget extends
    * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string repo = 4 [json_name = "repo"];</code>
+   * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The repo.
    */
   @java.lang.Override
@@ -229,7 +229,7 @@ public  final class ScheduleTarget extends
    * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string repo = 4 [json_name = "repo"];</code>
+   * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for repo.
    */
   @java.lang.Override
@@ -242,7 +242,7 @@ public  final class ScheduleTarget extends
    * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string repo = 4 [json_name = "repo"];</code>
+   * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The repo to set.
    */
   private void setRepo(
@@ -256,7 +256,7 @@ public  final class ScheduleTarget extends
    * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string repo = 4 [json_name = "repo"];</code>
+   * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    */
   private void clearRepo() {
 
@@ -267,7 +267,7 @@ public  final class ScheduleTarget extends
    * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
    * </pre>
    *
-   * <code>string repo = 4 [json_name = "repo"];</code>
+   * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The bytes for repo to set.
    */
   private void setRepoBytes(
@@ -1343,7 +1343,7 @@ public  final class ScheduleTarget extends
      * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string repo = 4 [json_name = "repo"];</code>
+     * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The repo.
      */
     @java.lang.Override
@@ -1355,7 +1355,7 @@ public  final class ScheduleTarget extends
      * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string repo = 4 [json_name = "repo"];</code>
+     * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The bytes for repo.
      */
     @java.lang.Override
@@ -1368,7 +1368,7 @@ public  final class ScheduleTarget extends
      * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string repo = 4 [json_name = "repo"];</code>
+     * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The repo to set.
      * @return This builder for chaining.
      */
@@ -1383,7 +1383,7 @@ public  final class ScheduleTarget extends
      * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string repo = 4 [json_name = "repo"];</code>
+     * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return This builder for chaining.
      */
     public Builder clearRepo() {
@@ -1396,7 +1396,7 @@ public  final class ScheduleTarget extends
      * The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
      * </pre>
      *
-     * <code>string repo = 4 [json_name = "repo"];</code>
+     * <code>string repo = 4 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The bytes for repo to set.
      * @return This builder for chaining.
      */

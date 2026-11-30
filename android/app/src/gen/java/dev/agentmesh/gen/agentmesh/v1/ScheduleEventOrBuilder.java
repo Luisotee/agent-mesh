@@ -27,7 +27,7 @@ public interface ScheduleEventOrBuilder extends
    * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
    * </pre>
    *
-   * <code>string repo = 2 [json_name = "repo"];</code>
+   * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The repo.
    */
   java.lang.String getRepo();
@@ -37,7 +37,7 @@ public interface ScheduleEventOrBuilder extends
    * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
    * </pre>
    *
-   * <code>string repo = 2 [json_name = "repo"];</code>
+   * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for repo.
    */
   com.google.protobuf.ByteString

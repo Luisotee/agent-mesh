@@ -69,7 +69,7 @@ public  final class ScheduleEvent extends
    * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
    * </pre>
    *
-   * <code>string repo = 2 [json_name = "repo"];</code>
+   * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The repo.
    */
   @java.lang.Override
@@ -82,7 +82,7 @@ public  final class ScheduleEvent extends
    * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
    * </pre>
    *
-   * <code>string repo = 2 [json_name = "repo"];</code>
+   * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @return The bytes for repo.
    */
   @java.lang.Override
@@ -96,7 +96,7 @@ public  final class ScheduleEvent extends
    * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
    * </pre>
    *
-   * <code>string repo = 2 [json_name = "repo"];</code>
+   * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The repo to set.
    */
   private void setRepo(
@@ -111,7 +111,7 @@ public  final class ScheduleEvent extends
    * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
    * </pre>
    *
-   * <code>string repo = 2 [json_name = "repo"];</code>
+   * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    */
   private void clearRepo() {
 
@@ -123,7 +123,7 @@ public  final class ScheduleEvent extends
    * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
    * </pre>
    *
-   * <code>string repo = 2 [json_name = "repo"];</code>
+   * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
    * @param value The bytes for repo to set.
    */
   private void setRepoBytes(
@@ -350,7 +350,7 @@ public  final class ScheduleEvent extends
      * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
      * </pre>
      *
-     * <code>string repo = 2 [json_name = "repo"];</code>
+     * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The repo.
      */
     @java.lang.Override
@@ -363,7 +363,7 @@ public  final class ScheduleEvent extends
      * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
      * </pre>
      *
-     * <code>string repo = 2 [json_name = "repo"];</code>
+     * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return The bytes for repo.
      */
     @java.lang.Override
@@ -377,7 +377,7 @@ public  final class ScheduleEvent extends
      * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
      * </pre>
      *
-     * <code>string repo = 2 [json_name = "repo"];</code>
+     * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The repo to set.
      * @return This builder for chaining.
      */
@@ -393,7 +393,7 @@ public  final class ScheduleEvent extends
      * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
      * </pre>
      *
-     * <code>string repo = 2 [json_name = "repo"];</code>
+     * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @return This builder for chaining.
      */
     public Builder clearRepo() {
@@ -407,7 +407,7 @@ public  final class ScheduleEvent extends
      * repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
      * </pre>
      *
-     * <code>string repo = 2 [json_name = "repo"];</code>
+     * <code>string repo = 2 [json_name = "repo", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
      * @param value The bytes for repo to set.
      * @return This builder for chaining.
      */
