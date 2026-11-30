@@ -1,8 +1,9 @@
-import { create, fromJson, type JsonValue } from '@bufbuild/protobuf'
+import { create, fromJson, type JsonValue, type MessageInitShape } from '@bufbuild/protobuf'
 import { ValueSchema, timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { createClient, type Client } from '@connectrpc/connect'
 import type { Transport } from '@connectrpc/connect'
 import { MeshService, type SpawnAgentRequest } from './gen/agentmesh/v1/mesh_pb'
+import { CreateScheduleRequestSchema } from './gen/agentmesh/v1/schedule_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
 
 export type MeshClient = Client<typeof MeshService>
