@@ -44,6 +44,7 @@ import dev.agentmesh.android.derive.hueOf
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.notify.Tab
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
 
 /**
  * Home: what needs the user, the live runs of every host as their leads, and where to start a lead. The drawer holds
@@ -102,7 +103,7 @@ fun HomeScreen(
             if (live.isNotEmpty()) item(key = "live-header") { SectionHeader("Live runs") }
             items(live, key = { "run:${it.hostId}:${it.run.id}" }) { r ->
                 val canAdd = r.run.status == dev.agentmesh.gen.agentmesh.v1.RunStatus.RUN_STATUS_OPEN && model.hosts.none { h -> h.hostId == r.hostId && h.readOnly }
-                LeadCard(r, model.many, model.hosts.firstOrNull { it.hostId == r.hostId }?.name.orEmpty(), canAdd) {
+                LeadCard(r, model.many, model.hosts.firstOrNull { it.hostId == r.hostId }?.name.orEmpty(), canAdd, model.agentWaits[r.hostId].orEmpty()) {
                     // A run with no agent yet offers to start one (when this device may).
                     val lead = r.lead
                     if (lead != null) onAgent(r.hostId, lead.id, Tab.Chat)
@@ -118,7 +119,7 @@ fun HomeScreen(
 
 /** A live run as its lead: the project in its colour, what the lead is doing, and its workers and reviewers folded in. */
 @Composable
-private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Boolean, onClick: () -> Unit) {
+private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Boolean, waits: Map<String, AgentWait>, onClick: () -> Unit) {
     val lead = r.lead
     val hue = LocalMeshTheme.current.hues[hueOf(lead?.repo.orEmpty()) - 1]
     val attention = r.needs > 0
@@ -127,7 +128,7 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
         colors = CardDefaults.cardColors(containerColor = if (attention) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead), size = 22.dp)
+            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id]), size = 22.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -135,7 +136,7 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
                     style = MaterialTheme.typography.labelMedium, color = hue, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    lead?.let(::statusSentence) ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    lead?.let { statusSentence(it, waits[it.id]) } ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (attention) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val workers = allWorkers(r.workers).size

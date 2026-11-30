@@ -106,8 +106,9 @@ fun AgentScreen(
                     Column {
                         Text(agent.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, statusSentence(agent), size = 12.dp)
-                            Text(statusSentence(agent), Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val status = statusSentence(agent, state.agentWaits[agent.id])
+                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp)
+                            Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 } else Text("Agent")
@@ -138,7 +139,7 @@ fun AgentScreen(
                 ModelChip(runtime, agent, canChange = canAct, modifier = Modifier.widthIn(max = 260.dp))
                 PendingSwitch(agent, Modifier.weight(1f))
             }
-            TreeStrip(row, agent, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
+            TreeStrip(row, agent, waits = state.agentWaits, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
             AnimatedContent(
                 terminal, Modifier.weight(1f),
                 transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },

@@ -34,6 +34,7 @@ class ProjectsTest {
     private fun host(id: String = "h1", name: String = "wsl", runs: List<dev.agentmesh.gen.agentmesh.v1.Run>, agents: List<Agent>, waiting: Set<String> = emptySet(), up: Boolean = true) =
         SidebarHost(id, name, up, false, runs.associateBy { it.id }, agents.associateBy { it.id }, waiting)
 
+
     private val shop = "/home/u/shop-api"
     private val web = "/home/u/web"
 
@@ -154,6 +155,29 @@ class ProjectsTest {
         assertEquals(listOf(QuotaTone.Ok, QuotaTone.Warn, QuotaTone.Over, QuotaTone.Warn), lines.map { it.tone })
         assertEquals(95.0, lines.last().used, 0.0)
         assertFalse(quotaLines(usageView(GetUsageResponse.getDefaultInstance())).isNotEmpty())
+    }
+
+    @Test fun `the drawer folds ended agents into one Ended fold, and keeps one that failed or waits`() {
+        fun ended(id: String, code: Int) = a(id, shop, parent = "lead", state = AgentState.AGENT_STATE_EXITED).toBuilder().setExitCode(code).build()
+        val retired = a("retired", shop, parent = "lead", state = AgentState.AGENT_STATE_RETIRED)
+        val ag = listOf(
+            a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT),
+            ended("done", 0),
+            retired,
+            ended("failed", 1),
+            ended("waiting", 0),
+        )
+        val h = host(runs = listOf(run("r1")), agents = ag, waiting = setOf("waiting"))
+        val folded = leadRows(h, hideEnded = true).single()
+        assertEquals(listOf("done", "retired"), folded.ended.map { it.id })
+        assertEquals(setOf("failed", "waiting"), folded.workers.map { it.agent.id }.toSet())
+        // What the drawer draws keeps the fold; the strip (no hideEnded) still sees every agent.
+        val project = buildProjects(listOf(h), emptyMap()).single()
+        assertEquals(listOf("done", "retired"), project.runs.single().ended.map { it.id })
+        assertTrue(leadRows(h).single().ended.isEmpty())
+        // An ended agent still counts for "needs you" and keeps its run out of Earlier.
+        assertEquals(1, folded.needs)
+        assertFalse(folded.earlier)
     }
 
     @Test fun `a typed path is made the way the runs name it`() {

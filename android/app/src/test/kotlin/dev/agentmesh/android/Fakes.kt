@@ -283,6 +283,17 @@ class RecordingApi : MeshApi {
         return waitingList ?: throw ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method")
     }
 
+    /** What `ListAgentWaits` answers; null is a host too old to have the action. */
+    @Volatile var agentWaitRows: List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow>? = null
+    var agentWaitListings = 0
+    @Volatile var failAgentWaits: Exception? = null
+
+    override suspend fun listAgentWaits(): List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow> {
+        agentWaitListings++
+        failAgentWaits?.let { throw it }
+        return agentWaitRows ?: throw ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method")
+    }
+
     /** Pull requests by run id. */
     @Volatile var pullRequests: Map<String, List<dev.agentmesh.gen.agentmesh.v1.AgentPullRequests>> = emptyMap()
     val prListings = java.util.Collections.synchronizedList(mutableListOf<String>())

@@ -35,6 +35,8 @@ import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitRow
+import dev.agentmesh.gen.agentmesh.v1.ListAgentWaitsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPullRequestsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListWaitingRequest
@@ -100,7 +102,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listPullRequests", "holdPullRequest", "getUsage", "getCost",
+    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost",
     "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
 )
@@ -214,6 +216,9 @@ interface MeshApi {
 
     /** What waits on the user, as the host says (`mesh waiting`). */
     suspend fun listWaiting(): List<Waiting>
+
+    /** What each idle agent waits on (its background job, a wait it declared, an answer owed), as the host says. */
+    suspend fun listAgentWaits(): List<AgentWaitRow>
 
     /** The pull requests of the change workers of [runId], from GitHub (the host caches two minutes). */
     suspend fun listPullRequests(runId: String): List<AgentPullRequests>
@@ -382,6 +387,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun listAgents(): List<Agent> = service.listAgents(ListAgentsRequest.getDefaultInstance()).ok().agentsList
 
     override suspend fun listWaiting(): List<Waiting> = service.listWaiting(ListWaitingRequest.getDefaultInstance()).ok().waitingList
+
+    override suspend fun listAgentWaits(): List<AgentWaitRow> =
+        service.listAgentWaits(ListAgentWaitsRequest.getDefaultInstance()).ok().waitsList
 
     override suspend fun listPullRequests(runId: String): List<AgentPullRequests> =
         service.listPullRequests(ListPullRequestsRequest.newBuilder().setRunId(runId).build()).ok().agentsList

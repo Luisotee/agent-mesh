@@ -38,6 +38,46 @@ class HostRefresherTest {
         assertEquals(listOf("r1"), api.prListings.toList())
     }
 
+    @Test fun `a synced connection lists what each idle agent waits on`() = runTest {
+        val api = RecordingApi().apply {
+            agentWaitRows = listOf(
+                dev.agentmesh.gen.agentmesh.v1.AgentWaitRow.newBuilder().setAgentId("w1")
+                    .setWait(dev.agentmesh.gen.agentmesh.v1.AgentWait.newBuilder().setKind(dev.agentmesh.gen.agentmesh.v1.AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND).setDetail("go test ./...")).build(),
+            )
+        }
+        val rig = Rig(api, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.synced(); runCurrent()
+        assertEquals(listOf("go test ./..."), rig.state.agentWaits.map { it.value.detail })
+        assertEquals(1, api.agentWaitListings)
+    }
+
+    @Test fun `a wait, a task and a report read the agent waits again, and the list is polled`() = runTest {
+        val api = RecordingApi().apply { agentWaitRows = emptyList() }
+        val rig = Rig(api, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.start(); rig.refresher.synced(); runCurrent()
+        api.agentWaitRows = listOf(dev.agentmesh.gen.agentmesh.v1.AgentWaitRow.newBuilder().setAgentId("w1")
+            .setWait(dev.agentmesh.gen.agentmesh.v1.AgentWait.newBuilder().setKind(dev.agentmesh.gen.agentmesh.v1.AgentWaitKind.AGENT_WAIT_KIND_REPORTED).setFrom("lead")).build())
+        val base = api.agentWaitListings
+        rig.refresher.event(messageSent(2, message("m1", from = "w1", to = "lead", type = MessageType.MESSAGE_TYPE_DONE)).event)
+        advanceTimeBy(250); runCurrent()
+        assertEquals(base + 1, api.agentWaitListings)
+        assertEquals("lead", rig.state.agentWaits["w1"]!!.from)
+        // A job ends and a deadline passes with no event: the ticker asks again.
+        advanceTimeBy(15_100); runCurrent()
+        assertEquals(base + 2, api.agentWaitListings)
+        rig.refresher.stop()
+    }
+
+    @Test fun `a host that doesn't know ListAgentWaits keeps the words it had and says so once`() = runTest {
+        val api = RecordingApi().apply { failAgentWaits = dev.agentmesh.android.net.ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method") }
+        val rig = Rig(api, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.start(); rig.refresher.synced(); runCurrent()
+        advanceTimeBy(15_100); runCurrent()
+        assertEquals(1, rig.logs.count { "idle agents wait on" in it })
+        assertTrue(rig.state.agentWaits.isEmpty())
+        rig.refresher.stop()
+    }
+
     @Test fun `a closed run's pull requests are not asked for`() = runTest {
         val api = RecordingApi()
         val rig = Rig(api, backgroundScope, runs = listOf(run("r1"), run("r2", status = dev.agentmesh.gen.agentmesh.v1.RunStatus.RUN_STATUS_CLOSED)))
@@ -89,10 +129,10 @@ class HostRefresherTest {
         val rig = Rig(api, backgroundScope)
         rig.refresher.synced(); runCurrent()
         assertNull(rig.state.waiting)
-        assertEquals(1, rig.logs.size)
+        assertEquals(1, rig.logs.count { "what waits on you" in it })
         rig.refresher.event(stateChanged(2, "w1", AgentState.AGENT_STATE_IDLE, AgentState.AGENT_STATE_WORKING).event)
         advanceTimeBy(300); runCurrent()
-        assertEquals(1, rig.logs.size)
+        assertEquals(1, rig.logs.count { "what waits on you" in it })
     }
 
     @Test fun `the agents are listed again every 30 s, a quiet one shows as unknown, and an event in between wins`() = runTest {
@@ -225,7 +265,7 @@ class HostRefresherTest {
         // The connection syncs again while that listing is out; it fails after that.
         rig.refresher.synced(); runCurrent()
         gate.complete(Unit); runCurrent()
-        assertEquals(0, rig.logs.count { "agents" in it })
+        assertEquals(0, rig.logs.count { "refresh the agents" in it })
         rig.refresher.stop()
     }
 }

@@ -3,6 +3,8 @@ package dev.agentmesh.android.store
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitRow
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.Event
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
@@ -59,6 +61,11 @@ data class HostState(
      * host first answered, or when it can't (an older daemon): the screens then derive it from the messages.
      */
     val waiting: List<Waiting>? = null,
+    /**
+     * What each idle agent waits on (`ListAgentWaits`), by agent id, kept up to date by `HostRefresher`; an agent with no
+     * entry is worded as waiting for a message (or as the screens derive it, on an older host).
+     */
+    val agentWaits: Map<String, AgentWait> = emptyMap(),
     /** Each change worker's pull requests (`ListPullRequests`) by agent id: read at connect and every minute, and kept by `PullRequestChanged`. */
     val pullRequests: Map<String, AgentPullRequests> = emptyMap(),
     /** The host's settings with their schemas, by key. */
@@ -317,6 +324,17 @@ fun withPullRequest(mine: AgentPullRequests?, pr: dev.agentmesh.gen.agentmesh.v1
 
 /** The host's answer to `ListWaiting`, which replaces the last one. */
 fun withWaiting(s: HostState, list: List<Waiting>): HostState = s.copy(waiting = list)
+
+/**
+ * The host's answer to `ListAgentWaits`, which replaces the last one; a wait that did not change keeps its object, so a
+ * row that shows it is not redrawn (`AgentWait` is a generated message with value equality, so this only skips the copy).
+ */
+fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>): HostState {
+    val next = LinkedHashMap<String, AgentWait>(rows.size)
+    for (r in rows) if (r.hasWait()) next[r.agentId] = s.agentWaits[r.agentId]?.takeIf { it == r.wait } ?: r.wait
+    if (next.keys == s.agentWaits.keys && next.all { (k, v) -> s.agentWaits[k] === v }) return s
+    return s.copy(agentWaits = next)
+}
 
 /** The host's answer to `ListPullRequests`, which replaces the last one. */
 fun withPullRequests(s: HostState, list: List<AgentPullRequests>): HostState = s.copy(pullRequests = list.associateBy { it.agentId })
