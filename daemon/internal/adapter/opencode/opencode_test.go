@@ -162,6 +162,37 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	}
 }
 
+// A planning launch runs as the plan agent's name, in its own namespace: a plan never reuses the agent a session's last
+// message ran on (the built-in `plan` agent keeps a session's stored model), and an exec launch of the same model and
+// effort gets the plain name.
+func TestPlanModeUsesThePlanAgentName(t *testing.T) {
+	a := New()
+	root := t.TempDir()
+	agentOf := func(plan bool) string {
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: root, Repo: root,
+			Binary: "/opt/opencode", Model: "opencode/beam-free", Effort: "high", PlanMode: plan, DenyEdits: plan,
+			Env: map[string]string{"HOME": root},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, arg := range res.Msg.Argv {
+			if arg == "--agent" && i+1 < len(res.Msg.Argv) {
+				return res.Msg.Argv[i+1]
+			}
+		}
+		return ""
+	}
+	plan, exec := agentOf(true), agentOf(false)
+	if want := PlanAgentName("opencode/beam-free", "high"); plan != want {
+		t.Errorf("the plan launch's agent = %q, want %q", plan, want)
+	}
+	if want := AgentName("opencode/beam-free", "high"); exec != want || exec == plan {
+		t.Errorf("the exec launch's agent = %q, want %q (and not the plan agent)", exec, want)
+	}
+}
+
 // A launch gets the share's skills (its own per-launch source, never the user's), the delegate-family skill IDs denied,
 // and the MCP servers the daemon picked for it, in OpenCode's own `mcp` shape.
 func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {

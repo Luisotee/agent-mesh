@@ -389,6 +389,14 @@ func AgentName(model, effort string) string {
 	return "mesh-" + hex.EncodeToString(u[:])[:6]
 }
 
+// PlanAgentName is the agent name of a worker in its plan phase: the same deterministic naming under a prefix of its
+// own, so a plan launch never reuses the agent a session's last message ran on (the built-in `plan` agent keeps a
+// session's stored model, so `-m` does not hold under its name), and a re-plan or a quota switch holds the model.
+func PlanAgentName(model, effort string) string {
+	u := uuid.NewSHA1(uuid.NameSpaceURL, []byte("plan|"+model+"|"+effort))
+	return "mesh-plan-" + hex.EncodeToString(u[:])[:6]
+}
+
 type orderedKV struct {
 	key string
 	val string
@@ -673,6 +681,11 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		effort = namedEffort
 	}
 	agentName := AgentName(model, effort)
+	if m.PlanMode {
+		// The plan phase runs as the mesh's own plan agent: the built-in `plan` agent stores the session's model, so a
+		// re-plan or a switch would run on the old one (`AgentName`'s per-model names exist for that).
+		agentName = PlanAgentName(model, effort)
+	}
 	agentCfg := map[string]any{
 		"mode": "primary",
 	}
