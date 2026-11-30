@@ -307,6 +307,32 @@ public interface RunOverviewOrBuilder extends
 
   /**
    * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.BacklogItem> 
+      getBacklogList();
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.BacklogItem getBacklog(int index);
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  int getBacklogCount();
+
+  /**
+   * <pre>
    * The lead's decisions, newest first (the last 20).
    * </pre>
    *
