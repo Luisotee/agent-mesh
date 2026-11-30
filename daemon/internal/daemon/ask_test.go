@@ -725,3 +725,22 @@ func TestAnAnswersFileThatCantBeWrittenDoesNotFailTheReviewersReport(t *testing.
 		t.Errorf("the answer is not in the ask: %v", list.Msg.Asks)
 	}
 }
+
+func TestASingleReviewerRunsOnAProfile(t *testing.T) {
+	a := startAuthor(t, "")
+	a.pr.push(t, "the feature")
+	if _, err := a.device.Mesh.SetProfile(context.Background(), connect.NewRequest(&v1.SetProfileRequest{
+		Meta: meta(""), Name: "rev", Body: `{"note":"a reviewer","kind":"claude","tier":"mid","model":["haiku"],"effort":"low","review_effort":"low"}`})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Size: "small", Profile: "rev", Body: "mind the retry"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Agents) != 1 {
+		t.Fatalf("%d reviewers", len(res.Agents))
+	}
+	if got := res.Agents[0]; got.Profile != "rev" || got.Tier != "mid" || got.Model != "haiku" || got.Effort != "low" {
+		t.Errorf("the reviewer: %+v", got)
+	}
+}

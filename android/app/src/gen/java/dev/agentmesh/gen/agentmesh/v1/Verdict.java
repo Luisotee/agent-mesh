@@ -25,6 +25,7 @@ public  final class Verdict extends
     tier_ = "";
     judge_ = "";
     effort_ = "";
+    profile_ = "";
   }
   private int bitField0_;
   public static final int REVIEWER_FIELD_NUMBER = 1;
@@ -570,6 +571,73 @@ public  final class Verdict extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     effort_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROFILE_FIELD_NUMBER = 13;
+  private java.lang.String profile_;
+  /**
+   * <pre>
+   * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+   * </pre>
+   *
+   * <code>string profile = 13 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  @java.lang.Override
+  public java.lang.String getProfile() {
+    return profile_;
+  }
+  /**
+   * <pre>
+   * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+   * </pre>
+   *
+   * <code>string profile = 13 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProfileBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(profile_);
+  }
+  /**
+   * <pre>
+   * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+   * </pre>
+   *
+   * <code>string profile = 13 [json_name = "profile"];</code>
+   * @param value The profile to set.
+   */
+  private void setProfile(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    profile_ = value;
+  }
+  /**
+   * <pre>
+   * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+   * </pre>
+   *
+   * <code>string profile = 13 [json_name = "profile"];</code>
+   */
+  private void clearProfile() {
+
+    profile_ = getDefaultInstance().getProfile();
+  }
+  /**
+   * <pre>
+   * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+   * </pre>
+   *
+   * <code>string profile = 13 [json_name = "profile"];</code>
+   * @param value The bytes for profile to set.
+   */
+  private void setProfileBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    profile_ = value.toStringUtf8();
 
   }
 
@@ -1242,6 +1310,75 @@ public  final class Verdict extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+     * </pre>
+     *
+     * <code>string profile = 13 [json_name = "profile"];</code>
+     * @return The profile.
+     */
+    @java.lang.Override
+    public java.lang.String getProfile() {
+      return instance.getProfile();
+    }
+    /**
+     * <pre>
+     * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+     * </pre>
+     *
+     * <code>string profile = 13 [json_name = "profile"];</code>
+     * @return The bytes for profile.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProfileBytes() {
+      return instance.getProfileBytes();
+    }
+    /**
+     * <pre>
+     * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+     * </pre>
+     *
+     * <code>string profile = 13 [json_name = "profile"];</code>
+     * @param value The profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfile(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProfile(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+     * </pre>
+     *
+     * <code>string profile = 13 [json_name = "profile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProfile() {
+      copyOnWrite();
+      instance.clearProfile();
+      return this;
+    }
+    /**
+     * <pre>
+     * The profile the reviewer's agent ran on (its own names, or `&lt;kind&gt;-&lt;tier&gt;` for a built-in), if any.
+     * </pre>
+     *
+     * <code>string profile = 13 [json_name = "profile"];</code>
+     * @param value The bytes for profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfileBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProfileBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Verdict)
   }
   @java.lang.Override
@@ -1271,11 +1408,12 @@ public  final class Verdict extends
             "judge_",
             "declinedBlocking_",
             "effort_",
+            "profile_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\u0208\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004\t\u1009\u0000\n\u0208\u000b" +
-              "\u0004\f\u0208";
+              "\u0004\f\u0208\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

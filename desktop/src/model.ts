@@ -8,8 +8,8 @@ import { messageLoader } from './messages'
 import { hostRefresher } from './refresh'
 import { isLive, noticeFor } from './notify'
 import { appPrefs } from './prefs'
-import { listSettings, startSetup } from './actions'
-import { applyFrame, createHostStore, setSettings, storeSink, type HostStore } from './store'
+import { listProfiles, listSettings, startSetup } from './actions'
+import { applyFrame, createHostStore, setProfiles, setSettings, storeSink, type HostStore } from './store'
 import type { Frame } from './connection'
 import { hostTransport } from './transport'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
@@ -65,7 +65,10 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
     onFrame: (f) => {
       const before = store.getState()
       sink.onFrame(f)
-      if (f.case === 'event' && f.value.payload.case === 'settingChanged') pendingSettings.push(f)
+      if (f.case === 'event' && f.value.payload.case === 'settingChanged') {
+        pendingSettings.push(f)
+        if (f.value.payload.value.key === 'profiles') void listProfiles(client).then((r) => store.setState(setProfiles(r.profiles))).catch(() => {})
+      }
       if (f.case === 'view') hooks?.view(info.id, f.value, appPrefs(before.settings).openViews)
       if (f.case === 'shell') hooks?.shell(info.id, f.value)
       if (f.case === 'event') refresher.event(f.value)
@@ -87,6 +90,9 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
         void loader.resync(f.value.runs)
         const mine = ++settingsLoad
         pendingSettings = []
+        void listProfiles(client)
+          .then((r) => store.setState(setProfiles(r.profiles)))
+          .catch((e: unknown) => sink.log(`couldn't load the profiles: ${e instanceof Error ? e.message : String(e)}`))
         void listSettings(client)
           .then((r) => {
             if (mine !== settingsLoad) return

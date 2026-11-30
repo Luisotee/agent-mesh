@@ -352,4 +352,48 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutBytes();
+
+  /**
+   * <pre>
+   * A profile to run on (`mesh profiles`): it sets the kind (a different `kind` is refused) and the tier class (a
+   * `tier` with it is refused); its chain, efforts, MCP servers and tools apply. `model` and `effort` still
+   * override and pin, as with a tier.
+   * </pre>
+   *
+   * <code>string profile = 18 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * A profile to run on (`mesh profiles`): it sets the kind (a different `kind` is refused) and the tier class (a
+   * `tier` with it is refused); its chain, efforts, MCP servers and tools apply. `model` and `effort` still
+   * override and pin, as with a tier.
+   * </pre>
+   *
+   * <code>string profile = 18 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
+
+  /**
+   * <pre>
+   * The execution profile, when known before the plan is read; like `exec_tier`, it needs `plan`.
+   * </pre>
+   *
+   * <code>string exec_profile = 19 [json_name = "execProfile"];</code>
+   * @return The execProfile.
+   */
+  java.lang.String getExecProfile();
+  /**
+   * <pre>
+   * The execution profile, when known before the plan is read; like `exec_tier`, it needs `plan`.
+   * </pre>
+   *
+   * <code>string exec_profile = 19 [json_name = "execProfile"];</code>
+   * @return The bytes for execProfile.
+   */
+  com.google.protobuf.ByteString
+      getExecProfileBytes();
 }

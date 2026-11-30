@@ -98,4 +98,26 @@ public interface SwitchAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWhyBytes();
+
+  /**
+   * <pre>
+   * A profile of the agent's kind to move it to (`mesh profiles`): it sets the phase's tier class and profile. An
+   * `effort` may go with it; `tier`, `model` and `next` may not. `tier` clears the phase's profile, `model` too.
+   * </pre>
+   *
+   * <code>string profile = 8 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * A profile of the agent's kind to move it to (`mesh profiles`): it sets the phase's tier class and profile. An
+   * `effort` may go with it; `tier`, `model` and `next` may not. `tier` clears the phase's profile, `model` too.
+   * </pre>
+   *
+   * <code>string profile = 8 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
 }
