@@ -1143,6 +1143,12 @@ func (t *Tx) AddModelLimitHit(kind, model string, hitAt, resetsAt time.Time, tok
 	return err
 }
 
+// PruneModelLimitHits drops free-model hits older than `before` (they are only shown for 7 days).
+func (t *Tx) PruneModelLimitHits(before time.Time) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limit_hits WHERE hit_at < ?`, nanos(before))
+	return err
+}
+
 // ModelLimitHits are the free-model hits of kind since `since`, oldest first.
 func (r Reader) ModelLimitHits(kind string, since time.Time) ([]ModelLimitHit, error) {
 	rows, err := r.q.QueryContext(r.ctx, `SELECT kind, model, hit_at, resets_at, tokens_since_reset FROM model_limit_hits

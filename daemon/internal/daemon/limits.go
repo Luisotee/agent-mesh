@@ -70,7 +70,12 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	// An OpenCode free model's daily cap is worth showing: record the hit (no token count on the write path).
 	if a.Kind == opencode.Kind && a.Model != "" && !goModel(a.Kind, a.Model) {
 		if costs, ok := d.openCodeCosts(); ok && costs[a.Model] == opencode.CostZero {
-			_ = tx.AddModelLimitHit(a.Kind, a.Model, at, until, 0)
+			if err := tx.AddModelLimitHit(a.Kind, a.Model, at, until, 0); err != nil {
+				return err
+			}
+			if err := tx.PruneModelLimitHits(at.Add(-8 * 24 * time.Hour)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

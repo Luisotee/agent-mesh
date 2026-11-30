@@ -156,8 +156,8 @@ function UsageOf({ host }: { host: HostRuntime }) {
                         <td className="py-1 pr-3 font-mono text-xs">{f.model}</td>
                         <td className="py-1 pr-3 text-right tabular-nums">{f.hits} hit(s) this week</td>
                         <td className="py-1 text-xs text-muted-foreground">
-                          {f.lastHit ? `last ${f.lastHit.toLocaleTimeString()}, ` : ''}
-                          {f.resetsAt ? `resets ${f.resetsAt.toLocaleTimeString()}` : ''}
+                          {f.lastHit ? `last ${f.lastHit.toLocaleString()}` : ''}
+                          {f.resetsAt ? `, resets ${f.resetsAt.toLocaleString()}` : ''}
                           {f.estDailyTokens > 0 ? ` (≈ ${tokens(f.estDailyTokens)} tokens a day)` : ''}
                         </td>
                       </tr>

@@ -9,4 +9,4 @@ CREATE TABLE model_limit_hits (
   tokens_since_reset INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE INDEX model_limit_hits_kind_model_hit ON model_limit_hits (kind, model, hit_at);
+CREATE INDEX model_limit_hits_kind_hit ON model_limit_hits (kind, hit_at);

@@ -932,14 +932,13 @@ func (d *Daemon) agyTierNames() []string {
 // GetUsage reports Claude quota windows, agy quota rows, and each agy tier's current pick.
 func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	r := d.store.Read(ctx)
-	stop := d.quotaStop(r)
 	refresh := req.Msg.Refresh
 	climits, alimits := d.reserveLimits(r, "claude"), d.reserveLimits(r, "agy")
 
 	out := &v1.GetUsageResponse{
-		QuotaStop:         int32(math.Round(stop)),
-		MinQuota:          int32(math.Round(100 - stop)),
-		QuotaStopWeekly:   int32(math.Round(alimits.weekly)),
+		QuotaStop:         int32(math.Round(climits.short)),
+		MinQuota:          int32(math.Round(100 - climits.short)),
+		QuotaStopWeekly:   int32(math.Round(climits.weekly)),
 		ReviewsOnlyClaude: int32(math.Round(climits.reviews)),
 		ReviewsOnlyAgy:    int32(math.Round(alimits.reviews)),
 		SplitReserves:     true,
@@ -1041,9 +1040,8 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		if !gm.FetchedAt.IsZero() {
 			out.GoFetchedAt = timestamppb.New(gm.FetchedAt)
 		}
-		if refresh {
-			out.GoSource = "live"
-		} else {
+		out.GoSource = gm.Source
+		if out.GoSource == "" {
 			out.GoSource = "cache"
 		}
 		nowGo := d.now()
@@ -1081,7 +1079,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			if h.HitAt.After(a.last) {
 				a.last = h.HitAt
 			}
-			if h.ResetsAt.After(a.resets) {
+			if h.ResetsAt.After(d.now()) && h.ResetsAt.After(a.resets) {
 				a.resets = h.ResetsAt
 			}
 			a.tokens = append(a.tokens, h.TokensSinceReset)
@@ -1089,7 +1087,10 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		sort.Strings(models)
 		for _, m := range models {
 			a := by[m]
-			fl := &v1.FreeModelLimit{Model: m, Hits: a.hits, LastHit: timestamppb.New(a.last), ResetsAt: timestamppb.New(a.resets)}
+			fl := &v1.FreeModelLimit{Model: m, Hits: a.hits, LastHit: timestamppb.New(a.last)}
+			if !a.resets.IsZero() {
+				fl.ResetsAt = timestamppb.New(a.resets)
+			}
 			if len(a.tokens) >= 3 {
 				sorted := append([]int64(nil), a.tokens...)
 				sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
@@ -1155,11 +1156,16 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 	}
 
 	formatSummary := func(over bool, r store.Reader) string {
-		stop, weekly := d.quotaStop(r), d.percentSetting(r, "quota_stop_weekly", 90)
-		if over {
-			return fmt.Sprintf("reserve off: new tasks allowed past %.0f%% quota_stop (5h) and %.0f%% quota_stop_weekly, and past any reviews-only line", stop, weekly)
+		var plans []string
+		for _, kind := range []string{"claude", "agy", opencode.Kind} {
+			lim := d.reserveLimits(r, kind)
+			plans = append(plans, fmt.Sprintf("%s %.0f%%/%.0f%%", planOf(kind), lim.short, lim.weekly))
 		}
-		s := fmt.Sprintf("reserve on: new tasks stop at %.0f%% quota_stop (5h) and %.0f%% quota_stop_weekly (weekly)", stop, weekly)
+		joined := strings.Join(plans, ", ")
+		if over {
+			return "reserve off: new tasks allowed past the plan reserves (" + joined + ", 5h/weekly), and past any reviews-only line"
+		}
+		s := "reserve on: new tasks stop at " + joined + " (5h/weekly, the plan's own keys)"
 		for _, kind := range []string{"claude", "agy"} {
 			if at := d.reserveLimits(r, kind).reviews; at < 100 {
 				s += fmt.Sprintf("; %s takes only PR reviews from %.0f%% (quota_reviews_only.%s)", kind, at, kind)

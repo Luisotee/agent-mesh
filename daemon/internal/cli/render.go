@@ -6,6 +6,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/skip2/go-qrcode"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -205,15 +206,16 @@ func renderUsage(m proto.Message, w io.Writer) {
 	}
 	if len(u.FreeLimits) > 0 {
 		var parts []string
+		now := time.Now()
 		for _, f := range u.FreeLimits {
-			last, res := "?", "?"
+			last := "?"
 			if f.LastHit != nil {
-				last = f.LastHit.AsTime().Local().Format("15:04")
+				last = clockOf(f.LastHit.AsTime(), now)
 			}
+			line := fmt.Sprintf("%s %d hit(s) this week, last %s", f.Model, f.Hits, last)
 			if f.ResetsAt != nil {
-				res = f.ResetsAt.AsTime().Local().Format("15:04")
+				line += ", resets " + clockOf(f.ResetsAt.AsTime(), now)
 			}
-			line := fmt.Sprintf("%s %d hit(s) this week, last %s, resets %s", f.Model, f.Hits, last, res)
 			if f.EstDailyTokens > 0 {
 				line += fmt.Sprintf(" (≈ %s tokens a day)", tokensText(f.EstDailyTokens))
 			}
@@ -852,8 +854,18 @@ func costCell(bm *v1.ModelPhaseCost) string {
 		kind := "free"
 		if strings.HasPrefix(bm.Model, "opencode-go/") {
 			kind = "Go"
+		} else if bm.ProviderUsd != 0 {
+			kind = "paid" // a paid Zen model: its dollars are real, not a free model's
 		}
 		return fmt.Sprintf("%.2f (%s)", bm.ProviderUsd, kind)
 	}
 	return fmt.Sprintf("%.2f", bm.Usd)
+}
+
+// clockOf is a time as "15:04" when it is today, else "Jan 2 15:04" (a hit or reset days old must not read as today's).
+func clockOf(t, now time.Time) string {
+	if t.Local().YearDay() == now.Local().YearDay() && t.Local().Year() == now.Local().Year() {
+		return t.Local().Format("15:04")
+	}
+	return t.Local().Format("Jan 2 15:04")
 }

@@ -153,7 +153,12 @@ fun costView(r: GetCostResponse): CostView {
     }))
     if (r.byModelCount > 0) sections.add(CostSection("By model and phase", r.byModelList.map {
         val cost = if (it.providerUsd != 0.0 || it.model.startsWith("opencode-go/") || it.model.startsWith("opencode/")) {
-            String.format(Locale.US, "%.2f (%s)", it.providerUsd, if (it.model.startsWith("opencode-go/")) "Go" else "free")
+            val kind = when {
+                it.model.startsWith("opencode-go/") -> "Go"
+                it.providerUsd != 0.0 -> "paid"
+                else -> "free"
+            }
+            String.format(Locale.US, "%.2f (%s)", it.providerUsd, kind)
         } else approx(it.usd)
         CostRow("${it.model} · ${it.phase.ifEmpty { "-" }} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), cost)
     }))

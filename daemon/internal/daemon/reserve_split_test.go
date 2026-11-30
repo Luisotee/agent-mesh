@@ -167,7 +167,8 @@ func TestAgyWeeklyRowsHaveTheWeeklyReserve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Msg.QuotaStopWeekly != 95 || u.Msg.ReviewsOnlyAgy != 70 || u.Msg.ReviewsOnlyClaude != 100 {
+	// QuotaStopWeekly is Claude's (the plan the top-level pair describes): agy's 95 is its own key and no global field.
+	if u.Msg.QuotaStopWeekly != 90 || u.Msg.ReviewsOnlyAgy != 70 || u.Msg.ReviewsOnlyClaude != 100 {
 		t.Errorf("GetUsage lines = weekly %d, agy %d, claude %d", u.Msg.QuotaStopWeekly, u.Msg.ReviewsOnlyAgy, u.Msg.ReviewsOnlyClaude)
 	}
 	for _, r := range u.Msg.AgyRows {

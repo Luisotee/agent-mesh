@@ -159,6 +159,7 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 				p := goPrice{in: *info.Cost.Input, out: *info.Cost.Output}
 				if info.Cost.Cache.Read != nil {
 					p.cacheRead = *info.Cost.Cache.Read
+					p.hasCache = true
 				}
 				if info.Cost.Cache.Write != nil {
 					p.cacheWrite = *info.Cost.Cache.Write

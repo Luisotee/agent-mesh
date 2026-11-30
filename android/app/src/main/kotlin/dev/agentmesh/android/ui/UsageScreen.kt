@@ -160,7 +160,7 @@ private fun QuotaSection(v: UsageView, now: Long) {
             Text("OpenCode free models", style = MaterialTheme.typography.titleSmall)
             v.freeLimits.forEach { f ->
                 Text(
-                    "${f.model}: ${f.hits} hit(s) this week" + (if (f.resetsAtMs != null) ", resets ${dayAndTime.format(Date(f.resetsAtMs))}" else "") + (if (f.estDailyTokens > 0) " · ≈ ${tokens(f.estDailyTokens)} tokens a day" else ""),
+                    "${f.model}: ${f.hits} hit(s) this week" + (if (f.lastHitMs != null) ", last ${dayAndTime.format(Date(f.lastHitMs))}" else "") + (if (f.resetsAtMs != null) ", resets ${dayAndTime.format(Date(f.resetsAtMs))}" else "") + (if (f.estDailyTokens > 0) " · ≈ ${tokens(f.estDailyTokens)} tokens a day" else ""),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

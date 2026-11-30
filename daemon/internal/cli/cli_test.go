@@ -918,3 +918,21 @@ func TestRenderPairDrawsAQRCodeAndTheLink(t *testing.T) {
 		t.Error("pair has no --format flag")
 	}
 }
+
+// A by-model row's dollars and label: Claude's price, or an OpenCode row's provider dollars marked Go (the plan),
+// paid (a Zen model with real dollars) or free (no dollars).
+func TestCostCellLabelsOpenCodeRowsByCost(t *testing.T) {
+	for _, tc := range []struct {
+		row  *v1.ModelPhaseCost
+		want string
+	}{
+		{&v1.ModelPhaseCost{Model: "opus", Usd: 0.02}, "0.02"},
+		{&v1.ModelPhaseCost{Model: "opencode-go/deepseek-v4.1-flash", ProviderUsd: 0.24}, "0.24 (Go)"},
+		{&v1.ModelPhaseCost{Model: "opencode/gpt-paid", ProviderUsd: 2.5}, "2.50 (paid)"},
+		{&v1.ModelPhaseCost{Model: "opencode/deepseek-v4.1-flash-free"}, "0.00 (free)"},
+	} {
+		if got := costCell(tc.row); got != tc.want {
+			t.Errorf("costCell(%s) = %q, want %q", tc.row.Model, got, tc.want)
+		}
+	}
+}

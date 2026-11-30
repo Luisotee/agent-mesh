@@ -275,7 +275,8 @@ const counts = (c: Counts) => [tokens(c.input), tokens(c.w1 + c.w5), tokens(c.ou
 /** A by-model row's dollars: Claude's API-equivalent price, or an OpenCode provider's own (reported or estimated). */
 function modelCost(m: GetCostResponse['byModel'][number]): string {
   if (m.providerUsd !== 0 || m.model.startsWith('opencode-go/') || m.model.startsWith('opencode/')) {
-    return `${m.providerUsd.toFixed(2)} (${m.model.startsWith('opencode-go/') ? 'Go' : 'free'})`
+    const kind = m.model.startsWith('opencode-go/') ? 'Go' : m.providerUsd !== 0 ? 'paid' : 'free'
+    return `${m.providerUsd.toFixed(2)} (${kind})`
   }
   return m.usd.toFixed(2)
 }

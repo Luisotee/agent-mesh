@@ -1469,7 +1469,12 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				if usd == 0 {
 					// OpenCode 2.2+ reports no cost: price the call from the model's listed prices, marked as an estimate.
 					if p, ok := d.openCodePrice(rc.Model); ok && (p.in > 0 || p.out > 0) {
-						usd = (float64(rc.Input)*p.in + float64(rc.Output)*p.out + float64(rc.Read)*p.cacheRead + float64(rc.Write)*p.cacheWrite) / 1e6
+						// A listing with no cache prices prices cached tokens as input rather than at 0.
+						cacheRead, cacheWrite := p.cacheRead, p.cacheWrite
+						if !p.hasCache {
+							cacheRead, cacheWrite = p.in, p.in
+						}
+						usd = (float64(rc.Input)*p.in + float64(rc.Output)*p.out + float64(rc.Read)*cacheRead + float64(rc.Write)*cacheWrite) / 1e6
 					}
 				}
 				calls[i] = costCall{id: rc.ID, t: rc.Time, model: rc.Model, cli: "opencode", input: rc.Input, w5: rc.Write, read: rc.Read, output: rc.Output, usd: usd}

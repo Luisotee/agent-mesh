@@ -35,7 +35,10 @@ const (
 const goGroup = opencodeGoPrefix + "*"
 
 // goPrice is a listed model's prices per 1M tokens.
-type goPrice struct{ in, out, cacheRead, cacheWrite float64 }
+type goPrice struct {
+	in, out, cacheRead, cacheWrite float64
+	hasCache                       bool
+}
 
 // goWindow is one of Go's meter windows.
 type goWindow struct {
@@ -49,6 +52,8 @@ type goWindow struct {
 type goMeter struct {
 	Windows   []goWindow `json:"windows"`
 	FetchedAt time.Time  `json:"fetched_at"`
+	// Source is how this reading was got: "live", "cache" or "none: <why>" (never stored on disk).
+	Source string `json:"-"`
 }
 
 // goModel reports whether kind/model is an OpenCode Go model (kind opencode, model "opencode-go/…").
@@ -180,6 +185,7 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 		if network && goMeterLocked(disk, now) {
 			d.applyGoMeterHolds(ctx, disk) // heal a cache written without its hold (a crash between the two)
 		}
+		disk.Source = "cache"
 		return disk, true
 	}
 	key, kerr := d.goKey()
@@ -195,6 +201,7 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 			noteUsageFailure(failedFile)
 		} else if len(m.Windows) > 0 {
 			m.FetchedAt = now
+			m.Source = "live"
 			if b, merr := json.Marshal(m); merr == nil {
 				_ = os.MkdirAll(filepath.Dir(usageFile), 0o700)
 				_ = fsutil.WriteAtomic(usageFile, b, 0o600)
@@ -205,9 +212,10 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 		}
 	}
 	if diskOK {
+		disk.Source = "cache"
 		return disk, true
 	}
-	return goMeter{}, false
+	return goMeter{Source: "none: no reading or no key"}, false
 }
 
 // applyGoMeterHolds holds every Go model when the meter reads locked, until that window resets.
@@ -313,7 +321,7 @@ func goWindowLength(key string) time.Duration {
 // goWindowElapsed is how far through a window time is, 0-100.
 func goWindowElapsed(w goWindow, now time.Time) float64 {
 	length := goWindowLength(w.Key)
-	if length <= 0 || w.ResetsAt.IsZero() {
+	if length <= 0 || w.ResetsAt.IsZero() || !now.Before(w.ResetsAt) {
 		return 0
 	}
 	left := w.ResetsAt.Sub(now)
