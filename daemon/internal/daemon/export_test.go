@@ -236,3 +236,13 @@ func FailingChecks(rollup []map[string]any) []string { return failingChecks(roll
 
 // PushPending is how many batches of events the push dispatcher has taken and not yet dispatched.
 func (d *Daemon) PushPending() int64 { return d.push.pending.Load() }
+
+// SchedulePass runs one pass of the schedule loop (due cron slots and new events).
+func (d *Daemon) SchedulePass(ctx context.Context) { d.schedulePass(ctx) }
+
+// ScheduleReconcile settles interrupted fires and repairs next fires, as the daemon does at start.
+func (d *Daemon) ScheduleReconcile(ctx context.Context) { d.reconcileSchedules(ctx) }
+
+// ScheduleNext exposes scheduleNextFire, and ScheduleSlug scheduleSlug.
+func ScheduleNext(s *v1.Schedule, t time.Time) (time.Time, error) { return scheduleNextFire(s, t) }
+func ScheduleSlug(name string) string                             { return scheduleSlug(name) }

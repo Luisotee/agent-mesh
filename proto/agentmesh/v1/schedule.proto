@@ -1,0 +1,275 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "google/protobuf/timestamp.proto";
+
+import "agentmesh/v1/actor.proto";
+import "agentmesh/v1/types.proto";
+
+// A schedule starts a run or a worker on a cron spec or on an event of this host. It is the daemon's, not a run's:
+// it outlives the runs it starts and keeps its own history.
+message Schedule {
+  string id = 1;
+  // A readable name, shown in the list and in the runs it starts.
+  string name = 2;
+  bool enabled = 3;
+  ScheduleTrigger trigger = 4;
+  ScheduleTarget target = 5;
+  // Who made it (a device). Only a device may make or change a schedule, and a schedule whose creator device was
+  // revoked stops firing.
+  Actor created_by = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  // The next cron fire, in UTC; unset for an event schedule or a disabled one.
+  google.protobuf.Timestamp next_fire_at = 9;
+  // How many fires a rolling day may start: 0 is the default (10 for an event schedule, none for cron), -1
+  // means none. A fire past it is recorded as skipped_limit and nothing starts.
+  int32 daily_limit = 10;
+  // Fire once at the daemon's next start for a cron slot missed while it was down, then carry on from now.
+  bool catch_up = 11;
+  // The newest firing, for the list.
+  ScheduleRun last_run = 12;
+}
+
+message ScheduleTrigger {
+  oneof trigger {
+    ScheduleCron cron = 1;
+    ScheduleEvent event = 2;
+  }
+}
+
+message ScheduleCron {
+  // A five-field cron spec (`minute hour day-of-month month day-of-week`), or a descriptor such as `@daily`.
+  string spec = 1;
+  // An IANA zone such as `America/Sao_Paulo`; empty means the daemon's own local zone.
+  string timezone = 2;
+}
+
+message ScheduleEvent {
+  ScheduleEventKind kind = 1;
+  // Only events about this repository (a path, or a bare name of a folder of `repos.dir`); empty means any
+  // repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
+  string repo = 2;
+  // Only events of this run; empty means any run of the host.
+  string run_id = 3;
+}
+
+enum ScheduleEventKind {
+  SCHEDULE_EVENT_KIND_UNSPECIFIED = 0;
+  // A pull request of one of the host's own agents was seen open for the first time.
+  SCHEDULE_EVENT_KIND_PR_OPENED = 1;
+  // One of those pull requests' checks went from not failing to failing.
+  SCHEDULE_EVENT_KIND_CI_FAILED = 2;
+  // A run of this host stopped, or its lead reported done with nothing left working.
+  SCHEDULE_EVENT_KIND_RUN_FINISHED = 3;
+}
+
+// What a fire starts.
+message ScheduleTarget {
+  ScheduleMode mode = 1;
+  // A RUN's title; the run the fire starts.
+  string title = 2;
+  // A WORKER's run: the open run it joins.
+  string run_id = 3;
+  // The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
+  string repo = 4;
+  // Names the branch (`mesh/<run>/<slug>`) and the agent; empty derives one from the schedule's name (a WORKER
+  // also gets the fire's time, so each fire is a new name).
+  string slug = 5;
+  // The CLI adapter, such as "claude"; empty means the daemon's first installed one.
+  string cli = 6;
+  // The tier (`light`, `mid`, `strong`, `top`) its model comes from; one of tier or model is needed for a worker.
+  string tier = 7;
+  // A model named for it; overrides the tier.
+  string model = 8;
+  // Overrides the tier's effort.
+  string effort = 9;
+  // The first message, sent as a task once the agent is ready.
+  string task = 10;
+  // The task plans until its root approves it.
+  bool plan = 11;
+  // The execution tier, when known before the plan is read.
+  string exec_tier = 12;
+  // What the agent is for, one line (`SpawnAgent.about`).
+  string about = 13;
+  // The user's MCP servers the agent loads (Claude only, with `claude.lean` on).
+  repeated string mcp = 14;
+  // Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
+  string reviews = 15;
+  // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
+}
+
+enum ScheduleMode {
+  SCHEDULE_MODE_UNSPECIFIED = 0;
+  // Start a new run and its lead (root) agent with the task.
+  SCHEDULE_MODE_RUN = 1;
+  // Add a worker to an open run.
+  SCHEDULE_MODE_WORKER = 2;
+}
+
+// One firing of a schedule: the daemon's run history for it.
+message ScheduleRun {
+  string id = 1;
+  string schedule_id = 2;
+  google.protobuf.Timestamp at = 3;
+  ScheduleRunStatus status = 4;
+  // Why it did not start, or a short note (the reserve's message, the event's URL).
+  string detail = 5;
+  // What it started.
+  string run_id = 6;
+  string agent_id = 7;
+  // What fired it: "cron", "pr_opened", "ci_failed" or "run_finished", with the event's run.
+  string trigger = 8;
+  // The slot or event key: the claim that starts a fire dedupes on (schedule, fire_key).
+  string fire_key = 9;
+}
+
+enum ScheduleRunStatus {
+  SCHEDULE_RUN_STATUS_UNSPECIFIED = 0;
+  // The slot was claimed and the run/agent is being started (a crash here is reconciled on restart).
+  SCHEDULE_RUN_STATUS_DISPATCHING = 1;
+  SCHEDULE_RUN_STATUS_STARTED = 2;
+  // The creator device was revoked, the schedule disabled or deleted between the claim and the spawn.
+  SCHEDULE_RUN_STATUS_SKIPPED = 3;
+  // The quota reserve refused it.
+  SCHEDULE_RUN_STATUS_SKIPPED_RESERVE = 4;
+  // The agent cap or the memory floor refused it.
+  SCHEDULE_RUN_STATUS_SKIPPED_CAP = 5;
+  // A previous fire of the same schedule was still working.
+  SCHEDULE_RUN_STATUS_SKIPPED_OVERLAP = 6;
+  // The schedule's rolling-day cap was reached.
+  SCHEDULE_RUN_STATUS_SKIPPED_LIMIT = 7;
+  // A cron slot missed while the daemon was down (recorded only when `catch_up` fires late or is off).
+  SCHEDULE_RUN_STATUS_SKIPPED_MISSED = 8;
+  // The daemon died between the claim and the outcome.
+  SCHEDULE_RUN_STATUS_INTERRUPTED = 9;
+  // The spawn failed for another reason.
+  SCHEDULE_RUN_STATUS_FAILED = 10;
+}
+
+message CreateScheduleRequest {
+  RequestMeta meta = 1;
+  string name = 2;
+  // A new schedule starts disabled when set; enabled otherwise.
+  bool disabled = 3;
+  // The cron spec; one of cron or event is required.
+  string cron = 4;
+  // The zone the cron is read in; empty means the daemon's local zone.
+  string timezone = 5;
+  // The event kind; the other of cron or event.
+  ScheduleEventKind event = 6;
+  // Only events of this repository (a path, or a bare name of a folder of `repos.dir`).
+  string event_repo = 7;
+  // Only events of this run.
+  string event_run_id = 8;
+  // RUN starts a new run with a lead; WORKER adds a worker to `run_id`.
+  ScheduleMode mode = 9;
+  // A RUN's title.
+  string title = 10;
+  // A WORKER's open run.
+  string run_id = 11;
+  string repo = 12;
+  string slug = 13;
+  string cli = 14;
+  string tier = 15;
+  string model = 16;
+  string effort = 17;
+  string task = 18;
+  bool plan = 19;
+  string exec_tier = 20;
+  string about = 21;
+  repeated string mcp = 22;
+  string reviews = 23;
+  // The rolling-day cap: 0 means the default (10 for an event schedule, none for cron), -1 none.
+  int32 daily_limit = 24;
+  // Fire once for a cron slot missed while the daemon was down.
+  bool catch_up = 25;
+}
+
+message CreateScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message UpdateScheduleRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+  // Every field below replaces the stored one when present (the schedule is not merged).
+  string name = 3;
+  bool disabled = 4;
+  string cron = 5;
+  string timezone = 6;
+  ScheduleEventKind event = 7;
+  string event_repo = 8;
+  string event_run_id = 9;
+  ScheduleMode mode = 10;
+  string title = 11;
+  string run_id = 12;
+  string repo = 13;
+  string slug = 14;
+  string cli = 15;
+  string tier = 16;
+  string model = 17;
+  string effort = 18;
+  string task = 19;
+  bool plan = 20;
+  string exec_tier = 21;
+  string about = 22;
+  repeated string mcp = 23;
+  string reviews = 24;
+  int32 daily_limit = 25;
+  bool catch_up = 26;
+}
+
+message UpdateScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message ListSchedulesRequest {}
+
+message ListSchedulesResponse {
+  repeated Schedule schedules = 1;
+}
+
+message GetScheduleRequest {
+  string id = 1;
+}
+
+message GetScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message EnableScheduleRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message EnableScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message DisableScheduleRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message DisableScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message DeleteScheduleRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message DeleteScheduleResponse {}
+
+message ListScheduleRunsRequest {
+  string schedule_id = 1;
+  // At most 100 (default 20).
+  int32 limit = 2;
+}
+
+message ListScheduleRunsResponse {
+  repeated ScheduleRun runs = 1;
+}
