@@ -607,6 +607,14 @@ func DefaultLeaves() []Leaf {
 			Summary: "tokens a stopped Claude conversation has at resume above which it is compacted first (a read-only task's threshold is double, except a peer's); 0 turns it off"},
 		Leaf{Key: "compact.claude_cold", Label: "Compact a cold Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
 			Summary: "the same threshold once the conversation's prompt cache has expired (its next turn re-reads all of it at the cache-write price); the lower of the two counts; 0 turns it off"},
+		Leaf{Key: "compact.claude_window", Label: "Auto-compact a Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
+			Summary: "the context window the Claude Code CLI auto-compacts a worker's or the root's conversation at while it runs (CLAUDE_CODE_AUTO_COMPACT_WINDOW; at least 100000); 0 leaves Claude's default, and a value above the model's own window never triggers",
+			Validate: func(v any) error {
+				if n, _ := v.(float64); n != 0 && n < 100000 {
+					return fmt.Errorf("compact.claude_window must be 0 or at least 100000")
+				}
+				return nil
+			}},
 		Leaf{Key: "compact.agy", Label: "Compact an agy conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 100000.0,
 			Summary: "tokens an agy conversation has at resume above which it is compacted first; 0 turns it off"},
 		Leaf{Key: "compact.approve", Label: "Compact a plan when approved", Group: GroupLimits, Advanced: true, Type: Int, Default: 250000.0,

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1395,6 +1396,14 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	// Claude's own auto-compaction caps a long conversation where the CLI runs rather than at a resume; workers and
+	// the run's root carry one, reviewers and askers read a snapshot, and a plain agent is the user's own chat.
+	if a.Kind == claude.Kind && !a.Plain && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
+		if window, err := d.settingInt(d.store.Read(ctx), "compact.claude_window"); err == nil && window > 0 {
+			env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.Itoa(window)
+		}
+	}
+	// A Go model's own window replaces that cap: claudeGoEnv deletes both window variables and sets them from the model.
 	if a.Kind == claude.Kind && goModel(a.Kind, a.Model) {
 		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), a.Model, env); err != nil {
 			return nil, fmt.Errorf("preparing %s's OpenCode Go launch: %w", a.Name, err)

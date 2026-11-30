@@ -362,3 +362,20 @@ func TestAStringLeafWithAnEmptyDefaultTakesAnEmptyString(t *testing.T) {
 		t.Error("no models.strengths leaf")
 	}
 }
+
+func TestTheClaudeAutoCompactWindow(t *testing.T) {
+	l, ok := Default().Lookup("compact.claude_window")
+	if !ok || l.Type != Int || l.Default != 200000.0 {
+		t.Fatalf("compact.claude_window = %+v", l)
+	}
+	for _, v := range []float64{0, 100000, 200000, 999999} {
+		if _, err := Check(l, v); err != nil {
+			t.Errorf("%v: %v", v, err)
+		}
+	}
+	for _, v := range []float64{1, 99999} {
+		if _, err := Check(l, v); err == nil || !strings.Contains(err.Error(), "compact.claude_window must be 0 or at least 100000") {
+			t.Errorf("%v gave %v", v, err)
+		}
+	}
+}
