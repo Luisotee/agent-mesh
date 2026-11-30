@@ -6496,8 +6496,9 @@ type SetProfileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
-	Json          string `protobuf:"bytes,3,opt,name=json,proto3" json:"json,omitempty"`
+	// The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+	// cannot be called `json`: the generated CLI already has a `--json` for the whole request.
+	Body          string `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6546,9 +6547,9 @@ func (x *SetProfileRequest) GetName() string {
 	return ""
 }
 
-func (x *SetProfileRequest) GetJson() string {
+func (x *SetProfileRequest) GetBody() string {
 	if x != nil {
-		return x.Json
+		return x.Body
 	}
 	return ""
 }
@@ -11044,7 +11045,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x11SetProfileRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
-	"\x04json\x18\x03 \x01(\tR\x04json\"E\n" +
+	"\x04body\x18\x03 \x01(\tR\x04body\"E\n" +
 	"\x12SetProfileResponse\x12/\n" +
 	"\aprofile\x18\x01 \x01(\v2\x15.agentmesh.v1.ProfileR\aprofile\"Y\n" +
 	"\x14DeleteProfileRequest\x12-\n" +

@@ -506,9 +506,9 @@ func (d *Daemon) SetProfile(ctx context.Context, req *connect.Request[v1.SetProf
 		return nil, err
 	}
 	var obj map[string]any
-	if strings.TrimSpace(req.Msg.Json) == "" {
+	if strings.TrimSpace(req.Msg.Body) == "" {
 		obj = map[string]any{}
-	} else if err := json.Unmarshal([]byte(req.Msg.Json), &obj); err != nil {
+	} else if err := json.Unmarshal([]byte(req.Msg.Body), &obj); err != nil {
 		return nil, invalid("json: %v", err)
 	}
 	if p, ok := d.builtinPairs()[name]; ok {

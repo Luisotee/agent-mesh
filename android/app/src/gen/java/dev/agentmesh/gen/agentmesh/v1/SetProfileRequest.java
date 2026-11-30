@@ -16,7 +16,7 @@ public  final class SetProfileRequest extends
     SetProfileRequestOrBuilder {
   private SetProfileRequest() {
     name_ = "";
-    json_ = "";
+    body_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -113,70 +113,75 @@ public  final class SetProfileRequest extends
 
   }
 
-  public static final int JSON_FIELD_NUMBER = 3;
-  private java.lang.String json_;
+  public static final int BODY_FIELD_NUMBER = 3;
+  private java.lang.String body_;
   /**
    * <pre>
-   * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+   * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+   * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
    * </pre>
    *
-   * <code>string json = 3 [json_name = "json"];</code>
-   * @return The json.
+   * <code>string body = 3 [json_name = "body"];</code>
+   * @return The body.
    */
   @java.lang.Override
-  public java.lang.String getJson() {
-    return json_;
+  public java.lang.String getBody() {
+    return body_;
   }
   /**
    * <pre>
-   * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+   * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+   * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
    * </pre>
    *
-   * <code>string json = 3 [json_name = "json"];</code>
-   * @return The bytes for json.
+   * <code>string body = 3 [json_name = "body"];</code>
+   * @return The bytes for body.
    */
   @java.lang.Override
   public com.google.protobuf.ByteString
-      getJsonBytes() {
-    return com.google.protobuf.ByteString.copyFromUtf8(json_);
+      getBodyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(body_);
   }
   /**
    * <pre>
-   * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+   * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+   * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
    * </pre>
    *
-   * <code>string json = 3 [json_name = "json"];</code>
-   * @param value The json to set.
+   * <code>string body = 3 [json_name = "body"];</code>
+   * @param value The body to set.
    */
-  private void setJson(
+  private void setBody(
       java.lang.String value) {
     java.util.Objects.requireNonNull(value);
 
-    json_ = value;
+    body_ = value;
   }
   /**
    * <pre>
-   * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+   * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+   * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
    * </pre>
    *
-   * <code>string json = 3 [json_name = "json"];</code>
+   * <code>string body = 3 [json_name = "body"];</code>
    */
-  private void clearJson() {
+  private void clearBody() {
 
-    json_ = getDefaultInstance().getJson();
+    body_ = getDefaultInstance().getBody();
   }
   /**
    * <pre>
-   * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+   * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+   * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
    * </pre>
    *
-   * <code>string json = 3 [json_name = "json"];</code>
-   * @param value The bytes for json to set.
+   * <code>string body = 3 [json_name = "body"];</code>
+   * @param value The bytes for body to set.
    */
-  private void setJsonBytes(
+  private void setBodyBytes(
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
-    json_ = value.toStringUtf8();
+    body_ = value.toStringUtf8();
 
   }
 
@@ -375,70 +380,75 @@ public  final class SetProfileRequest extends
 
     /**
      * <pre>
-     * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+     * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+     * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
      * </pre>
      *
-     * <code>string json = 3 [json_name = "json"];</code>
-     * @return The json.
+     * <code>string body = 3 [json_name = "body"];</code>
+     * @return The body.
      */
     @java.lang.Override
-    public java.lang.String getJson() {
-      return instance.getJson();
+    public java.lang.String getBody() {
+      return instance.getBody();
     }
     /**
      * <pre>
-     * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+     * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+     * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
      * </pre>
      *
-     * <code>string json = 3 [json_name = "json"];</code>
-     * @return The bytes for json.
+     * <code>string body = 3 [json_name = "body"];</code>
+     * @return The bytes for body.
      */
     @java.lang.Override
     public com.google.protobuf.ByteString
-        getJsonBytes() {
-      return instance.getJsonBytes();
+        getBodyBytes() {
+      return instance.getBodyBytes();
     }
     /**
      * <pre>
-     * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+     * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+     * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
      * </pre>
      *
-     * <code>string json = 3 [json_name = "json"];</code>
-     * @param value The json to set.
+     * <code>string body = 3 [json_name = "body"];</code>
+     * @param value The body to set.
      * @return This builder for chaining.
      */
-    public Builder setJson(
+    public Builder setBody(
         java.lang.String value) {
       copyOnWrite();
-      instance.setJson(value);
+      instance.setBody(value);
       return this;
     }
     /**
      * <pre>
-     * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+     * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+     * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
      * </pre>
      *
-     * <code>string json = 3 [json_name = "json"];</code>
+     * <code>string body = 3 [json_name = "body"];</code>
      * @return This builder for chaining.
      */
-    public Builder clearJson() {
+    public Builder clearBody() {
       copyOnWrite();
-      instance.clearJson();
+      instance.clearBody();
       return this;
     }
     /**
      * <pre>
-     * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+     * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+     * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
      * </pre>
      *
-     * <code>string json = 3 [json_name = "json"];</code>
-     * @param value The bytes for json to set.
+     * <code>string body = 3 [json_name = "body"];</code>
+     * @param value The bytes for body to set.
      * @return This builder for chaining.
      */
-    public Builder setJsonBytes(
+    public Builder setBodyBytes(
         com.google.protobuf.ByteString value) {
       copyOnWrite();
-      instance.setJsonBytes(value);
+      instance.setBodyBytes(value);
       return this;
     }
 
@@ -461,7 +471,7 @@ public  final class SetProfileRequest extends
             "bitField0_",
             "meta_",
             "name_",
-            "json_",
+            "body_",
           };
           java.lang.String info =
               "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +

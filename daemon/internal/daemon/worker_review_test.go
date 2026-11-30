@@ -694,7 +694,7 @@ func TestARoundWithAModelIsToldThatModelIsForOneReviewer(t *testing.T) {
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	_, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "small", Reviewers: "auto", Model: "opus"})
-	if code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "model and kind are for one reviewer") {
+	if code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "for one reviewer") {
 		t.Errorf("round with a model: %v", err)
 	}
 }

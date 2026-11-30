@@ -527,7 +527,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.SendPromptAnywayResponse.discarded":       "The draft that was cleared out of the box, as it read just before. Not kept: a retry's answer has it empty.",
 	"agentmesh.v1.SetAgentAboutRequest.agent":               "Agent id or name.",
 	"agentmesh.v1.SetAgentAboutRequest.text":                "One line; at most 80 characters (longer is cut). Empty clears it, and the derived one returns.",
-	"agentmesh.v1.SetProfileRequest.json":                   "The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).",
+	"agentmesh.v1.SetProfileRequest.body":                   "The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It cannot be called `json`: the generated CLI already has a `--json` for the whole request.",
 	"agentmesh.v1.SetReserveRequest.mode":                   "\"on\" (hold to quota_stop) or \"off\" (let the run past the reserve); empty inspects the current state.",
 	"agentmesh.v1.SetReserveRequest.run_id":                 "Run id (defaults to the caller's own run for a root; required for a device).",
 	"agentmesh.v1.SetRunHeadlineRequest.text":               "One to three lines, at most 400 characters (longer is cut).",

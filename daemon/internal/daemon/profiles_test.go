@@ -221,7 +221,7 @@ func TestProfileHandlersRoundTrip(t *testing.T) {
 	ctx := auth.WithActor(context.Background(), &v1.Actor{Id: "dev", Class: v1.ActorClass_ACTOR_CLASS_DEVICE})
 	meta := &v1.RequestMeta{}
 	if _, err := d.SetProfile(ctx, connect.NewRequest(&v1.SetProfileRequest{Meta: meta, Name: "cheap",
-		Json: `{"note":"cheap work","kind":"claude","tier":"mid","model":["haiku"]}`})); err != nil {
+		Body: `{"note":"cheap work","kind":"claude","tier":"mid","model":["haiku"]}`})); err != nil {
 		t.Fatal(err)
 	}
 	set, err := d.ListProfiles(ctx, connect.NewRequest(&v1.ListProfilesRequest{Name: "cheap"}))
@@ -231,7 +231,7 @@ func TestProfileHandlersRoundTrip(t *testing.T) {
 	}
 	// A user profile with no chain shows its base tier's.
 	if _, err := d.SetProfile(ctx, connect.NewRequest(&v1.SetProfileRequest{Meta: meta, Name: "plain",
-		Json: `{"note":"plain work","kind":"claude","tier":"mid"}`})); err != nil {
+		Body: `{"note":"plain work","kind":"claude","tier":"mid"}`})); err != nil {
 		t.Fatal(err)
 	}
 	one, _ := d.ListProfiles(ctx, connect.NewRequest(&v1.ListProfilesRequest{Name: "plain"}))
@@ -255,7 +255,7 @@ func TestProfileHandlersRoundTrip(t *testing.T) {
 		t.Errorf("listed %d built-ins and %d user profiles", builtin, user)
 	}
 	if _, err := d.SetProfile(ctx, connect.NewRequest(&v1.SetProfileRequest{Meta: meta, Name: "claude-mid",
-		Json: `{"note":"x","kind":"claude","tier":"mid"}`})); err == nil || !strings.Contains(err.Error(), "built-in") {
+		Body: `{"note":"x","kind":"claude","tier":"mid"}`})); err == nil || !strings.Contains(err.Error(), "built-in") {
 		t.Errorf("a built-in name: %v", err)
 	}
 	if _, err := d.DeleteProfile(ctx, connect.NewRequest(&v1.DeleteProfileRequest{Meta: meta, Name: "cheap"})); err != nil {

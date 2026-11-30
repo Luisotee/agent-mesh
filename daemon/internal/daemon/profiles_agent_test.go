@@ -13,7 +13,7 @@ import (
 func setProfile(t *testing.T, w *reopenWorld, name, js string) {
 	t.Helper()
 	if _, err := w.device.Mesh.SetProfile(context.Background(), connect.NewRequest(&v1.SetProfileRequest{
-		Meta: meta(""), Name: name, Json: js})); err != nil {
+		Meta: meta(""), Name: name, Body: js})); err != nil {
 		t.Fatal(err)
 	}
 }

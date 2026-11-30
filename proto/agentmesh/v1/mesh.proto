@@ -2166,8 +2166,9 @@ message ListProfilesResponse {
 message SetProfileRequest {
   RequestMeta meta = 1;
   string name = 2;
-  // The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
-  string json = 3;
+  // The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+  // cannot be called `json`: the generated CLI already has a `--json` for the whole request.
+  string body = 3;
 }
 
 message SetProfileResponse {

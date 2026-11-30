@@ -35,21 +35,23 @@ public interface SetProfileRequestOrBuilder extends
 
   /**
    * <pre>
-   * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+   * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+   * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
    * </pre>
    *
-   * <code>string json = 3 [json_name = "json"];</code>
-   * @return The json.
+   * <code>string body = 3 [json_name = "body"];</code>
+   * @return The body.
    */
-  java.lang.String getJson();
+  java.lang.String getBody();
   /**
    * <pre>
-   * The profile's fields as a JSON object, as the `profiles` setting holds one (without its name).
+   * The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+   * cannot be called `json`: the generated CLI already has a `--json` for the whole request.
    * </pre>
    *
-   * <code>string json = 3 [json_name = "json"];</code>
-   * @return The bytes for json.
+   * <code>string body = 3 [json_name = "body"];</code>
+   * @return The bytes for body.
    */
   com.google.protobuf.ByteString
-      getJsonBytes();
+      getBodyBytes();
 }
