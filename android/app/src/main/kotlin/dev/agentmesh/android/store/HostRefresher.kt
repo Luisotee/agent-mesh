@@ -63,10 +63,12 @@ class HostRefresher(
     // The epoch of the call that is out, or -1: a call of an older epoch doesn't count, and its answer is dropped.
     private var waitingLoading = -1
     private var prsLoading = -1
+    private var permLoading = -1
     private val waitingFailed = AtomicBoolean(false)
     private val waitingComplained = AtomicBoolean(false)
     private val agentsComplained = AtomicBoolean(false)
     private val prsComplained = AtomicBoolean(false)
+    private val permComplained = AtomicBoolean(false)
     private var tickers: List<Job> = emptyList()
 
     private fun launch(block: suspend CoroutineScope.() -> Unit): Job? = synchronized(lock) {
@@ -173,6 +175,30 @@ class HostRefresher(
         }
     }
 
+    private suspend fun loadPermissions() {
+        if (stopped || !ready) return
+        val e0 = synchronized(lock) {
+            val e = epoch.get()
+            if (permLoading == e) return
+            permLoading = e
+            e
+        }
+        try {
+            val api = api() ?: return
+            val list = api.listPermissions()
+            if (stopped || epoch.get() != e0) return
+            permComplained.set(false)
+            update { withPermissions(it, list) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An older host doesn't know the action; said once. The cards stay as they were.
+            if (epoch.get() == e0) complain(permComplained, "list the permission prompts", e)
+        } finally {
+            synchronized(lock) { if (permLoading == e0) permLoading = -1 }
+        }
+    }
+
     private suspend fun loadAgents() {
         if (stopped || !ready) return
         val api = api() ?: return
@@ -227,6 +253,7 @@ class HostRefresher(
             Event.PayloadCase.AGENT_REOPEN_REQUESTED, Event.PayloadCase.AGENT_REOPEN_DROPPED, Event.PayloadCase.AGENT_REOPENED,
             Event.PayloadCase.AGENT_PHASE_CHANGED, Event.PayloadCase.AGENT_ROLE_CHANGED, Event.PayloadCase.AGENT_ADOPTED -> agentTouches.incrementAndGet()
             Event.PayloadCase.PULL_REQUEST_CHANGED -> prTouches.incrementAndGet()
+            Event.PayloadCase.PERMISSION_CHANGED -> launch { loadPermissions() }
             Event.PayloadCase.RUN_STOPPED, Event.PayloadCase.RUN_DELETED -> {
                 waitingTouches.incrementAndGet()
                 schedule()
@@ -244,6 +271,7 @@ class HostRefresher(
         newEpoch()
         launch { loadWaiting() }
         launch { loadPullRequests() }
+        launch { loadPermissions() }
     }
 
     /** The daemon at this address is another one: nothing asked of the old one counts any more. */
@@ -252,6 +280,7 @@ class HostRefresher(
         waitingComplained.set(false)
         agentsComplained.set(false)
         prsComplained.set(false)
+        permComplained.set(false)
         waitingFailed.set(false)
     }
 

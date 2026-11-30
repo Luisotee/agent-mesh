@@ -7,6 +7,7 @@ import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.Event
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
+import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.Run
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
@@ -59,6 +60,11 @@ data class HostState(
      * host first answered, or when it can't (an older daemon): the screens then derive it from the messages.
      */
     val waiting: List<Waiting>? = null,
+    /**
+     * The permission prompts the host holds (`ListPermissions`), read at connect and when the host says one changed: the
+     * chat shows the ones only the user answers as cards.
+     */
+    val permissions: List<PendingPermission> = emptyList(),
     /** Each change worker's pull requests (`ListPullRequests`) by agent id: read at connect and every minute, and kept by `PullRequestChanged`. */
     val pullRequests: Map<String, AgentPullRequests> = emptyMap(),
     /** The host's settings with their schemas, by key. */
@@ -317,6 +323,9 @@ fun withPullRequest(mine: AgentPullRequests?, pr: dev.agentmesh.gen.agentmesh.v1
 
 /** The host's answer to `ListWaiting`, which replaces the last one. */
 fun withWaiting(s: HostState, list: List<Waiting>): HostState = s.copy(waiting = list)
+
+/** The host's answer to `ListPermissions`, which replaces the last one. */
+fun withPermissions(s: HostState, list: List<PendingPermission>): HostState = s.copy(permissions = list)
 
 /** The host's answer to `ListPullRequests`, which replaces the last one. */
 fun withPullRequests(s: HostState, list: List<AgentPullRequests>): HostState = s.copy(pullRequests = list.associateBy { it.agentId })

@@ -72,6 +72,9 @@ fun reopenRequested(seq: Long, agentId: String) =
 
 fun retired(seq: Long, agentId: String, runId: String = "r1", reason: String = "requested") =
     ev(seq, agentId = agentId, runId = runId) { setAgentRetired(dev.agentmesh.gen.agentmesh.v1.AgentRetired.newBuilder().setReason(reason)) }
+fun permissionChanged(seq: Long, id: String, agentName: String = "w1", state: String = "asked") =
+    ev(seq, agentId = "w1") { setPermissionChanged(dev.agentmesh.gen.agentmesh.v1.PermissionChanged.newBuilder().setId(id).setAgentName(agentName).setState(state)) }
+
 fun runStopped(seq: Long, runId: String) =
     ev(seq, runId = runId) { setRunStopped(dev.agentmesh.gen.agentmesh.v1.RunStopped.getDefaultInstance()) }
 fun runDeleted(seq: Long, runId: String) =

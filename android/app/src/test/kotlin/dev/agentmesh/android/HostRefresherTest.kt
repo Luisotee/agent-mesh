@@ -38,6 +38,21 @@ class HostRefresherTest {
         assertEquals(listOf("r1"), api.prListings.toList())
     }
 
+    @Test fun `the held permission prompts are read at connect and when the host says one changed`() = runTest {
+        val api = RecordingApi().apply {
+            permissionList = listOf(dev.agentmesh.gen.agentmesh.v1.PendingPermission.newBuilder().setId("p1").setAgentId("w1").setForUser(true).build())
+        }
+        val rig = Rig(api, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.synced(); runCurrent()
+        assertEquals(listOf("p1"), rig.state.permissions.map { it.id })
+        assertEquals(1, api.permissionListings)
+        api.permissionList = emptyList()
+        rig.refresher.event(permissionChanged(2, "p1", state = "allowed").event)
+        runCurrent()
+        assertEquals(emptyList<String>(), rig.state.permissions.map { it.id })
+        assertEquals(2, api.permissionListings)
+    }
+
     @Test fun `a closed run's pull requests are not asked for`() = runTest {
         val api = RecordingApi()
         val rig = Rig(api, backgroundScope, runs = listOf(run("r1"), run("r2", status = dev.agentmesh.gen.agentmesh.v1.RunStatus.RUN_STATUS_CLOSED)))

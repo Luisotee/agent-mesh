@@ -10,6 +10,8 @@ import dev.agentmesh.android.chat.toolsSummary
 import dev.agentmesh.android.chat.withEarlier
 import dev.agentmesh.android.chat.withLater
 import dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse
+import dev.agentmesh.gen.agentmesh.v1.PromptOption
+import dev.agentmesh.gen.agentmesh.v1.PromptQuestion
 import dev.agentmesh.gen.agentmesh.v1.TranscriptEntry
 import dev.agentmesh.gen.agentmesh.v1.TranscriptKind
 import org.junit.Assert.assertEquals
@@ -94,5 +96,17 @@ class TranscriptTest {
         assertEquals(0, indexOfBlock(blocks, "B"))
         assertEquals(1, indexOfBlock(blocks, "u"))
         assertEquals(-1, indexOfBlock(blocks, "gone"))
+    }
+
+    @Test fun `a question to the user is a block of its own, with its answer later`() {
+        val q = PromptQuestion.newBuilder().setQuestion("Which color?").addOptions(PromptOption.newBuilder().setLabel("Red")).build()
+        val call = TranscriptEntry.newBuilder().setId("q1").setKind(TranscriptKind.TRANSCRIPT_KIND_TOOL_CALL).setTool("AskUserQuestion").setToolUseId("tu1").addQuestions(q).build()
+        val answer = TranscriptEntry.newBuilder().setId("r1").setKind(TranscriptKind.TRANSCRIPT_KIND_TOOL_RESULT).setToolUseId("tu1").setText("Your questions have been answered: \"Which color?\"=\"Red\".").build()
+        val blocks = toBlocks(listOf(call, answer))
+        assertEquals(listOf("Asked"), blocks.map { it::class.simpleName })
+        val asked = blocks[0] as Block.Asked
+        assertEquals("tu1", asked.call.toolUseId)
+        assertEquals("Which color?", asked.call.questions.single().question)
+        assertEquals("r1", asked.call.result?.id)
     }
 }
