@@ -1011,6 +1011,15 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
 	}
+	// Same run only: a cross-run resume gives the follow-up the resumer as its parent, so a retired parent in the
+	// earlier run is no reason to refuse it.
+	if targetRunID == a0.RunId {
+		if name, gone, err := parentRetired(r1, a0); err != nil {
+			return nil, err
+		} else if gone {
+			return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a0.Name, name)
+		}
+	}
 	if a0.SessionId == "" {
 		return nil, failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a0.Name)
 	}
@@ -1297,9 +1306,33 @@ type reviveSpec struct {
 	capShared []string
 }
 
+// parentRetired reports whether a is an asker or reviewer whose parent was retired: nothing is waiting on its
+// answer, so it is never revived (not by hand and not by a machine restart). The parent's name is returned with it.
+func parentRetired(r store.Reader, a *v1.Agent) (string, bool, error) {
+	if a.ParentId == "" || (a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER) {
+		return "", false, nil
+	}
+	p, err := r.GetAgent(a.ParentId)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if p.State == v1.AgentState_AGENT_STATE_RETIRED {
+		return p.Name, true, nil
+	}
+	return "", false, nil
+}
+
 // revive requests the reopen that brings a stopped agent back, applying spec to the agent (the caller stores
 // it). The launch is refused (ResourceExhausted) when it would pass the host's agent cap or its memory floor.
 func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen, error) {
+	if name, gone, err := parentRetired(tx.Reader, a); err != nil {
+		return nil, err
+	} else if gone {
+		return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a.Name, name)
+	}
 	if isAdopted(a) {
 		return nil, failedPrecondition("%s was your own Claude Code session (process %d): it is not the daemon's to resume; resume it yourself "+
 			"(`claude --resume %s`) and adopt it again", a.Name, a.AdoptedPid, a.SessionId)

@@ -139,3 +139,45 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 		t.Errorf("a resumed asker onto a now-disallowed Go model: want InvalidArgument naming opencode.go_models, got %v", err)
 	}
 }
+
+// A peer asker (and a plain one) named onto a Go model the host doesn't allow is refused: a worker spawning an
+// asker with --model opencode-go/kimi-… never starts it.
+func TestGoModelsPeerAskerRefused(t *testing.T) {
+	w := startPeers(t)
+	up := newUpstream(t, "alpha")
+	p := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "g"})
+	ctx := context.Background()
+	for name, req := range map[string]*v1.AskRequest{
+		"a peer asker on Kimi on Go":  {Peers: p.Name, Body: "q", NoRefresh: true, Kind: "opencode", Model: "opencode-go/kimi-k3.1-pro"},
+		"a plain asker on Kimi on Go": {Repo: w.pr.repo, Body: "q", Kind: "opencode", Model: "opencode-go/kimi-k3.1-pro"},
+	} {
+		_, err := w.asRoot.Ask(ctx, connect.NewRequest(req))
+		if err == nil || !strings.Contains(err.Error(), "opencode.go_models") {
+			t.Errorf("%s: want a refusal naming opencode.go_models, got %v", name, err)
+		}
+	}
+}
+
+// Retiring a worker retires the askers it spawned, and a retired parent's asker is never revived by hand.
+func TestRetiringAWorkerRetiresItsAskersAndTheyStayRetired(t *testing.T) {
+	w := startReviews(t, fastPass)
+	ctx := context.Background()
+	wk := w.worker(t, "parent")
+	wc := w.as(w.token(t, wk.Id))
+	res, err := wc.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Body: "what is this?"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Msg.Agents) != 1 || res.Msg.Agents[0].ParentId != wk.Id {
+		t.Fatalf("the worker's asker: %v", res.Msg.Agents)
+	}
+	asker := res.Msg.Agents[0]
+	if _, err := w.asRoot.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: wk.Id})); err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(asker.Id, v1.AgentState_AGENT_STATE_RETIRED)
+	_, err = w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: asker.Id}))
+	if err == nil || !strings.Contains(err.Error(), "does not outlive its parent") {
+		t.Errorf("a resume of a retired parent's asker: want a refusal, got %v", err)
+	}
+}
