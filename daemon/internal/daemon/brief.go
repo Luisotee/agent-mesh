@@ -202,6 +202,16 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		if a.StateDetail != "" && a.State != v1.AgentState_AGENT_STATE_IDLE {
 			line += " (" + a.StateDetail + ")"
 		}
+		if a.PlannerId != "" {
+			if p, err := r.GetAgent(a.PlannerId); err == nil {
+				line += " (executor of " + p.Name + ")"
+			}
+		}
+		if a.ExecutorId != "" {
+			if e, err := r.GetAgent(a.ExecutorId); err == nil {
+				line += " (planner of " + e.Name + ")"
+			}
+		}
 		var kind v1.MessageType
 		if row := prRows[a.Id]; row != nil {
 			rep, err := lastReport(r, a)

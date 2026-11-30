@@ -22,6 +22,7 @@ public  final class ApproveAgentRequest extends
     body_ = "";
     why_ = "";
     reviews_ = "";
+    kind_ = "";
     profile_ = "";
   }
   private int bitField0_;
@@ -519,7 +520,84 @@ public  final class ApproveAgentRequest extends
 
   }
 
-  public static final int PROFILE_FIELD_NUMBER = 10;
+  public static final int KIND_FIELD_NUMBER = 10;
+  private java.lang.String kind_;
+  /**
+   * <pre>
+   * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+   * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+   * answers the executor's questions. Empty: approve the planner itself.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  @java.lang.Override
+  public java.lang.String getKind() {
+    return kind_;
+  }
+  /**
+   * <pre>
+   * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+   * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+   * answers the executor's questions. Empty: approve the planner itself.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKindBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(kind_);
+  }
+  /**
+   * <pre>
+   * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+   * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+   * answers the executor's questions. Empty: approve the planner itself.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @param value The kind to set.
+   */
+  private void setKind(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    kind_ = value;
+  }
+  /**
+   * <pre>
+   * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+   * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+   * answers the executor's questions. Empty: approve the planner itself.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   */
+  private void clearKind() {
+
+    kind_ = getDefaultInstance().getKind();
+  }
+  /**
+   * <pre>
+   * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+   * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+   * answers the executor's questions. Empty: approve the planner itself.
+   * </pre>
+   *
+   * <code>string kind = 10 [json_name = "kind"];</code>
+   * @param value The bytes for kind to set.
+   */
+  private void setKindBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    kind_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROFILE_FIELD_NUMBER = 11;
   private java.lang.String profile_;
   /**
    * <pre>
@@ -527,7 +605,7 @@ public  final class ApproveAgentRequest extends
    * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
    * </pre>
    *
-   * <code>string profile = 10 [json_name = "profile"];</code>
+   * <code>string profile = 11 [json_name = "profile"];</code>
    * @return The profile.
    */
   @java.lang.Override
@@ -540,7 +618,7 @@ public  final class ApproveAgentRequest extends
    * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
    * </pre>
    *
-   * <code>string profile = 10 [json_name = "profile"];</code>
+   * <code>string profile = 11 [json_name = "profile"];</code>
    * @return The bytes for profile.
    */
   @java.lang.Override
@@ -554,7 +632,7 @@ public  final class ApproveAgentRequest extends
    * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
    * </pre>
    *
-   * <code>string profile = 10 [json_name = "profile"];</code>
+   * <code>string profile = 11 [json_name = "profile"];</code>
    * @param value The profile to set.
    */
   private void setProfile(
@@ -569,7 +647,7 @@ public  final class ApproveAgentRequest extends
    * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
    * </pre>
    *
-   * <code>string profile = 10 [json_name = "profile"];</code>
+   * <code>string profile = 11 [json_name = "profile"];</code>
    */
   private void clearProfile() {
 
@@ -581,7 +659,7 @@ public  final class ApproveAgentRequest extends
    * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
    * </pre>
    *
-   * <code>string profile = 10 [json_name = "profile"];</code>
+   * <code>string profile = 11 [json_name = "profile"];</code>
    * @param value The bytes for profile to set.
    */
   private void setProfileBytes(
@@ -1200,11 +1278,90 @@ public  final class ApproveAgentRequest extends
 
     /**
      * <pre>
+     * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+     * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+     * answers the executor's questions. Empty: approve the planner itself.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return The kind.
+     */
+    @java.lang.Override
+    public java.lang.String getKind() {
+      return instance.getKind();
+    }
+    /**
+     * <pre>
+     * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+     * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+     * answers the executor's questions. Empty: approve the planner itself.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return The bytes for kind.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKindBytes() {
+      return instance.getKindBytes();
+    }
+    /**
+     * <pre>
+     * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+     * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+     * answers the executor's questions. Empty: approve the planner itself.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @param value The kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKind(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setKind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+     * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+     * answers the executor's questions. Empty: approve the planner itself.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKind() {
+      copyOnWrite();
+      instance.clearKind();
+      return this;
+    }
+    /**
+     * <pre>
+     * Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+     * kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+     * answers the executor's questions. Empty: approve the planner itself.
+     * </pre>
+     *
+     * <code>string kind = 10 [json_name = "kind"];</code>
+     * @param value The bytes for kind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKindBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setKindBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
      * The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
      * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
      * </pre>
      *
-     * <code>string profile = 10 [json_name = "profile"];</code>
+     * <code>string profile = 11 [json_name = "profile"];</code>
      * @return The profile.
      */
     @java.lang.Override
@@ -1217,7 +1374,7 @@ public  final class ApproveAgentRequest extends
      * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
      * </pre>
      *
-     * <code>string profile = 10 [json_name = "profile"];</code>
+     * <code>string profile = 11 [json_name = "profile"];</code>
      * @return The bytes for profile.
      */
     @java.lang.Override
@@ -1231,7 +1388,7 @@ public  final class ApproveAgentRequest extends
      * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
      * </pre>
      *
-     * <code>string profile = 10 [json_name = "profile"];</code>
+     * <code>string profile = 11 [json_name = "profile"];</code>
      * @param value The profile to set.
      * @return This builder for chaining.
      */
@@ -1247,7 +1404,7 @@ public  final class ApproveAgentRequest extends
      * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
      * </pre>
      *
-     * <code>string profile = 10 [json_name = "profile"];</code>
+     * <code>string profile = 11 [json_name = "profile"];</code>
      * @return This builder for chaining.
      */
     public Builder clearProfile() {
@@ -1261,7 +1418,7 @@ public  final class ApproveAgentRequest extends
      * and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
      * </pre>
      *
-     * <code>string profile = 10 [json_name = "profile"];</code>
+     * <code>string profile = 11 [json_name = "profile"];</code>
      * @param value The bytes for profile to set.
      * @return This builder for chaining.
      */
@@ -1298,11 +1455,13 @@ public  final class ApproveAgentRequest extends
             "body_",
             "why_",
             "reviews_",
+            "kind_",
             "profile_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u0208\n\u0208";
+              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u0208" +
+              "\n\u0208\u000b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

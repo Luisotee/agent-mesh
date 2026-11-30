@@ -7,6 +7,7 @@ import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.leadRowOf
 import dev.agentmesh.android.derive.messagesOf
+import dev.agentmesh.android.derive.promptsFor
 import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.store.HostState
@@ -15,6 +16,7 @@ import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Message
+import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.Run
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,6 +37,7 @@ data class ChatScreenState(
     val messages: List<Message>,
     val messagesFailed: Boolean,
     val waitingOn: Set<String>,
+    val prompts: List<PendingPermission>,
     val loaded: Boolean,
     val queued: List<QueuedPrompt>,
     val snapshots: Int,
@@ -51,6 +54,7 @@ fun HostState.chatScreenState(agentId: String): ChatScreenState {
         messages = messagesOf(messages, agentId),
         messagesFailed = runId in messagesFailed,
         waitingOn = waitingAllFor(this).filter { it.agent.id == agentId }.mapNotNull { it.message?.id }.toSet(),
+        prompts = promptsFor(permissions, agentId),
         loaded = runId in messagesLoaded,
         queued = prompts[agentId].orEmpty(),
         snapshots = snapshots,
