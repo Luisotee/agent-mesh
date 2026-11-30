@@ -11,19 +11,19 @@ export interface OverviewCounts {
   working: number
   /** Agents failed, lost, limited or in error. */
   trouble: number
-  /** Pull requests merged or closed. */
-  done: number
+  /** Pull requests merged (a closed one is done too, in the section, but not merged). */
+  merged: number
 }
 
 export function overviewCounts(o: Pick<RunOverview, 'needsYou' | 'working' | 'trouble' | 'donePrs'>): OverviewCounts {
-  return { needs: o.needsYou.length, working: o.working.length, trouble: o.trouble.length, done: o.donePrs.length }
+  return { needs: o.needsYou.length, working: o.working.length, trouble: o.trouble.length, merged: o.donePrs.filter((p) => p.pullRequest?.state === 'merged').length }
 }
 
 /** "2 working · 3 merged · 1 needs you", for a card or a header; empty when nothing of it is non-zero. */
 export function countsLine(c: OverviewCounts): string {
   return [
     c.working > 0 ? `${c.working} working` : '',
-    c.done > 0 ? `${c.done} merged` : '',
+    c.merged > 0 ? `${c.merged} merged` : '',
     c.trouble > 0 ? `${c.trouble} in trouble` : '',
     c.needs > 0 ? `${c.needs} ${c.needs === 1 ? 'needs' : 'need'} you` : '',
   ]

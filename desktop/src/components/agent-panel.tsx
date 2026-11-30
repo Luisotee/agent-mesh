@@ -42,8 +42,9 @@ function AgentBody({ host, agentId, view }: { host: HostRuntime; agentId: string
   const shown = !isLead && wanted === 'run' ? 'chat' : wanted
   return (
     <article aria-label={agent.name} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
-      {isLead && (
-        <section className="flex min-h-0 flex-1 flex-col" hidden={shown !== 'run'}>
+      {isLead && shown === 'run' && (
+        <section className="flex min-h-0 flex-1 flex-col">
+          {/* Mounted only while it is the view: a hidden one would read (and advance the device's "since" cursor) for every run event. */}
           <RunOverview host={host} runId={agent.runId} />
         </section>
       )}

@@ -37,9 +37,12 @@ import dev.agentmesh.android.derive.ago
 import dev.agentmesh.android.derive.countsLine
 import dev.agentmesh.android.derive.tokens
 import dev.agentmesh.android.notify.Tab
+import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.OverviewAgent
 import dev.agentmesh.gen.agentmesh.v1.OverviewPR
+import dev.agentmesh.gen.agentmesh.v1.OverviewSince
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.WaitingKind
 import kotlinx.coroutines.CancellationException
@@ -55,8 +58,13 @@ import dev.agentmesh.android.chat.say
 @Composable
 fun RunOverviewScreen(runtime: HostRuntime, runId: String, onBack: () -> Unit, onMenu: (() -> Unit)?, onAgent: (String, Tab) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
+    val container = LocalContainer.current
     val run = state.runs[runId]
     val epoch = state.runEpoch[runId] ?: 0
+    // The look before this screen was opened on this device: what `since_seq` counts from, and when it was.
+    val seen = remember(runtime.hostId, runId) { container.prefs.overviewSeen.value["${runtime.hostId}/$runId"] }
+    var sinceText by remember(runtime.hostId, runId) { mutableStateOf("") }
+    var lastSeq by remember(runtime.hostId, runId) { mutableLongStateOf(0L) }
     var overview by remember(runtime.hostId, runId) { mutableStateOf<RunOverview?>(null) }
     var error by remember(runtime.hostId, runId) { mutableStateOf("") }
     var loading by remember(runtime.hostId, runId) { mutableStateOf(true) }
@@ -68,7 +76,11 @@ fun RunOverviewScreen(runtime: HostRuntime, runId: String, onBack: () -> Unit, o
         loading = true
         try {
             val api = runtime.connectedApi()
-            overview = api.getRunOverview(runId)
+            val o = api.getRunOverview(runId, if (lastSeq > 0) lastSeq else (seen?.first ?: 0L))
+            if (sinceText.isEmpty() && seen != null && o.hasSince()) sinceText = sinceLine(o.since, seen.second)
+            lastSeq = o.seq
+            container.prefs.markOverviewSeen(runtime.hostId, runId, o.seq, System.currentTimeMillis())
+            overview = o
             error = ""
             total = runCatching { api.getCost(runId = runId).totalTokens }.getOrDefault(0L)
         } catch (e: CancellationException) {
@@ -108,6 +120,7 @@ fun RunOverviewScreen(runtime: HostRuntime, runId: String, onBack: () -> Unit, o
                 val at = if (o.hasHeadlineAt()) o.headlineAt.seconds * 1000 else 0L
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(o.headline.ifEmpty { "The lead hasn't written a headline yet." }, style = MaterialTheme.typography.bodyMedium)
+                    if (sinceText.isNotEmpty()) Text(sinceText, Modifier.testTag("overview-since"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (at > 0) Text("The lead says this, ${ago(at - state.clockSkewMs, now)} ago", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (o.eventsSinceHeadline > 0) Text("${o.eventsSinceHeadline} ${if (o.eventsSinceHeadline == 1) "event" else "events"} since the headline", style = MaterialTheme.typography.labelSmall, color = stateColors.needs)
@@ -136,20 +149,20 @@ fun RunOverviewScreen(runtime: HostRuntime, runId: String, onBack: () -> Unit, o
             }
             if (o.troubleCount > 0) {
                 item("trouble-header") { SectionHeader("Trouble (${o.troubleCount})") }
-                items(o.troubleList, key = { "trouble:${it.agentId}" }) { AgentRow(it, onAgent) }
+                items(o.troubleList, key = { "trouble:${it.agentId}" }) { AgentRow(it, agents[it.agentId], onAgent) }
             }
             if (o.workingCount > 0) {
                 item("working-header") { SectionHeader("Working now (${o.workingCount})") }
-                items(o.workingList, key = { "working:${it.agentId}" }) { AgentRow(it, onAgent) }
+                items(o.workingList, key = { "working:${it.agentId}" }) { AgentRow(it, agents[it.agentId], onAgent) }
             }
             if (o.idleCount > 0) {
                 item("idle-header") { SectionHeader("Idle (${o.idleCount})") }
-                items(o.idleList, key = { "idle:${it.agentId}" }) { AgentRow(it, onAgent) }
+                items(o.idleList, key = { "idle:${it.agentId}" }) { AgentRow(it, agents[it.agentId], onAgent) }
             }
             if (o.donePrsCount > 0 || o.doneReportsCount > 0) {
                 item("done-header") { SectionHeader("Done (${o.donePrsCount + o.doneReportsCount})") }
                 items(o.donePrsList, key = { "donepr:${it.pullRequest.url}#${it.pullRequest.number}" }) { PrRow(it, onAgent) }
-                items(o.doneReportsList, key = { "donerep:${it.agentId}" }) { AgentRow(it, onAgent, showReport = true) }
+                items(o.doneReportsList, key = { "donerep:${it.agentId}" }) { AgentRow(it, agents[it.agentId], onAgent, showReport = true) }
             }
             if (o.openPrsCount > 0 || o.heldCount > 0) {
                 item("next-header") { SectionHeader("Up next (${o.openPrsCount + o.heldCount})") }
@@ -173,12 +186,13 @@ fun RunOverviewScreen(runtime: HostRuntime, runId: String, onBack: () -> Unit, o
 }
 
 @Composable
-private fun AgentRow(a: OverviewAgent, onAgent: (String, Tab) -> Unit, showReport: Boolean = false) {
+private fun AgentRow(a: OverviewAgent, agent: Agent?, onAgent: (String, Tab) -> Unit, showReport: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().clickable { onAgent(a.agentId, Tab.Chat) }.padding(horizontal = 16.dp, vertical = 6.dp).testTag("overview-agent-${a.agentId}"),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
-        StateIcon(a.state, 0, "", a.now, size = 16.dp, modifier = Modifier.padding(top = 2.dp))
+        // The overview row carries no exit code; the store's record does, so a failed exit is not drawn as finished.
+        StateIcon(a.state, agent?.exitCode ?: if (a.state == AgentState.AGENT_STATE_EXITED) 1 else 0, agent?.stateDetail ?: "", a.now, size = 16.dp, modifier = Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(a.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -208,4 +222,18 @@ private fun PrRow(pr: OverviewPR, onAgent: (String, Tab) -> Unit) {
         }
         Text("${p.state}${if (p.checks.isNotEmpty()) " · ${p.checks}" else ""}${if (p.held) " · held" else ""}", style = MaterialTheme.typography.labelSmall, color = if (p.state == "open" && p.checks == "failing") stateColors.failed else MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** "Since 14:02: 2 merged, 1 failed", or "" when nothing of it happened. */
+private fun sinceLine(s: OverviewSince, at: Long): String {
+    val parts = listOfNotNull(
+        if (s.merged > 0) "${s.merged} merged" else null,
+        if (s.closed > 0) "${s.closed} closed" else null,
+        if (s.started > 0) "${s.started} started" else null,
+        if (s.done > 0) "${s.done} done" else null,
+        if (s.failed > 0) "${s.failed} failed" else null,
+    )
+    if (parts.isEmpty()) return ""
+    val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
+    return "Since $time: ${parts.joinToString(", ")}"
 }

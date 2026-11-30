@@ -222,7 +222,7 @@ export const getCost = (c: MeshClient, scope: { runId: string } | { since: strin
 /** One run as the user who comes back to it needs it; `sinceSeq` is what the device last saw, so the host counts what happened since. */
 export const getRunOverview = (c: MeshClient, runId: string, sinceSeq = 0n) => c.getRunOverview({ runId, sinceSeq })
 
-/** Writes the lead's headline for a run (one to three lines); empty clears it. */
+/** Writes the lead's headline for a run (one to three lines, never empty: the host refuses an empty one). */
 export const setRunHeadline = (c: MeshClient, runId: string, text: string) => c.setRunHeadline({ meta: meta(), runId, text })
 
 /** One line on what an agent is for; empty clears it and the derived line comes back. */

@@ -11,7 +11,7 @@ import { useApp, useHostState } from '@/context'
 import { ago } from '@/dock'
 import { ROLE_LABEL } from '@/derive'
 import { WaitingKind, type HeldTask, type OverviewAgent, type OverviewPR, type RunOverview } from '@/gen/agentmesh/v1/mesh_pb'
-import { MessageType, type RunDecision } from '@/gen/agentmesh/v1/types_pb'
+import { AgentState, MessageType, type RunDecision } from '@/gen/agentmesh/v1/types_pb'
 import { useNow } from '@/hooks'
 import { loadOverviewSeen, saveOverviewSeen } from '@/layout'
 import type { HostRuntime } from '@/model'
@@ -166,7 +166,7 @@ function Headline({ host, runId, overview, now, onChanged }: { host: HostRuntime
             onChange={(e) => setText(e.target.value)}
           />
           <div className="flex items-center gap-2">
-            <Button type="submit" size="sm" disabled={busy}>Save</Button>
+            <Button type="submit" size="sm" disabled={busy || !text.trim()}>Save</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => { setText(overview.headline); setEditing(false) }}>Cancel</Button>
             {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
           </div>
@@ -210,9 +210,11 @@ function AgentLine({ host, row, onOpen }: { host: HostRuntime; row: OverviewAgen
   const [editing, setEditing] = useState(false)
   const agent = useHostState(host, (s) => s.agents[row.agentId])
   const about = row.about || agent?.about || ''
+  // The overview row carries no exit code; the store's record does, so a failed exit is not drawn as finished.
+  const glyph = agent ?? { state: row.state, exitCode: row.state === AgentState.EXITED ? 1 : 0 }
   return (
     <li className="flex items-start gap-2 text-xs">
-      <StateIcon agent={row} className="mt-0.5" />
+      <StateIcon agent={glyph} className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <button type="button" onClick={onOpen} className="block w-full truncate rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
           <span className="font-medium">{row.name}</span>

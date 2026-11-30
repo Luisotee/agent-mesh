@@ -95,6 +95,8 @@ export async function openFromSidebar(page: Page, name: string, timeout = 20_000
       // A run's row opens its overview: this helper opens the agent itself, so a lead lands on its chat. Wait for the
       // lead's switch (it has Overview) so a worker already on its chat is not caught before the row's render.
       const view = page.getByRole('group', { name: 'View' }).first()
+      // An agent with no terminal and no run overview has no switch: there is no view to change.
+      if ((await view.count()) === 0) return
       const chat = view.getByRole('button', { name: 'Chat', exact: true })
       const overview = view.getByRole('button', { name: 'Overview', exact: true })
       const end = Date.now() + 2_000
