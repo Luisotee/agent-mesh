@@ -768,6 +768,14 @@ func TestTwoWordToolsDispatchAndRenderers(t *testing.T) {
 		t.Errorf("tools ad: %d err=%q", code, helpErr.String())
 	}
 
+	// `mesh plugin list` (and `mesh tools list`) is the group's own listing, not an unknown subcommand.
+	helpErr.Reset()
+	state := t.TempDir()
+	code := Main([]string{"plugin", "list", "--state", state}, env, nil)
+	if code == ExitUsage || strings.Contains(helpErr.String(), "unknown subcommand") {
+		t.Errorf("plugin list: %d err=%q", code, helpErr.String())
+	}
+
 	// Only a group joins its words: `mesh stop run` keeps `run` as an argument of `stop`, not `stop-run`.
 	helpOut.Reset()
 	if code := Main([]string{"help", "stop", "run"}, env, nil); code != ExitOK || strings.Contains(helpOut.String(), "stop-run") {

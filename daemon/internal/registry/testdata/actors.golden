@@ -33,6 +33,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
+  /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
@@ -83,6 +84,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
+  /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
@@ -113,6 +115,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListPeers
+  /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
@@ -136,6 +139,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListPeers
+  /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
@@ -176,6 +180,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/HoldPullRequest
   /agentmesh.v1.MeshService/ImportPeers
   /agentmesh.v1.MeshService/ImportSettings
+  /agentmesh.v1.MeshService/InstallPlugin
   /agentmesh.v1.MeshService/InterruptAgent
   /agentmesh.v1.MeshService/ListAgentCommands
   /agentmesh.v1.MeshService/ListAgentWaits
@@ -187,6 +192,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
+  /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequests
@@ -206,6 +212,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RecordVerdict
   /agentmesh.v1.MeshService/RegisterPush
   /agentmesh.v1.MeshService/RemovePeer
+  /agentmesh.v1.MeshService/RemovePlugin
   /agentmesh.v1.MeshService/RenameRun
   /agentmesh.v1.MeshService/ResetRoot
   /agentmesh.v1.MeshService/ResetSetting
@@ -257,6 +264,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
+  /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequests

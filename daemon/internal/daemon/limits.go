@@ -381,10 +381,7 @@ func limitDetail(a *v1.Agent) string {
 // nextOnChain is the model after the agent's own on its phase tier's chain that has quota left, "" when there is
 // none, and an error only for a store failure; an agent on a named model has no chain.
 func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, error) {
-	tier := a.Tier
-	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
-		tier = a.ExecTier
-	}
+	tier := phaseRoute(a)
 	if tier == "" {
 		return "", nil
 	}
