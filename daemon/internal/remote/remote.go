@@ -20,12 +20,12 @@ import (
 
 // Route is how to reach a paired host and which certificate to pin.
 type Route struct {
-	HostID          string
-	DirectURL       string
-	RelayURL        string
-	RelayTCP        string
+	HostID           string
+	DirectURL        string
+	RelayURL         string
+	RelayTCP         string
 	RelayClientToken string
-	CertFingerprint string
+	CertFingerprint  string
 }
 
 // FromPayload is the route a redeemed host link describes.
@@ -43,11 +43,11 @@ func FromPayload(p pairing.Payload) Route {
 // Client talks to one paired host with one token.
 type Client struct {
 	Route
-	Token    string
-	Direct   bool
-	HTTP     *http.Client
-	Mesh     agentmeshv1connect.MeshServiceClient
-	Pairing  agentmeshv1connect.PairingServiceClient
+	Token   string
+	Direct  bool
+	HTTP    *http.Client
+	Mesh    agentmeshv1connect.MeshServiceClient
+	Pairing agentmeshv1connect.PairingServiceClient
 }
 
 // New builds a client over one route: direct when `direct` is set and the route has a direct address, else the
