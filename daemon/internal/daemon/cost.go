@@ -973,24 +973,25 @@ func modelEffortAt(seg *costSegment, t time.Time) (model, effort string) {
 // ── Tally ──
 
 type tallyBucket struct {
-	kind     string
-	sessions map[string]bool
-	calls    int64
-	input    int64
-	w5       int64
-	w1       int64
-	read     int64
-	output   int64
-	cw5      int64 // Claude's cache writes by TTL: the 5m share is theirs alone (OpenCode's sit in w5 with no TTL)
-	cw1      int64
-	usd      float64
-	ctx      int64
-	plan     float64
-	exec     float64
-	cold     int64
-	coldUSD  float64
-	subUSD   float64
-	firsts   []int64
+	kind        string
+	sessions    map[string]bool
+	calls       int64
+	input       int64
+	w5          int64
+	w1          int64
+	read        int64
+	output      int64
+	cw5         int64 // Claude's cache writes by TTL: the 5m share is theirs alone (OpenCode's sit in w5 with no TTL)
+	cw1         int64
+	usd         float64
+	providerUSD float64
+	ctx         int64
+	plan        float64
+	exec        float64
+	cold        int64
+	coldUSD     float64
+	subUSD      float64
+	firsts      []int64
 }
 
 func newBucket(kind string) *tallyBucket {
@@ -1464,7 +1465,19 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 			rawCalls := opencode.SessionCalls(dbPath, sess)
 			calls := make([]costCall, len(rawCalls))
 			for i, rc := range rawCalls {
-				calls[i] = costCall{id: rc.ID, t: rc.Time, model: rc.Model, cli: "opencode", input: rc.Input, w5: rc.Write, read: rc.Read, output: rc.Output, usd: rc.USD}
+				usd := rc.USD
+				if usd == 0 {
+					// OpenCode 2.2+ reports no cost: price the call from the model's listed prices, marked as an estimate.
+					if p, ok := d.openCodePrice(rc.Model); ok && (p.in > 0 || p.out > 0) {
+						// A listing with no cache prices prices cached tokens as input rather than at 0.
+						cacheRead, cacheWrite := p.cacheRead, p.cacheWrite
+						if !p.hasCache {
+							cacheRead, cacheWrite = p.in, p.in
+						}
+						usd = (float64(rc.Input)*p.in + float64(rc.Output)*p.out + float64(rc.Read)*cacheRead + float64(rc.Write)*cacheWrite) / 1e6
+					}
+				}
+				calls[i] = costCall{id: rc.ID, t: rc.Time, model: rc.Model, cli: "opencode", input: rc.Input, w5: rc.Write, read: rc.Read, output: rc.Output, usd: usd}
 			}
 			mine := segments[sess]
 			place := func(c costCall) *placedCall {
@@ -1618,6 +1631,7 @@ func (b *tallyBucket) merge(o *tallyBucket) {
 	b.cw5 += o.cw5
 	b.cw1 += o.cw1
 	b.usd += o.usd
+	b.providerUSD += o.providerUSD
 	b.ctx += o.ctx
 	b.plan += o.plan
 	b.exec += o.exec
@@ -1631,6 +1645,7 @@ func (b *tallyBucket) merge(o *tallyBucket) {
 // an OpenCode provider billed is reported once, per CLI, in CliCost.usd).
 func (b *tallyBucket) tokensOnly(o *tallyBucket) {
 	c := *o
+	c.providerUSD = o.usd // what the OpenCode provider billed, or an estimate from its listed prices
 	c.usd, c.plan, c.exec, c.coldUSD, c.subUSD = 0, 0, 0, 0, 0
 	b.merge(&c)
 }
@@ -1788,19 +1803,20 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 			outPerCall = b.output / b.calls
 		}
 		byModel = append(byModel, &v1.ModelPhaseCost{
-			Model:      mp.model,
-			Phase:      mp.phase,
-			Effort:     mp.effort,
-			Calls:      b.calls,
-			Usd:        round2(b.usd),
-			CtxPerCall: ctxPerCall,
-			OutPerCall: outPerCall,
-			Input:      b.input,
-			W1:         b.w1,
-			W5:         b.w5,
-			Read:       b.read,
-			Output:     b.output,
-			Total:      b.tokens(),
+			Model:       mp.model,
+			Phase:       mp.phase,
+			Effort:      mp.effort,
+			Calls:       b.calls,
+			Usd:         round2(b.usd),
+			ProviderUsd: round2(b.providerUSD),
+			CtxPerCall:  ctxPerCall,
+			OutPerCall:  outPerCall,
+			Input:       b.input,
+			W1:          b.w1,
+			W5:          b.w5,
+			Read:        b.read,
+			Output:      b.output,
+			Total:       b.tokens(),
 		})
 	}
 	sort.Slice(byModel, func(i, j int) bool {

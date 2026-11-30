@@ -7,6 +7,8 @@ import dev.agentmesh.android.store.isBefore
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
@@ -94,10 +96,56 @@ fun exitKind(a: Agent): ExitKind = when {
     else -> ExitKind.Failed
 }
 
-/** A plain sentence for what an agent is doing, for the tree row (the desktop's `statusSentence`). */
-fun statusSentence(a: Agent): String = when (a.state) {
+/**
+ * What an idle agent waits on, in words (`GetAgentProgress`'s wait, or `ListAgentWaits` for the tree): its background job,
+ * a wait it declared (with when it ends), the answer to its question or plan, nothing after a report, or a message, from
+ * whom when the host says. The desktop's `waitSentence`.
+ */
+fun waitSentence(w: AgentWait): String {
+    fun cut(s: String) = if (s.length > 60) s.take(59) + "…" else s
+    return when (w.kind) {
+        AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND ->
+            if (w.detail.isNotEmpty()) "Waiting on its background job: ${cut(w.detail)}" else "Waiting on a background job"
+        AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> {
+            val end = if (w.hasUntil()) java.util.Date(w.until.seconds * 1000) else null
+            val time = end?.let { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it) }
+            // Another day than today says which, so a deadline tomorrow does not read as one already past.
+            val until = if (end != null && time != null && end.time > System.currentTimeMillis()) {
+                val day = java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(end)
+                val sameDay = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(end) ==
+                    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+                ", until ${if (sameDay) time else "$day $time"}"
+            } else ""
+            "Waiting${if (w.detail.isNotEmpty()) ": ${cut(w.detail)}" else ""}$until"
+        }
+        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> "Asked ${w.from.ifEmpty { "its parent" }}, waiting for the answer"
+        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Reported to ${w.from.ifEmpty { "its parent" }}, nothing owed"
+        else -> if (w.from.isEmpty() || w.from == "user") "Idle, waiting for you" else "Idle, waiting for a task from ${w.from}"
+    }
+}
+
+/** An idle agent on its own background job or a wait it declared is not at rest: it goes on without anyone's message. */
+fun holdsOnItsOwn(w: AgentWait?): Boolean =
+    w != null && (w.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND || w.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED)
+
+/**
+ * Whether an agent is live, for the drawer's tree and the strip: working, starting, needing input, limited, in error or
+ * unknown; an idle one only when something waits on it, it owes an answer, or it holds on its own; a run's lead and the
+ * open agent always. A finished or stopped agent is resting. The desktop's `isActive`.
+ */
+fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boolean {
+    if (keep || a.role == AgentRole.AGENT_ROLE_ROOT) return true
+    return when (a.state) {
+        AgentState.AGENT_STATE_IDLE -> waiting || holdsOnItsOwn(wait)
+        AgentState.AGENT_STATE_EXITED, AgentState.AGENT_STATE_RETIRED -> false
+        else -> true
+    }
+}
+
+/** A plain sentence for what an agent is doing, for the tree row (the desktop's `statusSentence`); an idle one says what it waits on when known. */
+fun statusSentence(a: Agent, wait: AgentWait? = null): String = when (a.state) {
     AgentState.AGENT_STATE_STARTING -> "Starting up"
-    AgentState.AGENT_STATE_IDLE -> "Idle, waiting for a message"
+    AgentState.AGENT_STATE_IDLE -> wait?.let(::waitSentence) ?: "Idle, waiting for a message"
     AgentState.AGENT_STATE_WORKING -> "Working"
     AgentState.AGENT_STATE_NEEDS_INPUT -> {
         val why = if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""

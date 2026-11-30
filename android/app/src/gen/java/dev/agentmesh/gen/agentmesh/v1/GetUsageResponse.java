@@ -21,6 +21,9 @@ public  final class GetUsageResponse extends
     unit_ = "";
     pools_ = emptyProtobufList();
     held_ = emptyProtobufList();
+    go_ = emptyProtobufList();
+    freeLimits_ = emptyProtobufList();
+    goSource_ = "";
   }
   private int bitField0_;
   public static final int CLAUDE_FIELD_NUMBER = 1;
@@ -925,6 +928,396 @@ public  final class GetUsageResponse extends
     checkByteStringIsUtf8(value);
     ensureHeldIsMutable();
     held_.add(value.toStringUtf8());
+  }
+
+  public static final int GO_FIELD_NUMBER = 14;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.GoUsageWindow> go_;
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.GoUsageWindow> getGoList() {
+    return go_;
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.GoUsageWindowOrBuilder> 
+      getGoOrBuilderList() {
+    return go_;
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  @java.lang.Override
+  public int getGoCount() {
+    return go_.size();
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.GoUsageWindow getGo(int index) {
+    return go_.get(index);
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.GoUsageWindowOrBuilder getGoOrBuilder(
+      int index) {
+    return go_.get(index);
+  }
+  private void ensureGoIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.GoUsageWindow> tmp = go_;
+    if (!tmp.isModifiable()) {
+      go_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  private void setGo(
+      int index, dev.agentmesh.gen.agentmesh.v1.GoUsageWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGoIsMutable();
+    go_.set(index, value);
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  private void addGo(dev.agentmesh.gen.agentmesh.v1.GoUsageWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGoIsMutable();
+    go_.add(value);
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  private void addGo(
+      int index, dev.agentmesh.gen.agentmesh.v1.GoUsageWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGoIsMutable();
+    go_.add(index, value);
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  private void addAllGo(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.GoUsageWindow> values) {
+    ensureGoIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, go_);
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  private void clearGo() {
+    go_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  private void removeGo(int index) {
+    ensureGoIsMutable();
+    go_.remove(index);
+  }
+
+  public static final int FREE_LIMITS_FIELD_NUMBER = 15;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.FreeModelLimit> freeLimits_;
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.FreeModelLimit> getFreeLimitsList() {
+    return freeLimits_;
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.FreeModelLimitOrBuilder> 
+      getFreeLimitsOrBuilderList() {
+    return freeLimits_;
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  @java.lang.Override
+  public int getFreeLimitsCount() {
+    return freeLimits_.size();
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.FreeModelLimit getFreeLimits(int index) {
+    return freeLimits_.get(index);
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.FreeModelLimitOrBuilder getFreeLimitsOrBuilder(
+      int index) {
+    return freeLimits_.get(index);
+  }
+  private void ensureFreeLimitsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.FreeModelLimit> tmp = freeLimits_;
+    if (!tmp.isModifiable()) {
+      freeLimits_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  private void setFreeLimits(
+      int index, dev.agentmesh.gen.agentmesh.v1.FreeModelLimit value) {
+    java.util.Objects.requireNonNull(value);
+    ensureFreeLimitsIsMutable();
+    freeLimits_.set(index, value);
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  private void addFreeLimits(dev.agentmesh.gen.agentmesh.v1.FreeModelLimit value) {
+    java.util.Objects.requireNonNull(value);
+    ensureFreeLimitsIsMutable();
+    freeLimits_.add(value);
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  private void addFreeLimits(
+      int index, dev.agentmesh.gen.agentmesh.v1.FreeModelLimit value) {
+    java.util.Objects.requireNonNull(value);
+    ensureFreeLimitsIsMutable();
+    freeLimits_.add(index, value);
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  private void addAllFreeLimits(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.FreeModelLimit> values) {
+    ensureFreeLimitsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, freeLimits_);
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  private void clearFreeLimits() {
+    freeLimits_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  private void removeFreeLimits(int index) {
+    ensureFreeLimitsIsMutable();
+    freeLimits_.remove(index);
+  }
+
+  public static final int GO_FETCHED_AT_FIELD_NUMBER = 16;
+  private com.google.protobuf.Timestamp goFetchedAt_;
+  /**
+   * <pre>
+   * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasGoFetchedAt() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getGoFetchedAt() {
+    return goFetchedAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : goFetchedAt_;
+  }
+  /**
+   * <pre>
+   * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+   */
+  private void setGoFetchedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    goFetchedAt_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeGoFetchedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (goFetchedAt_ != null &&
+        goFetchedAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      goFetchedAt_ =
+        com.google.protobuf.Timestamp.newBuilder(goFetchedAt_).mergeFrom(value).buildPartial();
+    } else {
+      goFetchedAt_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+   */
+  private void clearGoFetchedAt() {
+    goFetchedAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int GO_SOURCE_FIELD_NUMBER = 17;
+  private java.lang.String goSource_;
+  /**
+   * <code>string go_source = 17 [json_name = "goSource"];</code>
+   * @return The goSource.
+   */
+  @java.lang.Override
+  public java.lang.String getGoSource() {
+    return goSource_;
+  }
+  /**
+   * <code>string go_source = 17 [json_name = "goSource"];</code>
+   * @return The bytes for goSource.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGoSourceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(goSource_);
+  }
+  /**
+   * <code>string go_source = 17 [json_name = "goSource"];</code>
+   * @param value The goSource to set.
+   */
+  private void setGoSource(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    goSource_ = value;
+  }
+  /**
+   * <code>string go_source = 17 [json_name = "goSource"];</code>
+   */
+  private void clearGoSource() {
+
+    goSource_ = getDefaultInstance().getGoSource();
+  }
+  /**
+   * <code>string go_source = 17 [json_name = "goSource"];</code>
+   * @param value The bytes for goSource to set.
+   */
+  private void setGoSourceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    goSource_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetUsageResponse parseFrom(
@@ -1969,6 +2362,426 @@ public  final class GetUsageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.GoUsageWindow> getGoList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getGoList());
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    @java.lang.Override
+    public int getGoCount() {
+      return instance.getGoCount();
+    }/**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.GoUsageWindow getGo(int index) {
+      return instance.getGo(index);
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder setGo(
+        int index, dev.agentmesh.gen.agentmesh.v1.GoUsageWindow value) {
+      copyOnWrite();
+      instance.setGo(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder setGo(
+        int index, dev.agentmesh.gen.agentmesh.v1.GoUsageWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.setGo(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder addGo(dev.agentmesh.gen.agentmesh.v1.GoUsageWindow value) {
+      copyOnWrite();
+      instance.addGo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder addGo(
+        int index, dev.agentmesh.gen.agentmesh.v1.GoUsageWindow value) {
+      copyOnWrite();
+      instance.addGo(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder addGo(
+        dev.agentmesh.gen.agentmesh.v1.GoUsageWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGo(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder addGo(
+        int index, dev.agentmesh.gen.agentmesh.v1.GoUsageWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGo(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder addAllGo(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.GoUsageWindow> values) {
+      copyOnWrite();
+      instance.addAllGo(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder clearGo() {
+      copyOnWrite();
+      instance.clearGo();
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+     */
+    public Builder removeGo(int index) {
+      copyOnWrite();
+      instance.removeGo(index);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.FreeModelLimit> getFreeLimitsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getFreeLimitsList());
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    @java.lang.Override
+    public int getFreeLimitsCount() {
+      return instance.getFreeLimitsCount();
+    }/**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.FreeModelLimit getFreeLimits(int index) {
+      return instance.getFreeLimits(index);
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder setFreeLimits(
+        int index, dev.agentmesh.gen.agentmesh.v1.FreeModelLimit value) {
+      copyOnWrite();
+      instance.setFreeLimits(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder setFreeLimits(
+        int index, dev.agentmesh.gen.agentmesh.v1.FreeModelLimit.Builder builderForValue) {
+      copyOnWrite();
+      instance.setFreeLimits(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder addFreeLimits(dev.agentmesh.gen.agentmesh.v1.FreeModelLimit value) {
+      copyOnWrite();
+      instance.addFreeLimits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder addFreeLimits(
+        int index, dev.agentmesh.gen.agentmesh.v1.FreeModelLimit value) {
+      copyOnWrite();
+      instance.addFreeLimits(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder addFreeLimits(
+        dev.agentmesh.gen.agentmesh.v1.FreeModelLimit.Builder builderForValue) {
+      copyOnWrite();
+      instance.addFreeLimits(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder addFreeLimits(
+        int index, dev.agentmesh.gen.agentmesh.v1.FreeModelLimit.Builder builderForValue) {
+      copyOnWrite();
+      instance.addFreeLimits(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder addAllFreeLimits(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.FreeModelLimit> values) {
+      copyOnWrite();
+      instance.addAllFreeLimits(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder clearFreeLimits() {
+      copyOnWrite();
+      instance.clearFreeLimits();
+      return this;
+    }
+    /**
+     * <pre>
+     * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+     */
+    public Builder removeFreeLimits(int index) {
+      copyOnWrite();
+      instance.removeFreeLimits(index);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasGoFetchedAt() {
+      return instance.hasGoFetchedAt();
+    }
+    /**
+     * <pre>
+     * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getGoFetchedAt() {
+      return instance.getGoFetchedAt();
+    }
+    /**
+     * <pre>
+     * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+     */
+    public Builder setGoFetchedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setGoFetchedAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+     */
+    public Builder setGoFetchedAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setGoFetchedAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+     */
+    public Builder mergeGoFetchedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeGoFetchedAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+     */
+    public Builder clearGoFetchedAt() {  copyOnWrite();
+      instance.clearGoFetchedAt();
+      return this;
+    }
+
+    /**
+     * <code>string go_source = 17 [json_name = "goSource"];</code>
+     * @return The goSource.
+     */
+    @java.lang.Override
+    public java.lang.String getGoSource() {
+      return instance.getGoSource();
+    }
+    /**
+     * <code>string go_source = 17 [json_name = "goSource"];</code>
+     * @return The bytes for goSource.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGoSourceBytes() {
+      return instance.getGoSourceBytes();
+    }
+    /**
+     * <code>string go_source = 17 [json_name = "goSource"];</code>
+     * @param value The goSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoSource(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGoSource(value);
+      return this;
+    }
+    /**
+     * <code>string go_source = 17 [json_name = "goSource"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGoSource() {
+      copyOnWrite();
+      instance.clearGoSource();
+      return this;
+    }
+    /**
+     * <code>string go_source = 17 [json_name = "goSource"];</code>
+     * @param value The bytes for goSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGoSourceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGoSourceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetUsageResponse)
   }
   @java.lang.Override
@@ -2002,11 +2815,18 @@ public  final class GetUsageResponse extends
             "pools_",
             dev.agentmesh.gen.agentmesh.v1.PoolSize.class,
             "held_",
+            "go_",
+            dev.agentmesh.gen.agentmesh.v1.GoUsageWindow.class,
+            "freeLimits_",
+            dev.agentmesh.gen.agentmesh.v1.FreeModelLimit.class,
+            "goFetchedAt_",
+            "goSource_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0005\u0000\u0001\u1009\u0000\u0002\u001b\u0003" +
-              "\u001b\u0004\u0004\u0005\u0004\u0006\u021a\u0007\u0004\b\u0004\t\u0004\n\u0007\u000b" +
-              "\u0208\f\u001b\r\u021a";
+              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0007\u0000\u0001\u1009\u0000\u0002" +
+              "\u001b\u0003\u001b\u0004\u0004\u0005\u0004\u0006\u021a\u0007\u0004\b\u0004\t\u0004" +
+              "\n\u0007\u000b\u0208\f\u001b\r\u021a\u000e\u001b\u000f\u001b\u0010\u1009\u0001\u0011" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

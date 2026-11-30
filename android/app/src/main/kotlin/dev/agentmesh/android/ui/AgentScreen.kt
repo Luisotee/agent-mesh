@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.ui.chat.ChatTab
 import dev.agentmesh.android.ui.messages.SendMessageSheet
@@ -110,8 +111,9 @@ fun AgentScreen(
                     Column {
                         Text(agent.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, statusSentence(agent), size = 12.dp)
-                            Text(statusSentence(agent), Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val status = statusSentence(agent, screen.waits[agent.id])
+                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp)
+                            Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         // What it is for (the parent's line, or the daemon's derived one), under its state.
                         if (agent.about.isNotEmpty()) {
@@ -141,7 +143,7 @@ fun AgentScreen(
         }
         val row = screen.row
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
-            TreeStrip(row, agent, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
+            TreeStrip(row, agent, waits = screen.waits, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
             AnimatedContent(
                 terminal, Modifier.weight(1f),
                 transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },

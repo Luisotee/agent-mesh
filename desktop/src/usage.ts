@@ -40,6 +40,25 @@ export interface AgyTier {
   notes: string[]
 }
 
+export interface GoWindow {
+  key: string
+  label: string
+  used: number
+  status: string
+  reserve: number
+  elapsed: number
+  pace: string
+  resetsAt?: Date
+}
+
+export interface FreeLimit {
+  model: string
+  hits: number
+  lastHit?: Date
+  resetsAt?: Date
+  estDailyTokens: number
+}
+
 export interface UsageView {
   /** The percent of a five-hour quota used at which the host starts nothing new (`quota_stop`). */
   reserve: number
@@ -57,6 +76,12 @@ export interface UsageView {
   warnings: string[]
   /** The windows and rows past the reviews-only line but under the reserve, named. */
   reviewsOnlyWarnings: string[]
+  /** OpenCode Go's meter windows; empty when the host has no reading. */
+  go: GoWindow[]
+  goSource: string
+  goFetchedAt?: Date
+  /** OpenCode's free models hit at a limit over the last 7 days. */
+  freeLimits: FreeLimit[]
 }
 
 const date = (t?: { seconds: bigint }) => (t ? new Date(Number(t.seconds) * 1000) : undefined)
@@ -89,6 +114,8 @@ export function usageView(u: GetUsageResponse): UsageView {
     reviewsOnly: r.reviewsOnly,
   }))
   const tiers = u.agyTiers.map((t) => ({ tier: t.tier, model: t.model, left: t.hasLeft ? t.left : undefined, group: t.group, label: t.label, notes: t.notes }))
+  const go = (u.go ?? []).map((w) => ({ key: w.key, label: w.label, used: w.used, status: w.status, reserve: w.reserve, elapsed: w.elapsed, pace: w.pace, resetsAt: date(w.resetsAt) }))
+  const freeLimits = (u.freeLimits ?? []).map((f) => ({ model: f.model, hits: f.hits, lastHit: date(f.lastHit), resetsAt: date(f.resetsAt), estDailyTokens: Number(f.estDailyTokens) }))
   const warnings = [...claude.filter((w) => w.atReserve).map((w) => `Claude ${w.label}`), ...agy.filter((r) => r.atReserve).map((r) => `agy ${r.group} ${r.label}`)]
   const reviewsOnlyWarnings = [...claude.filter((w) => w.reviewsOnly).map((w) => `Claude ${w.label}`), ...agy.filter((r) => r.reviewsOnly).map((r) => `agy ${r.group} ${r.label}`)]
   return {
@@ -102,6 +129,10 @@ export function usageView(u: GetUsageResponse): UsageView {
     tiers,
     warnings,
     reviewsOnlyWarnings,
+    go,
+    goSource: u.goSource ?? '',
+    goFetchedAt: date(u.goFetchedAt),
+    freeLimits,
   }
 }
 
@@ -174,6 +205,12 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
   const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets }))
   if (agy.length > 0) sections.push({ vendor: 'gemini', name: 'agy', lines: agy })
+  const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt }))
+  if (go.length > 0) sections.push({ vendor: 'opencode', name: 'OpenCode Go', lines: go })
+  if (v.freeLimits.length > 0) {
+    const free: QuotaLine[] = v.freeLimits.slice(0, 3).map((f) => ({ label: f.model.replace(/^opencode\//, '').replace(/-free$/, ''), title: `OpenCode ${f.model}: ${f.hits} hit(s) this week`, used: 0, atReserve: false, reserve: 100, reviewsOnly: false, resetsAt: f.resetsAt, resetsIn: `${f.hits} hit(s)` }))
+    sections.push({ vendor: 'opencode', name: 'Free models', lines: free })
+  }
   return { reserve: v.reserve, sections }
 }
 
@@ -235,6 +272,15 @@ interface Counts {
 const COUNT_HEADERS = ['input', 'cache write', 'output', 'total', 'cache read']
 const counts = (c: Counts) => [tokens(c.input), tokens(c.w1 + c.w5), tokens(c.output), tokens(c.total), tokens(c.read)]
 
+/** A by-model row's dollars: Claude's API-equivalent price, or an OpenCode provider's own (reported or estimated). */
+function modelCost(m: GetCostResponse['byModel'][number]): string {
+  if (m.providerUsd !== 0 || m.model.startsWith('opencode-go/') || m.model.startsWith('opencode/')) {
+    const kind = m.model.startsWith('opencode-go/') ? 'Go' : m.providerUsd !== 0 ? 'paid' : 'free'
+    return `${m.providerUsd.toFixed(2)} (${kind})`
+  }
+  return m.usd.toFixed(2)
+}
+
 /** `mesh cost`'s tables: tokens first (CLI, kind, model and phase, agent), dollars as a trailing "≈ $" column. */
 export function costView(r: GetCostResponse): CostView {
   const tables: CostTable[] = []
@@ -254,7 +300,7 @@ export function costView(r: GetCostResponse): CostView {
     tables.push({
       title: 'By model and phase',
       headers: ['model', 'phase', 'calls', ...COUNT_HEADERS, '≈ $', 'ctx/call', 'out/call'],
-      rows: r.byModel.map((m) => [m.model, phase(m.phase), String(m.calls), ...counts(m), m.usd.toFixed(2), tokens(m.ctxPerCall), String(m.outPerCall)]),
+      rows: r.byModel.map((m) => [m.model, phase(m.phase), String(m.calls), ...counts(m), modelCost(m), tokens(m.ctxPerCall), String(m.outPerCall)]),
     })
   if (r.agents.length)
     tables.push({
