@@ -758,14 +758,17 @@ type Agent struct {
 	// title), "task" (its task's first line), "peer" (its peer's own description) or "run" (the run's title, for a lead).
 	// The line the daemon writes for a question or a review it starts counts as "set". Empty: none yet.
 	AboutSource string `protobuf:"bytes,46,opt,name=about_source,json=aboutSource,proto3" json:"about_source,omitempty"`
+	// A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+	PlannerId  string `protobuf:"bytes,47,opt,name=planner_id,json=plannerId,proto3" json:"planner_id,omitempty"`
+	ExecutorId string `protobuf:"bytes,48,opt,name=executor_id,json=executorId,proto3" json:"executor_id,omitempty"`
 	// A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
 	// no lifecycle pass starts, resumes, retires, compacts or counts it.
-	Bridge bool `protobuf:"varint,47,opt,name=bridge,proto3" json:"bridge,omitempty"`
+	Bridge bool `protobuf:"varint,49,opt,name=bridge,proto3" json:"bridge,omitempty"`
 	// The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
 	// local agent.
-	HostId string `protobuf:"bytes,48,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	HostId string `protobuf:"bytes,50,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
 	// The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
-	RemoteId      string `protobuf:"bytes,49,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
+	RemoteId      string `protobuf:"bytes,51,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1118,6 +1121,20 @@ func (x *Agent) GetAbout() string {
 func (x *Agent) GetAboutSource() string {
 	if x != nil {
 		return x.AboutSource
+	}
+	return ""
+}
+
+func (x *Agent) GetPlannerId() string {
+	if x != nil {
+		return x.PlannerId
+	}
+	return ""
+}
+
+func (x *Agent) GetExecutorId() string {
+	if x != nil {
+		return x.ExecutorId
 	}
 	return ""
 }
@@ -4841,7 +4858,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xb7\r\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xf7\r\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -4899,10 +4916,14 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x05plain\x18+ \x01(\bR\x05plain\x12\x19\n" +
 	"\bhad_turn\x18, \x01(\bR\ahadTurn\x12\x14\n" +
 	"\x05about\x18- \x01(\tR\x05about\x12!\n" +
-	"\fabout_source\x18. \x01(\tR\vaboutSource\x12\x16\n" +
-	"\x06bridge\x18/ \x01(\bR\x06bridge\x12\x17\n" +
-	"\ahost_id\x180 \x01(\tR\x06hostId\x12\x1b\n" +
-	"\tremote_id\x181 \x01(\tR\bremoteId\"\x9c\x02\n" +
+	"\fabout_source\x18. \x01(\tR\vaboutSource\x12\x1d\n" +
+	"\n" +
+	"planner_id\x18/ \x01(\tR\tplannerId\x12\x1f\n" +
+	"\vexecutor_id\x180 \x01(\tR\n" +
+	"executorId\x12\x16\n" +
+	"\x06bridge\x181 \x01(\bR\x06bridge\x12\x17\n" +
+	"\ahost_id\x182 \x01(\tR\x06hostId\x12\x1b\n" +
+	"\tremote_id\x183 \x01(\tR\bremoteId\"\x9c\x02\n" +
 	"\x06Reopen\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x16\n" +

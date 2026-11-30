@@ -100,6 +100,15 @@ func retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 			return err
 		}
 	}
+	// An executor's planner is still planning, read-only, waiting to answer its questions: it goes with it.
+	if parent.PlannerId != "" {
+		if p, perr := tx.Reader.GetAgent(parent.PlannerId); perr == nil && p.State != v1.AgentState_AGENT_STATE_RETIRED &&
+			p.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+			if _, err := retireTx(tx, p, "its executor "+parent.Name+" was retired"); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -115,6 +124,13 @@ func (d *Daemon) stopRetiredHelpers(ctx context.Context, parentID string) error 
 		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
 		if c.ParentId == parentID && c.State == v1.AgentState_AGENT_STATE_RETIRED && c.TerminalId != "" && helper {
 			errs = append(errs, d.stopRetiredProcess(ctx, c.Id))
+		}
+	}
+	// A planner linked to a retired executor is not its child: stop it here too, or it keeps its model process
+	// under a retired agent and holds its terminal and memory slot.
+	if p, perr := r.GetAgent(parentID); perr == nil && p.PlannerId != "" {
+		if pl, perr := r.GetAgent(p.PlannerId); perr == nil && pl.State == v1.AgentState_AGENT_STATE_RETIRED && pl.TerminalId != "" {
+			errs = append(errs, d.stopRetiredProcess(ctx, pl.Id))
 		}
 	}
 	return errors.Join(errs...)

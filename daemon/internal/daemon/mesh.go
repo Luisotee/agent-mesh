@@ -578,6 +578,24 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			if err != nil {
 				return err
 			}
+		} else if req.Msg.To == "planner" || req.Msg.To == "executor" {
+			if !IsAgent(actor.Class) {
+				return invalid("only an agent has a %s", req.Msg.To)
+			}
+			self, serr := d.getAgent(t.Reader, actor.Id)
+			if serr != nil {
+				return serr
+			}
+			id := self.PlannerId
+			if req.Msg.To == "executor" {
+				id = self.ExecutorId
+			}
+			if id == "" {
+				return failedPrecondition("you have no %s: no plan was handed over", req.Msg.To)
+			}
+			if to, err = d.getAgent(t.Reader, id); err != nil {
+				return err
+			}
 		} else if to, err = d.FindAgent(t.Reader, actor, req.Msg.To); err != nil {
 			return err
 		}
@@ -606,8 +624,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					return err
 				}
 			}
-			if to.Id != self.ParentId && to.ParentId != self.Id {
-				return denied("an agent sends only to its parent or its children; %s is neither", to.Name)
+			if to.Id != self.ParentId && to.ParentId != self.Id && to.Id != self.PlannerId && to.Id != self.ExecutorId {
+				return denied("an agent sends only to its parent, its children, its planner or its executor; %s is none", to.Name)
 			}
 			// A report to its parent sent while a task or answer is unread would answer instructions the agent hasn't
 			// read (a question to its own child is not a report).

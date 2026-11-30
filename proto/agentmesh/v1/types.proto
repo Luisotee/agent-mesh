@@ -198,14 +198,18 @@ message Agent {
   // title), "task" (its task's first line), "peer" (its peer's own description) or "run" (the run's title, for a lead).
   // The line the daemon writes for a question or a review it starts counts as "set". Empty: none yet.
   string about_source = 46;
+  // A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+  string planner_id = 47;
+  string executor_id = 48;
   // A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
   // no lifecycle pass starts, resumes, retires, compacts or counts it.
-  bool bridge = 47;
+  bool bridge = 49;
   // The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
   // local agent.
-  string host_id = 48;
+  string host_id = 50;
   // The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
-  string remote_id = 49;
+  string remote_id = 51;
+
 }
 
 // AgentPhase is where an agent is in a task that has a plan: planning until approved, then executing.

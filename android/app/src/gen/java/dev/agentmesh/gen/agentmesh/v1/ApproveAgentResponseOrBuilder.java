@@ -50,4 +50,23 @@ public interface ApproveAgentResponseOrBuilder extends
    * @return The reopen.
    */
   dev.agentmesh.gen.agentmesh.v1.Reopen getReopen();
+
+  /**
+   * <pre>
+   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+   * @return Whether the executor field is set.
+   */
+  boolean hasExecutor();
+  /**
+   * <pre>
+   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+   * @return The executor.
+   */
+  dev.agentmesh.gen.agentmesh.v1.Agent getExecutor();
 }
