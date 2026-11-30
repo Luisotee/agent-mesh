@@ -112,6 +112,9 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	if model != "" {
+		if kind == opencode.Kind && !d.goAllowed(r, model) {
+			return "", "", d.goRefusal(r, model)
+		}
 		if effort == "" && !(kind == opencode.Kind && model == opencode.FreeFamily) {
 			effort = d.rt.adapters.ModelEffort(context.Background(), kind, model)
 		}
@@ -146,6 +149,9 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", err
 	}
 	chain = d.expandChain(kind, chain)
+	if reviewer && kind == opencode.Kind {
+		chain = d.reviewChain(kind, chain)
+	}
 	if freeOff != "" && kind == opencode.Kind {
 		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {
 			return "", "", err
@@ -700,6 +706,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 		case m.Model != "":
 			model = m.Model
+			if a.Kind == opencode.Kind && !d.goAllowed(tx.Reader, model) {
+				return d.goRefusal(tx.Reader, model)
+			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.
 			if off := d.freeOffFor(tx.Reader, a.Kind, a.Repo); off != "" {
 				if err := d.checkNotFree(a.Repo, off, model); err != nil {
@@ -760,7 +769,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 							return failedPrecondition("every model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain, ", "), soonest.UTC().Format(time.RFC3339))
 						}
-						return failedPrecondition("no free model in the %s %s chain (%s) to move %s to",
+						return failedPrecondition("no model of the %s %s chain (%s) may run (held, or an OpenCode Go model not in `opencode.go_models`); nothing to move %s to",
 							a.Kind, phaseTier, strings.Join(chain, ", "), a.Name)
 					}
 				} else {
@@ -775,6 +784,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 							return failedPrecondition("every remaining model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain[i+1:], ", "), soonest.UTC().Format(time.RFC3339))
 						}
+						// Never fall back onto chain[i+1]: it may be a Go model the host refuses to run.
+						return failedPrecondition("no model of the %s %s chain (%s) may run (held, or an OpenCode Go model not in `opencode.go_models`); nothing to move %s to",
+							a.Kind, phaseTier, strings.Join(chain[i+1:], ", "), a.Name)
 					}
 					model = chain[i+1]
 				}
@@ -1004,6 +1016,15 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
+	}
+	// Same run only: a cross-run resume gives the follow-up the resumer as its parent, so a retired parent in the
+	// earlier run is no reason to refuse it.
+	if targetRunID == a0.RunId {
+		if name, gone, err := parentRetired(r1, a0); err != nil {
+			return nil, err
+		} else if gone {
+			return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a0.Name, name)
+		}
 	}
 	if a0.SessionId == "" {
 		return nil, failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a0.Name)
@@ -1291,9 +1312,33 @@ type reviveSpec struct {
 	capShared []string
 }
 
+// parentRetired reports whether a is an asker or reviewer whose parent was retired: nothing is waiting on its
+// answer, so it is never revived (not by hand and not by a machine restart). The parent's name is returned with it.
+func parentRetired(r store.Reader, a *v1.Agent) (string, bool, error) {
+	if a.ParentId == "" || (a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER) {
+		return "", false, nil
+	}
+	p, err := r.GetAgent(a.ParentId)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if p.State == v1.AgentState_AGENT_STATE_RETIRED {
+		return p.Name, true, nil
+	}
+	return "", false, nil
+}
+
 // revive requests the reopen that brings a stopped agent back, applying spec to the agent (the caller stores
 // it). The launch is refused (ResourceExhausted) when it would pass the host's agent cap or its memory floor.
 func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen, error) {
+	if name, gone, err := parentRetired(tx.Reader, a); err != nil {
+		return nil, err
+	} else if gone {
+		return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a.Name, name)
+	}
 	if isAdopted(a) {
 		return nil, failedPrecondition("%s was your own Claude Code session (process %d): it is not the daemon's to resume; resume it yourself "+
 			"(`claude --resume %s`) and adopt it again", a.Name, a.AdoptedPid, a.SessionId)

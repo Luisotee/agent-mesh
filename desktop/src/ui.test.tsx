@@ -54,6 +54,9 @@ import { CheckModelsResponseSchema, KindModelsSchema, ModelFamilyEntrySchema } f
 import { ShellSchema, ListShellsResponseSchema, OpenShellResponseSchema, CloseShellResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { type ListProjectsResponse, ClaudeUsageSchema, ClaudeUsageWindowSchema, GetUsageResponseSchema, ListProjectsResponseSchema, ProjectPullRequestSchema, ProjectSchema } from './gen/agentmesh/v1/mesh_pb'
 
+// The terminal needs a real canvas and fonts: its mount is what is checked here, not xterm.
+vi.mock('./components/terminal-view', () => ({ TerminalView: ({ active }: { active: boolean }) => <div data-testid="terminal-view" hidden={!active} /> }))
+
 const noLinks = { take: async () => undefined, onOpen: vi.fn(() => () => {}) }
 const noLocal = { detect: async () => [], connect: vi.fn(), fix: vi.fn() }
 const manually = async () => userEvent.click(await screen.findByRole('button', { name: 'Connect another way' }))
@@ -529,6 +532,35 @@ describe('AgentPanel', () => {
   })
 })
 
+describe('AgentPanel with a terminal', () => {
+  const withTerminal = () => {
+    const f = fixture()
+    f.host.store.setState((s) => ({
+      agents: { ...s.agents, w1: { ...s.agents.w1!, terminalId: 't', sessionId: 's1' } },
+      daemon: { capabilities: ['terminals'], actor: { class: ActorClass.DEVICE } } as never,
+    }))
+    return f
+  }
+
+  it('mounts the terminal when the CLI view is first shown, and keeps it mounted after', async () => {
+    const { host, wrap } = withTerminal()
+    // The Chat | CLI switch is the tab bar's, for the open agent.
+    const Open = () => {
+      const app = useApp()
+      useEffect(() => app.selectAgent('h1', 'w1'), [app])
+      return null
+    }
+    render(wrap(<><Open /><TabBar /><AgentPanel host={host} agentId="w1" /></>))
+    await screen.findByRole('region', { name: 'Chat' })
+    expect(screen.queryByTestId('terminal-view')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'CLI' }))
+    expect(await screen.findByTestId('terminal-view')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Chat' }))
+    // Going back to the chat keeps it (its scrollback is not thrown away): just hidden.
+    expect(screen.getByTestId('terminal-view')).not.toBeVisible()
+  })
+})
+
 describe('AgentPanel without a terminal', () => {
   it('shows the chat, with no terminal toggle', () => {
     const { host, wrap } = fixture()
@@ -802,6 +834,18 @@ describe('MessageCard', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('draws only a preview of a collapsed long card, and the rest on Show all', async () => {
+    const { host, wrap } = fixture()
+    const body = `START ${'a '.repeat(900)}THE-END`
+    putMessages(host, msg('d1', MessageType.DONE, 'w1', 'lead', 1000, body))
+    render(wrap(<Cards host={host} agentId="w1" />))
+    const card = screen.getByRole('article', { name: 'Report from w1' })
+    expect(card).toHaveTextContent('START')
+    expect(card).not.toHaveTextContent('THE-END')
+    await userEvent.click(within(card).getByRole('button', { name: /Show all/ }))
+    expect(card).toHaveTextContent('THE-END')
   })
 
   it('shows reports and failures without a form, a long one collapsed', async () => {
@@ -1725,7 +1769,11 @@ describe('ModelControl and vendor icons', () => {
   it('the picker\'s chip names the model and effort, and says what a reopen under way will switch to', () => {
     const { host, a, wrap } = control()
     const { unmount } = render(wrap(<ModelPicker host={host} agent={a} />))
-    expect(screen.getByTestId('model-chip')).toHaveTextContent('sonnet · high')
+    const chip = screen.getByTestId('model-chip')
+    expect(within(chip).getByText('sonnet')).toBeInTheDocument()
+    expect(within(chip).getByText('high')).toBeInTheDocument()
+    // The old "model · effort" string is gone: two chips, no separator text between them.
+    expect(chip).not.toHaveTextContent(' · ')
     unmount()
     render(wrap(<ModelPicker host={host} agent={{ ...a, pendingReopen: create(ReopenSchema, { model: 'opus' }) }} />))
     expect(screen.getByTestId('model-chip')).toHaveTextContent('→ opus')
@@ -1817,6 +1865,50 @@ describe('ModelControl and vendor icons', () => {
     await waitFor(() => expect(client.checkModels).toHaveBeenCalledTimes(1))
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'opus' }))
     await waitFor(() => expect(model.store.getState().notices.map((n) => n.text)).toEqual(['app-c already runs on sonnet at high effort']))
+  })
+
+  it('reads the host\'s models when the menu opens from the keyboard, with a reading row while they are on their way', async () => {
+    const { host, a, wrap, client } = control()
+    let resolve!: (v: typeof kinds) => void
+    client.checkModels.mockImplementation(() => new Promise((r) => { resolve = r }))
+    render(wrap(<ModelPicker host={host} agent={a} />))
+    // No pointer, no click: only `onOpenChange` can start the read.
+    screen.getByRole('button', { name: /^Model: / }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(client.checkModels).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
+    resolve(kinds)
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull())
+    expect(await screen.findByRole('menuitemradio', { name: 'opus' })).toBeInTheDocument()
+  })
+
+  it('ignores a models read whose key another read replaced before its answer came', async () => {
+    const { host, a, wrap, client } = control()
+    let resolveOld!: (v: typeof kinds) => void
+    let resolveNew!: (v: typeof kinds) => void
+    client.checkModels.mockImplementationOnce(() => new Promise((r) => { resolveOld = r })).mockImplementationOnce(() => new Promise((r) => { resolveNew = r }))
+    const { rerender } = render(wrap(<ModelPicker host={host} agent={a} />))
+    screen.getByRole('button', { name: /^Model: / }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(client.checkModels).toHaveBeenCalledTimes(1)
+    // The key changes (another kind) and its read starts: only that answer may fill the menu.
+    rerender(wrap(<ModelPicker host={host} agent={{ ...a, kind: 'agy' }} />))
+    await userEvent.hover(screen.getByRole('button', { name: /^Model: / }))
+    expect(client.checkModels).toHaveBeenCalledTimes(2)
+    resolveOld(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'claude', listed: [create(ModelFamilyEntrySchema, { family: 'old-opus' })] })] }))
+    // Flush the old answer's handlers: without the guard they would have cleared the skeleton and shown its family.
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
+    resolveNew(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: [create(ModelFamilyEntrySchema, { family: 'new-gemini' })] })] }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull()
+    expect(screen.getByRole('menuitemradio', { name: 'new-gemini' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
   })
 
   it('asks the host for its models again when the first answer failed', async () => {
@@ -2214,6 +2306,68 @@ describe('ChatView', () => {
     expect(screen.getByText('question number 0')).toBeInTheDocument()
   })
 
+  it('follows the end of a long turn by sliding its window and dropping the entries it outgrew, and leaves a scrolled-up reader\'s window alone', async () => {
+    // A record with a line's own offset per entry (a user prompt is a line of its own here), so a trim can cut between lines.
+    const many = (n: number) => Array.from({ length: n }, (_, i) => create(TranscriptEntrySchema, { id: `e${i}`, kind: TranscriptKind.USER, text: `question number ${i}`, offset: BigInt(i) }))
+    let tail = many(700)
+    const read = vi.fn(async (req: { offset: bigint; backward: boolean }) => {
+      if (req.backward) return res(tail, { startOffset: 0n, endOffset: BigInt(tail.length), atStart: true })
+      const from = Number(req.offset)
+      return res(tail.slice(from), { startOffset: BigInt(from), endOffset: BigInt(tail.length), atStart: from === 0 })
+    })
+    const c = chat({ read })
+    render(c.ui)
+    await screen.findByText('question number 699')
+    expect(screen.queryByText('question number 0')).toBeNull()
+    // 640 held entries are not drawn yet: "Show earlier" draws them a lot at a time.
+    expect(screen.getByRole('button', { name: 'Show earlier (640 more)' })).toBeInTheDocument()
+    // The turn goes on: 200 more entries. The chat follows the end, so it draws the newest 60 and drops what it outgrew
+    // (over 600 held are trimmed to the newest 400, cut at a line's start, which "Load earlier" reads back from).
+    tail = many(900)
+    act(() => c.host.store.setState((st) => ({ agents: { ...st.agents, w1: { ...st.agents.w1!, stateDetail: 'x' } } })))
+    await screen.findByText('question number 899', {}, { timeout: 3000 })
+    expect(document.querySelectorAll('ol[aria-label="Conversation"] > li')).toHaveLength(60)
+    expect(screen.getByRole('button', { name: 'Show earlier (340 more)' })).toBeInTheDocument()
+
+    // A reader who scrolled up keeps the window they were reading: it does not jump to the newest blocks.
+    const scroller = screen.getByTestId('chat')
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 10_000 })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 1_000 })
+    scroller.scrollTop = 0
+    fireEvent.scroll(scroller)
+    tail = many(1_100)
+    act(() => c.host.store.setState((st) => ({ agents: { ...st.agents, w1: { ...st.agents.w1!, stateDetail: 'y' } } })))
+    await screen.findByText('question number 1099', {}, { timeout: 3000 })
+    expect(screen.getByText('question number 840')).toBeInTheDocument()
+    expect(screen.queryByText('question number 839')).toBeNull()
+  })
+
+  it('follows the newest window again once a reader who loaded earlier history scrolls back to the end', async () => {
+    const tail = Array.from({ length: 90 }, (_, i) => create(TranscriptEntrySchema, { id: `e${i}`, kind: TranscriptKind.USER, text: `question number ${i}`, offset: BigInt(i) }))
+    const older = Array.from({ length: 10 }, (_, i) => create(TranscriptEntrySchema, { id: `old${i}`, kind: TranscriptKind.USER, text: `older number ${i}`, offset: BigInt(-10 + i) }))
+    const read = vi.fn(async (req: { offset: bigint; backward: boolean }) =>
+      req.backward && req.offset !== -1n ? res(older, { startOffset: -10n, endOffset: 0n, atStart: true }) : res(tail, { startOffset: 0n, endOffset: 90n }),
+    )
+    const c = chat({ read })
+    render(c.ui)
+    await screen.findByText('question number 89')
+    // All of the held page, then an earlier one from the host: "Load earlier" draws everything held.
+    await userEvent.click(screen.getByRole('button', { name: 'Show earlier (30 more)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Load earlier' }))
+    expect(await screen.findByText('older number 0')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show earlier/ })).toBeNull()
+    // Up to read it, then back to the end: the window follows the newest 60 again (the history stays a "Show earlier" away).
+    const scroller = screen.getByTestId('chat')
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 10_000 })
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 1_000 })
+    scroller.scrollTop = 0
+    fireEvent.scroll(scroller)
+    scroller.scrollTop = 9_000
+    fireEvent.scroll(scroller)
+    expect(screen.getByRole('button', { name: 'Show earlier (40 more)' })).toBeInTheDocument()
+    expect(screen.queryByText('older number 0')).toBeNull()
+  })
+
   it('draws the newest blocks when the same session\'s record comes back shorter than the window was', async () => {
     const long = Array.from({ length: 150 }, (_, n) => entry(`q${n}`, TranscriptKind.USER, { text: `question number ${n}` }))
     const short = Array.from({ length: 40 }, (_, n) => entry(`s${n}`, TranscriptKind.USER, { text: `short ${n}` }))
@@ -2406,6 +2560,16 @@ describe('ChatView', () => {
     expect(within(list).queryByText(/From the mesh/)).toBeNull()
     const card = await within(list).findByRole('article', { name: 'Plan from w1' })
     expect(within(card).getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  })
+
+  it('shows what the CLI wrote itself as an event, not the user\'s prompt', async () => {
+    const read = vi.fn(async () => res([entry('u', TranscriptKind.USER, { text: 'fix it' }), entry('e', TranscriptKind.EVENT, { text: 'Background command "go test" completed (exit code 0)' })]))
+    const { ui } = chat({ read })
+    render(ui)
+    const list = await screen.findByRole('list', { name: 'Conversation' })
+    const event = within(list).getByText('Background command "go test" completed (exit code 0)')
+    expect(event).toHaveAttribute('data-kind', 'event')
+    expect(event.closest('[data-kind="user"]')).toBeNull()
   })
 
   it('quotes a reply into the composer, copies it, and shimmers a tool run the agent is still at', async () => {

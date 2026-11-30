@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { allowsPermission } from './permissions.js'
 import { BrowserWindow, Menu, app, clipboard, ipcMain, session, shell, type MenuItemConstructorOptions } from 'electron'
-import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, SocketEvent } from '../shared/api.js'
+import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, RendererMetrics, SocketEvent } from '../shared/api.js'
 import { forward } from './bridge.js'
 import { Hosts } from './hosts.js'
 import { LinkInbox, PROTOCOL, linkIn, openedLink } from './links.js'
@@ -14,6 +14,7 @@ import { validNotice } from './shell-rules.js'
 import { openSocket, type Socket } from './socket.js'
 import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
 import { menuFor, nextZoom, zoomFrom, zoomOf } from './window-input.js'
+import { appendMetrics, metricsLine, validRendererMetrics, type ProcessLine } from './metrics.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -43,6 +44,25 @@ function offerLink(link: ReturnType<typeof openedLink>): void {
 
 const aborts = new Map<string, () => void>()
 const sockets = new Map<string, Socket>()
+
+// The memory journal (`metrics.ts`): main asks the page for its figures once, then writes the line; a page that doesn't
+// answer in two seconds is written as gone rather than holding the sample.
+let waitingMetrics: ((r: RendererMetrics | undefined) => void) | undefined
+function rendererMetrics(win: BrowserWindow): Promise<RendererMetrics | undefined> {
+  return new Promise((resolve) => {
+    const done = (r: RendererMetrics | undefined) => {
+      if (waitingMetrics === done) waitingMetrics = undefined
+      resolve(r)
+    }
+    waitingMetrics = done
+    try {
+      win.webContents.send('metrics:ask')
+    } catch {
+      return done(undefined)
+    }
+    setTimeout(() => done(undefined), 2000)
+  })
+}
 
 /** Ends every host request a renderer has open (it reloaded or closed): its ids start over, and nobody reads the chunks. */
 function abortAll(senderId: number): void {
@@ -134,6 +154,10 @@ function wire(): void {
     // Links in a terminal open in the user's browser; only web links.
     if (typeof url === 'string' && /^https?:\/\//i.test(url) && url.length < 2048) void shell.openExternal(url)
   })
+  ipcMain.on('metrics:reply', (_e, r: unknown) => {
+    const valid = validRendererMetrics(r)
+    if (valid) waitingMetrics?.(valid)
+  })
   ipcMain.on('bridge:abort', (e, id: unknown) => {
     if (typeof id !== 'string') return
     const key = `${e.sender.id}:${id}`
@@ -180,6 +204,26 @@ function createWindow(): BrowserWindow {
   })
   mainWindow = win
   return win
+}
+
+/** Every five minutes, one line of the app's memory in `<userData>/metrics.jsonl` (see `metrics.ts`). */
+function startMetrics(): void {
+  const file = path.join(app.getPath('userData'), 'metrics.jsonl')
+  const sample = async (): Promise<void> => {
+    const win = mainWindow
+    const renderer = win && !win.isDestroyed() ? await rendererMetrics(win) : undefined
+    const apps: ProcessLine[] = app.getAppMetrics().map((p) => ({
+      type: p.type,
+      pid: p.pid,
+      workingSet: p.memory?.workingSetSize ?? 0,
+      private: p.memory?.privateBytes ?? 0,
+      cpu: p.cpu?.percentCPUUsage ?? 0,
+    }))
+    appendMetrics(file, metricsLine(new Date().toISOString(), apps, renderer))
+  }
+  void sample()
+  const timer = setInterval(() => void sample(), 5 * 60_000)
+  timer.unref?.()
 }
 
 /** The window's zoom (kept in the user-data folder: it is this device's), the text menu and find in page. */
@@ -246,6 +290,7 @@ if (!app.requestSingleInstanceLock()) {
     await hosts.load()
     wire()
     createWindow()
+    startMetrics()
     appShell.start()
     // Launched by a link (Windows and Linux hand it over as an argument).
     offerLink(linkIn(process.argv))

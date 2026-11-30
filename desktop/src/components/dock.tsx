@@ -1,12 +1,12 @@
 import { ChevronDown, ChevronUp, Columns2, Eye, X } from 'lucide-react'
 import { AnimatePresence, m } from 'motion/react'
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { useApp, useAppState } from '@/context'
 import { isActive } from '@/active'
-import { activityMs, ago, dockTiles, sentLabel, treeTiles, type Tile } from '@/dock'
+import { activityMs, ago, dockTiles, sameTile, sentLabel, treeTiles, type Tile } from '@/dock'
 import { ROLE_LABEL, repoName, statusSentence } from '@/derive'
 import { useHostViews, useNow } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -85,7 +85,7 @@ export function Dock() {
   )
 }
 
-function DockTile({ tile, helpers, now, many, selected }: { tile: Tile; helpers: Agent[]; now: number; many: boolean; selected: boolean }) {
+const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: { tile: Tile; helpers: Agent[]; now: number; many: boolean; selected: boolean }) {
   const app = useApp()
   const a = tile.agent
   const last = activityMs(a)
@@ -154,4 +154,4 @@ function DockTile({ tile, helpers, now, many, selected }: { tile: Tile; helpers:
       </Tip>
     </m.li>
   )
-}
+}, (a, b) => a.now === b.now && a.many === b.many && a.selected === b.selected && a.helpers.length === b.helpers.length && a.helpers.every((h, i) => h === b.helpers[i]) && sameTile(a.tile, b.tile))

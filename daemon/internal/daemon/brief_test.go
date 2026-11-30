@@ -295,10 +295,10 @@ func TestTheBriefPrintsThePlansAndTheStrengthsOfTheTiersModels(t *testing.T) {
 		return res.Msg.Text
 	}
 	got := brief(w.asRoot)
-	if strings.Contains(got, "plan, ") {
-		t.Errorf("a plan nobody set is printed:\n%s", got)
+	if !strings.Contains(got, "plan, opencode (`plans.opencode`): free models at no cost") {
+		t.Errorf("the shipped OpenCode plan is printed:\n%s", got)
 	}
-	for _, want := range []string{"sonnet: within a point of Opus", "neon: best value per task", "opencode/deepseek-v4.1-flash-free: the strongest free model"} {
+	for _, want := range []string{"sonnet: within a point of Opus", "neon: best value per task", "opencode-go/deepseek-v4.1-flash: the cheap paid OpenCode model"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the brief lacks the strength line %q:\n%s", want, got)
 		}

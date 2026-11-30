@@ -159,11 +159,14 @@ export function TabBar() {
           return (
             <m.div
               key={tabKey(t)}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, width: 0, minWidth: 0, overflow: 'hidden', pointerEvents: 'none' }}
+              // A new tab takes its width and fades in (a closed one gives both back), so the strip opens rather than jumps.
+              // `maxWidth`/`minWidth` animate, not `width`: the tab keeps its 12rem basis and its flex-shrink, so many
+              // open tabs still narrow toward 7rem as they did before (the top of this file's comment).
+              initial={{ opacity: 0, y: 6, maxWidth: 0, minWidth: 0 }}
+              animate={{ opacity: 1, y: 0, maxWidth: 192, minWidth: 112 }}
+              exit={{ opacity: 0, maxWidth: 0, minWidth: 0, overflow: 'hidden', pointerEvents: 'none' }}
               transition={{ duration: still ? 0 : 0.14 }}
-              className="flex w-48 min-w-28 shrink self-end"
+              className="flex w-48 min-w-28 shrink self-end overflow-hidden"
             >
             <RowContextMenu entries={entriesOf(t, agent, label)} className="flex w-full min-w-0 self-end">
               <div

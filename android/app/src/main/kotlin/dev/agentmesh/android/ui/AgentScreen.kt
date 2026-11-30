@@ -39,6 +39,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -49,13 +51,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.agentmesh.android.HostRuntime
-import dev.agentmesh.android.derive.SidebarHost
-import dev.agentmesh.android.derive.leadRowOf
+import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.ui.chat.ChatTab
-import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.android.ui.messages.SendMessageSheet
+import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.Run
 
 /**
  * One agent, chat first: its conversation is the screen, with the mesh's messages to and from it as cards in place. The top
@@ -70,9 +72,9 @@ fun AgentScreen(
     onAgent: (String) -> Unit = {},
 ) {
     val container = LocalContainer.current
-    val state by runtime.state.collectAsStateWithLifecycleCompat()
-    val agent = state.agents[agentId]
-    val run = agent?.let { state.runs[it.runId] }
+    val screen = rememberAgentScreenState(runtime, agentId)
+    val agent = screen.agent
+    val run = screen.run
     var terminal by rememberSaveable { mutableStateOf(initialTab == Tab.Terminal) }
     var details by rememberSaveable { mutableStateOf(false) }
     var send by rememberSaveable { mutableStateOf(false) }
@@ -96,7 +98,7 @@ fun AgentScreen(
     }
     // Back from the terminal is the chat; the drawer's handler (registered later) still wins while it is open.
     BackHandler(enabled = terminal) { terminal = false }
-    val canAct = !isReadOnlyDevice(state)
+    val canAct = !screen.readOnly
     val reduced = LocalReducedMotion.current
     Scaffold(topBar = {
         TopAppBar(
@@ -135,7 +137,7 @@ fun AgentScreen(
             Text("This agent isn't on the host (any more).", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Scaffold
         }
-        val row = remember(state.runs, state.agents, agentId) { leadRowOf(SidebarHost(runtime.hostId, "", true, false, state.runs, state.agents, emptySet()), agentId) }
+        val row = screen.row
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
             // The model the agent runs on (a tap changes it) and a switch under way.
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -152,10 +154,23 @@ fun AgentScreen(
                 else ChatTab(runtime, agentId, Modifier.fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope)
             }
         }
-        if (details) DetailsSheet(
-            runtime, agent, run, row, state.clockSkewMs, canAct,
+        if (details) DetailsSheetLive(
+            runtime, agentId, run, row, screen.clockSkewMs, canAct,
             onOpen = { details = false; onAgent(it.id) }, onSend = { send = true }, onDismiss = { details = false },
         )
         if (send) SendMessageSheet(runtime, agentId) { send = false }
     }
+}
+
+/** The sheet reads the live agent (its detail and last activity); the screen behind it keeps its detail-free slice. */
+@Composable
+private fun DetailsSheetLive(
+    runtime: HostRuntime, agentId: String, run: Run?, row: LeadRow?, skewMs: Long, canAct: Boolean,
+    onOpen: (Agent) -> Unit, onSend: () -> Unit, onDismiss: () -> Unit,
+) {
+    val initial = remember(runtime, agentId) { runtime.state.value.agents[agentId] }
+    val live by remember(runtime, agentId) { runtime.state.map { it.agents[agentId] }.distinctUntilChanged() }
+        .collectAsStateWithLifecycleCompat(initial)
+    val a = live ?: return
+    DetailsSheet(runtime, a, run, row, skewMs, canAct, onOpen, onSend, onDismiss)
 }
