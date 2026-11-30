@@ -1902,8 +1902,8 @@ type SpawnAgentRequest struct {
 	// The execution tier, when known before the plan is read; ApproveAgent may name another.
 	ExecTier string `protobuf:"bytes,13,opt,name=exec_tier,json=execTier,proto3" json:"exec_tier,omitempty"`
 	// Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-	// such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-	// (else every server loads already).
+	// such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+	// claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
 	Mcp []string `protobuf:"bytes,14,rep,name=mcp,proto3" json:"mcp,omitempty"`
 	// Who runs the review rounds of this worker's PR: "worker", "relay" (the worker runs them as a relay, for a risky PR)
 	// or "root"; empty means the `review.by` setting.

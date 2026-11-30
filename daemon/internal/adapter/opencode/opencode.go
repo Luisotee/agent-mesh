@@ -606,6 +606,48 @@ func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
 	return string(b), nil
 }
 
+// mcpServers reads a launch's MCP file (the daemon's `{"mcpServers": …}`, Claude's shape) and translates it into
+// OpenCode 1.19.6's `mcp` map: `{"type": "local", "command": [...], "environment": {...}, "enabled": true}` from a
+// command and its args, `{"type": "remote", "url": …, "headers": {...}, "enabled": true}` from a url. A server with
+// neither is left out; the file is the daemon's own (mode 0600, since a server's config may carry secrets), so an
+// unreadable one is a bug, not a user's input.
+func mcpServers(path string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		McpServers map[string]struct {
+			Command string            `json:"command"`
+			Args    []string          `json:"args"`
+			Env     map[string]string `json:"env"`
+			URL     string            `json:"url"`
+			Headers map[string]string `json:"headers"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	for name, s := range doc.McpServers {
+		switch {
+		case s.URL != "":
+			server := map[string]any{"type": "remote", "url": s.URL, "enabled": true}
+			if len(s.Headers) > 0 {
+				server["headers"] = s.Headers
+			}
+			out[name] = server
+		case s.Command != "":
+			server := map[string]any{"type": "local", "command": append([]string{s.Command}, s.Args...), "enabled": true}
+			if len(s.Env) > 0 {
+				server["environment"] = s.Env
+			}
+			out[name] = server
+		}
+	}
+	return out, nil
+}
+
 // PlanLaunch builds the OpenCode launch command and per-launch environment (`OPENCODE_CONFIG_CONTENT`,
 // `OPENCODE_DISABLE_AUTOUPDATE`, and `OPENCODE_PERMISSION` when read-only or planning).
 func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1.PlanLaunchRequest]) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
@@ -652,6 +694,27 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	perm, err := a.externalPermission(env, m.Cwd, m.Repo, !adapter.ReadOnly(m.Role))
 	if err != nil {
 		return nil, err
+	}
+	// The mesh's skills, per launch and never installed into the user's own config: the share's `skills/` folder is in
+	// OpenCode's own SKILL.md format, and an inline source list replaces the user's paths for this launch, which is
+	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from
+	// every OpenCode agent, since one is never a root: their listing is tokens a worker does not spend.
+	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
+		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
+		perm["skill"] = map[string]string{
+			"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
+		}
+	}
+	// The MCP servers the daemon chose for this launch (the user's Claude config read through `claude.mcp`,
+	// `claude.mcp_keep` and the spawn's names), in OpenCode's own `mcp` shape.
+	if m.Lean != nil && m.Lean.McpConfigPath != "" {
+		servers, err := mcpServers(m.Lean.McpConfigPath)
+		if err != nil {
+			return nil, err
+		}
+		if len(servers) > 0 {
+			cfg["mcp"] = servers
+		}
 	}
 	cfg["permission"] = perm
 	// The guards are files of the installed share; a meshd with no share has no protocol for its agents either, so it is

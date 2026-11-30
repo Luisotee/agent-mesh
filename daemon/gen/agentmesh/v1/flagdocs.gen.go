@@ -537,7 +537,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.SpawnAgentRequest.effort":                 "Overrides the tier's effort (or, with a named model, defaults to high).",
 	"agentmesh.v1.SpawnAgentRequest.exec_tier":              "The execution tier, when known before the plan is read; ApproveAgent may name another.",
 	"agentmesh.v1.SpawnAgentRequest.kind":                   "The CLI adapter, such as \"claude\".",
-	"agentmesh.v1.SpawnAgentRequest.mcp":                    "Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting), such as \"playwright\" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on (else every server loads already).",
+	"agentmesh.v1.SpawnAgentRequest.mcp":                    "Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting), such as \"playwright\" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).",
 	"agentmesh.v1.SpawnAgentRequest.model":                  "A model named for it (the user named one); otherwise give a tier. One of the two is required: there is no default model.",
 	"agentmesh.v1.SpawnAgentRequest.plain":                  "A plain agent: the user's own conversation with the CLI, like running it in a terminal (role ROOT, no task, no plan). The mesh never resets or compacts it, and sends it no root reminders or context hints.",
 	"agentmesh.v1.SpawnAgentRequest.plan":                   "The task has a plan phase: it plans (a Claude agent under the deny list) until ApproveAgent moves it to its execution tier.",

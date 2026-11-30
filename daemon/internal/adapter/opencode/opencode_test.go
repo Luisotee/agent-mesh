@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -158,6 +159,62 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	}
 	if strings.Contains(res2.Msg.Env["OPENCODE_CONFIG_CONTENT"], `"variant"`) {
 		t.Errorf("unexpected variant in %s", res2.Msg.Env["OPENCODE_CONFIG_CONTENT"])
+	}
+}
+
+// A launch gets the share's skills (its own per-launch source, never the user's), the delegate-family skill IDs denied,
+// and the MCP servers the daemon picked for it, in OpenCode's own `mcp` shape.
+func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
+	a := New()
+	share := t.TempDir()
+	mcpPath := filepath.Join(t.TempDir(), "mcp.json")
+	mcpDoc := `{"mcpServers": {
+		"context7": {"type": "http", "url": "https://mcp.context7.com/mcp"},
+		"playwright": {"type": "stdio", "command": "npx", "args": ["-y", "@playwright/mcp"], "env": {"NODE_ENV": "test"}}
+	}}`
+	if err := os.WriteFile(mcpPath, []byte(mcpDoc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+		AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(),
+		Binary: "/opt/opencode", Model: "opencode/beam-free",
+		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share},
+		Lean: &adapterv1.LeanLaunch{McpConfigPath: mcpPath},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Skills struct {
+			Paths []string `json:"paths"`
+		} `json:"skills"`
+		Mcp map[string]struct {
+			Type        string            `json:"type"`
+			Command     []string          `json:"command"`
+			Environment map[string]string `json:"environment"`
+			URL         string            `json:"url"`
+			Enabled     bool              `json:"enabled"`
+		} `json:"mcp"`
+		Permission map[string]map[string]string `json:"permission"`
+	}
+	if err := json.Unmarshal([]byte(res.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.ToSlash(filepath.Join(share, "skills")); !reflect.DeepEqual(cfg.Skills.Paths, []string{want}) {
+		t.Errorf("skills paths = %v, want %s", cfg.Skills.Paths, want)
+	}
+	for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
+		if cfg.Permission["skill"][id] != "deny" {
+			t.Errorf("the %s skill is not denied: %v", id, cfg.Permission["skill"])
+		}
+	}
+	ctx7, ok := cfg.Mcp["context7"]
+	if !ok || ctx7.Type != "remote" || ctx7.URL != "https://mcp.context7.com/mcp" || !ctx7.Enabled {
+		t.Errorf("context7 = %+v", ctx7)
+	}
+	pw, ok := cfg.Mcp["playwright"]
+	if !ok || pw.Type != "local" || !pw.Enabled || !reflect.DeepEqual(pw.Command, []string{"npx", "-y", "@playwright/mcp"}) || pw.Environment["NODE_ENV"] != "test" {
+		t.Errorf("playwright = %+v", pw)
 	}
 }
 
@@ -513,8 +570,16 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 					t.Errorf("%v: edits in %s are denied: %v", role, d, edit)
 				}
 			}
-			if len(perm) != 2 {
-				t.Errorf("%v: permission = %v, want external_directory and edit only", role, perm)
+			// The delegate-family skills are a root's, and an OpenCode agent is never one: their IDs are denied here
+			// rather than listed for the model.
+			skill, _ := perm["skill"].(map[string]any)
+			for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
+				if skill[id] != "deny" {
+					t.Errorf("%v: the %s skill is not denied: %v", role, id, skill)
+				}
+			}
+			if len(perm) != 3 {
+				t.Errorf("%v: permission = %v, want external_directory, edit and skill", role, perm)
 			}
 		}
 	}
