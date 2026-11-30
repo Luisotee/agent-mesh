@@ -70,6 +70,8 @@ From the peers' research round (2026-11-25, run m93a9: `reports/peers-20261125T1
 
 A plugin is a folder or git repo with a manifest, installed per host. The built-ins (each CLI adapter, ntfy, the GitHub integration) are written against the same extension points, so the core stays small and a plugin can do anything a built-in does.
 
+**Built (2026-11-30): the declarative layer.** A folder with `plugin.json` at its root is a plugin; v1 loads `skills/` and `profiles/` and runs nothing. The share folder is the built-in `agent-mesh` plugin, `<share>/plugins/<name>` holds bundled ones (`make-concise` is the first), and `<state>/plugins/<name>` holds what a device installed with `mesh plugin install --source <folder|git URL> [--ref …]`, pinned to the resolved commit in a `plugin.lock.json` beside it. `mesh plugin` lists, `mesh plugin remove` deletes; a Claude launch loads every plugin folder with `--plugin-dir` and turns off the user's same-named copies. Device-only writes, a 20-plugin cap, symlinks refused, `process` and unloaded content refused. Still open: the other content kinds (`themes`, `prompts`, `protocol`, `settings`) and prompt/protocol overrides; consent and capability declaration; process plugins and web panels; update, rollback and disable; app screens; project `.agent-mesh/` folders picked up on the user's yes.
+
 - **Extension points:**
   - agent CLI adapters: a new CLI, or a variant of one;
   - actions: a plugin's actions join the registry, so the apps, the `mesh` CLI and agents get them with no extra code;
@@ -100,7 +102,7 @@ A plugin is a folder or git repo with a manifest, installed per host. The built-
 | Browser (deferred, 2026-11-25) | The desktop's React app, served by the daemon | Comes almost free, but is not being built now. |
 | Push | UnifiedPush, with ntfy (on the user's VPS, or the free ntfy.sh) as the distributor | The user's daemon sends to the user's own ntfy. Firebase would let only the app's publisher send pushes, which forces a central server of ours. The phone needs the ntfy app installed once. Built (`daemon/README.md`, "Push"): the push carries the notice itself, encrypted for the phone's keys per RFC 8291 (UnifiedPush's WebPush), so ntfy.sh sees only ciphertext and the phone shows it without reaching the host; one UnifiedPush instance and endpoint per host, registered with `RegisterPush` and deleted with the device's revocation. |
 | Auth | A token per device (paired by a QR code the daemon shows, revocable) and per agent (minted at spawn) | No accounts; every action is attributed ("Protocols and lifecycle"). |
-| Distribution | GitHub Releases (desktop builds, APK, daemon binaries) and F-Droid; a Docker image for the daemon and relay; Google Play optional later | Free. Releases are signed (minisign or cosign, pinned key), not checked against a hash from the same server; the daemon updates into immutable version dirs with an atomic switch, under a supervisor with backoff; an update never kills terminals; the Docker image doesn't self-update; app updates over the air only from release builds. |
+| Distribution | GitHub Releases (desktop builds, APK, daemon binaries) and F-Droid; a Docker image for the daemon and relay; Google Play optional later | Free. Releases are signed (minisign or cosign, pinned key), not checked against a hash from the same server; the daemon updates into immutable version dirs with an atomic switch, under a supervisor with backoff; an update never kills terminals; the Docker image doesn't self-update; app updates over the air only from release builds. **Built (2026-11-30): the local tooling** — `scripts/release.sh` builds and signs the linux/amd64+arm64 archives, `scripts/install-release.sh` verifies a pinned key and installs one without Go, and `docs/releases.md` is the runbook. Still open: publishing, versioned install dirs with `current`, app auto-updates, F-Droid, a daemon Docker image. |
 
 ## Reaching a host
 
@@ -278,7 +280,7 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
 
 ### Extensibility
 
-- ★ The extension points ("Plugins"), with the built-ins written on them. Third-party install, consent and web panels can follow (P, O).
+- ★ The extension points ("Plugins"), with the built-ins written on them. Third-party install, consent and web panels can follow (P, O). **Built (2026-11-30):** the declarative layer (manifest, install/list/remove, the built-in share plugin and one bundled plugin) — see "Plugins". Open: process plugins, web panels, the rest of the content kinds, consent, update/rollback.
 - A client SDK generated from the registry (P).
 
 ### Other

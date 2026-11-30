@@ -136,6 +136,27 @@ def test_the_daemon_flag_is_accepted_as_an_alias(tmp_path):
     assert (lib(tmp_path) / "bin" / "meshd").exists() and (tmp_path / ".local" / "bin" / "mesh").is_symlink()
 
 
+def test_a_prebuilt_release_tree_installs_without_go(tmp_path):
+    """A release archive is bin/, share/, packaging/, rules/ and install.sh: no daemon/cmd, no Go needed."""
+    tree = tmp_path / "release" / "agent-mesh_v0.0.0-test_linux_amd64"
+    (tree / "bin").mkdir(parents=True)
+    for b in ("meshd", "mesh-term", "mesh"):
+        (tree / "bin" / b).write_text("#!/bin/sh\nexit 0\n")
+        (tree / "bin" / b).chmod(0o755)
+    shutil.copytree(ROOT / "daemon" / "share", tree / "share")
+    shutil.copytree(ROOT / "daemon" / "packaging", tree / "packaging")
+    shutil.copytree(ROOT / "rules", tree / "rules")
+    shutil.copy(ROOT / "install.sh", tree / "install.sh")
+    done = install(tmp_path, repo=tree, clis=("claude",))
+    assert done.returncode == 0, done.stderr
+    assert "prebuilt release" in done.stdout
+    for b in ("meshd", "mesh-term", "mesh"):
+        assert (lib(tmp_path) / "bin" / b).stat().st_mode & 0o111, b
+    assert not (tmp_path / "go.log").exists()  # the stub go was never called
+    assert (tmp_path / ".local" / "bin" / "mesh").is_symlink()
+    assert claude_skills(tmp_path) == SKILLS
+
+
 # ── the Claude Code plugin ──
 
 
