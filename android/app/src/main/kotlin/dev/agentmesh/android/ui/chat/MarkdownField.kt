@@ -59,7 +59,8 @@ import dev.agentmesh.android.chat.MarkdownEdit
  * Enter on a list item continues the list (an empty item ends it), and while focused a row above the keyboard wraps the
  * selection (bold, italic, code), makes lines a list or a checklist, or a link. Enter otherwise adds a line: on a phone
  * Send is the button. The field grows with its text up to 40% of the screen, then scrolls. The rules are
- * [MarkdownEdit]; this only applies them. [tag] is the text field's own test tag; [trailing] stands beside the box (Send).
+ * [MarkdownEdit]; this only applies them. [tag] is the text field's own test tag; [trailing] stands beside the box
+ * (Stop, Send); [onKey] is offered a hardware key first (the `/` popup's arrows), false to let the box have it.
  */
 @Composable
 fun MarkdownField(
@@ -73,6 +74,7 @@ fun MarkdownField(
     shape: Shape = RoundedCornerShape(20.dp),
     formatting: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    onKey: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
@@ -84,7 +86,7 @@ fun MarkdownField(
                     state,
                     Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 16.dp, vertical = 10.dp)
                         .onFocusChanged { focused = it.isFocused }
-                        .onPreviewKeyEvent { hardwareKey(state, it) }
+                        .onPreviewKeyEvent { (onKey?.invoke(it) == true) || hardwareKey(state, it) }
                         .then(if (tag != null) Modifier.testTag(tag) else Modifier),
                     enabled = enabled,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) s.onSurface else s.onSurfaceVariant),

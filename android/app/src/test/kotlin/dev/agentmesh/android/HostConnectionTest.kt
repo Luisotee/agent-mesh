@@ -50,7 +50,11 @@ private class FakeApi : MeshApi {
     }
 
     override suspend fun listMessages(runId: String, afterId: String): dev.agentmesh.gen.agentmesh.v1.ListMessagesResponse = error("unused")
-    override suspend fun sendMessage(to: String, type: dev.agentmesh.gen.agentmesh.v1.MessageType, body: String): dev.agentmesh.gen.agentmesh.v1.Message = error("unused")
+    override suspend fun sendMessage(to: String, type: dev.agentmesh.gen.agentmesh.v1.MessageType, body: String, plan: Boolean, tier: String): dev.agentmesh.gen.agentmesh.v1.SendMessageResponse = error("unused")
+    override suspend fun getAgentProgress(agent: String): dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse = error("unused")
+    override suspend fun listAgentCommands(agent: String): dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse = error("unused")
+    override suspend fun getPromptSuggestion(agent: String): String = error("unused")
+    override suspend fun addAttachment(agent: String, name: String, data: ByteArray): String = error("unused")
     override suspend fun approveAgent(agent: String): dev.agentmesh.gen.agentmesh.v1.Message = error("unused")
     override suspend fun listSchedules(): List<dev.agentmesh.gen.agentmesh.v1.Schedule> = emptyList()
     override suspend fun listScheduleRuns(scheduleId: String, limit: Int): List<dev.agentmesh.gen.agentmesh.v1.ScheduleRun> = emptyList()
@@ -87,7 +91,7 @@ private class FakeApi : MeshApi {
     override suspend fun getUsage(refresh: Boolean): dev.agentmesh.gen.agentmesh.v1.GetUsageResponse = error("unused")
     override suspend fun getCost(runId: String, since: String, agents: Boolean): dev.agentmesh.gen.agentmesh.v1.GetCostResponse = error("unused")
     override suspend fun startRun(title: String): dev.agentmesh.gen.agentmesh.v1.Run = error("unused")
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse = error("unused")
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse = error("unused")
     override suspend fun listProjects(): List<dev.agentmesh.gen.agentmesh.v1.Project> = error("unused")
     override suspend fun stopAgent(agent: String) = error("unused")
     override suspend fun retireAgent(agent: String) = error("unused")

@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -271,42 +273,54 @@ class ParityScreensTest {
 
     // ── Model and effort ──
 
-    @Test fun `the model is shown, a switch under way is said, and a tier is chosen in a sheet`() {
+    @Test fun `the model is shown by the composer, a switch under way is said, and one pick is one SwitchAgent`() {
         api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
         NotificationsTest.api = api
         val rt = host(worker.toBuilder().setPendingReopen(Reopen.newBuilder().setModel("opus").setEffort("high").setWhy("moved")).build())
         show { AgentScreen(rt, "w1", {}) }
-        // The chip is one button that says what it runs on.
+        // The chip is one button that says what a reopen will run on; the sentence is beside it.
         compose.onNodeWithTag("change-model").assertIsDisplayed()
-        compose.onNodeWithText("claude · sonnet · high").assertIsDisplayed()
+        compose.onNodeWithText("→ opus").assertIsDisplayed()
         compose.onNodeWithText("Switching to opus (moved)…").assertIsDisplayed()
         compose.onNodeWithTag("change-model").performClick()
         compose.onNodeWithTag("model-sheet").assertIsDisplayed()
         compose.onNodeWithTag("tier-strong").performClick()
-        compose.onNodeWithTag("switch").performClick()
         compose.waitUntil(5_000) { api.switches.isNotEmpty() }
         assertEquals(listOf(listOf("w1", "strong", "", "")), api.switches.toList())
         assertEquals(1, api.modelChecks)
     }
 
-    @Test fun `an effort alone, or a model with an effort, and the host's refusal in its own words`() {
+    @Test fun `an executing worker's model sheet ticks its execution tier, not the planning one`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
+        NotificationsTest.api = api
+        val exec = worker.toBuilder().setPhase(dev.agentmesh.gen.agentmesh.v1.AgentPhase.AGENT_PHASE_EXECUTING).setTier("mid").setExecTier("strong").build()
+        show { AgentScreen(host(exec), "w1", {}) }
+        compose.onNodeWithTag("change-model").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("(tier strong)", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `an effort alone, and a model id the host's list lacks, and its refusal in its own words`() {
         api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
         NotificationsTest.api = api
         val rt = host(worker)
         show { AgentScreen(rt, "w1", {}) }
         compose.onNodeWithTag("change-model").performClick()
-        compose.onNodeWithTag("by-Effort").performClick()
-        compose.onNodeWithTag("switch").assertIsNotEnabled()
         compose.onNodeWithTag("effort-max").performClick()
-        compose.onNodeWithTag("switch").performClick()
         compose.waitUntil(5_000) { api.switches.isNotEmpty() }
         assertEquals(listOf("w1", "", "", "max"), api.switches.last())
+        // A model id the list doesn't show: "Another model…", then one pick.
+        compose.onNodeWithTag("change-model").performClick()
+        compose.onNodeWithText("▸ Another model…").performClick()
+        compose.onNodeWithTag("model").performTextInput("sonnet")
+        compose.onNodeWithTag("model-other").performClick()
+        compose.waitUntil(5_000) { api.switches.size >= 2 }
+        assertEquals(listOf("w1", "", "sonnet", ""), api.switches.last())
         // A refusal keeps the sheet open and says why.
         compose.onNodeWithTag("change-model").performClick()
         api.failSwitch = ApiException(Code.FAILED_PRECONDITION, "[failed_precondition] w1 already runs on sonnet")
-        compose.onNodeWithTag("by-Model").performClick()
-        compose.onNodeWithTag("model").performTextInput("sonnet")
-        compose.onNodeWithTag("switch").performClick()
+        compose.onNodeWithText("▸ Another model…").performClick()
+        compose.onNodeWithTag("model").performTextInput("opus")
+        compose.onNodeWithTag("model-other").performClick()
         waitForTag("switch-error")
         compose.onNodeWithText("w1 already runs on sonnet").assertIsDisplayed()
         compose.onNodeWithTag("model-sheet").assertIsDisplayed()
@@ -325,7 +339,7 @@ class ParityScreensTest {
         show { AgentScreen(rt, "w1", {}) }
         compose.onNodeWithTag("details-open").performClick()
         compose.onNodeWithText("#7").assertIsDisplayed()
-        compose.onNodeWithText("open · checks failing").assertIsDisplayed()
+        compose.onNodeWithContentDescription("checks failing").assertIsDisplayed()
         compose.onNodeWithTag("hold").performClick()
         compose.waitUntil(5_000) { api.holds.isNotEmpty() }
         assertEquals(listOf("https://github.com/o/r/pull/7" to false), api.holds.toList())
@@ -459,17 +473,15 @@ class ParityScreensTest {
         waitUntilState(rt) { api.waitingListings > again }
     }
 
-    @Test fun `offline, the model sheet's Switch is off and nothing is kept to be sent later`() {
+    @Test fun `offline, the model choices are off and nothing is kept for a later connection`() {
         api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
         NotificationsTest.api = api
         val rt = host(worker)
         show { AgentScreen(rt, "w1", {}) }
-        compose.onNodeWithTag("change-model").performClick()
-        compose.onNodeWithTag("tier-strong").performClick()
-        compose.onNodeWithTag("switch").assertIsEnabled()
         rt.onState(ConnState.Reconnecting(1, System.currentTimeMillis() + 60_000, "gone"))
+        compose.onNodeWithTag("change-model").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("offline").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("switch").assertIsNotEnabled()
+        compose.onNodeWithTag("tier-strong").assertIsNotEnabled()
         compose.onNodeWithTag("model-sheet").assertIsDisplayed()
         // The call itself fails at once when it is made offline (no waiting for a later connection).
         assertTrue(runCatching { rt.connectedApi() }.exceptionOrNull() is NotConnected)
@@ -607,6 +619,25 @@ class ParityScreensTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("cost-error").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("per-agent").performClick()
         compose.waitUntil(5_000) { true in api.costAgents }
+    }
+    @Test fun `the pull requests are open first, then the merged and closed ones in a fold, with checks as icons`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            pullRequests = mapOf("r1" to listOf(agentPrs("w1", pr("w1", "https://github.com/o/r/pull/7", 7, checks = "pass"), pr("w1", "https://github.com/o/r/pull/8", 8, state = "merged", checks = "pass"), pr("w1", "https://github.com/o/r/pull/9", 9, state = "unknown"))))
+        }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        waitUntilState(rt) { "w1" in it.pullRequests }
+        show { AgentScreen(rt, "w1", {}) }
+        compose.onNodeWithTag("details-open").performClick()
+        compose.onNodeWithText("#7").assertIsDisplayed()
+        // A PR whose state was never read stays with the open ones; only merged/closed fold.
+        compose.onNodeWithText("#9").assertIsDisplayed()
+        compose.onAllNodesWithText("#8").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("checks passing").assertCountEquals(2)
+        compose.onNodeWithTag("pr-fold").performClick()
+        compose.onNodeWithText("#8").assertIsDisplayed()
+        compose.onNodeWithText("merged").assertIsDisplayed()
     }
 }
 

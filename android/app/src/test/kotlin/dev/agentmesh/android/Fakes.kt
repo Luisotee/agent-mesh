@@ -107,10 +107,55 @@ class RecordingApi : MeshApi {
         return ListMessagesResponse.newBuilder().addAllMessages(page).setMore(idx + 1 < all.size).build()
     }
 
-    override suspend fun sendMessage(to: String, type: MessageType, body: String): Message {
+    /** A task's "Plan first": the tier the last send planned on (null: not a planning task). */
+    @Volatile var lastPlan: String? = null
+
+    @Volatile var resumeError = ""
+
+    override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): dev.agentmesh.gen.agentmesh.v1.SendMessageResponse {
         failSend?.let { throw it }
         sent += Triple(to, type, body)
-        return message("sent-${sent.size}", from = "me", to = to, type = type, body = body, at = 90_000L + sent.size)
+        lastPlan = if (plan) tier else null
+        return dev.agentmesh.gen.agentmesh.v1.SendMessageResponse.newBuilder()
+            .setMessage(message("sent-${sent.size}", from = "me", to = to, type = type, body = body, at = 90_000L + sent.size))
+            .setResumeError(resumeError).build()
+    }
+
+    /** What `GetAgentProgress` answers, by agent; a context of 0 tokens and no marks when unset. */
+    @Volatile var progress: Map<String, dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse> = emptyMap()
+    var progressReads = 0
+
+    override suspend fun getAgentProgress(agent: String): dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse {
+        progressReads++
+        return progress[agent] ?: dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse.newBuilder().setSupported(true).build()
+    }
+
+    /** What `ListAgentCommands` answers; null keeps the list empty (a CLI with no list). */
+    @Volatile var agentCommands: dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse? = null
+    var commandReads = 0
+
+    override suspend fun listAgentCommands(agent: String): dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse {
+        commandReads++
+        return agentCommands ?: dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse.newBuilder().setSupported(false).build()
+    }
+
+    /** The suggested prompt, or empty. */
+    @Volatile var suggestion: String = ""
+    var suggestionReads = 0
+
+    override suspend fun getPromptSuggestion(agent: String): String {
+        suggestionReads++
+        return suggestion
+    }
+
+    /** Files stored by `AddAttachment`: the agent, the name and the bytes. */
+    val attachments = java.util.Collections.synchronizedList(mutableListOf<Triple<String, String, ByteArray>>())
+    @Volatile var attachError: Exception? = null
+
+    override suspend fun addAttachment(agent: String, name: String, data: ByteArray): String {
+        attachError?.let { throw it }
+        attachments += Triple(agent, name, data)
+        return "/home/u/.agent-mesh/attachments/$name"
     }
 
     /** What `ListPermissions` answers; empty by default. */
@@ -395,13 +440,16 @@ class RecordingApi : MeshApi {
         return run("run-${runsStarted.size}", title)
     }
 
-    /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task. */
+    /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task, and whether it was plain. */
     val spawns = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
     @Volatile var failSpawn: Exception? = null
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
+    val plains = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
         failSpawn?.let { throw it }
         spawns += listOf(runId, repo, slug, role.name, kind, tier, model, task)
+        plains += plain
         return dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse.newBuilder().setAgent(agent("spawned-${spawns.size}", runId = runId)).build()
     }
 

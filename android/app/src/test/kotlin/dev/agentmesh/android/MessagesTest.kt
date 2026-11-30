@@ -212,6 +212,22 @@ class MessagesTest {
         compose.onNodeWithText("do it").assertIsDisplayed()
     }
 
+    @Test fun `a send the host took but could not resume with says why and clears the text`() {
+        api.resumeError = "the worktree could not be prepared"
+        val rt = runtime()
+        sync(rt, listOf(lead, worker))
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.onNodeWithTag("details-send").performClick()
+        compose.onNodeWithTag("message-text").performTextInput("do it")
+        compose.onNodeWithTag("message-send").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextCompat("the worktree could not be prepared") }
+        // The message went to the mailbox; the sheet stays up with the host's words and an empty box.
+        compose.onNodeWithTag("send-message-sheet").assertIsDisplayed()
+        compose.onNodeWithText("Message the agent").assertIsDisplayed()
+        assertEquals("do it", api.sent.last().third)
+    }
+
     @Test fun `a long report is cut to a preview until Show all`() {
         val long = (1..60).joinToString("\n") { "line $it of the report" }
         assertTrue(isLong(long)); assertEquals(false, isLong("short"))

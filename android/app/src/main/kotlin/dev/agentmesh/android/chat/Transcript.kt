@@ -71,6 +71,8 @@ sealed interface Block {
     data class Assistant(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
     /** A question the agent asked the user (`AskUserQuestion`): what it asked, and what was answered. */
     data class Asked(override val id: String, val call: ToolCall) : Block { override val at get() = call.at }
+    /** What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's. */
+    data class Output(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
 
     /** What the CLI wrote into the conversation itself (a background job's notification, an interrupted turn): not the user's prompt. */
     data class Event(override val id: String, val entry: TranscriptEntry) : Block { override val at get() = entry.timeMs() }
@@ -122,6 +124,7 @@ fun toBlocks(entries: List<TranscriptEntry>): List<Block> {
             TranscriptKind.TRANSCRIPT_KIND_USER -> { run = null; blocks.add(Block.User(e.id, e)) }
             TranscriptKind.TRANSCRIPT_KIND_MESH -> { run = null; blocks.add(Block.Mesh(e.id, e)) }
             TranscriptKind.TRANSCRIPT_KIND_ASSISTANT -> { run = null; blocks.add(Block.Assistant(e.id, e)) }
+            TranscriptKind.TRANSCRIPT_KIND_COMMAND_OUTPUT -> { run = null; blocks.add(Block.Output(e.id, e)) }
             TranscriptKind.TRANSCRIPT_KIND_EVENT -> { run = null; blocks.add(Block.Event(e.id, e)) }
             else -> {}
         }

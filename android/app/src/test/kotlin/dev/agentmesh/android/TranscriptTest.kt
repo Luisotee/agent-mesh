@@ -121,4 +121,10 @@ class TranscriptTest {
         assertEquals("Which color?", asked.call.questions.single().question)
         assertEquals("r1", asked.call.result?.id)
     }
+
+    @Test fun `a command's own output is a block of its own, not dropped`() {
+        val blocks = toBlocks(listOf(entry("u", TranscriptKind.TRANSCRIPT_KIND_USER, "/context"), entry("o", TranscriptKind.TRANSCRIPT_KIND_COMMAND_OUTPUT, "Context 12k/200k")))
+        assertEquals(listOf("User", "Output"), blocks.map { it::class.simpleName })
+        assertEquals("Context 12k/200k", (blocks[1] as Block.Output).entry.text)
+    }
 }

@@ -24,7 +24,9 @@ import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.ui.AgentMeshTheme
+import dev.agentmesh.android.chat.Attached
 import dev.agentmesh.android.ui.AgentScreen
+import dev.agentmesh.android.ui.chat.ChatTab
 import dev.agentmesh.android.ui.AllHostsDockScreen
 import dev.agentmesh.android.ui.HomeScreen
 import dev.agentmesh.android.ui.rememberSidebar
@@ -40,7 +42,12 @@ import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.CliCost
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
+import dev.agentmesh.gen.agentmesh.v1.AgentCommand
+import dev.agentmesh.gen.agentmesh.v1.CommandDialog
+import dev.agentmesh.gen.agentmesh.v1.ContextMark
+import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
+import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
@@ -179,13 +186,13 @@ class AgentChatScreenTest {
         compose.onAllNodesWithTag("details-retire").assertCountEquals(0)
     }
 
-    @Test fun `Stop asks first, sends StopAgent on yes, and sends nothing on cancel`() {
+    @Test fun `Shut down asks first, sends StopAgent on yes, and sends nothing on cancel`() {
         fresh()
         val rt = host(lead, worker)
         show(rt)
         compose.onNodeWithTag("details-open").performClick()
         compose.onNodeWithTag("details-stop").performClick()
-        compose.onNodeWithText("Stop shop-fix?").assertIsDisplayed()
+        compose.onNodeWithText("Shut down shop-fix?").assertIsDisplayed()
         compose.onNodeWithTag("action-cancel").performClick()
         assertEquals(emptyList<String>(), api.lifecycle.toList())
         compose.onNodeWithTag("details-stop").performClick()
@@ -693,5 +700,136 @@ class AgentChatScreenTest {
         api.transcript = { _, _, _ -> page(listOf(asked, answered)) }
         // Another read brings the answer (the agent's own events ask for one).
         compose.waitUntil(5_000) { compose.onAllNodesWithText("→ Red").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // ── The composer's commands, output, files and context ──
+
+    @Test fun `the slash popup lists the host's commands, and a pick writes one`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            agentCommands = ListAgentCommandsResponse.newBuilder().setSupported(true).addCommands(
+                AgentCommand.newBuilder().setName("compact").setDescription("Free up context").setArgumentHint("<focus>"),
+            ).addCommands(AgentCommand.newBuilder().setName("context").setDescription("Show the context")).build()
+        }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        show(rt)
+        compose.onNodeWithTag("prompt").performTextInput("/co")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("command-popup").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("command-compact").assertIsDisplayed()
+        compose.onNodeWithTag("command-context").assertIsDisplayed()
+        compose.onNodeWithTag("command-compact").performClick()
+        compose.onNodeWithTag("prompt").assertTextContains("/compact", substring = true)
+    }
+
+    @Test fun `a command that ends the CLI asks first`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            agentCommands = ListAgentCommandsResponse.newBuilder().setSupported(true)
+                .addCommands(AgentCommand.newBuilder().setName("exit").setDanger(true)).build()
+        }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        show(rt)
+        compose.onNodeWithTag("prompt").performTextInput("/exit")
+        compose.onNodeWithTag("send").performClick()
+        compose.onNodeWithTag("end-session-why").assertIsDisplayed()
+        assertEquals(emptyList<Pair<String, String>>(), api.prompts.toList())
+        // Cancel keeps the words in the box and sends nothing.
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("end-session-why").assertDoesNotExist()
+        compose.onNodeWithTag("prompt").assertTextContains("/exit", substring = true)
+        assertEquals(emptyList<Pair<String, String>>(), api.prompts.toList())
+        compose.onNodeWithTag("send").performClick()
+        compose.onNodeWithTag("end-session-why").assertIsDisplayed()
+        compose.onNodeWithTag("end-session-confirm").performClick()
+        compose.waitUntil(5_000) { api.prompts.any { it.second == "/exit" } }
+    }
+
+    @Test fun `a CLI whose attachments and suggestion are not checked says why and is asked for neither`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
+        NotificationsTest.api = api
+        show(host(worker.toBuilder().setKind("opencode").setState(AgentState.AGENT_STATE_IDLE).build()))
+        compose.onNodeWithTag("attach").assertIsNotEnabled()
+        compose.onNodeWithText("Attachments aren't available for opencode yet: its CLI reading a file isn't checked.").assertIsDisplayed()
+        Thread.sleep(1_200)
+        compose.waitForIdle()
+        assertEquals(0, api.suggestionReads)
+    }
+
+    @Test fun `a command's own output is shown in the chat`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(listOf(entry("1", TranscriptKind.TRANSCRIPT_KIND_USER, "/context"), entry("2", TranscriptKind.TRANSCRIPT_KIND_COMMAND_OUTPUT, "Context 12k/200k"))) }
+        }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Context 12k/200k").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("chat-output").assertIsDisplayed()
+    }
+
+    @Test fun `a staged file is the state the screen holds, by the name it was picked by`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        val files = androidx.compose.runtime.mutableStateOf(listOf(Attached("/home/u/att/a1.png", "Screenshot 1.png")))
+        compose.setContent {
+            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { ChatTab(rt, "w1", attachments = files) } }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("attachments").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Screenshot 1.png").assertIsDisplayed()
+        // The state is the screen's: what it drops, the composer drops (the terminal toggle keeps it the other way).
+        files.value = emptyList()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("attachments").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun `a prompt's file lines are chips above its words`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(listOf(entry("1", TranscriptKind.TRANSCRIPT_KIND_USER, "[file: /a/notes.txt]\nfix the typo"))) }
+        }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("fix the typo").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("chat-refs").assertIsDisplayed()
+        compose.onNodeWithText("file: notes.txt").assertIsDisplayed()
+    }
+
+    @Test fun `the context meter shows the window and the daemon's marks`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            progress = mapOf("w1" to GetAgentProgressResponse.newBuilder().setSupported(true).setContextTokens(128_000).setContextWindow(200_000)
+                .addMarks(ContextMark.newBuilder().setTokens(150_000).setLabel("the mesh compacts this worker").setSetting("compact.followup")).build())
+        }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("context-meter").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("128k / 200k").assertIsDisplayed()
+        compose.onNodeWithTag("context-meter").performClick()
+        compose.onNodeWithText("the mesh compacts this worker at 150k").assertIsDisplayed()
+    }
+
+    @Test fun `Claude's suggested prompt is offered and taken`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
+        NotificationsTest.api = api
+        val rt = host(worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build())
+        show(rt)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("use-suggestion").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("use-suggestion").performClick()
+        compose.onNodeWithTag("prompt").assertTextContains("run the tests", substring = true)
+    }
+
+    @Test fun `a task can be sent back to planning on a tier of the user's choice`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.onNodeWithTag("details-send").performClick()
+        compose.onNodeWithTag("plan-first").performClick()
+        compose.onNodeWithTag("plan-tier-strong").performClick()
+        compose.onNodeWithTag("message-text").performTextInput("redo it")
+        compose.onNodeWithTag("message-send").performClick()
+        compose.waitUntil(5_000) { api.sent.isNotEmpty() }
+        assertEquals("strong", api.lastPlan)
+        assertEquals("redo it", api.sent.last().third)
     }
 }

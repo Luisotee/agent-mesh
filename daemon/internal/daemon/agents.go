@@ -1348,6 +1348,15 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	if a.Kind == opencode.Kind && d.opencodeLeanOn(d.store.Read(ctx)) {
+		// The agent's own OpenCode config directory: the user's global MCP servers and skills stay out of the launch
+		// (measured at ~75.9k of an ~89.7k-token first call); the user's global AGENTS.md still reaches it.
+		if dir, err := d.opencodeConfigDir(a, env); err != nil {
+			return nil, fmt.Errorf("preparing %s's OpenCode config: %w", a.Name, err)
+		} else {
+			env["XDG_CONFIG_HOME"] = dir
+		}
+	}
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
 		return nil, fmt.Errorf("planning %s's lean session: %w", a.Name, err)

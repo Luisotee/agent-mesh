@@ -401,8 +401,12 @@ type LeanLaunch struct {
 	McpConfigPath string `protobuf:"bytes,5,opt,name=mcp_config_path,json=mcpConfigPath,proto3" json:"mcp_config_path,omitempty"`
 	// Pass `--system-prompt-snapshot off` on resume so tools added after the initial lean turn appear in requests.
 	DisablePromptSnapshot bool `protobuf:"varint,6,opt,name=disable_prompt_snapshot,json=disablePromptSnapshot,proto3" json:"disable_prompt_snapshot,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The launch is lean (`opencode.lean`): OpenCode's title agent and image/video generators are off (each is an
+	// extra model call). False while a lean launch still carries its MCP file (`mcp_config_path`), which is not a
+	// strip.
+	Lean          bool `protobuf:"varint,7,opt,name=lean,proto3" json:"lean,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LeanLaunch) Reset() {
@@ -473,6 +477,13 @@ func (x *LeanLaunch) GetMcpConfigPath() string {
 func (x *LeanLaunch) GetDisablePromptSnapshot() bool {
 	if x != nil {
 		return x.DisablePromptSnapshot
+	}
+	return false
+}
+
+func (x *LeanLaunch) GetLean() bool {
+	if x != nil {
+		return x.Lean
 	}
 	return false
 }
@@ -2582,7 +2593,7 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"compact_at\x18\x12 \x01(\x05R\tcompactAt\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x83\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x97\x02\n" +
 	"\n" +
 	"LeanLaunch\x12\x1d\n" +
 	"\n" +
@@ -2592,7 +2603,8 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"offPlugins\x120\n" +
 	"\x14hide_claudeai_skills\x18\x04 \x01(\bR\x12hideClaudeaiSkills\x12&\n" +
 	"\x0fmcp_config_path\x18\x05 \x01(\tR\rmcpConfigPath\x126\n" +
-	"\x17disable_prompt_snapshot\x18\x06 \x01(\bR\x15disablePromptSnapshot\"\x96\x01\n" +
+	"\x17disable_prompt_snapshot\x18\x06 \x01(\bR\x15disablePromptSnapshot\x12\x12\n" +
+	"\x04lean\x18\a \x01(\bR\x04lean\"\x96\x01\n" +
 	"\fWorktreeFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\fR\acontent\x12\x12\n" +

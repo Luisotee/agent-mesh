@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
+import dev.agentmesh.gen.agentmesh.v1.SendMessageResponse
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -398,7 +399,28 @@ class HostRuntime(
         return m
     }
 
-    suspend fun send(to: String, type: MessageType, body: String): Message = stored(live().sendMessage(to, type, body))
+    /** The stored message; `resumeError` is the host's reason it could not resume a stopped agent it was sent to. */
+    suspend fun send(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): SendMessageResponse =
+        live().sendMessage(to, type, body, plan, tier).also { stored(it.message) }
+
+    /**
+     * Starts a plain agent on [kind] in [repo] (the desktop's "New agent"): a run of its own and a root with no task, which
+     * the mesh never resets or briefs — the user's own conversation with the CLI, in a worktree of its own. A refused spawn
+     * stops the run it made, so a click that fails leaves nothing behind. Returns the agent.
+     */
+    suspend fun newPlainAgent(repo: String, kind: String): Agent {
+        val api = connectedApi()
+        val run = api.startRun("$kind in ${dev.agentmesh.android.derive.repoName(repo)}")
+        try {
+            val agent = api.spawnAgent(run.id, repo, kind, dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT, kind, "", "", "", plain = true).agent
+            // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
+            if (agent.runId.isNotEmpty() && agent.runId != run.id) runCatching { api.stopRun(run.id) }
+            return agent
+        } catch (e: Exception) {
+            runCatching { api.stopRun(run.id) }
+            throw e
+        }
+    }
 
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same
@@ -481,12 +503,12 @@ class HostRuntime(
 
     suspend fun requestChanges(agentId: String, text: String, askId: String? = null): Message {
         unansweredAsk(agentId, askId)
-        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, "changes: ${text.trim()}")
+        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, "changes: ${text.trim()}").message
     }
 
     suspend fun answer(agentId: String, text: String, askId: String? = null): Message {
         unansweredAsk(agentId, askId)
-        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, text.trim())
+        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, text.trim()).message
     }
 
     // ── ConnectionSink ──
