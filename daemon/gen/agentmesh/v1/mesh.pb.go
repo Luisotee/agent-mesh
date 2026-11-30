@@ -3618,8 +3618,8 @@ type SendMessageRequest struct {
 	// it the agent keeps the about line it has, and the response says which (`about_note`).
 	About string `protobuf:"bytes,8,opt,name=about,proto3" json:"about,omitempty"`
 	// Only for a task from the worker's parent or a device, to a worker (not a root): put it back into planning in the
-	// same conversation. It plans under the deny list, on `tier` (empty: the tier it planned on, else strong) at its
-	// effort or `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
+	// same conversation. It plans under the deny list, on the tier it names (`tier` is required) at its effort or
+	// `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
 	Plan          bool   `protobuf:"varint,9,opt,name=plan,proto3" json:"plan,omitempty"`
 	Tier          string `protobuf:"bytes,10,opt,name=tier,proto3" json:"tier,omitempty"`
 	Effort        string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
@@ -6938,7 +6938,7 @@ type ResumeAgentRequest struct {
 	Agent string                 `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
 	// A task to resume it for; empty brings it back as it was.
 	Task string `protobuf:"bytes,3,opt,name=task,proto3" json:"task,omitempty"`
-	// The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+	// The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
 	Plan   bool   `protobuf:"varint,4,opt,name=plan,proto3" json:"plan,omitempty"`
 	Tier   string `protobuf:"bytes,5,opt,name=tier,proto3" json:"tier,omitempty"`
 	Model  string `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`

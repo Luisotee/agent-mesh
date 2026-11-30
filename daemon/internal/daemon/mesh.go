@@ -1014,6 +1014,8 @@ func checkReplanArgs(m *v1.SendMessageRequest) error {
 		return invalid("a `Direct task` is for work with no plan: drop --plan or the direct marker")
 	case m.Effort != "" && !validEffort(m.Effort):
 		return invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
+	case m.Tier == "":
+		return invalid("a re-plan names the tier to plan on: add --tier <tier>")
 	}
 	return nil
 }

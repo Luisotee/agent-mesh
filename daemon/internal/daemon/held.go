@@ -121,13 +121,16 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 			return denied("an agent sends only to its parent or its children; %s is neither", to.Name)
 		}
 		if m.Plan {
-			// A re-plan's target, as SendMessage would check it when the task is due: refused now, so the sender
-			// learns it at once instead of through the lead's `[mesh held …]` line.
+			// A re-plan's target and tier, as SendMessage would check them when the task is due: refused now, so the
+			// sender learns it at once instead of through the lead's `[mesh held …]` line.
 			switch {
 			case to.Role == v1.AgentRole_AGENT_ROLE_ROOT:
 				return invalid("%s is a run's root: it has no plan phase to go back to", to.Name)
 			case adapter.ReadOnly(to.Role):
 				return invalid("%s is read-only (an asker or reviewer): it has no plan phase", to.Name)
+			}
+			if _, _, err := d.pickFor(t.Reader, to, m.Tier, "", m.Effort, "the re-plan for "+to.Name); err != nil {
+				return err
 			}
 		}
 		h := &v1.HeldTask{Id: ids.New("h", 10), RunId: to.RunId, After: after.Id, To: to.Id, Body: m.Body,
