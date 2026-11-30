@@ -277,14 +277,16 @@ var meshPluginNames = []string{"agent-mesh", "agent-mesh-daemon"}
 // the share first, else the share from AGENT_MESH_SHARE. A folder is a Claude plugin only with its own
 // `.claude-plugin/plugin.json`, so one without it is skipped (a profile-only plugin has no skills to load).
 func PluginDirs(env map[string]string) []string {
+	// The share comes first, whether or not the daemon's list has it: an older installed share, or one whose
+	// manifest is broken, must not cost the mesh's own skills while an installed plugin works.
 	var candidates []string
+	if share := env["AGENT_MESH_SHARE"]; share != "" {
+		candidates = append(candidates, share)
+	}
 	for _, dir := range strings.Split(env["AGENT_MESH_PLUGIN_DIRS"], "\n") {
 		if dir = strings.TrimSpace(dir); dir != "" {
 			candidates = append(candidates, dir)
 		}
-	}
-	if len(candidates) == 0 && env["AGENT_MESH_SHARE"] != "" {
-		candidates = []string{env["AGENT_MESH_SHARE"]}
 	}
 	var out []string
 	seen := map[string]bool{}

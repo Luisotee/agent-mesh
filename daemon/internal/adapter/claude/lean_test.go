@@ -138,6 +138,23 @@ func TestALaunchLoadsEveryPluginFolderTheDaemonNames(t *testing.T) {
 	}
 }
 
+// The share is loaded even when the daemon's plugin list omits it (an older installed share, or a broken
+// manifest): an installed plugin must not cost the mesh's own skills.
+func TestTheShareIsLoadedEvenWhenThePluginListOmitsIt(t *testing.T) {
+	home, share, one := t.TempDir(), t.TempDir(), t.TempDir()
+	writeJSON(t, filepath.Join(share, ".claude-plugin", "plugin.json"), map[string]any{"name": "agent-mesh"})
+	writeJSON(t, filepath.Join(one, ".claude-plugin", "plugin.json"), map[string]any{"name": "one"})
+	res, err := New().PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+		Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(), HookArgv: []string{"mesh", "hook"},
+		Env: map[string]string{"HOME": home, "AGENT_MESH_SHARE": share, "AGENT_MESH_PLUGIN_DIRS": one}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := pluginDirsOf(res.Msg.Argv), []string{share, one}; !slices.Equal(got, want) {
+		t.Fatalf("--plugin-dir %q, want %q", got, want)
+	}
+}
+
 func TestALaunchWithTheShareTurnsOffTheUsersInstalledCopyOfTheMeshPlugin(t *testing.T) {
 	for _, shareName := range []string{"agent-mesh-daemon", "agent-mesh", "mesh-future"} {
 		t.Run(shareName, func(t *testing.T) {
