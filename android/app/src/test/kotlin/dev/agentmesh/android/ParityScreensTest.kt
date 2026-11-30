@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -586,7 +587,7 @@ class ParityScreensTest {
     @Test fun `the pull requests are open first, then the merged and closed ones in a fold, with checks as icons`() {
         api = RecordingApi().apply {
             transcript = { _, _, _ -> page(emptyList()) }
-            pullRequests = mapOf("r1" to listOf(agentPrs("w1", pr("w1", "https://github.com/o/r/pull/7", 7, checks = "pass"), pr("w1", "https://github.com/o/r/pull/8", 8, state = "merged", checks = "pass"))))
+            pullRequests = mapOf("r1" to listOf(agentPrs("w1", pr("w1", "https://github.com/o/r/pull/7", 7, checks = "pass"), pr("w1", "https://github.com/o/r/pull/8", 8, state = "merged", checks = "pass"), pr("w1", "https://github.com/o/r/pull/9", 9, state = "unknown"))))
         }
         NotificationsTest.api = api
         val rt = host(worker)
@@ -594,8 +595,10 @@ class ParityScreensTest {
         show { AgentScreen(rt, "w1", {}) }
         compose.onNodeWithTag("details-open").performClick()
         compose.onNodeWithText("#7").assertIsDisplayed()
+        // A PR whose state was never read stays with the open ones; only merged/closed fold.
+        compose.onNodeWithText("#9").assertIsDisplayed()
         compose.onAllNodesWithText("#8").assertCountEquals(0)
-        compose.onNodeWithContentDescription("checks passing").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("checks passing").assertCountEquals(2)
         compose.onNodeWithTag("pr-fold").performClick()
         compose.onNodeWithText("#8").assertIsDisplayed()
         compose.onNodeWithText("merged").assertIsDisplayed()

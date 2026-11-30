@@ -79,7 +79,6 @@ import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.tone
-import dev.agentmesh.android.derive.usageView
 import dev.agentmesh.android.derive.visibleProjects
 import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.notify.Tab

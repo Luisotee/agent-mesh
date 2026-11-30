@@ -9,7 +9,6 @@ import dev.agentmesh.android.derive.projectKey
 import dev.agentmesh.android.derive.quotaSections
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.tone
-import dev.agentmesh.android.derive.usageView
 import dev.agentmesh.android.derive.visibleProjects
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -21,7 +20,6 @@ import dev.agentmesh.gen.agentmesh.v1.ClaudeUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -158,6 +156,27 @@ class ProjectsTest {
         assertEquals(listOf("Flash"), sections[1].lines.map { it.label })
         assertEquals(95.0, sections[1].lines.single().used, 0.0)
         assertTrue(quotaSections(GetUsageResponse.getDefaultInstance()).isEmpty())
+    }
+
+    @Test fun `a tier whose model names the agy row picks it, when the host matched no label`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Pro").setLeft(80))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Flash").setLeft(30))
+            .addAgyTiers(AgyTierPick.newBuilder().setTier("mid").setModel("flash"))
+            .setSplitReserves(true).setQuotaStopWeekly(70).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
+            .build()
+        assertEquals(listOf("Flash"), quotaSections(u)[0].lines.map { it.label })
+    }
+
+    @Test fun `the window labels read 5h and 7d, and a model window keeps its model`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(
+                ClaudeUsage.newBuilder().addAtReserve("seven-day Opus window")
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("five_hour").setLabel("five-hour window").setUsed(10.0))
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("seven_day").setLabel("seven-day window").setUsed(20.0))
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("seven_day_opus").setLabel("seven-day Opus window").setUsed(100.0)),
+            ).build()
+        assertEquals(listOf("5h", "7d", "7d Opus"), quotaSections(u)[0].lines.map { it.label })
     }
 
     @Test fun `an agy row a tier starts on is the one the footer shows, and minor windows wait for the reserve`() {

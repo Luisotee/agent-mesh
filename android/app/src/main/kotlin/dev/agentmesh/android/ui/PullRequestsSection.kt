@@ -61,8 +61,9 @@ fun PullRequestsSection(runtime: HostRuntime, agentId: String, canAct: Boolean) 
     val prs = state.pullRequests[agentId] ?: return
     if (prs.pullRequestsCount == 0) return
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
-    val open = prs.pullRequestsList.filter { it.state == "open" }
-    val closed = prs.pullRequestsList.filter { it.state != "open" }
+    // A PR whose state was never read ("unknown") stays with the open ones, as the desktop keeps it.
+    val closed = prs.pullRequestsList.filter { it.state == "merged" || it.state == "closed" }
+    val open = prs.pullRequestsList.filter { it.state != "merged" && it.state != "closed" }
     var openFold by rememberSaveable(agentId) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag("pull-requests")) {
         SectionHeader("Pull requests")
