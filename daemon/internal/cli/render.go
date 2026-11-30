@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -21,26 +22,34 @@ var renderers = map[string]struct {
 	into func() proto.Message
 	text func(proto.Message, io.Writer)
 }{
-	"inbox":           {func() proto.Message { return &v1.ReadInboxResponse{} }, renderInbox},
-	"settings":        {func() proto.Message { return &v1.ListSettingsResponse{} }, renderSettings},
-	"usage":           {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
-	"cost":            {func() proto.Message { return &v1.GetCostResponse{} }, renderCost},
-	"models":          {func() proto.Message { return &v1.CheckModelsResponse{} }, renderModels},
-	"model":           {func() proto.Message { return &v1.ResolveModelResponse{} }, renderModel},
-	"import-settings": {func() proto.Message { return &v1.ImportSettingsResponse{} }, renderImportSettings},
-	"conflicts":       {func() proto.Message { return &v1.CheckConflictsResponse{} }, renderConflicts},
-	"tools":           {func() proto.Message { return &v1.ListToolsResponse{} }, renderTools},
-	"tools-servers":   {func() proto.Message { return &v1.ListMCPServersResponse{} }, renderToolsServers},
-	"brief":           {func() proto.Message { return &v1.GetBriefResponse{} }, renderBrief},
-	"reset":           {func() proto.Message { return &v1.ResetRootResponse{} }, renderReset},
-	"ring":            {func() proto.Message { return &v1.RingAgentResponse{} }, renderRing},
-	"permissions":     {func() proto.Message { return &v1.ListPermissionsResponse{} }, renderPermissions},
-	"permission":      {func() proto.Message { return &v1.DecidePermissionResponse{} }, renderPermission},
-	"check":           {func() proto.Message { return &v1.CheckAgentResponse{} }, renderCheck},
-	"pair":            {func() proto.Message { return &v1.CreatePairingResponse{} }, renderPair},
-	"ask":             {func() proto.Message { return &v1.AskResponse{} }, renderAsk},
-	"asks":            {func() proto.Message { return &v1.ListAsksResponse{} }, renderAsks},
-	"overview":        {func() proto.Message { return &v1.GetRunOverviewResponse{} }, renderOverview},
+	"inbox":            {func() proto.Message { return &v1.ReadInboxResponse{} }, renderInbox},
+	"settings":         {func() proto.Message { return &v1.ListSettingsResponse{} }, renderSettings},
+	"usage":            {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
+	"cost":             {func() proto.Message { return &v1.GetCostResponse{} }, renderCost},
+	"models":           {func() proto.Message { return &v1.CheckModelsResponse{} }, renderModels},
+	"model":            {func() proto.Message { return &v1.ResolveModelResponse{} }, renderModel},
+	"import-settings":  {func() proto.Message { return &v1.ImportSettingsResponse{} }, renderImportSettings},
+	"conflicts":        {func() proto.Message { return &v1.CheckConflictsResponse{} }, renderConflicts},
+	"tools":            {func() proto.Message { return &v1.ListToolsResponse{} }, renderTools},
+	"tools-servers":    {func() proto.Message { return &v1.ListMCPServersResponse{} }, renderToolsServers},
+	"brief":            {func() proto.Message { return &v1.GetBriefResponse{} }, renderBrief},
+	"reset":            {func() proto.Message { return &v1.ResetRootResponse{} }, renderReset},
+	"ring":             {func() proto.Message { return &v1.RingAgentResponse{} }, renderRing},
+	"permissions":      {func() proto.Message { return &v1.ListPermissionsResponse{} }, renderPermissions},
+	"permission":       {func() proto.Message { return &v1.DecidePermissionResponse{} }, renderPermission},
+	"check":            {func() proto.Message { return &v1.CheckAgentResponse{} }, renderCheck},
+	"pair":             {func() proto.Message { return &v1.CreatePairingResponse{} }, renderPair},
+	"ask":              {func() proto.Message { return &v1.AskResponse{} }, renderAsk},
+	"asks":             {func() proto.Message { return &v1.ListAsksResponse{} }, renderAsks},
+	"overview":         {func() proto.Message { return &v1.GetRunOverviewResponse{} }, renderOverview},
+	"schedule-add":     {func() proto.Message { return &v1.CreateScheduleResponse{} }, renderScheduleOne},
+	"schedule-update":  {func() proto.Message { return &v1.UpdateScheduleResponse{} }, renderScheduleOne},
+	"schedule-enable":  {func() proto.Message { return &v1.EnableScheduleResponse{} }, renderScheduleOne},
+	"schedule-disable": {func() proto.Message { return &v1.DisableScheduleResponse{} }, renderScheduleOne},
+	"schedule-show":    {func() proto.Message { return &v1.GetScheduleResponse{} }, renderScheduleShow},
+	"schedule-list":    {func() proto.Message { return &v1.ListSchedulesResponse{} }, renderScheduleList},
+	"schedule-runs":    {func() proto.Message { return &v1.ListScheduleRunsResponse{} }, renderScheduleRuns},
+	"schedule-remove":  {func() proto.Message { return &v1.DeleteScheduleResponse{} }, renderScheduleRemoved},
 }
 
 type streamState struct {
@@ -803,4 +812,133 @@ func dash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// scheduleTriggerText is how a schedule's trigger reads in a table.
+func scheduleTriggerText(s *v1.Schedule) string {
+	if c := s.GetTrigger().GetCron(); c != nil {
+		if c.Timezone != "" {
+			return "cron " + c.Spec + " (" + c.Timezone + ")"
+		}
+		return "cron " + c.Spec
+	}
+	e := s.GetTrigger().GetEvent()
+	if e == nil {
+		return ""
+	}
+	var parts []string
+	switch e.Kind {
+	case v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_PR_OPENED:
+		parts = append(parts, "pr_opened")
+	case v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_CI_FAILED:
+		parts = append(parts, "ci_failed")
+	case v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_RUN_FINISHED:
+		parts = append(parts, "run_finished")
+	}
+	if e.Repo != "" {
+		parts = append(parts, e.Repo)
+	}
+	if e.RunId != "" {
+		parts = append(parts, e.RunId)
+	}
+	return strings.Join(parts, " ")
+}
+
+// scheduleTargetText is what a fire starts, in one line.
+func scheduleTargetText(s *v1.Schedule) string {
+	t := s.GetTarget()
+	if t == nil {
+		return ""
+	}
+	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
+		return "run " + t.Title + " in " + filepath.Base(t.Repo)
+	}
+	return "worker in " + t.RunId + " (" + filepath.Base(t.Repo) + ")"
+}
+
+func scheduleLastText(s *v1.Schedule) string {
+	last := s.GetLastRun()
+	if last == nil {
+		return "never"
+	}
+	txt := strings.TrimPrefix(last.Status.String(), "SCHEDULE_RUN_STATUS_")
+	if !last.At.IsValid() {
+		return strings.ToLower(txt)
+	}
+	return strings.ToLower(txt) + " " + last.At.AsTime().Local().Format("2006-01-02 15:04")
+}
+
+func renderScheduleOne(m proto.Message, w io.Writer) {
+	var s *v1.Schedule
+	switch r := m.(type) {
+	case *v1.CreateScheduleResponse:
+		s = r.Schedule
+	case *v1.UpdateScheduleResponse:
+		s = r.Schedule
+	case *v1.EnableScheduleResponse:
+		s = r.Schedule
+	case *v1.DisableScheduleResponse:
+		s = r.Schedule
+	}
+	if s == nil {
+		fmt.Fprintln(w, "no schedule")
+		return
+	}
+	state := "off"
+	if s.Enabled {
+		state = "on"
+	}
+	next := "never"
+	if s.NextFireAt != nil {
+		next = s.NextFireAt.AsTime().Local().Format("2006-01-02 15:04")
+	}
+	fmt.Fprintf(w, "%s  %s  [%s]  %s\n", s.Id, s.Name, state, scheduleTriggerText(s))
+	fmt.Fprintf(w, "  starts: %s\n", scheduleTargetText(s))
+	fmt.Fprintf(w, "  next: %s  last: %s\n", next, scheduleLastText(s))
+}
+
+func renderScheduleShow(m proto.Message, w io.Writer) {
+	r := m.(*v1.GetScheduleResponse)
+	renderScheduleOne(&v1.CreateScheduleResponse{Schedule: r.Schedule}, w)
+}
+
+func renderScheduleRemoved(m proto.Message, w io.Writer) { fmt.Fprintln(w, "deleted") }
+
+func renderScheduleList(m proto.Message, w io.Writer) {
+	r := m.(*v1.ListSchedulesResponse)
+	if len(r.Schedules) == 0 {
+		fmt.Fprintln(w, "no schedules")
+		return
+	}
+	rows := make([][]string, 0, len(r.Schedules))
+	for _, s := range r.Schedules {
+		state := "off"
+		if s.Enabled {
+			state = "on"
+		}
+		next := "-"
+		if s.NextFireAt != nil {
+			next = s.NextFireAt.AsTime().Local().Format("01-02 15:04")
+		}
+		rows = append(rows, []string{s.Id, s.Name, state, scheduleTriggerText(s), next, scheduleLastText(s)})
+	}
+	printTable(w, []string{"ID", "NAME", "STATE", "TRIGGER", "NEXT", "LAST"}, rows)
+}
+
+func renderScheduleRuns(m proto.Message, w io.Writer) {
+	r := m.(*v1.ListScheduleRunsResponse)
+	if len(r.Runs) == 0 {
+		fmt.Fprintln(w, "no runs")
+		return
+	}
+	rows := make([][]string, 0, len(r.Runs))
+	for _, run := range r.Runs {
+		at := "-"
+		if run.At.IsValid() {
+			at = run.At.AsTime().Local().Format("2006-01-02 15:04")
+		}
+		rows = append(rows, []string{at, strings.ToLower(strings.TrimPrefix(run.Status.String(), "SCHEDULE_RUN_STATUS_")),
+			run.Trigger, run.RunId, run.AgentId, run.Detail})
+	}
+	printTable(w, []string{"AT", "STATUS", "TRIGGER", "RUN", "AGENT", "DETAIL"}, rows)
 }
