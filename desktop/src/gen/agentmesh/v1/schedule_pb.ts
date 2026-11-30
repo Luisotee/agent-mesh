@@ -228,8 +228,8 @@ export type ScheduleTarget = Message<"agentmesh.v1.ScheduleTarget"> & {
   repo: string;
 
   /**
-   * Names the branch (`mesh/<run>/<slug>`) and the agent; empty derives one from the schedule's name (a WORKER
-   * also gets the fire's time, so each fire is a new name).
+   * Names the branch (`mesh/<run>/<slug>`) and the agent for a RUN (empty derives one from the schedule's name).
+   * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
    *
    * @generated from field: string slug = 5;
    */

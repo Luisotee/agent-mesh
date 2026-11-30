@@ -281,8 +281,8 @@ public  final class ScheduleTarget extends
   private java.lang.String slug_;
   /**
    * <pre>
-   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-   * also gets the fire's time, so each fire is a new name).
+   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+   * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
    * </pre>
    *
    * <code>string slug = 5 [json_name = "slug"];</code>
@@ -294,8 +294,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-   * also gets the fire's time, so each fire is a new name).
+   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+   * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
    * </pre>
    *
    * <code>string slug = 5 [json_name = "slug"];</code>
@@ -308,8 +308,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-   * also gets the fire's time, so each fire is a new name).
+   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+   * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
    * </pre>
    *
    * <code>string slug = 5 [json_name = "slug"];</code>
@@ -323,8 +323,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-   * also gets the fire's time, so each fire is a new name).
+   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+   * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
    * </pre>
    *
    * <code>string slug = 5 [json_name = "slug"];</code>
@@ -335,8 +335,8 @@ public  final class ScheduleTarget extends
   }
   /**
    * <pre>
-   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-   * also gets the fire's time, so each fire is a new name).
+   * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+   * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
    * </pre>
    *
    * <code>string slug = 5 [json_name = "slug"];</code>
@@ -1409,8 +1409,8 @@ public  final class ScheduleTarget extends
 
     /**
      * <pre>
-     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-     * also gets the fire's time, so each fire is a new name).
+     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+     * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
      * </pre>
      *
      * <code>string slug = 5 [json_name = "slug"];</code>
@@ -1422,8 +1422,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-     * also gets the fire's time, so each fire is a new name).
+     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+     * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
      * </pre>
      *
      * <code>string slug = 5 [json_name = "slug"];</code>
@@ -1436,8 +1436,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-     * also gets the fire's time, so each fire is a new name).
+     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+     * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
      * </pre>
      *
      * <code>string slug = 5 [json_name = "slug"];</code>
@@ -1452,8 +1452,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-     * also gets the fire's time, so each fire is a new name).
+     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+     * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
      * </pre>
      *
      * <code>string slug = 5 [json_name = "slug"];</code>
@@ -1466,8 +1466,8 @@ public  final class ScheduleTarget extends
     }
     /**
      * <pre>
-     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent; empty derives one from the schedule's name (a WORKER
-     * also gets the fire's time, so each fire is a new name).
+     * Names the branch (`mesh/&lt;run&gt;/&lt;slug&gt;`) and the agent for a RUN (empty derives one from the schedule's name).
+     * A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
      * </pre>
      *
      * <code>string slug = 5 [json_name = "slug"];</code>

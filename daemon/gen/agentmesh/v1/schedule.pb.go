@@ -561,8 +561,8 @@ type ScheduleTarget struct {
 	RunId string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
 	Repo string `protobuf:"bytes,4,opt,name=repo,proto3" json:"repo,omitempty"`
-	// Names the branch (`mesh/<run>/<slug>`) and the agent; empty derives one from the schedule's name (a WORKER
-	// also gets the fire's time, so each fire is a new name).
+	// Names the branch (`mesh/<run>/<slug>`) and the agent for a RUN (empty derives one from the schedule's name).
+	// A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
 	Slug string `protobuf:"bytes,5,opt,name=slug,proto3" json:"slug,omitempty"`
 	// The CLI adapter, such as "claude"; empty means the daemon's first installed one.
 	Cli string `protobuf:"bytes,6,opt,name=cli,proto3" json:"cli,omitempty"`

@@ -178,13 +178,16 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 		if r := []rune(t.Title); len(r) > maxRunTitle {
 			t.Title = string(r[:maxRunTitle])
 		}
-		if t.RunId != "" {
+		if strings.TrimSpace(in.runID) != "" {
 			return nil, invalid("a RUN schedule starts its own run: leave --run-id out")
 		}
 	case v1.ScheduleMode_SCHEDULE_MODE_WORKER:
 		t.RunId = strings.TrimSpace(in.runID)
 		if t.RunId == "" {
 			return nil, invalid("a WORKER schedule joins an existing run: give --run-id")
+		}
+		if t.Slug != "" {
+			return nil, invalid("a WORKER schedule names each fire's worker itself: leave --slug out")
 		}
 		if t.About == "" {
 			return nil, invalid("say what the worker is for (--about \"<one line>\")")
@@ -500,7 +503,7 @@ func (d *Daemon) fireScheduleEvents(ctx context.Context) {
 				if e.RunId != "" && e.RunId != runID {
 					continue
 				}
-				if e.Repo != "" && repo != "" && filepath.Clean(e.Repo) != filepath.Clean(repo) {
+				if e.Repo != "" && (repo == "" || filepath.Clean(e.Repo) != filepath.Clean(repo)) {
 					continue
 				}
 				d.fireSchedule(ctx, s, "event-"+strconv.FormatInt(ev.Seq, 10), detail, time.Time{}, ev)
@@ -525,7 +528,7 @@ func (d *Daemon) scheduleEventKind(r store.Reader, ev *v1.Event) (v1.ScheduleEve
 		if a, err := r.GetAgent(ev.AgentId); err == nil {
 			repo = a.Repo
 		}
-		if p.PullRequestChanged.GetFromState() == "" && pr.State == "open" {
+		if from := p.PullRequestChanged.GetFromState(); (from == "" || from == "unknown") && pr.State == "open" {
 			return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_PR_OPENED, "pr_opened " + pr.Url, ev.RunId, repo
 		}
 		if p.PullRequestChanged.GetFromChecks() != "failing" && pr.Checks == "failing" {
@@ -572,7 +575,8 @@ func runLead(r store.Reader, runID string) (*v1.Agent, error) {
 }
 
 // claimScheduleRun writes the DISPATCHING row and advances a cron schedule's next fire in one transaction. It returns
-// the claimed row, or nil when the fire is already claimed or refused and recorded.
+// the claimed row, or nil when the fire is already claimed or refused and recorded. Every path prunes the history,
+// and one that keeps the last 24 h (the rolling-day cap reads it).
 func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, trigger string, next time.Time) (*v1.ScheduleRun, error) {
 	actor := s.CreatedBy
 	if actor == nil {
@@ -592,14 +596,22 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 		if !fresh.Enabled {
 			return nil // disabled meanwhile
 		}
-		// A revoked creator device stops the schedule: record it once and do not fire.
+		// skip records a refused fire, prunes the history and advances the slot.
+		skip := func(status v1.ScheduleRunStatus, detail string) error {
+			run.Status, run.Detail = status, detail
+			if err := t.PutScheduleRun(run); err != nil && !errors.Is(err, store.ErrExists) {
+				return err
+			}
+			if err := t.PruneScheduleRuns(fresh.Id, scheduleHistoryKeep, t.Now().Add(-24*time.Hour).UnixNano()); err != nil {
+				return err
+			}
+			return d.advanceSchedule(t, fresh, next)
+		}
+		// A revoked creator device stops the schedule: record it once, turn it off, and do not fire again.
 		if fresh.CreatedBy != nil {
 			if ok, err := t.HasActiveToken(fresh.CreatedBy.Id); err == nil && !ok {
-				run.Status, run.Detail = v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, "its creator device was revoked"
-				if err := t.PutScheduleRun(run); err != nil && !errors.Is(err, store.ErrExists) {
-					return err
-				}
-				return d.advanceSchedule(t, fresh, next)
+				fresh.Enabled = false
+				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, "its creator device was revoked: the schedule is off")
 			}
 		}
 		// The rolling-day cap.
@@ -609,25 +621,18 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 				return err
 			}
 			if n >= int(fresh.DailyLimit) {
-				run.Status, run.Detail = v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_LIMIT,
-					fmt.Sprintf("%d runs in the last 24 h (--daily-limit)", n)
-				if err := t.PutScheduleRun(run); err != nil && !errors.Is(err, store.ErrExists) {
-					return err
-				}
-				return d.advanceSchedule(t, fresh, next)
+				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_LIMIT,
+					fmt.Sprintf("%d runs in the last 24 h (--daily-limit)", n))
 			}
 		}
-		// A RUN schedule starts one run at a time: while the run of its last start is open, a new slot is skipped.
+		// A RUN schedule starts one run at a time: while the run of its newest start is open, a slot is skipped.
+		// The check reads the newest row that started something, not the newest row, which may be a skip.
 		if fresh.GetTarget().GetMode() == v1.ScheduleMode_SCHEDULE_MODE_RUN {
-			last, err := t.LastScheduleRun(fresh.Id)
+			last, err := t.LastStartedScheduleRun(fresh.Id)
 			if err == nil && last.RunId != "" {
 				if prev, err := t.GetRun(last.RunId); err == nil && prev.Status == v1.RunStatus_RUN_STATUS_OPEN {
-					run.Status, run.Detail = v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_OVERLAP,
-						"its previous run is still open"
-					if err := t.PutScheduleRun(run); err != nil && !errors.Is(err, store.ErrExists) {
-						return err
-					}
-					return d.advanceSchedule(t, fresh, next)
+					return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_OVERLAP,
+						"its previous run is still open")
 				}
 			}
 		}
@@ -638,6 +643,9 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 			return err
 		}
 		claimed = true
+		if err := t.PruneScheduleRuns(fresh.Id, scheduleHistoryKeep, t.Now().Add(-24*time.Hour).UnixNano()); err != nil {
+			return err
+		}
 		return d.advanceSchedule(t, fresh, next)
 	})
 	if err != nil || !claimed {
@@ -646,9 +654,9 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 	return run, nil
 }
 
-// advanceSchedule stores a cron schedule's next fire (the zero time leaves it unset).
+// advanceSchedule stores a cron schedule's next fire (the zero time, or a disabled schedule, leaves it unset).
 func (d *Daemon) advanceSchedule(t *store.Tx, s *v1.Schedule, next time.Time) error {
-	if next.IsZero() {
+	if next.IsZero() || !s.Enabled {
 		s.NextFireAt = nil
 	} else {
 		s.NextFireAt = timestamppb.New(next)
@@ -675,7 +683,7 @@ func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trig
 		if err := t.UpdateScheduleRun(run); err != nil {
 			return err
 		}
-		return t.PruneScheduleRuns(s.Id, scheduleHistoryKeep)
+		return t.PruneScheduleRuns(s.Id, scheduleHistoryKeep, t.Now().Add(-24*time.Hour).UnixNano())
 	})
 }
 
@@ -735,7 +743,9 @@ func scheduleFireError(err error) (v1.ScheduleRunStatus, string, string, string)
 	detail := err.Error()
 	switch connect.CodeOf(err) {
 	case connect.CodeResourceExhausted:
-		if strings.Contains(detail, "quota") || strings.Contains(detail, "reserve") || strings.Contains(detail, " is at ") || strings.Contains(detail, "%") {
+		// The reserve guard names its setting ("quota_stop", "quota_reviews_only") or says "reserve"; the cap and
+		// the memory floor do not (and the memory guard's message always carries a percentage).
+		if strings.Contains(detail, "quota") || strings.Contains(detail, "reserve") {
 			return v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_RESERVE, detail, "", ""
 		}
 		return v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_CAP, detail, "", ""
@@ -768,6 +778,28 @@ func (d *Daemon) reconcileSchedules(ctx context.Context) {
 					run.Status, run.RunId, run.AgentId = v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED, out.Agent.GetRunId(), out.Agent.GetId()
 					_ = d.store.Write(ctx, creator, "", func(t *store.Tx) error { return t.UpdateScheduleRun(run) })
 					continue
+				}
+			}
+			// The run was created and its agent never was: the daemon stopped between the two writes. Stop the
+			// empty run it left open (as the schedule's creator), then mark the fire interrupted.
+			if _, resp, err := r.Mutation(creator.Id, "schedule-"+s.Id+"-"+run.FireKey+"-run"); err == nil {
+				out := &v1.StartRunResponse{}
+				uerr := proto.Unmarshal(resp, out)
+				println("DEBUG unmarshal", fmt.Sprint(uerr), "run", func() string {
+					if out.Run == nil {
+						return "<nil>"
+					}
+					return out.Run.Id
+				}())
+				if uerr == nil && out.Run != nil {
+					actx := auth.WithActor(ctx, creator)
+					agents, aerr := r.ListAgents(out.Run.Id)
+					println("DEBUG agents", len(agents), fmt.Sprint(aerr))
+					if aerr == nil && len(agents) == 0 {
+						_, serr := d.StopRun(actx, connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: out.Run.Id}))
+						println("DEBUG stop", fmt.Sprint(serr))
+					}
+					run.RunId = out.Run.Id
 				}
 			}
 		}

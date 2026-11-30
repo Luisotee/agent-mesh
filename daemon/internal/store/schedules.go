@@ -117,6 +117,14 @@ func (r Reader) DispatchingScheduleRuns() ([]*v1.ScheduleRun, error) {
 		func() *v1.ScheduleRun { return &v1.ScheduleRun{} })
 }
 
+// LastStartedScheduleRun returns a schedule's newest firing that started a run or an agent, or ErrNotFound: a
+// skip row (overlap, limit, revoked creator) has no run id and never hides the run it skipped for.
+func (r Reader) LastStartedScheduleRun(scheduleID string) (*v1.ScheduleRun, error) {
+	return scanOne(r, `SELECT data FROM schedule_runs WHERE schedule_id = ? AND status = ? AND run_id <> ''
+		ORDER BY at DESC, id DESC LIMIT 1`,
+		[]any{scheduleID, int32(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED)}, &v1.ScheduleRun{})
+}
+
 // LastScheduleRun returns a schedule's newest firing, or ErrNotFound.
 func (r Reader) LastScheduleRun(scheduleID string) (*v1.ScheduleRun, error) {
 	return scanOne(r, `SELECT data FROM schedule_runs WHERE schedule_id = ? ORDER BY at DESC, id DESC LIMIT 1`,
@@ -132,13 +140,14 @@ func (r Reader) CountScheduleStartsSince(scheduleID string, since int64) (int, e
 	return n, err
 }
 
-// PruneScheduleRuns keeps a schedule's newest `keep` firings and removes the rest.
-func (t *Tx) PruneScheduleRuns(scheduleID string, keep int) error {
+// PruneScheduleRuns keeps a schedule's newest `keep` firings and every firing at or after `since` (the rolling-day
+// cap reads the last 24 h, so those rows must outlive the display history), and removes the rest.
+func (t *Tx) PruneScheduleRuns(scheduleID string, keep int, since int64) error {
 	if keep <= 0 {
 		return nil
 	}
-	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM schedule_runs WHERE schedule_id = ? AND id NOT IN (
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM schedule_runs WHERE schedule_id = ? AND at < ? AND id NOT IN (
 		SELECT id FROM schedule_runs WHERE schedule_id = ? ORDER BY at DESC, id DESC LIMIT ?)`,
-		scheduleID, scheduleID, keep)
+		scheduleID, since, scheduleID, keep)
 	return err
 }

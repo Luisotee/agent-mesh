@@ -75,8 +75,8 @@ message ScheduleTarget {
   string run_id = 3;
   // The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).
   string repo = 4 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
-  // Names the branch (`mesh/<run>/<slug>`) and the agent; empty derives one from the schedule's name (a WORKER
-  // also gets the fire's time, so each fire is a new name).
+  // Names the branch (`mesh/<run>/<slug>`) and the agent for a RUN (empty derives one from the schedule's name).
+  // A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.
   string slug = 5;
   // The CLI adapter, such as "claude"; empty means the daemon's first installed one.
   string cli = 6;

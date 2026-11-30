@@ -531,7 +531,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ScheduleTarget.repo":                      "The repository the agent works in (a path, or a bare name of a folder of `repos.dir`).",
 	"agentmesh.v1.ScheduleTarget.reviews":                   "Who runs the reviews of the worker's PR: \"worker\", \"relay\" or \"root\"; empty means the `review.by` setting.",
 	"agentmesh.v1.ScheduleTarget.run_id":                    "A WORKER's run: the open run it joins.",
-	"agentmesh.v1.ScheduleTarget.slug":                      "Names the branch (`mesh/<run>/<slug>`) and the agent; empty derives one from the schedule's name (a WORKER also gets the fire's time, so each fire is a new name).",
+	"agentmesh.v1.ScheduleTarget.slug":                      "Names the branch (`mesh/<run>/<slug>`) and the agent for a RUN (empty derives one from the schedule's name). A WORKER schedule names each fire's worker itself, so it refuses an explicit slug.",
 	"agentmesh.v1.ScheduleTarget.task":                      "The first message, sent as a task once the agent is ready.",
 	"agentmesh.v1.ScheduleTarget.tier":                      "The tier (`light`, `mid`, `strong`, `top`) its model comes from; one of tier or model is needed for a worker.",
 	"agentmesh.v1.ScheduleTarget.title":                     "A RUN's title; the run the fire starts.",

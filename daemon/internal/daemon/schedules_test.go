@@ -110,6 +110,13 @@ func TestScheduleCronStartsARun(t *testing.T) {
 	if s.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_OVERLAP {
 		t.Fatalf("second slot = %v, want skipped_overlap", s.LastRun.Status)
 	}
+	// A third slot after a skip row must still see the open run (the skip row has no run id).
+	makeDueBy(t, w, s.Id, 3*time.Minute)
+	w.d.SchedulePass(context.Background())
+	s = getSchedule(t, w, s.Id)
+	if s.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_OVERLAP {
+		t.Fatalf("third slot = %v, want skipped_overlap", s.LastRun.Status)
+	}
 
 	// Disabled: no fire at all.
 	if _, err := w.device.Mesh.DisableSchedule(context.Background(), connect.NewRequest(&v1.DisableScheduleRequest{Id: s.Id})); err != nil {
@@ -314,5 +321,78 @@ func TestScheduleCatchUp(t *testing.T) {
 	if s.LastRun == nil || s.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED ||
 		!strings.Contains(s.LastRun.Trigger, "late") {
 		t.Fatalf("catch-up fire = %v, want started late", s.LastRun)
+	}
+}
+
+// A cap above the 100-row display history is still enforced: the prune keeps the last 24 h.
+func TestScheduleDailyLimitAboveHistory(t *testing.T) {
+	w := startReopen(t)
+	repo := gitRepo(t)
+	limit := int32(120)
+	s := createSchedule(t, w, &v1.CreateScheduleRequest{
+		Name: "capped", Cron: "* * * * *", Mode: v1.ScheduleMode_SCHEDULE_MODE_RUN,
+		Title: "capped", Repo: repo, Task: "t", Cli: "claude", Tier: "mid", DailyLimit: limit,
+	})
+	err := w.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		for i := 0; i < 120; i++ {
+			run := &v1.ScheduleRun{Id: "sr_cap_" + strconv.Itoa(i), ScheduleId: s.Id, FireKey: "old" + strconv.Itoa(i),
+				Trigger: "cron", At: timestamppb.New(time.Now().Add(-time.Duration(i) * time.Minute)),
+				Status: v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED, RunId: "r_old"}
+			if err := tx.PutScheduleRun(run); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeDue(t, w, s.Id)
+	w.d.SchedulePass(context.Background())
+	s = getSchedule(t, w, s.Id)
+	if s.LastRun == nil || s.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED_LIMIT {
+		t.Fatalf("fire = %v, want skipped_limit above 100 rows", s.LastRun)
+	}
+}
+
+// A crash between StartRun and SpawnAgent is reconciled: the empty run is stopped, not left open.
+func TestScheduleReconcileStopsTheOrphanRun(t *testing.T) {
+	w := startReopen(t)
+	repo := gitRepo(t)
+	s := createSchedule(t, w, &v1.CreateScheduleRequest{
+		Name: "orphan", Cron: "0 3 * * *", Mode: v1.ScheduleMode_SCHEDULE_MODE_RUN,
+		Title: "orphan", Repo: repo, Task: "t", Cli: "claude", Tier: "mid",
+	})
+	fireKey := "cron-999"
+	started, err := w.device.Mesh.StartRun(context.Background(), connect.NewRequest(&v1.StartRunRequest{
+		Meta: &v1.RequestMeta{MutationId: "schedule-" + s.Id + "-" + fireKey + "-run"}, Title: "orphan"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := started.Msg.Run.Id
+	err = w.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		return tx.PutScheduleRun(&v1.ScheduleRun{Id: "sr_orphan", ScheduleId: s.Id, FireKey: fireKey, Trigger: "cron",
+			At: timestamppb.New(time.Now()), Status: v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_DISPATCHING})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.d.ScheduleReconcile(context.Background())
+	runs, err := w.device.Mesh.ListRuns(context.Background(), connect.NewRequest(&v1.ListRunsRequest{All: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed := false
+	for _, r := range runs.Msg.Runs {
+		if r.Id == runID {
+			closed = r.Status == v1.RunStatus_RUN_STATUS_CLOSED
+		}
+	}
+	if !closed {
+		t.Fatalf("run %s was left open by the crash reconcile", runID)
+	}
+	history := scheduleRuns(t, w, s.Id)
+	if len(history) == 0 || history[0].Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_INTERRUPTED || history[0].RunId != runID {
+		t.Fatalf("history after reconcile = %v", history)
 	}
 }
