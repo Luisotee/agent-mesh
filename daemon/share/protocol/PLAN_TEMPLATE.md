@@ -22,6 +22,8 @@ Rules that must still hold afterwards: conventions from the repo's CLAUDE.md/AGE
 1. …
 2. …
 
+**PRs:** one, unless a split pays for itself (an API change that regenerates the clients, a part another worker needs merged first, a part of another risk, a part past about 1,500 hand-written lines). For each PR past the first: what it holds and why it can't ship with the rest, in a line.
+
 ## Done when
 The exact command(s) that must pass, e.g. `pnpm test && pnpm build`, plus any manual check.
 
