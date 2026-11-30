@@ -164,12 +164,12 @@ func TestAReplanIsRefusedWhereItMakesNoSense(t *testing.T) {
 		req *v1.SendMessageRequest
 		is  connect.Code
 	}{
-		"a tier without plan":   {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Tier: "strong"}, connect.CodeInvalidArgument},
-		"an effort without it":  {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Effort: "high"}, connect.CodeInvalidArgument},
-		"not a task":            {asLead, worker.Id, &v1.SendMessageRequest{Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: "x", Plan: true}, connect.CodeInvalidArgument},
-		"a direct task":         {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "Direct task (no plan): x", Plan: true}, connect.CodeInvalidArgument},
-		"a bad effort":          {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Effort: "huge"}, connect.CodeInvalidArgument},
-		"a root":                {w.device.Mesh, lead.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true}, connect.CodeInvalidArgument},
+		"a tier without plan":  {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Tier: "strong"}, connect.CodeInvalidArgument},
+		"an effort without it": {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Effort: "high"}, connect.CodeInvalidArgument},
+		"not a task":           {asLead, worker.Id, &v1.SendMessageRequest{Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: "x", Plan: true}, connect.CodeInvalidArgument},
+		"a direct task":        {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "Direct task (no plan): x", Plan: true}, connect.CodeInvalidArgument},
+		"a bad effort":         {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Effort: "huge"}, connect.CodeInvalidArgument},
+		"a root":               {w.device.Mesh, lead.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true}, connect.CodeInvalidArgument},
 	} {
 		if err := send(tc.c, tc.to, tc.req); code(err) != tc.is {
 			t.Errorf("%s: %v, want %v", name, err, tc.is)
