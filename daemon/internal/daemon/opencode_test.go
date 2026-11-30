@@ -262,6 +262,64 @@ func TestOpenCodePlanModeOffKeepsThePlainAgentName(t *testing.T) {
 	}
 }
 
+// A hook's event reaches the agent through ReportHook -> DecodeHook -> applyEvents: an idle ends its turn, an error
+// fails it, and a turn end that follows an error is the same turn (the agent stays ERROR/LIMITED, no doorbell is typed
+// into it); a child session's error is nothing.
+func TestAnOpenCodeHookEndsItsTurnAndNeverRevivesATerminalOne(t *testing.T) {
+	argvLog := filepath.Join(t.TempDir(), "oc-hook.jsonl")
+	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test hook", Repo: gitRepo(t),
+		Slug: "oc-hook", Kind: "opencode", Tier: "light"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	// A turn creates its session in opencode.db; the poll then records it on the agent (the hooks' session filter
+	// needs it).
+	w.opencodeTurn(t, worker, "first turn")
+	waitFor(t, "the session id recorded", func() bool { return w.agent(worker.Id).SessionId != "" })
+	asWorker := w.as(w.token(t, worker.Id))
+	hook := func(payload string) v1.AgentState {
+		t.Helper()
+		if _, err := asWorker.ReportHook(ctx, connect.NewRequest(&v1.ReportHookRequest{Kind: "opencode",
+			EventName: "hook", Payload: []byte(payload)})); err != nil {
+			t.Fatal(err)
+		}
+		return w.agent(worker.Id).State
+	}
+	sid := w.agent(worker.Id).SessionId
+	if sid == "" {
+		t.Fatal("the worker has no session id after its first turn")
+	}
+	payload := func(kind, session, extra string) string {
+		return `{"event":"` + kind + `","sessionID":"` + session + `"` + extra + `}`
+	}
+	// A child session's error changes nothing.
+	if st := hook(payload("error", "ses_child", `,"error":{"name":"ProviderError","message":"boom"}`)); st != v1.AgentState_AGENT_STATE_IDLE {
+		t.Errorf("a child session's error: %s", st)
+	}
+	// An error, then the idle OpenCode sends after it: the agent stays ERROR.
+	if st := hook(payload("error", sid, `,"error":{"name":"ProviderError","message":"boom"}`)); st != v1.AgentState_AGENT_STATE_ERROR {
+		t.Fatalf("the error: %s", st)
+	}
+	if st := hook(payload("idle", sid, "")); st != v1.AgentState_AGENT_STATE_ERROR {
+		t.Errorf("an idle after an error became %s, want ERROR", st)
+	}
+	// A new turn (the poll marks it working, then idle): the next hook's idle applies again.
+	w.opencodeTurn(t, worker, "next turn")
+	w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE)
+	// The other order: an idle, then an error, which is the turn's real end.
+	if st := hook(payload("idle", sid, "")); st != v1.AgentState_AGENT_STATE_IDLE {
+		t.Errorf("the idle: %s", st)
+	}
+	if st := hook(payload("error", sid, `,"error":{"name":"ProviderError","message":"boom"}`)); st != v1.AgentState_AGENT_STATE_ERROR {
+		t.Errorf("an error after an idle: %s", st)
+	}
+}
+
 func TestOpenCodePlaceholderAndWrappedStatusNeverHoldADoorbellAcrossWidths(t *testing.T) {
 	typingQuiet := 3 * time.Second
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) {

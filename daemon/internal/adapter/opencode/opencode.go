@@ -99,6 +99,23 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 	}), nil
 }
 
+// statusCodeOf reads an error's status code, which OpenCode reports as a number or a string; anything else is 0
+// (an unreadable one must not make the whole event a DecodeError).
+func statusCodeOf(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var n int
+	if json.Unmarshal(raw, &n) == nil {
+		return n
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		n, _ = strconv.Atoi(strings.TrimSpace(s))
+	}
+	return n
+}
+
 // DecodeHook reads the mesh plugin's event (`share/opencode/mesh-plugin.js`). A turn's end is a TurnEnded. A turn that
 // failed is classified here, by one rule: the abort error is an idle end (as the poll treats `MessageAbortedError`), a
 // usage or availability error is a RateLimited (the poll's `ClassifyReplyError`, so a limit the plugin reports first is
@@ -115,17 +132,20 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		Event     string `json:"event"`
 		SessionID string `json:"sessionID"`
 		Error     *struct {
-			Name         string `json:"name"`
-			Message      string `json:"message"`
-			StatusCode   int    `json:"statusCode"`
-			ResponseBody string `json:"responseBody"`
+			Name         string          `json:"name"`
+			Message      string          `json:"message"`
+			StatusCode   json.RawMessage `json:"statusCode"`
+			ResponseBody string          `json:"responseBody"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(m.Payload, &p); err != nil {
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_DecodeError{DecodeError: &adapterv1.DecodeError{Error: err.Error()}}})
 		return connect.NewResponse(out), nil
 	}
-	if m.SessionId != "" && p.SessionID != "" && p.SessionID != m.SessionId {
+	// One session's turn at a time: an event of another session (a `task` subagent's child session) is nothing, and so
+	// is one that arrives before the daemon has learned the agent's session id — the poll of opencode.db ends that
+	// first turn, late but safely, rather than risking a child's event for the parent's.
+	if p.SessionID != "" && p.SessionID != m.SessionId {
 		return connect.NewResponse(out), nil
 	}
 	switch p.Event {
@@ -135,17 +155,17 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		e := p.Error
 		if e == nil {
 			e = &struct {
-				Name         string `json:"name"`
-				Message      string `json:"message"`
-				StatusCode   int    `json:"statusCode"`
-				ResponseBody string `json:"responseBody"`
+				Name         string          `json:"name"`
+				Message      string          `json:"message"`
+				StatusCode   json.RawMessage `json:"statusCode"`
+				ResponseBody string          `json:"responseBody"`
 			}{}
 		}
 		if e.Name == "MessageAbortedError" {
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
 			return connect.NewResponse(out), nil
 		}
-		if hit, ok := ClassifyReplyError("hook", e.Name, e.Message, e.ResponseBody, e.StatusCode); ok {
+		if hit, ok := ClassifyReplyError("hook", e.Name, e.Message, e.ResponseBody, statusCodeOf(e.StatusCode)); ok {
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{
 				Message: hit.Message, ResetIn: hit.ResetIn}}})
 			return connect.NewResponse(out), nil

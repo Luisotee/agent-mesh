@@ -831,7 +831,21 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			out.State = a.State // a hook of the process it stopped, spooled before: nothing to apply
 			return nil
 		}
-		if err := d.applyEvents(tx, a, dec.Msg.Events); err != nil {
+		events := dec.Msg.Events
+		if a.Kind == opencode.Kind && (a.State == v1.AgentState_AGENT_STATE_ERROR || a.State == v1.AgentState_AGENT_STATE_LIMITED) {
+			// A hook's turn end that arrives after its own terminal event (an error, a limit) is the same turn: the
+			// plugin suppresses it and this is the belt for an older one or a raced pair — a late idle never turns a
+			// limited or failed agent idle (and hands it a doorbell its model cannot run).
+			kept := make([]*adapterv1.AgentEvent, 0, len(events))
+			for _, ev := range events {
+				if ev.GetTurnEnded() != nil {
+					continue
+				}
+				kept = append(kept, ev)
+			}
+			events = kept
+		}
+		if err := d.applyEvents(tx, a, events); err != nil {
 			return err
 		}
 		out.State = a.State
@@ -885,6 +899,8 @@ func roleEnvName(r v1.AgentRole) string {
 	}
 }
 
+// mayStart is who may start which role: a device any, the root workers and read-only agents, a worker only
+// read-only agents.
 func mayStart(c v1.ActorClass, role v1.AgentRole) bool {
 	switch c {
 	case v1.ActorClass_ACTOR_CLASS_DEVICE:

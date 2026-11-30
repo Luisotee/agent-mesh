@@ -3,29 +3,31 @@
 // (and a failed one) is reported to the daemon at once through `mesh hook opencode`, like a Claude `Stop`, instead of
 // waiting for the daemon's poll of `opencode.db`; and a worker cannot ask its terminal a question (nobody is there to
 // answer it), so the `question` tool is refused with what to do instead (a root's terminal is the user's, so a root
-// keeps it). It reports the event's session id, so a subagent's turn in a child session never ends its parent's, and it
-// classifies the error in the adapter, not here.
+// keeps it).
+//
+// A turn's events are handled per session and in the order the CLI emits them, with the races removed here where the
+// CLI's own order is known: a turn that reported an error reports no idle afterwards (OpenCode sets the session idle
+// after the error, and the two async hooks could otherwise land idle-last and hide a limit); the status idle and the
+// legacy `session.idle` of one turn are reported once, tracked by the turn rather than a clock; and a child session's
+// turn (the `task` tool's subagent) is never reported for the agent.
 //
 // Everything is best-effort and asynchronous: the hook is a child process this plugin never waits on (a synchronous
 // spawn would stall the TUI's event loop), and every failure is swallowed — a plugin must never take the session down.
 import { spawn } from "node:child_process"
 
-// A turn can end with two events back to back (`session.status` idle, then the legacy `session.idle`): one report per
-// session, so a child's idle does not swallow its parent's.
-const lastIdle = new Map()
-const IDLE_GAP_MS = 1500
+const sessions = new Map() // sessionID → { child: bool, failed: bool, idleReported: bool }
+
+const state = (id) => {
+  if (!sessions.has(id)) sessions.set(id, { child: false, failed: false, idleReported: false })
+  return sessions.get(id)
+}
 
 const report = (event, sessionID, extra) => {
-  const state = process.env.AGENT_MESH_STATE
+  const meshState = process.env.AGENT_MESH_STATE
   const agent = process.env.AGENT_MESH_AGENT
-  if (!state || !agent) return // a session the mesh did not start
-  if (event === "idle") {
-    const now = Date.now()
-    if (now - (lastIdle.get(sessionID) || 0) < IDLE_GAP_MS) return
-    lastIdle.set(sessionID, now)
-  }
+  if (!meshState || !agent) return // a session the mesh did not start
   try {
-    const child = spawn("mesh", ["hook", "opencode", "--state", state, "--agent", agent, event], {
+    const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, event], {
       stdio: ["pipe", "ignore", "ignore"],
     })
     child.on("error", () => {})
@@ -47,13 +49,37 @@ export const MeshPlugin = async () => ({
     const type = event?.type ?? ""
     const props = event?.properties ?? {}
     const sessionID = props.sessionID ?? props.info?.id ?? ""
+    if (!sessionID) return
+    if (type === "session.created") {
+      const s = state(sessionID)
+      s.child = Boolean(props.info?.parentID)
+      return
+    }
+    if (state(sessionID).child) return // a subagent's turn is not the agent's
     const status = props.status
     const statusType = typeof status === "string" ? status : status?.type
+    const s = state(sessionID)
     if (type === "session.status") {
-      if (statusType === "idle") report("idle", sessionID)
-    } else if (type === "session.idle") {
+      if (statusType === "busy") {
+        // A new turn: the last turn's error or idle no longer applies.
+        s.failed = false
+        s.idleReported = false
+      } else if (statusType === "idle") {
+        if (s.failed || s.idleReported) return
+        s.idleReported = true
+        report("idle", sessionID)
+      }
+      return
+    }
+    if (type === "session.idle") {
+      // The legacy twin of `session.status` idle: the same turn, reported once.
+      if (s.failed || s.idleReported) return
+      s.idleReported = true
       report("idle", sessionID)
-    } else if (type === "session.error") {
+      return
+    }
+    if (type === "session.error") {
+      s.failed = true
       const err = props.error ?? {}
       const data = err.data ?? {}
       report("error", sessionID, {
