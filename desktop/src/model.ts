@@ -185,7 +185,8 @@ export interface AppState extends WorkspaceState {
   closingShell?: TabRef
 }
 
-export type AgentTab = 'chat' | 'terminal'
+/** An agent's views: its chat, its own CLI, and (a lead only) its run's overview. */
+export type AgentTab = 'chat' | 'terminal' | 'run'
 
 export interface AppModel {
   store: StoreApi<AppState>
@@ -344,7 +345,8 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       return
     case 'run': {
       const lead = Object.values(s.agents).find((a) => a.runId === v.target && a.role === AgentRole.ROOT)
-      if (lead) app.selectAgent(hostId, lead.id)
+      // The run's overview is a view of its lead (a run with no agent yet has none: the project shows).
+      if (lead) app.selectAgent(hostId, lead.id, 'run')
       else if (s.runs[v.target]) app.selectHost(hostId)
       return
     }

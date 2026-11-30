@@ -208,7 +208,7 @@ export function TabBar() {
                   role="tab"
                   aria-selected={active}
                   data-beside={beside ? 'true' : undefined}
-                  title={many && view ? `${label} on ${view.hostName}` : label}
+                  title={[agent?.about ? `${label} — ${agent.about}` : label, many && view ? `on ${view.hostName}` : ''].filter(Boolean).join(' ')}
                   onClick={() => app.selectAgent(t.hostId, t.agentId)}
                   className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 pl-2.5 outline-none focus-visible:ring-2 focus-visible:ring-identity"
                 >

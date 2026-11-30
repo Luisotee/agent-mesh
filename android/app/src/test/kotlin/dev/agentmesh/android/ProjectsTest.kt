@@ -1,6 +1,7 @@
 package dev.agentmesh.android
 
 import dev.agentmesh.android.derive.QuotaTone
+import dev.agentmesh.android.derive.countsLine
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.buildProjects
 import dev.agentmesh.android.derive.helpersLabel
@@ -12,12 +13,14 @@ import dev.agentmesh.android.derive.tone
 import dev.agentmesh.android.derive.usageView
 import dev.agentmesh.android.derive.visibleProjects
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
+import dev.agentmesh.gen.agentmesh.v1.PullRequest
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -154,6 +157,27 @@ class ProjectsTest {
         assertEquals(listOf(QuotaTone.Ok, QuotaTone.Warn, QuotaTone.Over, QuotaTone.Warn), lines.map { it.tone })
         assertEquals(95.0, lines.last().used, 0.0)
         assertFalse(quotaLines(usageView(GetUsageResponse.getDefaultInstance())).isNotEmpty())
+    }
+
+    @Test fun `a lead row counts what works and what merged, for its card`() {
+        val runs = listOf(run("r1"))
+        val ag = listOf(
+            a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_WORKING),
+            a("w1", shop, parent = "lead", state = AgentState.AGENT_STATE_WORKING),
+            a("w2", shop, parent = "lead"),
+        )
+        val prs = mapOf(
+            "w1" to AgentPullRequests.newBuilder().setAgentId("w1")
+                .addPullRequests(PullRequest.newBuilder().setAgentId("w1").setUrl("u1").setNumber(1).setState("merged"))
+                .addPullRequests(PullRequest.newBuilder().setAgentId("w1").setUrl("u2").setNumber(2).setState("open"))
+                .build(),
+        )
+        val row = leadRows(SidebarHost("h1", "wsl", true, false, runs.associateBy { it.id }, ag.associateBy { it.id }, emptySet(), pullRequests = prs)).single()
+        assertEquals(2, row.working)
+        assertEquals(1, row.merged)
+        assertEquals(0, row.trouble)
+        assertEquals("2 working · 1 merged", countsLine(row.working, row.merged, row.trouble, 0))
+        assertEquals("1 in trouble · 1 needs you", countsLine(0, 0, 1, 1))
     }
 
     @Test fun `a typed path is made the way the runs name it`() {
