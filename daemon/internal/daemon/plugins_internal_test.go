@@ -80,7 +80,8 @@ func TestPluginsLoadTheBuiltinBundledAndInstalledFolders(t *testing.T) {
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writePlugin(t, filepath.Join(share, "plugins", "make-concise"), "make-concise", []string{"skills"}, true)
-	writePlugin(t, filepath.Join(state, "plugins", "custom"), "custom", []string{"skills", "profiles"}, true)
+	// A name that sorts before the share's: the list keeps the daemon's order, not an alphabetical one.
+	writePlugin(t, filepath.Join(state, "plugins", "aaa"), "aaa", []string{"skills", "profiles"}, true)
 	d := newPluginDaemon(t, state, share)
 
 	ps := d.plugins()
@@ -91,7 +92,7 @@ func TestPluginsLoadTheBuiltinBundledAndInstalledFolders(t *testing.T) {
 		}
 		names = append(names, p.Name)
 	}
-	if want := []string{"agent-mesh", "custom", "make-concise"}; !slices.Equal(names, want) {
+	if want := []string{"agent-mesh", "make-concise", "aaa"}; !slices.Equal(names, want) {
 		t.Errorf("plugins %v, want %v", names, want)
 	}
 	if got := d.pluginDirs(); len(got) != 3 {
@@ -99,7 +100,7 @@ func TestPluginsLoadTheBuiltinBundledAndInstalledFolders(t *testing.T) {
 	} else if got[0] != share {
 		t.Errorf("the share is not first in %v", got)
 	}
-	if got := d.pluginProfileDirs(); len(got) != 1 || got[0] != filepath.Join(state, "plugins", "custom", "profiles") {
+	if got := d.pluginProfileDirs(); len(got) != 1 || got[0] != filepath.Join(state, "plugins", "aaa", "profiles") {
 		t.Errorf("profile dirs %v", got)
 	}
 }

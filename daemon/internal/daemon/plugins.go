@@ -50,8 +50,9 @@ func pluginSubdirs(root string) []string {
 	return out
 }
 
-// plugins loads every plugin folder. A folder with no plugin.json is skipped; a broken one is listed with
-// its error. A name seen earlier (share before bundled, before installed) wins, and the winner says so.
+// plugins loads every plugin folder in the daemon's order (share, then bundled, then installed): a folder
+// with no plugin.json is skipped, a broken one is listed with its error. A name seen earlier wins, and the
+// winner says the later folder is ignored.
 func (d *Daemon) plugins() []*plugin.Plugin {
 	var out []*plugin.Plugin
 	seen := map[string]*plugin.Plugin{}
@@ -67,7 +68,6 @@ func (d *Daemon) plugins() []*plugin.Plugin {
 		seen[p.Name] = p
 		out = append(out, p)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
