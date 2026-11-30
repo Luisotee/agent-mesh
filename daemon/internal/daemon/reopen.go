@@ -209,9 +209,9 @@ func setPhase(tx *store.Tx, a *v1.Agent, to v1.AgentPhase, why string) error {
 // runs on is its execution tier's, so that tier is the chain `switch --next` walks, never the planning tier's.
 func endExecution(a *v1.Agent) {
 	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
-		a.Tier = a.ExecTier
+		a.Tier, a.Profile = a.ExecTier, a.ExecProfile
 	}
-	a.ExecTier = ""
+	a.ExecTier, a.ExecProfile = "", ""
 }
 
 // endPlanPhase is a direct task: the plan phase, if any, is over (setPhase to UNSPECIFIED, with its tier settled).
@@ -225,9 +225,9 @@ func endPlanPhase(tx *store.Tx, a *v1.Agent, why string) error {
 func backTier(a *v1.Agent) string {
 	switch a.Phase {
 	case v1.AgentPhase_AGENT_PHASE_EXECUTING, v1.AgentPhase_AGENT_PHASE_PLANNING:
-		return a.ExecTier
+		return routeKey(a.ExecTier, a.ExecProfile)
 	}
-	return a.Tier
+	return routeKey(a.Tier, a.Profile)
 }
 
 // replanTarget is the model, effort and tier an agent plans on again. The tier is required: which one fits is the
@@ -258,7 +258,15 @@ func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) erro
 		return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened into planning: "+
 			"send the task again once it has started", a.Name)
 	}
-	a.Tier, a.ExecTier, a.Pinned = planTier, back, false
+	tier, prof, err := d.splitRoute(tx.Reader, a.Kind, planTier)
+	if err != nil {
+		return err
+	}
+	backT, backP, err := d.splitRoute(tx.Reader, a.Kind, back)
+	if err != nil {
+		return err
+	}
+	a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned = tier, prof, backT, backP, false
 	if err := setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_PLANNING, "re-plan"); err != nil {
 		return err
 	}
@@ -484,8 +492,11 @@ func mayMove(actor *v1.Actor, a *v1.Agent, what string) error {
 // execution tier without the planning deny list.
 func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.ApproveAgentRequest]) (*connect.Response[v1.ApproveAgentResponse], error) {
 	m := req.Msg
-	if m.KeepModel && (m.Tier != "" || m.Model != "") {
-		return nil, invalid("keep_model executes on the planning model: give no tier or model with it")
+	if m.KeepModel && (m.Tier != "" || m.Model != "" || m.Profile != "") {
+		return nil, invalid("keep_model executes on the planning model: give no tier, model or profile with it")
+	}
+	if m.Profile != "" && (m.Tier != "" || m.Model != "") {
+		return nil, invalid("give a tier, a model or a profile, not more than one: the profile sets its tier")
 	}
 	if m.Effort != "" && !validEffort(m.Effort) {
 		return nil, invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
@@ -545,9 +556,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		model, effort, _ := target(a)
 		executes := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
-		execTier := a.ExecTier
+		execTier, execProfile := a.ExecTier, a.ExecProfile
 		switch {
-		case !executes && (m.Tier != "" || m.Model != "" || m.Effort != "" || m.KeepModel):
+		case !executes && (m.Tier != "" || m.Model != "" || m.Effort != "" || m.Profile != "" || m.KeepModel):
 			return failedPrecondition("%s has no plan phase (it started on a named model or effort, which covers the "+
 				"whole task): approve it without a tier, model or effort, or switch it", a.Name)
 		case !executes:
@@ -559,28 +570,49 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			if err := d.checkKept(tx.Reader, a, model); err != nil {
 				return err
 			}
-			execTier = a.Tier
+			execTier, execProfile = a.Tier, a.Profile
 		default:
-			tier := m.Tier
-			if tier == "" && m.Model == "" {
-				tier = a.ExecTier
+			tier, prof := m.Tier, ""
+			var profRow profileRow
+			if m.Profile != "" {
+				row, err := d.pickProfile(tx.Reader, a.Kind, m.Profile)
+				if err != nil {
+					return err
+				}
+				profRow, tier, prof = row, row.Tier, profileRef(row)
+			} else if m.Tier == "" && m.Model == "" {
+				// No request names one: a preset execution profile wins over a preset execution tier.
+				if a.ExecProfile != "" {
+					row, err := d.pickProfile(tx.Reader, a.Kind, a.ExecProfile)
+					if err != nil {
+						return err
+					}
+					profRow, tier, prof = row, row.Tier, profileRef(row)
+				} else {
+					tier = a.ExecTier
+				}
 			}
-			if tier == "" && m.Model == "" {
+			if tier == "" && m.Model == "" && prof == "" {
 				return invalid("name %s's execution tier (read its plan first), or a model", a.Name)
+			}
+			if m.Profile != "" || prof != "" {
+				if err := d.addProfileTools(ctx, tx, a, profRow); err != nil {
+					return err
+				}
 			}
 			// A tier picked with no effort executes at its own execution effort (Opus after a plan at medium).
 			named := m.Effort
 			if named == "" && m.Model == "" {
-				if named, err = d.execEffort(tx.Reader, a.Kind, tier); err != nil {
+				if named, err = d.execEffort(tx.Reader, a.Kind, routeKey(tier, prof)); err != nil {
 					return err
 				}
 			}
-			if model, effort, err = d.pickFor(tx.Reader, a, tier, m.Model, named, a.Name+"'s execution"); err != nil {
+			if model, effort, err = d.pickFor(tx.Reader, a, routeKey(tier, prof), m.Model, named, a.Name+"'s execution"); err != nil {
 				return err
 			}
-			execTier = tier
+			execTier, execProfile = tier, prof
 			if m.Model != "" {
-				execTier = "" // a named model has no chain to walk
+				execTier, execProfile = "", "" // a named model has no chain to walk
 			}
 		}
 		deny := adapter.ReadOnly(a.Role) // the planning reason goes; a read-only role keeps its list
@@ -604,7 +636,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			return err
 		}
 		if executes {
-			a.ExecTier = execTier
+			a.ExecTier, a.ExecProfile = execTier, execProfile
 			if err := setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_EXECUTING, "plan approved"); err != nil {
 				return err
 			}
@@ -636,13 +668,13 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.SwitchAgentRequest]) (*connect.Response[v1.SwitchAgentResponse], error) {
 	m := req.Msg
 	picks := 0
-	for _, set := range []bool{m.Tier != "", m.Model != "", m.Next} {
+	for _, set := range []bool{m.Tier != "", m.Model != "", m.Next, m.Profile != ""} {
 		if set {
 			picks++
 		}
 	}
 	if picks > 1 {
-		return nil, invalid("give one of a tier, a model or next")
+		return nil, invalid("give one of a tier, a model, a profile or next")
 	}
 	if picks == 0 && m.Effort == "" {
 		return nil, invalid("give a tier, a model, an effort, or next (the next model of its chain)")
@@ -677,6 +709,10 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		was, wasEffort, deny := target(a)
 		model, effort := was, wasEffort
 		executing := a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING
+		wasProfile := a.Profile
+		if executing {
+			wasProfile = a.ExecProfile
+		}
 		phaseTier := phaseRoute(a)
 		switch {
 		case m.Tier != "":
@@ -684,9 +720,26 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				return err
 			}
 			if executing {
-				a.ExecTier = m.Tier
+				a.ExecTier, a.ExecProfile = m.Tier, ""
 			} else {
-				a.Tier = m.Tier
+				a.Tier, a.Profile = m.Tier, ""
+			}
+		case m.Profile != "":
+			row, err := d.pickProfile(tx.Reader, a.Kind, m.Profile)
+			if err != nil {
+				return err
+			}
+			key := routeKey(row.Tier, profileRef(row))
+			if err := d.addProfileTools(ctx, tx, a, row); err != nil {
+				return err
+			}
+			if model, effort, err = d.pickFor(tx.Reader, a, key, "", m.Effort, a.Name); err != nil {
+				return err
+			}
+			if executing {
+				a.ExecTier, a.ExecProfile = row.Tier, profileRef(row)
+			} else {
+				a.Tier, a.Profile = row.Tier, profileRef(row)
 			}
 		case m.Model != "":
 			model = m.Model
@@ -717,9 +770,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 			// A named model has no chain: `next` from it would go back to the tier's first model.
 			if executing {
-				a.ExecTier = ""
+				a.ExecTier, a.ExecProfile = "", ""
 			} else {
-				a.Tier = ""
+				a.Tier, a.Profile = "", ""
 			}
 		case m.Next:
 			if phaseTier == "" {
@@ -785,7 +838,11 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				return err
 			}
 		}
-		if model == was && effort == wasEffort {
+		nowProfile := a.Profile
+		if executing {
+			nowProfile = a.ExecProfile
+		}
+		if model == was && effort == wasEffort && nowProfile == wasProfile {
 			return failedPrecondition("%s already runs on %s at %s effort", a.Name, model, effort)
 		}
 		why, body := "moved", fmt.Sprintf("You are now on %s at %s effort, in the same conversation (your parent "+
@@ -1367,11 +1424,19 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	case spec.plan:
 		// A task it plans: on the tier it names (replanTarget).
 		back := backTier(a)
-		var tier string
-		if model, effort, tier, err = d.replanTarget(tx.Reader, a, spec.tier, spec.model, spec.effort); err != nil {
+		var tierKey string
+		if model, effort, tierKey, err = d.replanTarget(tx.Reader, a, spec.tier, spec.model, spec.effort); err != nil {
 			return nil, err
 		}
-		a.Tier, a.ExecTier, a.Pinned, deny = tier, back, false, true
+		tier, prof, perr := d.splitRoute(tx.Reader, a.Kind, tierKey)
+		if perr != nil {
+			return nil, perr
+		}
+		backT, backP, perr := d.splitRoute(tx.Reader, a.Kind, back)
+		if perr != nil {
+			return nil, perr
+		}
+		a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned, deny = tier, prof, backT, backP, false, true
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
 				return nil, err
@@ -1385,12 +1450,16 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		// was executing), or none when the model is named.
 		endExecution(a)
 		if spec.tier != "" || spec.model != "" {
-			if model, effort, err = d.pickFor(tx.Reader, a, spec.tier, spec.model, spec.effort, a.Name); err != nil {
+			tier, prof, perr := d.splitRoute(tx.Reader, a.Kind, spec.tier)
+			if perr != nil {
+				return nil, perr
+			}
+			if model, effort, err = d.pickFor(tx.Reader, a, routeKey(tier, prof), spec.model, spec.effort, a.Name); err != nil {
 				return nil, err
 			}
-			a.Tier = spec.tier
+			a.Tier, a.Profile = tier, prof
 			if spec.model != "" {
-				a.Tier = ""
+				a.Tier, a.Profile = "", ""
 			}
 		} else if spec.effort != "" {
 			effort = spec.effort
@@ -1405,17 +1474,20 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			return nil, err
 		}
 	case spec.tier != "" || spec.model != "":
-		if model, effort, err = d.pickFor(tx.Reader, a, spec.tier, spec.model, spec.effort, a.Name); err != nil {
+		tier, prof, perr := d.splitRoute(tx.Reader, a.Kind, spec.tier)
+		if perr != nil {
+			return nil, perr
+		}
+		if model, effort, err = d.pickFor(tx.Reader, a, routeKey(tier, prof), spec.model, spec.effort, a.Name); err != nil {
 			return nil, err
 		}
-		tier := spec.tier
 		if spec.model != "" {
-			tier = "" // a named model has no chain to walk
+			tier, prof = "", "" // a named model has no chain to walk
 		}
 		if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
-			a.ExecTier = tier
+			a.ExecTier, a.ExecProfile = tier, prof
 		} else {
-			a.Tier = tier
+			a.Tier, a.Profile = tier, prof
 		}
 	case spec.effort != "":
 		effort = spec.effort

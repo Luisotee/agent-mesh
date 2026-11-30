@@ -378,7 +378,9 @@ type Verdict struct {
 	// is not settled without the root, whatever the author says (the outcome line in a worker's `done`).
 	DeclinedBlocking int32 `protobuf:"varint,11,opt,name=declined_blocking,json=declinedBlocking,proto3" json:"declined_blocking,omitempty"`
 	// The effort the reviewer ran at (`mesh cost` and the root's brief show verdicts per model and effort).
-	Effort        string `protobuf:"bytes,12,opt,name=effort,proto3" json:"effort,omitempty"`
+	Effort string `protobuf:"bytes,12,opt,name=effort,proto3" json:"effort,omitempty"`
+	// The profile the reviewer's agent ran on (its own names, or `<kind>-<tier>` for a built-in), if any.
+	Profile       string `protobuf:"bytes,13,opt,name=profile,proto3" json:"profile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -493,6 +495,13 @@ func (x *Verdict) GetDeclinedBlocking() int32 {
 func (x *Verdict) GetEffort() string {
 	if x != nil {
 		return x.Effort
+	}
+	return ""
+}
+
+func (x *Verdict) GetProfile() string {
+	if x != nil {
+		return x.Profile
 	}
 	return ""
 }
@@ -806,7 +815,10 @@ type AskRequest struct {
 	// the default: ask fresh unless the earlier answer's context is what the question needs. `tier`, `model` and `effort`
 	// apply only when the conversation is resumed in a new agent; an asker of this run that is given the question
 	// keeps what it runs on.
-	Continue      bool `protobuf:"varint,19,opt,name=continue,proto3" json:"continue,omitempty"`
+	Continue bool `protobuf:"varint,19,opt,name=continue,proto3" json:"continue,omitempty"`
+	// A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+	// the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+	Profile       string `protobuf:"bytes,20,opt,name=profile,proto3" json:"profile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -972,6 +984,13 @@ func (x *AskRequest) GetContinue() bool {
 		return x.Continue
 	}
 	return false
+}
+
+func (x *AskRequest) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
 }
 
 type AskResponse struct {
@@ -2217,7 +2236,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\tpeer_repo\x18\f \x01(\tR\bpeerRepo\x12!\n" +
 	"\fupstream_new\x18\r \x01(\x05R\vupstreamNew\x12\x14\n" +
 	"\x05about\x18\x0e \x01(\tR\x05about\x12\x16\n" +
-	"\x06effort\x18\x0f \x01(\tR\x06effort\"\xce\x02\n" +
+	"\x06effort\x18\x0f \x01(\tR\x06effort\"\xe8\x02\n" +
 	"\aVerdict\x12\x1a\n" +
 	"\breviewer\x18\x01 \x01(\tR\breviewer\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -2231,7 +2250,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x05judge\x18\n" +
 	" \x01(\tR\x05judge\x12+\n" +
 	"\x11declined_blocking\x18\v \x01(\x05R\x10declinedBlocking\x12\x16\n" +
-	"\x06effort\x18\f \x01(\tR\x06effort\"\xca\x06\n" +
+	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
+	"\aprofile\x18\r \x01(\tR\aprofile\"\xca\x06\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1b\n" +
@@ -2263,7 +2283,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\acontext\x18\x18 \x01(\tR\acontext\x12\x1d\n" +
 	"\n" +
 	"relay_step\x18\x19 \x01(\x05R\trelayStep\x12\x19\n" +
-	"\brelay_of\x18\x1a \x01(\tR\arelayOf\"\xe0\x03\n" +
+	"\brelay_of\x18\x1a \x01(\tR\arelayOf\"\xfa\x03\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2286,7 +2306,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\atimeout\x18\x10 \x01(\x05R\atimeout\x12\x10\n" +
 	"\x03mcp\x18\x11 \x03(\tR\x03mcp\x12\x14\n" +
 	"\x05relay\x18\x12 \x01(\bR\x05relay\x12\x1a\n" +
-	"\bcontinue\x18\x13 \x01(\bR\bcontinue\"\xba\x01\n" +
+	"\bcontinue\x18\x13 \x01(\bR\bcontinue\x12\x18\n" +
+	"\aprofile\x18\x14 \x01(\tR\aprofile\"\xba\x01\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +

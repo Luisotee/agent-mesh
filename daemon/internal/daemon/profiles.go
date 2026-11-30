@@ -7,13 +7,20 @@ package daemon
 // routing path.
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
+
+	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/profile"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -420,11 +427,327 @@ func (d *Daemon) resolveRoute(r store.Reader, kind, key string) (route, error) {
 	return out, nil
 }
 
-// phaseRoute is the route key of the tier or profile an agent's current phase runs on. The profile fields come
-// with the proto (PR2); before that an agent runs on a tier's own name.
+// phaseRoute is the route key of the tier or profile an agent's current phase runs on.
 func phaseRoute(a *v1.Agent) string {
 	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
-		return a.ExecTier
+		return routeKey(a.ExecTier, a.ExecProfile)
 	}
-	return a.Tier
+	return routeKey(a.Tier, a.Profile)
+}
+
+// pickProfile resolves a profile a request names, for the kind it must be of (empty: any). A broken profile is
+// refused with its own error.
+func (d *Daemon) pickProfile(r store.Reader, kind, ref string) (profileRow, error) {
+	row, err := d.findProfile(r, ref)
+	if err != nil {
+		return row, err
+	}
+	if row.Err != nil {
+		return row, invalid("%v", row.Err)
+	}
+	if kind != "" && row.Kind != kind {
+		return row, invalid("profile %q is a %s profile, not %s", row.Name, row.Kind, kind)
+	}
+	return row, nil
+}
+
+// profileRef is what an agent stores for a pick: "" for a built-in (the tiers, derived from its tier), a user
+// profile's name, or `plugin:name` for a plugin's.
+func profileRef(row profileRow) string {
+	switch {
+	case row.Source == profileSourceTier:
+		return ""
+	case strings.HasPrefix(row.Source, profileSourcePlugin+":"):
+		return strings.TrimPrefix(row.Source, profileSourcePlugin+":") + ":" + row.Name
+	default:
+		return row.Name
+	}
+}
+
+// splitRoute turns a route key (`tier` or `@profile`) into the tier class and the profile name an agent stores.
+func (d *Daemon) splitRoute(r store.Reader, kind, key string) (tier, profileName string, err error) {
+	if !strings.HasPrefix(key, "@") {
+		return key, "", nil
+	}
+	row, err := d.pickProfile(r, kind, strings.TrimPrefix(key, "@"))
+	if err != nil {
+		return "", "", err
+	}
+	return row.Tier, profileRef(row), nil
+}
+
+// storedRoute is the route key of a stored (tier, profile) pair.
+func storedRoute(tier, profileName string) string { return routeKey(tier, profileName) }
+
+// profileProto is a row as the API shows it, with a profile's inheritance from its base tier applied.
+func (d *Daemon) profileProto(r store.Reader, row profileRow) *v1.Profile {
+	p := &v1.Profile{Name: row.Name, Note: row.Note, Kind: row.Kind, Tier: row.Tier, Model: row.Model,
+		Effort: row.Effort, ExecEffort: row.ExecEffort, ReviewEffort: row.ReviewEffort, Mcp: row.MCP, Tools: row.Tools,
+		About: row.About, Source: row.Source, Warnings: row.Warnings, ShadowedBy: row.ShadowedBy}
+	if row.Err != nil {
+		p.Error = row.Err.Error()
+		return p
+	}
+	if row.Source != profileSourceTier {
+		if rt, err := d.resolveRoute(r, "", "@"+profileRef(row)); err == nil {
+			p.Model, p.Effort, p.ExecEffort, p.ReviewEffort = rt.Chain, rt.Effort, rt.ExecEffort, rt.ReviewEffort
+			p.Mcp = rt.MCP
+		}
+	}
+	return p
+}
+
+// ListProfiles lists the host's profiles, or one by name (`mesh profiles --name`), with its about.
+func (d *Daemon) ListProfiles(ctx context.Context, req *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error) {
+	out := &v1.ListProfilesResponse{}
+	var profs []*v1.Profile
+	var stats map[string]*v1.ProfileStats
+	err := d.store.Snapshot(ctx, func(r store.Reader) error {
+		var rows []profileRow
+		if name := strings.TrimSpace(req.Msg.Name); name != "" {
+			row, err := d.findProfile(r, name)
+			if err != nil {
+				return err
+			}
+			rows = []profileRow{row}
+		} else {
+			var err error
+			if rows, err = d.allProfiles(r); err != nil {
+				return err
+			}
+		}
+		for _, row := range rows {
+			if req.Msg.Kind != "" && row.Kind != req.Msg.Kind {
+				continue
+			}
+			profs = append(profs, d.profileProto(r, row))
+		}
+		if req.Msg.Stats {
+			var err error
+			if stats, err = d.profileStats(r, d.nowTime().Add(-30*24*time.Hour)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if req.Msg.Stats {
+		// Tokens and dollars read the transcripts, as `mesh cost` does; a caller that may not read that far
+		// (a worker without its run) gets the counts only.
+		if cost, cerr := d.GetCost(ctx, connect.NewRequest(&v1.GetCostRequest{Since: "30d"})); cerr == nil {
+			for _, pc := range cost.Msg.Profiles {
+				if st := stats[pc.Profile]; st != nil {
+					st.Tokens += pc.Tokens
+					st.Usd = round2(st.Usd + pc.Usd)
+				}
+			}
+		}
+		for _, p := range profs {
+			p.Stats = stats[p.Name]
+		}
+	}
+	out.Profiles = profs
+	return connect.NewResponse(out), nil
+}
+
+// profileStats counts each profile's agents, their last reports and its agents' review verdicts over the window,
+// as reviewerRecord does for reviewer models.
+func (d *Daemon) profileStats(r store.Reader, since time.Time) (map[string]*v1.ProfileStats, error) {
+	out := map[string]*v1.ProfileStats{}
+	get := func(name string) *v1.ProfileStats {
+		st := out[name]
+		if st == nil {
+			st = &v1.ProfileStats{}
+			out[name] = st
+		}
+		return st
+	}
+	type agg struct{ agree, findings, blocking int }
+	aggs := map[string]*agg{}
+	runs, err := r.ListRuns(true)
+	if err != nil {
+		return nil, err
+	}
+	for _, run := range runs {
+		if run.CreatedAt != nil && run.CreatedAt.AsTime().Before(since.Add(-60*24*time.Hour)) {
+			continue // a run begun over 90 days ago has no work of the window
+		}
+		agents, err := r.ListAgents(run.Id)
+		if err != nil {
+			return nil, err
+		}
+		msgs, err := r.RunMessages(run.Id, "", -1)
+		if err != nil {
+			return nil, err
+		}
+		reports := lastReports(msgs)
+		for _, a := range agents {
+			if a.CreatedAt != nil && a.CreatedAt.AsTime().Before(since) {
+				continue
+			}
+			st := get(agentProfile(a, a.Phase))
+			st.Agents++
+			switch rep := reports[a.Id]; {
+			case rep == nil:
+			case rep.Type == v1.MessageType_MESSAGE_TYPE_DONE:
+				st.Done++
+			case rep.Type == v1.MessageType_MESSAGE_TYPE_FAILED:
+				st.Failed++
+			}
+		}
+		asks, err := r.RunAsks(run.Id)
+		if err != nil {
+			return nil, err
+		}
+		for _, ask := range asks {
+			for _, v := range ask.Verdicts {
+				if v.Profile == "" || (v.At != nil && v.At.AsTime().Before(since)) {
+					continue
+				}
+				st := get(v.Profile)
+				st.Reviews++
+				a := aggs[v.Profile]
+				if a == nil {
+					a = &agg{}
+					aggs[v.Profile] = a
+				}
+				a.agree += int(v.Agree + v.Other)
+				a.findings += int(v.Agree + v.Other + v.Disagree)
+				a.blocking += int(v.Blocking)
+			}
+		}
+	}
+	for name, a := range aggs {
+		st := get(name)
+		if a.findings > 0 {
+			st.AgreedPct = round1(100 * float64(a.agree) / float64(a.findings))
+		}
+		if st.Reviews > 0 {
+			st.BlockingPerReview = round1(float64(a.blocking) / float64(st.Reviews))
+		}
+	}
+	return out, nil
+}
+
+// SetProfile stores a user profile: its JSON object, checked as the `profiles` leaf checks one.
+func (d *Daemon) SetProfile(ctx context.Context, req *connect.Request[v1.SetProfileRequest]) (*connect.Response[v1.SetProfileResponse], error) {
+	name := strings.TrimSpace(req.Msg.Name)
+	l, err := d.leaf("profiles")
+	if err != nil {
+		return nil, err
+	}
+	var obj map[string]any
+	if strings.TrimSpace(req.Msg.Body) == "" {
+		obj = map[string]any{}
+	} else if err := json.Unmarshal([]byte(req.Msg.Body), &obj); err != nil {
+		return nil, invalid("json: %v", err)
+	}
+	if p, ok := d.builtinPairs()[name]; ok {
+		return nil, invalid("profile %q is the name of a built-in profile: edit tiers.%s.%s.* instead", name, p.kind, p.tier)
+	}
+	out := &v1.SetProfileResponse{}
+	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetProfileProcedure, out, func(tx *store.Tx) error {
+		cur, err := d.Setting(tx.Reader, "profiles")
+		if err != nil {
+			return err
+		}
+		all, _ := cur.(map[string]any)
+		all = maps.Clone(all)
+		if all == nil {
+			all = map[string]any{}
+		}
+		all[name] = obj
+		v, err := settings.Check(l, all)
+		if err != nil {
+			return invalid("%v", err)
+		}
+		if _, err := d.changeSetting(tx, l, v, false); err != nil {
+			return err
+		}
+		specs, warnings, err := profile.ParseJSON(map[string]any{name: obj})
+		if err != nil {
+			return invalid("%v", err)
+		}
+		row := profileRow{Spec: specs[name], Source: profileSourceUser, Warnings: warnings[name]}
+		row.Err = d.profileErr(row.Spec)
+		out.Profile = d.profileProto(tx.Reader, row)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+// DeleteProfile removes a user profile; a built-in's or a plugin's is NotFound.
+func (d *Daemon) DeleteProfile(ctx context.Context, req *connect.Request[v1.DeleteProfileRequest]) (*connect.Response[v1.DeleteProfileResponse], error) {
+	name := strings.TrimSpace(req.Msg.Name)
+	l, err := d.leaf("profiles")
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.DeleteProfileResponse{}
+	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDeleteProfileProcedure, out, func(tx *store.Tx) error {
+		cur, err := d.Setting(tx.Reader, "profiles")
+		if err != nil {
+			return err
+		}
+		all, _ := cur.(map[string]any)
+		if _, ok := all[name]; !ok {
+			return notFound("no user profile %q (`mesh profiles` lists them)", name)
+		}
+		all = maps.Clone(all)
+		delete(all, name)
+		v, err := settings.Check(l, all)
+		if err != nil {
+			return invalid("%v", err)
+		}
+		_, err = d.changeSetting(tx, l, v, false)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+// addProfileTools adds a profile's MCP servers and tools to an agent before its reopen, with the checks a spawn
+// runs: nothing is written when one is refused.
+func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent, row profileRow) error {
+	if len(row.MCP) > 0 {
+		merged := dedupe(append(append([]string{}, a.Mcp...), row.MCP...))
+		if err := d.checkMCP(ctx, a.Kind, a.Repo, merged); err != nil {
+			return err
+		}
+		if err := d.checkMCPLease(tx.Reader, merged, a.Id, tx.Actor); err != nil {
+			return err
+		}
+		a.Mcp = merged
+	}
+	if len(row.Tools) > 0 {
+		if err := d.checkProfileTools(ctx, tx.Reader, a.Kind, a.Role, row.Tools); err != nil {
+			return err
+		}
+		a.AddedTools = dedupe(append(a.AddedTools, row.Tools...))
+		a.ToolsAdded = true
+	}
+	return nil
+}
+
+// agentProfile is the profile name an agent's phase counts under: its stored profile, else `<kind>-<tier>` for a
+// built-in pick, else "pinned" for an agent on a named model with no tier.
+func agentProfile(a *v1.Agent, phase v1.AgentPhase) string {
+	prof, tier := a.Profile, a.Tier
+	if phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && (a.ExecProfile != "" || a.ExecTier != "") {
+		prof, tier = a.ExecProfile, a.ExecTier
+	}
+	if prof != "" {
+		return prof
+	}
+	if tier != "" {
+		return builtinName(a.Kind, tier)
+	}
+	return "pinned"
 }

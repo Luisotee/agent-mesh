@@ -830,11 +830,14 @@ func lastAskerOf(r store.Reader, p *v1.Peer, runID, session string) *v1.Agent {
 
 // askPeers asks peers one question, all at once, collected like a round into reports/peers-<stamp>.md.
 func (d *Daemon) askPeers(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
+	if m.Tier != "" && m.Profile != "" {
+		return nil, invalid("give a tier or a profile for the peers' askers, not both: the profile sets its tier")
+	}
 	switch {
 	case body == "":
 		return nil, invalid("no question given (--body or --file)")
 	case m.Reviewers != "" || m.Review != "" || m.Repo != "" || m.Slug != "" || m.Agent != "" || m.Since != "" || m.Size != "":
-		return nil, invalid("peers is a question for peers: body, continue, tier, kind, model, effort, timeout and no_refresh only")
+		return nil, invalid("peers is a question for peers: body, continue, tier, kind, model, effort, profile, timeout and no_refresh only")
 	}
 	r := d.store.Read(ctx)
 	peers, err := resolvePeers(r, m.Peers)
@@ -846,8 +849,16 @@ func (d *Daemon) askPeers(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 		return nil, err
 	}
 	now := d.now()
+	askTier := m.Tier
+	if m.Profile != "" {
+		row, err := d.pickProfile(r, m.Kind, m.Profile)
+		if err != nil {
+			return nil, err
+		}
+		askTier = row.Tier
+	}
 	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name, Kind: v1.AskKind_ASK_KIND_PEERS,
-		Status: v1.AskStatus_ASK_STATUS_OPEN, Tier: m.Tier, Body: body, Collected: true, CreatedAt: timestamppb.New(now),
+		Status: v1.AskStatus_ASK_STATUS_OPEN, Tier: askTier, Body: body, Collected: true, CreatedAt: timestamppb.New(now),
 		AnswersPath: filepath.Join(d.paths.RunDir(actor.RunId), "reports", "peers-"+stamp(now)+".md"), Deadline: timestamppb.New(now.Add(timeout))}
 	groups := map[string]bool{}
 	var ctxText []string
@@ -896,9 +907,24 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 	if err := d.ensurePeerWorktree(ctx, p); err != nil {
 		return fail(err.Error())
 	}
+	storedTier, profRef, profKind := m.Tier, "", ""
+	if m.Profile != "" {
+		row, err := d.pickProfile(r, m.Kind, m.Profile)
+		if err != nil {
+			return fail(err.Error())
+		}
+		storedTier, profRef, profKind = row.Tier, profileRef(row), row.Kind
+		member.Tier = storedTier
+	}
 	// The conversation to continue, if the caller asked to: this run's last asker of the peer (answered or not), else
 	// the conversation of the asker that last answered, which may be an earlier run's.
 	session, kind, freshNote := "", m.Kind, ""
+	if profKind != "" {
+		if m.Continue {
+			return fail("--profile is for a fresh asker: a continued conversation keeps its own CLI")
+		}
+		kind = profKind
+	}
 	var mine *v1.Agent
 	if m.Continue {
 		if la := lastAskerOfRun(r, p, actor.RunId); la != nil {
@@ -951,7 +977,8 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		if why := skipAgy(r, p, "agy", nil); why != "" {
 			skip["agy"] = why
 		}
-		if kind, model, effort, err = d.askerFor(ctx, r, actor.RunId, p.Repo, kind, m.Tier, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
+		tierKey := routeKey(storedTier, profRef)
+		if kind, model, effort, err = d.askerFor(ctx, r, actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
 			var ce *connect.Error
 			msg := err.Error()
 			if errors.As(err, &ce) {
@@ -1012,7 +1039,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		agent = d.view(cur)
 		member.AgentId, member.Kind, member.Model, member.Effort = mine.Id, mine.Kind, mine.Model, mine.Effort
 	} else {
-		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, model, effort, m.Tier, session, task)
+		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, model, effort, storedTier, profRef, session, task)
 		if err != nil {
 			restore()
 			var ce *connect.Error
@@ -1073,7 +1100,7 @@ func (d *Daemon) dropStoredTask(ctx context.Context, actor *v1.Actor, agentID, m
 // `<peer>-2`, …), in the peer's own worktree, on the kind, model and effort chosen. With a session it resumes that
 // conversation (an earlier run's); without, it starts a fresh one. missing says the conversation was asked for and
 // is gone.
-func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Peer, kind, model, effort, tier, session, task string) (*v1.Agent, bool, error) {
+func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Peer, kind, model, effort, tier, profile, session, task string) (*v1.Agent, bool, error) {
 	if d.rt.term == nil {
 		return nil, false, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
 	}
@@ -1101,7 +1128,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	token := auth.NewToken()
 	now := d.now()
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: actor.RunId, Name: name, Role: v1.AgentRole_AGENT_ROLE_ASKER, ParentId: actor.Id,
-		Kind: kind, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier,
+		Kind: kind, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		DenyEdits: true, Peer: true, SessionId: session}
 	if p.About != "" {

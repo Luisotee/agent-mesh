@@ -19,6 +19,7 @@ public  final class ResolveModelRequest extends
     tier_ = "";
     model_ = "";
     effort_ = "";
+    profile_ = "";
   }
   public static final int KIND_FIELD_NUMBER = 1;
   private java.lang.String kind_;
@@ -285,6 +286,73 @@ public  final class ResolveModelRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     effort_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROFILE_FIELD_NUMBER = 5;
+  private java.lang.String profile_;
+  /**
+   * <pre>
+   * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+   * </pre>
+   *
+   * <code>string profile = 5 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  @java.lang.Override
+  public java.lang.String getProfile() {
+    return profile_;
+  }
+  /**
+   * <pre>
+   * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+   * </pre>
+   *
+   * <code>string profile = 5 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProfileBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(profile_);
+  }
+  /**
+   * <pre>
+   * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+   * </pre>
+   *
+   * <code>string profile = 5 [json_name = "profile"];</code>
+   * @param value The profile to set.
+   */
+  private void setProfile(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    profile_ = value;
+  }
+  /**
+   * <pre>
+   * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+   * </pre>
+   *
+   * <code>string profile = 5 [json_name = "profile"];</code>
+   */
+  private void clearProfile() {
+
+    profile_ = getDefaultInstance().getProfile();
+  }
+  /**
+   * <pre>
+   * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+   * </pre>
+   *
+   * <code>string profile = 5 [json_name = "profile"];</code>
+   * @param value The bytes for profile to set.
+   */
+  private void setProfileBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    profile_ = value.toStringUtf8();
 
   }
 
@@ -661,6 +729,75 @@ public  final class ResolveModelRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+     * </pre>
+     *
+     * <code>string profile = 5 [json_name = "profile"];</code>
+     * @return The profile.
+     */
+    @java.lang.Override
+    public java.lang.String getProfile() {
+      return instance.getProfile();
+    }
+    /**
+     * <pre>
+     * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+     * </pre>
+     *
+     * <code>string profile = 5 [json_name = "profile"];</code>
+     * @return The bytes for profile.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProfileBytes() {
+      return instance.getProfileBytes();
+    }
+    /**
+     * <pre>
+     * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+     * </pre>
+     *
+     * <code>string profile = 5 [json_name = "profile"];</code>
+     * @param value The profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfile(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProfile(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+     * </pre>
+     *
+     * <code>string profile = 5 [json_name = "profile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProfile() {
+      copyOnWrite();
+      instance.clearProfile();
+      return this;
+    }
+    /**
+     * <pre>
+     * A profile to resolve instead of a tier (`mesh profiles`): it sets the kind and the tier class.
+     * </pre>
+     *
+     * <code>string profile = 5 [json_name = "profile"];</code>
+     * @param value The bytes for profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfileBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProfileBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ResolveModelRequest)
   }
   @java.lang.Override
@@ -681,10 +818,11 @@ public  final class ResolveModelRequest extends
             "tier_",
             "model_",
             "effort_",
+            "profile_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

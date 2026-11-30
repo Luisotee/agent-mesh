@@ -69,7 +69,7 @@ class HostRuntimeSyncTest {
     @Test fun `a plain agent the host puts in another run stops the run this click made`() = runTest {
         val api = RecordingApi()
         val other = object : dev.agentmesh.android.net.MeshApi by api {
-            override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse =
+            override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, profile: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse =
                 dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse.newBuilder().setAgent(agent("setup", runId = "setup-run")).build()
         }
         val repo = HostRepository(tmp.newFile("hosts.json").also { it.delete() }, Plain)

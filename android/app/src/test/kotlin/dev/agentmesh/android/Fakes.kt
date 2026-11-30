@@ -342,9 +342,10 @@ class RecordingApi : MeshApi {
     val switches = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
     @Volatile var failSwitch: Exception? = null
 
-    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String): dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse {
+    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String): dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse {
         failSwitch?.let { throw it }
         switches += listOf(agent, tier, model, effort)
+        switchProfiles += profile
         return dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse.getDefaultInstance()
     }
 
@@ -442,13 +443,18 @@ class RecordingApi : MeshApi {
 
     /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task, and whether it was plain. */
     val spawns = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
+    val spawnProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
+    val switchProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
     @Volatile var failSpawn: Exception? = null
 
+    @Volatile var profiles: List<dev.agentmesh.gen.agentmesh.v1.Profile> = emptyList()
+    override suspend fun listProfiles(): List<dev.agentmesh.gen.agentmesh.v1.Profile> = profiles
     val plains = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, profile: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
         failSpawn?.let { throw it }
         spawns += listOf(runId, repo, slug, role.name, kind, tier, model, task)
+        spawnProfiles += profile
         plains += plain
         return dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse.newBuilder().setAgent(agent("spawned-${spawns.size}", runId = runId)).build()
     }

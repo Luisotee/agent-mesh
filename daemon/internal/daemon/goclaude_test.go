@@ -167,7 +167,7 @@ func TestAGoTurnOnAClaudeWorkerIsProviderPriced(t *testing.T) {
 	})
 	// 1M input and 100k output: $0.15 + $0.06.
 	ct.add("s", costCall{t: now, model: "deepseek-v4.1-flash", cli: "", input: 1_000_000, output: 100_000},
-		claude.Kind, agentKey{"r", "w"}, "", false, false, true, canaryModel, "")
+		claude.Kind, agentKey{"r", "w"}, "", false, false, true, canaryModel, "", "", "")
 	b := ct.models[modelPhaseKey{model: "deepseek-v4.1-flash", phase: "", effort: ""}]
 	if b == nil {
 		t.Fatalf("no bare by-model row: %v", ct.models)

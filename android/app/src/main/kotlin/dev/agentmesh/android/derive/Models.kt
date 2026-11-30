@@ -2,6 +2,7 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
+import dev.agentmesh.gen.agentmesh.v1.Profile
 
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
@@ -42,3 +43,11 @@ fun tiersOf(settingKeys: Collection<String>, kind: String): List<String> {
     }
     return if (found.isNotEmpty()) found.toList() else FALLBACK_TIERS
 }
+
+/** What a spawn or switch sends for a profile: a plugin's is `<plugin>:<name>`, a user's its name. */
+fun profileRefOf(p: Profile): String = if (p.source.startsWith("plugin:")) "${p.source.removePrefix("plugin:")}:${p.name}" else p.name
+
+/** The host's own and plugins' profiles for a CLI: a built-in is in the tier list, and a shadowed or ambiguous
+ * name would send a different profile than the one picked. */
+fun profilesOf(profiles: List<Profile>, kind: String): List<Profile> =
+    profiles.filter { it.kind == kind && it.source != "tier" && it.error.isEmpty() && it.shadowedBy.isEmpty() }

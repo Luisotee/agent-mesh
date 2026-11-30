@@ -11,6 +11,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecidePermission
+  /agentmesh.v1.MeshService/DeleteProfile
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
@@ -36,6 +37,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
+  /agentmesh.v1.MeshService/ListProfiles
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
@@ -62,6 +64,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
   /agentmesh.v1.MeshService/SetRunHeadline
   /agentmesh.v1.MeshService/SetSetting
@@ -89,6 +92,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
+  /agentmesh.v1.MeshService/ListProfiles
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
@@ -120,6 +124,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPlugins
+  /agentmesh.v1.MeshService/ListProfiles
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
@@ -144,6 +149,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPlugins
+  /agentmesh.v1.MeshService/ListProfiles
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
@@ -172,6 +178,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecidePermission
+  /agentmesh.v1.MeshService/DeleteProfile
   /agentmesh.v1.MeshService/DeleteRun
   /agentmesh.v1.MeshService/DeleteSchedule
   /agentmesh.v1.MeshService/DisableSchedule
@@ -204,6 +211,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
+  /agentmesh.v1.MeshService/ListProfiles
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequests
@@ -241,6 +249,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
   /agentmesh.v1.MeshService/SetRunHeadline
   /agentmesh.v1.MeshService/SetSetting
@@ -282,6 +291,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
   /agentmesh.v1.MeshService/ListPlugins
+  /agentmesh.v1.MeshService/ListProfiles
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequests
