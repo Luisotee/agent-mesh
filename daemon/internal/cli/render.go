@@ -388,7 +388,7 @@ func renderCost(m proto.Message, w io.Writer) {
 	fmt.Fprintf(w, "%s: %s tokens (input %s, cache write %s, output %s); cache reads %s apart; ≈ $%.2f at API prices for Claude (%s)\n",
 		r.Scope, tokensText(r.TotalTokens), tokensText(in), tokensText(wr), tokensText(out), tokensText(r.TotalRead), r.Usd, r.PricesAsOf)
 	fmt.Fprintln(w, "total = input + cache write + output; cache reads are shown apart (most of a Claude session, far cheaper on a plan)")
-	fmt.Fprintln(w, "weighted = each component at its price relative to input (input 1, cache write 1.25 or 2, cache read 0.05, output 5); the agent, kind and by-model tables sort by it")
+	fmt.Fprintln(w, "weighted = one fixed set of price ratios to input (input 1, cache write 1.25 or 2, cache read 0.05, output 5; Sonnet and Haiku read at 0.10, Fable at 0.025, so it approximates); the agent, kind and by-model tables sort by it")
 	singleRun := strings.HasPrefix(r.Scope, "run ")
 	if len(r.Clis) > 0 {
 		fmt.Fprintln(w)

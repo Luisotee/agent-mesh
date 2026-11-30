@@ -1,11 +1,14 @@
 package daemon_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
@@ -60,6 +63,17 @@ func TestClaudeWorkersAndTheRootCarryTheAutoCompactWindow(t *testing.T) {
 		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: "claude", Tier: "mid"})
 	if _, ok := envOf(t, envLog, reviewer.Id)["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]; ok {
 		t.Errorf("a reviewer got the window")
+	}
+
+	plainRun := startRun(t, w.device.Mesh, "")
+	res, err := w.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		RunId: plainRun.Id, Repo: gitRepo(t), Slug: "chat", Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: "claude", Plain: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainAgent := w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	if _, ok := envOf(t, envLog, plainAgent.Id)["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]; ok {
+		t.Errorf("a plain agent got the window")
 	}
 
 	w.set(t, "compact.claude_window", 0)

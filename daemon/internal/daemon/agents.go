@@ -1395,8 +1395,8 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	}
 	env := d.agentEnv(a, token)
 	// Claude's own auto-compaction caps a long conversation where the CLI runs rather than at a resume; workers and
-	// the root carry one, reviewers and askers read a snapshot and don't.
-	if a.Kind == claude.Kind && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
+	// the run's root carry one, reviewers and askers read a snapshot, and a plain agent is the user's own chat.
+	if a.Kind == claude.Kind && !a.Plain && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
 		if window, err := d.settingInt(d.store.Read(ctx), "compact.claude_window"); err == nil && window > 0 {
 			env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.Itoa(window)
 		}

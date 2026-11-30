@@ -5,8 +5,9 @@ package costweight
 
 import "math"
 
-// Tokens weighs a call's components by their price relative to fresh input: input 1, 5-minute cache write 1.25,
-// 1-hour cache write 2, cache read 0.05, output 5. It stays a float so rows sort by their exact weight.
+// Tokens weighs a call's components by one fixed set of price ratios to fresh input (Claude's Opus ratios): input 1,
+// 5-minute cache write 1.25, 1-hour cache write 2, cache read 0.05, output 5. It stays a float so rows sort by their
+// exact weight. The ratios are an approximation: Sonnet and Haiku bill a cache read at 0.10 of input, Fable at 0.025.
 func Tokens(input, w1, w5, read, output int64) float64 {
 	return float64(input) + 2*float64(w1) + 1.25*float64(w5) + 0.05*float64(read) + 5*float64(output)
 }

@@ -608,7 +608,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "compact.claude_cold", Label: "Compact a cold Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
 			Summary: "the same threshold once the conversation's prompt cache has expired (its next turn re-reads all of it at the cache-write price); the lower of the two counts; 0 turns it off"},
 		Leaf{Key: "compact.claude_window", Label: "Auto-compact a Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
-			Summary: "the context window the Claude Code CLI auto-compacts a worker's or the root's conversation at while it runs (CLAUDE_CODE_AUTO_COMPACT_WINDOW; at least 100000); 0 leaves Claude's default",
+			Summary: "the context window the Claude Code CLI auto-compacts a worker's or the root's conversation at while it runs (CLAUDE_CODE_AUTO_COMPACT_WINDOW; at least 100000); 0 leaves Claude's default, and a value above the model's own window never triggers",
 			Validate: func(v any) error {
 				if n, _ := v.(float64); n != 0 && n < 100000 {
 					return fmt.Errorf("compact.claude_window must be 0 or at least 100000")
