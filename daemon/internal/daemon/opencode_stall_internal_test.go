@@ -446,3 +446,17 @@ func TestAFinishedToolPartUsesTheStreamThreshold(t *testing.T) {
 		t.Fatalf("a stall alert 16 min after a finished tool: %d, want 1", n)
 	}
 }
+
+// One assistant message can issue parallel tool calls; a finished newer part must not hide an older one still running.
+func TestAnyRunningToolPartHoldsTheLongerThreshold(t *testing.T) {
+	g := newStallRig(t, nil)
+	ctx := context.Background()
+	g.toolPart(g.clock.Add(-time.Minute), "running")
+	g.toolPart(g.clock, "completed")
+	g.clock = g.clock.Add(16 * time.Minute)
+	g.outputAt(g.clock)
+	g.d.pollOpenCode(ctx)
+	if n := g.alerts(); n != 0 {
+		t.Fatalf("a stall alert 16 min into one of two parallel tools: %d", n)
+	}
+}

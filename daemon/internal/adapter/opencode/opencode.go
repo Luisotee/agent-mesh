@@ -1084,24 +1084,35 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 
 // replyUpdatedAt is when a message, or any of its parts, last changed, from the DB's time_updated columns; zero when
 // they can't be read (an older schema), so no stall is ever read from a DB that doesn't say.
-// latestPartRunning reports whether a message's newest part is a tool call still running (its state says "running").
-// An older schema, or a part that can't be read, says no: the plain stall threshold applies then.
+// latestPartRunning reports whether a message has a tool call still running (a part whose state says "running"), not
+// only whether its newest one is: one assistant message can issue parallel tool calls, and one of them finishing while
+// another runs must not drop the longer tool threshold. An older schema, or a part that can't be read, says no: the
+// plain stall threshold applies then.
 func latestPartRunning(db *sql.DB, messageID string) bool {
-	var raw string
-	if err := db.QueryRow(`SELECT data FROM part WHERE message_id = ? ORDER BY time_created DESC, rowid DESC LIMIT 1`,
-		messageID).Scan(&raw); err != nil {
+	rows, err := db.Query(`SELECT data FROM part WHERE message_id = ?`, messageID)
+	if err != nil {
 		return false
 	}
-	var p struct {
-		Type  string `json:"type"`
-		State struct {
-			Status string `json:"status"`
-		} `json:"state"`
+	defer rows.Close()
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) != nil {
+			continue
+		}
+		var p struct {
+			Type  string `json:"type"`
+			State struct {
+				Status string `json:"status"`
+			} `json:"state"`
+		}
+		if json.Unmarshal([]byte(raw), &p) != nil {
+			continue
+		}
+		if p.Type == "tool" && p.State.Status == "running" {
+			return true
+		}
 	}
-	if json.Unmarshal([]byte(raw), &p) != nil {
-		return false
-	}
-	return p.Type == "tool" && p.State.Status == "running"
+	return false
 }
 
 func replyUpdatedAt(db *sql.DB, messageID string) time.Time {
