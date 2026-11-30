@@ -232,6 +232,33 @@ func TestOpenCodeResumedPlanningWorkerSendsPlanAndApproveLiftsPermission(t *test
 	if planLaunch.Agent == execLaunch.Agent || planLaunch.Autoupdate != "1" || execLaunch.Autoupdate != "1" || execLaunch.Config == "" {
 		t.Fatalf("expected distinct --agent, OPENCODE_DISABLE_AUTOUPDATE=1, OPENCODE_CONFIG_CONTENT: plan=%+v exec=%+v", planLaunch, execLaunch)
 	}
+	// The plan phase runs as the mesh's plan agent, so a re-plan or a switch holds the model; an exec launch does not.
+	if !strings.HasPrefix(planLaunch.Agent, "mesh-plan-") || strings.HasPrefix(execLaunch.Agent, "mesh-plan-") {
+		t.Fatalf("plan agent names: plan=%q exec=%q", planLaunch.Agent, execLaunch.Agent)
+	}
+}
+
+// With plan_mode.opencode off, a planning OpenCode worker launches as the plain agent (the deny list alone).
+func TestOpenCodePlanModeOffKeepsThePlainAgentName(t *testing.T) {
+	argvLog := filepath.Join(t.TempDir(), "oc-planmode.jsonl")
+	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
+	w.set(t, "plan_mode.opencode", false)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test planner", Repo: gitRepo(t),
+		Slug: "oc-plain-plan", Kind: "opencode", Tier: "light", Plan: true, Task: "plan it"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	launches := readOpenCodeLaunches(t, argvLog)
+	if len(launches) == 0 {
+		t.Fatal("no opencode launch recorded")
+	}
+	if agent := launches[len(launches)-1].Agent; strings.HasPrefix(agent, "mesh-plan-") {
+		t.Errorf("with plan_mode.opencode off the launch used the plan agent %q", agent)
+	}
 }
 
 func TestOpenCodePlaceholderAndWrappedStatusNeverHoldADoorbellAcrossWidths(t *testing.T) {
@@ -426,6 +453,8 @@ func TestOpenCodeReviewRoundAndHeldModelFallback(t *testing.T) {
 	until := time.Now().Add(2 * time.Hour)
 	if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
 		for _, m := range []string{
+			"opencode-go/deepseek-v4.1-flash",
+			"opencode-go/glm-5.3",
 			"opencode/big-pickle",
 			"opencode/deepseek-v4.1-flash-free",
 			"opencode/flint-40b-free",
@@ -952,6 +981,20 @@ func TestOpenCodeLimitedReviewerSettlesItsMemberWhenItCannotMove(t *testing.T) {
 			w.set(t, "limits.auto", tc.auto)
 			w.set(t, "review.reviewers.small", []any{[]any{"opencode"}})
 			w.set(t, "tiers.opencode.mid.model", []any{"opencode/beam-free"}) // nothing to move to
+			// A review may still fall back to the free models (reviewChain): hold them, so the tier really has no
+			// other model to move this reviewer to.
+			ctx := context.Background()
+			if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
+				until := time.Now().Add(5 * time.Hour)
+				for _, m := range []string{"opencode/big-pickle", "opencode/deepseek-v4.1-flash-free", "opencode/flint-40b-free", "opencode/tidepool-alpha-free"} {
+					if err := tx.PutModelLimit(opencode.Kind, m, until); err != nil {
+						return err
+					}
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
 			w.pr.push(t, "round 1")
 			res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto"})
 			if len(res.Agents) != 1 || res.Agents[0].Kind != opencode.Kind {

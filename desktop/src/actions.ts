@@ -15,7 +15,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell'] as const
+export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setRunHeadline', 'setAgentAbout', 'recordDecision'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -218,3 +218,15 @@ export const getUsage = (c: MeshClient, refresh = false) => c.getUsage({ refresh
  * the host refuses a request that names neither.
  */
 export const getCost = (c: MeshClient, scope: { runId: string } | { since: string }, agents = false) => c.getCost({ agents, runId: '', since: '', ...scope })
+
+/** One run as the user who comes back to it needs it; `sinceSeq` is what the device last saw, so the host counts what happened since. */
+export const getRunOverview = (c: MeshClient, runId: string, sinceSeq = 0n) => c.getRunOverview({ runId, sinceSeq })
+
+/** Writes the lead's headline for a run (one to three lines, never empty: the host refuses an empty one). */
+export const setRunHeadline = (c: MeshClient, runId: string, text: string) => c.setRunHeadline({ meta: meta(), runId, text })
+
+/** One line on what an agent is for; empty clears it and the derived line comes back. */
+export const setAgentAbout = (c: MeshClient, agent: string, text: string) => c.setAgentAbout({ meta: meta(), agent, text })
+
+/** A choice the lead made that the user may want to revisit (what and why). */
+export const recordDecision = (c: MeshClient, runId: string, text: string) => c.recordDecision({ meta: meta(), runId, text })

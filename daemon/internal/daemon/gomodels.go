@@ -1,0 +1,111 @@
+package daemon
+
+import (
+	"strings"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// OpenCode Go's models all draw one shared allowance, and the dearer ones spend it many times faster than DeepSeek
+// V4.1 Flash for similar work (the user measured about $9.80 for Kimi and $6.90 for GLM against $0.25 for DeepSeek).
+// So the host allows only the Go models it lists (`opencode.go_models`, DeepSeek only by default): anything that
+// would land on another one is refused, or skipped in a chain. Free models and other CLIs are unaffected.
+
+// opencodeGoPrefix is the provider prefix an OpenCode Go model carries.
+const opencodeGoPrefix = "opencode-go/"
+
+// goModels is the host's allowed OpenCode Go models (`opencode.go_models`).
+func (d *Daemon) goModels(r store.Reader) ([]string, error) {
+	v, err := d.Setting(r, "opencode.go_models")
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range v.([]any) {
+		if s, _ := e.(string); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+// goAllowed reports whether model may run: anything that is not an OpenCode Go model passes, and a Go model must be
+// on the host's list. A read error refuses the Go model (the safe side: it never spends the allowance by mistake).
+func (d *Daemon) goAllowed(r store.Reader, model string) bool {
+	if !strings.HasPrefix(model, opencodeGoPrefix) {
+		return true
+	}
+	list, err := d.goModels(r)
+	if err != nil {
+		return false
+	}
+	for _, m := range list {
+		if m == model {
+			return true
+		}
+	}
+	return false
+}
+
+// goRefusal is the error for a Go model the host doesn't allow.
+func (d *Daemon) goRefusal(r store.Reader, model string) error {
+	list, _ := d.goModels(r)
+	allowed := strings.Join(list, ", ")
+	if allowed == "" {
+		allowed = "none"
+	}
+	return invalid("%s is an OpenCode Go model this host doesn't allow (`opencode.go_models` lists %s): every Go model "+
+		"draws one shared allowance, and the others cost many times more for similar work, so only a listed one may run; "+
+		"use DeepSeek V4.1 Flash, a free model, another CLI, or add %s to `opencode.go_models`", model, allowed, model)
+}
+
+// allowGoChain drops the Go models the host doesn't allow from a chain, so a pick falls through to the next model.
+func (d *Daemon) allowGoChain(r store.Reader, chain []string) []string {
+	if len(chain) == 0 {
+		return chain
+	}
+	var out []string
+	for _, m := range chain {
+		if d.goAllowed(r, m) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// reviewChain is the OpenCode order for a review: the free variant of each build model first (when the listing has
+// it, e.g. opencode-go/deepseek-v4.1-flash-deepseek), then the build model, then the free models. A review may run on
+// a free model (its quota is unknown, so it is not a builder); a worker, planner or executor never does. A free model
+// the PR's diff won't fit falls to the next in the order, the paid one.
+func (d *Daemon) reviewChain(kind string, chain []string) []string {
+	if kind != opencode.Kind {
+		return chain
+	}
+	d.rt.openCode.mu.Lock()
+	listed := make(map[string]bool, len(d.rt.openCode.listed))
+	for k, v := range d.rt.openCode.listed {
+		listed[k] = v
+	}
+	free := append([]string(nil), d.rt.openCode.freeModels...)
+	d.rt.openCode.mu.Unlock()
+	var out []string
+	seen := map[string]bool{}
+	add := func(m string) {
+		if m == "" || seen[m] || (len(listed) > 0 && !listed[m]) {
+			return
+		}
+		seen[m] = true
+		out = append(out, m)
+	}
+	for _, m := range chain {
+		if id, ok := strings.CutPrefix(m, opencodeGoPrefix); ok {
+			add("opencode/" + id + "-free")
+		}
+		add(m)
+	}
+	for _, m := range free {
+		add(m)
+	}
+	return out
+}

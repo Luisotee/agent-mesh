@@ -90,7 +90,7 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	lim := d.reserveLimits(r, kind)
 	var out []string
 	for _, m := range chain {
-		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
+		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
 		if until, _, err := r.ModelHold(kind, m, now); err != nil || !until.IsZero() {

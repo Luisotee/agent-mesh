@@ -3,7 +3,7 @@ import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { MAX_ACTIVITY, addPrompt, applyFrame, createHostStore, emptyHost, mergeMessages, setPrompts, setWaiting, storeSink, type HostState } from './store'
-import { SettingSchema$ as SettingDescriptor, UserNoticeSchema, AgentSchema, AgentState, EventSchema, MessageSchema, ReopenSchema, AgentRole, RunSchema, RunStatus, QueuedPromptSchema, type Event } from './gen/agentmesh/v1/types_pb'
+import { SettingSchema$ as SettingDescriptor, UserNoticeSchema, AgentSchema, AgentState, EventSchema, MessageSchema, ReopenSchema, AgentRole, RunSchema, RunStatus, QueuedPromptSchema, RunHeadlineChangedSchema, AgentAboutChangedSchema, DecisionRecordedSchema, RunDecisionSchema, type Event } from './gen/agentmesh/v1/types_pb'
 import { WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import type { Frame } from './connection'
 
@@ -228,5 +228,27 @@ describe('applyFrame', () => {
     const resumed = run([frames[0]!, { case: 'resumed', value: { $typeName: 'agentmesh.v1.Resumed' } }, ...frames.slice(1)])
     expect(resumed.agents).toEqual(live.agents)
     expect(resumed.cursor).toEqual(live.cursor)
+  })
+})
+
+describe('the overview reducers', () => {
+  it("keeps a run's headline, and counts it as an event of that run (the open overview reads again)", () => {
+    const s = run([snapshot(), ev(6, { case: 'runHeadlineChanged', value: create(RunHeadlineChangedSchema, { headline: 'where it is\nwhat is next', previous: '' }) })])
+    expect(s.runs.r1!.headline).toBe('where it is\nwhat is next')
+    expect(s.runs.r1!.headlineSeq).toBe(6n)
+    expect(s.runEpoch.r1).toBe(1)
+  })
+
+  it("changes an agent's about from its event, keeping where the line came from", () => {
+    const s = run([snapshot(), ev(6, { case: 'agentAboutChanged', value: create(AgentAboutChangedSchema, { about: 'The desktop half', source: 'set', previous: '' }) })])
+    expect(s.agents.a1).toMatchObject({ about: 'The desktop half', aboutSource: 'set' })
+  })
+
+  it('keeps the lead\'s decisions newest first, the last 20 only', () => {
+    const decision = (i: number) => ev(i, { case: 'decisionRecorded', value: create(DecisionRecordedSchema, { decision: create(RunDecisionSchema, { id: BigInt(i), text: `d${i}` }) }) })
+    const s = run([snapshot(), ...Array.from({ length: 22 }, (_, i) => decision(6 + i))])
+    expect(s.decisions.r1).toHaveLength(20)
+    expect(s.decisions.r1![0]!.text).toBe('d27')
+    expect(s.decisions.r1![19]!.text).toBe('d8')
   })
 })

@@ -59,7 +59,6 @@ The repo runs no hosted CI: run the part's check script before you report a chan
 
 ## Conventions the design depends on
 
-- Model changes happen only by reopening the same conversation (approve / switch / resume), never by briefing a fresh worker, so the worker keeps its research context. Reject designs that add delegation tiers or cold hand-offs.
 - The mesh is process-agnostic: protocol files never name a tracker, branch convention or repo-specific process; workers follow their repo's own rules.
 - Skills name model **families** (`argon`, `hydrogen`, `flash`, `opus`, `sonnet`), resolved to the newest id from `agy models`; don't hard-code model ids.
 - Topology: a root supervises one worker per repo, its own included, each in a git worktree on branch `mesh/<run>/<slug>`. Workers never spawn agents, except read-only askers and reviewers (`mesh spawn --role asker|reviewer`).
