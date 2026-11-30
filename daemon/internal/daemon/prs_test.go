@@ -902,18 +902,18 @@ func TestFeedbackTellsAShortFailedCheckThatRanStepsAndNotOneThatRanNothing(t *te
 			"startedAt": "2026-11-27T" + start, "completedAt": "2026-11-27T" + end}
 	}
 	w.head = "1111111aaaa"
-	w.rollup = []any{fail("lint", "09:17:19Z", "09:17:20Z"), fail("billing", "09:17:19Z", "09:17:21Z")}
+	w.rollup = []any{fail("lint", "09:17:19Z", "09:17:20Z"), fail("billing", "09:17:19Z", "09:17:21Z"), fail("codecov", "09:17:19Z", "09:17:20Z")}
 	w.mu.Lock()
-	w.checkRuns = []map[string]any{ // newest first, as the API lists them
-		{"name": "lint", "steps": []any{map[string]any{"name": "Set up job"}}},
-		{"name": "billing", "steps": []any{}},
-		{"name": "billing", "steps": []any{map[string]any{"name": "Set up job"}}}, // an older run of the same name
+	w.checkRuns = []map[string]any{ // filter=latest: one run per name
+		{"name": "lint", "steps": []any{map[string]any{"name": "Set up job"}}, "app": map[string]any{"slug": "github-actions"}},
+		{"name": "billing", "steps": []any{}, "app": map[string]any{"slug": "github-actions"}},
+		{"name": "codecov", "steps": []any{}, "app": map[string]any{"slug": "codecov"}}, // another app: no job steps
 	}
 	w.mu.Unlock()
 	w.publish()
 	w.pass()
 	wk, _ := w.told()
-	if len(wk) != 1 || !strings.Contains(wk[0], "lint failure") || strings.Contains(wk[0], "billing") {
-		t.Fatalf("told %v, want only lint", wk)
+	if len(wk) != 1 || !strings.Contains(wk[0], "lint failure") || !strings.Contains(wk[0], "codecov failure") || strings.Contains(wk[0], "billing") {
+		t.Fatalf("told %v, want lint and codecov, not billing", wk)
 	}
 }

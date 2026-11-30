@@ -232,14 +232,15 @@ func ranChecksAreNeeded(rollup []map[string]any) bool {
 	return false
 }
 
-// checkRunsRan reads a commit's check runs and says, for each name, whether its newest run took a job step (the API
-// lists them newest first, and a re-run adds a newer run of the same name). nil when there is nothing to tell (no
-// failure short enough to be doubtful, or the read failed: the duration decides then).
+// checkRunsRan reads a commit's latest check run of each name (filter=latest, the one the rollup names) and says
+// whether it took a GitHub Actions job step. A run of another app has no job steps and is kept as a real failure; one
+// whose app can't be read is left out, so the duration decides. nil when there is nothing to tell (no failure short
+// enough to be doubtful, or the read failed).
 func (d *Daemon) checkRunsRan(ctx context.Context, dir, repo, head string, rollup []map[string]any) map[string]bool {
 	if repo == "" || head == "" || !ranChecksAreNeeded(rollup) {
 		return nil
 	}
-	out, err := d.runGH(ctx, dir, "api", "repos/"+repo+"/commits/"+head+"/check-runs?per_page=100&filter=all")
+	out, err := d.runGH(ctx, dir, "api", "repos/"+repo+"/commits/"+head+"/check-runs?per_page=100&filter=latest")
 	if err != nil {
 		return nil
 	}
@@ -247,6 +248,9 @@ func (d *Daemon) checkRunsRan(ctx context.Context, dir, repo, head string, rollu
 		CheckRuns []struct {
 			Name  string            `json:"name"`
 			Steps []json.RawMessage `json:"steps"`
+			App   *struct {
+				Slug string `json:"slug"`
+			} `json:"app"`
 		} `json:"check_runs"`
 	}
 	if json.Unmarshal(out, &res) != nil {
@@ -255,9 +259,17 @@ func (d *Daemon) checkRunsRan(ctx context.Context, dir, repo, head string, rollu
 	ran := map[string]bool{}
 	for _, c := range res.CheckRuns {
 		if _, seen := ran[c.Name]; seen {
-			continue // the API lists newest first: the run the rollup names is the first of its name
+			continue
 		}
-		ran[c.Name] = len(c.Steps) > 0
+		switch {
+		case c.App == nil || c.App.Slug == "":
+			// No app to tell a GitHub Actions run from another: left out, so the duration decides.
+		case strings.EqualFold(c.App.Slug, "github-actions"):
+			ran[c.Name] = len(c.Steps) > 0
+		default:
+			// Another app's check has no GitHub job steps even when it ran: its failure is real.
+			ran[c.Name] = true
+		}
 	}
 	return ran
 }

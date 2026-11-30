@@ -232,10 +232,6 @@ func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort s
 // and the plan tier's model (or the effort given), by a reopen; ApproveAgent then moves it to execution as after a
 // first plan. A worker already planning under the deny list, with nothing to change, takes the task as more work for its plan (one that entered planning by sending a plan, with no deny list, is reopened under it).
 func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) error {
-	if _, _, cd := target(a); a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && tier == "" && effort == "" && cd {
-		cm, ce, _ := target(a)
-		return d.reserveCheck(tx.Reader, a.RunId, a.Kind, cm, ce, "re-planning "+a.Name, isReviewer(a))
-	}
 	cm, ce, cd := target(a)
 	back := backTier(a)
 	model, eff, planTier, err := d.replanTarget(tx.Reader, a, tier, "", effort)
