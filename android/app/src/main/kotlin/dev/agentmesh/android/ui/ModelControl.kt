@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.EFFORTS
+import dev.agentmesh.android.derive.currentFamily
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.runsOn
@@ -100,6 +101,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
     LaunchedEffect(agent.kind) {
         try { families = familiesOf(runtime.awaitApi().checkModels(), agent.kind) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
+    val current = remember(families, agent.model) { currentFamily(families, agent.model) }
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
     fun pick(tier: String = "", model: String = "", effort: String = "") {
         if (busy) return
@@ -133,7 +135,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
                     }
                     item { GroupLabel("Model") }
                     items(families) { f ->
-                        ChoiceRow(f, checked = agent.model.contains(f, ignoreCase = true), enabled = connected && !busy, tag = "model-$f") { pick(model = f) }
+                        ChoiceRow(f, checked = f == current, enabled = connected && !busy, tag = "model-$f") { pick(model = f) }
                     }
                     item {
                         Row(Modifier.fillMaxWidth().clickable(enabled = connected && !busy) { typing = !typing }.padding(horizontal = 20.dp, vertical = 10.dp)) {

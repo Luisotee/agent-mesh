@@ -82,11 +82,15 @@ class RecordingApi : MeshApi {
     /** A task's "Plan first": the tier the last send planned on (null: not a planning task). */
     @Volatile var lastPlan: String? = null
 
-    override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): Message {
+    @Volatile var resumeError = ""
+
+    override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): dev.agentmesh.gen.agentmesh.v1.SendMessageResponse {
         failSend?.let { throw it }
         sent += Triple(to, type, body)
         lastPlan = if (plan) tier else null
-        return message("sent-${sent.size}", from = "me", to = to, type = type, body = body, at = 90_000L + sent.size)
+        return dev.agentmesh.gen.agentmesh.v1.SendMessageResponse.newBuilder()
+            .setMessage(message("sent-${sent.size}", from = "me", to = to, type = type, body = body, at = 90_000L + sent.size))
+            .setResumeError(resumeError).build()
     }
 
     /** What `GetAgentProgress` answers, by agent; a context of 0 tokens and no marks when unset. */

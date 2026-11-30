@@ -68,9 +68,11 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
         error = ""
         scope.launch {
             try {
-                runtime.send(agentId, type, text.text.toString().trim(), plan = plan && canPlan, tier = if (plan && canPlan) tier else "")
+                val sent = runtime.send(agentId, type, text.text.toString().trim(), plan = plan && canPlan, tier = if (plan && canPlan) tier else "")
                 text.clearText()
-                onDismiss()
+                // The host took the message but could not resume the agent it was sent to (a cap, a worktree that failed):
+                // the sheet stays open with the host's words, as the desktop does.
+                if (sent.resumeError.isNotEmpty()) error = sent.resumeError else onDismiss()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

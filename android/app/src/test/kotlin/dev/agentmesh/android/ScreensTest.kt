@@ -42,7 +42,7 @@ private object Silent : MeshApi {
     override suspend fun hello(): HelloResponse = kotlinx.coroutines.CompletableDeferred<HelloResponse>().await()
     override fun subscribe(cursor: dev.agentmesh.gen.agentmesh.v1.Cursor?): Flow<dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse> = emptyFlow()
     override suspend fun listMessages(runId: String, afterId: String): dev.agentmesh.gen.agentmesh.v1.ListMessagesResponse = error("unused")
-    override suspend fun sendMessage(to: String, type: dev.agentmesh.gen.agentmesh.v1.MessageType, body: String, plan: Boolean, tier: String): dev.agentmesh.gen.agentmesh.v1.Message = error("unused")
+    override suspend fun sendMessage(to: String, type: dev.agentmesh.gen.agentmesh.v1.MessageType, body: String, plan: Boolean, tier: String): dev.agentmesh.gen.agentmesh.v1.SendMessageResponse = error("unused")
     override suspend fun getAgentProgress(agent: String): dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse = error("unused")
     override suspend fun listAgentCommands(agent: String): dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse = error("unused")
     override suspend fun getPromptSuggestion(agent: String): String = error("unused")

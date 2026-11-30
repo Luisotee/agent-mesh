@@ -72,6 +72,7 @@ import dev.agentmesh.gen.agentmesh.v1.ListMessagesResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.SendMessageRequest
+import dev.agentmesh.gen.agentmesh.v1.SendMessageResponse
 import dev.agentmesh.gen.agentmesh.v1.HelloRequest
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.ListSettingsRequest
@@ -143,7 +144,8 @@ interface MeshApi {
     /** One page of a run's messages, oldest first, after the message with [afterId] (empty: from the start). */
     suspend fun listMessages(runId: String, afterId: String): ListMessagesResponse
 
-    suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): Message
+    /** The stored message, and the host's reason if it could not resume an agent it was sent to (`resume_error`). */
+    suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): SendMessageResponse
 
     /** Approves an agent's plan: it moves to its execution model in the same conversation. Returns the stored answer. */
     suspend fun approveAgent(agent: String): Message
@@ -337,8 +339,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun listMessages(runId: String, afterId: String): ListMessagesResponse =
         service.listMessages(ListMessagesRequest.newBuilder().setRunId(runId).setAfterId(afterId).setLimit(PAGE).build()).ok()
 
-    override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): Message =
-        service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).setPlan(plan).setTier(tier).build()).ok().message
+    override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): SendMessageResponse =
+        service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).setPlan(plan).setTier(tier).build()).ok()
 
     override suspend fun approveAgent(agent: String): Message =
         service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().message

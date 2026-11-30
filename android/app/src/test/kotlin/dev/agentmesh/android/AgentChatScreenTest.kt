@@ -573,8 +573,26 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("send").performClick()
         compose.onNodeWithTag("end-session-why").assertIsDisplayed()
         assertEquals(emptyList<Pair<String, String>>(), api.prompts.toList())
+        // Cancel keeps the words in the box and sends nothing.
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("end-session-why").assertDoesNotExist()
+        compose.onNodeWithTag("prompt").assertTextContains("/exit", substring = true)
+        assertEquals(emptyList<Pair<String, String>>(), api.prompts.toList())
+        compose.onNodeWithTag("send").performClick()
+        compose.onNodeWithTag("end-session-why").assertIsDisplayed()
         compose.onNodeWithTag("end-session-confirm").performClick()
         compose.waitUntil(5_000) { api.prompts.any { it.second == "/exit" } }
+    }
+
+    @Test fun `a CLI whose attachments and suggestion are not checked says why and is asked for neither`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
+        NotificationsTest.api = api
+        show(host(worker.toBuilder().setKind("opencode").setState(AgentState.AGENT_STATE_IDLE).build()))
+        compose.onNodeWithTag("attach").assertIsNotEnabled()
+        compose.onNodeWithText("Attachments aren't available for opencode yet: its CLI reading a file isn't checked.").assertIsDisplayed()
+        Thread.sleep(1_200)
+        compose.waitForIdle()
+        assertEquals(0, api.suggestionReads)
     }
 
     @Test fun `a command's own output is shown in the chat`() {
