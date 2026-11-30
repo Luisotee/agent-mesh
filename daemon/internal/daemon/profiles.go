@@ -8,6 +8,7 @@ package daemon
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -59,11 +60,11 @@ func (d *Daemon) tierPairs() []tierPair {
 // builtinName is an agent's built-in profile name, `<kind>-<tier>`.
 func builtinName(kind, tier string) string { return kind + "-" + tier }
 
-// builtinNames is the set of built-in profile names (the tiers).
-func (d *Daemon) builtinNames() map[string]bool {
-	m := map[string]bool{}
+// builtinPairs maps each built-in profile name to the tier it is.
+func (d *Daemon) builtinPairs() map[string]tierPair {
+	m := map[string]tierPair{}
 	for _, p := range d.tierPairs() {
-		m[builtinName(p.kind, p.tier)] = true
+		m[builtinName(p.kind, p.tier)] = p
 	}
 	return m
 }
@@ -103,18 +104,29 @@ func (d *Daemon) profileSource(dir string) string {
 	return profileSourcePlugin + ":" + filepath.Base(filepath.Dir(dir))
 }
 
+// builtinRow reads one tier as a built-in profile, live from the settings.
+func (d *Daemon) builtinRow(r store.Reader, p tierPair) profileRow {
+	prefix := "tiers." + p.kind + "." + p.tier + "."
+	spec := profile.Spec{Name: builtinName(p.kind, p.tier), Kind: p.kind, Tier: p.tier}
+	spec.Model, _ = d.settingStrings(r, prefix+"model")
+	for _, f := range []struct {
+		key string
+		to  *string
+	}{{prefix + "effort", &spec.Effort}, {prefix + "exec_effort", &spec.ExecEffort},
+		{prefix + "review_effort", &spec.ReviewEffort}, {prefix + "note", &spec.Note}} {
+		if _, ok := d.schema.Lookup(f.key); !ok {
+			continue
+		}
+		*f.to, _ = d.settingString(r, f.key)
+	}
+	return profileRow{Spec: spec, Source: profileSourceTier}
+}
+
 // builtinProfiles reads every tier as a built-in profile, live from the settings.
 func (d *Daemon) builtinProfiles(r store.Reader) []profileRow {
 	var out []profileRow
 	for _, p := range d.tierPairs() {
-		prefix := "tiers." + p.kind + "." + p.tier + "."
-		spec := profile.Spec{Name: builtinName(p.kind, p.tier), Kind: p.kind, Tier: p.tier}
-		spec.Model, _ = d.settingStrings(r, prefix+"model")
-		spec.Effort, _ = d.settingString(r, prefix+"effort")
-		spec.ExecEffort, _ = d.settingString(r, prefix+"exec_effort")
-		spec.ReviewEffort, _ = d.settingString(r, prefix+"review_effort")
-		spec.Note, _ = d.settingString(r, prefix+"note")
-		out = append(out, profileRow{Spec: spec, Source: profileSourceTier})
+		out = append(out, d.builtinRow(r, p))
 	}
 	return out
 }
@@ -126,6 +138,7 @@ func (d *Daemon) userProfiles(r store.Reader) []profileRow {
 	}
 	v, err := d.Setting(r, "profiles")
 	if err != nil {
+		d.log.Warn("reading the profiles setting", "err", err)
 		return nil
 	}
 	m, ok := v.(map[string]any)
@@ -199,8 +212,8 @@ func (d *Daemon) profileErr(s profile.Spec) error {
 	if err := s.Check(settings.AgentKinds, settings.Efforts); err != nil {
 		return err
 	}
-	if d.builtinNames()[s.Name] {
-		return fmt.Errorf("profile %q is the name of a built-in profile: edit tiers.%s.%s.* instead", s.Name, s.Kind, s.Tier)
+	if p, ok := d.builtinPairs()[s.Name]; ok {
+		return fmt.Errorf("profile %q is the name of a built-in profile: edit tiers.%s.%s.* instead", s.Name, p.kind, p.tier)
 	}
 	if _, ok := d.schema.Lookup("tiers." + s.Kind + "." + s.Tier + ".model"); !ok {
 		have := d.tierNames(s.Kind)
@@ -212,6 +225,49 @@ func (d *Daemon) profileErr(s profile.Spec) error {
 	return nil
 }
 
+// userProfile reads one user profile from the `profiles` leaf; found is false when the leaf has no such key.
+func (d *Daemon) userProfile(r store.Reader, name string) (row profileRow, found bool, err error) {
+	if _, ok := d.schema.Lookup("profiles"); !ok {
+		return profileRow{}, false, nil // a schema of an app's own that left the leaf out
+	}
+	v, err := d.Setting(r, "profiles")
+	if err != nil {
+		return profileRow{}, false, err
+	}
+	m, _ := v.(map[string]any)
+	obj, ok := m[name]
+	if !ok {
+		return profileRow{}, false, nil
+	}
+	specs, warnings, err := profile.ParseJSON(map[string]any{name: obj})
+	if err != nil {
+		return profileRow{}, false, err
+	}
+	row = profileRow{Spec: specs[name], Source: profileSourceUser, Warnings: warnings[name]}
+	row.Err = d.profileErr(row.Spec)
+	return row, true, nil
+}
+
+// pluginProfile reads one profile file from the plugin folder whose source is wanted.
+func (d *Daemon) pluginProfile(want, name string) (profileRow, bool) {
+	for _, dir := range d.profileDirs() {
+		if d.profileSource(dir) != want {
+			continue
+		}
+		path := filepath.Join(dir, name+".md")
+		if _, err := os.Stat(path); err != nil {
+			return profileRow{}, false
+		}
+		spec, warnings, err := profile.ParseFile(path)
+		row := profileRow{Spec: spec, Source: want, Path: path, Warnings: warnings, Err: err}
+		if row.Err == nil {
+			row.Err = d.profileErr(row.Spec)
+		}
+		return row, true
+	}
+	return profileRow{}, false
+}
+
 // findProfile finds one profile by name: a built-in, then a user profile, then a plugin's (whose bare name must
 // be unique; `plugin:name` names one). The row may carry its own Err: the caller refuses the pick with it.
 func (d *Daemon) findProfile(r store.Reader, ref string) (profileRow, error) {
@@ -219,28 +275,32 @@ func (d *Daemon) findProfile(r store.Reader, ref string) (profileRow, error) {
 	if name == "" {
 		return profileRow{}, invalid("an empty profile name")
 	}
-	rows := d.allProfiles(r)
 	if pluginName, bare, ok := strings.Cut(name, ":"); ok {
-		want := profileSourcePlugin + ":" + pluginName
-		for _, p := range rows {
-			if p.Source == want && p.Name == bare {
-				return p, nil
-			}
+		if row, found := d.pluginProfile(profileSourcePlugin+":"+pluginName, bare); found {
+			return row, nil
 		}
 		return profileRow{}, notFound("no profile %q in plugin %q (`mesh profiles` lists them)", bare, pluginName)
 	}
-	for _, source := range []string{profileSourceTier, profileSourceUser} {
-		for _, p := range rows {
-			if p.Source == source && p.Name == name {
-				return p, nil
-			}
-		}
+	if p, ok := d.builtinPairs()[name]; ok {
+		return d.builtinRow(r, p), nil
+	}
+	if row, found, err := d.userProfile(r, name); err != nil {
+		return profileRow{}, err
+	} else if found {
+		return row, nil
 	}
 	var found []profileRow
-	for _, p := range rows {
-		if strings.HasPrefix(p.Source, profileSourcePlugin+":") && p.Name == name {
-			found = append(found, p)
+	for _, dir := range d.profileDirs() {
+		path := filepath.Join(dir, name+".md")
+		if _, err := os.Stat(path); err != nil {
+			continue
 		}
+		spec, warnings, err := profile.ParseFile(path)
+		row := profileRow{Spec: spec, Source: d.profileSource(dir), Path: path, Warnings: warnings, Err: err}
+		if row.Err == nil {
+			row.Err = d.profileErr(row.Spec)
+		}
+		found = append(found, row)
 	}
 	switch len(found) {
 	case 1:
@@ -285,9 +345,16 @@ func (d *Daemon) tierRoute(r store.Reader, kind, tier string) (route, error) {
 		return route{}, err
 	}
 	out := route{Kind: kind, Tier: tier, Chain: models}
-	out.Effort, _ = d.settingString(r, prefix+"effort")
-	out.ExecEffort, _ = d.settingString(r, prefix+"exec_effort")
-	out.ReviewEffort, _ = d.settingString(r, prefix+"review_effort")
+	for _, f := range []struct {
+		key string
+		to  *string
+	}{{prefix + "effort", &out.Effort}, {prefix + "exec_effort", &out.ExecEffort},
+		{prefix + "review_effort", &out.ReviewEffort}} {
+		if _, ok := d.schema.Lookup(f.key); !ok {
+			continue
+		}
+		*f.to, _ = d.settingString(r, f.key)
+	}
 	return out, nil
 }
 
