@@ -2,6 +2,7 @@ import { ChevronDown } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { checkModels, switchAgent } from '@/actions'
 import { Button } from '@/components/ui/button'
+import { Chip, Chips } from '@/components/ui/chip'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
@@ -15,8 +16,8 @@ import { tiersOf } from './spawn-dialogs'
 import { modelVendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
 
-/** "claude-sonnet-5-5" and "sonnet" read the same on the chip: the family, then the effort. */
-const chipText = (a: Agent) => [a.model || a.kind, a.effort].filter(Boolean).join(' · ')
+/** What a reopen under way will run on, short enough to sit in the chip ("→ opus"). */
+const pendingLabel = (agent: Agent) => pendingText(agent).replace(/^Switching to /, '→ ').replace(/ \(.*\)…$|…$/, '')
 
 /**
  * The model and effort of the agent, by the composer, as claude.ai and Gemini put it: a chip with the vendor's mark that
@@ -28,8 +29,10 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
   const app = useApp()
   const settings = useHostState(host, (s) => s.settings)
   const tiers = useMemo(() => tiersOf(settings, agent.kind), [settings, agent.kind])
-  // The host's list is read the first time the chip is used, not for every composer drawn.
+  // The host's list is read the first time the chip is used, not for every composer drawn; the menu shows a skeleton
+  // until it is here.
   const [families, setFamilies] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
   const asked = useRef('')
   // "Other model…": a model id the host's list doesn't have (or a host that listed none).
   const [other, setOther] = useState<string>()
@@ -37,11 +40,19 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
     if (asked.current === `${host.info.id}/${agent.kind}`) return
     const key = `${host.info.id}/${agent.kind}`
     asked.current = key
+    setLoading(true)
     checkModels(host.client).then(
-      (r) => setFamilies(familiesOf(r.kinds, agent.kind)),
+      (r) => {
+        // A later key's read owns the menu now: its answer replaces this one's.
+        if (asked.current !== key) return
+        setFamilies(familiesOf(r.kinds, agent.kind))
+        setLoading(false)
+      },
       () => {
-        // Asked again at the next hover or click: the host may only have been busy.
-        if (asked.current === key) asked.current = ''
+        if (asked.current !== key) return
+        // Asked again at the next hover, open or click: the host may only have been busy.
+        asked.current = ''
+        setLoading(false)
       },
     )
   }
@@ -61,6 +72,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
     ...(tiers.length > 0 ? [{ heading: 'Tier' } as const, ...tiers.map((t) => ({ label: t, checked: runTier === t, onSelect: () => void pick({ tier: t }) }))] : []),
     ...(tiers.length > 0 ? ['separator' as const] : []),
     { heading: 'Model' },
+    ...(loading ? [{ loading: 'Reading the models' } as const] : []),
     ...families.map((f) => ({ label: f, checked: f === current, onSelect: () => void pick({ model: f }) })),
     { label: 'Other model…', onSelect: () => setOther('') },
     'separator' as const,
@@ -72,6 +84,9 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
     <ActionMenu
       side="top"
       entries={entries}
+      onOpenChange={(open) => {
+        if (open) load()
+      }}
       trigger={
         <button
           type="button"
@@ -80,10 +95,19 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
           title={pending || 'Change the model or effort: the same conversation goes on'}
           onClick={load}
           onPointerEnter={load}
-          className={cn('flex h-8 min-w-0 max-w-56 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-muted', pending && 'text-state-needs')}
+          className={cn('flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground disabled:pointer-events-none disabled:opacity-50', pending && 'text-state-needs')}
         >
-          <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.model)} className="size-3.5" />
-          <span className="truncate" data-testid="model-chip">{pending ? pending.replace(/^Switching to /, '→ ').replace(/ \(.*\)…$|…$/, '') : chipText(agent)}</span>
+          <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.model)} className="size-3.5 shrink-0" />
+          <span data-testid="model-chip" className="min-w-0">
+            {pending ? (
+              <Chip className="text-state-needs">{pendingLabel(agent)}</Chip>
+            ) : (
+              <Chips>
+                <Chip>{agent.model || agent.kind}</Chip>
+                {agent.effort && <Chip>{agent.effort}</Chip>}
+              </Chips>
+            )}
+          </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
         </button>
       }

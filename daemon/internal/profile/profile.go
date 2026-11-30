@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -73,7 +74,7 @@ func (s Spec) Check(kinds, efforts []string) error {
 	if note == "" {
 		return fmt.Errorf("profile %q has no note: one line on when to pick it", s.Name)
 	}
-	if len(note) > 200 || strings.ContainsAny(note, "\r\n") {
+	if utf8.RuneCountInString(note) > 200 || strings.ContainsAny(note, "\r\n") {
 		return fmt.Errorf("profile %q: its note must be one line of at most 200 characters", s.Name)
 	}
 	if !oneOf(s.Kind, kinds) {
@@ -151,6 +152,10 @@ func parseFile(path, text string) (Spec, []string, error) {
 			return Spec{}, nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 		}
 		warnings = unknownKeys(fields)
+		if _, ok := fields["about"]; ok {
+			warnings = append(warnings, "about") // the body is the about; a frontmatter key is ignored
+			sort.Strings(warnings)
+		}
 		if err := yaml.Load([]byte(front), &spec); err != nil {
 			return Spec{}, warnings, fmt.Errorf("%s: %w", filepath.Base(path), err)
 		}

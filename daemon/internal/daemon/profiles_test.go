@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -265,5 +266,30 @@ func TestProfileHandlersRoundTrip(t *testing.T) {
 	}
 	if _, err := d.DeleteProfile(ctx, connect.NewRequest(&v1.DeleteProfileRequest{Meta: meta, Name: "claude-mid"})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("deleting a built-in: %v", err)
+	}
+}
+
+func TestSetSettingChecksTheProfilesLeaf(t *testing.T) {
+	d := newProfileDaemon(t, "")
+	ctx := auth.WithActor(context.Background(), &v1.Actor{Id: "dev", Class: v1.ActorClass_ACTOR_CLASS_DEVICE})
+	val := func(m map[string]any) *structpb.Value {
+		v, err := structpb.NewValue(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if _, err := d.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Meta: &v1.RequestMeta{}, Key: "profiles",
+		Value: val(map[string]any{"cheap": map[string]any{"note": "cheap work", "kind": "claude", "tier": "mid"}})})); err != nil {
+		t.Fatal(err)
+	}
+	r := d.store.Read(context.Background())
+	if row, err := d.findProfile(r, "cheap"); err != nil || row.Source != profileSourceUser || row.Err != nil {
+		t.Errorf("stored through SetSetting: %+v %v", row, err)
+	}
+	_, err := d.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Meta: &v1.RequestMeta{}, Key: "profiles",
+		Value: val(map[string]any{"bad": map[string]any{"note": "x", "kind": "codex", "tier": "mid"}})}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "kind") {
+		t.Errorf("a bad profile through SetSetting: %v", err)
 	}
 }

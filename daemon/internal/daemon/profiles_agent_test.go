@@ -163,3 +163,24 @@ func TestADeletedProfileLeavesARunningAgentOnIt(t *testing.T) {
 		t.Errorf("switching off a deleted profile: %+v %v", sw, err)
 	}
 }
+
+func TestResolveModelByProfile(t *testing.T) {
+	w := startReopen(t)
+	setProfile(t, w, "quick", `{"note":"x","kind":"claude","tier":"mid","model":["haiku","sonnet"],"effort":"low"}`)
+	setProfile(t, w, "gem", `{"note":"x","kind":"agy","tier":"strong"}`)
+	r, err := w.device.Mesh.ResolveModel(context.Background(), connect.NewRequest(&v1.ResolveModelRequest{Profile: "quick"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Msg.Kind != "claude" || r.Msg.Tier != "mid" || r.Msg.Profile != "quick" || r.Msg.Model != "haiku" || r.Msg.Effort != "low" {
+		t.Errorf("resolved %+v", r.Msg)
+	}
+	if _, err := w.device.Mesh.ResolveModel(context.Background(), connect.NewRequest(&v1.ResolveModelRequest{
+		Profile: "gem", Kind: "claude"})); err == nil || !strings.Contains(err.Error(), "not claude") {
+		t.Errorf("a profile of another kind: %v", err)
+	}
+	if _, err := w.device.Mesh.ResolveModel(context.Background(), connect.NewRequest(&v1.ResolveModelRequest{
+		Profile: "quick", Tier: "mid"})); err == nil || !strings.Contains(err.Error(), "tier or a profile") {
+		t.Errorf("a tier with a profile: %v", err)
+	}
+}

@@ -219,7 +219,7 @@ func (d *Daemon) agyAvailable(r store.Reader, tier string) (bool, string) {
 	}
 	chain, effort, err := d.tierChain(r, "agy", tier)
 	if err != nil {
-		return true, ""
+		return false, "" // a tier or profile agy has none of (a cross-kind profile): not for this slot
 	}
 	if e, err := d.reviewEffort(r, "agy", tier, false); err == nil && e != "" {
 		effort = e
@@ -253,7 +253,7 @@ func (d *Daemon) copilotAvailable(r store.Reader, tier string) (bool, string) {
 		return false, ""
 	}
 	if tier != "" {
-		if _, ok := d.schema.Lookup("tiers." + copilot.Kind + "." + tier + ".model"); !ok {
+		if _, err := d.resolveRoute(r, copilot.Kind, tier); err != nil {
 			return false, fmt.Sprintf("copilot has no %s tier", tier)
 		}
 	}
@@ -276,7 +276,7 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 	}
 	chain, _, err := d.tierChain(r, opencode.Kind, tier)
 	if err != nil {
-		return true, ""
+		return false, "" // a tier or profile OpenCode has none of (a cross-kind profile): not for this slot
 	}
 	chain = d.expandChain(opencode.Kind, chain)
 	if len(chain) == 0 {

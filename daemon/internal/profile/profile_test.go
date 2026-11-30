@@ -134,6 +134,15 @@ func TestCheckRefusesTheStaticBadFields(t *testing.T) {
 	if err := base.Check(testKinds, testEfforts); err != nil {
 		t.Fatalf("base: %v", err)
 	}
+	multibyte := base
+	multibyte.Note = strings.Repeat("é", 150) // 150 characters, 300 bytes
+	if err := multibyte.Check(testKinds, testEfforts); err != nil {
+		t.Errorf("a multibyte note of 150 characters: %v", err)
+	}
+	multibyte.Note = strings.Repeat("é", 201)
+	if err := multibyte.Check(testKinds, testEfforts); err == nil {
+		t.Error("a multibyte note of 201 characters was accepted")
+	}
 	for name, s := range bad {
 		if err := s.Check(testKinds, testEfforts); err == nil {
 			t.Errorf("%s was accepted", name)

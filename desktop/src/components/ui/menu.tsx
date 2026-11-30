@@ -3,11 +3,13 @@ import { Menu as Base } from '@base-ui/react/menu'
 import { Check, MoreHorizontal } from 'lucide-react'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { SkeletonLines } from './skeleton'
 
-/** One entry of a menu: an action, or a line between groups. */
+/** One entry of a menu: an action, a line between groups, or a row of skeleton bars while what it lists is read. */
 export type MenuEntry =
   | { label: string; onSelect: () => void; destructive?: boolean; disabled?: boolean; hint?: string; /** Marks the entry that is current (a radio in a picker). */ checked?: boolean }
   | { heading: string }
+  | { loading: string }
   | 'separator'
 
 const POPUP =
@@ -32,6 +34,16 @@ function Items({ entries }: { entries: MenuEntry[] }) {
       flush(i)
       group = []
       label = e.heading
+    } else if ('loading' in e) {
+      // A disabled item, not a live region: an ARIA menu takes only menuitem, group and separator children.
+      const row = (
+        <Base.Item key={i} disabled className={cn(ITEM, 'pointer-events-none')}>
+          <SkeletonLines lines={2} className="flex-1 py-0" />
+          <span className="sr-only">{e.loading}</span>
+        </Base.Item>
+      )
+      if (group) group.push(row)
+      else out.push(row)
     } else {
       const radio = e.checked !== undefined
       const item = (
@@ -50,9 +62,9 @@ function Items({ entries }: { entries: MenuEntry[] }) {
 }
 
 /** A menu behind a button (the ⋯ on a row, the footer's + and Hosts). */
-export function ActionMenu({ entries, trigger, side = 'bottom', align = 'start' }: { entries: MenuEntry[]; trigger: React.ReactElement<Record<string, unknown>>; side?: 'top' | 'bottom' | 'left' | 'right'; align?: 'start' | 'center' | 'end' }) {
+export function ActionMenu({ entries, trigger, side = 'bottom', align = 'start', onOpenChange }: { entries: MenuEntry[]; trigger: React.ReactElement<Record<string, unknown>>; side?: 'top' | 'bottom' | 'left' | 'right'; align?: 'start' | 'center' | 'end'; /** Told when it opens or closes: a menu that lists what a host has reads it then. */ onOpenChange?: (open: boolean) => void }) {
   return (
-    <Base.Root>
+    <Base.Root onOpenChange={(open) => onOpenChange?.(open)}>
       <Base.Trigger render={trigger} />
       <Base.Portal>
         <Base.Positioner side={side} align={align} sideOffset={4} className="z-50">

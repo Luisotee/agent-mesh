@@ -27,8 +27,6 @@ import dev.agentmesh.android.chat.unseenCount
 import dev.agentmesh.android.chat.mergeTimeline
 import dev.agentmesh.android.chat.quoteReply
 import dev.agentmesh.android.chat.stamped
-import dev.agentmesh.android.derive.messagesOf
-import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.messages.MessageCard
 import dev.agentmesh.android.ui.LocalReducedMotion
@@ -42,6 +40,7 @@ import dev.agentmesh.android.ui.motionItem
 import dev.agentmesh.android.ui.SkeletonLines
 import dev.agentmesh.android.ui.Skeleton
 import dev.agentmesh.android.ui.LocalMeshTheme
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.agentmesh.android.derive.hueOf
@@ -63,7 +62,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
@@ -114,11 +112,12 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.chat.toBlocks
 import dev.agentmesh.android.chat.toolsSummary
 import dev.agentmesh.android.derive.statusSentence
-import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.ui.MonoSmall
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.messages.MarkdownCache
+import dev.agentmesh.android.ui.rememberChatScreenState
+import dev.agentmesh.android.ui.statusLine
 import dev.agentmesh.android.ui.messages.MarkdownText
 import dev.agentmesh.android.ui.messages.isLong
 import dev.agentmesh.android.ui.messages.preview
@@ -127,6 +126,8 @@ import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** True for a device the host lets read but not act (it refuses a prompt, a switch or a hold). */
@@ -156,10 +157,10 @@ fun ChatTab(
     val scope = actionScope ?: ownScope
     val sync = remember(runtime, agentId) { ChatSync(ownScope, runtime::api, agentId, warm = { MarkdownCache.warm(it) }) }
     DisposableEffect(sync) { onDispose { sync.stop() } }
-    val host by runtime.state.collectAsStateWithLifecycleCompat()
-    val agent = host.agents[agentId] ?: return
+    val screen = rememberChatScreenState(runtime, agentId)
+    val agent = screen.agent ?: return
     val chat by sync.state.collectAsStateWithLifecycleCompat()
-    val connected = host.conn is ConnState.Ready
+    val connected = screen.connected
 
     // Another conversation (a reopen, /clear): what was held is not it.
     LaunchedEffect(sync, agent.sessionId) { sync.reset() }
@@ -187,14 +188,12 @@ fun ChatTab(
     // doorbell lines stay until then (and for a closed run, whose messages are not loaded), and a reconnect, which keeps what
     // is held, does not flash them back.
     val runId = agent.runId
-    val messages = remember(host.messages, agentId) { messagesOf(host.messages, agentId) }
-    val messagesFailed = runId in host.messagesFailed
-    val waitingOn = remember(host.waiting, host.runs, host.agents, host.messages, agentId) {
-        waitingAllFor(host).filter { it.agent.id == agentId }.mapNotNull { it.message?.id }.toSet()
-    }
+    val messages = screen.messages
+    val messagesFailed = screen.messagesFailed
+    val waitingOn = screen.waitingOn
     // Cards stand in for the doorbell lines only once the run's history has loaded, and stay so over a reconnect (which
     // keeps what is held): a live message before the load must not hide the older lines, nor a failed load all of them.
-    val loaded = runId in host.messagesLoaded
+    val loaded = screen.loaded
     var loadedOnce by remember(runId) { mutableStateOf(false) }
     LaunchedEffect(loaded) { if (loaded) loadedOnce = true }
     val known = loaded || loadedOnce
@@ -211,7 +210,7 @@ fun ChatTab(
     LaunchedEffect(sentCount) { if (sentCount > 0) { sync.afterSend(); delay(SENT_SHOWN_MS + 500); runtime.settleOutbox(agentId, blocks, chat.loaded) } }
     // The cards' bodies are parsed ahead as well (the newest first), as the transcript's replies are by the sync.
     LaunchedEffect(messages) { MarkdownCache.warm(messages.takeLast(30).reversed().map { if (isLong(it.body)) preview(it.body) else it.body }) }
-    val readOnly = isReadOnlyDevice(host)
+    val readOnly = screen.readOnly
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(60_000); value = System.currentTimeMillis() } }
     // The user's own words are tinted with the project's identity hue (the same colour on the desktop).
     val s = MaterialTheme.colorScheme
@@ -228,7 +227,7 @@ fun ChatTab(
     // The end follows new entries (the last one changed, or its tool calls grew), not earlier ones coming in above: the
     // header is item 0, so the last entry is item `entries.size`.
     val last = entries.lastOrNull()
-    val queued = host.prompts[agentId].orEmpty()
+    val queued = screen.queued
     // What a take-back said (the host refused, or the prompt was already typed): here, not in the queue, which may be gone by then.
     var queueNote by remember { mutableStateOf("") }
     // The queue stands under the conversation as one more item: the end is that, when there is a queue.
@@ -266,7 +265,7 @@ fun ChatTab(
     val quote: ((String) -> Unit)? = if (promptRefusal(agent, readOnly).isEmpty()) ({ text -> draftState.edit { val q = quoteReply(text); replace(0, 0, q); selection = TextRange(q.length) } }) else null
     // What waits to be typed: listed when the chat is shown and again when the agent's state changes (what it waits for
     // follows it) or after a snapshot, kept by the host's events in between.
-    LaunchedEffect(runtime, agentId, agent.state, host.snapshots, connected) { if (connected) runtime.refreshPrompts(agentId) }
+    LaunchedEffect(runtime, agentId, agent.state, screen.snapshots, connected) { if (connected) runtime.refreshPrompts(agentId) }
 
     // What came in below while the reader was up in the history: the entries after the last one they were at the end for.
     var seenLast by remember { mutableStateOf<String?>(null) }
@@ -311,10 +310,10 @@ fun ChatTab(
             items(entries, key = { it.id }, contentType = { if (it is Entry.Card) "card" else "chat" }) { e ->
                 Box(motionItem(glide = false)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (e.id in stamps) Text(ago(entryTime(e) - host.clockSkewMs, now), Modifier.fillMaxWidth().testTag("chat-time"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        if (e.id in stamps) Text(ago(entryTime(e) - screen.clockSkewMs, now), Modifier.fillMaxWidth().testTag("chat-time"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         when (e) {
                             is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat)
-                            is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = host.clockSkewMs, canAnswer = !readOnly)
+                            is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
                 }
@@ -335,11 +334,11 @@ fun ChatTab(
             )
         }
         }
-        if (working && agent.stateDetail.isNotEmpty()) {
-            Text(
-                "Working: ${agent.stateDetail}", Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("chat-status"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+        // One line under the chat, always present: an empty line of the same style sets the height at any font scale, so the
+        // list above never changes size when the working detail (or a skeleton) fills the slot (the desktop's status row).
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text(" ", style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+            ChatStatusLine(runtime, agentId, Modifier.align(Alignment.CenterStart))
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
@@ -589,6 +588,13 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
             "From the mesh: ${block.entry.text.replace(Regex("^📬\\s*\\[mesh]\\s*"), "")}",
             Modifier.fillMaxWidth().testTag("chat-mesh"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // What the CLI wrote into the conversation itself (a background job's notification, an interrupted turn): an
+        // event, not the user's prompt.
+        is Block.Event -> Text(
+            block.entry.text,
+            Modifier.fillMaxWidth().testTag("chat-event"), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
         // The reply: full-width prose, no bubble and no avatar.
         is Block.Assistant -> Box(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-assistant")) {
@@ -627,6 +633,22 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
 
 /** The lines of a tool's answer shown before Show all. */
 private const val TOOL_RESULT_LINES = 8
+
+@Composable
+private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier) {
+    val initial = remember(runtime, agentId) { runtime.state.value.statusLine(agentId) }
+    val line by remember(runtime, agentId) { runtime.state.map { it.statusLine(agentId) }.distinctUntilChanged() }
+        .collectAsStateWithLifecycleCompat(initial)
+    if (!line.working) return
+    if (line.detail.isNotEmpty()) {
+        Text(
+            "Working: ${line.detail}", modifier.fillMaxWidth().testTag("chat-status"),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    } else {
+        Skeleton(modifier.width(120.dp).semantics { contentDescription = "Working" }.testTag("chat-status-skeleton"), height = 8.dp, radius = 4.dp)
+    }
+}
 
 @Composable
 private fun ToolCallRow(call: ToolCall) {

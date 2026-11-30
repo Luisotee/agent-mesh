@@ -319,16 +319,16 @@ func checkProfiles(v any) error {
 	if err != nil {
 		return err
 	}
-	builtins := map[string]bool{}
+	builtins := map[string]struct{ kind, tier string }{}
 	for _, t := range tierDefaults {
-		builtins[t.kind+"-"+t.tier] = true
+		builtins[t.kind+"-"+t.tier] = struct{ kind, tier string }{t.kind, t.tier}
 	}
 	for _, s := range specs {
 		if err := s.Check(AgentKinds, Efforts); err != nil {
 			return err
 		}
-		if builtins[s.Name] {
-			return fmt.Errorf("profile %q is the name of a built-in profile: edit tiers.%s.%s.* instead", s.Name, s.Kind, s.Tier)
+		if b, ok := builtins[s.Name]; ok {
+			return fmt.Errorf("profile %q is the name of a built-in profile: edit tiers.%s.%s.* instead", s.Name, b.kind, b.tier)
 		}
 	}
 	return nil
@@ -437,7 +437,7 @@ func DefaultLeaves() []Leaf {
 			Leaf{Key: p + "note", Label: name + "when to pick it", Group: GroupAgents, Advanced: true, Type: String, Default: noteOf(t.tier, t.note), Summary: who + "when the root should pick it"})
 	}
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Type: JSON, Default: map[string]any{},
-		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note (set with `mesh profile-set`; a plugin may ship `profiles/<name>.md`)",
+		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
 	ls = append(ls, planLeaves()...)
 	ls = append(ls, roleLeaves()...)
