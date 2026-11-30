@@ -24,7 +24,9 @@ import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.ui.AgentMeshTheme
+import dev.agentmesh.android.chat.Attached
 import dev.agentmesh.android.ui.AgentScreen
+import dev.agentmesh.android.ui.chat.ChatTab
 import dev.agentmesh.android.ui.AllHostsDockScreen
 import dev.agentmesh.android.ui.HomeScreen
 import dev.agentmesh.android.ui.rememberSidebar
@@ -583,6 +585,21 @@ class AgentChatScreenTest {
         show(host(worker))
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Context 12k/200k").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("chat-output").assertIsDisplayed()
+    }
+
+    @Test fun `a staged file is the state the screen holds, by the name it was picked by`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        val files = androidx.compose.runtime.mutableStateOf(listOf(Attached("/home/u/att/a1.png", "Screenshot 1.png")))
+        compose.setContent {
+            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { ChatTab(rt, "w1", attachments = files) } }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("attachments").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Screenshot 1.png").assertIsDisplayed()
+        // The state is the screen's: what it drops, the composer drops (the terminal toggle keeps it the other way).
+        files.value = emptyList()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("attachments").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun `a prompt's file lines are chips above its words`() {

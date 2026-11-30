@@ -44,4 +44,11 @@ class AttachmentsTest {
         assertEquals(emptyList<String>(), none)
         assertEquals("just words\nwith a line", body)
     }
+
+    @Test fun `only Claude and agy take an attachment today`() {
+        assertEquals("", dev.agentmesh.android.chat.attachmentsUnsupported("claude"))
+        assertEquals("", dev.agentmesh.android.chat.attachmentsUnsupported("agy"))
+        assertTrue(dev.agentmesh.android.chat.attachmentsUnsupported("opencode").contains("isn't checked"))
+        assertTrue(dev.agentmesh.android.chat.attachmentsUnsupported("copilot").isNotEmpty())
+    }
 }

@@ -6,6 +6,17 @@ package dev.agentmesh.android.chat
  * tool. The desktop's `attachments.ts`, without the thumbnails (the host's files are never fetched back).
  */
 
+/** A file stored on the host for a prompt: its host path (what the prompt names) and the name it was picked by (what the chip says). */
+class Attached(val path: String, val name: String)
+
+/**
+ * Why an agent's CLI can't take attachments in a prompt, or "" when it can. Claude Code reads an image or any file with its
+ * Read tool and agy with read_file; OpenCode's and Copilot's are not checked yet (TODO.md). The desktop's
+ * `imagesUnsupported`.
+ */
+fun attachmentsUnsupported(kind: String): String =
+    if (kind == "claude" || kind == "agy") "" else "Attachments aren't available for $kind yet: its CLI reading a file isn't checked."
+
 /** The images the host knows by their bytes, by type, with the extension it wants. */
 val IMAGE_TYPES = mapOf("image/png" to ".png", "image/jpeg" to ".jpg", "image/gif" to ".gif", "image/webp" to ".webp")
 const val MAX_ATTACHMENT = 10 shl 20

@@ -59,8 +59,9 @@ import dev.agentmesh.android.ui.messages.SendMessageSheet
 /**
  * One agent, chat first: its conversation is the screen, with the mesh's messages to and from it as cards in place. The top
  * bar has its vendor and state, `>_` to swap the chat for its terminal, and ⋯ for the details
- * (pull requests, the agent tree, cost, branch, a message to it, Stop). Under it, the model (a tap changes it) and a strip with
- * the agent's tree: a tap switches agent. [initialTab] only says which view opens: the terminal, or else the chat.
+ * (pull requests, the agent tree, cost, branch, a message to it, Shut down). Under it, a strip with the agent's tree: a
+ * tap switches agent. The composer bar below holds the model, the file attach and the context meter. [initialTab] only
+ * says which view opens: the terminal, or else the chat.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +81,8 @@ fun AgentScreen(
     val prefs = LocalContainer.current.prefs
     val actionScope = androidx.compose.runtime.rememberCoroutineScope()
     val draft = rememberTextFieldState(remember(runtime.hostId, agentId) { prefs.draft(runtime.hostId, agentId) })
+    // Staged files live here beside the draft, so the chat↔terminal toggle (which disposes the chat) doesn't lose them.
+    val attachments = remember(runtime.hostId, agentId) { androidx.compose.runtime.mutableStateOf(emptyList<dev.agentmesh.android.chat.Attached>()) }
     LaunchedEffect(draft, runtime.hostId, agentId) {
         snapshotFlow { draft.text.toString() }.drop(1).debounce(400).collect { prefs.setDraft(runtime.hostId, agentId, it) }
     }
@@ -139,7 +142,7 @@ fun AgentScreen(
                 label = "chat-or-terminal",
             ) { showTerminal ->
                 if (showTerminal) TerminalTab(runtime, agentId, Modifier.fillMaxSize())
-                else ChatTab(runtime, agentId, Modifier.fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope)
+                else ChatTab(runtime, agentId, Modifier.fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments)
             }
         }
         if (details) DetailsSheet(

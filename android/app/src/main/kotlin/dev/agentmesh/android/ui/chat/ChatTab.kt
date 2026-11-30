@@ -123,8 +123,10 @@ import dev.agentmesh.android.chat.POLL_MS
 import dev.agentmesh.android.chat.SETTLE_MS
 import dev.agentmesh.android.chat.ToolCall
 import dev.agentmesh.android.chat.indexOfBlock
+import dev.agentmesh.android.chat.Attached
 import dev.agentmesh.android.chat.attachName
 import dev.agentmesh.android.chat.attachProblem
+import dev.agentmesh.android.chat.attachmentsUnsupported
 import dev.agentmesh.android.chat.attachRef
 import dev.agentmesh.android.chat.complete
 import dev.agentmesh.android.chat.endsSession
@@ -169,7 +171,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange as ComposeTextRange
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -195,6 +199,8 @@ fun ChatTab(
     draftState: TextFieldState = rememberTextFieldState(),
     /** Where a send and a take-back run: the screen's, which outlives this view (the terminal toggle leaves it), so a refusal can still put the text back. */
     actionScope: kotlinx.coroutines.CoroutineScope? = null,
+    /** The files staged for this chat: held by the screen beside the draft, so the terminal toggle doesn't lose them. */
+    attachments: androidx.compose.runtime.MutableState<List<Attached>> = remember { mutableStateOf(emptyList()) },
 ) {
     val ownScope = rememberCoroutineScope()
     val scope = actionScope ?: ownScope
@@ -387,7 +393,7 @@ fun ChatTab(
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
-        PromptComposer(runtime, host, agent, readOnly, connected, draftState, hue, scope, onSending = { stick = true }, openTerminal = openTerminal)
+        PromptComposer(runtime, agent, readOnly, connected, draftState, hue, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal)
     }
 }
 
@@ -526,8 +532,9 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 
 @Composable
 private fun PromptComposer(
-    runtime: HostRuntime, host: HostState, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
-    scope: kotlinx.coroutines.CoroutineScope, onSending: () -> Unit, openTerminal: () -> Unit,
+    runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
+    scope: kotlinx.coroutines.CoroutineScope, attachmentsState: androidx.compose.runtime.MutableState<List<Attached>>,
+    onSending: () -> Unit, openTerminal: () -> Unit,
 ) {
     var stopping by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -537,8 +544,9 @@ private fun PromptComposer(
     // interrupt key is known to the host (the desktop's Stop shows for it alone as well).
     val working = agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || atPrompt
     val canStop = agent.kind == "claude"
-    // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached.
-    var attachments by remember(agent.id) { mutableStateOf(emptyList<String>()) }
+    // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached. The
+    // screen holds them beside the draft, so the chat↔terminal toggle doesn't lose them.
+    val attachments = attachmentsState.value
     val blank = draft.text.isBlank() && attachments.isEmpty()
     // Not at a prompt: Esc there would deny or dismiss the dialog the agent waits on, not stop a turn.
     // Not for a moment after a send either: the box is empty then, and a second tap on the same spot must not stop the turn.
@@ -558,11 +566,12 @@ private fun PromptComposer(
         error = ""
         scope.launch {
             try {
-                val picked = readPicked(context, uri) ?: throw IllegalArgumentException("That file couldn't be read.")
+                // The read can be a multi-MB document (from a cloud provider: a network fetch): never on the main thread.
+                val picked = withContext(Dispatchers.IO) { readPicked(context, uri) } ?: throw IllegalArgumentException("That file couldn't be read.")
                 val problem = attachProblem(picked.bytes.size.toLong())
                 if (problem.isNotEmpty()) throw IllegalArgumentException(problem)
                 val path = runtime.connectedApi().addAttachment(agent.id, attachName(picked.name, picked.type), picked.bytes)
-                attachments = attachments + path
+                attachmentsState.value = attachmentsState.value + Attached(path, picked.name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -658,20 +667,22 @@ private fun PromptComposer(
         // (now, or when the connection is back): what is typed meanwhile is a new prompt, and a draft saved when the screen is
         // left is not the one in flight. A refusal stays on its bubble, with Retry and Edit.
         draft.clearText()
-        attachments = emptyList()
+        attachmentsState.value = emptyList()
         justSent = true
         sends++
         onSending()
         runtime.say(agent.id, body)
-        val cmd = invoked(body, commands)
+        // Only what was typed can be a command: an attachment line comes first and never starts with `/`.
+        val cmd = invoked(splitRefs(body).second, commands)
         if (cmd != null && opensDialog(cmd.command, cmd.args)) commandNote = "That command opens a dialog in the terminal, which the chat can't show."
     }
     fun send() {
         val typedBody = draft.text.toString().trim()
-        val body = (attachments.map(::attachRef) + listOfNotNull(typedBody.ifEmpty { null })).joinToString("\n")
+        val body = (attachments.map { attachRef(it.path) } + listOfNotNull(typedBody.ifEmpty { null })).joinToString("\n")
         if (body.isEmpty()) return
-        // `/exit` and the like end the CLI: ask first. The list may not be here yet, so the question is still asked for the commands the CLIs have.
-        if (endsSession(body, commands)) { confirming = body; return }
+        // `/exit` and the like end the CLI: ask first. Only the typed words can be a command (an attachment line is not),
+        // and the list may not be here yet, so the question is still asked for the commands the CLIs have.
+        if (endsSession(splitRefs(body).second, commands)) { confirming = body; return }
         commit(body)
     }
     fun stop() {
@@ -709,7 +720,7 @@ private fun PromptComposer(
         }
         // The composer's bar: attach, the model it runs on, and how full its context is.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IconButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = why.isEmpty() && !attaching, modifier = Modifier.testTag("attach")) {
+            IconButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = why.isEmpty() && !attaching && attachmentsUnsupported(agent.kind).isEmpty(), modifier = Modifier.testTag("attach")) {
                 Icon(Icons.Default.Add, "Attach a file")
             }
             ModelChip(runtime, agent, canChange = why.isEmpty(), modifier = Modifier.widthIn(max = 190.dp))
@@ -718,13 +729,15 @@ private fun PromptComposer(
             ContextMeterBar(runtime, agent)
         }
         if (attaching) Text("Uploading the file…", Modifier.testTag("attaching"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (why.isEmpty() && attachmentsUnsupported(agent.kind).isNotEmpty()) Text(attachmentsUnsupported(agent.kind), Modifier.testTag("attach-unsupported"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (attachments.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                attachments.forEach { path ->
+                attachments.forEach { a ->
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(path.substringAfterLast('/').ifEmpty { path }, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            IconButton(onClick = { attachments = attachments - path }, Modifier.size(32.dp).testTag("detach")) { Icon(Icons.Default.Close, "Remove the file", Modifier.size(16.dp)) }
+                            // The name it was picked by; the host's own path is an id (the sent bubble can only show that basename).
+                            Text(a.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            IconButton(onClick = { attachmentsState.value = attachmentsState.value.filter { it.path != a.path } }, Modifier.size(32.dp).testTag("detach")) { Icon(Icons.Default.Close, "Remove the file", Modifier.size(16.dp)) }
                         }
                     }
                 }
@@ -735,7 +748,7 @@ private fun PromptComposer(
                 Text("Use: $suggestion", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (popupOpen) CommandPopup(items, active, onActive = { active = it }, onPick = ::pick, loading = loadingCommands)
+        if (popupOpen) CommandPopup(items, active, onPick = ::pick, loading = loadingCommands)
         // The line round the box takes the project's colour while it is focused. A box that is empty while the agent
         // works has Stop where Send is; typing turns it back into Send, which queues.
         MarkdownField(
@@ -852,7 +865,7 @@ private fun ContextMeterBar(runtime: HostRuntime, agent: Agent) {
  * highlighted one taken by a tap or by Tab/Enter on a keyboard. What the host lists, nothing of the app's own.
  */
 @Composable
-private fun CommandPopup(items: List<AgentCommand>, active: Int, onActive: (Int) -> Unit, onPick: (AgentCommand) -> Unit, loading: Boolean) {
+private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentCommand) -> Unit, loading: Boolean) {
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("command-popup")) {
         if (loading && items.isEmpty()) {
             SkeletonLines("Loading the commands", Modifier.padding(12.dp), lines = 2)

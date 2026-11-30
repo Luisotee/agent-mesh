@@ -99,4 +99,11 @@ class ComposerCommandsTest {
         assertEquals(PopupKey.None, popupKey("Tab", false, true, false, 0, 3, false))
         assertEquals(PopupKey.None, popupKey("Enter", false, false, false, 0, 0, false))
     }
+
+    @Test fun `an attachment line before a command does not hide that it ends the CLI`() {
+        // What the composer does: the command is read from the text after the attachment lines.
+        val body = "[file: /home/u/att/notes.txt]\n/exit"
+        assertTrue(endsSession(dev.agentmesh.android.chat.splitRefs(body).second, emptyList()))
+        assertEquals("compact", invoked(dev.agentmesh.android.chat.splitRefs("[image: /a/b.png]\n/compact go").second, commands)?.command?.name)
+    }
 }

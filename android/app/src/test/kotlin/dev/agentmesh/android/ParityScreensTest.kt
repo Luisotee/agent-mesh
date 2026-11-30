@@ -282,6 +282,15 @@ class ParityScreensTest {
         assertEquals(1, api.modelChecks)
     }
 
+    @Test fun `an executing worker's model sheet ticks its execution tier, not the planning one`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
+        NotificationsTest.api = api
+        val exec = worker.toBuilder().setPhase(dev.agentmesh.gen.agentmesh.v1.AgentPhase.AGENT_PHASE_EXECUTING).setTier("mid").setExecTier("strong").build()
+        show { AgentScreen(host(exec), "w1", {}) }
+        compose.onNodeWithTag("change-model").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("(tier strong)", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun `an effort alone, and a model id the host's list lacks, and its refusal in its own words`() {
         api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
         NotificationsTest.api = api

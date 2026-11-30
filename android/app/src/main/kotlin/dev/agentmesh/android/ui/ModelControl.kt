@@ -42,6 +42,7 @@ import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.runsOn
 import dev.agentmesh.android.derive.tiersOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -87,6 +88,8 @@ fun PendingSwitch(agent: Agent, modifier: Modifier = Modifier) {
 private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val tiers = remember(state.settings.keys, agent.kind) { tiersOf(state.settings.keys, agent.kind) }
+    // An executing worker keeps its planning tier in `tier` and runs on `execTier` (the desktop's runTier).
+    val runTier = if (agent.phase == AgentPhase.AGENT_PHASE_EXECUTING && agent.execTier.isNotEmpty()) agent.execTier else agent.tier
     var families by remember { mutableStateOf(emptyList<String>()) }
     var other by remember { mutableStateOf("") }
     var typing by remember { mutableStateOf(false) }
@@ -120,13 +123,13 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
             Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Change ${agent.name}'s model", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Each pick reopens the same conversation: nothing is briefed again. Now: ${runsOn(agent).ifEmpty { agent.kind }}${if (agent.tier.isNotEmpty()) " (tier ${agent.tier})" else ""}",
+                    "Each pick reopens the same conversation: nothing is briefed again. Now: ${runsOn(agent).ifEmpty { agent.kind }}${if (runTier.isNotEmpty()) " (tier ${runTier})" else ""}",
                     Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     item { GroupLabel("Tier") }
                     items(tiers) { t ->
-                        ChoiceRow("/tier $t", checked = agent.tier == t, enabled = connected && !busy, tag = "tier-$t") { pick(tier = t) }
+                        ChoiceRow("/tier $t", checked = runTier == t, enabled = connected && !busy, tag = "tier-$t") { pick(tier = t) }
                     }
                     item { GroupLabel("Model") }
                     items(families) { f ->
