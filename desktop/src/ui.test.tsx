@@ -727,6 +727,29 @@ describe('SpawnDialog', () => {
     expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ profile: 'quick', tier: '' })
   })
 
+  it('offers each single profile, qualifying a plugin one, and sends that ref', async () => {
+    const { host, wrap, client } = fixture()
+    const list = [
+      create(ProfileSchema, { name: 'quick', kind: 'claude', tier: 'mid', note: 'mine', source: 'user' }),
+      create(ProfileSchema, { name: 'quick', kind: 'claude', tier: 'strong', note: 'shadowed', source: 'plugin:agent-mesh', shadowedBy: 'user' }),
+      create(ProfileSchema, { name: 'gem', kind: 'claude', tier: 'strong', note: 'plugin only', source: 'plugin:agent-mesh' }),
+    ]
+    host.store.setState({ agents: {}, profiles: list })
+    const { SpawnDialog, profilesOf, profileRefOf } = await import('./components/spawn-dialogs')
+    // The shadowed plugin row is not offered; the unique plugin one is qualified for the host.
+    expect(profilesOf(list, 'claude').map(profileRefOf)).toEqual(['quick', 'agent-mesh:gem'])
+    render(wrap(<SpawnDialog host={host} runId="r1" trigger={<button type="button">add</button>} />))
+    await userEvent.click(screen.getByRole('button', { name: 'add' }))
+    await userEvent.type(screen.getByLabelText('Repository'), '/p/app')
+    await userEvent.type(screen.getByLabelText('Slug'), 'fix')
+    const select = screen.getByLabelText('Profile')
+    expect(within(select).queryAllByRole('option', { name: /quick/ })).toHaveLength(1)
+    await userEvent.selectOptions(select, 'agent-mesh:gem')
+    await userEvent.click(screen.getByRole('button', { name: 'Start agent' }))
+    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
+    expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ profile: 'agent-mesh:gem', tier: '' })
+  })
+
   it('offers the tiers the host defines for the CLI, and never leaves a worker with none', async () => {
     const { host, wrap } = fixture()
     host.store.setState({ agents: {}, settings: Object.fromEntries(['tiers.claude.light.model', 'tiers.claude.deep.effort', 'tiers.agy.fast.model'].map((k) => [k, {} as never])) })

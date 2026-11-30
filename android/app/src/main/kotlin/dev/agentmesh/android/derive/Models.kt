@@ -37,6 +37,10 @@ fun tiersOf(settingKeys: Collection<String>, kind: String): List<String> {
     return if (found.isNotEmpty()) found.toList() else FALLBACK_TIERS
 }
 
-/** The host's own and plugins' profiles for a CLI: a built-in (`source: "tier"`) is already in the tier list. */
+/** What a spawn or switch sends for a profile: a plugin's is `<plugin>:<name>`, a user's its name. */
+fun profileRefOf(p: Profile): String = if (p.source.startsWith("plugin:")) "${p.source.removePrefix("plugin:")}:${p.name}" else p.name
+
+/** The host's own and plugins' profiles for a CLI: a built-in is in the tier list, and a shadowed or ambiguous
+ * name would send a different profile than the one picked. */
 fun profilesOf(profiles: List<Profile>, kind: String): List<Profile> =
-    profiles.filter { it.kind == kind && it.source != "tier" && it.error.isEmpty() }
+    profiles.filter { it.kind == kind && it.source != "tier" && it.error.isEmpty() && it.shadowedBy.isEmpty() }

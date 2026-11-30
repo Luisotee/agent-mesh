@@ -34,6 +34,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.EFFORTS
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.pendingText
+import dev.agentmesh.android.derive.profileRefOf
 import dev.agentmesh.android.derive.profilesOf
 import dev.agentmesh.android.derive.runsOn
 import dev.agentmesh.android.derive.tiersOf
@@ -75,6 +76,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
     val profiles = remember(state.profiles, agent.kind) { profilesOf(state.profiles, agent.kind) }
     var by by remember { mutableStateOf(By.Tier) }
     var profile by remember { mutableStateOf("") }
+    val bys = By.entries.filter { it != By.Profile || profiles.isNotEmpty() }
     var tier by remember { mutableStateOf(if (agent.tier in tiers) agent.tier else tiers.first()) }
     var model by remember { mutableStateOf("") }
     var effort by remember { mutableStateOf("") }
@@ -117,14 +119,14 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
             Text("Change ${agent.name}'s model", style = MaterialTheme.typography.titleMedium)
             Text("The host reopens the same conversation on the new model: nothing is briefed again. Now: ${runsOn(agent).ifEmpty { agent.kind }}${if (agent.tier.isNotEmpty()) " (tier ${agent.tier})" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                By.entries.forEach { b -> FilterChip(selected = by == b, onClick = { by = b }, label = { Text(b.label) }, modifier = Modifier.testTag("by-${b.name}")) }
+                bys.forEach { b -> FilterChip(selected = by == b, onClick = { by = b }, label = { Text(b.label) }, modifier = Modifier.testTag("by-${b.name}")) }
             }
             when (by) {
                 By.Tier -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tiers.forEach { t -> FilterChip(selected = tier == t, onClick = { tier = t }, label = { Text(t) }, modifier = Modifier.testTag("tier-$t")) }
                 }
                 By.Profile -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    profiles.forEach { p -> FilterChip(selected = profile == p.name, onClick = { profile = p.name }, label = { Text(p.name) }, modifier = Modifier.testTag("profile-${p.name}")) }
+                    profiles.forEach { p -> val ref = profileRefOf(p); FilterChip(selected = profile == ref, onClick = { profile = ref }, label = { Text(p.name) }, modifier = Modifier.testTag("profile-$ref")) }
                 }
                 By.Model -> {
                     OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Model") }, singleLine = true, placeholder = { Text("sonnet") },

@@ -137,7 +137,7 @@ class SpawnSheetTest {
     @Test fun `a profile pick sends the profile, not a tier, and shows its tier class`() {
         api = RecordingApi().apply {
             projects = listOf(Project.newBuilder().setPath("/home/u/shop-api").setName("shop-api").build())
-            profiles = listOf(dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("quick").setKind("claude").setTier("strong").setNote("quick work").setSource("user").build())
+            profiles = listOf(dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("quick").setKind("claude").setTier("strong").setNote("quick work").setSource("plugin:agent-mesh").build())
         }
         NotificationsTest.api = api
         val rt = host(ActorClass.ACTOR_CLASS_DEVICE)
@@ -146,11 +146,12 @@ class SpawnSheetTest {
         compose.onNodeWithTag("run-title").performTextInput("Fix the typo")
         waitUntil { compose.onAllNodesWithTag("repo-/home/u/shop-api").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("repo-/home/u/shop-api").performScrollTo().performClick()
-        waitUntil { compose.onAllNodesWithTag("profile-quick").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("profile-quick").performScrollTo().performClick()
+        waitUntil { compose.onAllNodesWithTag("profile-agent-mesh:quick").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("profile-agent-mesh:quick").performScrollTo().performClick()
         compose.onNodeWithTag("spawn-go").performScrollTo().performClick()
         waitUntil { api.spawns.isNotEmpty() }
-        assertEquals(listOf("quick"), api.spawnProfiles.toList())
+        // A plugin's profile goes out qualified, so the host cannot take it for a user profile of the same name.
+        assertEquals(listOf("agent-mesh:quick"), api.spawnProfiles.toList())
         // The profile's own tier class is what the host records; the request carries no tier.
         assertEquals("", api.spawns.single()[5])
     }

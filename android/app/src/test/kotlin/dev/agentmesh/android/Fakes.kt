@@ -251,6 +251,7 @@ class RecordingApi : MeshApi {
     override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String): dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse {
         failSwitch?.let { throw it }
         switches += listOf(agent, tier, model, effort)
+        switchProfiles += profile
         return dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse.getDefaultInstance()
     }
 
@@ -338,6 +339,7 @@ class RecordingApi : MeshApi {
     /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task. */
     val spawns = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
     val spawnProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
+    val switchProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
     @Volatile var failSpawn: Exception? = null
 
     @Volatile var profiles: List<dev.agentmesh.gen.agentmesh.v1.Profile> = emptyList()

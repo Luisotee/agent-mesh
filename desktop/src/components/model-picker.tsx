@@ -12,7 +12,7 @@ import { AgentPhase, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { EFFORTS, familiesOf, pendingText, refusal, runsOn } from '@/models'
 import { cn } from '@/lib/utils'
-import { tiersOf } from './spawn-dialogs'
+import { profileRefOf, profilesOf, tiersOf } from './spawn-dialogs'
 import { modelVendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
 

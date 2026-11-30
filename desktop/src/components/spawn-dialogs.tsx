@@ -79,9 +79,15 @@ export function tiersOf(settings: Record<string, unknown>, kind: string): string
   return found.size > 0 ? [...found] : FALLBACK_TIERS
 }
 
-/** The host's own and plugins' profiles for a CLI: a built-in (`source: "tier"`) is already in the tier list. */
+/** What a spawn or switch sends for a profile: a plugin's is `<plugin>:<name>`, a user's its name. */
+export function profileRefOf(p: Profile): string {
+  return p.source.startsWith('plugin:') ? `${p.source.slice('plugin:'.length)}:${p.name}` : p.name
+}
+
+/** The host's own and plugins' profiles for a CLI: a built-in is in the tier list, and a shadowed or ambiguous
+ * name would send a different profile than the one picked. */
 export function profilesOf(profiles: Profile[], kind: string): Profile[] {
-  return profiles.filter((p) => p.kind === kind && p.source !== 'tier' && !p.error)
+  return profiles.filter((p) => p.kind === kind && p.source !== 'tier' && !p.error && !p.shadowedBy)
 }
 
 /** SpawnAgent: start an agent in a new worktree of a repo on the host. */
@@ -106,7 +112,7 @@ export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId
   const repos = knownRepos(agents)
   const tiers = useMemo(() => tiersOf(settings, kind.trim()), [settings, kind])
   const choices = useMemo(() => profilesOf(profiles, kind.trim()), [profiles, kind])
-  const chosenProfile = choices.find((p) => p.name === profile)
+  const chosenProfile = choices.find((p) => profileRefOf(p) === profile)
   // Every agent but a lead runs on a tier or a model the user names: the host has no default model, so a worker
   // always has a tier (`mid` when the host has one, else its first). A lead, the user's own session, may take the
   // CLI's default (no tier).
@@ -116,7 +122,7 @@ export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId
     setBusy(true)
     setError('')
     try {
-      await spawnAgent(host.client, { runId, repo: repo.trim(), slug: slug.trim(), role, kind: kind.trim(), tier: chosenProfile ? '' : tier, profile: chosenProfile ? profile : '', model: model.trim(), effort: '', task: task.trim() })
+      await spawnAgent(host.client, { runId, repo: repo.trim(), slug: slug.trim(), role, kind: kind.trim(), tier: chosenProfile ? '' : tier, profile: chosenProfile ? profileRefOf(chosenProfile) : '', model: model.trim(), effort: '', task: task.trim() })
       setOpen(false)
       setSlug('')
       setTask('')
@@ -158,7 +164,7 @@ export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId
             <Field label="CLI">
               <div className="flex items-center gap-2">
                 <VendorIcon vendor={vendorOfKind(kind)} kind={kind} />
-                <Input required value={kind} onChange={(e) => setKind(e.target.value)} />
+                <Input required value={kind} onChange={(e) => { setKind(e.target.value); setProfile('') }} />
               </div>
             </Field>
             <Field label="Tier" hint="What the host runs it on: each tier is a model and effort in the host's settings.">
@@ -168,13 +174,13 @@ export function SpawnDialog({ host, runId, trigger }: { host: HostRuntime; runId
               </Select>
             </Field>
             <Field label="Profile" hint="A named pick beyond the tiers: it sets the tier, a chain, efforts, MCP servers and tools.">
-              <Select value={profile} onChange={(e) => setProfile(e.target.value)}>
+              <Select value={chosenProfile ? profile : ''} onChange={(e) => { setProfile(e.target.value); setModel('') }}>
                 <option value="">None (a tier)</option>
-                {choices.map((p) => <option key={p.name} value={p.name}>{p.name}: {p.note}</option>)}
+                {choices.map((p) => <option key={profileRefOf(p)} value={profileRefOf(p)}>{p.name}: {p.note}</option>)}
               </Select>
             </Field>
             <Field label="Model" hint="Only if you want one named; it replaces the tier's model.">
-              <Input value={model} onChange={(e) => setModel(e.target.value)} />
+              <Input value={model} disabled={!!chosenProfile} onChange={(e) => setModel(e.target.value)} />
             </Field>
           </div>
           <Field label="First message" hint="Sent as a task once the agent is ready.">

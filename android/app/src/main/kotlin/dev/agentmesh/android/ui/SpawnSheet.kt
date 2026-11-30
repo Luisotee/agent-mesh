@@ -41,6 +41,7 @@ import dev.agentmesh.android.derive.knownRepos
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.slugOf
 import dev.agentmesh.android.derive.spawnProblem
+import dev.agentmesh.android.derive.profileRefOf
 import dev.agentmesh.android.derive.profilesOf
 import dev.agentmesh.android.derive.tiersOf
 import dev.agentmesh.android.store.ConnState
@@ -69,7 +70,7 @@ fun SpawnSheet(runtime: HostRuntime, runId: String?, onDismiss: () -> Unit, onSt
     var chosenTier by remember { mutableStateOf<String?>(null) }
     val profiles = remember(state.profiles, form.kind) { profilesOf(state.profiles, form.kind.trim()) }
     var chosenProfile by remember { mutableStateOf<String?>(null) }
-    val profile = chosenProfile?.let { name -> profiles.firstOrNull { it.name == name } }
+    val profile = chosenProfile?.let { ref -> profiles.firstOrNull { profileRefOf(it) == ref } }
     val tier = profile?.tier ?: chosenTier?.takeIf { chosenRole == AgentRole.AGENT_ROLE_ROOT || it in tiers } ?: defaultTier(chosenRole, tiers)
     var withAgent by remember { mutableStateOf(true) }
     var projects by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
@@ -98,7 +99,7 @@ fun SpawnSheet(runtime: HostRuntime, runId: String?, onDismiss: () -> Unit, onSt
                 val api = runtime.connectedApi()
                 val run = runId ?: startedRun ?: api.startRun(title.trim()).id.also { startedRun = it }
                 if (runId != null || withAgent) {
-                    val r = api.spawnAgent(run, current.repo.trim(), current.slug.trim(), current.role, current.kind.trim(), if (profile != null) "" else current.tier, current.model.trim(), current.task.trim(), profile?.name ?: "")
+                    val r = api.spawnAgent(run, current.repo.trim(), current.slug.trim(), current.role, current.kind.trim(), if (profile != null) "" else current.tier, current.model.trim(), current.task.trim(), profile?.let(::profileRefOf) ?: "")
                     onStarted(r.agent.id)
                 }
                 onDismiss()
@@ -147,16 +148,16 @@ fun SpawnSheet(runtime: HostRuntime, runId: String?, onDismiss: () -> Unit, onSt
                 Text("Tier (each is a model and effort in the host's settings)", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (chosenRole == AgentRole.AGENT_ROLE_ROOT) FilterChip(selected = tier.isEmpty() && profile == null, onClick = { chosenTier = ""; chosenProfile = null }, label = { Text("The CLI's default") }, modifier = Modifier.testTag("tier-default"))
-                    tiers.forEach { t -> FilterChip(selected = profile == null && tier == t, onClick = { chosenTier = t }, label = { Text(t) }, modifier = Modifier.testTag("tier-$t")) }
+                    tiers.forEach { t -> FilterChip(selected = profile == null && tier == t, onClick = { chosenTier = t; chosenProfile = null }, label = { Text(t) }, modifier = Modifier.testTag("tier-$t")) }
                 }
                 if (profiles.isNotEmpty()) {
                     Text("Profile (a named pick beyond the tiers)", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        profiles.forEach { p -> FilterChip(selected = profile?.name == p.name, onClick = { chosenProfile = p.name; chosenTier = null }, label = { Text(p.name) }, modifier = Modifier.testTag("profile-${p.name}")) }
+                        profiles.forEach { p -> val ref = profileRefOf(p); FilterChip(selected = chosenProfile == ref, onClick = { chosenProfile = ref; chosenTier = null; form = form.copy(model = "") }, label = { Text(p.name) }, modifier = Modifier.testTag("profile-$ref")) }
                         if (profile != null) FilterChip(selected = false, onClick = { chosenProfile = null }, label = { Text("None (a tier)") }, modifier = Modifier.testTag("profile-none"))
                     }
                 }
-                OutlinedTextField(form.model, { form = form.copy(model = it) }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Or a model by name (optional)") }, singleLine = true)
+                OutlinedTextField(form.model, { form = form.copy(model = it) }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Or a model by name (optional)") }, singleLine = true, enabled = profile == null)
                 MarkdownField(taskBox, Modifier.fillMaxWidth(), tag = "task", placeholder = "First message (optional)", minLines = 2, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
             }
             if (!connected) Text("Not connected to the host: reconnect to start.", Modifier.testTag("spawn-offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
