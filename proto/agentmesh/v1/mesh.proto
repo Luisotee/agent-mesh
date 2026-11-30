@@ -1802,6 +1802,11 @@ message HeldTask {
   google.protobuf.Timestamp created_at = 7;
   // The `about` the task was sent with, applied when it is sent.
   string about = 8;
+  // The task was a re-plan (`SendMessageRequest.plan`): its plan phase is entered when it is sent.
+  bool plan = 9;
+  // The plan tier and effort a re-plan was sent with, applied when it is sent.
+  string tier = 10;
+  string effort = 11;
 }
 
 message ListHeldTasksRequest {

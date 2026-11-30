@@ -169,7 +169,6 @@ func TestAReplanIsRefusedWhereItMakesNoSense(t *testing.T) {
 		"not a task":            {asLead, worker.Id, &v1.SendMessageRequest{Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: "x", Plan: true}, connect.CodeInvalidArgument},
 		"a direct task":         {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "Direct task (no plan): x", Plan: true}, connect.CodeInvalidArgument},
 		"a bad effort":          {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Effort: "huge"}, connect.CodeInvalidArgument},
-		"held for another task": {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, After: "m1"}, connect.CodeInvalidArgument},
 		"a root":                {w.device.Mesh, lead.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true}, connect.CodeInvalidArgument},
 	} {
 		if err := send(tc.c, tc.to, tc.req); code(err) != tc.is {

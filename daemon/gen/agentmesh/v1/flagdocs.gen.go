@@ -226,6 +226,8 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.HeldTask.after":                           "The task it waits for: a message id.",
 	"agentmesh.v1.HeldTask.body":                            "The held task's text.",
 	"agentmesh.v1.HeldTask.from":                            "Who asked for it.",
+	"agentmesh.v1.HeldTask.plan":                            "The task was a re-plan (`SendMessageRequest.plan`): its plan phase is entered when it is sent.",
+	"agentmesh.v1.HeldTask.tier":                            "The plan tier and effort a re-plan was sent with, applied when it is sent.",
 	"agentmesh.v1.HeldTask.to":                              "The agent it is for: its id.",
 	"agentmesh.v1.HelloRequest.protocol_version":            "The protocol major version the client speaks.",
 	"agentmesh.v1.HelloResponse.actor":                      "The caller, as its token says.",

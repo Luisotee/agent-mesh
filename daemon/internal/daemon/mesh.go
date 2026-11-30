@@ -997,7 +997,7 @@ func parseWaitUntil(typ v1.MessageType, until string, now time.Time) (time.Time,
 }
 
 // checkReplanArgs refuses a send that names a plan tier or effort without `--plan`, or a re-plan that cannot be one:
-// not a task, a direct task (no plan), held for later, or to the sender's parent.
+// not a task, a direct task (no plan), or to the sender's parent.
 func checkReplanArgs(m *v1.SendMessageRequest) error {
 	if !m.Plan {
 		if m.Tier != "" || m.Effort != "" {
@@ -1010,8 +1010,6 @@ func checkReplanArgs(m *v1.SendMessageRequest) error {
 		return invalid("--plan goes with a task (--type task)")
 	case m.To == "" || m.To == "parent":
 		return invalid("--plan sends a worker back to planning: name the worker (--to <agent>)")
-	case m.After != "":
-		return invalid("a re-plan can't be held for another task yet: send it when the worker is free")
 	case isDirectTask(m.Body):
 		return invalid("a `Direct task` is for work with no plan: drop --plan or the direct marker")
 	case m.Effort != "" && !validEffort(m.Effort):
