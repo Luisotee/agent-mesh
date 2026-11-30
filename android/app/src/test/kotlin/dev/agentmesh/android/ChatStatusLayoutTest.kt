@@ -2,10 +2,12 @@ package dev.agentmesh.android
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.net.Route
@@ -58,18 +60,40 @@ class ChatStatusLayoutTest {
         return rt
     }
 
-    @Test fun `the working line appears without resizing the chat list`() {
-        val rt = host()
+    private fun show(rt: HostRuntime, fontScale: Float = 1f) {
         val container = AppContainer(ApplicationProvider.getApplicationContext<Application>(), Plain, newApi = { _, _ -> api })
         compose.setContent {
-            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { AgentScreen(rt, "a2", {}) } }
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalContainer provides container, LocalDensity provides Density(d.density, fontScale)) {
+                AgentMeshTheme(theme) { AgentScreen(rt, "a2", {}) }
+            }
         }
+    }
+
+    private fun listBounds() = compose.onNodeWithTag("chat").fetchSemanticsNode().boundsInRoot
+
+    @Test fun `the working line appears without resizing the chat list`() {
+        val rt = host()
+        show(rt)
         compose.waitForIdle()
-        val before = compose.onNodeWithTag("chat").fetchSemanticsNode().boundsInRoot
+        // A working agent whose detail hasn't landed shows a skeleton in the same slot.
+        compose.onNodeWithTag("chat-status-skeleton").assertExists()
+        val before = listBounds()
         rt.onFrame(activity("a2", "Read", at = 8_000))
         compose.waitForIdle()
         compose.onNodeWithText("Working: Read").assertIsDisplayed()
-        val after = compose.onNodeWithTag("chat").fetchSemanticsNode().boundsInRoot
-        assertEquals("the chat list keeps its bounds when the working line appears", before, after)
+        assertEquals("the chat list keeps its bounds when the working line appears", before, listBounds())
+    }
+
+    @Test fun `the slot holds at a large font scale`() {
+        val rt = host()
+        show(rt, fontScale = 2f)
+        compose.waitForIdle()
+        compose.onNodeWithTag("chat-status-skeleton").assertExists()
+        val before = listBounds()
+        rt.onFrame(activity("a2", "Read", at = 8_000))
+        compose.waitForIdle()
+        compose.onNodeWithText("Working: Read").assertIsDisplayed()
+        assertEquals("the chat list keeps its bounds at font scale 2", before, listBounds())
     }
 }

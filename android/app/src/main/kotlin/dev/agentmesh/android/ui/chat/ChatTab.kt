@@ -16,7 +16,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import dev.agentmesh.android.chat.Entry
@@ -41,6 +40,7 @@ import dev.agentmesh.android.ui.motionItem
 import dev.agentmesh.android.ui.SkeletonLines
 import dev.agentmesh.android.ui.Skeleton
 import dev.agentmesh.android.ui.LocalMeshTheme
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.agentmesh.android.derive.hueOf
@@ -53,7 +53,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -335,11 +334,11 @@ fun ChatTab(
             )
         }
         }
-        // Its own place, one line of the same height whether it is empty, the working detail, or a skeleton: the list above
-        // never changes size when the line comes or goes (the desktop's status row).
-        val statusHeight = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
-        Box(Modifier.fillMaxWidth().height(statusHeight).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-            ChatStatusLine(runtime, agentId)
+        // One line under the chat, always present: an empty line of the same style sets the height at any font scale, so the
+        // list above never changes size when the working detail (or a skeleton) fills the slot (the desktop's status row).
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text(" ", style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+            ChatStatusLine(runtime, agentId, Modifier.align(Alignment.CenterStart))
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
@@ -629,18 +628,18 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
 private const val TOOL_RESULT_LINES = 8
 
 @Composable
-private fun ChatStatusLine(runtime: HostRuntime, agentId: String) {
+private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier) {
     val initial = remember(runtime, agentId) { runtime.state.value.statusLine(agentId) }
     val line by remember(runtime, agentId) { runtime.state.map { it.statusLine(agentId) }.distinctUntilChanged() }
         .collectAsStateWithLifecycleCompat(initial)
     if (!line.working) return
     if (line.detail.isNotEmpty()) {
         Text(
-            "Working: ${line.detail}", Modifier.fillMaxWidth().testTag("chat-status"),
+            "Working: ${line.detail}", modifier.fillMaxWidth().testTag("chat-status"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     } else {
-        Skeleton(Modifier.width(120.dp).semantics { contentDescription = "Working" }.testTag("chat-status-skeleton"), height = 8.dp, radius = 4.dp)
+        Skeleton(modifier.width(120.dp).semantics { contentDescription = "Working" }.testTag("chat-status-skeleton"), height = 8.dp, radius = 4.dp)
     }
 }
 
