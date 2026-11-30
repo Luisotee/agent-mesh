@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/skip2/go-qrcode"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -189,6 +190,47 @@ func renderUsage(m proto.Message, w io.Writer) {
 		}
 	} else {
 		fmt.Fprintln(w, "Claude: unknown (no reading)")
+	}
+	if len(u.Go) > 0 {
+		parts := make([]string, 0, len(u.Go))
+		for _, gw := range u.Go {
+			res := "?"
+			if gw.ResetsAt != nil {
+				res = gw.ResetsAt.AsTime().Local().Format("15:04")
+			}
+			parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", gw.Label, gw.Used, res))
+		}
+		line := "OpenCode Go: " + strings.Join(parts, " · ")
+		if u.GoSource != "" && u.GoSource != "live" {
+			line += " [" + u.GoSource + "]"
+		}
+		fmt.Fprintln(w, line)
+		for _, gw := range u.Go {
+			if gw.Pace != "" {
+				fmt.Fprintf(w, "  ⚠ %s: %s\n", gw.Label, gw.Pace)
+			}
+		}
+	} else if u.GoSource != "" {
+		fmt.Fprintln(w, "OpenCode Go: "+u.GoSource)
+	}
+	if len(u.FreeLimits) > 0 {
+		var parts []string
+		now := time.Now()
+		for _, f := range u.FreeLimits {
+			last := "?"
+			if f.LastHit != nil {
+				last = clockOf(f.LastHit.AsTime(), now)
+			}
+			line := fmt.Sprintf("%s %d hit(s) this week, last %s", f.Model, f.Hits, last)
+			if f.ResetsAt != nil {
+				line += ", resets " + clockOf(f.ResetsAt.AsTime(), now)
+			}
+			if f.EstDailyTokens > 0 {
+				line += fmt.Sprintf(" (≈ %s tokens a day)", tokensText(f.EstDailyTokens))
+			}
+			parts = append(parts, line)
+		}
+		fmt.Fprintln(w, "Free models: "+strings.Join(parts, " · "))
 	}
 	if len(u.AgyRows) > 0 {
 		fmt.Fprintln(w)
@@ -409,7 +451,7 @@ func renderCost(m proto.Message, w io.Writer) {
 			rows = append(rows, []string{
 				bm.Model, dash(bm.Effort), phase, fmt.Sprint(bm.Calls),
 				tokensText(bm.Input), tokensText(bm.W1 + bm.W5), tokensText(bm.Output), tokensText(bm.Total), tokensText(bm.Read),
-				fmt.Sprintf("%.2f", bm.Usd), tokensText(bm.CtxPerCall), fmt.Sprint(bm.OutPerCall),
+				costCell(bm), tokensText(bm.CtxPerCall), fmt.Sprint(bm.OutPerCall),
 			})
 		}
 		printTable(w, []string{"model", "effort", "phase", "calls", "input", "cache write", "output", "total", "cache read", "≈ $", "ctx/call", "out/call"}, rows)
@@ -812,6 +854,29 @@ func dash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// costCell is a by-model row's dollars: Claude's API-equivalent price, or the OpenCode provider's own (reported or
+// estimated), marked as Go or free.
+func costCell(bm *v1.ModelPhaseCost) string {
+	if bm.ProviderUsd != 0 || strings.HasPrefix(bm.Model, "opencode-go/") || strings.HasPrefix(bm.Model, "opencode/") {
+		kind := "free"
+		if strings.HasPrefix(bm.Model, "opencode-go/") {
+			kind = "Go"
+		} else if bm.ProviderUsd != 0 {
+			kind = "paid" // a paid Zen model: its dollars are real, not a free model's
+		}
+		return fmt.Sprintf("%.2f (%s)", bm.ProviderUsd, kind)
+	}
+	return fmt.Sprintf("%.2f", bm.Usd)
+}
+
+// clockOf is a time as "15:04" when it is today, else "Jan 2 15:04" (a hit or reset days old must not read as today's).
+func clockOf(t, now time.Time) string {
+	if t.Local().YearDay() == now.Local().YearDay() && t.Local().Year() == now.Local().Year() {
+		return t.Local().Format("15:04")
+	}
+	return t.Local().Format("Jan 2 15:04")
 }
 
 // scheduleTriggerText is how a schedule's trigger reads in a table.

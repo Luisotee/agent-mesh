@@ -149,6 +149,21 @@ class SidebarTest {
         compose.onNodeWithText("Old work").assertIsDisplayed()
     }
 
+    @Test fun `a run's ended agents fold into one Ended row until it is opened`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        val live = a("lead", "shop-lead", shop, role = AgentRole.AGENT_ROLE_ROOT)
+        val done = a("w2", "shop-old", shop, parent = "lead", state = AgentState.AGENT_STATE_EXITED, at = 2_000).toBuilder().setExitCode(0).build()
+        host("wsl", listOf(run("r1", "Live work")), listOf(live, done))
+        drawer()
+        waitForText("Live work")
+        compose.onAllNodesWithText("shop-old").assertCountEquals(0)
+        compose.onNodeWithTag("fold-ended-r1").performClick()
+        compose.onNodeWithText("shop-old").assertIsDisplayed()
+        // It is still reachable: a tap opens it.
+        compose.onNodeWithTag("ended-w2").performClick()
+        assertEquals("w2", opened.last().second)
+    }
+
     @Test fun `search narrows the drawer to what matches`() {
         api = RecordingApi(); NotificationsTest.api = api
         host("wsl", runs, team)

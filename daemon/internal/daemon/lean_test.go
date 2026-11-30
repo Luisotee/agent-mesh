@@ -128,6 +128,84 @@ func TestAClaudeAgentLaunchesLeanWithTheKeptAndTheNamedMCPServersAndARootKeepsAs
 	}
 }
 
+// The lean OpenCode launch: its own XDG_CONFIG_HOME (so the user's global MCP servers, skills and custom providers stay
+// out; their global AGENTS.md/CLAUDE.md still reaches it), the title agent off and the worker's skills hidden; with
+// opencode.lean off, no XDG_CONFIG_HOME (the user's full config loads).
+func TestAnOpenCodeAgentUnderLeanGetsItsOwnConfigDir(t *testing.T) {
+	argvLog := filepath.Join(t.TempDir(), "oc-lean.jsonl")
+	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
+	userRules := "the user's global rules for every OpenCode session"
+	if err := os.MkdirAll(filepath.Join(w.home, ".claude"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(w.home, ".claude", "CLAUDE.md"), []byte(userRules), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The user's other CLI configs share the lean XDG_CONFIG_HOME: theirs are linked in, so gh, gcloud and the like keep
+	// their `~/.config` (only `opencode/` is the mesh's).
+	ghDir := filepath.Join(w.home, ".config", "gh")
+	if err := os.MkdirAll(ghDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ghDir, "hosts.yml"), []byte("github.com: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	spawn := func(slug string) *v1.Agent {
+		res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test lean", Repo: gitRepo(t),
+			Slug: slug, Kind: "opencode", Tier: "light"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	}
+	spawn("oc-lean")
+	launches := readOpenCodeLaunches(t, argvLog)
+	if len(launches) == 0 {
+		t.Fatal("no opencode launch recorded")
+	}
+	first := launches[len(launches)-1]
+	if first.XdgConfig == "" {
+		t.Fatal("a lean OpenCode launch has no XDG_CONFIG_HOME")
+	}
+	b, err := os.ReadFile(filepath.Join(first.XdgConfig, "opencode", "AGENTS.md"))
+	if err != nil || string(b) != userRules {
+		t.Errorf("the isolated config's AGENTS.md = %q, %v", string(b), err)
+	}
+	if target, err := os.Readlink(filepath.Join(first.XdgConfig, "gh")); err != nil || target != ghDir {
+		t.Errorf("the user's gh config is not linked into the lean config: %q, %v", target, err)
+	}
+	if b, err := os.ReadFile(filepath.Join(first.XdgConfig, "gh", "hosts.yml")); err != nil || !strings.Contains(string(b), "github.com") {
+		t.Errorf("gh's config is not readable through the lean config dir: %q, %v", string(b), err)
+	}
+	var cfg struct {
+		Agent      map[string]map[string]any    `json:"agent"`
+		Permission map[string]map[string]string `json:"permission"`
+	}
+	if err := json.Unmarshal([]byte(first.Config), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Agent["title"] == nil {
+		t.Errorf("the title agent is on: %v", cfg.Agent)
+	}
+	for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
+		if cfg.Permission["skill"][id] != "deny" {
+			t.Errorf("the %s skill is not hidden: %v", id, cfg.Permission["skill"])
+		}
+	}
+	if _, err := w.device.Mesh.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Key: "opencode.lean",
+		Value: val(t, false)})); err != nil {
+		t.Fatal(err)
+	}
+	spawn("oc-full")
+	launches = readOpenCodeLaunches(t, argvLog)
+	if last := launches[len(launches)-1]; last.XdgConfig != "" {
+		t.Errorf("with opencode.lean off the launch still got XDG_CONFIG_HOME %q", last.XdgConfig)
+	}
+}
+
 // An OpenCode worker gets the same MCP policy as a lean Claude one, inlined into its launch config by its adapter: the
 // kept servers and the ones its spawn names (so the shared-server lease covers both kinds), and the share's skills.
 func TestAnOpenCodeWorkerGetsTheShareSkillsAndTheKeptAndNamedMCPServers(t *testing.T) {

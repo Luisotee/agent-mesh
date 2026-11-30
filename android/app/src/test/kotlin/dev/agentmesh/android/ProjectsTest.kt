@@ -25,6 +25,7 @@ import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.PullRequest
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +38,7 @@ class ProjectsTest {
 
     private fun host(id: String = "h1", name: String = "wsl", runs: List<dev.agentmesh.gen.agentmesh.v1.Run>, agents: List<Agent>, waiting: Set<String> = emptySet(), up: Boolean = true) =
         SidebarHost(id, name, up, false, runs.associateBy { it.id }, agents.associateBy { it.id }, waiting)
+
 
     private val shop = "/home/u/shop-api"
     private val web = "/home/u/web"
@@ -251,6 +253,29 @@ class ProjectsTest {
         )
         // A reserve of 100 is no line, and agy's own span reads as it gave it.
         assertEquals("agy Pro: 90% used, resets in 3h", quotaTip(QuotaLine("Pro", "agy Pro", 90.0, false, 100, resetsIn = "3h"), now) { "never" })
+    }
+
+    @Test fun `the drawer folds ended agents into one Ended fold, and keeps one that failed or waits`() {
+        fun ended(id: String, code: Int) = a(id, shop, parent = "lead", state = AgentState.AGENT_STATE_EXITED).toBuilder().setExitCode(code).build()
+        val retired = a("retired", shop, parent = "lead", state = AgentState.AGENT_STATE_RETIRED)
+        val ag = listOf(
+            a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT),
+            ended("done", 0),
+            retired,
+            ended("failed", 1),
+            ended("waiting", 0),
+        )
+        val h = host(runs = listOf(run("r1")), agents = ag, waiting = setOf("waiting"))
+        val folded = leadRows(h, hideEnded = true).single()
+        assertEquals(listOf("done", "retired"), folded.ended.map { it.id })
+        assertEquals(setOf("failed", "waiting"), folded.workers.map { it.agent.id }.toSet())
+        // What the drawer draws keeps the fold; the strip (no hideEnded) still sees every agent.
+        val project = buildProjects(listOf(h), emptyMap()).single()
+        assertEquals(listOf("done", "retired"), project.runs.single().ended.map { it.id })
+        assertTrue(leadRows(h).single().ended.isEmpty())
+        // An ended agent still counts for "needs you" and keeps its run out of Earlier.
+        assertEquals(1, folded.needs)
+        assertFalse(folded.earlier)
     }
 
     @Test fun `a lead row counts what works and what merged, for its card`() {

@@ -55,6 +55,7 @@ object Routes {
     const val HOST_SETTINGS = "host/{id}/settings"
     const val DOCK_ALL = "live"
     const val USAGE = "host/{id}/usage"
+    const val SCHEDULES = "host/{id}/schedules"
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
     const val RUN = "host/{id}/run/{run}"
     const val SETTINGS = "settings"
@@ -65,6 +66,7 @@ object Routes {
     fun log(id: String) = "host/$id/log"
     fun hostSettings(id: String) = "host/$id/settings"
     fun usage(id: String) = "host/$id/usage"
+    fun schedules(id: String) = "host/$id/schedules"
     fun shell(id: String, shell: String) = "host/$id/shell/$shell"
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
     fun run(id: String, run: String) = "host/$id/run/$run"
@@ -228,7 +230,7 @@ private fun Routed(
         composable(Routes.HOSTS) {
             HostsScreen(
                 onBack = { nav.popBackStack() }, onAdd = { nav.navigate(Routes.ADD) }, onPair = { nav.navigate(Routes.PAIR) }, onEdit = { nav.navigate(Routes.edit(it)) },
-                onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onUsage = { nav.navigate(Routes.usage(it)) }, onLog = { nav.navigate(Routes.log(it)) },
+                onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onUsage = { nav.navigate(Routes.usage(it)) }, onSchedules = { nav.navigate(Routes.schedules(it)) }, onLog = { nav.navigate(Routes.log(it)) },
             )
         }
         composable(Routes.PAIR) {
@@ -245,6 +247,7 @@ private fun Routed(
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
         composable(Routes.USAGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { UsageScreen(it, onBack = { nav.popBackStack() }, onLog = { nav.navigate(Routes.log(e.arguments!!.getString("id")!!)) }) } ?: Gone { nav.popBackStack() } }
+        composable(Routes.SCHEDULES) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { SchedulesScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { HostSettingsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.SHELL) { e ->
             val host = e.arguments!!.getString("id")!!

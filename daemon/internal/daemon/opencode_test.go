@@ -29,6 +29,7 @@ type fakeOpenCodeLaunch struct {
 	Permission string   `json:"permission"`
 	Autoupdate string   `json:"autoupdate"`
 	Role       string   `json:"role"`
+	XdgConfig  string   `json:"xdg_config"`
 }
 
 func readOpenCodeLaunches(t *testing.T, logPath string) []fakeOpenCodeLaunch {

@@ -16,6 +16,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.adapter.v1.LeanLaunch.disable_prompt_snapshot":  "Pass `--system-prompt-snapshot off` on resume so tools added after the initial lean turn appear in requests.",
 	"agentmesh.adapter.v1.LeanLaunch.hidden_skills":            "Skills hidden from the model's listing (the user can still type them).",
 	"agentmesh.adapter.v1.LeanLaunch.hide_claudeai_skills":     "Hide the skills synced from claude.ai.",
+	"agentmesh.adapter.v1.LeanLaunch.lean":                     "The launch is lean (`opencode.lean`): OpenCode's title agent and image/video generators are off (each is an extra model call). False while a lean launch still carries its MCP file (`mcp_config_path`), which is not a strip.",
 	"agentmesh.adapter.v1.LeanLaunch.mcp_config_path":          "A file of the MCP servers to load (Claude's `--mcp-config` format); only these load (`--strict-mcp-config`), and claude.ai's connectors are off. Empty: the CLI loads every server the user's config has.",
 	"agentmesh.adapter.v1.LeanLaunch.off_plugins":              "Plugins turned off, by name (any marketplace): the ones the user's settings enable.",
 	"agentmesh.adapter.v1.ListCommandsRequest.cwd":             "The agent's worktree and environment (where the CLI keeps its config), and the CLI's binary.",

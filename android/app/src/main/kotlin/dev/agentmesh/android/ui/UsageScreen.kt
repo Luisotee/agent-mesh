@@ -46,6 +46,7 @@ import dev.agentmesh.android.derive.QuotaBar
 import dev.agentmesh.android.derive.UsageView
 import dev.agentmesh.android.derive.costView
 import dev.agentmesh.android.derive.resetText
+import dev.agentmesh.android.derive.tokens
 import dev.agentmesh.android.derive.usageView
 import dev.agentmesh.android.store.ConnState
 import kotlinx.coroutines.CancellationException
@@ -148,6 +149,22 @@ private fun QuotaSection(v: UsageView, now: Long) {
         if (v.warnings.isNotEmpty()) Text("At the reserve: ${v.warnings.joinToString(", ")}", Modifier.testTag("quota-warning"), color = stateColors.needs, style = MaterialTheme.typography.bodyMedium)
         if (v.claude.isEmpty()) Text("No Claude quota reading on this host.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         v.claude.forEach { Bar(it, now) }
+        if (v.go.isNotEmpty()) {
+            Text("OpenCode Go", style = MaterialTheme.typography.titleSmall)
+            v.go.forEach { w -> Bar(QuotaBar(w.key, w.label, w.used, w.reserve < 100 && w.used >= w.reserve, w.resetsAtMs), now) }
+            if (v.goSource.isNotEmpty() && v.goSource != "live") Text("From the ${v.goSource}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (v.goSource.isNotEmpty()) {
+            Text("OpenCode Go: ${v.goSource}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (v.freeLimits.isNotEmpty()) {
+            Text("OpenCode free models", style = MaterialTheme.typography.titleSmall)
+            v.freeLimits.forEach { f ->
+                Text(
+                    "${f.model}: ${f.hits} hit(s) this week" + (if (f.lastHitMs != null) ", last ${dayAndTime.format(Date(f.lastHitMs))}" else "") + (if (f.resetsAtMs != null) ", resets ${dayAndTime.format(Date(f.resetsAtMs))}" else "") + (if (f.estDailyTokens > 0) " · ≈ ${tokens(f.estDailyTokens)} tokens a day" else ""),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         v.agy.forEach { r ->
             Column(Modifier.testTag("agy-row")) {
                 Row { Text("agy ${r.group} · ${r.label}", Modifier.weight(1f)); Text("${r.left}% left", color = if (r.atReserve) stateColors.needs else MaterialTheme.colorScheme.onSurface) }
