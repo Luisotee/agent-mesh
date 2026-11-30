@@ -56,8 +56,9 @@ const (
 	// The record says it is one but its body says nothing readable.
 	lTaskBare = `{"type":"user","uuid":"u19","origin":{"kind":"task-notification"},"message":{"role":"user","content":"<task-notification>\n<task-id>t4</task-id>\n</task-notification>"}}`
 	// The user's own: they typed the marker, or pasted a notification.
-	lTypedTask  = `{"type":"user","uuid":"u17","message":{"role":"user","content":"why does a <task-notification> show up here?"}}`
-	lPastedTask = `{"type":"user","uuid":"u18","message":{"role":"user","content":"<pasted_content id=\"p1\"><task-notification><summary>x</summary></task-notification></pasted_content id=\"p1\">"}}`
+	lTypedTask   = `{"type":"user","uuid":"u17","message":{"role":"user","content":"why does a <task-notification> show up here?"}}`
+	lTypedStarts = `{"type":"user","uuid":"u20","message":{"role":"user","content":"<task-notification> keeps showing in my chat, why?"}}`
+	lPastedTask  = `{"type":"user","uuid":"u18","message":{"role":"user","content":"<pasted_content id=\"p1\"><task-notification><summary>x</summary></task-notification></pasted_content id=\"p1\">"}}`
 )
 
 func entryKinds(es []*agentmeshv1.TranscriptEntry) string {
@@ -122,7 +123,7 @@ func TestTranscriptShowsWhatTheCLIWroteItselfAsAnEvent(t *testing.T) {
 		{lTask, `Background command "go test ./..." completed (exit code 0)`},
 		{lTaskOld, `Background command "watch" was stopped because the system is running low on memory`},
 		{lTaskBare, "Background task finished"},
-		{lTaskEvent, `Monitor event: "gate"`},
+		{lTaskEvent, `Monitor event: "gate" — [Monitor expired after 10m with no events delivered.]`},
 		{lTaskSystem, "Background task failed"},
 		{lInterrupted, "The user interrupted the turn."},
 		{lInterruptedTool, "The user interrupted the tool call."},
@@ -135,6 +136,10 @@ func TestTranscriptShowsWhatTheCLIWroteItselfAsAnEvent(t *testing.T) {
 	// What the user typed around the marker, or pasted whole, is still theirs.
 	if es := entries(t, lTypedTask); len(es) != 1 || es[0].Kind != kUser || es[0].Text != "why does a <task-notification> show up here?" {
 		t.Errorf("typed about a notification: %v", es)
+	}
+	// Only a whole notification is one: a prompt that begins by naming the tag is still the user's.
+	if es := entries(t, lTypedStarts); len(es) != 1 || es[0].Kind != kUser || es[0].Text != "<task-notification> keeps showing in my chat, why?" {
+		t.Errorf("typed starting with the tag: %v", es)
 	}
 	if es := entries(t, lPastedTask); len(es) != 1 || es[0].Kind != kUser || es[0].Text != "<task-notification><summary>x</summary></task-notification>" {
 		t.Errorf("a pasted notification is the user's text: %v", es)

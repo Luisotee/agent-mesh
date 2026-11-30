@@ -208,11 +208,12 @@ func userEntry(text string, meta, notification bool) *agentmeshv1.TranscriptEntr
 }
 
 // eventText is the one line a user-role line the CLI wrote itself shows as an event, or "" when the user wrote it.
-// It covers a `<task-notification>` in a record too old to mark it as one, and the `[Request interrupted by user]`
-// marker an interrupted turn leaves: both appear in real Claude Code sessions (`~/.claude/projects`) as ordinary
-// user-role lines that only their text tells apart.
+// It covers a `<task-notification>` in a record too old to mark it as one (a whole one, not a prompt that starts by
+// naming it), and the `[Request interrupted by user]` marker an interrupted turn leaves: both appear in real Claude
+// Code sessions (`~/.claude/projects`) as ordinary user-role lines that only their text tells apart.
 func eventText(text string) string {
-	if i := strings.Index(text, "<task-notification>"); i == 0 || i > 0 && strings.HasPrefix(text, "[SYSTEM NOTIFICATION") {
+	whole := strings.Contains(text, "</task-notification>")
+	if whole && (strings.HasPrefix(text, "<task-notification>") || strings.HasPrefix(text, "[SYSTEM NOTIFICATION")) {
 		return notificationLine(text)
 	}
 	switch text {
@@ -237,11 +238,15 @@ func notificationLine(text string) string {
 		}
 		return ""
 	}
-	if s := line(taskSummary); s != "" {
-		return s
-	}
-	if s := line(taskEvent); s != "" {
-		return s
+	summary, event := line(taskSummary), line(taskEvent)
+	switch {
+	case summary != "" && event != "" && event != summary:
+		// A monitor names itself in the summary and says what fired in the event: both, or the chat loses the point.
+		return summary + " — " + event
+	case summary != "":
+		return summary
+	case event != "":
+		return event
 	}
 	if s := line(taskStatus); s != "" {
 		return "Background task " + s
