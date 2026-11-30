@@ -384,8 +384,10 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(),
 		Binary: "/opt/opencode", Model: "opencode/beam-free",
-		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share, "CTX_KEY": "ctx-secret", "PW_TOKEN": "pw-secret"},
-		Lean: &adapterv1.LeanLaunch{McpConfigPath: mcpPath},
+		Env: map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share, "CTX_KEY": "ctx-secret", "PW_TOKEN": "pw-secret"},
+		Lean: &adapterv1.LeanLaunch{McpConfigPath: mcpPath,
+			HiddenSkills: []string{"delegate", "delegate-review", "find-peers", "harvest-peers"},
+			DenyTools:    []string{"question", "todowrite"}},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -394,7 +396,9 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 		Skills struct {
 			Paths []string `json:"paths"`
 		} `json:"skills"`
-		Mcp map[string]struct {
+		Agent        map[string]map[string]any `json:"agent"`
+		Experimental map[string]any            `json:"experimental"`
+		Mcp          map[string]struct {
 			Type        string            `json:"type"`
 			Command     []string          `json:"command"`
 			Environment map[string]string `json:"environment"`
@@ -414,6 +418,16 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 		if cfg.Permission["skill"][id] != "deny" {
 			t.Errorf("the %s skill is not denied: %v", id, cfg.Permission["skill"])
 		}
+	}
+	// The lean tools and the title agent: each schema costs every call, and the title agent is a second model call.
+	if tools := cfg.Agent[AgentName("opencode/beam-free", "high")]["tools"]; tools == nil {
+		t.Errorf("the agent has no tools map: %v", cfg.Agent)
+	}
+	if cfg.Agent["title"] == nil {
+		t.Errorf("the title agent is not disabled: %v", cfg.Agent)
+	}
+	if cfg.Experimental == nil {
+		t.Errorf("the experimental image/video generators are not off")
 	}
 	ctx7, ok := cfg.Mcp["context7"]
 	if !ok || ctx7.Type != "remote" || ctx7.URL != "https://mcp.context7.com/mcp" || !ctx7.Enabled {
@@ -812,13 +826,11 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 			// The delegate-family skills are a root's, and an OpenCode agent is never one: their IDs are denied here
 			// rather than listed for the model.
 			skill, _ := perm["skill"].(map[string]any)
-			for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
-				if skill[id] != "deny" {
-					t.Errorf("%v: the %s skill is not denied: %v", role, id, skill)
-				}
+			if len(perm) != 2 {
+				t.Errorf("%v: permission = %v, want external_directory and edit only (no lean launch here)", role, perm)
 			}
-			if len(perm) != 3 {
-				t.Errorf("%v: permission = %v, want external_directory, edit and skill", role, perm)
+			if len(skill) != 0 {
+				t.Errorf("%v: skills denied without a lean launch: %v", role, skill)
 			}
 		}
 	}
