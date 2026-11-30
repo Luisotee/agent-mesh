@@ -433,7 +433,11 @@ var toolchainDirs = []string{".local/go", "go", ".cache/go-build", ".local/opt",
 // checkout: its untracked files are the user's. OpenCode evaluates the patterns last match wins, so `*` comes
 // first and the allows after it, in the order written here. Always set: the deny holds when the daemon has no
 // share path.
-func (a *Adapter) externalPermission(env map[string]string, cwd string) (map[string]any, error) {
+//
+// A worker or a planner also reads the repo's main checkout (`allowRepo`, the run's repo): its worktree is a copy
+// of it, and reading the checkout is how a Claude planner reads the user's untracked work and the docs beside its
+// worktree. Its edits stay denied there, as the share's do.
+func (a *Adapter) externalPermission(env map[string]string, cwd, repo string, allowRepo bool) (map[string]any, error) {
 	share := ""
 	if s := env["AGENT_MESH_SHARE"]; filepath.IsAbs(s) {
 		share = filepath.ToSlash(filepath.Clean(s))
@@ -469,6 +473,11 @@ func (a *Adapter) externalPermission(env map[string]string, cwd string) (map[str
 		}
 		if add(d) && d != "/tmp" && d != "/var/tmp" {
 			tools = append(tools, filepath.ToSlash(filepath.Clean(d)))
+		}
+	}
+	if allowRepo && filepath.IsAbs(repo) && filepath.Clean(repo) != filepath.Clean(cwd) {
+		if add(repo) {
+			tools = append(tools, filepath.ToSlash(filepath.Clean(repo)))
 		}
 	}
 	pairs := []orderedKV{{key: "*", val: "deny"}}
@@ -638,7 +647,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 	}
 	cfg := map[string]any{"agent": map[string]any{agentName: agentCfg}}
-	perm, err := a.externalPermission(env, m.Cwd)
+	// Workers and planners read the repo's main checkout (their worktree's source, and where the user's untracked
+	// work is); its edits stay denied. A read-only role keeps the fence at everything outside.
+	perm, err := a.externalPermission(env, m.Cwd, m.Repo, !adapter.ReadOnly(m.Role))
 	if err != nil {
 		return nil, err
 	}
@@ -652,7 +663,14 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		plugins := []string{guard("kill-guard.js")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
+			// A read-only or planning agent's bash is fenced by patterns; this closes what no pattern sees, a bare
+			// redirect (`> file`, `>> file`), which OpenCode 1.19.6 runs with no rule asked.
 			plugins = append(plugins, guard("readonly-guard.js"))
+		} else {
+			// A worker's (and a planner's once approved) bash is not fenced, but the edit tools are denied outside its
+			// worktree while a redirect is no command to OpenCode's scanner: this refuses a redirect into a path the
+			// agent does not write (the repo's main checkout, the share, the toolchain), below the shell's view.
+			plugins = append(plugins, guard("edit-guard.js"))
 		}
 		cfg["plugin"] = plugins
 	}
@@ -695,9 +713,12 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.ResumeSessionId != "" {
 		argv = append(argv, "-s", m.ResumeSessionId)
 	}
-	if m.SkipPermissions {
-		argv = append(argv, "--auto")
-	}
+	// Always: OpenCode's permission dialogs are never answered in a mesh (nothing sits at its screen), so a prompt
+	// would hang the agent where an ask would. The mesh's own fences hold under it: the explicit denies (publish
+	// commands, a read-only role's edit and bash rules, a planner's edits) are enforced whatever this says, as
+	// Claude's deny list holds under `--dangerously-skip-permissions`. Whatever meshd's skip_permissions says, a
+	// worker must not stop at a prompt nobody answers.
+	argv = append(argv, "--auto")
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{
 		Argv: argv,
 		Env:  env,
