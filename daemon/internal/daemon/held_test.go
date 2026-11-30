@@ -403,7 +403,7 @@ func TestAHeldRePlanForARootIsRefusedAtOnce(t *testing.T) {
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	_, err := h.device.Mesh.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
-		Meta: meta(""), To: h.lead.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "plan this", After: t1.Id, Plan: true}))
+		Meta: meta(""), To: h.lead.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "plan this", After: t1.Id, Plan: true, Tier: "strong"}))
 	if code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a re-plan for a root: %v", err)
 	}

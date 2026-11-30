@@ -168,8 +168,8 @@ func TestAReplanIsRefusedWhereItMakesNoSense(t *testing.T) {
 		"an effort without it": {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Effort: "high"}, connect.CodeInvalidArgument},
 		"not a task":           {asLead, worker.Id, &v1.SendMessageRequest{Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: "x", Plan: true}, connect.CodeInvalidArgument},
 		"a direct task":        {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "Direct task (no plan): x", Plan: true}, connect.CodeInvalidArgument},
-		"a bad effort":         {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Effort: "huge"}, connect.CodeInvalidArgument},
-		"a root":               {w.device.Mesh, lead.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true}, connect.CodeInvalidArgument},
+		"a bad effort":         {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Tier: "strong", Effort: "huge"}, connect.CodeInvalidArgument},
+		"a root":               {w.device.Mesh, lead.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Tier: "strong"}, connect.CodeInvalidArgument},
 	} {
 		if err := send(tc.c, tc.to, tc.req); code(err) != tc.is {
 			t.Errorf("%s: %v, want %v", name, err, tc.is)
@@ -319,7 +319,7 @@ func TestAReplanOfAPlannerWithNoDenyListReopensItUnderOne(t *testing.T) {
 		t.Fatalf("a plan from an executing worker: %v", a)
 	}
 	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
-		Body: "Think about the other option too.", Plan: true})); err != nil {
+		Body: "Think about the other option too.", Plan: true, Tier: "mid"})); err != nil {
 		t.Fatal(err)
 	}
 	if a := w.agent(worker.Id); a.PendingReopen == nil || !a.PendingReopen.DenyEdits || a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || a.PendingReopen.Model != "sonnet" {
