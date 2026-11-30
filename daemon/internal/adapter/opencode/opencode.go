@@ -1050,6 +1050,9 @@ type SessionInfo struct {
 	// UpdatedAt is when the open reply (Status "working") last changed: the later of its own row and its newest
 	// part's. A reply that stays open with this unchanged for minutes is stalled. Zero when the DB doesn't say.
 	UpdatedAt time.Time
+	// ToolRunning is whether the open reply's newest part is a tool call still running (a bash command, a test suite):
+	// the reply is not a stalled stream then, it is a long tool, and the daemon gives it longer.
+	ToolRunning bool
 }
 
 type opencodeMessage struct {
@@ -1148,6 +1151,7 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 	if lastMsg.Role == "user" || (lastMsg.Role == "assistant" && (lastMsg.Time.Completed == 0 || lastMsg.Finish == "tool-calls") && lastMsg.Error == nil) {
 		out.Status = "working"
 		out.UpdatedAt = replyUpdatedAt(db, lastID)
+		out.ToolRunning = latestPartRunning(db, lastID)
 		return out, nil
 	}
 	if lastMsg.Role == "assistant" && lastMsg.Error != nil {
@@ -1187,6 +1191,37 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 
 // replyUpdatedAt is when a message, or any of its parts, last changed, from the DB's time_updated columns; zero when
 // they can't be read (an older schema), so no stall is ever read from a DB that doesn't say.
+// latestPartRunning reports whether a message has a tool call still running (a part whose state says "running"), not
+// only whether its newest one is: one assistant message can issue parallel tool calls, and one of them finishing while
+// another runs must not drop the longer tool threshold. An older schema, or a part that can't be read, says no: the
+// plain stall threshold applies then.
+func latestPartRunning(db *sql.DB, messageID string) bool {
+	rows, err := db.Query(`SELECT data FROM part WHERE message_id = ?`, messageID)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) != nil {
+			continue
+		}
+		var p struct {
+			Type  string `json:"type"`
+			State struct {
+				Status string `json:"status"`
+			} `json:"state"`
+		}
+		if json.Unmarshal([]byte(raw), &p) != nil {
+			continue
+		}
+		if p.Type == "tool" && p.State.Status == "running" {
+			return true
+		}
+	}
+	return false
+}
+
 func replyUpdatedAt(db *sql.DB, messageID string) time.Time {
 	var ms sql.NullInt64
 	if err := db.QueryRow(`SELECT time_updated FROM message WHERE id = ?`, messageID).Scan(&ms); err != nil || !ms.Valid {
