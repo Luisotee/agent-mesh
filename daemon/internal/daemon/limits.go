@@ -59,6 +59,11 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if rl.AllModels || model == "" {
 		model = holdAll
 	}
+	// Every Go model shares one allowance: a usage-window limit holds them all at once, so the chain walk and a
+	// second agent don't move onto another Go model that is locked too. A plain 429 retry holds only its model.
+	if !rl.AllModels && goModel(a.Kind, a.Model) && goUsageWindow(rl.Message) {
+		model = goGroup
+	}
 	return tx.PutModelLimit(a.Kind, model, until)
 }
 
@@ -94,6 +99,9 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 					}
 					continue
 				}
+			}
+			if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, reviewer) != nil {
+				continue // at its plan's reserve: fall to the next model (a free one, or another CLI)
 			}
 			return m
 		}
@@ -134,6 +142,9 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 			continue
 		}
 		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, reviewer) != nil {
+			continue
+		}
+		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, reviewer) != nil {
 			continue
 		}
 		return m

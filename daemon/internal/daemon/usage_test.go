@@ -432,6 +432,7 @@ func TestAgyUsageReserveSkipsSpentModelsOnChain(t *testing.T) {
 		}, "\n")
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true}
 	})
+	w.set(t, "quota_stop.agy", 90) // the user set agy's reserve to 100; this test wants a reserve
 	w.set(t, "tiers.agy.strong.model", []any{"neon", "hydrogen"})
 	run := startRun(t, w.device.Mesh, "")
 	repo := gitRepo(t)
@@ -554,6 +555,7 @@ func TestAgyStaleUsageAndFailedModelLookupRecovery(t *testing.T) {
 			},
 		}
 	})
+	w.set(t, "quota_stop.agy", 90) // the user set agy's reserve to 100; this test wants a reserve
 	w.set(t, "tiers.agy.strong.model", []any{"neon", "hydrogen"})
 	run := startRun(t, w.device.Mesh, "")
 	repo := gitRepo(t)
@@ -689,6 +691,7 @@ func TestAnAgyReserveAlertIsSentOncePerWindowWhateverTheResetEstimate(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.set(t, "quota_stop.agy", 90) // the user set agy's reserve to 100; this test wants a reserve
 	lead := w.waitState(leadRes.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
 	res, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
 		RunId: run.Id, Repo: gitRepo(t), Slug: "agy-h", Kind: "agy", Model: "hydrogen", Effort: "high", Role: v1.AgentRole_AGENT_ROLE_WORKER}))
