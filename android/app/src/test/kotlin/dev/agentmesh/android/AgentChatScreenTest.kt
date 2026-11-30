@@ -628,6 +628,32 @@ class AgentChatScreenTest {
         assertEquals("change the third step", api.decisions.last()[2])
     }
 
+    @Test fun `an answered prompt's card leaves the chat`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            permissionList = listOf(pending("p1", PermissionKind.PERMISSION_KIND_TOOL).setTool("Bash").build())
+        }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tool-allow").performClick()
+        compose.waitUntil(5_000) { api.decisions.isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-card").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun `a read-only device sees a prompt but its buttons are off`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            permissionList = listOf(pending("p1", PermissionKind.PERMISSION_KIND_TOOL).setTool("Bash").build())
+        }
+        NotificationsTest.api = api
+        show(host(worker, actor = ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tool-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tool-allow").assertIsNotEnabled()
+        compose.onNodeWithTag("tool-deny").assertIsNotEnabled()
+        compose.onNodeWithText("This device is read-only: answer it from another device, or at the agent's terminal.").assertIsDisplayed()
+    }
+
     @Test fun `a prompt answered elsewhere says so and its card waits for the next list`() {
         api = RecordingApi().apply {
             transcript = { _, _, _ -> page(emptyList()) }

@@ -195,6 +195,27 @@ class HostRefresherTest {
         rig.refresher.stop()
     }
 
+    @Test fun `a change held while a listing was out is not read again after a stop and a start`() = runTest {
+        val gated = GatedPerms(RecordingApi())
+        val first = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        val second = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        gated.gates.addLast(first); gated.gates.addLast(second)
+        val rig = Rig(gated, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.start(); rig.refresher.synced(); runCurrent()
+        assertEquals(1, gated.asked.size)
+        // The change arrives while the listing is out, then the refresher is stopped and started again (a new lifetime).
+        rig.refresher.event(permissionChanged(2, "p1").event); runCurrent()
+        rig.refresher.stop(); rig.refresher.start()
+        rig.refresher.event(permissionChanged(3, "p1").event); runCurrent()
+        assertEquals(2, gated.asked.size)
+        second.complete(emptyList()); runCurrent()
+        // The change that was held belongs to the old lifetime: it is not listed once more.
+        assertEquals(2, gated.asked.size)
+        first.complete(emptyList()); runCurrent()
+        assertEquals(2, gated.asked.size)
+        rig.refresher.stop()
+    }
+
     @Test fun `after stop nothing is asked, not even the retry an event had scheduled`() = runTest {
         val gated = GatedPrs(RecordingApi())
         val first = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.AgentPullRequests>>()

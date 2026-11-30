@@ -299,6 +299,7 @@ class HostRefresher(
             waitingTouches.incrementAndGet()
             agentTouches.incrementAndGet()
             prTouches.incrementAndGet()
+            permAgain = false
             pause?.cancel()
             pause = null
         }
@@ -326,6 +327,7 @@ class HostRefresher(
             stopped = true
             // A new epoch too: whatever was out when this was stopped doesn't count for a start that follows.
             epoch.incrementAndGet()
+            permAgain = false
             life.cancel()
             pause = null
             tickers = emptyList()
