@@ -29,6 +29,7 @@ public  final class AskRequest extends
     slug_ = "";
     peers_ = "";
     mcp_ = emptyProtobufList();
+    profile_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1242,6 +1243,78 @@ public  final class AskRequest extends
   private void clearContinue() {
 
     continue_ = false;
+  }
+
+  public static final int PROFILE_FIELD_NUMBER = 20;
+  private java.lang.String profile_;
+  /**
+   * <pre>
+   * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+   * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+   * </pre>
+   *
+   * <code>string profile = 20 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  @java.lang.Override
+  public java.lang.String getProfile() {
+    return profile_;
+  }
+  /**
+   * <pre>
+   * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+   * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+   * </pre>
+   *
+   * <code>string profile = 20 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProfileBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(profile_);
+  }
+  /**
+   * <pre>
+   * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+   * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+   * </pre>
+   *
+   * <code>string profile = 20 [json_name = "profile"];</code>
+   * @param value The profile to set.
+   */
+  private void setProfile(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    profile_ = value;
+  }
+  /**
+   * <pre>
+   * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+   * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+   * </pre>
+   *
+   * <code>string profile = 20 [json_name = "profile"];</code>
+   */
+  private void clearProfile() {
+
+    profile_ = getDefaultInstance().getProfile();
+  }
+  /**
+   * <pre>
+   * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+   * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+   * </pre>
+   *
+   * <code>string profile = 20 [json_name = "profile"];</code>
+   * @param value The bytes for profile to set.
+   */
+  private void setProfileBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    profile_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.AskRequest parseFrom(
@@ -2587,6 +2660,80 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+     * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+     * </pre>
+     *
+     * <code>string profile = 20 [json_name = "profile"];</code>
+     * @return The profile.
+     */
+    @java.lang.Override
+    public java.lang.String getProfile() {
+      return instance.getProfile();
+    }
+    /**
+     * <pre>
+     * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+     * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+     * </pre>
+     *
+     * <code>string profile = 20 [json_name = "profile"];</code>
+     * @return The bytes for profile.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProfileBytes() {
+      return instance.getProfileBytes();
+    }
+    /**
+     * <pre>
+     * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+     * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+     * </pre>
+     *
+     * <code>string profile = 20 [json_name = "profile"];</code>
+     * @param value The profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfile(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProfile(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+     * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+     * </pre>
+     *
+     * <code>string profile = 20 [json_name = "profile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProfile() {
+      copyOnWrite();
+      instance.clearProfile();
+      return this;
+    }
+    /**
+     * <pre>
+     * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+     * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+     * </pre>
+     *
+     * <code>string profile = 20 [json_name = "profile"];</code>
+     * @param value The bytes for profile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProfileBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProfileBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -2623,12 +2770,13 @@ public  final class AskRequest extends
             "mcp_",
             "relay_",
             "continue_",
+            "profile_",
           };
           java.lang.String info =
-              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
-              "\u0012\u0007\u0013\u0007";
+              "\u0012\u0007\u0013\u0007\u0014\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

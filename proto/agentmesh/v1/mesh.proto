@@ -536,6 +536,48 @@ service MeshService {
     };
   }
 
+  // List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
+  rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "profiles"
+      summary: "List agent profiles: the built-in tiers, the user's and plugins', with their notes"
+    };
+  }
+
+  // Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
+  rpc SetProfile(SetProfileRequest) returns (SetProfileResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "profile-set"
+      summary: "Store a user agent profile"
+    };
+  }
+
+  // Remove a user profile (`mesh profile-rm`). A plugin's or a built-in's is NotFound.
+  rpc DeleteProfile(DeleteProfileRequest) returns (DeleteProfileResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "profile-rm"
+      summary: "Remove a user agent profile"
+    };
+  }
+
   // Reset the root's context (`mesh reset`): at a quiet prompt it relaunches lean or `/clear`s, then rings the
   // bootstrap text. Acts on the caller's own run's root.
   rpc ResetRoot(ResetRootRequest) returns (ResetRootResponse) {
@@ -1766,10 +1808,16 @@ message SpawnAgentRequest {
   // What the agent is for, one line of at most 80 characters (`mesh spawn --about`). A root starting a change worker
   // must give it; the others may leave it out and it is derived (the task's first line that says something, the ask, the run's title).
   string about = 17;
+  // A profile to run on (`mesh profiles`): it sets the kind (a different `kind` is refused) and the tier class (a
+  // `tier` with it is refused); its chain, efforts, MCP servers and tools apply. `model` and `effort` still
+  // override and pin, as with a tier.
+  string profile = 18;
+  // The execution profile, when known before the plan is read; like `exec_tier`, it needs `plan`.
+  string exec_profile = 19;
   // A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
   // a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
   // leads, and the plan, tier, role, kind, model and effort are unchanged.
-  string host = 18;
+  string host = 20;
 }
 
 message SpawnAgentResponse {
@@ -2410,6 +2458,38 @@ message ResetSettingResponse {
   Setting setting = 1;
 }
 
+message ListProfilesRequest {
+  // One profile's name, with its about; empty lists every one.
+  string name = 1;
+  // Only profiles of this CLI kind.
+  string kind = 2;
+  // Add each profile's 30-day record (and its tokens and dollars, which read the transcripts).
+  bool stats = 3;
+}
+
+message ListProfilesResponse {
+  repeated Profile profiles = 1;
+}
+
+message SetProfileRequest {
+  RequestMeta meta = 1;
+  string name = 2;
+  // The profile's fields as a JSON object (`--body`), as the `profiles` setting holds one (without its name). It
+  // cannot be called `json`: the generated CLI already has a `--json` for the whole request.
+  string body = 3;
+}
+
+message SetProfileResponse {
+  Profile profile = 1;
+}
+
+message DeleteProfileRequest {
+  RequestMeta meta = 1;
+  string name = 2;
+}
+
+message DeleteProfileResponse {}
+
 message ImportSettingsRequest {
   RequestMeta meta = 1;
   // The policy file; default the one meshd was started with (--policy-file). It is only read.
@@ -2457,6 +2537,9 @@ message ApproveAgentRequest {
   // kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
   // answers the executor's questions. Empty: approve the planner itself.
   string kind = 10;
+  // The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
+  // and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
+  string profile = 11;
 }
 
 message ApproveAgentResponse {
@@ -2478,6 +2561,9 @@ message SwitchAgentRequest {
   // The next model of its phase's tier chain: its model hit a quota.
   bool next = 6;
   string why = 7;
+  // A profile of the agent's kind to move it to (`mesh profiles`): it sets the phase's tier class and profile. An
+  // `effort` may go with it; `tier`, `model` and `next` may not. `tier` clears the phase's profile, `model` too.
+  string profile = 8;
 }
 
 message SwitchAgentResponse {

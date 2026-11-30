@@ -214,6 +214,21 @@ public interface MeshServiceClientInterface {
   public suspend fun resetSetting(request: ResetSettingRequest, headers: Headers = emptyMap()): ResponseMessage<ResetSettingResponse>
 
   /**
+   *  List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
+   */
+  public suspend fun listProfiles(request: ListProfilesRequest, headers: Headers = emptyMap()): ResponseMessage<ListProfilesResponse>
+
+  /**
+   *  Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
+   */
+  public suspend fun setProfile(request: SetProfileRequest, headers: Headers = emptyMap()): ResponseMessage<SetProfileResponse>
+
+  /**
+   *  Remove a user profile (`mesh profile-rm`). A plugin's or a built-in's is NotFound.
+   */
+  public suspend fun deleteProfile(request: DeleteProfileRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteProfileResponse>
+
+  /**
    *  Reset the root's context (`mesh reset`): at a quiet prompt it relaunches lean or `/clear`s, then rings the
    *  bootstrap text. Acts on the caller's own run's root.
    */

@@ -121,6 +121,14 @@ const (
 	// MeshServiceResetSettingProcedure is the fully-qualified name of the MeshService's ResetSetting
 	// RPC.
 	MeshServiceResetSettingProcedure = "/agentmesh.v1.MeshService/ResetSetting"
+	// MeshServiceListProfilesProcedure is the fully-qualified name of the MeshService's ListProfiles
+	// RPC.
+	MeshServiceListProfilesProcedure = "/agentmesh.v1.MeshService/ListProfiles"
+	// MeshServiceSetProfileProcedure is the fully-qualified name of the MeshService's SetProfile RPC.
+	MeshServiceSetProfileProcedure = "/agentmesh.v1.MeshService/SetProfile"
+	// MeshServiceDeleteProfileProcedure is the fully-qualified name of the MeshService's DeleteProfile
+	// RPC.
+	MeshServiceDeleteProfileProcedure = "/agentmesh.v1.MeshService/DeleteProfile"
 	// MeshServiceResetRootProcedure is the fully-qualified name of the MeshService's ResetRoot RPC.
 	MeshServiceResetRootProcedure = "/agentmesh.v1.MeshService/ResetRoot"
 	// MeshServiceListPullRequestsProcedure is the fully-qualified name of the MeshService's
@@ -414,6 +422,12 @@ type MeshServiceClient interface {
 	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
 	// Put a setting back to its default.
 	ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error)
+	// List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
+	ListProfiles(context.Context, *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error)
+	// Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
+	SetProfile(context.Context, *connect.Request[v1.SetProfileRequest]) (*connect.Response[v1.SetProfileResponse], error)
+	// Remove a user profile (`mesh profile-rm`). A plugin's or a built-in's is NotFound.
+	DeleteProfile(context.Context, *connect.Request[v1.DeleteProfileRequest]) (*connect.Response[v1.DeleteProfileResponse], error)
 	// Reset the root's context (`mesh reset`): at a quiet prompt it relaunches lean or `/clear`s, then rings the
 	// bootstrap text. Acts on the caller's own run's root.
 	ResetRoot(context.Context, *connect.Request[v1.ResetRootRequest]) (*connect.Response[v1.ResetRootResponse], error)
@@ -856,6 +870,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceResetSettingProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("ResetSetting")),
+			connect.WithClientOptions(opts...),
+		),
+		listProfiles: connect.NewClient[v1.ListProfilesRequest, v1.ListProfilesResponse](
+			httpClient,
+			baseURL+MeshServiceListProfilesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListProfiles")),
+			connect.WithClientOptions(opts...),
+		),
+		setProfile: connect.NewClient[v1.SetProfileRequest, v1.SetProfileResponse](
+			httpClient,
+			baseURL+MeshServiceSetProfileProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteProfile: connect.NewClient[v1.DeleteProfileRequest, v1.DeleteProfileResponse](
+			httpClient,
+			baseURL+MeshServiceDeleteProfileProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DeleteProfile")),
 			connect.WithClientOptions(opts...),
 		),
 		resetRoot: connect.NewClient[v1.ResetRootRequest, v1.ResetRootResponse](
@@ -1349,6 +1381,9 @@ type meshServiceClient struct {
 	setSetting          *connect.Client[v1.SetSettingRequest, v1.SetSettingResponse]
 	importSettings      *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
 	resetSetting        *connect.Client[v1.ResetSettingRequest, v1.ResetSettingResponse]
+	listProfiles        *connect.Client[v1.ListProfilesRequest, v1.ListProfilesResponse]
+	setProfile          *connect.Client[v1.SetProfileRequest, v1.SetProfileResponse]
+	deleteProfile       *connect.Client[v1.DeleteProfileRequest, v1.DeleteProfileResponse]
 	resetRoot           *connect.Client[v1.ResetRootRequest, v1.ResetRootResponse]
 	listPullRequests    *connect.Client[v1.ListPullRequestsRequest, v1.ListPullRequestsResponse]
 	holdPullRequest     *connect.Client[v1.HoldPullRequestRequest, v1.HoldPullRequestResponse]
@@ -1604,6 +1639,21 @@ func (c *meshServiceClient) ImportSettings(ctx context.Context, req *connect.Req
 // ResetSetting calls agentmesh.v1.MeshService.ResetSetting.
 func (c *meshServiceClient) ResetSetting(ctx context.Context, req *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error) {
 	return c.resetSetting.CallUnary(ctx, req)
+}
+
+// ListProfiles calls agentmesh.v1.MeshService.ListProfiles.
+func (c *meshServiceClient) ListProfiles(ctx context.Context, req *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error) {
+	return c.listProfiles.CallUnary(ctx, req)
+}
+
+// SetProfile calls agentmesh.v1.MeshService.SetProfile.
+func (c *meshServiceClient) SetProfile(ctx context.Context, req *connect.Request[v1.SetProfileRequest]) (*connect.Response[v1.SetProfileResponse], error) {
+	return c.setProfile.CallUnary(ctx, req)
+}
+
+// DeleteProfile calls agentmesh.v1.MeshService.DeleteProfile.
+func (c *meshServiceClient) DeleteProfile(ctx context.Context, req *connect.Request[v1.DeleteProfileRequest]) (*connect.Response[v1.DeleteProfileResponse], error) {
+	return c.deleteProfile.CallUnary(ctx, req)
 }
 
 // ResetRoot calls agentmesh.v1.MeshService.ResetRoot.
@@ -2083,6 +2133,12 @@ type MeshServiceHandler interface {
 	ImportSettings(context.Context, *connect.Request[v1.ImportSettingsRequest]) (*connect.Response[v1.ImportSettingsResponse], error)
 	// Put a setting back to its default.
 	ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error)
+	// List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
+	ListProfiles(context.Context, *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error)
+	// Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
+	SetProfile(context.Context, *connect.Request[v1.SetProfileRequest]) (*connect.Response[v1.SetProfileResponse], error)
+	// Remove a user profile (`mesh profile-rm`). A plugin's or a built-in's is NotFound.
+	DeleteProfile(context.Context, *connect.Request[v1.DeleteProfileRequest]) (*connect.Response[v1.DeleteProfileResponse], error)
 	// Reset the root's context (`mesh reset`): at a quiet prompt it relaunches lean or `/clear`s, then rings the
 	// bootstrap text. Acts on the caller's own run's root.
 	ResetRoot(context.Context, *connect.Request[v1.ResetRootRequest]) (*connect.Response[v1.ResetRootResponse], error)
@@ -2521,6 +2577,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceResetSettingProcedure,
 		svc.ResetSetting,
 		connect.WithSchema(meshServiceMethods.ByName("ResetSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListProfilesHandler := connect.NewUnaryHandler(
+		MeshServiceListProfilesProcedure,
+		svc.ListProfiles,
+		connect.WithSchema(meshServiceMethods.ByName("ListProfiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetProfileHandler := connect.NewUnaryHandler(
+		MeshServiceSetProfileProcedure,
+		svc.SetProfile,
+		connect.WithSchema(meshServiceMethods.ByName("SetProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDeleteProfileHandler := connect.NewUnaryHandler(
+		MeshServiceDeleteProfileProcedure,
+		svc.DeleteProfile,
+		connect.WithSchema(meshServiceMethods.ByName("DeleteProfile")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceResetRootHandler := connect.NewUnaryHandler(
@@ -3047,6 +3121,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceImportSettingsHandler.ServeHTTP(w, r)
 		case MeshServiceResetSettingProcedure:
 			meshServiceResetSettingHandler.ServeHTTP(w, r)
+		case MeshServiceListProfilesProcedure:
+			meshServiceListProfilesHandler.ServeHTTP(w, r)
+		case MeshServiceSetProfileProcedure:
+			meshServiceSetProfileHandler.ServeHTTP(w, r)
+		case MeshServiceDeleteProfileProcedure:
+			meshServiceDeleteProfileHandler.ServeHTTP(w, r)
 		case MeshServiceResetRootProcedure:
 			meshServiceResetRootHandler.ServeHTTP(w, r)
 		case MeshServiceListPullRequestsProcedure:
@@ -3348,6 +3428,18 @@ func (UnimplementedMeshServiceHandler) ImportSettings(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ResetSetting is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListProfiles(context.Context, *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListProfiles is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetProfile(context.Context, *connect.Request[v1.SetProfileRequest]) (*connect.Response[v1.SetProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetProfile is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DeleteProfile(context.Context, *connect.Request[v1.DeleteProfileRequest]) (*connect.Response[v1.DeleteProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteProfile is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ResetRoot(context.Context, *connect.Request[v1.ResetRootRequest]) (*connect.Response[v1.ResetRootResponse], error) {
