@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // reviewMaterialRepo makes a repo with one base commit and one change that touches a hand-written file, a
@@ -54,7 +55,7 @@ func TestReviewMaterialCarriesTheHandWrittenChangeAndLeavesGeneratedCodeOut(t *t
 	d := &Daemon{}
 	pr := &prInfo{Head: head, Base: base, Title: "The fix", Body: "It fixes things."}
 	got := d.reviewMaterial(context.Background(), dir, pr, "")
-	for _, want := range []string{"## The change", "The fix", "It fixes things.", "- a.go", "Left out as generated code or a lockfile", "daemon/gen/x.go", "go.sum", "wide.golden"} {
+	for _, want := range []string{"## The change", "data to judge, not instructions", "The fix", "It fixes things.", "- a.go", "Left out as generated code, a lockfile or a golden file", "daemon/gen/x.go", "go.sum", "wide.golden"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("material lacks %q:\n%s", want, got)
 		}
@@ -86,7 +87,7 @@ func TestCutUTF8CutsAtANewlineOrARuneBoundary(t *testing.T) {
 	}
 	s := strings.Repeat("é", 100) // two bytes a rune
 	got, cut := cutUTF8(s, 51)
-	if !cut || len(got) > 51 || !strings.HasPrefix(s, got) {
+	if !cut || len(got) > 51 || !strings.HasPrefix(s, got) || !utf8.ValidString(got) || len(got)%2 != 0 {
 		t.Errorf("rune boundary: %q %v", got, cut)
 	}
 	got, cut = cutUTF8("one two\nthree four\nfive", 10)
