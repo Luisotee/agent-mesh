@@ -52,6 +52,7 @@ import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Run
 import kotlinx.coroutines.CancellationException
 import java.text.DateFormat
@@ -69,19 +70,21 @@ fun DetailsSheet(
     onOpen: (Agent) -> Unit, onSend: () -> Unit, onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val state by runtime.state.collectAsStateWithLifecycleCompat()
+    val waits = state.agentWaits
     var action by remember { mutableStateOf<AgentAction?>(null) }
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StateIcon(agent.state, agent.exitCode, agent.stateDetail, statusSentence(agent), size = 22.dp)
+                StateIcon(agent.state, agent.exitCode, agent.stateDetail, statusSentence(agent, waits[agent.id]), size = 22.dp)
                 Column(Modifier.weight(1f)) {
                     Text(agent.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${roleLabel(agent.role)} · ${statusSentence(agent)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${roleLabel(agent.role)} · ${statusSentence(agent, waits[agent.id])}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             PullRequestsSection(runtime, agent.id, canAct)
-            if (row != null) AgentsSection(row, agent, onOpen)
+            if (row != null) AgentsSection(row, agent, waits, onOpen)
             CostLine(runtime, agent.runId)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             KeyValue("Run", run?.title?.ifEmpty { run.id } ?: agent.runId)
@@ -111,33 +114,33 @@ fun DetailsSheet(
 
 /** The run's agents: the lead, its workers (nested as they were started), and each one's reviewers and askers under it. A tap opens one. */
 @Composable
-private fun AgentsSection(row: LeadRow, current: Agent, onOpen: (Agent) -> Unit) {
+private fun AgentsSection(row: LeadRow, current: Agent, waits: Map<String, AgentWait>, onOpen: (Agent) -> Unit) {
     SectionHeader("Agents")
     Column(Modifier.testTag("details-agents")) {
-        row.lead?.let { AgentRow(it, 0, current, onOpen) }
-        row.helpers.forEach { AgentRow(it, 1, current, onOpen) }
-        row.workers.forEach { WorkerRows(it, 1, current, onOpen) }
+        row.lead?.let { AgentRow(it, 0, current, waits, onOpen) }
+        row.helpers.forEach { AgentRow(it, 1, current, waits, onOpen) }
+        row.workers.forEach { WorkerRows(it, 1, current, waits, onOpen) }
     }
 }
 
 @Composable
-private fun WorkerRows(w: WorkerRow, depth: Int, current: Agent, onOpen: (Agent) -> Unit) {
-    AgentRow(w.agent, depth, current, onOpen)
-    w.helpers.forEach { AgentRow(it, depth + 1, current, onOpen) }
-    w.workers.forEach { WorkerRows(it, depth + 1, current, onOpen) }
+private fun WorkerRows(w: WorkerRow, depth: Int, current: Agent, waits: Map<String, AgentWait>, onOpen: (Agent) -> Unit) {
+    AgentRow(w.agent, depth, current, waits, onOpen)
+    w.helpers.forEach { AgentRow(it, depth + 1, current, waits, onOpen) }
+    w.workers.forEach { WorkerRows(it, depth + 1, current, waits, onOpen) }
 }
 
 @Composable
-private fun AgentRow(a: Agent, depth: Int, current: Agent, onOpen: (Agent) -> Unit) {
+private fun AgentRow(a: Agent, depth: Int, current: Agent, waits: Map<String, AgentWait>, onOpen: (Agent) -> Unit) {
     val here = a.id == current.id
     Row(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = !here) { onOpen(a) }.padding(start = 16.dp + 16.dp * depth, end = 16.dp).testTag("details-agent-${a.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a), size = 16.dp)
+        StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, waits[a.id]), size = 16.dp)
         Column(Modifier.weight(1f)) {
             Text(a.name, style = MaterialTheme.typography.bodyMedium)
-            Text("${roleLabel(a.role)} · ${statusSentence(a)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text("${roleLabel(a.role)} · ${statusSentence(a, waits[a.id])}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         VendorIcon(a.kind, a.model, size = 16.dp)
     }

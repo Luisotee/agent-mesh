@@ -114,7 +114,7 @@ class ShellsTest {
     }
 
     @Test fun `a shell makes its project appear, an ended one or one with no folder does not`() {
-        val h = dev.agentmesh.android.derive.SidebarHost("h", "wsl", true, false, emptyMap(), emptyMap(), emptySet(), listOf(
+        val h = dev.agentmesh.android.derive.SidebarHost("h", "wsl", true, false, emptyMap(), emptyMap(), emptySet(), shells = listOf(
             dev.agentmesh.android.derive.ShellRow("a", "/home/u/shop", 1_000, false),
             dev.agentmesh.android.derive.ShellRow("b", "/home/u/shop", 2_000, false),
             dev.agentmesh.android.derive.ShellRow("c", "/home/u/old", 3_000, true),
