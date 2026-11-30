@@ -20,6 +20,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/costweight"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/shortdir"
@@ -496,7 +497,8 @@ func TestCostComprehensiveAttributionAndWindows(t *testing.T) {
 	if r1.TotalTokens != 22_350 || r1.TotalRead != 70_000 {
 		t.Fatalf("total_tokens = %d, total_read = %d", r1.TotalTokens, r1.TotalRead)
 	}
-	// agy and OpenCode agents are rows too (they were only in the token tables), sorted by tokens, not dollars.
+	// agy and OpenCode agents are rows too (they were only in the token tables), sorted by quota-weighted tokens, not
+	// dollars.
 	if a := byAgent["repo-agy"]; a == nil || a.Total != 2600 || a.Read != 40_000 || a.Usd != 0 || a.Kind != "agy worker" {
 		t.Fatalf("repo-agy = %+v", a)
 	}
@@ -530,15 +532,35 @@ func TestCostComprehensiveAttributionAndWindows(t *testing.T) {
 	if ocKind == nil {
 		t.Fatalf("no opencode kind with cache writes in %+v", r1.Kinds)
 	}
+	weighted := func(input, w1, w5, read, output int64) float64 {
+		return costweight.Tokens(input, w1, w5, read, output)
+	}
 	for i := 1; i < len(r1.Agents); i++ {
-		if r1.Agents[i-1].Total < r1.Agents[i].Total {
-			t.Fatalf("agents are not sorted by tokens: %+v", r1.Agents)
+		a, b := r1.Agents[i-1], r1.Agents[i]
+		if weighted(a.Input, a.W1, a.W5, a.Read, a.Output) < weighted(b.Input, b.W1, b.W5, b.Read, b.Output) {
+			t.Fatalf("agents are not sorted by quota-weighted tokens: %+v", r1.Agents)
 		}
 	}
 	for i := 1; i < len(r1.Kinds); i++ {
-		if r1.Kinds[i-1].Total < r1.Kinds[i].Total {
-			t.Fatalf("kinds are not sorted by tokens: %+v", r1.Kinds)
+		a, b := r1.Kinds[i-1], r1.Kinds[i]
+		if weighted(a.Input, a.W1, a.W5, a.Read, a.Output) < weighted(b.Input, b.W1, b.W5, b.Read, b.Output) {
+			t.Fatalf("kinds are not sorted by quota-weighted tokens: %+v", r1.Kinds)
 		}
+	}
+	for i := 1; i < len(r1.ByModel); i++ {
+		a, b := r1.ByModel[i-1], r1.ByModel[i]
+		if weighted(a.Input, a.W1, a.W5, a.Read, a.Output) < weighted(b.Input, b.W1, b.W5, b.Read, b.Output) {
+			t.Fatalf("by model rows are not sorted by quota-weighted tokens: %+v", r1.ByModel)
+		}
+	}
+	// A row with fewer plain tokens can outrank one with more: peer-x's 1k output weighs 5k, above the OpenCode
+	// reviewer's 30k cache reads and 1.75k plain total.
+	pos := map[string]int{}
+	for i, a := range r1.Agents {
+		pos[a.Name] = i
+	}
+	if !(pos["peer-x"] < pos["repo-review-7-opencode"]) {
+		t.Fatalf("agents are not in quota-weighted order: %+v", r1.Agents)
 	}
 	var share float64
 	for _, k := range r1.Kinds {

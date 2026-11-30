@@ -13,6 +13,7 @@ export function ModelControl({ agent, className }: { agent: Agent; className?: s
     <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground', className)}>
       <VendorIcon kind={agent.kind} model={agent.model} />
       <span data-testid="runs-on">{runsOn(agent) || agent.kind}</span>
+      {(agent.profile || agent.execProfile) && <span data-testid="agent-profile" className="text-foreground">· {agent.profile || agent.execProfile}</span>}
       {pending && <span role="status" className="text-state-needs">{pending}</span>}
     </div>
   )

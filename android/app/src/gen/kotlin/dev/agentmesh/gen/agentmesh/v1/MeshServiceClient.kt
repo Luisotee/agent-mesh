@@ -578,6 +578,51 @@ public class MeshServiceClient(
 
 
   /**
+   *  List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
+   */
+  override suspend fun listProfiles(request: ListProfilesRequest, headers: Headers): ResponseMessage<ListProfilesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListProfiles",
+      dev.agentmesh.gen.agentmesh.v1.ListProfilesRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListProfilesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
+   */
+  override suspend fun setProfile(request: SetProfileRequest, headers: Headers): ResponseMessage<SetProfileResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetProfile",
+      dev.agentmesh.gen.agentmesh.v1.SetProfileRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetProfileResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Remove a user profile (`mesh profile-rm`). A plugin's or a built-in's is NotFound.
+   */
+  override suspend fun deleteProfile(request: DeleteProfileRequest, headers: Headers): ResponseMessage<DeleteProfileResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DeleteProfile",
+      dev.agentmesh.gen.agentmesh.v1.DeleteProfileRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DeleteProfileResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Reset the root's context (`mesh reset`): at a quiet prompt it relaunches lean or `/clear`s, then rings the
    *  bootstrap text. Acts on the caller's own run's root.
    */

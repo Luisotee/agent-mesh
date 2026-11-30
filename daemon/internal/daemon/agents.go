@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1066,7 +1067,22 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		return connect.NewResponse(&v1.SpawnAgentResponse{Agent: res.Msg.Agent}), nil
 	}
+	// A profile sets the kind and the tier class; `model` and `effort` still override it, as with a tier.
 	kind := m.Kind
+	profileTier, profileName := "", ""
+	var profRow profileRow
+	hasProfile := strings.TrimSpace(m.Profile) != ""
+	if hasProfile {
+		if m.Tier != "" {
+			return nil, invalid("give a tier or a profile, not both: the profile sets its tier")
+		}
+		row, err := d.pickProfile(d.store.Read(ctx), m.Kind, m.Profile)
+		if err != nil {
+			return nil, err
+		}
+		profRow = row
+		kind, profileTier, profileName = row.Kind, row.Tier, profileRef(row)
+	}
 	if kind == "" {
 		kind = claude.Kind
 	}
@@ -1121,12 +1137,17 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// What it runs on: a tier, or a model the user named; never a default (bin/mesh's need_tier). A root's model
 	// is the user's own (design §9): it launches on the CLI's default unless a tier or model is named.
 	var model, effort string
-	if freeOff != "" && role == v1.AgentRole_AGENT_ROLE_ROOT && m.Tier == "" && m.Model == "" && m.Effort == "" {
+	tierForPick := m.Tier
+	if hasProfile {
+		tierForPick = profileTier
+	}
+	route := routeKey(tierForPick, profileName)
+	if freeOff != "" && role == v1.AgentRole_AGENT_ROLE_ROOT && route == "" && m.Model == "" && m.Effort == "" {
 		// Nothing named, so the CLI's default model, which may be a free one: a root here names a paid model.
 		return nil, freeRootRefusal(freeRepo, freeOff)
 	}
-	if role != v1.AgentRole_AGENT_ROLE_ROOT || m.Tier != "" || m.Model != "" || m.Effort != "" {
-		if role == v1.AgentRole_AGENT_ROLE_ROOT && m.Tier == "" && m.Model == "" {
+	if role != v1.AgentRole_AGENT_ROLE_ROOT || route != "" || m.Model != "" || m.Effort != "" {
+		if role == v1.AgentRole_AGENT_ROLE_ROOT && route == "" && m.Model == "" {
 			if freeOff != "" {
 				return nil, freeRootRefusal(freeRepo, freeOff) // the CLI's default model may be a free one
 			}
@@ -1135,11 +1156,24 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 				return nil, invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
 			}
 			effort = m.Effort
-		} else if model, effort, err = d.pickIn(r, freeRepo, freeOff, kind, m.Tier, m.Model, m.Effort, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
+		} else if model, effort, err = d.pickIn(r, freeRepo, freeOff, kind, route, m.Model, m.Effort, "the agent", role == v1.AgentRole_AGENT_ROLE_REVIEWER); err != nil {
 			return nil, err
 		}
 	}
-	if m.ExecTier != "" {
+	execTier, execProfile := m.ExecTier, ""
+	if m.ExecProfile != "" {
+		if !m.Plan {
+			return nil, invalid("exec_profile is for a task with a plan phase (plan)")
+		}
+		if m.ExecTier != "" {
+			return nil, invalid("give one of exec_tier or exec_profile")
+		}
+		row, err := d.pickProfile(r, kind, m.ExecProfile)
+		if err != nil {
+			return nil, err
+		}
+		execTier, execProfile = row.Tier, profileRef(row)
+	} else if m.ExecTier != "" {
 		if !m.Plan {
 			return nil, invalid("exec_tier is for a task with a plan phase (plan)")
 		}
@@ -1167,15 +1201,25 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err != nil {
 		return nil, err
 	}
-	mcpNames, _, err := parseMCPArg(m.Mcp)
+	mcpNames, noMCP, err := parseMCPArg(m.Mcp)
 	if err != nil {
 		return nil, err
+	}
+	if hasProfile && !noMCP && len(profRow.MCP) > 0 {
+		mcpNames = dedupe(append(append([]string{}, profRow.MCP...), mcpNames...))
 	}
 	if err := d.checkMCP(ctx, kind, top, mcpNames); err != nil {
 		return nil, err
 	}
 	if err := d.checkMCPLease(r, mcpNames, "", auth.ActorFrom(ctx)); err != nil {
 		return nil, err
+	}
+	var addedTools []string
+	if hasProfile && len(profRow.Tools) > 0 {
+		if err := d.checkProfileTools(ctx, r, kind, role, profRow.Tools); err != nil {
+			return nil, err
+		}
+		addedTools = append([]string{}, profRow.Tools...)
 	}
 	slug := m.Slug
 	if m.Plain {
@@ -1222,15 +1266,17 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		parent = actor.Id
 	}
 	now := d.now()
+	tier, profileField := spawnTier(m, profileTier, profileName)
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind,
-		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: spawnTier(m),
+		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier,
+		Profile: profileField, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpNames, ReviewBy: m.Reviews,
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
 	if m.Plan {
-		agent.Phase, agent.ExecTier = v1.AgentPhase_AGENT_PHASE_PLANNING, m.ExecTier
+		agent.Phase, agent.ExecTier, agent.ExecProfile = v1.AgentPhase_AGENT_PHASE_PLANNING, execTier, execProfile
 	}
 	agent.About, agent.AboutSource = spawnAbout(m, role, run)
 	// Held until its terminal is recorded: a reopen asked for meanwhile would see no terminal, take the agent
@@ -1348,6 +1394,13 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	// Claude's own auto-compaction caps a long conversation where the CLI runs rather than at a resume; workers and
+	// the run's root carry one, reviewers and askers read a snapshot, and a plain agent is the user's own chat.
+	if a.Kind == claude.Kind && !a.Plain && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
+		if window, err := d.settingInt(d.store.Read(ctx), "compact.claude_window"); err == nil && window > 0 {
+			env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.Itoa(window)
+		}
+	}
 	if a.Kind == opencode.Kind && d.opencodeLeanOn(d.store.Read(ctx)) {
 		// The agent's own OpenCode config directory: the user's global MCP servers and skills stay out of the launch
 		// (measured at ~75.9k of an ~89.7k-token first call); the user's global AGENTS.md still reaches it.
@@ -1674,10 +1727,14 @@ func lookPath(name, pathList string) (string, bool) {
 	return "", false
 }
 
-// spawnTier is the tier an agent is recorded on: none when a model is named, which has no chain to walk.
-func spawnTier(m *v1.SpawnAgentRequest) string {
+// spawnTier is the tier and profile an agent is recorded on: none when a model is named, which has no chain to
+// walk, and a built-in profile's pick leaves the profile empty (its name is derived from the tier).
+func spawnTier(m *v1.SpawnAgentRequest, profileTier, profileName string) (tier, profile string) {
 	if m.Model != "" {
-		return ""
+		return "", ""
 	}
-	return m.Tier
+	if profileTier != "" {
+		return profileTier, profileName
+	}
+	return m.Tier, ""
 }

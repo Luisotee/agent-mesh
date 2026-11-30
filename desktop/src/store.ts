@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { Agent, Cursor, Device, Event, Message, QueuedPrompt, Run, RunDecision, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
+import type { Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { equals } from '@bufbuild/protobuf'
 import { AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
@@ -29,6 +29,8 @@ export interface HostState {
   messageLoad: Record<string, MessageLoad>
   /** The host's settings with their schemas, by key: loaded with ListSettings, then kept by SettingChanged events. */
   settings: Record<string, Setting>
+  /** The host's agent profiles (ListProfiles), reloaded when the `profiles` setting changes. */
+  profiles: Profile[]
   /** What the host says waits on the user (ListWaiting), kept up to date by `refresh.ts`; empty until it first answers. */
   waiting: WaitingRow[]
   /** Every row the host listed, `for_user` or not: a plan or question the lead decides is still the user's to answer from its author's chat. */
@@ -102,7 +104,7 @@ export function dropRun(s: HostState, runId: string): HostState {
 }
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -391,6 +393,10 @@ export function setPermissions(permissions: PendingPermission[]): Partial<HostSt
 /** A fresh listing of settings replaces what we have (the schema can differ after a daemon update). */
 export function setSettings(list: Setting[]): Partial<HostState> {
   return { settings: Object.fromEntries(list.map((x) => [x.key, x])) }
+}
+
+export function setProfiles(list: Profile[]): Partial<HostState> {
+  return { profiles: list }
 }
 
 export function createHostStore(): HostStore {

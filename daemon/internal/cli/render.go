@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/costweight"
 )
 
 // A few commands are read by agents whose context is the scarce thing (an inbox, the policy): their response
@@ -25,6 +26,7 @@ var renderers = map[string]struct {
 }{
 	"inbox":            {func() proto.Message { return &v1.ReadInboxResponse{} }, renderInbox},
 	"settings":         {func() proto.Message { return &v1.ListSettingsResponse{} }, renderSettings},
+	"profiles":         {func() proto.Message { return &v1.ListProfilesResponse{} }, renderProfiles},
 	"usage":            {func() proto.Message { return &v1.GetUsageResponse{} }, renderUsage},
 	"cost":             {func() proto.Message { return &v1.GetCostResponse{} }, renderCost},
 	"models":           {func() proto.Message { return &v1.CheckModelsResponse{} }, renderModels},
@@ -386,6 +388,7 @@ func renderCost(m proto.Message, w io.Writer) {
 	fmt.Fprintf(w, "%s: %s tokens (input %s, cache write %s, output %s); cache reads %s apart; ≈ $%.2f at API prices for Claude (%s)\n",
 		r.Scope, tokensText(r.TotalTokens), tokensText(in), tokensText(wr), tokensText(out), tokensText(r.TotalRead), r.Usd, r.PricesAsOf)
 	fmt.Fprintln(w, "total = input + cache write + output; cache reads are shown apart (most of a Claude session, far cheaper on a plan)")
+	fmt.Fprintln(w, "weighted = one fixed set of price ratios to input (input 1, cache write 1.25 or 2, cache read 0.05, output 5; Sonnet and Haiku read at 0.10, Fable at 0.025, so it approximates); the agent, kind and by-model tables sort by it")
 	singleRun := strings.HasPrefix(r.Scope, "run ")
 	if len(r.Clis) > 0 {
 		fmt.Fprintln(w)
@@ -412,12 +415,13 @@ func renderCost(m proto.Message, w io.Writer) {
 			}
 			rows = append(rows, []string{
 				agent, a.Kind, fmt.Sprint(a.Calls),
-				tokensText(a.Input), tokensText(a.W1 + a.W5), tokensText(a.Output), tokensText(a.Total), tokensText(a.Read),
+				tokensText(a.Input), tokensText(a.W1 + a.W5), tokensText(a.Output), tokensText(a.Total),
+				tokensText(costweight.Display(a.Input, a.W1, a.W5, a.Read, a.Output)), tokensText(a.Read),
 				fmt.Sprintf("%.2f", a.Usd), fmt.Sprintf("%.2f/%.2f", a.PlanUsd, a.ExecUsd),
 				fmt.Sprintf("%.2f", a.SubUsd), cold,
 			})
 		}
-		printTable(w, []string{"agent", "kind", "calls", "input", "cache write", "output", "total", "cache read", "≈ $", "plan/exec $", "sub $", "cold"}, rows)
+		printTable(w, []string{"agent", "kind", "calls", "input", "cache write", "output", "total", "weighted", "cache read", "≈ $", "plan/exec $", "sub $", "cold"}, rows)
 	}
 	if len(r.Kinds) > 0 {
 		fmt.Fprintln(w)
@@ -433,13 +437,14 @@ func renderCost(m proto.Message, w io.Writer) {
 			}
 			rows = append(rows, []string{
 				k.Kind, fmt.Sprint(k.Sessions), fmt.Sprint(k.Calls),
-				tokensText(k.Input), tokensText(k.W1 + k.W5), tokensText(k.Output), tokensText(k.Total), tokensText(k.Read), fmt.Sprintf("%.1f", k.TokenShare),
+				tokensText(k.Input), tokensText(k.W1 + k.W5), tokensText(k.Output), tokensText(k.Total),
+				tokensText(costweight.Display(k.Input, k.W1, k.W5, k.Read, k.Output)), tokensText(k.Read), fmt.Sprintf("%.1f", k.TokenShare),
 				fmt.Sprintf("%.2f", k.Usd),
 				tokensText(k.CtxPerCall), fmt.Sprint(k.OutPerCall), fmt.Sprintf("%.1f", k.Write_5MShare),
 				prefix, cold,
 			})
 		}
-		printTable(w, []string{"kind", "sessions", "calls", "input", "cache write", "output", "total", "cache read", "% of tokens", "≈ $", "ctx/call", "out/call", "5m %", "prefix", "cold"}, rows)
+		printTable(w, []string{"kind", "sessions", "calls", "input", "cache write", "output", "total", "weighted", "cache read", "% of tokens", "≈ $", "ctx/call", "out/call", "5m %", "prefix", "cold"}, rows)
 	}
 	if len(r.ByModel) > 0 {
 		fmt.Fprintln(w, "\nby model, effort and phase:")
@@ -451,11 +456,24 @@ func renderCost(m proto.Message, w io.Writer) {
 			}
 			rows = append(rows, []string{
 				bm.Model, dash(bm.Effort), phase, fmt.Sprint(bm.Calls),
-				tokensText(bm.Input), tokensText(bm.W1 + bm.W5), tokensText(bm.Output), tokensText(bm.Total), tokensText(bm.Read),
+				tokensText(bm.Input), tokensText(bm.W1 + bm.W5), tokensText(bm.Output), tokensText(bm.Total),
+				tokensText(costweight.Display(bm.Input, bm.W1, bm.W5, bm.Read, bm.Output)), tokensText(bm.Read),
 				costCell(bm), tokensText(bm.CtxPerCall), fmt.Sprint(bm.OutPerCall),
 			})
 		}
-		printTable(w, []string{"model", "effort", "phase", "calls", "input", "cache write", "output", "total", "cache read", "≈ $", "ctx/call", "out/call"}, rows)
+		printTable(w, []string{"model", "effort", "phase", "calls", "input", "cache write", "output", "total", "weighted", "cache read", "≈ $", "ctx/call", "out/call"}, rows)
+	}
+	if len(r.Profiles) > 0 {
+		fmt.Fprintln(w, "\nby profile and phase (`mesh profiles`; a tier's pick counts under `<kind>-<tier>`):")
+		rows := make([][]string, 0, len(r.Profiles))
+		for _, pc := range r.Profiles {
+			phase := pc.Phase
+			if phase == "" {
+				phase = "-"
+			}
+			rows = append(rows, []string{pc.Profile, phase, fmt.Sprint(pc.Agents), tokensText(pc.Tokens), fmt.Sprintf("%.2f", pc.Usd)})
+		}
+		printTable(w, []string{"profile", "phase", "agents", "total", "≈ $"}, rows)
 	}
 	if len(r.Verdicts) > 0 {
 		fmt.Fprintln(w, "\nreview findings, by the judge's verdict (`mesh verdict`; the PR author's unless the root changed it):")
@@ -885,6 +903,44 @@ func dash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// renderProfiles prints one line per profile: its name, source, kind and tier, chain, effort and note; a broken
+// one says why, and a longer about (a plugin file's body) prints under it.
+func renderProfiles(m proto.Message, w io.Writer) {
+	ps := m.(*v1.ListProfilesResponse).Profiles
+	if len(ps) == 0 {
+		fmt.Fprintln(w, "no profiles")
+		return
+	}
+	for _, p := range ps {
+		parts := []string{p.Name, p.Source, p.Kind + "/" + p.Tier}
+		if len(p.Model) > 0 {
+			parts = append(parts, strings.Join(p.Model, ","))
+		}
+		if p.Effort != "" {
+			parts = append(parts, p.Effort)
+		}
+		line := strings.Join(parts, "  ")
+		if p.Note != "" {
+			line += ": " + p.Note
+		}
+		fmt.Fprintln(w, line)
+		if p.Error != "" {
+			fmt.Fprintln(w, "  BROKEN: "+p.Error)
+		}
+		if p.ShadowedBy != "" {
+			fmt.Fprintln(w, "  shadowed by "+p.ShadowedBy)
+		}
+		if len(p.Warnings) > 0 {
+			fmt.Fprintln(w, "  unknown keys: "+strings.Join(p.Warnings, ", "))
+		}
+		if p.About != "" {
+			fmt.Fprintln(w)
+			fmt.Fprintln(w, strings.TrimRight(p.About, "\n"))
+			fmt.Fprintln(w)
+		}
+	}
 }
 
 // costCell is a by-model row's dollars: Claude's API-equivalent price, or the OpenCode provider's own (reported or
