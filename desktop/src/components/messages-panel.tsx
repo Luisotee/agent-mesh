@@ -13,6 +13,12 @@ import { Markdown } from './markdown'
 const LONG = 700
 /** What a collapsed card draws of its body: a preview, not the whole report (Streamdown parses what it renders). */
 const PREVIEW = 1200
+/** The preview, cut on a whole character: `slice` counts UTF-16 units and could end on half an emoji. */
+function preview(body: string): string {
+  const s = body.slice(0, PREVIEW)
+  const last = s.charCodeAt(s.length - 1)
+  return last >= 0xd800 && last <= 0xdbff ? s.slice(0, -1) : s
+}
 
 function fromName(m: Message): string {
   return m.from?.name || m.from?.id || 'someone'
@@ -58,7 +64,7 @@ export function MessageCard({ host, message: m, open }: { host: HostRuntime; mes
         <time className="text-muted-foreground">{stamp(m)}</time>
       </header>
       <div className={collapsed ? 'max-h-40 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]' : ''}>
-        <Markdown>{collapsed ? m.body.slice(0, PREVIEW) : m.body}</Markdown>
+        <Markdown>{collapsed ? preview(m.body) : m.body}</Markdown>
       </div>
       {long && !open && (
         <Button size="sm" variant="ghost" className="self-start" onClick={() => setExpanded((e) => !e)}>

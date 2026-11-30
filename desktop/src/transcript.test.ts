@@ -73,9 +73,10 @@ describe('trimming what a following chat holds', () => {
   })
 
   it('never cuts off a result whose call it keeps, and leaves a short transcript alone', () => {
-    // Line 3 is a result: a cut that would begin there moves on to the next line.
+    // The cut at the newest 2 would begin at the result on its own line (offset 300): it moves on to the next line.
     const entries = [lined(3).slice(0, 5), create(TranscriptEntrySchema, { id: 'r', kind: TranscriptKind.TOOL_RESULT, toolUseId: 'x', offset: 300n }), create(TranscriptEntrySchema, { id: 'u', kind: TranscriptKind.USER, text: 'after', offset: 400n })].flat()
-    const cut = trimmed(held(entries), 1)
+    expect(entries[entries.length - 2]!.kind).toBe(TranscriptKind.TOOL_RESULT)
+    const cut = trimmed(held(entries), 2)
     expect(cut.entries.map((e) => e.id)).toEqual(['u'])
     expect(cut.start).toBe(400n)
     const short = held(lined(2))
