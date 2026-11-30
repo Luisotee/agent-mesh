@@ -38,6 +38,9 @@ const (
 	TranscriptKind_TRANSCRIPT_KIND_MESH TranscriptKind = 5
 	// What a command the user typed printed (`/context`, `/usage`): the CLI's own output, not the model's.
 	TranscriptKind_TRANSCRIPT_KIND_COMMAND_OUTPUT TranscriptKind = 6
+	// Something the CLI wrote into the conversation itself, which the user didn't: a background task's notification
+	// when its job ended, or the marker an interrupted turn leaves. An event, never the user's prompt.
+	TranscriptKind_TRANSCRIPT_KIND_EVENT TranscriptKind = 7
 )
 
 // Enum value maps for TranscriptKind.
@@ -50,6 +53,7 @@ var (
 		4: "TRANSCRIPT_KIND_TOOL_RESULT",
 		5: "TRANSCRIPT_KIND_MESH",
 		6: "TRANSCRIPT_KIND_COMMAND_OUTPUT",
+		7: "TRANSCRIPT_KIND_EVENT",
 	}
 	TranscriptKind_value = map[string]int32{
 		"TRANSCRIPT_KIND_UNSPECIFIED":    0,
@@ -59,6 +63,7 @@ var (
 		"TRANSCRIPT_KIND_TOOL_RESULT":    4,
 		"TRANSCRIPT_KIND_MESH":           5,
 		"TRANSCRIPT_KIND_COMMAND_OUTPUT": 6,
+		"TRANSCRIPT_KIND_EVENT":          7,
 	}
 )
 
@@ -1708,7 +1713,7 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
 	"\x04data\x18\x04 \x01(\fR\x04data\"+\n" +
 	"\x15AddAttachmentResponse\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path*\xe8\x01\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path*\x83\x02\n" +
 	"\x0eTranscriptKind\x12\x1f\n" +
 	"\x1bTRANSCRIPT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14TRANSCRIPT_KIND_USER\x10\x01\x12\x1d\n" +
@@ -1716,7 +1721,8 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x19TRANSCRIPT_KIND_TOOL_CALL\x10\x03\x12\x1f\n" +
 	"\x1bTRANSCRIPT_KIND_TOOL_RESULT\x10\x04\x12\x18\n" +
 	"\x14TRANSCRIPT_KIND_MESH\x10\x05\x12\"\n" +
-	"\x1eTRANSCRIPT_KIND_COMMAND_OUTPUT\x10\x06*c\n" +
+	"\x1eTRANSCRIPT_KIND_COMMAND_OUTPUT\x10\x06\x12\x19\n" +
+	"\x15TRANSCRIPT_KIND_EVENT\x10\a*c\n" +
 	"\rCommandDialog\x12\x1e\n" +
 	"\x1aCOMMAND_DIALOG_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13COMMAND_DIALOG_BARE\x10\x01\x12\x19\n" +
