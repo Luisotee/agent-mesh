@@ -151,8 +151,12 @@ func TestAPluginFileIsLoadedAndAUserProfileShadowsIt(t *testing.T) {
 	}
 
 	setProfiles(t, d, map[string]any{"cheap": map[string]any{"note": "mine", "kind": "opencode", "tier": "light"}})
+	rows, err := d.allProfiles(r)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var shadowed *profileRow
-	for _, p := range d.allProfiles(r) {
+	for _, p := range rows {
 		if p.Name == "cheap" && strings.HasPrefix(p.Source, profileSourcePlugin) {
 			shadowed = &p
 		}
@@ -311,5 +315,19 @@ func TestAgentProfileDerivation(t *testing.T) {
 		if got := agentProfile(c.agent, c.phase); got != c.want {
 			t.Errorf("%+v at %v: %q, want %q", c.agent, c.phase, got, c.want)
 		}
+	}
+}
+
+func TestAProfileNameCannotEscapeItsFolder(t *testing.T) {
+	share := t.TempDir()
+	d := newProfileDaemon(t, share)
+	r := d.store.Read(context.Background())
+	for _, ref := range []string{"../../etc/passwd", "a/b", `a\\b`} {
+		if _, err := d.findProfile(r, ref); err == nil || !strings.Contains(err.Error(), "profile name") {
+			t.Errorf("%q: %v", ref, err)
+		}
+	}
+	if _, err := d.findProfile(r, "plug:../x"); err == nil || !strings.Contains(err.Error(), "plugin profile") {
+		t.Errorf("plugin:../x: %v", err)
 	}
 }

@@ -425,7 +425,11 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 		}
 	}
 	// A profile's own chain is a model the root weighs too.
-	for _, row := range d.allProfiles(r) {
+	profiles, err := d.allProfiles(r)
+	if err != nil {
+		return out
+	}
+	for _, row := range profiles {
 		if row.Source == profileSourceTier || row.Err != nil {
 			continue
 		}
@@ -448,8 +452,12 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 // each with its kind, tier, first model, effort, note and last 30 days.
 func (d *Daemon) profileLines(r store.Reader) []string {
 	const shown = 12
+	all, err := d.allProfiles(r)
+	if err != nil {
+		return nil
+	}
 	var rows []profileRow
-	for _, row := range d.allProfiles(r) {
+	for _, row := range all {
 		if row.Source != profileSourceTier {
 			rows = append(rows, row)
 		}
