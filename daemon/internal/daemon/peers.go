@@ -830,6 +830,9 @@ func lastAskerOf(r store.Reader, p *v1.Peer, runID, session string) *v1.Agent {
 
 // askPeers asks peers one question, all at once, collected like a round into reports/peers-<stamp>.md.
 func (d *Daemon) askPeers(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
+	if m.Tier != "" && m.Profile != "" {
+		return nil, invalid("give a tier or a profile for the peers' askers, not both: the profile sets its tier")
+	}
 	switch {
 	case body == "":
 		return nil, invalid("no question given (--body or --file)")
@@ -974,10 +977,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		if why := skipAgy(r, p, "agy", nil); why != "" {
 			skip["agy"] = why
 		}
-		tierKey := m.Tier
-		if profRef != "" {
-			tierKey = routeKey("", profRef)
-		}
+		tierKey := routeKey(storedTier, profRef)
 		if kind, model, effort, err = d.askerFor(ctx, r, actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
 			var ce *connect.Error
 			msg := err.Error()

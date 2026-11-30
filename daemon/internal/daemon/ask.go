@@ -353,8 +353,12 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			return nil, err
 		}
 	}
+	spawnTier := askTier
+	if m.Profile != "" {
+		spawnTier = "" // the profile sets the tier class; the host refuses both
+	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: askTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
 	if err != nil {
 		return nil, err
 	}
