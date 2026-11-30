@@ -6,13 +6,18 @@ import dev.agentmesh.android.derive.WaitingKind
 import dev.agentmesh.android.derive.buildTrees
 import dev.agentmesh.android.derive.flatten
 import dev.agentmesh.android.derive.repoName
+import dev.agentmesh.android.derive.isActive
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.waitSentence
 import dev.agentmesh.android.derive.waitingOnYou
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,5 +120,42 @@ class DeriveTest {
         for (other in listOf(AgentState.AGENT_STATE_STARTING, AgentState.AGENT_STATE_UNKNOWN, AgentState.AGENT_STATE_IDLE)) {
             assertTrue(dev.agentmesh.android.ui.shapeOf(other) != dev.agentmesh.android.ui.shapeOf(st))
         }
+    }
+
+    private fun wait(kind: AgentWaitKind, detail: String = "", from: String = "") =
+        AgentWait.newBuilder().setKind(kind).setDetail(detail).setFrom(from).build()
+
+    @Test fun `an idle agent says what it waits on, in the desktop's words`() {
+        assertEquals("Waiting on its background job: go test ./...", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, "go test ./...")))
+        assertEquals("Waiting on a background job", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND)))
+        assertEquals("Waiting: reading the plan", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "reading the plan")))
+        assertEquals("Asked shop-lead, waiting for the answer", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_ANSWER, from = "shop-lead")))
+        assertEquals("Asked its parent, waiting for the answer", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_ANSWER)))
+        assertEquals("Reported to shop-lead, nothing owed", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_REPORTED, from = "shop-lead")))
+        assertEquals("Idle, waiting for you", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_MESSAGE, from = "user")))
+        assertEquals("Idle, waiting for a task from shop-lead", waitSentence(wait(AgentWaitKind.AGENT_WAIT_KIND_MESSAGE, from = "shop-lead")))
+        // A deadline still to come says when; one already past says nothing (the host ends the wait at it).
+        val soon = wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "a long job").toBuilder()
+            .setUntil(ts(System.currentTimeMillis() + 3_600_000)).build()
+        assertTrue(waitSentence(soon).startsWith("Waiting: a long job, until "))
+        val past = wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "a long job").toBuilder()
+            .setUntil(ts(System.currentTimeMillis() - 60_000)).build()
+        assertEquals("Waiting: a long job", waitSentence(past))
+        assertEquals("Waiting on its background job: go test ./...", statusSentence(agent("w1"), wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, "go test ./...")))
+        assertEquals("Idle, waiting for a message", statusSentence(agent("w1")))
+    }
+
+    @Test fun `an idle agent holding on its own or waited on is live, and the rest are resting`() {
+        val idle = agent("w1", state = AgentState.AGENT_STATE_IDLE)
+        assertFalse(isActive(idle, waiting = false, wait = null, keep = false))
+        assertTrue(isActive(idle, waiting = true, wait = null, keep = false))
+        assertTrue(isActive(idle, waiting = false, wait = wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, "go test"), keep = false))
+        assertTrue(isActive(idle, waiting = false, wait = wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "until noon"), keep = false))
+        assertFalse(isActive(idle, waiting = false, wait = wait(AgentWaitKind.AGENT_WAIT_KIND_MESSAGE, from = "lead"), keep = false))
+        // The lead, the open agent and a worker that just started always show.
+        assertTrue(isActive(agent("lead", role = AgentRole.AGENT_ROLE_ROOT), waiting = false, wait = null, keep = false))
+        assertTrue(isActive(idle, waiting = false, wait = null, keep = true))
+        assertFalse(isActive(agent("w1", state = AgentState.AGENT_STATE_EXITED), waiting = true, wait = null, keep = false))
+        assertTrue(isActive(agent("w1", state = AgentState.AGENT_STATE_WORKING), waiting = false, wait = null, keep = false))
     }
 }

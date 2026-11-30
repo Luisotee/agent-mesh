@@ -46,7 +46,7 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
     val context = LocalContext.current
     val prefs = LocalContainer.current.prefs
     val (head, body, verb) = when (action) {
-        is AgentAction.StopAgent -> Triple("Stop ${action.name}?", "Its process ends now. Its worktree and branch stay.", "Stop")
+        is AgentAction.StopAgent -> Triple("Shut down ${action.name}?", "Its CLI's process ends now, as closing its terminal would. Its worktree and branch stay, and a message to it brings it back.", "Shut down")
         is AgentAction.RetireAgent -> Triple("Retire ${action.name}?", "It stops on purpose and keeps its branch. A message to it brings it back.", "Retire")
         is AgentAction.StopRun -> Triple("Stop ${action.title}?", "Every agent in the run is retired and the finished worktrees go. A worktree with changes stays.", "Stop the run")
         is AgentAction.DeleteRun -> Triple("Delete ${action.title}?", "Its chats, messages, plans and attachments are removed from the host for good, and so are its lines in the cost report. Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk.", "Delete the run")

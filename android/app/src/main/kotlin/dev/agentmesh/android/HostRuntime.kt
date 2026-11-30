@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
+import dev.agentmesh.gen.agentmesh.v1.SendMessageResponse
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -394,7 +395,9 @@ class HostRuntime(
         return m
     }
 
-    suspend fun send(to: String, type: MessageType, body: String): Message = stored(live().sendMessage(to, type, body))
+    /** The stored message; `resumeError` is the host's reason it could not resume a stopped agent it was sent to. */
+    suspend fun send(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): SendMessageResponse =
+        live().sendMessage(to, type, body, plan, tier).also { stored(it.message) }
 
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same
@@ -477,12 +480,12 @@ class HostRuntime(
 
     suspend fun requestChanges(agentId: String, text: String, askId: String? = null): Message {
         unansweredAsk(agentId, askId)
-        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, "changes: ${text.trim()}")
+        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, "changes: ${text.trim()}").message
     }
 
     suspend fun answer(agentId: String, text: String, askId: String? = null): Message {
         unansweredAsk(agentId, askId)
-        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, text.trim())
+        return send(agentId, MessageType.MESSAGE_TYPE_ANSWER, text.trim()).message
     }
 
     // ── ConnectionSink ──
