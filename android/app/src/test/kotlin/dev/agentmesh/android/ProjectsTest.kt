@@ -1,5 +1,6 @@
 package dev.agentmesh.android
 
+import dev.agentmesh.android.derive.QuotaLine
 import dev.agentmesh.android.derive.QuotaTone
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.buildProjects
@@ -7,6 +8,7 @@ import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.leadRows
 import dev.agentmesh.android.derive.projectKey
 import dev.agentmesh.android.derive.quotaSections
+import dev.agentmesh.android.derive.quotaTip
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.tone
 import dev.agentmesh.android.derive.visibleProjects
@@ -197,6 +199,55 @@ class ProjectsTest {
         assertEquals(80, sections[0].lines.single().reserve)
         assertEquals(listOf("Pro"), sections[1].lines.map { it.label })
         assertEquals(20.0, sections[1].lines.single().used, 0.0)
+    }
+
+    @Test fun `a minor window comes back for PR reviews or at the reserve`() {
+        fun windows(vararg used: Pair<String, Double>) = ClaudeUsage.newBuilder().apply {
+            used.forEach { (key, u) ->
+                val label = when (key) { "five_hour" -> "five-hour window"; "seven_day_opus" -> "seven-day Opus"; else -> key }
+                addWindows(ClaudeUsageWindow.newBuilder().setKey(key).setLabel(label).setUsed(u))
+            }
+        }
+        val reviews = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(windows("five_hour" to 20.0, "seven_day_opus" to 80.0).addReviewsOnly("seven-day Opus"))
+        assertEquals(listOf("5h" to false, "7d Opus" to true), quotaSections(reviews.build())[0].lines.map { it.label to it.reviewsOnly })
+        val atReserve = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(windows("five_hour" to 20.0, "seven_day_opus" to 95.0).addAtReserve("seven-day Opus"))
+        assertEquals(listOf("5h" to false, "7d Opus" to true), quotaSections(atReserve.build())[0].lines.map { it.label to it.atReserve })
+    }
+
+    @Test fun `the fullest agy row stands in when no tier says which is used, and an unused pool at the reserve shows`() {
+        fun base(tiers: Boolean) = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini 4 Neon").setLabel("Neon").setLeft(60))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini and Claude models").setLabel("Shared").setLeft(80))
+            .apply { if (tiers) addAgyTiers(AgyTierPick.newBuilder().setTier("strong").setModel("Gemini 4 Neon")) }
+        // No tier says what the chain starts on: the fullest row (the lowest left) stands for agy.
+        assertEquals(listOf("Neon"), quotaSections(base(false).build())[0].lines.map { it.label })
+        // An unused pool at its reserve shows beside the row a tier starts on.
+        val spent = base(true)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini and Claude models").setLabel("Shared").setLeft(5).setAtReserve(true))
+        assertEquals(listOf("Shared" to true, "Neon" to false), quotaSections(spent.build())[0].lines.map { it.label to it.atReserve })
+    }
+
+    @Test fun `no tier name matches the real agy rows, so the fullest one stands`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini Models").setLabel("Weekly Limit Remaining").setLeft(70).setResets("2026-12-03T07:11:12Z"))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Claude and GPT models").setLabel("Five Hour Limit Remaining").setLeft(40))
+            .addAgyTiers(AgyTierPick.newBuilder().setTier("light").setModel("flash").setHasLeft(true).setLeft(70))
+            .setSplitReserves(true).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
+            .build()
+        assertEquals(listOf("Five Hour Limit Remaining" to 60.0), quotaSections(u)[0].lines.map { it.label to it.used })
+    }
+
+    @Test fun `a quota bar tells a screen reader the reset, the reviews-only line and the reserve`() {
+        val now = 1_700_000_000_000L
+        val line = QuotaLine("7d Opus", "Claude seven-day Opus", 80.0, false, 90, reviewsOnly = true, resetsAtMs = now + 60 * 60_000)
+        assertEquals(
+            "Claude seven-day Opus: 80% used, resets in 1 h 0 min, only PR reviews start on it now, the host starts nothing new from 90%",
+            quotaTip(line, now) { "never" },
+        )
+        // A reserve of 100 is no line, and agy's own span reads as it gave it.
+        assertEquals("agy Pro: 90% used, resets in 3h", quotaTip(QuotaLine("Pro", "agy Pro", 90.0, false, 100, resetsIn = "3h"), now) { "never" })
     }
 
     @Test fun `a typed path is made the way the runs name it`() {

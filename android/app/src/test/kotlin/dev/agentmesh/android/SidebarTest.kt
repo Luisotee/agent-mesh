@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -382,6 +383,19 @@ class SidebarTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-agent-claude").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("new-agent-claude").performClick()
         assertEquals(listOf(Triple(rt.hostId, shop, "claude")), newAgents)
+    }
+
+    @Test fun `a read-only device sees the projects but cannot start a plain agent`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        host("wsl", runs, team, conn = ConnState.Ready(HelloResponse.newBuilder().setActor(dev.agentmesh.gen.agentmesh.v1.Actor.newBuilder().setClass_(dev.agentmesh.gen.agentmesh.v1.ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)).build()))
+        drawer()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("project-shop-api").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Menu of shop-api").performClick()
+        compose.waitForIdle()
+        // The offer stays, disabled: a read-only device may see the CLIs but not start one.
+        compose.onNodeWithTag("new-agent-claude").assertExists().assertIsNotEnabled()
+        compose.onNodeWithTag("new-agent-claude").performClick()
+        assertTrue(newAgents.isEmpty())
     }
 
     @Test fun `a host that names its installed CLIs offers only those for a new agent`() {

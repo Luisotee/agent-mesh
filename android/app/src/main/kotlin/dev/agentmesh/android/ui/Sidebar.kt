@@ -75,6 +75,10 @@ import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.hueOf
 import dev.agentmesh.android.derive.QuotaSection
 import dev.agentmesh.android.derive.quotaSections
+import dev.agentmesh.android.derive.quotaTip
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.statusSentence
@@ -504,6 +508,8 @@ private fun HelperChip(helpers: List<Agent>) {
     Chip("·$label", if (anyWorking(helpers)) stateColors.working else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
+
 /** One meter per quota line of each host, read every minute while the host is up: green, amber from the reserve, red when used up. A tap opens Usage and cost. */
 @Composable
 private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) -> Unit) {
@@ -546,7 +552,7 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
                         val color = when (r.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
                         Row(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.testTag("quota-line").semantics { contentDescription = "${r.title}: ${Math.round(r.used)}% used, reserve ${r.reserve}%" },
+                            modifier = Modifier.testTag("quota-line").semantics { contentDescription = quotaTip(r, System.currentTimeMillis()) { quotaDayAndTime.format(Date(it)) } },
                         ) {
                             Text(r.label, Modifier.width(72.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {

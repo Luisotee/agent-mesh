@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -84,6 +85,18 @@ class WideDrawerNavTest : DrawerNavBase() {
         open("sidebar-title")
         assertEquals(listOf("home"), stack())
         open("sidebar-title")
+        assertEquals(listOf("home"), stack())
+    }
+
+    @Test fun `a refused plain agent is said in a dialog and opens nothing`() {
+        start()
+        (NotificationsTest.api as RecordingApi).failSpawn = IllegalStateException("unknown CLI")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("project-shop-api").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Menu of shop-api").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-agent-claude").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("new-agent-claude").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-agent-problem").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Couldn't start the agent").assertExists()
         assertEquals(listOf("home"), stack())
     }
 

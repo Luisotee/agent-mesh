@@ -182,6 +182,31 @@ fun resetText(atMs: Long?, nowMs: Long, dayAndTime: (Long) -> String): String {
     }
 }
 
+/**
+ * What a quota bar says to a screen reader: the window, how full, when it resets and where the host stops starting work
+ * (the desktop's `lineTip`).
+ */
+fun quotaTip(l: QuotaLine, nowMs: Long, dayAndTime: (Long) -> String): String {
+    val reset = if (l.resetsAtMs != null) resetText(l.resetsAtMs, nowMs, dayAndTime) else resetWords(l.resetsIn, nowMs, dayAndTime)
+    return listOfNotNull(
+        "${l.title}: ${Math.round(l.used)}% used",
+        reset.ifEmpty { null },
+        if (l.reviewsOnly) "only PR reviews start on it now" else null,
+        if (l.reserve < 100) "the host starts nothing new from ${l.reserve}%" else null,
+    ).joinToString(", ")
+}
+
+/** agy gives its reset as text: a span ("3h") reads "resets in 3h", an ISO time as a time, anything else as given. */
+private fun resetWords(text: String, nowMs: Long, dayAndTime: (Long) -> String): String {
+    val t = text.trim()
+    if (t.isEmpty()) return ""
+    if (Regex("^\\d{4}-\\d\\d-\\d\\dT").containsMatchIn(t)) {
+        val at = runCatching { java.time.Instant.parse(t).toEpochMilli() }.getOrNull()
+        if (at != null) return resetText(at, nowMs, dayAndTime)
+    }
+    return if (Regex("^(\\d+\\s*[dhms][a-z]*\\s*)+$", RegexOption.IGNORE_CASE).matches(t)) "resets in $t" else "resets $t"
+}
+
 fun usd(v: Double): String = String.format(Locale.US, "$%.2f", v)
 
 /** Token counts the way `mesh cost` writes them: 1.2M, 340k. */
