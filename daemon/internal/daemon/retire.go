@@ -100,6 +100,15 @@ func retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 			return err
 		}
 	}
+	// An executor's planner is still planning, read-only, waiting to answer its questions: it goes with it.
+	if parent.PlannerId != "" {
+		if p, perr := tx.Reader.GetAgent(parent.PlannerId); perr == nil && p.State != v1.AgentState_AGENT_STATE_RETIRED &&
+			p.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+			if _, err := retireTx(tx, p, "its executor "+parent.Name+" was retired"); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 

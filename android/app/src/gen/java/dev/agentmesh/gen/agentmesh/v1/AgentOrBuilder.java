@@ -754,4 +754,36 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutSourceBytes();
+
+  /**
+   * <pre>
+   * A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+   * </pre>
+   *
+   * <code>string planner_id = 47 [json_name = "plannerId"];</code>
+   * @return The plannerId.
+   */
+  java.lang.String getPlannerId();
+  /**
+   * <pre>
+   * A plan handed to an executor of another CLI (ApproveAgent --kind): the planner's and the executor's ids, linked.
+   * </pre>
+   *
+   * <code>string planner_id = 47 [json_name = "plannerId"];</code>
+   * @return The bytes for plannerId.
+   */
+  com.google.protobuf.ByteString
+      getPlannerIdBytes();
+
+  /**
+   * <code>string executor_id = 48 [json_name = "executorId"];</code>
+   * @return The executorId.
+   */
+  java.lang.String getExecutorId();
+  /**
+   * <code>string executor_id = 48 [json_name = "executorId"];</code>
+   * @return The bytes for executorId.
+   */
+  com.google.protobuf.ByteString
+      getExecutorIdBytes();
 }

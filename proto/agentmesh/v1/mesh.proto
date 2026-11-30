@@ -2278,6 +2278,10 @@ message ApproveAgentRequest {
   string why = 8;
   // Who runs the review rounds of this worker's PR from now on: "worker", "relay" or "root"; empty leaves it as it is.
   string reviews = 9;
+  // Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's
+  // kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and
+  // answers the executor's questions. Empty: approve the planner itself.
+  string kind = 10;
 }
 
 message ApproveAgentResponse {
@@ -2285,6 +2289,8 @@ message ApproveAgentResponse {
   Message message = 2;
   // The reopen this asked for; unset when nothing changed (the same model and effort, no deny list).
   Reopen reopen = 3;
+  // The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+  Agent executor = 4;
 }
 
 message SwitchAgentRequest {
