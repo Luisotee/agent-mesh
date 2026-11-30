@@ -11,6 +11,7 @@ import "agentmesh/v1/options.proto";
 import "agentmesh/v1/plugin.proto";
 import "agentmesh/v1/pr.proto";
 import "agentmesh/v1/report.proto";
+import "agentmesh/v1/schedule.proto";
 import "agentmesh/v1/tools.proto";
 import "agentmesh/v1/types.proto";
 import "google/protobuf/struct.proto";
@@ -1072,6 +1073,87 @@ service MeshService {
       write: true
       cli: "import-peers"
       summary: "Import the peers of bin/mesh's peers.json (read only)"
+    };
+  }
+
+  // Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
+  // or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
+  // not a run's work); a schedule records its creator and stops when that device is revoked.
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-add"
+      summary: "Create a schedule that starts a run or a worker on a cron spec or an event"
+    };
+  }
+
+  // Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
+  // recomputes its next fire from now.
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-update"
+      summary: "Replace a schedule's trigger and target"
+    };
+  }
+
+  // Every schedule, enabled or not, newest first.
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "schedule-list"
+      summary: "List the schedules and their newest run"
+    };
+  }
+
+  // One schedule by id.
+  rpc GetSchedule(GetScheduleRequest) returns (GetScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "schedule-show"
+      summary: "Show one schedule"
+    };
+  }
+
+  // Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
+  // not replayed).
+  rpc EnableSchedule(EnableScheduleRequest) returns (EnableScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-enable"
+      summary: "Enable a schedule"
+    };
+  }
+
+  // Turn a schedule off. A fire already under way is not cancelled.
+  rpc DisableSchedule(DisableScheduleRequest) returns (DisableScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-disable"
+      summary: "Disable a schedule"
+    };
+  }
+
+  // Delete a schedule and its history. A fire already under way is not cancelled.
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-remove"
+      summary: "Delete a schedule and its history"
+    };
+  }
+
+  // A schedule's run history, newest first.
+  rpc ListScheduleRuns(ListScheduleRunsRequest) returns (ListScheduleRunsResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "schedule-runs"
+      summary: "List a schedule's run history"
     };
   }
 

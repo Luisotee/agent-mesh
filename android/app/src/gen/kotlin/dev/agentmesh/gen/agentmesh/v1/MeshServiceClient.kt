@@ -1234,6 +1234,130 @@ public class MeshServiceClient(
 
 
   /**
+   *  Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
+   *  or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
+   *  not a run's work); a schedule records its creator and stops when that device is revoked.
+   */
+  override suspend fun createSchedule(request: CreateScheduleRequest, headers: Headers): ResponseMessage<CreateScheduleResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/CreateSchedule",
+      dev.agentmesh.gen.agentmesh.v1.CreateScheduleRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CreateScheduleResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
+   *  recomputes its next fire from now.
+   */
+  override suspend fun updateSchedule(request: UpdateScheduleRequest, headers: Headers): ResponseMessage<UpdateScheduleResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/UpdateSchedule",
+      dev.agentmesh.gen.agentmesh.v1.UpdateScheduleRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.UpdateScheduleResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Every schedule, enabled or not, newest first.
+   */
+  override suspend fun listSchedules(request: ListSchedulesRequest, headers: Headers): ResponseMessage<ListSchedulesResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListSchedules",
+      dev.agentmesh.gen.agentmesh.v1.ListSchedulesRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListSchedulesResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  One schedule by id.
+   */
+  override suspend fun getSchedule(request: GetScheduleRequest, headers: Headers): ResponseMessage<GetScheduleResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetSchedule",
+      dev.agentmesh.gen.agentmesh.v1.GetScheduleRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetScheduleResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
+   *  not replayed).
+   */
+  override suspend fun enableSchedule(request: EnableScheduleRequest, headers: Headers): ResponseMessage<EnableScheduleResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/EnableSchedule",
+      dev.agentmesh.gen.agentmesh.v1.EnableScheduleRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.EnableScheduleResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Turn a schedule off. A fire already under way is not cancelled.
+   */
+  override suspend fun disableSchedule(request: DisableScheduleRequest, headers: Headers): ResponseMessage<DisableScheduleResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DisableSchedule",
+      dev.agentmesh.gen.agentmesh.v1.DisableScheduleRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DisableScheduleResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Delete a schedule and its history. A fire already under way is not cancelled.
+   */
+  override suspend fun deleteSchedule(request: DeleteScheduleRequest, headers: Headers): ResponseMessage<DeleteScheduleResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DeleteSchedule",
+      dev.agentmesh.gen.agentmesh.v1.DeleteScheduleRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DeleteScheduleResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  A schedule's run history, newest first.
+   */
+  override suspend fun listScheduleRuns(request: ListScheduleRunsRequest, headers: Headers): ResponseMessage<ListScheduleRunsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListScheduleRuns",
+      dev.agentmesh.gen.agentmesh.v1.ListScheduleRunsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListScheduleRunsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
    *  The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
    */
