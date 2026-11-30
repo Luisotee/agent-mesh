@@ -34,19 +34,11 @@ public interface UpdateScheduleRequestOrBuilder extends
       getIdBytes();
 
   /**
-   * <pre>
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   * </pre>
-   *
    * <code>string name = 3 [json_name = "name"];</code>
    * @return The name.
    */
   java.lang.String getName();
   /**
-   * <pre>
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   * </pre>
-   *
    * <code>string name = 3 [json_name = "name"];</code>
    * @return The bytes for name.
    */

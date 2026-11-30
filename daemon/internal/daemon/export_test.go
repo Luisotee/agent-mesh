@@ -138,6 +138,11 @@ func (d *Daemon) RepoTop(ctx context.Context, arg string) (string, error) { retu
 // ChecksWord exposes checksWord.
 func ChecksWord(rollup []map[string]any) string { return checksWord(rollup) }
 
+// ChecksWordWith exposes checksWordWith: the word with the check runs' steps read (name → ran a job step).
+func ChecksWordWith(rollup []map[string]any, ran map[string]bool) string {
+	return checksWordWith(rollup, ran)
+}
+
 // EvidenceText exposes evidenceText.
 func EvidenceText(ev *v1.WorkEvidence, prs []*v1.PullRequest, prsRead bool) string {
 	return evidenceText(ev, prs, prsRead)
@@ -233,6 +238,11 @@ func SetPermNoticeAfter(d time.Duration) func() {
 
 // FailingChecks exposes failingChecks.
 func FailingChecks(rollup []map[string]any) []string { return failingChecks(rollup) }
+
+// FailingChecksWith exposes failingChecksWith: the named failures with the check runs' steps read.
+func FailingChecksWith(rollup []map[string]any, ran map[string]bool) []string {
+	return failingChecksWith(rollup, ran)
+}
 
 // PushPending is how many batches of events the push dispatcher has taken and not yet dispatched.
 func (d *Daemon) PushPending() int64 { return d.push.pending.Load() }

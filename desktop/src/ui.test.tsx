@@ -135,6 +135,24 @@ describe('ProjectSidebar', () => {
     expect(lead).toHaveTextContent(/Waiting: for the build, until /)
   })
 
+  it("puts an agent's about on its row and a lead's headline under it, the name in the tooltip, and opens the run's overview", async () => {
+    const { host, wrap, model } = fixture()
+    host.store.setState({
+      runs: { r1: create(RunSchema, { id: 'r1', title: 'ship it', status: RunStatus.OPEN, headline: 'Waiting on the review' }) },
+      agents: {
+        lead: agent('lead', { role: AgentRole.ROOT, name: 'app-lead', about: 'Ship the app' }),
+        w1: agent('w1', { role: AgentRole.WORKER, name: 'app-fix', parentId: 'lead', about: 'Fix the parser' }),
+      },
+    })
+    render(wrap(<ProjectSidebar />))
+    const lead = screen.getByRole('button', { name: 'ship it, lead app-lead' })
+    expect(lead).toHaveTextContent('Ship the app')
+    expect(lead).toHaveTextContent('Waiting on the review')
+    expect(lead).toHaveAttribute('title', 'app-lead — Ship the app')
+    await userEvent.click(lead)
+    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'lead', tab: 'run' })
+  })
+
   it('keeps ended agents out of a run\'s tree, in one quiet "Ended" fold that still reaches them', async () => {
     const { host, wrap, model } = fixture()
     host.store.setState((s) => ({ agents: { ...s.agents, old: agent('old', { name: 'app-old', role: AgentRole.WORKER, parentId: 'lead', state: AgentState.RETIRED }), lost: agent('lost', { name: 'app-lost', role: AgentRole.WORKER, parentId: 'lead', state: AgentState.EXITED }) } }))

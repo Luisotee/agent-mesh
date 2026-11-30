@@ -33,6 +33,8 @@ func (p Paths) ClaudeUsageFailed() string {
 }
 func (p Paths) AgyUsage() string       { return filepath.Join(p.Dir, "agy-usage.txt") }
 func (p Paths) AgyUsageFailed() string { return filepath.Join(p.Dir, "agy-usage.failed") }
+func (p Paths) GoUsage() string        { return filepath.Join(p.Dir, "go-usage.json") }
+func (p Paths) GoUsageFailed() string  { return filepath.Join(p.Dir, "go-usage.failed") }
 
 // AgyLoginNeeded records that a probe of agy tried to open a login (its time, and a signature of the token file).
 func (p Paths) AgyLoginNeeded() string { return filepath.Join(p.Dir, "agy-login-needed") }

@@ -12,6 +12,7 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -89,6 +90,9 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	if m.Effort != "" {
 		effort = m.Effort
 	}
+	if a.Kind == opencode.Kind && !d.goAllowed(r, model) {
+		return nil, d.goRefusal(r, model)
+	}
 
 	var notes []string
 	recreated := false
@@ -150,6 +154,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		Env:             baseEnv,
 		ResumeSessionId: a.SessionId,
 		Standalone:      true,
+		CompactAt:       d.openCodeCompactAt(ctx, r),
 	}))
 	if err != nil {
 		return nil, failedPrecondition("planning open for %s: %v", a.Name, err)

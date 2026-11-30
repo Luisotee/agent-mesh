@@ -559,6 +559,9 @@ export const CreateScheduleResponseSchema: GenMessage<CreateScheduleResponse> = 
   messageDesc(file_agentmesh_v1_schedule, 7);
 
 /**
+ * Replaces a schedule's fields: the whole schedule is sent, not a merge of what changed. Fields the caller leaves
+ * empty are stored as empty.
+ *
  * @generated from message agentmesh.v1.UpdateScheduleRequest
  */
 export type UpdateScheduleRequest = Message<"agentmesh.v1.UpdateScheduleRequest"> & {
@@ -573,8 +576,6 @@ export type UpdateScheduleRequest = Message<"agentmesh.v1.UpdateScheduleRequest"
   id: string;
 
   /**
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   *
    * @generated from field: string name = 3;
    */
   name: string;

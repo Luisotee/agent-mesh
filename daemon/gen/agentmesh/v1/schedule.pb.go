@@ -1127,35 +1127,36 @@ func (x *CreateScheduleResponse) GetSchedule() *Schedule {
 	return nil
 }
 
+// Replaces a schedule's fields: the whole schedule is sent, not a merge of what changed. Fields the caller leaves
+// empty are stored as empty.
 type UpdateScheduleRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	Id    string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	// Every field below replaces the stored one when present (the schedule is not merged).
-	Name          string            `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Disabled      bool              `protobuf:"varint,4,opt,name=disabled,proto3" json:"disabled,omitempty"`
-	Cron          string            `protobuf:"bytes,5,opt,name=cron,proto3" json:"cron,omitempty"`
-	Timezone      string            `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	Event         ScheduleEventKind `protobuf:"varint,7,opt,name=event,proto3,enum=agentmesh.v1.ScheduleEventKind" json:"event,omitempty"`
-	EventRepo     string            `protobuf:"bytes,8,opt,name=event_repo,json=eventRepo,proto3" json:"event_repo,omitempty"`
-	EventRunId    string            `protobuf:"bytes,9,opt,name=event_run_id,json=eventRunId,proto3" json:"event_run_id,omitempty"`
-	Mode          ScheduleMode      `protobuf:"varint,10,opt,name=mode,proto3,enum=agentmesh.v1.ScheduleMode" json:"mode,omitempty"`
-	Title         string            `protobuf:"bytes,11,opt,name=title,proto3" json:"title,omitempty"`
-	RunId         string            `protobuf:"bytes,12,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	Repo          string            `protobuf:"bytes,13,opt,name=repo,proto3" json:"repo,omitempty"`
-	Slug          string            `protobuf:"bytes,14,opt,name=slug,proto3" json:"slug,omitempty"`
-	Cli           string            `protobuf:"bytes,15,opt,name=cli,proto3" json:"cli,omitempty"`
-	Tier          string            `protobuf:"bytes,16,opt,name=tier,proto3" json:"tier,omitempty"`
-	Model         string            `protobuf:"bytes,17,opt,name=model,proto3" json:"model,omitempty"`
-	Effort        string            `protobuf:"bytes,18,opt,name=effort,proto3" json:"effort,omitempty"`
-	Task          string            `protobuf:"bytes,19,opt,name=task,proto3" json:"task,omitempty"`
-	Plan          bool              `protobuf:"varint,20,opt,name=plan,proto3" json:"plan,omitempty"`
-	ExecTier      string            `protobuf:"bytes,21,opt,name=exec_tier,json=execTier,proto3" json:"exec_tier,omitempty"`
-	About         string            `protobuf:"bytes,22,opt,name=about,proto3" json:"about,omitempty"`
-	Mcp           []string          `protobuf:"bytes,23,rep,name=mcp,proto3" json:"mcp,omitempty"`
-	Reviews       string            `protobuf:"bytes,24,opt,name=reviews,proto3" json:"reviews,omitempty"`
-	DailyLimit    int32             `protobuf:"varint,25,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
-	CatchUp       bool              `protobuf:"varint,26,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Disabled      bool                   `protobuf:"varint,4,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	Cron          string                 `protobuf:"bytes,5,opt,name=cron,proto3" json:"cron,omitempty"`
+	Timezone      string                 `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Event         ScheduleEventKind      `protobuf:"varint,7,opt,name=event,proto3,enum=agentmesh.v1.ScheduleEventKind" json:"event,omitempty"`
+	EventRepo     string                 `protobuf:"bytes,8,opt,name=event_repo,json=eventRepo,proto3" json:"event_repo,omitempty"`
+	EventRunId    string                 `protobuf:"bytes,9,opt,name=event_run_id,json=eventRunId,proto3" json:"event_run_id,omitempty"`
+	Mode          ScheduleMode           `protobuf:"varint,10,opt,name=mode,proto3,enum=agentmesh.v1.ScheduleMode" json:"mode,omitempty"`
+	Title         string                 `protobuf:"bytes,11,opt,name=title,proto3" json:"title,omitempty"`
+	RunId         string                 `protobuf:"bytes,12,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Repo          string                 `protobuf:"bytes,13,opt,name=repo,proto3" json:"repo,omitempty"`
+	Slug          string                 `protobuf:"bytes,14,opt,name=slug,proto3" json:"slug,omitempty"`
+	Cli           string                 `protobuf:"bytes,15,opt,name=cli,proto3" json:"cli,omitempty"`
+	Tier          string                 `protobuf:"bytes,16,opt,name=tier,proto3" json:"tier,omitempty"`
+	Model         string                 `protobuf:"bytes,17,opt,name=model,proto3" json:"model,omitempty"`
+	Effort        string                 `protobuf:"bytes,18,opt,name=effort,proto3" json:"effort,omitempty"`
+	Task          string                 `protobuf:"bytes,19,opt,name=task,proto3" json:"task,omitempty"`
+	Plan          bool                   `protobuf:"varint,20,opt,name=plan,proto3" json:"plan,omitempty"`
+	ExecTier      string                 `protobuf:"bytes,21,opt,name=exec_tier,json=execTier,proto3" json:"exec_tier,omitempty"`
+	About         string                 `protobuf:"bytes,22,opt,name=about,proto3" json:"about,omitempty"`
+	Mcp           []string               `protobuf:"bytes,23,rep,name=mcp,proto3" json:"mcp,omitempty"`
+	Reviews       string                 `protobuf:"bytes,24,opt,name=reviews,proto3" json:"reviews,omitempty"`
+	DailyLimit    int32                  `protobuf:"varint,25,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
+	CatchUp       bool                   `protobuf:"varint,26,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

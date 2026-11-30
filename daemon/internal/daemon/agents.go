@@ -1321,7 +1321,8 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: a.Model, Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
 		Env:      env, SkipPermissions: d.rt.cfg.SkipPermissions,
-		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a)}))
+		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
+		CompactAt: d.openCodeCompactAt(ctx, d.store.Read(ctx))}))
 	if err != nil {
 		return nil, err
 	}

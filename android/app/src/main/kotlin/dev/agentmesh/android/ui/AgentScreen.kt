@@ -111,6 +111,10 @@ fun AgentScreen(
                             StateIcon(agent.state, agent.exitCode, agent.stateDetail, statusSentence(agent), size = 12.dp)
                             Text(statusSentence(agent), Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        // What it is for (the parent's line, or the daemon's derived one), under its state.
+                        if (agent.about.isNotEmpty()) {
+                            Text(agent.about, Modifier.testTag("agent-about"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 } else Text("Agent")
             },

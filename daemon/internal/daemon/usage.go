@@ -29,6 +29,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
@@ -53,6 +54,8 @@ const (
 type UsageOps struct {
 	// FetchClaudeUsage fetches Claude's live usage windows (for tests; nil calls Anthropic's OAuth endpoint).
 	FetchClaudeUsage func(ctx context.Context) (*hook.ClaudeUsageSnapshot, error)
+	// FetchGoUsage fetches OpenCode Go's meter (for tests; nil calls the Go usage endpoint with the key).
+	FetchGoUsage func(ctx context.Context) (goMeter, error)
 	// DisableClaudeNetwork skips Anthropic's OAuth usage endpoint even if credentials exist (for tests).
 	DisableClaudeNetwork bool
 	// ReadAgyUsage runs `agy -p /usage` (for tests; nil calls the configured agy binary).
@@ -132,19 +135,50 @@ func (d *Daemon) percentSetting(r store.Reader, key string, def float64) float64
 // quotaStop returns the `quota_stop` percentage from settings (default 90): the short (five-hour) windows' reserve.
 func (d *Daemon) quotaStop(r store.Reader) float64 { return d.percentSetting(r, "quota_stop", 90) }
 
-// reserveLimits are the lines of one CLI's quota: the percent used at which a short window and a weekly window take
-// no new work (`quota_stop`, `quota_stop_weekly`), and the one at which the CLI takes only PR reviews
-// (`quota_reviews_only.<kind>`; 100 is off).
-type reserveLimits struct {
-	short, weekly, reviews float64
+// planOf is the quota plan a CLI's reserve is set under: OpenCode's Go allowance is its own plan, so `opencode` reads
+// `quota_stop.opencode-go`; the others are named by their kind.
+func planOf(kind string) string {
+	if kind == opencode.Kind {
+		return "opencode-go"
+	}
+	return kind
 }
 
+// percentSettingPlan is a plan's own reserve leaf, falling back to the bare `quota_stop`/`quota_stop_weekly` when the
+// plan's row is unset (an older host's setting), else `def`.
+func (d *Daemon) percentSettingPlan(r store.Reader, base, plan string, def float64) float64 {
+	planKey := base + "." + plan
+	if _, ok := d.schema.Lookup(planKey); !ok {
+		return d.percentSetting(r, base, def) // no per-plan leaf (Copilot): the bare key
+	}
+	if _, err := r.Setting(planKey); err == nil {
+		return d.percentSetting(r, planKey, def) // this plan's own setting
+	}
+	if _, err := r.Setting(base); err == nil {
+		return d.percentSetting(r, base, def) // an older host's bare setting
+	}
+	return d.percentSetting(r, planKey, def) // the plan leaf's default (Claude 90, agy and Go 100)
+}
+
+// reserveLimits are the lines of one CLI's quota: the percent used at which a short window and a weekly window take
+// no new work (`quota_stop.<plan>`, `quota_stop_weekly.<plan>`, falling back to the bare keys), and the one at which
+// the CLI takes only PR reviews (`quota_reviews_only.<kind>`; 100 is off). Shipped: Claude 90/90, agy and OpenCode
+// Go 100 (they may run out).
 func (d *Daemon) reserveLimits(r store.Reader, kind string) reserveLimits {
-	l := reserveLimits{short: d.quotaStop(r), weekly: d.percentSetting(r, "quota_stop_weekly", 90), reviews: 100}
+	plan := planOf(kind)
+	l := reserveLimits{
+		short:   d.percentSettingPlan(r, "quota_stop", plan, 90),
+		weekly:  d.percentSettingPlan(r, "quota_stop_weekly", plan, 90),
+		reviews: 100,
+	}
 	if kind == "claude" || kind == "agy" {
 		l.reviews = d.percentSetting(r, "quota_reviews_only."+kind, 100)
 	}
 	return l
+}
+
+type reserveLimits struct {
+	short, weekly, reviews float64
 }
 
 // off reports there is nothing to enforce: no reserve on any window and no reviews-only line.
@@ -619,6 +653,11 @@ func (d *Daemon) resolveAgyModelDisplay(ctx context.Context, model, effort strin
 // warmUsage pre-fetches vendor usage and resolves model display names outside store.Write so pick()/reserveCheck()
 // never shell out or hit the network under SQLite's writer lock. Skipped when no reserve is set.
 func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind string, extra ...agyResolveKey) {
+	// Go's meter backs the group hold and the stall check, not only the reserve, so it is warmed whatever the plan's
+	// reserve is (its shipped 100 means "may run out" but a lockout still holds every Go model).
+	if kind == opencode.Kind && d.installed(opencode.Kind) {
+		d.goUsage(ctx, true, false)
+	}
 	if d.reserveLimits(r, kind).off() {
 		return
 	}
@@ -827,6 +866,13 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 			return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s); wait for reset or run `mesh reserve off`",
 				what, h.label, h.used, stopKey(h.key != "five_hour"), h.line, resetPart)
 		}
+	case opencode.Kind:
+		if goModel(kind, model) {
+			if hit := d.goModelAtReserveCached(model, lim, reviewer); hit != nil {
+				return exhausted("%s: OpenCode Go's %s window is at %.0f%% (%s.%s %.0f%%, resets %s); wait for reset, use a free model, or run `mesh reserve off`",
+					what, hit.key, hit.used, stopKey(hit.key != "rolling"), planOf(kind), hit.line, hit.resets.UTC().Format(time.RFC3339))
+			}
+		}
 	case "agy":
 		if hit := d.agyModelAtReserve(ctx, model, effort, lim, reviewer, allowLive); hit != nil {
 			name := hit.model
@@ -960,6 +1006,10 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if limits, err := r.ModelLimits("opencode"); err == nil {
 		for _, l := range limits {
 			if l.Until.After(d.nowTime()) {
+				if l.Model == goGroup {
+					out.Held = append(out.Held, fmt.Sprintf("every OpenCode Go model until %s", l.Until.UTC().Format(time.RFC3339)))
+					continue
+				}
 				model := l.Model
 				if model == "*" {
 					model = "every model"
@@ -1098,8 +1148,8 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 // key + reset window.
 func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	r := d.store.Read(ctx)
-	climits, alimits := d.reserveLimits(r, "claude"), d.reserveLimits(r, "agy")
-	if climits.off() && alimits.off() {
+	climits, alimits, golimits := d.reserveLimits(r, "claude"), d.reserveLimits(r, "agy"), d.reserveLimits(r, opencode.Kind)
+	if climits.off() && alimits.off() && golimits.off() {
 		return
 	}
 	runs, err := r.ListRuns(true)
@@ -1116,6 +1166,7 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 	// use is never held back from them by the reviews-only line, so it is not told of it).
 	activeClaudeModels := map[string]map[string]bool{}
 	activeAgyModels := map[string]map[agyResolveKey]bool{}
+	activeGo := map[string]bool{}
 	for _, a := range agents {
 		if stopped(a) {
 			continue
@@ -1139,6 +1190,10 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 				k := agyResolveKey{model: a.Model, effort: a.Effort}
 				activeAgyModels[a.RunId][k] = activeAgyModels[a.RunId][k] || !isReviewer(a)
 			}
+		case opencode.Kind:
+			if goModel(a.Kind, a.Model) {
+				activeGo[a.RunId] = true
+			}
 		}
 	}
 
@@ -1154,6 +1209,9 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 
 	if usedKinds["agy"] {
 		_, _ = d.agyUsageRows(ctx, true, false)
+	}
+	if len(activeGo) > 0 {
+		d.goUsage(ctx, true, false)
 	}
 
 	now := d.now()
@@ -1238,6 +1296,18 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 						hit.model, name, hit.left, hit.label, hit.line, resetPart)
 				}
 				alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
+			}
+		}
+		if activeGo[run.Id] && !golimits.off() {
+			if hit := d.goModelAtReserveCached("opencode-go/deepseek-v4.1-flash", golimits, false); hit != nil {
+				expiresAt := hit.resets
+				if min := now.Add(reserveAlertCooldown); expiresAt.Before(min) {
+					expiresAt = min
+				}
+				body := fmt.Sprintf("[mesh alert reserve opencode-go-%s] OpenCode Go's %s window is at %.0f%% (%s.opencode-go %.0f%%, resets %s). "+
+					"New tasks on OpenCode Go are held until reset or `mesh reserve off`.",
+					hit.key, hit.key, hit.used, stopKey(hit.key != "rolling"), hit.line, hit.resets.UTC().Format(time.RFC3339))
+				alerts = append(alerts, alertItem{key: "go:" + hit.key, expiresAt: expiresAt, body: body})
 			}
 		}
 		for _, al := range alerts {

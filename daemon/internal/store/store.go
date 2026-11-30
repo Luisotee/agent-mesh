@@ -83,6 +83,10 @@ func OpenAt(path string, now func() time.Time) (*Store, error) {
 		s.Close()
 		return nil, err
 	}
+	if err := s.backfillPRKeys(); err != nil {
+		s.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -1129,11 +1133,22 @@ func (t *Tx) DeleteModelLimit(kind, model string) error {
 	return err
 }
 
+// modelGroup is the provider group a model belongs to ("opencode-go/*" for "opencode-go/deepseek-v4.1-flash"):
+// a hold on the group holds every model of that provider (OpenCode Go's allowance is shared). "" when the model
+// names no provider.
+func modelGroup(model string) string {
+	if i := strings.IndexByte(model, '/'); i > 0 {
+		return model[:i] + "/*"
+	}
+	return ""
+}
+
 // ModelHold returns the latest active hold end (zero if none is after `now`) for (kind, model) counting a
-// kind-wide "*" hold, and whether any hold record (active or expired) exists for either key.
+// kind-wide "*" hold and a hold on the model's provider group ("opencode-go/*"), and whether any hold record
+// (active or expired) exists for any of the keys.
 func (r Reader) ModelHold(kind, model string, now time.Time) (until time.Time, known bool, err error) {
-	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND model IN (?, '*')`,
-		kind, model)
+	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND model IN (?, '*', ?)`,
+		kind, model, modelGroup(model))
 	if err != nil {
 		return time.Time{}, false, err
 	}
@@ -1344,8 +1359,9 @@ func (t *Tx) PutAgentPR(p *v1.PullRequest) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO agent_prs (agent_id, url, data) VALUES (?, ?, ?)
-		ON CONFLICT (agent_id, url) DO UPDATE SET data = excluded.data`, p.AgentId, p.Url, b)
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO agent_prs (agent_id, url, key, data) VALUES (?, ?, ?, ?)
+		ON CONFLICT (agent_id, url) DO UPDATE SET key = excluded.key, data = excluded.data`,
+		p.AgentId, p.Url, PRKey(p.Url), b)
 	return err
 }
 
@@ -1374,18 +1390,46 @@ func (t *Tx) DeleteAgentPR(agentID, url string) error {
 
 // PRsByURL lists the records of one pull request (the URL as PRKey reads it), one for each agent that owns it.
 func (r Reader) PRsByURL(url string) ([]*v1.PullRequest, error) {
-	all, err := scanAll(r, `SELECT data FROM agent_prs ORDER BY agent_id`, nil, func() *v1.PullRequest { return &v1.PullRequest{} })
+	return scanAll(r, `SELECT data FROM agent_prs WHERE key = ? ORDER BY agent_id`, []any{PRKey(url)},
+		func() *v1.PullRequest { return &v1.PullRequest{} })
+}
+
+// backfillPRKeys fills the key of the rows stored before migration 18. It runs once at open, outside any write: the
+// table's URL is normalized by PRKey, which no SQL expression reproduces (a query, fragment and trailing slash go, and
+// the case folds).
+func (s *Store) backfillPRKeys() error {
+	ctx := context.Background()
+	type row struct{ agent, url string }
+	var rows []row
+	q, err := s.r.QueryContext(ctx, `SELECT agent_id, url FROM agent_prs WHERE key = ''`)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	key := PRKey(url)
-	var out []*v1.PullRequest
-	for _, p := range all {
-		if PRKey(p.Url) == key {
-			out = append(out, p)
+	for q.Next() {
+		var x row
+		if err := q.Scan(&x.agent, &x.url); err != nil {
+			q.Close()
+			return err
 		}
+		rows = append(rows, x)
 	}
-	return out, nil
+	if err := q.Err(); err != nil {
+		q.Close()
+		return err
+	}
+	q.Close()
+	if len(rows) == 0 {
+		return nil
+	}
+	return s.Write(ctx, nil, "", func(t *Tx) error {
+		for _, x := range rows {
+			if _, err := t.tx.ExecContext(ctx, `UPDATE agent_prs SET key = ? WHERE agent_id = ? AND url = ?`,
+				PRKey(x.url), x.agent, x.url); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // AgentPRs lists an agent's pull requests by url.

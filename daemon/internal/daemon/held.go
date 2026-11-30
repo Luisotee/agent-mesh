@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -119,8 +120,21 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 		if IsAgent(t.Actor.Class) && to.ParentId != t.Actor.Id {
 			return denied("an agent sends only to its parent or its children; %s is neither", to.Name)
 		}
+		if m.Plan {
+			// A re-plan's target and tier, as SendMessage would check them when the task is due: refused now, so the
+			// sender learns it at once instead of through the lead's `[mesh held …]` line.
+			switch {
+			case to.Role == v1.AgentRole_AGENT_ROLE_ROOT:
+				return invalid("%s is a run's root: it has no plan phase to go back to", to.Name)
+			case adapter.ReadOnly(to.Role):
+				return invalid("%s is read-only (an asker or reviewer): it has no plan phase", to.Name)
+			}
+			if _, _, err := d.pickFor(t.Reader, to, m.Tier, "", m.Effort, "the re-plan for "+to.Name); err != nil {
+				return err
+			}
+		}
 		h := &v1.HeldTask{Id: ids.New("h", 10), RunId: to.RunId, After: after.Id, To: to.Id, Body: m.Body,
-			About: capAbout(m.About), From: t.Actor, CreatedAt: tsOf(t.Now())}
+			About: capAbout(m.About), Plan: m.Plan, Tier: m.Tier, Effort: m.Effort, From: t.Actor, CreatedAt: tsOf(t.Now())}
 		if err := t.PutHeldTask(h); err != nil {
 			return err
 		}
@@ -251,7 +265,8 @@ func (d *Daemon) settleHeld(ctx context.Context, id string) {
 		return
 	}
 	res, err := d.SendMessage(auth.WithActor(ctx, h.From), connect.NewRequest(&v1.SendMessageRequest{
-		Meta: &v1.RequestMeta{MutationId: "held:" + h.Id}, To: h.To, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: h.Body, About: h.About}))
+		Meta: &v1.RequestMeta{MutationId: "held:" + h.Id}, To: h.To, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: h.Body,
+		About: h.About, Plan: h.Plan, Tier: h.Tier, Effort: h.Effort}))
 	if err == nil && res.Msg.ResumeError != "" {
 		// Stored for the agent's next resume, but it stayed stopped: the lead has to know.
 		d.endHeld(ctx, h, "the agent could not be resumed ("+clip(res.Msg.ResumeError, 300)+"); the task waits in its inbox for a resume (`mesh resume`)", true)

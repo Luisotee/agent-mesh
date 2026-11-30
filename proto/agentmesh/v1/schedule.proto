@@ -192,10 +192,11 @@ message CreateScheduleResponse {
   Schedule schedule = 1;
 }
 
+// Replaces a schedule's fields: the whole schedule is sent, not a merge of what changed. Fields the caller leaves
+// empty are stored as empty.
 message UpdateScheduleRequest {
   RequestMeta meta = 1;
   string id = 2;
-  // Every field below replaces the stored one when present (the schedule is not merged).
   string name = 3;
   bool disabled = 4;
   string cron = 5;

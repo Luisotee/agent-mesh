@@ -53,6 +53,13 @@ func TestScheduleNextCron(t *testing.T) {
 	if _, err := scheduleNextFire(cronSchedule("* * * * *", "Not/AZone"), time.Now()); err == nil {
 		t.Fatal("a bad zone was accepted")
 	}
+	if _, err := scheduleNextFire(cronSchedule("@every 30s", ""), time.Now()); err == nil {
+		t.Fatal("a sub-minute @every was accepted")
+	}
+	now := time.Now()
+	if next, err := scheduleNextFire(cronSchedule("@every 1m", ""), now); err != nil || !next.After(now) {
+		t.Fatalf("@every 1m = %v, %v", next, err)
+	}
 }
 
 func TestScheduleSlug(t *testing.T) {
