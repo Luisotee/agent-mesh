@@ -263,6 +263,8 @@ Both then listed `opencode/deepseek-v4.1-flash-free`, then `hy4-flash-free`, `se
 
 So Go doesn't noticeably lengthen app-building weeks.
 
+**Go behind Claude Code (built 2026-11-30).** A Claude worker's tier chains may name Go models: the launch sets `ANTHROPIC_BASE_URL` and the Go key, maps every tier variable, and sets `CLAUDE_CODE_MAX_CONTEXT_TOKENS` and `CLAUDE_CODE_AUTO_COMPACT_WINDOW` to the model's window. That gives a Claude conversation a cheaper executor without losing Claude Code's plan mode, tooling or transcript. `mesh cost` prices those turns at Go's prices. The measured window changed with the CLI (2.1.332 assumes 1M for an unknown model, 2.1.177 assumed 200K), so `canary.go` re-probes each Go model after a Claude Code version change and holds a failing one for an hour. Run Go models at `high`: `--effort` reaches the request and Go accepts every level, but its visible effect is only low versus medium and above.
+
 ## 9. Gaps and caveats
 
 - **Few independent measurements of research quality or tool-call reliability.** The closest are TB4.0 and the Artificial Analysis Coding Agent Index.

@@ -21,6 +21,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -55,14 +56,12 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 // `limits.hold`; an account-wide limit holds every model of the kind.
 func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, at time.Time) error {
 	until := limitUntil(rl, at, d.holdTime(tx.Reader))
+	if goModel(a.Kind, a.Model) {
+		return d.noteGoLimit(tx, a, rl, until)
+	}
 	model := a.Model
 	if rl.AllModels || model == "" {
 		model = holdAll
-	}
-	// Every Go model shares one allowance: a usage-window limit holds them all at once, so the chain walk and a
-	// second agent don't move onto another Go model that is locked too. A plain 429 retry holds only its model.
-	if !rl.AllModels && goModel(a.Kind, a.Model) && goUsageWindow(rl.Message) {
-		model = goGroup
 	}
 	if err := tx.PutModelLimit(a.Kind, model, until); err != nil {
 		return err
@@ -77,6 +76,25 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// noteGoLimit records a limit an agent on a Go model reported. Every Go model shares one allowance, so a usage-window
+// limit (or a kind-wide one) holds them all at once on (opencode, goGroup), while a plain 429 holds only its own model;
+// it is never a hold on the Claude plan, which would stop the Claude agents on Anthropic models. The Go meter is
+// refreshed in the background: the write is inside a store transaction, and goUsage opens its own.
+func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, until time.Time) error {
+	group := rl.AllModels || a.Model == "" || goUsageWindow(rl.Message)
+	model := a.Model
+	if group {
+		model = goGroup
+	}
+	if err := tx.PutModelLimit(opencode.Kind, model, until); err != nil {
+		return err
+	}
+	if group {
+		d.goBG(func() { d.goUsage(context.Background(), true, true) })
 	}
 	return nil
 }
@@ -98,6 +116,31 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
 			continue
 		}
+		if goModel(kind, m) {
+			// A Go entry draws the Go plan, not the agent kind's, and is stopped by the Go lockout and a canary
+			// hold, never by a hold on the Claude plan. A Claude worker also needs the key the daemon injects; an
+			// OpenCode one gets its own as before.
+			if kind == claude.Kind {
+				if _, err := d.goKey(); err != nil {
+					continue
+				}
+			}
+			glim := d.reserveLimits(r, opencode.Kind)
+			until, _, err := d.goEntryHold(r, kind, m, now)
+			if err != nil {
+				continue
+			}
+			if until.IsZero() {
+				if !glim.off() && d.goModelAtReserveCached(m, glim, reviewer) != nil {
+					continue // at its plan's reserve: fall to the next model (a free one, or another CLI)
+				}
+				return m
+			}
+			if best == "" || until.Before(bestAt) {
+				best, bestAt = m, until
+			}
+			continue
+		}
 		until, _, err := r.ModelHold(kind, m, now)
 		if err != nil {
 			continue
@@ -114,9 +157,6 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 					continue
 				}
 			}
-			if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, reviewer) != nil {
-				continue // at its plan's reserve: fall to the next model (a free one, or another CLI)
-			}
 			return m
 		}
 		if best == "" || until.Before(bestAt) {
@@ -129,15 +169,41 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 	return best
 }
 
+// goEntryHold is the end of the latest hold that stops a Go chain entry: the Go lockout on (opencode, goGroup), which
+// every Go model shares, a plain 429's hold on the model itself, and, for a Claude worker, a canary hold on
+// (claude, <model>). A hold on the Claude plan does not stop it.
+func (d *Daemon) goEntryHold(r store.Reader, kind, model string, now time.Time) (time.Time, bool, error) {
+	if kind != claude.Kind {
+		return r.ModelHold(kind, model, now)
+	}
+	until, known, err := r.ModelHoldExact(opencode.Kind, goGroup, now)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	for _, key := range [][2]string{{opencode.Kind, model}, {claude.Kind, model}} {
+		u, k, err := r.ModelHoldExact(key[0], key[1], now)
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		known = known || k
+		if u.After(until) {
+			until = u
+		}
+	}
+	return until, known, nil
+}
+
 // soonestHold returns the earliest active hold expiry among models in `chain`, or zero if none are held.
 func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string) time.Time {
 	now := d.now()
 	var soonest time.Time
 	for _, m := range chain {
-		if until, _, err := r.ModelHold(kind, m, now); err == nil && !until.IsZero() {
-			if soonest.IsZero() || until.Before(soonest) {
-				soonest = until
-			}
+		until, _, err := r.ModelHold(kind, m, now)
+		if goModel(kind, m) {
+			until, _, err = d.goEntryHold(r, kind, m, now)
+		}
+		if err == nil && !until.IsZero() && (soonest.IsZero() || until.Before(soonest)) {
+			soonest = until
 		}
 	}
 	return soonest
@@ -151,14 +217,27 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
+		if goModel(kind, m) {
+			if kind == claude.Kind {
+				if _, err := d.goKey(); err != nil {
+					continue // no key: the allowance can't be spent
+				}
+			}
+			glim := d.reserveLimits(r, opencode.Kind)
+			until, _, err := d.goEntryHold(r, kind, m, now)
+			if err != nil || !until.IsZero() {
+				continue
+			}
+			if !glim.off() && d.goModelAtReserveCached(m, glim, reviewer) != nil {
+				continue
+			}
+			return m
+		}
 		until, _, err := r.ModelHold(kind, m, now)
 		if err != nil || !until.IsZero() {
 			continue
 		}
 		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, reviewer) != nil {
-			continue
-		}
-		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, reviewer) != nil {
 			continue
 		}
 		return m

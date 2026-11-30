@@ -511,6 +511,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.scheduleLoop(ctx) })       // schedules: due cron slots and the host's events (schedules.go)
 	d.goBG(func() { d.sizeLoop(ctx) })           // each pool's tokens per percent, from the readings kept (usage_pace.go)
 	d.goBG(func() { d.sweepHeld(ctx) })          // tasks held for a done that came while the daemon was down, and the ones a busy host left
+	d.goBG(func() { d.claudeCanaryPass(ctx) })   // whether this Claude Code version still runs the Go models (canary.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -581,6 +582,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					defer alertRunning.Store(false)
 					d.reserveAlertPass(ctx)
 					d.agyLoginAlertPass(ctx)
+					d.goBG(func() { d.claudeCanaryPass(ctx) })
 				})
 			}
 			if now := d.now(); now.Sub(sampled) >= orDuration(d.rt.cfg.CapacityEvery, capacityEvery) && sampling.CompareAndSwap(false, true) {
@@ -1348,6 +1350,11 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	if a.Kind == claude.Kind && goModel(a.Kind, a.Model) {
+		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), a.Model, env); err != nil {
+			return nil, fmt.Errorf("preparing %s's OpenCode Go launch: %w", a.Name, err)
+		}
+	}
 	if a.Kind == opencode.Kind && d.opencodeLeanOn(d.store.Read(ctx)) {
 		// The agent's own OpenCode config directory: the user's global MCP servers and skills stay out of the launch
 		// (measured at ~75.9k of an ~89.7k-token first call); the user's global AGENTS.md still reaches it.
@@ -1362,7 +1369,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{AgentId: a.Id, AgentName: a.Name,
-		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: a.Model, Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
+		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
 		Env:      env, SkipPermissions: d.rt.cfg.SkipPermissions,
 		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
