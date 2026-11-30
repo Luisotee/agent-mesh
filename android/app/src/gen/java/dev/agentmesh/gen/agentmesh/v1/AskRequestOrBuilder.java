@@ -365,4 +365,26 @@ public interface AskRequestOrBuilder extends
    * @return The continue.
    */
   boolean getContinue();
+
+  /**
+   * <pre>
+   * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+   * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+   * </pre>
+   *
+   * <code>string profile = 20 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * A profile for one fresh asker or reviewer, or for the peers' askers (`mesh profiles`): it sets the kind and
+   * the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
+   * </pre>
+   *
+   * <code>string profile = 20 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
 }

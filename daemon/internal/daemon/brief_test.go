@@ -352,3 +352,33 @@ func TestTheBriefShowsTheReviewersRecordByModelAndEffort(t *testing.T) {
 		t.Errorf("a worker's brief carries the reviewers' record:\n%s", res.Msg.Text)
 	}
 }
+
+func TestTheBriefListsTheProfilesBeyondTheTiers(t *testing.T) {
+	share := t.TempDir()
+	os.MkdirAll(filepath.Join(share, "profiles"), 0o755)
+	os.WriteFile(filepath.Join(share, "profiles", "odd.md"),
+		[]byte("---\nname: odd\nnote: x\nkind: claude\ntier: nope\n---\n"), 0o644)
+	w := startReset(t, daemon.ResetTimings{}, func(c *daemon.AgentConfig) { c.Share = share })
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	if _, err := w.device.Mesh.SetProfile(ctx, connect.NewRequest(&v1.SetProfileRequest{Meta: meta(""), Name: "quick",
+		Body: `{"note":"quick work","kind":"claude","tier":"mid","model":["haiku"],"effort":"low"}`})); err != nil {
+		t.Fatal(err)
+	}
+	brief, err := asLead.GetBrief(ctx, connect.NewRequest(&v1.GetBriefRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := brief.Msg.Text
+	for _, want := range []string{"profiles beyond the tiers", "quick (claude mid, haiku, low): quick work",
+		"odd (plugin:agent-mesh): BROKEN:"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the brief is missing %q:\n%s", want, text)
+		}
+	}
+	// The tiers are the ORCHESTRATE table, not listed again.
+	if strings.Contains(text, "claude-mid (tier") {
+		t.Errorf("a built-in was listed:\n%s", text)
+	}
+}

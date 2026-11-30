@@ -477,3 +477,48 @@ func (d *Daemon) ListMCPServers(ctx context.Context, req *connect.Request[v1.Lis
 	}
 	return connect.NewResponse(out), nil
 }
+
+// checkProfileTools refuses a profile's tools this session can't add: not a Claude agent, a launch that isn't
+// lean (they are all there already), or a name no lean cut lists (`mesh tools` is where they come from).
+func (d *Daemon) checkProfileTools(ctx context.Context, r store.Reader, kind string, role v1.AgentRole, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	if kind != claude.Kind {
+		return invalid("tools are for Claude agents: %s has no lean session to add them to", kind)
+	}
+	if !d.leanOn(ctx) {
+		return failedPrecondition("tools are for a lean session: claude.lean is off, so every tool is there already")
+	}
+	denyKey := "claude.deny_tools"
+	if role == v1.AgentRole_AGENT_ROLE_ROOT {
+		denyKey = "claude.root_deny_tools"
+	}
+	deny, err := d.settingStrings(r, denyKey)
+	if err != nil {
+		return err
+	}
+	hidden, err := d.settingStrings(r, "claude.skills_hidden")
+	if err != nil {
+		return err
+	}
+	if role != v1.AgentRole_AGENT_ROLE_ROOT {
+		more, err := d.settingStrings(r, "claude.worker_skills_hidden")
+		if err != nil {
+			return err
+		}
+		hidden = append(hidden, more...)
+	}
+	plugins, err := d.settingStrings(r, "claude.plugins_off")
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		ok := slices.Contains(deny, n) || slices.Contains(hidden, n) ||
+			slices.Contains(plugins, strings.SplitN(n, "@", 2)[0]) || n == claude.ClaudeAISkills || n == claude.ClaudeAIConnectors
+		if !ok {
+			return invalid("%s is not something a lean session runs without (`mesh tools` lists them)", n)
+		}
+	}
+	return nil
+}
