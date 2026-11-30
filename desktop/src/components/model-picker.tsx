@@ -12,6 +12,7 @@ import type { HostRuntime } from '@/model'
 import { EFFORTS, familiesOf, pendingText, refusal, runsOn } from '@/models'
 import { cn } from '@/lib/utils'
 import { tiersOf } from './spawn-dialogs'
+import { modelVendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
 
 /** "claude-sonnet-5-5" and "sonnet" read the same on the chip: the family, then the effort. */
@@ -81,7 +82,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
           onPointerEnter={load}
           className={cn('flex h-8 min-w-0 max-w-56 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-muted', pending && 'text-state-needs')}
         >
-          <VendorIcon kind={agent.kind} model={agent.model} className="size-3.5" />
+          <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.model)} className="size-3.5" />
           <span className="truncate" data-testid="model-chip">{pending ? pending.replace(/^Switching to /, '→ ').replace(/ \(.*\)…$|…$/, '') : chipText(agent)}</span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
         </button>

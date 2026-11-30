@@ -33,18 +33,34 @@ fun vendorColor(v: Vendor, c: VendorColors, quiet: Color): Color = when (v) {
     Vendor.Copilot -> c.copilot
     Vendor.OpenCode -> c.opencode
     Vendor.DeepSeek -> c.deepseek
+    Vendor.Moonshot -> c.moonshot
+    Vendor.Zai -> c.zai
+    Vendor.Qwen -> c.qwen
+    Vendor.MiniMax -> c.minimax
+    Vendor.Xiaomi -> c.xiaomi
+    Vendor.Xai -> c.xai
+    Vendor.Tencent -> c.tencent
+    Vendor.Meituan -> c.meituan
+    Vendor.Nvidia -> c.nvidia
+    Vendor.Stepfun -> c.stepfun
     Vendor.Other -> quiet
 }
 
-private val MARK_KEY = mapOf(Vendor.Claude to "claude", Vendor.Gemini to "gemini", Vendor.Copilot to "copilot", Vendor.OpenCode to "opencode", Vendor.DeepSeek to "deepseek")
+private val MARK_KEY = mapOf(
+    Vendor.Claude to "claude", Vendor.Gemini to "gemini", Vendor.Copilot to "copilot", Vendor.OpenCode to "opencode",
+    Vendor.DeepSeek to "deepseek", Vendor.Moonshot to "moonshot", Vendor.Zai to "zai", Vendor.Qwen to "qwen",
+    Vendor.MiniMax to "minimax", Vendor.Xiaomi to "xiaomi", Vendor.Xai to "xai", Vendor.Tencent to "tencent",
+    Vendor.Meituan to "meituan", Vendor.Nvidia to "nvidia", Vendor.Stepfun to "stepfun",
+)
 
 /** The marks' paths, parsed once: they are 24x24 and stay in that box until drawn. */
 private val PATHS: Map<String, Path> by lazy { VENDOR_MARKS.mapValues { (_, d) -> PathParser().parsePathString(d).toPath() } }
 
 /**
- * The mark of the vendor behind a CLI or a model, in the vendor's brand colour (the desktop's `VendorIcon`): by the
- * agent's CLI `kind` and `model`, or by a [vendor] given. OpenAI has no mark in the set and an unknown kind has none at
- * all: both get a letter badge, so a row never lacks its icon.
+ * The mark of the vendor behind an agent or a model, in the vendor's brand colour (the desktop's `VendorIcon`): an
+ * agent's plan by its CLI `kind` and `model` (a Claude agent on a Go model bills OpenCode), or a model's own vendor by
+ * a [vendor] given. OpenAI has no mark in the set, and an unknown kind has none at all: both get a letter badge, so a
+ * row never lacks its icon.
  */
 @Composable
 fun VendorIcon(kind: String = "", model: String = "", vendor: Vendor? = null, size: Dp = 16.dp, modifier: Modifier = Modifier) {

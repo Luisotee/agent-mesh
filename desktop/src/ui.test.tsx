@@ -21,6 +21,7 @@ import { WatchAll } from './components/watch-all'
 import { ModelControl } from './components/model-control'
 import { ModelPicker } from './components/model-picker'
 import { VendorIcon } from './components/vendor-icon'
+import { modelVendor } from './vendor'
 import { NewWorkspaceDialog } from './components/workspace-dialog'
 import { ShortcutField } from './components/shortcut-field'
 import { useShortcuts } from './shortcuts'
@@ -1695,6 +1696,14 @@ describe('ModelControl and vendor icons', () => {
     expect(screen.queryByRole('button')).toBeNull() // the picker by the composer is the one place to change it
   })
 
+  it('draws the agent in its billing plan even on another provider\'s model, while the model chip shows that provider', () => {
+    // The Claude-via-Go case: the agent is billed OpenCode, its model chip is the Kimi model's vendor.
+    const { host, a, wrap } = control({ model: 'kimi-k3.1-pro' })
+    render(wrap(<><ModelControl agent={a} /><ModelPicker host={host} agent={a} /></>))
+    expect(screen.getByRole('img', { name: 'OpenCode' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Moonshot AI' })).toBeInTheDocument()
+  })
+
   it('the picker\'s chip names the model and effort, and says what a reopen under way will switch to', () => {
     const { host, a, wrap } = control()
     const { unmount } = render(wrap(<ModelPicker host={host} agent={a} />))
@@ -1811,12 +1820,16 @@ describe('ModelControl and vendor icons', () => {
   it('draws a mark for each known vendor and a letter badge for the rest', () => {
     render(<>
       <VendorIcon kind="agy" /><VendorIcon kind="opencode" /><VendorIcon kind="copilot" /><VendorIcon kind="codex" /><VendorIcon kind="zed" />
+      <VendorIcon kind="claude" vendor={modelVendor('claude', 'kimi-k3.1-pro')} /><VendorIcon kind="claude" vendor={modelVendor('claude', 'glm-5.3')} />
     </>)
     expect(screen.getByRole('img', { name: 'Google Gemini' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'OpenCode' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'GitHub Copilot' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'OpenAI' })).toHaveTextContent('O')
     expect(screen.getByRole('img', { name: 'zed' })).toHaveTextContent('Z')
+    // A model chip on a Kimi or GLM model draws that provider's mark.
+    expect(screen.getByRole('img', { name: 'Moonshot AI' }).tagName.toLowerCase()).toBe('svg')
+    expect(screen.getByRole('img', { name: 'Z.ai' }).tagName.toLowerCase()).toBe('svg')
     // Each in its vendor's brand colour (a theme token), an unknown CLI in the muted text colour.
     expect(screen.getByRole('img', { name: 'Google Gemini' })).toHaveClass('text-vendor-gemini')
     expect(screen.getByRole('img', { name: 'OpenAI' })).toHaveClass('text-vendor-openai')
