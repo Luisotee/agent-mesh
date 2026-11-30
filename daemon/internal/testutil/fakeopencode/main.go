@@ -248,6 +248,7 @@ func main() {
 			"permission": os.Getenv("OPENCODE_PERMISSION"),
 			"autoupdate": os.Getenv("OPENCODE_DISABLE_AUTOUPDATE"),
 			"role":       os.Getenv("AGENT_MESH_ROLE"),
+			"xdg_config": os.Getenv("XDG_CONFIG_HOME"),
 		}
 		if f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 			b, _ := json.Marshal(rec)

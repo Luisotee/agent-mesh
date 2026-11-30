@@ -368,6 +368,68 @@ func TestPlanModeUsesThePlanAgentName(t *testing.T) {
 	}
 }
 
+// With `opencode.lean` off the launch keeps OpenCode's title agent and image/video generators (each is a cost strip
+// only a lean launch takes), while the delegate-family skills stay hidden from a non-root.
+func TestPlanLaunchWithLeanOffKeepsTheTitleAgentAndTheGenerators(t *testing.T) {
+	a := New()
+	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+		AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(),
+		Binary: "/opt/opencode", Model: "opencode/beam-free",
+		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": t.TempDir()},
+		Lean: &adapterv1.LeanLaunch{},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Agent        map[string]map[string]any    `json:"agent"`
+		Experimental map[string]any               `json:"experimental"`
+		Permission   map[string]map[string]string `json:"permission"`
+	}
+	if err := json.Unmarshal([]byte(res.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Agent["title"] != nil {
+		t.Errorf("lean off still disabled the title agent: %v", cfg.Agent["title"])
+	}
+	if cfg.Experimental != nil {
+		t.Errorf("lean off still turned the generators off: %v", cfg.Experimental)
+	}
+	for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
+		if cfg.Permission["skill"][id] != "deny" {
+			t.Errorf("lean off lets a worker use %s: %v", id, cfg.Permission["skill"])
+		}
+	}
+}
+
+// A root keeps the `question` tool under lean: the user answers it in the root's terminal, and the plugin refuses the
+// tool only for a worker.
+func TestPlanLaunchKeepsARootsQuestionUnderLean(t *testing.T) {
+	a := New()
+	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+		AgentId: "r1", Role: agentmeshv1.AgentRole_AGENT_ROLE_ROOT, Cwd: t.TempDir(), Repo: t.TempDir(),
+		Binary: "/opt/opencode", Model: "opencode/beam-free",
+		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": t.TempDir()},
+		Lean: &adapterv1.LeanLaunch{Lean: true, DenyTools: []string{"question", "todowrite"}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Agent map[string]map[string]any `json:"agent"`
+	}
+	if err := json.Unmarshal([]byte(res.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	tools, _ := cfg.Agent[AgentName("opencode/beam-free", "high")]["tools"].(map[string]any)
+	if _, ok := tools["question"]; ok {
+		t.Errorf("a root's question tool is off: %v", tools)
+	}
+	if v, ok := tools["todowrite"]; !ok || v != false {
+		t.Errorf("a root's todowrite is not off: %v", tools)
+	}
+}
+
 // A launch gets the share's skills (its own per-launch source, never the user's), the delegate-family skill IDs denied,
 // and the MCP servers the daemon picked for it, in OpenCode's own `mcp` shape.
 func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
@@ -384,8 +446,10 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(),
 		Binary: "/opt/opencode", Model: "opencode/beam-free",
-		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share, "CTX_KEY": "ctx-secret", "PW_TOKEN": "pw-secret"},
-		Lean: &adapterv1.LeanLaunch{McpConfigPath: mcpPath},
+		Env: map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share, "CTX_KEY": "ctx-secret", "PW_TOKEN": "pw-secret"},
+		Lean: &adapterv1.LeanLaunch{McpConfigPath: mcpPath, Lean: true,
+			HiddenSkills: []string{"delegate", "delegate-review", "find-peers", "harvest-peers"},
+			DenyTools:    []string{"question", "todowrite"}},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -394,7 +458,9 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 		Skills struct {
 			Paths []string `json:"paths"`
 		} `json:"skills"`
-		Mcp map[string]struct {
+		Agent        map[string]map[string]any `json:"agent"`
+		Experimental map[string]any            `json:"experimental"`
+		Mcp          map[string]struct {
 			Type        string            `json:"type"`
 			Command     []string          `json:"command"`
 			Environment map[string]string `json:"environment"`
@@ -414,6 +480,16 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 		if cfg.Permission["skill"][id] != "deny" {
 			t.Errorf("the %s skill is not denied: %v", id, cfg.Permission["skill"])
 		}
+	}
+	// The lean tools and the title agent: each schema costs every call, and the title agent is a second model call.
+	if tools := cfg.Agent[AgentName("opencode/beam-free", "high")]["tools"]; tools == nil {
+		t.Errorf("the agent has no tools map: %v", cfg.Agent)
+	}
+	if cfg.Agent["title"] == nil {
+		t.Errorf("the title agent is not disabled: %v", cfg.Agent)
+	}
+	if cfg.Experimental == nil {
+		t.Errorf("the experimental image/video generators are not off")
 	}
 	ctx7, ok := cfg.Mcp["context7"]
 	if !ok || ctx7.Type != "remote" || ctx7.URL != "https://mcp.context7.com/mcp" || !ctx7.Enabled {
@@ -809,16 +885,16 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 					t.Errorf("%v: edits in %s are denied: %v", role, d, edit)
 				}
 			}
-			// The delegate-family skills are a root's, and an OpenCode agent is never one: their IDs are denied here
-			// rather than listed for the model.
+			// The delegate-family skills are a root's: a non-root loses them here rather than in its listing, whether
+			// the launch is lean or not (a plain OpenCode chat from the app is a root and keeps them).
 			skill, _ := perm["skill"].(map[string]any)
-			for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
-				if skill[id] != "deny" {
-					t.Errorf("%v: the %s skill is not denied: %v", role, id, skill)
-				}
-			}
 			if len(perm) != 3 {
 				t.Errorf("%v: permission = %v, want external_directory, edit and skill", role, perm)
+			}
+			for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
+				if skill[id] != "deny" {
+					t.Errorf("%v: %s is not denied: %v", role, id, skill)
+				}
 			}
 		}
 	}
