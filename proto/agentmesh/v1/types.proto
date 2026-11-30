@@ -229,8 +229,24 @@ message Profile {
   string error = 13;
   // Keys a file or the setting has that no profile field has.
   repeated string warnings = 14;
+  // Its record over the last 30 days, when `ListProfiles` asked for it.
+  ProfileStats stats = 15;
   // The user profile or plugin that hides this one when it is picked by its bare name.
   string shadowed_by = 16;
+}
+
+// ProfileStats is a profile's record over the last 30 days: its agents and their last reports, the reviews its
+// agents made, and (with `stats`) the tokens and Claude-equivalent dollars it spent.
+message ProfileStats {
+  int32 agents = 1;
+  int32 done = 2;
+  int32 failed = 3;
+  int32 reviews = 4;
+  // The share of the reviewers' findings their judges agreed with or found useful.
+  double agreed_pct = 5;
+  double blocking_per_review = 6;
+  int64 tokens = 7;
+  double usd = 8;
 }
 
 // AgentPhase is where an agent is in a task that has a plan: planning until approved, then executing.

@@ -36,6 +36,7 @@ public  final class Profile extends
     warnings_ = emptyProtobufList();
     shadowedBy_ = "";
   }
+  private int bitField0_;
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
   /**
@@ -1048,6 +1049,73 @@ public  final class Profile extends
     checkByteStringIsUtf8(value);
     ensureWarningsIsMutable();
     warnings_.add(value.toStringUtf8());
+  }
+
+  public static final int STATS_FIELD_NUMBER = 15;
+  private dev.agentmesh.gen.agentmesh.v1.ProfileStats stats_;
+  /**
+   * <pre>
+   * Its record over the last 30 days, when `ListProfiles` asked for it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+   */
+  @java.lang.Override
+  public boolean hasStats() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * Its record over the last 30 days, when `ListProfiles` asked for it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ProfileStats getStats() {
+    return stats_ == null ? dev.agentmesh.gen.agentmesh.v1.ProfileStats.getDefaultInstance() : stats_;
+  }
+  /**
+   * <pre>
+   * Its record over the last 30 days, when `ListProfiles` asked for it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+   */
+  private void setStats(dev.agentmesh.gen.agentmesh.v1.ProfileStats value) {
+    java.util.Objects.requireNonNull(value);
+    stats_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Its record over the last 30 days, when `ListProfiles` asked for it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeStats(dev.agentmesh.gen.agentmesh.v1.ProfileStats value) {
+    java.util.Objects.requireNonNull(value);
+    if (stats_ != null &&
+        stats_ != dev.agentmesh.gen.agentmesh.v1.ProfileStats.getDefaultInstance()) {
+      stats_ =
+        dev.agentmesh.gen.agentmesh.v1.ProfileStats.newBuilder(stats_).mergeFrom(value).buildPartial();
+    } else {
+      stats_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * Its record over the last 30 days, when `ListProfiles` asked for it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+   */
+  private void clearStats() {
+    stats_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
   }
 
   public static final int SHADOWED_BY_FIELD_NUMBER = 16;
@@ -2251,6 +2319,77 @@ public  final class Profile extends
 
     /**
      * <pre>
+     * Its record over the last 30 days, when `ListProfiles` asked for it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+     */
+    @java.lang.Override
+    public boolean hasStats() {
+      return instance.hasStats();
+    }
+    /**
+     * <pre>
+     * Its record over the last 30 days, when `ListProfiles` asked for it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ProfileStats getStats() {
+      return instance.getStats();
+    }
+    /**
+     * <pre>
+     * Its record over the last 30 days, when `ListProfiles` asked for it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+     */
+    public Builder setStats(dev.agentmesh.gen.agentmesh.v1.ProfileStats value) {
+      copyOnWrite();
+      instance.setStats(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Its record over the last 30 days, when `ListProfiles` asked for it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+     */
+    public Builder setStats(
+        dev.agentmesh.gen.agentmesh.v1.ProfileStats.Builder builderForValue) {
+      copyOnWrite();
+      instance.setStats(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Its record over the last 30 days, when `ListProfiles` asked for it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+     */
+    public Builder mergeStats(dev.agentmesh.gen.agentmesh.v1.ProfileStats value) {
+      copyOnWrite();
+      instance.mergeStats(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Its record over the last 30 days, when `ListProfiles` asked for it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+     */
+    public Builder clearStats() {  copyOnWrite();
+      instance.clearStats();
+      return this;
+    }
+
+    /**
+     * <pre>
      * The user profile or plugin that hides this one when it is picked by its bare name.
      * </pre>
      *
@@ -2334,6 +2473,7 @@ public  final class Profile extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "name_",
             "note_",
             "kind_",
@@ -2348,12 +2488,13 @@ public  final class Profile extends
             "source_",
             "error_",
             "warnings_",
+            "stats_",
             "shadowedBy_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0000\u0001\u0010\u000f\u0000\u0004\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0004\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u021a\u0006\u0208\u0007\u0208\b\u0208\t\u021a\n\u021a" +
-              "\u000b\u0208\f\u0208\r\u0208\u000e\u021a\u0010\u0208";
+              "\u000b\u0208\f\u0208\r\u0208\u000e\u021a\u000f\u1009\u0000\u0010\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

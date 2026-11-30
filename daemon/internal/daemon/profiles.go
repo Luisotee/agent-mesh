@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -476,6 +477,8 @@ func (d *Daemon) profileProto(r store.Reader, row profileRow) *v1.Profile {
 // ListProfiles lists the host's profiles, or one by name (`mesh profiles --name`), with its about.
 func (d *Daemon) ListProfiles(ctx context.Context, req *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error) {
 	out := &v1.ListProfilesResponse{}
+	var profs []*v1.Profile
+	var stats map[string]*v1.ProfileStats
 	err := d.store.Snapshot(ctx, func(r store.Reader) error {
 		var rows []profileRow
 		if name := strings.TrimSpace(req.Msg.Name); name != "" {
@@ -491,11 +494,115 @@ func (d *Daemon) ListProfiles(ctx context.Context, req *connect.Request[v1.ListP
 			if req.Msg.Kind != "" && row.Kind != req.Msg.Kind {
 				continue
 			}
-			out.Profiles = append(out.Profiles, d.profileProto(r, row))
+			profs = append(profs, d.profileProto(r, row))
+		}
+		if req.Msg.Stats {
+			var err error
+			if stats, err = d.profileStats(r, d.nowTime().Add(-30*24*time.Hour)); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
-	return connect.NewResponse(out), err
+	if err != nil {
+		return nil, err
+	}
+	if req.Msg.Stats {
+		// Tokens and dollars read the transcripts, as `mesh cost` does; a caller that may not read that far
+		// (a worker without its run) gets the counts only.
+		if cost, cerr := d.GetCost(ctx, connect.NewRequest(&v1.GetCostRequest{Since: "30d"})); cerr == nil {
+			for _, pc := range cost.Msg.Profiles {
+				if st := stats[pc.Profile]; st != nil {
+					st.Tokens += pc.Tokens
+					st.Usd = round2(st.Usd + pc.Usd)
+				}
+			}
+		}
+		for _, p := range profs {
+			p.Stats = stats[p.Name]
+		}
+	}
+	out.Profiles = profs
+	return connect.NewResponse(out), nil
+}
+
+// profileStats counts each profile's agents, their last reports and its agents' review verdicts over the window,
+// as reviewerRecord does for reviewer models.
+func (d *Daemon) profileStats(r store.Reader, since time.Time) (map[string]*v1.ProfileStats, error) {
+	out := map[string]*v1.ProfileStats{}
+	get := func(name string) *v1.ProfileStats {
+		st := out[name]
+		if st == nil {
+			st = &v1.ProfileStats{}
+			out[name] = st
+		}
+		return st
+	}
+	type agg struct{ agree, findings, blocking int }
+	aggs := map[string]*agg{}
+	runs, err := r.ListRuns(true)
+	if err != nil {
+		return nil, err
+	}
+	for _, run := range runs {
+		if run.CreatedAt != nil && run.CreatedAt.AsTime().Before(since.Add(-60*24*time.Hour)) {
+			continue // a run begun over 90 days ago has no work of the window
+		}
+		agents, err := r.ListAgents(run.Id)
+		if err != nil {
+			return nil, err
+		}
+		msgs, err := r.RunMessages(run.Id, "", -1)
+		if err != nil {
+			return nil, err
+		}
+		reports := lastReports(msgs)
+		for _, a := range agents {
+			if a.CreatedAt != nil && a.CreatedAt.AsTime().Before(since) {
+				continue
+			}
+			st := get(agentProfile(a, a.Phase))
+			st.Agents++
+			switch rep := reports[a.Id]; {
+			case rep == nil:
+			case rep.Type == v1.MessageType_MESSAGE_TYPE_DONE:
+				st.Done++
+			case rep.Type == v1.MessageType_MESSAGE_TYPE_FAILED:
+				st.Failed++
+			}
+		}
+		asks, err := r.RunAsks(run.Id)
+		if err != nil {
+			return nil, err
+		}
+		for _, ask := range asks {
+			for _, v := range ask.Verdicts {
+				if v.Profile == "" || (v.At != nil && v.At.AsTime().Before(since)) {
+					continue
+				}
+				st := get(v.Profile)
+				st.Reviews++
+				a := aggs[v.Profile]
+				if a == nil {
+					a = &agg{}
+					aggs[v.Profile] = a
+				}
+				a.agree += int(v.Agree + v.Other)
+				a.findings += int(v.Agree + v.Other + v.Disagree)
+				a.blocking += int(v.Blocking)
+			}
+		}
+	}
+	for name, a := range aggs {
+		st := get(name)
+		if a.findings > 0 {
+			st.AgreedPct = round1(100 * float64(a.agree) / float64(a.findings))
+		}
+		if st.Reviews > 0 {
+			st.BlockingPerReview = round1(float64(a.blocking) / float64(st.Reviews))
+		}
+	}
+	return out, nil
 }
 
 // SetProfile stores a user profile: its JSON object, checked as the `profiles` leaf checks one.
@@ -601,4 +708,20 @@ func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent,
 		a.ToolsAdded = true
 	}
 	return nil
+}
+
+// agentProfile is the profile name an agent's phase counts under: its stored profile, else `<kind>-<tier>` for a
+// built-in pick, else "pinned" for an agent on a named model with no tier.
+func agentProfile(a *v1.Agent, phase v1.AgentPhase) string {
+	prof, tier := a.Profile, a.Tier
+	if phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && (a.ExecProfile != "" || a.ExecTier != "") {
+		prof, tier = a.ExecProfile, a.ExecTier
+	}
+	if prof != "" {
+		return prof
+	}
+	if tier != "" {
+		return builtinName(a.Kind, tier)
+	}
+	return "pinned"
 }

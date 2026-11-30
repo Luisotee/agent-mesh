@@ -406,6 +406,18 @@ func renderCost(m proto.Message, w io.Writer) {
 		}
 		printTable(w, []string{"model", "effort", "phase", "calls", "input", "cache write", "output", "total", "cache read", "≈ $", "ctx/call", "out/call"}, rows)
 	}
+	if len(r.Profiles) > 0 {
+		fmt.Fprintln(w, "\nby profile and phase (`mesh profiles`; a tier's pick counts under `<kind>-<tier>`):")
+		rows := make([][]string, 0, len(r.Profiles))
+		for _, pc := range r.Profiles {
+			phase := pc.Phase
+			if phase == "" {
+				phase = "-"
+			}
+			rows = append(rows, []string{pc.Profile, phase, fmt.Sprint(pc.Agents), tokensText(pc.Tokens), fmt.Sprintf("%.2f", pc.Usd)})
+		}
+		printTable(w, []string{"profile", "phase", "agents", "total", "≈ $"}, rows)
+	}
 	if len(r.Verdicts) > 0 {
 		fmt.Fprintln(w, "\nreview findings, by the judge's verdict (`mesh verdict`; the PR author's unless the root changed it):")
 		rows := make([][]string, 0, len(r.Verdicts))

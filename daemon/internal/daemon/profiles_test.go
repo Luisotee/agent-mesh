@@ -293,3 +293,23 @@ func TestSetSettingChecksTheProfilesLeaf(t *testing.T) {
 		t.Errorf("a bad profile through SetSetting: %v", err)
 	}
 }
+
+func TestAgentProfileDerivation(t *testing.T) {
+	cases := []struct {
+		agent *v1.Agent
+		phase v1.AgentPhase
+		want  string
+	}{
+		{&v1.Agent{Kind: "claude", Tier: "mid"}, v1.AgentPhase_AGENT_PHASE_PLANNING, "claude-mid"},
+		{&v1.Agent{Kind: "claude", Tier: "mid", Profile: "quick"}, v1.AgentPhase_AGENT_PHASE_PLANNING, "quick"},
+		{&v1.Agent{Kind: "claude", Model: "opus"}, v1.AgentPhase_AGENT_PHASE_UNSPECIFIED, "pinned"},
+		{&v1.Agent{Kind: "agy", Tier: "mid", ExecTier: "strong"}, v1.AgentPhase_AGENT_PHASE_EXECUTING, "agy-strong"},
+		{&v1.Agent{Kind: "agy", Tier: "mid", ExecTier: "strong", ExecProfile: "gem"}, v1.AgentPhase_AGENT_PHASE_EXECUTING, "gem"},
+		{&v1.Agent{Kind: "claude", Tier: "mid", ExecTier: "strong", ExecProfile: "gem"}, v1.AgentPhase_AGENT_PHASE_PLANNING, "claude-mid"},
+	}
+	for _, c := range cases {
+		if got := agentProfile(c.agent, c.phase); got != c.want {
+			t.Errorf("%+v at %v: %q, want %q", c.agent, c.phase, got, c.want)
+		}
+	}
+}

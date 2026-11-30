@@ -90,6 +90,8 @@ message Verdict {
   int32 declined_blocking = 11;
   // The effort the reviewer ran at (`mesh cost` and the root's brief show verdicts per model and effort).
   string effort = 12;
+  // The profile the reviewer's agent ran on (its own names, or `<kind>-<tier>` for a built-in), if any.
+  string profile = 13;
 }
 
 // Ask is the record of one `mesh ask` that started or reached agents.

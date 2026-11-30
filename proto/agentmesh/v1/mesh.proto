@@ -2157,6 +2157,8 @@ message ListProfilesRequest {
   string name = 1;
   // Only profiles of this CLI kind.
   string kind = 2;
+  // Add each profile's 30-day record (and its tokens and dollars, which read the transcripts).
+  bool stats = 3;
 }
 
 message ListProfilesResponse {

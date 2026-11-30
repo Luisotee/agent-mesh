@@ -64,7 +64,7 @@ func TestTokenTotalLeavesCacheReadsApart(t *testing.T) {
 	}
 	r := buildCostReport("run x", func() *costTally {
 		ct := newCostTally(true)
-		ct.add("s", costCall{model: "claude-opus-5-5", input: 1, w1: 2, w5: 3, read: 1_000_000, output: 4}, "worker", agentKey{name: "a"}, "", false, false, false, "", "")
+		ct.add("s", costCall{model: "claude-opus-5-5", input: 1, w1: 2, w5: 3, read: 1_000_000, output: 4}, "worker", agentKey{name: "a"}, "", false, false, false, "", "", "", "")
 		return ct
 	}(), newCostTally(false), nil, 0, nil, nil)
 	if r.TotalTokens != 10 || r.TotalRead != 1_000_000 || r.Agents[0].Total != 10 {
@@ -94,8 +94,8 @@ func TestTheEmptiedTokenListsAreMarkedDeprecated(t *testing.T) {
 func TestWrite5mShareIsClaudesOnly(t *testing.T) {
 	tally := newCostTally(true)
 	tokens := newCostTally(false)
-	tally.add("c", costCall{model: "claude-opus-5-5", w1: 300, w5: 100}, "worker", agentKey{name: "a"}, "", false, false, false, "", "")
-	tokens.add("o", costCall{model: "p/m", cli: "opencode", w5: 5000}, "opencode worker", agentKey{name: "b"}, "", false, false, false, "", "")
+	tally.add("c", costCall{model: "claude-opus-5-5", w1: 300, w5: 100}, "worker", agentKey{name: "a"}, "", false, false, false, "", "", "", "")
+	tokens.add("o", costCall{model: "p/m", cli: "opencode", w5: 5000}, "opencode worker", agentKey{name: "b"}, "", false, false, false, "", "", "", "")
 	r := buildCostReport("run x", tally, tokens, nil, 0, nil, nil)
 	for _, k := range r.Kinds {
 		switch k.Kind {
@@ -130,8 +130,8 @@ func TestCostKeepsTheEffortWithTheModelAndTheVerdicts(t *testing.T) {
 	}
 	ct := newCostTally(true)
 	call := costCall{model: "claude-opus-5-5", input: 1, w5: 2, output: 3}
-	ct.add("s", call, "worker", agentKey{name: "a"}, "exec", false, false, false, "", "high")
-	ct.add("s", call, "worker", agentKey{name: "a"}, "exec", false, false, false, "", "medium")
+	ct.add("s", call, "worker", agentKey{name: "a"}, "exec", false, false, false, "", "high", "", "")
+	ct.add("s", call, "worker", agentKey{name: "a"}, "exec", false, false, false, "", "medium", "", "")
 	if len(ct.models) != 2 {
 		t.Errorf("one model at two efforts is %d rows, want 2", len(ct.models))
 	}

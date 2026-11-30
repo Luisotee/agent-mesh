@@ -916,12 +916,15 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 						}
 					}
 				}
-				tier := mem.Tier
-				if a, err := tx.GetAgent(mem.AgentId); err == nil && a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.ExecTier != "" {
-					tier = a.ExecTier
+				tier, profile := mem.Tier, ""
+				if a, err := tx.GetAgent(mem.AgentId); err == nil {
+					if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.ExecTier != "" {
+						tier = a.ExecTier
+					}
+					profile = agentProfile(a, a.Phase)
 				}
 				v := &v1.Verdict{Reviewer: mem.Name, Kind: mem.Kind, Model: mem.Model, Tier: tier, Agree: m.Agree, Other: m.Other,
-					Disagree: m.Disagree, Blocking: m.Blocking, DeclinedBlocking: m.DeclinedBlocking, At: timestamppb.New(tx.Now()), Judge: judge, Effort: mem.Effort}
+					Disagree: m.Disagree, Blocking: m.Blocking, DeclinedBlocking: m.DeclinedBlocking, At: timestamppb.New(tx.Now()), Judge: judge, Effort: mem.Effort, Profile: profile}
 				kept := ask.Verdicts[:0]
 				for _, old := range ask.Verdicts {
 					if old.Reviewer != mem.Name {

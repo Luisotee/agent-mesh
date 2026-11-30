@@ -304,6 +304,25 @@ public interface ProfileOrBuilder extends
 
   /**
    * <pre>
+   * Its record over the last 30 days, when `ListProfiles` asked for it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+   * @return Whether the stats field is set.
+   */
+  boolean hasStats();
+  /**
+   * <pre>
+   * Its record over the last 30 days, when `ListProfiles` asked for it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ProfileStats stats = 15 [json_name = "stats"];</code>
+   * @return The stats.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ProfileStats getStats();
+
+  /**
+   * <pre>
    * The user profile or plugin that hides this one when it is picked by its bare name.
    * </pre>
    *

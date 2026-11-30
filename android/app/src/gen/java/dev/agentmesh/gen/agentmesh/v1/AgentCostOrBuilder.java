@@ -130,4 +130,38 @@ public interface AgentCostOrBuilder extends
    * @return The total.
    */
   long getTotal();
+
+  /**
+   * <pre>
+   * The profile its plan or only phase ran on (a name, or `&lt;kind&gt;-&lt;tier&gt;`), and its execution phase's; "pinned"
+   * for an agent on a named model with no tier.
+   * </pre>
+   *
+   * <code>string profile = 17 [json_name = "profile"];</code>
+   * @return The profile.
+   */
+  java.lang.String getProfile();
+  /**
+   * <pre>
+   * The profile its plan or only phase ran on (a name, or `&lt;kind&gt;-&lt;tier&gt;`), and its execution phase's; "pinned"
+   * for an agent on a named model with no tier.
+   * </pre>
+   *
+   * <code>string profile = 17 [json_name = "profile"];</code>
+   * @return The bytes for profile.
+   */
+  com.google.protobuf.ByteString
+      getProfileBytes();
+
+  /**
+   * <code>string exec_profile = 18 [json_name = "execProfile"];</code>
+   * @return The execProfile.
+   */
+  java.lang.String getExecProfile();
+  /**
+   * <code>string exec_profile = 18 [json_name = "execProfile"];</code>
+   * @return The bytes for execProfile.
+   */
+  com.google.protobuf.ByteString
+      getExecProfileBytes();
 }

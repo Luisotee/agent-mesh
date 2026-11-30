@@ -6399,7 +6399,9 @@ type ListProfilesRequest struct {
 	// One profile's name, with its about; empty lists every one.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// Only profiles of this CLI kind.
-	Kind          string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Add each profile's 30-day record (and its tokens and dollars, which read the transcripts).
+	Stats         bool `protobuf:"varint,3,opt,name=stats,proto3" json:"stats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6446,6 +6448,13 @@ func (x *ListProfilesRequest) GetKind() string {
 		return x.Kind
 	}
 	return ""
+}
+
+func (x *ListProfilesRequest) GetStats() bool {
+	if x != nil {
+		return x.Stats
+	}
+	return false
 }
 
 type ListProfilesResponse struct {
@@ -11036,10 +11045,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\"G\n" +
 	"\x14ResetSettingResponse\x12/\n" +
-	"\asetting\x18\x01 \x01(\v2\x15.agentmesh.v1.SettingR\asetting\"=\n" +
+	"\asetting\x18\x01 \x01(\v2\x15.agentmesh.v1.SettingR\asetting\"S\n" +
 	"\x13ListProfilesRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04kind\x18\x02 \x01(\tR\x04kind\"I\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05stats\x18\x03 \x01(\bR\x05stats\"I\n" +
 	"\x14ListProfilesResponse\x121\n" +
 	"\bprofiles\x18\x01 \x03(\v2\x15.agentmesh.v1.ProfileR\bprofiles\"j\n" +
 	"\x11SetProfileRequest\x12-\n" +

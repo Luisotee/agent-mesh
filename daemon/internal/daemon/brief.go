@@ -161,6 +161,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	if isRoot {
 		out = append(out, d.tierLeanLine(r))
 		out = append(out, d.routingFacts(r)...)
+		out = append(out, d.profileLines(r)...)
 		out = append(out, d.reviewerRecord(r)...)
 	}
 	if isRoot { // the user's brakes: repos they merge or approve plans in, and what to ask before
@@ -401,6 +402,12 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 	lines, _ := v.(map[string]any)
 	seen := map[string]bool{}
 	var strengths []string
+	add := func(name string) {
+		if line, _ := lines[name].(string); line != "" && !seen[name] {
+			seen[name] = true
+			strengths = append(strengths, fmt.Sprintf("  %s: %s", name, line))
+		}
+	}
 	for _, k := range settings.PlanKinds {
 		for _, key := range d.schema.Keys("tiers." + k + ".") {
 			if !strings.HasSuffix(key, ".model") {
@@ -413,16 +420,74 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 			list, _ := models.([]any)
 			for _, m := range list {
 				name, _ := m.(string)
-				if line, _ := lines[name].(string); line != "" && !seen[name] {
-					seen[name] = true
-					strengths = append(strengths, fmt.Sprintf("  %s: %s", name, line))
-				}
+				add(name)
 			}
+		}
+	}
+	// A profile's own chain is a model the root weighs too.
+	for _, row := range d.allProfiles(r) {
+		if row.Source == profileSourceTier || row.Err != nil {
+			continue
+		}
+		rt, err := d.resolveRoute(r, row.Kind, "@"+profileRef(row))
+		if err != nil {
+			continue
+		}
+		for _, m := range rt.Chain {
+			add(m)
 		}
 	}
 	if len(strengths) > 0 {
 		out = append(out, "what each model in your tiers is good at (`models.strengths`):")
 		out = append(out, strengths...)
+	}
+	return out
+}
+
+// profileLines is the brief's list of the host's own and plugins' profiles (the tiers are its ORCHESTRATE table):
+// each with its kind, tier, first model, effort, note and last 30 days.
+func (d *Daemon) profileLines(r store.Reader) []string {
+	const shown = 12
+	var rows []profileRow
+	for _, row := range d.allProfiles(r) {
+		if row.Source != profileSourceTier {
+			rows = append(rows, row)
+		}
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	stats, _ := d.profileStats(r, d.nowTime().Add(-30*24*time.Hour))
+	out := []string{"profiles beyond the tiers (`mesh profiles`):"}
+	for i, row := range rows {
+		if i == shown {
+			out = append(out, fmt.Sprintf("  … %d more: `mesh profiles`", len(rows)-shown))
+			break
+		}
+		if row.Err != nil {
+			out = append(out, fmt.Sprintf("  %s (%s): BROKEN: %v", row.Name, row.Source, row.Err))
+			continue
+		}
+		chain, effort := row.Model, row.Effort
+		if rt, err := d.resolveRoute(r, row.Kind, "@"+profileRef(row)); err == nil {
+			chain, effort = rt.Chain, rt.Effort
+		}
+		first := "no models"
+		if len(chain) > 0 {
+			first = chain[0]
+			if len(chain) > 1 {
+				first += "…"
+			}
+		}
+		line := fmt.Sprintf("  %s (%s %s, %s, %s): %s", row.Name, row.Kind, row.Tier, first, orDash(effort), row.Note)
+		if st := stats[row.Name]; st != nil {
+			line += fmt.Sprintf(" [30d: %d agents, %d done, %d failed; %d reviews", st.Agents, st.Done, st.Failed, st.Reviews)
+			if st.Reviews > 0 {
+				line += fmt.Sprintf(", %d%% agreed", int(math.Round(st.AgreedPct)))
+			}
+			line += "]"
+		}
+		out = append(out, line)
 	}
 	return out
 }

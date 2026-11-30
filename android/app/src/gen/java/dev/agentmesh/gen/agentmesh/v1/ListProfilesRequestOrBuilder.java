@@ -49,4 +49,14 @@ public interface ListProfilesRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindBytes();
+
+  /**
+   * <pre>
+   * Add each profile's 30-day record (and its tokens and dollars, which read the transcripts).
+   * </pre>
+   *
+   * <code>bool stats = 3 [json_name = "stats"];</code>
+   * @return The stats.
+   */
+  boolean getStats();
 }

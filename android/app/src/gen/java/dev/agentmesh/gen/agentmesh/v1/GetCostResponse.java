@@ -24,6 +24,7 @@ public  final class GetCostResponse extends
     tokensByModel_ = emptyProtobufList();
     verdicts_ = emptyProtobufList();
     clis_ = emptyProtobufList();
+    profiles_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SCOPE_FIELD_NUMBER = 1;
@@ -998,6 +999,144 @@ public  final class GetCostResponse extends
   private void removeClis(int index) {
     ensureClisIsMutable();
     clis_.remove(index);
+  }
+
+  public static final int PROFILES_FIELD_NUMBER = 15;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ProfileCost> profiles_;
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.ProfileCost> getProfilesList() {
+    return profiles_;
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.ProfileCostOrBuilder> 
+      getProfilesOrBuilderList() {
+    return profiles_;
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  @java.lang.Override
+  public int getProfilesCount() {
+    return profiles_.size();
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ProfileCost getProfiles(int index) {
+    return profiles_.get(index);
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.ProfileCostOrBuilder getProfilesOrBuilder(
+      int index) {
+    return profiles_.get(index);
+  }
+  private void ensureProfilesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ProfileCost> tmp = profiles_;
+    if (!tmp.isModifiable()) {
+      profiles_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  private void setProfiles(
+      int index, dev.agentmesh.gen.agentmesh.v1.ProfileCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProfilesIsMutable();
+    profiles_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  private void addProfiles(dev.agentmesh.gen.agentmesh.v1.ProfileCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProfilesIsMutable();
+    profiles_.add(value);
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  private void addProfiles(
+      int index, dev.agentmesh.gen.agentmesh.v1.ProfileCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProfilesIsMutable();
+    profiles_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  private void addAllProfiles(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ProfileCost> values) {
+    ensureProfilesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, profiles_);
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  private void clearProfiles() {
+    profiles_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  private void removeProfiles(int index) {
+    ensureProfilesIsMutable();
+    profiles_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
@@ -2143,6 +2282,156 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.ProfileCost> getProfilesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getProfilesList());
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    @java.lang.Override
+    public int getProfilesCount() {
+      return instance.getProfilesCount();
+    }/**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ProfileCost getProfiles(int index) {
+      return instance.getProfiles(index);
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder setProfiles(
+        int index, dev.agentmesh.gen.agentmesh.v1.ProfileCost value) {
+      copyOnWrite();
+      instance.setProfiles(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder setProfiles(
+        int index, dev.agentmesh.gen.agentmesh.v1.ProfileCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.setProfiles(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder addProfiles(dev.agentmesh.gen.agentmesh.v1.ProfileCost value) {
+      copyOnWrite();
+      instance.addProfiles(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder addProfiles(
+        int index, dev.agentmesh.gen.agentmesh.v1.ProfileCost value) {
+      copyOnWrite();
+      instance.addProfiles(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder addProfiles(
+        dev.agentmesh.gen.agentmesh.v1.ProfileCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addProfiles(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder addProfiles(
+        int index, dev.agentmesh.gen.agentmesh.v1.ProfileCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addProfiles(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder addAllProfiles(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ProfileCost> values) {
+      copyOnWrite();
+      instance.addAllProfiles(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder clearProfiles() {
+      copyOnWrite();
+      instance.clearProfiles();
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens and dollars by profile and phase, all profiles together.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+     */
+    public Builder removeProfiles(int index) {
+      copyOnWrite();
+      instance.removeProfiles(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -2181,11 +2470,13 @@ public  final class GetCostResponse extends
             "totalRead_",
             "clis_",
             dev.agentmesh.gen.agentmesh.v1.CliCost.class,
+            "profiles_",
+            dev.agentmesh.gen.agentmesh.v1.ProfileCost.class,
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0007\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\b\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
-              "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b";
+              "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

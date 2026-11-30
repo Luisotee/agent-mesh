@@ -187,4 +187,30 @@ public interface GetCostResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.CliCost clis = 14 [json_name = "clis"];</code>
    */
   int getClisCount();
+
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.ProfileCost> 
+      getProfilesList();
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.ProfileCost getProfiles(int index);
+  /**
+   * <pre>
+   * The tokens and dollars by profile and phase, all profiles together.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
+   */
+  int getProfilesCount();
 }

@@ -417,20 +417,22 @@ type modelMark struct {
 }
 
 type costSegment struct {
-	run     string
-	name    string
-	kind    string
-	root    bool
-	start   time.Time
-	end     time.Time
-	marks   []phaseMark
-	tally   string // "claude", "agy", "opencode", "copilot"
-	cli     string
-	prs     []string
-	cwds    []string
-	who     string
-	models  []modelMark
-	agentID string
+	run         string
+	name        string
+	kind        string
+	root        bool
+	start       time.Time
+	end         time.Time
+	marks       []phaseMark
+	tally       string // "claude", "agy", "opencode", "copilot"
+	cli         string
+	prs         []string
+	cwds        []string
+	who         string
+	models      []modelMark
+	agentID     string
+	profile     string // the plan or only phase's profile (derived)
+	execProfile string // the execution phase's profile (derived)
 }
 
 type reviewTaskRecord struct {
@@ -838,20 +840,22 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			kindLabel := costKind(a, isRev)
 
 			seg := &costSegment{
-				run:     run.Id,
-				name:    a.Name,
-				kind:    kindLabel,
-				root:    isRoot,
-				start:   segStart,
-				end:     winEnd,
-				marks:   phaseMarksOut,
-				tally:   tallyName,
-				cli:     orClaude(a.Kind),
-				prs:     prs,
-				cwds:    cwds,
-				who:     oneAgent(a.Id),
-				models:  models,
-				agentID: a.Id,
+				run:         run.Id,
+				name:        a.Name,
+				kind:        kindLabel,
+				root:        isRoot,
+				start:       segStart,
+				end:         winEnd,
+				marks:       phaseMarksOut,
+				tally:       tallyName,
+				cli:         orClaude(a.Kind),
+				prs:         prs,
+				cwds:        cwds,
+				who:         oneAgent(a.Id),
+				models:      models,
+				agentID:     a.Id,
+				profile:     agentProfile(a, v1.AgentPhase_AGENT_PHASE_PLANNING),
+				execProfile: agentProfile(a, v1.AgentPhase_AGENT_PHASE_EXECUTING),
 			}
 			for _, s := range sessions {
 				segments[s] = append(segments[s], seg)
@@ -999,26 +1003,32 @@ func newBucket(kind string) *tallyBucket {
 
 type agentKey struct{ run, name string }
 type modelPhaseKey struct{ model, phase, effort string }
+type profilePhaseKey struct{ profile, phase string }
+type agentProfilePair struct{ profile, execProfile string }
 
 type costTally struct {
-	agents map[agentKey]*tallyBucket
-	kinds  map[string]*tallyBucket
-	models map[modelPhaseKey]*tallyBucket
-	clis   map[string]*tallyBucket
-	priced bool
+	agents        map[agentKey]*tallyBucket
+	kinds         map[string]*tallyBucket
+	models        map[modelPhaseKey]*tallyBucket
+	profiles      map[profilePhaseKey]*tallyBucket
+	agentProfiles map[agentKey]agentProfilePair
+	clis          map[string]*tallyBucket
+	priced        bool
 }
 
 func newCostTally(priced bool) *costTally {
 	return &costTally{
-		agents: map[agentKey]*tallyBucket{},
-		kinds:  map[string]*tallyBucket{},
-		models: map[modelPhaseKey]*tallyBucket{},
-		clis:   map[string]*tallyBucket{},
-		priced: priced,
+		agents:        map[agentKey]*tallyBucket{},
+		kinds:         map[string]*tallyBucket{},
+		models:        map[modelPhaseKey]*tallyBucket{},
+		profiles:      map[profilePhaseKey]*tallyBucket{},
+		agentProfiles: map[agentKey]agentProfilePair{},
+		clis:          map[string]*tallyBucket{},
+		priced:        priced,
 	}
 }
 
-func (ct *costTally) add(session string, call costCall, kind string, ag agentKey, phase string, sub, cold, first bool, overrideModel, effort string) {
+func (ct *costTally) add(session string, call costCall, kind string, ag agentKey, phase string, sub, cold, first bool, overrideModel, effort, profile, execProfile string) {
 	usd := call.usd
 	if ct.priced {
 		usd = claudeCallCost(call.model, call.input, call.w5, call.w1, call.read, call.output)
@@ -1056,7 +1066,25 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 		cb = newBucket(cli)
 		ct.clis[cli] = cb
 	}
+	if _, ok := ct.agentProfiles[ag]; !ok {
+		ct.agentProfiles[ag] = agentProfilePair{profile, execProfile}
+	}
+	if phase == "exec" && execProfile != "" {
+		profile = execProfile
+	}
+	var pb *tallyBucket
+	if profile != "" {
+		pp := profilePhaseKey{profile: profile, phase: phase}
+		pb = ct.profiles[pp]
+		if pb == nil {
+			pb = newBucket("")
+			ct.profiles[pp] = pb
+		}
+	}
 	targets := []*tallyBucket{kb, mb, cb}
+	if pb != nil {
+		targets = append(targets, pb)
+	}
 	if sub {
 		ab.subUSD += usd
 		// The subagent's tokens are the agent's work: they count in its total, so agent rows add up to total_tokens.
@@ -1100,11 +1128,13 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 }
 
 type placedCall struct {
-	kind   string
-	agent  agentKey
-	phase  string
-	model  string
-	effort string
+	kind        string
+	agent       agentKey
+	phase       string
+	model       string
+	effort      string
+	profile     string
+	execProfile string
 }
 
 func tallySession(ct *costTally, session string, calls []costCall, sub bool, place func(costCall) *placedCall, since, until time.Time, seen map[string]bool) {
@@ -1134,7 +1164,7 @@ func tallySession(ct *costTally, session string, calls []costCall, sub bool, pla
 			continue
 		}
 		if p := place(call); p != nil {
-			ct.add(session, call, p.kind, p.agent, p.phase, sub, cold, i == 0 && !sub, p.model, p.effort)
+			ct.add(session, call, p.kind, p.agent, p.phase, sub, cold, i == 0 && !sub, p.model, p.effort, p.profile, p.execProfile)
 		}
 	}
 }
@@ -1387,10 +1417,12 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 					effort = ""
 				}
 				return &placedCall{
-					kind:   seg.kind,
-					agent:  agentKey{run: seg.run, name: seg.name},
-					phase:  phaseAt(seg.marks, c.t),
-					effort: effort,
+					kind:        seg.kind,
+					agent:       agentKey{run: seg.run, name: seg.name},
+					phase:       phaseAt(seg.marks, c.t),
+					profile:     seg.profile,
+					execProfile: seg.execProfile,
+					effort:      effort,
 				}
 			}
 			if runID != "" {
@@ -1438,11 +1470,13 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
-						kind:   seg.kind,
-						agent:  agentKey{run: seg.run, name: seg.name},
-						phase:  phaseAt(seg.marks, c.t),
-						model:  m,
-						effort: effort,
+						kind:        seg.kind,
+						agent:       agentKey{run: seg.run, name: seg.name},
+						phase:       phaseAt(seg.marks, c.t),
+						profile:     seg.profile,
+						execProfile: seg.execProfile,
+						model:       m,
+						effort:      effort,
 					}
 				}
 				if runID != "" {
@@ -1484,11 +1518,13 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
-						kind:   seg.kind,
-						agent:  agentKey{run: seg.run, name: seg.name},
-						phase:  phaseAt(seg.marks, c.t),
-						model:  m,
-						effort: effort,
+						kind:        seg.kind,
+						agent:       agentKey{run: seg.run, name: seg.name},
+						phase:       phaseAt(seg.marks, c.t),
+						profile:     seg.profile,
+						execProfile: seg.execProfile,
+						model:       m,
+						effort:      effort,
 					}
 				}
 				if runID != "" {
@@ -1530,11 +1566,13 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
-						kind:   seg.kind,
-						agent:  agentKey{run: seg.run, name: seg.name},
-						phase:  phaseAt(seg.marks, c.t),
-						model:  m,
-						effort: effort,
+						kind:        seg.kind,
+						agent:       agentKey{run: seg.run, name: seg.name},
+						phase:       phaseAt(seg.marks, c.t),
+						profile:     seg.profile,
+						execProfile: seg.execProfile,
+						model:       m,
+						effort:      effort,
 					}
 				}
 				if runID != "" {
@@ -1676,23 +1714,29 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 
 	agents := make([]*v1.AgentCost, 0, len(allAgents))
 	for ak, b := range allAgents {
+		pair := tally.agentProfiles[ak]
+		if pair.profile == "" && pair.execProfile == "" {
+			pair = tokenTally.agentProfiles[ak]
+		}
 		agents = append(agents, &v1.AgentCost{
-			Run:     ak.run,
-			Name:    ak.name,
-			Kind:    b.kind,
-			Calls:   b.calls,
-			Input:   b.input,
-			W1:      b.w1,
-			W5:      b.w5,
-			Read:    b.read,
-			Output:  b.output,
-			Total:   b.tokens(),
-			Usd:     round2(b.usd),
-			PlanUsd: round2(b.plan),
-			ExecUsd: round2(b.exec),
-			SubUsd:  round2(b.subUSD),
-			Cold:    b.cold,
-			ColdUsd: round2(b.coldUSD),
+			Run:         ak.run,
+			Name:        ak.name,
+			Kind:        b.kind,
+			Profile:     pair.profile,
+			ExecProfile: pair.execProfile,
+			Calls:       b.calls,
+			Input:       b.input,
+			W1:          b.w1,
+			W5:          b.w5,
+			Read:        b.read,
+			Output:      b.output,
+			Total:       b.tokens(),
+			Usd:         round2(b.usd),
+			PlanUsd:     round2(b.plan),
+			ExecUsd:     round2(b.exec),
+			SubUsd:      round2(b.subUSD),
+			Cold:        b.cold,
+			ColdUsd:     round2(b.coldUSD),
 		})
 	}
 	sort.Slice(agents, func(i, j int) bool {
@@ -1871,6 +1915,22 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 		}
 	}
 
+	allProfiles := mergedBuckets(tally.profiles, tokenTally.profiles)
+	profiles := make([]*v1.ProfileCost, 0, len(allProfiles))
+	for pp, b := range allProfiles {
+		profiles = append(profiles, &v1.ProfileCost{Profile: pp.profile, Phase: pp.phase, Tokens: b.tokens(),
+			Usd: round2(b.usd), Agents: int32(len(b.sessions))})
+	}
+	sort.Slice(profiles, func(i, j int) bool {
+		if profiles[i].Tokens != profiles[j].Tokens {
+			return profiles[i].Tokens > profiles[j].Tokens
+		}
+		if profiles[i].Profile != profiles[j].Profile {
+			return profiles[i].Profile < profiles[j].Profile
+		}
+		return profiles[i].Phase < profiles[j].Phase
+	})
+
 	return &v1.GetCostResponse{
 		Scope:       scope,
 		PricesAsOf:  pricesAsOf,
@@ -1884,6 +1944,7 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 		TotalTokens: totalTokens,
 		TotalRead:   totalRead,
 		Clis:        clis,
+		Profiles:    profiles,
 	}
 }
 
