@@ -9,6 +9,8 @@ import { AgentPanel } from './components/agent-panel'
 import { ProjectSidebar } from './components/project-sidebar'
 import { SidePanel } from './components/side-panel'
 import { TabBar } from './components/tab-bar'
+import { Dock } from './components/dock'
+import { WatchAll } from './components/watch-all'
 import { AppContext, useAppState } from './context'
 import { ReadTranscriptResponseSchema, TranscriptEntrySchema, TranscriptKind } from './gen/agentmesh/v1/chat_pb'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
@@ -45,7 +47,7 @@ const noLinks = { take: async () => undefined, onOpen: vi.fn(() => () => {}) }
 const REPOS = ['/p/app', '/p/web', '/p/api', '/p/docs', '/p/infra']
 
 /** 5 projects × 2 runs × (a lead and three workers) = 40 agents, each in its own record, as the store holds them. */
-function seed() {
+function seed(count = 300) {
   const store = createHostStore()
   const agents = []
   const runs: Record<string, ReturnType<typeof create<typeof RunSchema>>> = {}
@@ -64,8 +66,9 @@ function seed() {
     agents: Object.fromEntries(agents.map((a) => [a.id, a])),
     daemon: { capabilities: ['terminals'], actor: { class: ActorClass.DEVICE } } as never,
   })
-  const entries = Array.from({ length: 300 }, (_, n) =>
-    create(TranscriptEntrySchema, n % 3 === 0 ? { id: `e${n}`, kind: TranscriptKind.USER, text: `question ${n}` } : n % 3 === 1 ? { id: `e${n}`, kind: TranscriptKind.ASSISTANT, text: `Answer **${n}** with \`code\`.` } : { id: `e${n}`, kind: TranscriptKind.TOOL_CALL, tool: 'Bash', toolInput: `ls ${n}`, toolUseId: `t${n}` }),
+  // A line of its own per entry (its offset): what a trim may cut between.
+  const entries = Array.from({ length: count }, (_, n) =>
+    create(TranscriptEntrySchema, n % 3 === 0 ? { id: `e${n}`, kind: TranscriptKind.USER, text: `question ${n}`, offset: BigInt(n) } : n % 3 === 1 ? { id: `e${n}`, kind: TranscriptKind.ASSISTANT, text: `Answer **${n}** with \`code\`.`, offset: BigInt(n) } : { id: `e${n}`, kind: TranscriptKind.TOOL_CALL, tool: 'Bash', toolInput: `ls ${n}`, toolUseId: `t${n}`, offset: BigInt(n) }),
   )
   let tail = entries
   const client = {
@@ -87,7 +90,7 @@ function seed() {
   const model = createAppModel(api)
   model.store.setState({ loaded: true, hosts: [host], hostId: 'h1', agentId: 'l00' })
   const wrap = (ui: ReactNode) => <AppContext.Provider value={model}>{ui}</AppContext.Provider>
-  return { host, model, wrap, client, grow: () => (tail = [...tail, create(TranscriptEntrySchema, { id: `e${tail.length}`, kind: TranscriptKind.ASSISTANT, text: 'One more reply.' })]) }
+  return { host, model, wrap, client, grow: () => (tail = [...tail, create(TranscriptEntrySchema, { id: `e${tail.length}`, kind: TranscriptKind.ASSISTANT, text: 'One more reply.', offset: BigInt(tail.length) })]), growBy: (n: number) => (tail = [...tail, ...Array.from({ length: n }, (_, k) => create(TranscriptEntrySchema, { id: `g${tail.length + k}`, kind: TranscriptKind.ASSISTANT, text: `more ${tail.length + k}`, offset: BigInt(tail.length + k) }))]) }
 }
 
 /** The cost React reports for the commits after the first. */
@@ -166,6 +169,34 @@ describe('speed: what a change re-renders', () => {
     expect.soft(calls.icon / N).toBeLessThanOrEqual(4)
   })
 
+  it('dock: a change to an agent of the open run redraws the dock\'s tiles', () => {
+    const { host, model, wrap } = seed()
+    model.store.setState({ dockOpen: true })
+    const p = recorder()
+    render(wrap(p.wrap(<Dock />)))
+    expect(document.querySelectorAll('[aria-label$=" in the dock"]').length).toBeGreaterThan(1)
+    const N = 30
+    calls.icon = 0
+    p.rec.commits = p.rec.ms = 0
+    for (let n = 0; n < N; n++) act(() => host.store.setState((s) => ({ agents: { ...s.agents, w001: { ...s.agents.w001!, stateDetail: `step ${n}` } } })))
+    const tiles = document.querySelectorAll('[aria-label$=" in the dock"]').length
+    note('dock, one agent of the open run changes', { tiles, 'rows/change': calls.icon / N, 'ms/change': p.rec.ms / N })
+    expect.soft(calls.icon / N).toBeLessThanOrEqual(2)
+  })
+
+  it('watch all: a change to one of 40 agents redraws the grid', async () => {
+    const { host, wrap } = seed()
+    const p = recorder()
+    render(wrap(p.wrap(<WatchAll />)))
+    await waitFor(() => expect(document.querySelectorAll('[aria-label$=" in the grid"]').length).toBe(40))
+    const N = 30
+    calls.icon = 0
+    p.rec.commits = p.rec.ms = 0
+    for (let n = 0; n < N; n++) act(() => host.store.setState((s) => ({ agents: { ...s.agents, w001: { ...s.agents.w001!, stateDetail: `step ${n}` } } })))
+    note('watch all, one of 40 agents changes', { 'rows/change': calls.icon / N, 'ms/change': p.rec.ms / N })
+    expect.soft(calls.icon / N).toBeLessThanOrEqual(2)
+  })
+
   it('side panel: the open run\'s tree redraws for its own agent changing, not for another run\'s', () => {
     const { host, wrap } = seed()
     const p = recorder()
@@ -200,6 +231,25 @@ describe('speed: what a change re-renders', () => {
     note('chat, 300 entries, one more arrives', { 'first draw (markdown)': first, 'markdown drawn': calls.markdown, ms: p.rec.ms, 'mount ms': p.rec.mount })
     expect.soft(first).toBeLessThanOrEqual(80) // the newest 60 blocks, not the whole page
     expect.soft(calls.markdown).toBeLessThanOrEqual(3)
+  })
+
+  it('chat: following the end of a long turn draws the newest 60 and holds about 400', async () => {
+    const { host, wrap, growBy } = seed(700)
+    host.store.setState((s) => ({ agents: { ...s.agents, l00: { ...s.agents.l00!, state: AgentState.IDLE, terminalId: 't', sessionId: 's' } } }))
+    render(wrap(<ChatView host={host} agentId="l00" active />))
+    await screen.findByRole('textbox', { name: 'Prompt' })
+    await waitFor(() => expect(document.querySelectorAll('ol[aria-label="Conversation"] > li').length).toBe(60))
+    // 200 more while the reader is at the end: the window slides on and the entries it outgrew are dropped (the record
+    // is read back from `start` for "Load earlier"), so a long turn does not hold or draw everything it ever said.
+    growBy(200)
+    act(() => host.store.setState((s) => ({ agents: { ...s.agents, l00: { ...s.agents.l00!, stateDetail: 'x' } } })))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Show earlier/ }).textContent).toBe('Show earlier (340 more)'), { timeout: 3000 })
+    const drawn = document.querySelectorAll('ol[aria-label="Conversation"] > li').length
+    const rest = screen.getByRole('button', { name: /Show earlier \(\d+ more\)/ }).textContent
+    note('chat, 700 entries and 200 more while following', { drawn, 'not drawn': rest })
+    expect.soft(drawn).toBeLessThanOrEqual(80)
+    // Held: about 400 (500 were dropped); the newest 60 drawn of them.
+    expect(rest).toBe('Show earlier (340 more)')
   })
 
   it('a tab switch to a 300-entry chat: what drawing it costs', async () => {

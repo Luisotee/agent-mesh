@@ -232,6 +232,33 @@ func TestOpenCodeResumedPlanningWorkerSendsPlanAndApproveLiftsPermission(t *test
 	if planLaunch.Agent == execLaunch.Agent || planLaunch.Autoupdate != "1" || execLaunch.Autoupdate != "1" || execLaunch.Config == "" {
 		t.Fatalf("expected distinct --agent, OPENCODE_DISABLE_AUTOUPDATE=1, OPENCODE_CONFIG_CONTENT: plan=%+v exec=%+v", planLaunch, execLaunch)
 	}
+	// The plan phase runs as the mesh's plan agent, so a re-plan or a switch holds the model; an exec launch does not.
+	if !strings.HasPrefix(planLaunch.Agent, "mesh-plan-") || strings.HasPrefix(execLaunch.Agent, "mesh-plan-") {
+		t.Fatalf("plan agent names: plan=%q exec=%q", planLaunch.Agent, execLaunch.Agent)
+	}
+}
+
+// With plan_mode.opencode off, a planning OpenCode worker launches as the plain agent (the deny list alone).
+func TestOpenCodePlanModeOffKeepsThePlainAgentName(t *testing.T) {
+	argvLog := filepath.Join(t.TempDir(), "oc-planmode.jsonl")
+	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
+	w.set(t, "plan_mode.opencode", false)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test planner", Repo: gitRepo(t),
+		Slug: "oc-plain-plan", Kind: "opencode", Tier: "light", Plan: true, Task: "plan it"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	launches := readOpenCodeLaunches(t, argvLog)
+	if len(launches) == 0 {
+		t.Fatal("no opencode launch recorded")
+	}
+	if agent := launches[len(launches)-1].Agent; strings.HasPrefix(agent, "mesh-plan-") {
+		t.Errorf("with plan_mode.opencode off the launch used the plan agent %q", agent)
+	}
 }
 
 func TestOpenCodePlaceholderAndWrappedStatusNeverHoldADoorbellAcrossWidths(t *testing.T) {

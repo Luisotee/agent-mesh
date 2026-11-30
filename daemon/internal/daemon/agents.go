@@ -1285,13 +1285,15 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 }
 
 // planModeFor reports whether the host starts a worker of this CLI in the CLI's own plan mode while it plans
-// (`plan_mode.claude`; only Claude has one wired: OpenCode's plan agent keeps a session's last model, so a re-plan or a
-// quota switch would not take, and agy's and Copilot's are unchecked: README, "Live checks").
+// (`plan_mode.<kind>`): Claude's own plan mode (`plan_mode.claude`), or the mesh's plan agent for OpenCode
+// (`plan_mode.opencode`: the planner's own agent name, so a re-plan or a quota switch holds its model — the built-in
+// `plan` agent keeps a session's last model, so it is not used). agy's and Copilot's are unchecked (README, "Live
+// checks").
 func (d *Daemon) planModeFor(r store.Reader, kind string) bool {
-	if kind != "claude" {
+	if kind != "claude" && kind != "opencode" {
 		return false
 	}
-	on, err := d.Setting(r, "plan_mode.claude")
+	on, err := d.Setting(r, "plan_mode."+kind)
 	b, _ := on.(bool)
 	return err == nil && b
 }
