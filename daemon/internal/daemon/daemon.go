@@ -36,10 +36,11 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/tlsutil"
+	buildinfo "github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
-// Version is the daemon's version.
-const Version = "0.1.0-dev"
+// Version is the daemon's version (the release tag in a released binary).
+var Version = buildinfo.Version
 
 // ProtocolVersion is the API's major version; a client speaking another one is told which side to upgrade.
 const ProtocolVersion = 1
@@ -181,7 +182,7 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "delete_run"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "delete_run", "schedules"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {

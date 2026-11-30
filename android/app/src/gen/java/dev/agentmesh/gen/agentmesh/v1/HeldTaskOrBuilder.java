@@ -143,4 +143,46 @@ public interface HeldTaskOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutBytes();
+
+  /**
+   * <pre>
+   * The task was a re-plan (`SendMessageRequest.plan`): its plan phase is entered when it is sent.
+   * </pre>
+   *
+   * <code>bool plan = 9 [json_name = "plan"];</code>
+   * @return The plan.
+   */
+  boolean getPlan();
+
+  /**
+   * <pre>
+   * The plan tier and effort a re-plan was sent with, applied when it is sent.
+   * </pre>
+   *
+   * <code>string tier = 10 [json_name = "tier"];</code>
+   * @return The tier.
+   */
+  java.lang.String getTier();
+  /**
+   * <pre>
+   * The plan tier and effort a re-plan was sent with, applied when it is sent.
+   * </pre>
+   *
+   * <code>string tier = 10 [json_name = "tier"];</code>
+   * @return The bytes for tier.
+   */
+  com.google.protobuf.ByteString
+      getTierBytes();
+
+  /**
+   * <code>string effort = 11 [json_name = "effort"];</code>
+   * @return The effort.
+   */
+  java.lang.String getEffort();
+  /**
+   * <code>string effort = 11 [json_name = "effort"];</code>
+   * @return The bytes for effort.
+   */
+  com.google.protobuf.ByteString
+      getEffortBytes();
 }

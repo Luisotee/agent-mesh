@@ -29,10 +29,10 @@ export interface Layout {
 
 export const LAYOUT_KEY = 'agent-mesh.layout.v1'
 
-const VIEWS: readonly string[] = ['chat', 'terminal']
+const VIEWS: readonly string[] = ['chat', 'terminal', 'run']
 
 const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0
-// The overview and messages views of older versions open as the chat, which holds both now.
+// The overview view of an older version was the agent's own; any other unknown view opens as the chat.
 const view = (v: unknown): AgentTab => (VIEWS.includes(v as string) ? (v as AgentTab) : 'chat')
 const ref = (v: unknown): TabRef | undefined => {
   const o = v as Partial<TabRef> | null
@@ -228,5 +228,36 @@ export function saveActivitySeen(hostId: string, seq: bigint, store: Pick<Storag
     store.setItem(SEEN_KEY, JSON.stringify({ ...all, [hostId]: seq.toString() }))
   } catch {
     // Storage full or refused: the count starts over next time.
+  }
+}
+
+const OVERVIEW_SEEN_KEY = 'agentmesh.overviewSeen'
+
+/** The event number (and the time) a run's overview was last read on this device: what `since_seq` counts from. */
+export interface OverviewSeen {
+  seq: bigint
+  at: number
+}
+
+/** The last look at a run's overview on this device, or undefined when it was never opened here. */
+export function loadOverviewSeen(hostId: string, runId: string, store: Pick<Storage, 'getItem'> = localStorage): OverviewSeen | undefined {
+  try {
+    const v: unknown = JSON.parse(store.getItem(OVERVIEW_SEEN_KEY) ?? '{}')
+    const row = v && typeof v === 'object' ? (v as Record<string, unknown>)[`${hostId}/${runId}`] : undefined
+    if (!Array.isArray(row) || typeof row[0] !== 'string' || !/^\d+$/.test(row[0]) || typeof row[1] !== 'number') return undefined
+    return { seq: BigInt(row[0]), at: row[1] }
+  } catch {
+    return undefined
+  }
+}
+
+/** Keeps how far a run's overview was seen (this device only: it is never sent to a host but as `since_seq`). */
+export function saveOverviewSeen(hostId: string, runId: string, seen: OverviewSeen, store: Pick<Storage, 'getItem' | 'setItem'> = localStorage): void {
+  try {
+    const v: unknown = JSON.parse(store.getItem(OVERVIEW_SEEN_KEY) ?? '{}')
+    const all = v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
+    store.setItem(OVERVIEW_SEEN_KEY, JSON.stringify({ ...all, [`${hostId}/${runId}`]: [seen.seq.toString(), seen.at] }))
+  } catch {
+    // Storage full or refused: the cursor starts over next time.
   }
 }

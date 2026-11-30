@@ -28,6 +28,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1/adapterv1connect"
+	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
@@ -98,9 +99,87 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 	}), nil
 }
 
-// DecodeHook returns empty: OpenCode has no hooks.
-func (a *Adapter) DecodeHook(context.Context, *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
-	return connect.NewResponse(&adapterv1.DecodeHookResponse{}), nil
+// statusCodeOf reads an error's status code, which OpenCode reports as a number or a string; anything else is 0
+// (an unreadable one must not make the whole event a DecodeError).
+func statusCodeOf(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var n int
+	if json.Unmarshal(raw, &n) == nil {
+		return n
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		n, _ = strconv.Atoi(strings.TrimSpace(s))
+	}
+	return n
+}
+
+// DecodeHook reads the mesh plugin's event (`share/opencode/mesh-plugin.js`). A turn's end is a TurnEnded. A turn that
+// failed is classified here, by one rule: the abort error is an idle end (as the poll treats `MessageAbortedError`), a
+// usage or availability error is a RateLimited (the poll's `ClassifyReplyError`, so a limit the plugin reports first is
+// not overwritten as a plain error), and everything else a TurnFailed. A payload it can't read is a DecodeError; an
+// event it doesn't know, or one of another session (a subagent's child session), is nothing.
+func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
+	m := req.Msg
+	out := &adapterv1.DecodeHookResponse{}
+	emit := func(ev *adapterv1.AgentEvent) {
+		ev.Time = m.FiredAt
+		out.Events = append(out.Events, ev)
+	}
+	var p struct {
+		Event     string `json:"event"`
+		SessionID string `json:"sessionID"`
+		Error     *struct {
+			Name         string          `json:"name"`
+			Message      string          `json:"message"`
+			StatusCode   json.RawMessage `json:"statusCode"`
+			ResponseBody string          `json:"responseBody"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(m.Payload, &p); err != nil {
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_DecodeError{DecodeError: &adapterv1.DecodeError{Error: err.Error()}}})
+		return connect.NewResponse(out), nil
+	}
+	// One session's turn at a time: an event of another session (a `task` subagent's child session) is nothing, and so
+	// is one that arrives before the daemon has learned the agent's session id — the poll of opencode.db ends that
+	// first turn, late but safely, rather than risking a child's event for the parent's.
+	if p.SessionID != "" && p.SessionID != m.SessionId {
+		return connect.NewResponse(out), nil
+	}
+	switch p.Event {
+	case "idle":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+	case "error":
+		e := p.Error
+		if e == nil {
+			e = &struct {
+				Name         string          `json:"name"`
+				Message      string          `json:"message"`
+				StatusCode   json.RawMessage `json:"statusCode"`
+				ResponseBody string          `json:"responseBody"`
+			}{}
+		}
+		if e.Name == "MessageAbortedError" {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+			return connect.NewResponse(out), nil
+		}
+		if hit, ok := ClassifyReplyError("hook", e.Name, e.Message, e.ResponseBody, statusCodeOf(e.StatusCode)); ok {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{
+				Message: hit.Message, ResetIn: hit.ResetIn}}})
+			return connect.NewResponse(out), nil
+		}
+		text := firstLine(e.Message)
+		if text == "" {
+			text = firstLine(e.Name)
+		}
+		if text == "" {
+			text = "the model call failed"
+		}
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{Error: text}}})
+	}
+	return connect.NewResponse(out), nil
 }
 
 // DescribeModel returns empty: OpenCode model IDs do not encode effort.
@@ -122,6 +201,12 @@ type ModelCaps struct {
 }
 
 // ModelInfo is one entry parsed from `opencode models --verbose`.
+type ModelLimits struct {
+	Context int `json:"context"`
+	Input   int `json:"input"`
+	Output  int `json:"output"`
+}
+
 type ModelInfo struct {
 	ID           string         `json:"id"`
 	ProviderID   string         `json:"providerID"`
@@ -130,6 +215,7 @@ type ModelInfo struct {
 	Cost         ModelCost      `json:"cost"`
 	Capabilities ModelCaps      `json:"capabilities"`
 	Variants     map[string]any `json:"variants"`
+	Limit        ModelLimits    `json:"limit"`
 }
 
 var modelHeaderRE = regexp.MustCompile(`(?m)^([A-Za-z0-9_.-]+/[A-Za-z0-9_.:@/-]+)[ \t]*\r?$`)
@@ -389,6 +475,14 @@ func AgentName(model, effort string) string {
 	return "mesh-" + hex.EncodeToString(u[:])[:6]
 }
 
+// PlanAgentName is the agent name of a worker in its plan phase: the same deterministic naming under a prefix of its
+// own, so a plan launch never reuses the agent a session's last message ran on (the built-in `plan` agent keeps a
+// session's stored model, so `-m` does not hold under its name), and a re-plan or a quota switch holds the model.
+func PlanAgentName(model, effort string) string {
+	u := uuid.NewSHA1(uuid.NameSpaceURL, []byte("plan|"+model+"|"+effort))
+	return "mesh-plan-" + hex.EncodeToString(u[:])[:6]
+}
+
 type orderedKV struct {
 	key string
 	val string
@@ -606,6 +700,79 @@ func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
 	return string(b), nil
 }
 
+// mcpServers reads a launch's MCP file (the daemon's `{"mcpServers": …}`, Claude's shape) and translates it into
+// OpenCode 1.19.6's `mcp` map: `{"type": "local", "command": [...], "environment": {...}, "enabled": true}` from a
+// command and its args, `{"type": "remote", "url": …, "headers": {...}, "enabled": true}` from a url. A server with
+// neither is left out; the file is the daemon's own (mode 0600, since a server's config may carry secrets), so an
+// unreadable one is a bug, not a user's input. `${VAR}` and `${VAR:-default}` are expanded from the launch's env, as
+// Claude Code does for its own config: OpenCode substitutes only `{env:VAR}`, so a `${…}` would reach it literally.
+func mcpServers(path string, env map[string]string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		McpServers map[string]struct {
+			Command string            `json:"command"`
+			Args    []string          `json:"args"`
+			Env     map[string]string `json:"env"`
+			URL     string            `json:"url"`
+			Headers map[string]string `json:"headers"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	expand := func(v string) string { return expandEnv(v, env) }
+	out := map[string]any{}
+	for name, s := range doc.McpServers {
+		switch {
+		case s.URL != "":
+			server := map[string]any{"type": "remote", "url": expand(s.URL), "enabled": true}
+			if len(s.Headers) > 0 {
+				headers := make(map[string]string, len(s.Headers))
+				for k, v := range s.Headers {
+					headers[k] = expand(v)
+				}
+				server["headers"] = headers
+			}
+			out[name] = server
+		case s.Command != "":
+			command := make([]string, 0, len(s.Args)+1)
+			command = append(command, expand(s.Command))
+			for _, a := range s.Args {
+				command = append(command, expand(a))
+			}
+			server := map[string]any{"type": "local", "command": command, "enabled": true}
+			if len(s.Env) > 0 {
+				vars := make(map[string]string, len(s.Env))
+				for k, v := range s.Env {
+					vars[k] = expand(v)
+				}
+				server["environment"] = vars
+			}
+			out[name] = server
+		}
+	}
+	return out, nil
+}
+
+// envRef is `${NAME}` or `${NAME:-default}`: Claude Code's substitution in an MCP server's config.
+var envRef = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}`)
+
+// expandEnv substitutes each `${NAME}` with the launch environment's value (empty when unset, as Claude does) and
+// `${NAME:-default}` with the default when the value is unset or empty.
+func expandEnv(s string, env map[string]string) string {
+	return envRef.ReplaceAllStringFunc(s, func(m string) string {
+		parts := envRef.FindStringSubmatch(m)
+		v, ok := env[parts[1]]
+		if (!ok || v == "") && parts[2] != "" {
+			return parts[2]
+		}
+		return v
+	})
+}
+
 // PlanLaunch builds the OpenCode launch command and per-launch environment (`OPENCODE_CONFIG_CONTENT`,
 // `OPENCODE_DISABLE_AUTOUPDATE`, and `OPENCODE_PERMISSION` when read-only or planning).
 func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1.PlanLaunchRequest]) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
@@ -631,6 +798,11 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		effort = namedEffort
 	}
 	agentName := AgentName(model, effort)
+	if m.PlanMode {
+		// The plan phase runs as the mesh's own plan agent: the built-in `plan` agent stores the session's model, so a
+		// re-plan or a switch would run on the old one (`AgentName`'s per-model names exist for that).
+		agentName = PlanAgentName(model, effort)
+	}
 	agentCfg := map[string]any{
 		"mode": "primary",
 	}
@@ -653,6 +825,30 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if err != nil {
 		return nil, err
 	}
+	// The mesh's skills, per launch and never installed into the user's own config: the share's `skills/` folder is in
+	// OpenCode's own SKILL.md format, and an inline source list replaces the user's paths for this launch, which is
+	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a
+	// worker, a planner, an asker and a reviewer, whose listing is tokens they do not spend; a root keeps them (a plain
+	// OpenCode chat started from the app is a root, and a root starts meshes).
+	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
+		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
+		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+			perm["skill"] = map[string]string{
+				"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
+			}
+		}
+	}
+	// The MCP servers the daemon chose for this launch (the user's Claude config read through `claude.mcp`,
+	// `claude.mcp_keep` and the spawn's names), in OpenCode's own `mcp` shape.
+	if m.Lean != nil && m.Lean.McpConfigPath != "" {
+		servers, err := mcpServers(m.Lean.McpConfigPath, env)
+		if err != nil {
+			return nil, err
+		}
+		if len(servers) > 0 {
+			cfg["mcp"] = servers
+		}
+	}
 	cfg["permission"] = perm
 	// The guards are files of the installed share; a meshd with no share has no protocol for its agents either, so it is
 	// no real launch. Every agent's bash refuses a kill by pattern (kill-guard.js); a read-only or planning agent's also
@@ -661,7 +857,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		guard := func(name string) string {
 			return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(share, "opencode", name))}).String()
 		}
-		plugins := []string{guard("kill-guard.js")}
+		// The mesh plugin reports a turn's end (and a failed one) through `mesh hook opencode` at once, and refuses the
+		// `question` tool: OpenCode has no hooks, and a worker's question is its parent's.
+		plugins := []string{guard("mesh-plugin.js"), guard("kill-guard.js")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
 			// A read-only or planning agent's bash is fenced by patterns; this closes what no pattern sees, a bare
 			// redirect (`> file`, `>> file`), which OpenCode 1.19.6 runs with no rule asked.
@@ -673,6 +871,26 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			plugins = append(plugins, guard("edit-guard.js"))
 		}
 		cfg["plugin"] = plugins
+	}
+	// An OpenCode Go conversation compacts at the mesh's threshold (OpenCode would otherwise use the model's ~1M
+	// context). OpenCode requires all three `limit` keys, so context and output come from the listing.
+	if m.CompactAt > 0 {
+		if id, ok := strings.CutPrefix(model, "opencode-go/"); ok {
+			ctxLimit, outLimit := 1000000, 32000
+			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
+				if info, ok := listing[model]; ok {
+					if info.Limit.Context > 0 {
+						ctxLimit = info.Limit.Context
+					}
+					if info.Limit.Output > 0 {
+						outLimit = info.Limit.Output
+					}
+				}
+			}
+			cfg["provider"] = map[string]any{"opencode-go": map[string]any{"models": map[string]any{
+				id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
+			}}}
+		}
 	}
 	cfgBytes, err := json.Marshal(cfg)
 	if err != nil {
@@ -832,6 +1050,9 @@ type SessionInfo struct {
 	// UpdatedAt is when the open reply (Status "working") last changed: the later of its own row and its newest
 	// part's. A reply that stays open with this unchanged for minutes is stalled. Zero when the DB doesn't say.
 	UpdatedAt time.Time
+	// ToolRunning is whether the open reply's newest part is a tool call still running (a bash command, a test suite):
+	// the reply is not a stalled stream then, it is a long tool, and the daemon gives it longer.
+	ToolRunning bool
 }
 
 type opencodeMessage struct {
@@ -930,6 +1151,7 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 	if lastMsg.Role == "user" || (lastMsg.Role == "assistant" && (lastMsg.Time.Completed == 0 || lastMsg.Finish == "tool-calls") && lastMsg.Error == nil) {
 		out.Status = "working"
 		out.UpdatedAt = replyUpdatedAt(db, lastID)
+		out.ToolRunning = latestPartRunning(db, lastID)
 		return out, nil
 	}
 	if lastMsg.Role == "assistant" && lastMsg.Error != nil {
@@ -969,6 +1191,37 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 
 // replyUpdatedAt is when a message, or any of its parts, last changed, from the DB's time_updated columns; zero when
 // they can't be read (an older schema), so no stall is ever read from a DB that doesn't say.
+// latestPartRunning reports whether a message has a tool call still running (a part whose state says "running"), not
+// only whether its newest one is: one assistant message can issue parallel tool calls, and one of them finishing while
+// another runs must not drop the longer tool threshold. An older schema, or a part that can't be read, says no: the
+// plain stall threshold applies then.
+func latestPartRunning(db *sql.DB, messageID string) bool {
+	rows, err := db.Query(`SELECT data FROM part WHERE message_id = ?`, messageID)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) != nil {
+			continue
+		}
+		var p struct {
+			Type  string `json:"type"`
+			State struct {
+				Status string `json:"status"`
+			} `json:"state"`
+		}
+		if json.Unmarshal([]byte(raw), &p) != nil {
+			continue
+		}
+		if p.Type == "tool" && p.State.Status == "running" {
+			return true
+		}
+	}
+	return false
+}
+
 func replyUpdatedAt(db *sql.DB, messageID string) time.Time {
 	var ms sql.NullInt64
 	if err := db.QueryRow(`SELECT time_updated FROM message WHERE id = ?`, messageID).Scan(&ms); err != nil || !ms.Valid {

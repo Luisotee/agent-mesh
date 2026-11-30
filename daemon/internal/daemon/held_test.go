@@ -365,3 +365,92 @@ func TestAHeldTaskKeepsItsAboutAndAboutNeedsATask(t *testing.T) {
 		t.Errorf("--about on a resume with no task: %v", err)
 	}
 }
+
+// A re-plan can be held like any other task: its plan phase and the tier it was sent with are kept, and applied when
+// the task it waits for is done.
+func TestARePlanCanBeHeldForAnotherTaskAndEntersPlanningWhenDue(t *testing.T) {
+	h := startHeld(t)
+	t1 := h.task(t, h.a, h.asA, "first")
+	res, err := h.asLead.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
+		Meta: meta(""), To: h.b.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "now add the second feature",
+		After: t1.Id, Plan: true, Tier: "strong"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.Held == "" || res.Msg.Message != nil {
+		t.Fatalf("a held re-plan answers with its id and no message: %v", res.Msg)
+	}
+	held := h.held(t)
+	if len(held) != 1 || !held[0].Plan || held[0].Tier != "strong" || held[0].Effort != "" {
+		t.Fatalf("held %v", held)
+	}
+	if hasBody(inbox(t, h.asB), "second feature") {
+		t.Fatal("the held re-plan is in the inbox before its task is done")
+	}
+	h.report(t, h.a, v1.MessageType_MESSAGE_TYPE_DONE)
+	waitFor(t, "the held re-plan sent", func() bool { return hasBody(inbox(t, h.asB), "second feature") })
+	waitFor(t, "the worker back in planning", func() bool {
+		a := h.agent(h.b.Id)
+		return a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.DenyEdits
+	})
+	if n := len(h.held(t)); n != 0 {
+		t.Fatalf("still held: %d", n)
+	}
+}
+
+// A re-plan held for a root is refused when it is sent, not held to fail later: a root has no plan phase.
+func TestAHeldRePlanForARootIsRefusedAtOnce(t *testing.T) {
+	h := startHeld(t)
+	t1 := h.task(t, h.a, h.asA, "first")
+	_, err := h.device.Mesh.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
+		Meta: meta(""), To: h.lead.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "plan this", After: t1.Id, Plan: true, Tier: "strong"}))
+	if code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a re-plan for a root: %v", err)
+	}
+	if n := len(h.held(t)); n != 0 {
+		t.Fatalf("still held: %d", n)
+	}
+}
+
+// A held task older than held.expire is dropped and the run's lead told, instead of waiting forever.
+func TestAHeldTaskExpiresAndTheLeadIsTold(t *testing.T) {
+	h := startHeld(t)
+	h.set(t, "held.expire", 0.05)
+	t1 := h.task(t, h.a, h.asA, "first")
+	res, err := h.hold(t, h.b, t1.Id, "second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(120 * time.Millisecond)
+	// Another hold makes the daemon settle the run's held tasks again (holdTask's release): the first is expired while
+	// its dependency is still open, so it is dropped and the lead told.
+	if _, err := h.hold(t, h.b, t1.Id, "third"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the lead told it expired", func() bool {
+		msgs := inbox(t, h.asLead)
+		return hasBody(msgs, "expired") && hasBody(msgs, res.Held)
+	})
+	if hasBody(inbox(t, h.asB), "second") {
+		t.Fatal("an expired held task was sent")
+	}
+	for _, hh := range h.held(t) {
+		if hh.Id == res.Held {
+			t.Fatal("the expired held task is still held")
+		}
+	}
+}
+
+// held.max refuses a task once the run holds that many.
+func TestHeldTasksAreCappedPerRun(t *testing.T) {
+	h := startHeld(t)
+	h.set(t, "held.max", 1)
+	t1 := h.task(t, h.a, h.asA, "first")
+	if _, err := h.hold(t, h.b, t1.Id, "second"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.hold(t, h.b, t1.Id, "third")
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "held.max") {
+		t.Fatalf("a second held task: %v", err)
+	}
+}

@@ -176,6 +176,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	// A question that names no tier and no model runs on the asker role (`roles.asker.*`), on the CLI named if any
 	// (the user's MCP servers are Claude's).
 	kind, model, effort := m.Kind, m.Model, m.Effort
+	if kind, err = askKind(kind, model); err != nil {
+		return nil, err
+	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
 	if !d.spawnReplays(ctx, actor, meta) {
 		r := d.store.Read(ctx)
@@ -221,6 +224,19 @@ func orClaude(kind string) string {
 		return "claude"
 	}
 	return kind
+}
+
+// askKind is the CLI an ask runs on: the kind named, or the one a model id's prefix names (`opencode/`,
+// `opencode-go/`). A model with neither and no --kind is refused: the daemon would otherwise run it on Claude, which
+// is how `mesh ask --review --model opencode/hy4-flash-free` started a Claude reviewer.
+func askKind(kind, model string) (string, error) {
+	if kind != "" || model == "" {
+		return kind, nil
+	}
+	if strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, "opencode-go/") {
+		return opencode.Kind, nil
+	}
+	return "", invalid("--model %q names no CLI: add --kind <cli> (an `opencode/` or `opencode-go/` model id names OpenCode)", model)
 }
 
 // askAgent gives an existing agent of this run a read-only task: a question, or (with review) a review of a
@@ -305,7 +321,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size); err != nil {
 		return nil, err
 	}
-	kind := orClaude(m.Kind)
+	kind, err := askKind(m.Kind, m.Model)
+	if err != nil {
+		return nil, err
+	}
+	kind = orClaude(kind)
 	level, err := d.settingString(r, "review.level."+m.Size)
 	if err != nil {
 		return nil, err
@@ -338,7 +358,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: m.Kind, Model: m.Model, Effort: effort, Tier: m.Tier, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: m.Tier, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
 	if err != nil {
 		return nil, err
 	}
@@ -683,15 +703,22 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	}
 	r := d.store.Read(ctx)
 	reuse, reviewedAt, unanswered := reusableReviewer(r, actor, j.last, j.kind)
-	// An OpenCode reviewer that ran on a zero-cost model before the repo was set against them (freemodels.go) is not
-	// sent the new head: a fresh one starts on a model the tier allows, or is refused.
+	// An OpenCode reviewer that ran on a zero-cost model before the repo was set against them (freemodels.go), or on
+	// a Go model the host no longer allows, is not sent the new head: a fresh one starts on a model it may run, or is
+	// refused.
 	var freshNote string
 	var notReused *v1.Agent // retired once its replacement has started
-	if reuse != nil && d.freeOffFor(r, reuse.Kind, reuse.Repo) != "" {
-		d.warmOpenCodeModels(ctx, opencode.Kind)
+	if reuse != nil {
+		if d.freeOffFor(r, reuse.Kind, reuse.Repo) != "" {
+			d.warmOpenCodeModels(ctx, opencode.Kind)
+		}
 		at, _, _ := target(reuse) // where it will run, when a reopen is pending
 		if err := d.checkKept(r, reuse, at); err != nil {
-			freshNote = fmt.Sprintf("%s is on a model its repo keeps code from (repos.no_free_models): a new %s reviewer instead", reuse.Name, j.kind)
+			if !d.goAllowed(r, at) {
+				freshNote = fmt.Sprintf("%s is on an OpenCode Go model the host doesn't allow (opencode.go_models): a new %s reviewer instead", reuse.Name, j.kind)
+			} else {
+				freshNote = fmt.Sprintf("%s is on a model its repo keeps code from (repos.no_free_models): a new %s reviewer instead", reuse.Name, j.kind)
+			}
 			notReused, reuse, unanswered = reuse, nil, true
 		}
 	}

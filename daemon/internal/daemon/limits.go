@@ -59,6 +59,11 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if rl.AllModels || model == "" {
 		model = holdAll
 	}
+	// Every Go model shares one allowance: a usage-window limit holds them all at once, so the chain walk and a
+	// second agent don't move onto another Go model that is locked too. A plain 429 retry holds only its model.
+	if !rl.AllModels && goModel(a.Kind, a.Model) && goUsageWindow(rl.Message) {
+		model = goGroup
+	}
 	return tx.PutModelLimit(a.Kind, model, until)
 }
 
@@ -66,6 +71,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 // every one held or spent, the one freed first (or with the most quota left). Returns "" when no launchable
 // model is in `chain` (never the literal unexpanded `free` family).
 func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, reviewer bool) string {
+	chain = d.allowGoChain(r, chain) // a Go model the host doesn't allow is skipped, never picked
 	now := d.nowTime()
 	var best string
 	var bestAt time.Time
@@ -93,6 +99,9 @@ func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, 
 					}
 					continue
 				}
+			}
+			if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, reviewer) != nil {
+				continue // at its plan's reserve: fall to the next model (a free one, or another CLI)
 			}
 			return m
 		}
@@ -125,7 +134,7 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
 	for _, m := range chain[i+1:] {
-		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
+		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
 		until, _, err := r.ModelHold(kind, m, now)
@@ -133,6 +142,9 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 			continue
 		}
 		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, reviewer) != nil {
+			continue
+		}
+		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, reviewer) != nil {
 			continue
 		}
 		return m
@@ -355,10 +367,7 @@ func limitDetail(a *v1.Agent) string {
 // nextOnChain is the model after the agent's own on its phase tier's chain that has quota left, "" when there is
 // none, and an error only for a store failure; an agent on a named model has no chain.
 func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, error) {
-	tier := a.Tier
-	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
-		tier = a.ExecTier
-	}
+	tier := phaseRoute(a)
 	if tier == "" {
 		return "", nil
 	}
@@ -367,6 +376,9 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		return "", nil // a tier the settings no longer have: nothing to walk
 	}
 	chain = d.expandChain(a.Kind, chain)
+	if isReviewer(a) && a.Kind == opencode.Kind {
+		chain = d.reviewChain(a.Kind, chain) // a reviewer may move on to a free model
+	}
 	// A repo set against free models (freemodels.go) never moves on to one: the next paid model, or none.
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		kept, err := d.dropFree(a.Repo, off, chain)

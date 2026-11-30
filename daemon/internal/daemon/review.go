@@ -278,8 +278,12 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 	if err != nil {
 		return true, ""
 	}
-	chain = d.expandChain(opencode.Kind, chain)
+	expanded := d.expandChain(opencode.Kind, chain)
+	chain = d.allowGoChain(r, d.reviewChain(opencode.Kind, expanded))
 	if len(chain) == 0 {
+		if len(expanded) > 0 {
+			return false, fmt.Sprintf("every model of the opencode %s tier is an OpenCode Go model not in `opencode.go_models`", tier)
+		}
 		return false, d.openCodeNoFreeError()
 	}
 	if freeOff != "" {
@@ -289,9 +293,13 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		}
 		chain = kept
 	}
+	lim := d.reserveLimits(r, opencode.Kind)
 	var soonest time.Time
 	for _, m := range chain {
 		if m == opencode.FreeFamily {
+			continue
+		}
+		if goModel(opencode.Kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
 			continue
 		}
 		if held, _, err := r.ModelHold(opencode.Kind, m, now); err == nil && !held.IsZero() {

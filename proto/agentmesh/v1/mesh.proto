@@ -8,8 +8,10 @@ import "agentmesh/v1/chat.proto";
 import "agentmesh/v1/commands.proto";
 import "agentmesh/v1/context.proto";
 import "agentmesh/v1/options.proto";
+import "agentmesh/v1/plugin.proto";
 import "agentmesh/v1/pr.proto";
 import "agentmesh/v1/report.proto";
+import "agentmesh/v1/schedule.proto";
 import "agentmesh/v1/tools.proto";
 import "agentmesh/v1/types.proto";
 import "google/protobuf/struct.proto";
@@ -936,6 +938,49 @@ service MeshService {
     };
   }
 
+  // The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+  // device installed. Any actor may list them; only a device installs or removes one.
+  rpc ListPlugins(ListPluginsRequest) returns (ListPluginsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "plugin"
+      summary: "List the declarative plugins this host carries, with what each provides and any warning"
+    };
+  }
+
+  // Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+  // resolved commit. Declarative only: installing runs no plugin code.
+  rpc InstallPlugin(InstallPluginRequest) returns (InstallPluginResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "plugin-install"
+      summary: "Install a declarative plugin from a folder or a git URL pinned to a commit (device only)"
+    };
+  }
+
+  // Remove an installed plugin and its content. Built-in plugins cannot be removed.
+  rpc RemovePlugin(RemovePluginRequest) returns (RemovePluginResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "plugin-remove"
+      summary: "Remove an installed declarative plugin and its content (device only)"
+    };
+  }
+
+
   // Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
   rpc AddPeer(AddPeerRequest) returns (AddPeerResponse) {
     option (action) = {
@@ -986,6 +1031,87 @@ service MeshService {
       write: true
       cli: "import-peers"
       summary: "Import the peers of bin/mesh's peers.json (read only)"
+    };
+  }
+
+  // Schedules: a daemon-level record, kept across the runs it starts, that starts a run or a worker on a cron spec
+  // or on an event of this host, with its own run history. Only a device may manage one (a schedule is host policy,
+  // not a run's work); a schedule records its creator and stops when that device is revoked.
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-add"
+      summary: "Create a schedule that starts a run or a worker on a cron spec or an event"
+    };
+  }
+
+  // Replace a schedule's fields (the whole schedule, not a merge). A change of trigger or target on an enabled cron
+  // recomputes its next fire from now.
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-update"
+      summary: "Replace a schedule's trigger and target"
+    };
+  }
+
+  // Every schedule, enabled or not, newest first.
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "schedule-list"
+      summary: "List the schedules and their newest run"
+    };
+  }
+
+  // One schedule by id.
+  rpc GetSchedule(GetScheduleRequest) returns (GetScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "schedule-show"
+      summary: "Show one schedule"
+    };
+  }
+
+  // Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
+  // not replayed).
+  rpc EnableSchedule(EnableScheduleRequest) returns (EnableScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-enable"
+      summary: "Enable a schedule"
+    };
+  }
+
+  // Turn a schedule off. A fire already under way is not cancelled.
+  rpc DisableSchedule(DisableScheduleRequest) returns (DisableScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-disable"
+      summary: "Disable a schedule"
+    };
+  }
+
+  // Delete a schedule and its history. A fire already under way is not cancelled.
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "schedule-remove"
+      summary: "Delete a schedule and its history"
+    };
+  }
+
+  // A schedule's run history, newest first.
+  rpc ListScheduleRuns(ListScheduleRunsRequest) returns (ListScheduleRunsResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "schedule-runs"
+      summary: "List a schedule's run history"
     };
   }
 
@@ -1520,8 +1646,8 @@ message SpawnAgentRequest {
   // The execution tier, when known before the plan is read; ApproveAgent may name another.
   string exec_tier = 13;
   // Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-  // such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-  // (else every server loads already).
+  // such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+  // claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
   repeated string mcp = 14;
   // Who runs the review rounds of this worker's PR: "worker", "relay" (the worker runs them as a relay, for a risky PR)
   // or "root"; empty means the `review.by` setting.
@@ -1766,8 +1892,8 @@ message SendMessageRequest {
   // it the agent keeps the about line it has, and the response says which (`about_note`).
   string about = 8;
   // Only for a task from the worker's parent or a device, to a worker (not a root): put it back into planning in the
-  // same conversation. It plans under the deny list, on `tier` (empty: the tier it planned on, else strong) at its
-  // effort or `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
+  // same conversation. It plans under the deny list, on the tier it names (`tier` is required) at its effort or
+  // `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
   bool plan = 9;
   string tier = 10;
   string effort = 11;
@@ -1802,6 +1928,11 @@ message HeldTask {
   google.protobuf.Timestamp created_at = 7;
   // The `about` the task was sent with, applied when it is sent.
   string about = 8;
+  // The task was a re-plan (`SendMessageRequest.plan`): its plan phase is entered when it is sent.
+  bool plan = 9;
+  // The plan tier and effort a re-plan was sent with, applied when it is sent.
+  string tier = 10;
+  string effort = 11;
 }
 
 message ListHeldTasksRequest {
@@ -2179,7 +2310,7 @@ message ResumeAgentRequest {
   string agent = 2;
   // A task to resume it for; empty brings it back as it was.
   string task = 3;
-  // The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+  // The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
   bool plan = 4;
   string tier = 5;
   string model = 6;
@@ -2191,8 +2322,9 @@ message ResumeAgentRequest {
   string compact = 10;
   // What the compaction keeps, instead of the default for the task.
   string focus = 11;
-  // Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-  // had, dropping any exclusive server another live agent now holds.
+  // Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+  // an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+  // carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
   repeated string mcp = 12;
   // With a task: what the agent is for from now on (see `SendMessageRequest.about`).
   string about = 13;

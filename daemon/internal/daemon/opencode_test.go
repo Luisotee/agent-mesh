@@ -28,6 +28,7 @@ type fakeOpenCodeLaunch struct {
 	Config     string   `json:"config"`
 	Permission string   `json:"permission"`
 	Autoupdate string   `json:"autoupdate"`
+	Role       string   `json:"role"`
 }
 
 func readOpenCodeLaunches(t *testing.T, logPath string) []fakeOpenCodeLaunch {
@@ -232,6 +233,91 @@ func TestOpenCodeResumedPlanningWorkerSendsPlanAndApproveLiftsPermission(t *test
 	if planLaunch.Agent == execLaunch.Agent || planLaunch.Autoupdate != "1" || execLaunch.Autoupdate != "1" || execLaunch.Config == "" {
 		t.Fatalf("expected distinct --agent, OPENCODE_DISABLE_AUTOUPDATE=1, OPENCODE_CONFIG_CONTENT: plan=%+v exec=%+v", planLaunch, execLaunch)
 	}
+	// The plan phase runs as the mesh's plan agent, so a re-plan or a switch holds the model; an exec launch does not.
+	if !strings.HasPrefix(planLaunch.Agent, "mesh-plan-") || strings.HasPrefix(execLaunch.Agent, "mesh-plan-") {
+		t.Fatalf("plan agent names: plan=%q exec=%q", planLaunch.Agent, execLaunch.Agent)
+	}
+}
+
+// With plan_mode.opencode off, a planning OpenCode worker launches as the plain agent (the deny list alone).
+func TestOpenCodePlanModeOffKeepsThePlainAgentName(t *testing.T) {
+	argvLog := filepath.Join(t.TempDir(), "oc-planmode.jsonl")
+	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
+	w.set(t, "plan_mode.opencode", false)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test planner", Repo: gitRepo(t),
+		Slug: "oc-plain-plan", Kind: "opencode", Tier: "light", Plan: true, Task: "plan it"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	launches := readOpenCodeLaunches(t, argvLog)
+	if len(launches) == 0 {
+		t.Fatal("no opencode launch recorded")
+	}
+	if agent := launches[len(launches)-1].Agent; strings.HasPrefix(agent, "mesh-plan-") {
+		t.Errorf("with plan_mode.opencode off the launch used the plan agent %q", agent)
+	}
+}
+
+// A hook's event reaches the agent through ReportHook -> DecodeHook -> applyEvents: an idle ends its turn, an error
+// fails it, and a turn end that follows an error is the same turn (the agent stays ERROR/LIMITED, no doorbell is typed
+// into it); a child session's error is nothing.
+func TestAnOpenCodeHookEndsItsTurnAndNeverRevivesATerminalOne(t *testing.T) {
+	argvLog := filepath.Join(t.TempDir(), "oc-hook.jsonl")
+	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test hook", Repo: gitRepo(t),
+		Slug: "oc-hook", Kind: "opencode", Tier: "light"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	// A turn creates its session in opencode.db; the poll then records it on the agent (the hooks' session filter
+	// needs it).
+	w.opencodeTurn(t, worker, "first turn")
+	waitFor(t, "the session id recorded", func() bool { return w.agent(worker.Id).SessionId != "" })
+	asWorker := w.as(w.token(t, worker.Id))
+	hook := func(payload string) v1.AgentState {
+		t.Helper()
+		if _, err := asWorker.ReportHook(ctx, connect.NewRequest(&v1.ReportHookRequest{Kind: "opencode",
+			EventName: "hook", Payload: []byte(payload)})); err != nil {
+			t.Fatal(err)
+		}
+		return w.agent(worker.Id).State
+	}
+	sid := w.agent(worker.Id).SessionId
+	if sid == "" {
+		t.Fatal("the worker has no session id after its first turn")
+	}
+	payload := func(kind, session, extra string) string {
+		return `{"event":"` + kind + `","sessionID":"` + session + `"` + extra + `}`
+	}
+	// A child session's error changes nothing.
+	if st := hook(payload("error", "ses_child", `,"error":{"name":"ProviderError","message":"boom"}`)); st != v1.AgentState_AGENT_STATE_IDLE {
+		t.Errorf("a child session's error: %s", st)
+	}
+	// An error, then the idle OpenCode sends after it: the agent stays ERROR.
+	if st := hook(payload("error", sid, `,"error":{"name":"ProviderError","message":"boom"}`)); st != v1.AgentState_AGENT_STATE_ERROR {
+		t.Fatalf("the error: %s", st)
+	}
+	if st := hook(payload("idle", sid, "")); st != v1.AgentState_AGENT_STATE_ERROR {
+		t.Errorf("an idle after an error became %s, want ERROR", st)
+	}
+	// A new turn (the poll marks it working, then idle): the next hook's idle applies again.
+	w.opencodeTurn(t, worker, "next turn")
+	w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE)
+	// The other order: an idle, then an error, which is the turn's real end.
+	if st := hook(payload("idle", sid, "")); st != v1.AgentState_AGENT_STATE_IDLE {
+		t.Errorf("the idle: %s", st)
+	}
+	if st := hook(payload("error", sid, `,"error":{"name":"ProviderError","message":"boom"}`)); st != v1.AgentState_AGENT_STATE_ERROR {
+		t.Errorf("an error after an idle: %s", st)
+	}
 }
 
 func TestOpenCodePlaceholderAndWrappedStatusNeverHoldADoorbellAcrossWidths(t *testing.T) {
@@ -426,6 +512,8 @@ func TestOpenCodeReviewRoundAndHeldModelFallback(t *testing.T) {
 	until := time.Now().Add(2 * time.Hour)
 	if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
 		for _, m := range []string{
+			"opencode-go/deepseek-v4.1-flash",
+			"opencode-go/glm-5.3",
 			"opencode/big-pickle",
 			"opencode/deepseek-v4.1-flash-free",
 			"opencode/flint-40b-free",
@@ -952,6 +1040,20 @@ func TestOpenCodeLimitedReviewerSettlesItsMemberWhenItCannotMove(t *testing.T) {
 			w.set(t, "limits.auto", tc.auto)
 			w.set(t, "review.reviewers.small", []any{[]any{"opencode"}})
 			w.set(t, "tiers.opencode.mid.model", []any{"opencode/beam-free"}) // nothing to move to
+			// A review may still fall back to the free models (reviewChain): hold them, so the tier really has no
+			// other model to move this reviewer to.
+			ctx := context.Background()
+			if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
+				until := time.Now().Add(5 * time.Hour)
+				for _, m := range []string{"opencode/big-pickle", "opencode/deepseek-v4.1-flash-free", "opencode/flint-40b-free", "opencode/tidepool-alpha-free"} {
+					if err := tx.PutModelLimit(opencode.Kind, m, until); err != nil {
+						return err
+					}
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
 			w.pr.push(t, "round 1")
 			res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto"})
 			if len(res.Agents) != 1 || res.Agents[0].Kind != opencode.Kind {
