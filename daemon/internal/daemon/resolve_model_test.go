@@ -172,6 +172,7 @@ func TestResolveModelSkipsAnAgyModelAtTheReserveOnAColdDaemon(t *testing.T) {
 		}, "\n")
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true}
 	})
+	w.set(t, "quota_stop.agy", 90) // the user set agy's reserve to 100; this test wants a reserve
 	w.set(t, "tiers.agy.strong.model", []any{"neon", "hydrogen"})
 	for _, effort := range []string{"", "low"} { // the tier's own effort, and another one
 		res, err := w.device.Mesh.ResolveModel(context.Background(), connect.NewRequest(&v1.ResolveModelRequest{

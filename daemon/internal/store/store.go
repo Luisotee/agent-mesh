@@ -1129,11 +1129,22 @@ func (t *Tx) DeleteModelLimit(kind, model string) error {
 	return err
 }
 
+// modelGroup is the provider group a model belongs to ("opencode-go/*" for "opencode-go/deepseek-v4.1-flash"):
+// a hold on the group holds every model of that provider (OpenCode Go's allowance is shared). "" when the model
+// names no provider.
+func modelGroup(model string) string {
+	if i := strings.IndexByte(model, '/'); i > 0 {
+		return model[:i] + "/*"
+	}
+	return ""
+}
+
 // ModelHold returns the latest active hold end (zero if none is after `now`) for (kind, model) counting a
-// kind-wide "*" hold, and whether any hold record (active or expired) exists for either key.
+// kind-wide "*" hold and a hold on the model's provider group ("opencode-go/*"), and whether any hold record
+// (active or expired) exists for any of the keys.
 func (r Reader) ModelHold(kind, model string, now time.Time) (until time.Time, known bool, err error) {
-	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND model IN (?, '*')`,
-		kind, model)
+	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND model IN (?, '*', ?)`,
+		kind, model, modelGroup(model))
 	if err != nil {
 		return time.Time{}, false, err
 	}

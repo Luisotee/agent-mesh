@@ -293,9 +293,13 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		}
 		chain = kept
 	}
+	lim := d.reserveLimits(r, opencode.Kind)
 	var soonest time.Time
 	for _, m := range chain {
 		if m == opencode.FreeFamily {
+			continue
+		}
+		if goModel(opencode.Kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
 			continue
 		}
 		if held, _, err := r.ModelHold(opencode.Kind, m, now); err == nil && !held.IsZero() {

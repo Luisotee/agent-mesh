@@ -1,0 +1,322 @@
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// OpenCode Go's meter: GET https://opencode.ai/inference/go/v1/usage with the Go key from ~/.local/share/opencode/
+// auth.json. It holds five-hour ("rolling"), weekly and monthly windows shared by every Go model. A lockout there is
+// account-wide for Go, so a hold is put on the provider group (opencode-go/*), never on one model; the pane and the
+// log detection still work when the endpoint (undocumented) changes and the meter fails soft.
+
+const (
+	goUsageURL   = "https://opencode.ai/inference/go/v1/usage"
+	goUsageTTL   = 5 * time.Minute
+	goUsageStale = 60 * time.Minute
+	// goDeepseekIn/goDeepseekOut are DeepSeek V4.1 Flash on Go's listed prices per 1M tokens, the "cheaper" line:
+	// a Go model allowed by neither list is still allowed when its input and output are at or below these.
+	goDeepseekIn  = 0.15
+	goDeepseekOut = 0.6
+)
+
+// goGroup is the provider group a hold covers: every OpenCode Go model at once.
+const goGroup = opencodeGoPrefix + "*"
+
+// goPrice is a listed model's prices per 1M tokens.
+type goPrice struct{ in, out float64 }
+
+// goWindow is one of Go's meter windows.
+type goWindow struct {
+	Key      string    `json:"key"`
+	Status   string    `json:"status"`
+	Percent  float64   `json:"percent"`
+	ResetsAt time.Time `json:"resets_at"`
+}
+
+// goMeter is a reading of Go's meter.
+type goMeter struct {
+	Windows   []goWindow `json:"windows"`
+	FetchedAt time.Time  `json:"fetched_at"`
+}
+
+// goModel reports whether kind/model is an OpenCode Go model (kind opencode, model "opencode-go/…").
+func goModel(kind, model string) bool {
+	return kind == opencode.Kind && strings.HasPrefix(model, opencodeGoPrefix)
+}
+
+// goUsageWindow reports whether a limit message names a Go usage window (five-hour, weekly or monthly), as opposed
+// to a plain 429 retry, which holds only the model.
+func goUsageWindow(msg string) bool {
+	m := strings.ToLower(msg)
+	return strings.Contains(m, "usage limit") || strings.Contains(m, "5 hour") || strings.Contains(m, "5-hour") ||
+		strings.Contains(m, "weekly") || strings.Contains(m, "monthly")
+}
+
+func readGoMeter(path string) (goMeter, bool) {
+	var m goMeter
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) == 0 || json.Unmarshal(b, &m) != nil || len(m.Windows) == 0 {
+		return goMeter{}, false
+	}
+	if m.FetchedAt.IsZero() {
+		if st, serr := os.Stat(path); serr == nil {
+			m.FetchedAt = st.ModTime()
+		}
+	}
+	return m, true
+}
+
+// goKeyPath is the OpenCode auth file ($XDG_DATA_HOME or $HOME/.local/share, then /opencode/auth.json).
+func (d *Daemon) goKeyPath() string {
+	base := d.usageEnv("XDG_DATA_HOME")
+	if base == "" {
+		home := d.usageEnv("HOME")
+		if home == "" {
+			return ""
+		}
+		base = filepath.Join(home, ".local", "share")
+	}
+	return filepath.Join(base, "opencode", "auth.json")
+}
+
+// goKey reads the opencode-go key. It is never logged or kept: read at the moment of a fetch.
+func (d *Daemon) goKey() (string, error) {
+	p := d.goKeyPath()
+	if p == "" {
+		return "", os.ErrNotExist
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return "", err
+	}
+	var auth map[string]struct {
+		Key string `json:"key"`
+	}
+	if err := json.Unmarshal(b, &auth); err != nil {
+		return "", err
+	}
+	key := auth["opencode-go"].Key
+	if key == "" {
+		return "", os.ErrNotExist
+	}
+	return key, nil
+}
+
+func (d *Daemon) goHTTPClient() *http.Client {
+	return &http.Client{Timeout: 10 * time.Second}
+}
+
+// fetchGoUsage reads Go's meter. Errors name the URL and status only, never the key.
+func (d *Daemon) fetchGoUsage(ctx context.Context, key string) (goMeter, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, goUsageURL, nil)
+	if err != nil {
+		return goMeter{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	res, err := d.goHTTPClient().Do(req)
+	if err != nil {
+		return goMeter{}, fmt.Errorf("GET %s: %w", goUsageURL, err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return goMeter{}, fmt.Errorf("GET %s: HTTP %d", goUsageURL, res.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return goMeter{}, fmt.Errorf("GET %s: %w", goUsageURL, err)
+	}
+	return parseGoMeter(body)
+}
+
+// parseGoMeter parses Go's usage shape: {"usage":{"rolling":{...},"weekly":{...},"monthly":{...}}}.
+func parseGoMeter(body []byte) (goMeter, error) {
+	var raw struct {
+		Usage map[string]struct {
+			Status   string  `json:"status"`
+			Percent  float64 `json:"percent"`
+			ResetsAt string  `json:"resetsAt"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return goMeter{}, err
+	}
+	var m goMeter
+	for _, key := range []string{"rolling", "weekly", "monthly"} {
+		w, ok := raw.Usage[key]
+		if !ok {
+			continue
+		}
+		gw := goWindow{Key: key, Status: w.Status, Percent: w.Percent}
+		if t, err := time.Parse(time.RFC3339Nano, w.ResetsAt); err == nil {
+			gw.ResetsAt = t
+		}
+		m.Windows = append(m.Windows, gw)
+	}
+	if len(m.Windows) == 0 {
+		return goMeter{}, fmt.Errorf("no usage windows in the response")
+	}
+	return m, nil
+}
+
+// goUsage returns Go's newest meter: a fresh cache, a live read when network is set, else the cached one. It
+// returns false when no key is configured, so nothing is fetched and nothing is logged.
+func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, bool) {
+	now := d.now()
+	usageFile, failedFile := d.paths.GoUsage(), d.paths.GoUsageFailed()
+	disk, diskOK := readGoMeter(usageFile)
+	if !force && diskOK && now.Sub(disk.FetchedAt) <= goUsageTTL {
+		return disk, true
+	}
+	key, kerr := d.goKey()
+	if kerr == nil && network && (force || !failedWithin(failedFile, usageFailureTTL, now)) {
+		var m goMeter
+		var err error
+		if d.rt.cfg.Usage != nil && d.rt.cfg.Usage.FetchGoUsage != nil {
+			m, err = d.rt.cfg.Usage.FetchGoUsage(ctx)
+		} else {
+			m, err = d.fetchGoUsage(ctx, key)
+		}
+		if err != nil {
+			noteUsageFailure(failedFile)
+		} else if len(m.Windows) > 0 {
+			m.FetchedAt = now
+			if b, merr := json.Marshal(m); merr == nil {
+				_ = os.MkdirAll(filepath.Dir(usageFile), 0o700)
+				_ = fsutil.WriteAtomic(usageFile, b, 0o600)
+				_ = os.Remove(failedFile)
+			}
+			d.applyGoMeterHolds(ctx, m)
+			return m, true
+		}
+	}
+	if diskOK {
+		return disk, true
+	}
+	return goMeter{}, false
+}
+
+// applyGoMeterHolds holds every Go model when the meter reads locked, until that window resets.
+func (d *Daemon) applyGoMeterHolds(ctx context.Context, m goMeter) {
+	var until time.Time
+	for _, w := range m.Windows {
+		locked := w.Status != "" && w.Status != "ok"
+		if w.Key == "rolling" && (locked || w.Percent >= 100) {
+			until = later(until, w.ResetsAt)
+		}
+		if (w.Key == "weekly" || w.Key == "monthly") && w.Percent >= 100 {
+			until = later(until, w.ResetsAt)
+		}
+	}
+	if until.IsZero() {
+		return
+	}
+	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutModelLimit(opencode.Kind, goGroup, until)
+	})
+	if err != nil && ctx.Err() == nil {
+		d.log.Warn("recording the OpenCode Go lockout", "err", err)
+	}
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+// goMeterLocked reports whether Go's rolling window is at its limit (the shared lockout).
+func goMeterLocked(m goMeter) bool {
+	for _, w := range m.Windows {
+		if w.Key == "rolling" {
+			return (w.Status != "" && w.Status != "ok") || w.Percent >= 100
+		}
+	}
+	return false
+}
+
+// goWindowOf returns the meter's window by key.
+func goWindowOf(m goMeter, key string) (goWindow, bool) {
+	for _, w := range m.Windows {
+		if w.Key == key {
+			return w, true
+		}
+	}
+	return goWindow{}, false
+}
+
+// goMeterMessage is the RateLimited message for a locked meter.
+func goMeterMessage(m goMeter) string {
+	if w, ok := goWindowOf(m, "rolling"); ok {
+		return fmt.Sprintf("OpenCode Go usage limit reached (meter: 5-hour window at %.0f%%)", w.Percent)
+	}
+	return "OpenCode Go usage limit reached (meter)"
+}
+
+// goResetIn is the duration until Go's rolling window resets, for a RateLimited event.
+func goResetIn(m goMeter, now time.Time) string {
+	if w, ok := goWindowOf(m, "rolling"); ok && !w.ResetsAt.IsZero() {
+		if d := w.ResetsAt.Sub(now); d > 0 {
+			return d.Round(time.Second).String()
+		}
+	}
+	return ""
+}
+
+// goReserveHit is a Go model at one of its plan's reserves.
+type goReserveHit struct {
+	key    string // rolling, weekly or monthly
+	used   float64
+	line   float64
+	resets time.Time
+}
+
+// goModelAtReserveCached reads the cached meter (no network) and says whether a Go model is at its plan's reserve:
+// the rolling window at the short line, or the weekly or monthly window at the weekly line.
+func (d *Daemon) goModelAtReserveCached(model string, lim reserveLimits, reviewer bool) *goReserveHit {
+	if !goModel(opencode.Kind, model) || lim.off() {
+		return nil
+	}
+	m, ok := readGoMeter(d.paths.GoUsage())
+	if !ok {
+		return nil
+	}
+	now := d.now()
+	for _, key := range []string{"rolling", "weekly", "monthly"} {
+		w, has := goWindowOf(m, key)
+		if !has || (w.Status != "" && w.Status != "ok") {
+			continue
+		}
+		weekly := key != "rolling"
+		line, _, held := lim.held(w.Percent, weekly, reviewer)
+		if held && !w.ResetsAt.IsZero() && now.Before(w.ResetsAt) {
+			return &goReserveHit{key: key, used: w.Percent, line: line, resets: w.ResetsAt}
+		}
+	}
+	return nil
+}
+
+// goModelPricedCheap reports whether a Go model's listed input and output prices are at or below DeepSeek's. It is
+// the "or cheaper" half of the user's rule; without a listing it is false (only a listed model runs then).
+func (d *Daemon) goModelPricedCheap(model string) bool {
+	d.rt.openCode.mu.Lock()
+	prices := d.rt.openCode.prices
+	d.rt.openCode.mu.Unlock()
+	p, ok := prices[model]
+	if !ok {
+		return false
+	}
+	return p.in <= goDeepseekIn && p.out <= goDeepseekOut
+}

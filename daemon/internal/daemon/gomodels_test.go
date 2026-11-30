@@ -82,9 +82,10 @@ func TestGoModelsResumeRefusedWhenNoLongerListed(t *testing.T) {
 	w := startReopen(t, fastPass, goModelsListed)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
+	w.set(t, "opencode.go_models", []any{"opencode-go/glm-5.3"}) // allowed now, dearer so refused once off the list
 	res, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
 		RunId: run.Id, Repo: gitRepo(t), Slug: "go-resume", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind,
-		Model: "opencode-go/deepseek-v4.1-flash"}))
+		Model: "opencode-go/glm-5.3"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,6 +119,7 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 	}
 	asker := res.Agents[0]
 	w.waitState(asker.Id, v1.AgentState_AGENT_STATE_IDLE)
+	_ = asker
 
 	// A reviewer round's OpenCode slot takes the allowed Go model too.
 	w.set(t, "review.reviewers.small", []any{[]any{"opencode"}})
@@ -128,16 +130,24 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 		t.Fatalf("a reviewer should skip the GLM and start on the free DeepSeek variant, got %v (notes %v)", round.Agents, round.Notes)
 	}
 
-	// The asker is stopped and the host no longer allows its model: a resume is refused.
-	if _, err := w.asRoot.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: asker.Id})); err != nil {
+	// A second asker on a dearer Go model that is allowed only by its list: once off the list it is refused on resume.
+	w.set(t, "opencode.go_models", []any{"opencode-go/glm-5.3"})
+	g := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Body: "what else?", Kind: "opencode", Model: "opencode-go/glm-5.3"})
+	if len(g.Agents) != 1 || g.Agents[0].Model != "opencode-go/glm-5.3" {
+		t.Fatalf("an asker on a listed dearer Go model: %v", g.Agents)
+	}
+	glmAsker := g.Agents[0]
+	waitFor(t, "the glm asker's conversation id", func() bool { return w.agent(glmAsker.Id).SessionId != "" })
+	if _, err := w.asRoot.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: glmAsker.Id})); err != nil {
 		t.Fatal(err)
 	}
-	w.waitState(asker.Id, v1.AgentState_AGENT_STATE_RETIRED)
+	w.waitState(glmAsker.Id, v1.AgentState_AGENT_STATE_RETIRED)
 	w.set(t, "opencode.go_models", []any{})
-	_, err := w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: asker.Id}))
+	_, err := w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: glmAsker.Id}))
 	if err == nil || connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "opencode.go_models") {
 		t.Errorf("a resumed asker onto a now-disallowed Go model: want FailedPrecondition naming opencode.go_models, got %v", err)
 	}
+	_ = asker
 }
 
 // A peer asker (and a plain one) named onto a Go model the host doesn't allow is refused: a worker spawning an
@@ -214,9 +224,10 @@ func TestGoModelNextRefusedAtTheEndOfTheChain(t *testing.T) {
 func TestGoModelSendToAStoppedAgentStoresTheTaskAndTheReason(t *testing.T) {
 	w := startReviews(t, fastPass, goModelsListed)
 	ctx := context.Background()
+	w.set(t, "opencode.go_models", []any{"opencode-go/glm-5.3"})
 	res, err := w.asRoot.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
 		RunId: w.run.Id, Repo: w.pr.repo, Slug: "go-stopped", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind,
-		Model: "opencode-go/deepseek-v4.1-flash"}))
+		Model: "opencode-go/glm-5.3"}))
 	if err != nil {
 		t.Fatal(err)
 	}
