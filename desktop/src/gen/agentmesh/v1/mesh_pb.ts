@@ -1814,8 +1814,8 @@ export type SendMessageRequest = Message<"agentmesh.v1.SendMessageRequest"> & {
 
   /**
    * Only for a task from the worker's parent or a device, to a worker (not a root): put it back into planning in the
-   * same conversation. It plans under the deny list, on `tier` (empty: the tier it planned on, else strong) at its
-   * effort or `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
+   * same conversation. It plans under the deny list, on the tier it names (`tier` is required) at its effort or
+   * `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
    *
    * @generated from field: bool plan = 9;
    */
@@ -3404,7 +3404,7 @@ export type ResumeAgentRequest = Message<"agentmesh.v1.ResumeAgentRequest"> & {
   task: string;
 
   /**
-   * The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+   * The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
    *
    * @generated from field: bool plan = 4;
    */

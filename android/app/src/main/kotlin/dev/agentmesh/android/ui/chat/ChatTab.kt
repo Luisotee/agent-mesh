@@ -589,6 +589,13 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
             "From the mesh: ${block.entry.text.replace(Regex("^📬\\s*\\[mesh]\\s*"), "")}",
             Modifier.fillMaxWidth().testTag("chat-mesh"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // What the CLI wrote into the conversation itself (a background job's notification, an interrupted turn): an
+        // event, not the user's prompt.
+        is Block.Event -> Text(
+            block.entry.text,
+            Modifier.fillMaxWidth().testTag("chat-event"), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
         // The reply: full-width prose, no bubble and no avatar.
         is Block.Assistant -> Box(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-assistant")) {
