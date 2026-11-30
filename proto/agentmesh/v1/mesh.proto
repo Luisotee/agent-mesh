@@ -8,6 +8,7 @@ import "agentmesh/v1/chat.proto";
 import "agentmesh/v1/commands.proto";
 import "agentmesh/v1/context.proto";
 import "agentmesh/v1/options.proto";
+import "agentmesh/v1/plugin.proto";
 import "agentmesh/v1/pr.proto";
 import "agentmesh/v1/report.proto";
 import "agentmesh/v1/tools.proto";
@@ -936,6 +937,49 @@ service MeshService {
     };
   }
 
+  // The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+  // device installed. Any actor may list them; only a device installs or removes one.
+  rpc ListPlugins(ListPluginsRequest) returns (ListPluginsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "plugin"
+      summary: "List the declarative plugins this host carries, with what each provides and any warning"
+    };
+  }
+
+  // Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+  // resolved commit. Declarative only: installing runs no plugin code.
+  rpc InstallPlugin(InstallPluginRequest) returns (InstallPluginResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "plugin-install"
+      summary: "Install a declarative plugin from a folder or a git URL pinned to a commit (device only)"
+    };
+  }
+
+  // Remove an installed plugin and its content. Built-in plugins cannot be removed.
+  rpc RemovePlugin(RemovePluginRequest) returns (RemovePluginResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "plugin-remove"
+      summary: "Remove an installed declarative plugin and its content (device only)"
+    };
+  }
+
+
   // Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
   rpc AddPeer(AddPeerRequest) returns (AddPeerResponse) {
     option (action) = {
@@ -1766,8 +1810,8 @@ message SendMessageRequest {
   // it the agent keeps the about line it has, and the response says which (`about_note`).
   string about = 8;
   // Only for a task from the worker's parent or a device, to a worker (not a root): put it back into planning in the
-  // same conversation. It plans under the deny list, on `tier` (empty: the tier it planned on, else strong) at its
-  // effort or `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
+  // same conversation. It plans under the deny list, on the tier it names (`tier` is required) at its effort or
+  // `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
   bool plan = 9;
   string tier = 10;
   string effort = 11;
@@ -1802,6 +1846,11 @@ message HeldTask {
   google.protobuf.Timestamp created_at = 7;
   // The `about` the task was sent with, applied when it is sent.
   string about = 8;
+  // The task was a re-plan (`SendMessageRequest.plan`): its plan phase is entered when it is sent.
+  bool plan = 9;
+  // The plan tier and effort a re-plan was sent with, applied when it is sent.
+  string tier = 10;
+  string effort = 11;
 }
 
 message ListHeldTasksRequest {
@@ -2179,7 +2228,7 @@ message ResumeAgentRequest {
   string agent = 2;
   // A task to resume it for; empty brings it back as it was.
   string task = 3;
-  // The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+  // The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
   bool plan = 4;
   string tier = 5;
   string model = 6;

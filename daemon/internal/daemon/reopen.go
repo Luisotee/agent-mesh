@@ -61,8 +61,15 @@ func failedPrecondition(format string, args ...any) error {
 // ── tiers ──
 
 // tierChain is a tier's model chain and effort for a kind, from the settings. A tier the kind doesn't have is
-// InvalidArgument, naming the ones it has.
+// InvalidArgument, naming the ones it has. An `@<profile>` key resolves through the profile (profiles.go).
 func (d *Daemon) tierChain(r store.Reader, kind, tier string) ([]string, string, error) {
+	if strings.HasPrefix(tier, "@") {
+		rt, err := d.resolveRoute(r, kind, tier)
+		if err != nil {
+			return nil, "", err
+		}
+		return rt.Chain, rt.Effort, nil
+	}
 	key := "tiers." + kind + "." + tier + "."
 	if _, ok := d.schema.Lookup(key + "model"); !ok {
 		var have []string
@@ -223,43 +230,14 @@ func backTier(a *v1.Agent) string {
 	return a.Tier
 }
 
-// replanTier is the tier a re-plan runs on when none is named: the one the agent planned on (still its Tier while it
-// executes), else strong, which is where research and design are planned.
-func replanTier(a *v1.Agent) string {
-	if (a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING || a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING) && a.Tier != "" {
-		return a.Tier
-	}
-	return "strong"
-}
-
-// replanTarget is the model, effort and tier an agent plans on again. A model or tier named is taken as given; an
-// effort alone is a step up on the model it is on (the tier it runs on, kept for `next`); nothing named is its plan
-// tier (replanTier).
+// replanTarget is the model, effort and tier an agent plans on again. The tier is required: which one fits is the
+// task's, the risk's and the quota's call, not a default. A model a resume also names is taken (the tier still decides
+// its default effort and is recorded), and an effort steps up on it.
 func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort string) (string, string, string, error) {
-	what := a.Name + "'s planning"
-	if a.Pinned && tier == "" && model == "" && effort == "" {
-		return "", "", "", failedPrecondition("%s runs on a named model, which covers its whole task: name the tier to plan on (--tier), "+
-			"or an effort (--effort) to plan on its own model", a.Name)
-	}
-	switch {
-	case model != "":
-		m, e, err := d.pickFor(r, a, "", model, effort, what)
-		return m, e, "", err
-	case tier == "" && effort != "":
-		cm, _, _ := target(a)
-		if err := d.checkKept(r, a, cm); err != nil {
-			return "", "", "", err
-		}
-		keep := a.Tier
-		if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
-			keep = a.ExecTier
-		}
-		return cm, effort, keep, nil
-	}
 	if tier == "" {
-		tier = replanTier(a)
+		return "", "", "", invalid("a re-plan names the tier to plan on: add --tier <tier>")
 	}
-	m, e, err := d.pickFor(r, a, tier, "", effort, what)
+	m, e, err := d.pickFor(r, a, tier, model, effort, a.Name+"'s planning")
 	return m, e, tier, err
 }
 
@@ -267,10 +245,6 @@ func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort s
 // and the plan tier's model (or the effort given), by a reopen; ApproveAgent then moves it to execution as after a
 // first plan. A worker already planning under the deny list, with nothing to change, takes the task as more work for its plan (one that entered planning by sending a plan, with no deny list, is reopened under it).
 func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) error {
-	if _, _, cd := target(a); a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && tier == "" && effort == "" && cd {
-		cm, ce, _ := target(a)
-		return d.reserveCheck(tx.Reader, a.RunId, a.Kind, cm, ce, "re-planning "+a.Name, isReviewer(a))
-	}
 	cm, ce, cd := target(a)
 	back := backTier(a)
 	model, eff, planTier, err := d.replanTarget(tx.Reader, a, tier, "", effort)
@@ -690,10 +664,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		was, wasEffort, deny := target(a)
 		model, effort := was, wasEffort
 		executing := a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING
-		phaseTier := a.Tier
-		if executing {
-			phaseTier = a.ExecTier
-		}
+		phaseTier := phaseRoute(a)
 		switch {
 		case m.Tier != "":
 			if model, effort, err = d.pickFor(tx.Reader, a, m.Tier, "", m.Effort, a.Name); err != nil {
@@ -937,6 +908,9 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	task := strings.TrimSpace(m.Task)
 	if m.Plan && task == "" {
 		return nil, invalid("plan is for a task: give the task it plans")
+	}
+	if m.Plan && m.Tier == "" {
+		return nil, invalid("a re-plan names the tier to plan on: add --tier <tier>")
 	}
 	if task == "" && strings.TrimSpace(m.About) != "" {
 		return nil, invalid("--about goes with a task (to change an agent's line alone: `mesh about <agent> --text …`)")
@@ -1378,7 +1352,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	}
 	switch {
 	case spec.plan:
-		// A task it plans: on the tier or model given, else the tier it planned on (replanTarget).
+		// A task it plans: on the tier it names (replanTarget).
 		back := backTier(a)
 		var tier string
 		if model, effort, tier, err = d.replanTarget(tx.Reader, a, spec.tier, spec.model, spec.effort); err != nil {

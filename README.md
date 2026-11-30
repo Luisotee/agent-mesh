@@ -47,6 +47,8 @@ agent-mesh/install.sh          # builds and starts the daemon, links mesh and th
 
 `install.sh` builds `meshd`, `mesh-term` and `mesh` into `~/.local/lib/agent-mesh`, starts the daemon as a systemd user service (its state is in `~/.local/state/agent-mesh-daemon`), links `mesh` into `~/.local/bin`, and adds the skills and a short rules block to the global files of the CLIs it finds. Re-run it after a `git pull` to upgrade, or to refresh the `PATH` the daemon's units hold. If you had the earlier `bin/mesh` install it replaces its links, and leaves its run state alone.
 
+To install without Go or a checkout, take a release archive and run `scripts/install-release.sh <archive> --pubkey <pinned key>`: it verifies the signature against the pinned key and this archive's checksum first, then installs the prebuilt tree; the script also ships inside the archive ([`docs/releases.md`](docs/releases.md)).
+
 Then ask for something in another repo, from Claude Code or agy:
 
 ```
@@ -79,7 +81,7 @@ A root can hand the work to agy, so the planning and reviewing happen on Claude 
 /delegate with agy: add tests for the date parser in shop-web and admin-web
 ```
 
-The root picks each worker's CLI, model and effort by the task: a tier (`light`, `mid`, `strong`) says how strong, and the pools differ in size (Claude is big, agy's plan small and kept for a second family or for relieving Claude; OpenCode's `mid` and `strong` tiers start on DeepSeek V4.1 Flash when the host has OpenCode Go, then fall back to the free models). Go is optional: without it, the OpenCode chains start at the free models. An agy worker's `strong` tier plans on the strongest model that still has quota. The tiers are settings (`mesh settings --prefix tiers`): yours to change. The daemon reads Claude's and agy's quotas and records an OpenCode limit the CLI reports, moves a worker that hits one to the next model, and by default starts nothing new on a vendor once its quota is 90% used. On OpenCode Go it runs DeepSeek V4.1 Flash or any Go model as cheap or cheaper (`opencode.go_models`): the dearer ones share one allowance and spend it far faster, so the daemon refuses them.
+The root picks each worker's CLI, model and effort by the task: a tier (`light`, `mid`, `strong`) says how strong, and the pools differ in size (Claude is big, agy's plan small and kept for a second family or for relieving Claude; OpenCode's `mid` and `strong` tiers start on DeepSeek V4.1 Flash when the host has OpenCode Go, then fall back to the free models). Go is optional: without it, the OpenCode chains start at the free models. An agy worker's `strong` tier plans on the strongest model that still has quota. The tiers are settings (`mesh settings --prefix tiers`): yours to change. The daemon reads Claude's and agy's quotas and OpenCode Go's meter, records an OpenCode limit the CLI reports, moves a worker that hits one to the next model, and by default starts nothing new on a vendor once its quota is 90% used. On OpenCode Go it runs DeepSeek V4.1 Flash or any Go model as cheap or cheaper (`opencode.go_models`): the dearer ones share one allowance and spend it far faster, so the daemon refuses them.
 
 ![A Claude root opening a PR and starting an agy reviewer beside it](docs/media/delegate.webp)
 <sub>A Claude root opens a PR and has agy review it (the herdr-based predecessor): the reviewer starts on Gemini Flash beside the root, in its own worktree.</sub>
@@ -116,7 +118,7 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 
 - **Agents work inside the repo, not from outside it.** Each worker follows the target repo's own instructions, hooks and skills.
 - **You can watch and step in.** Every agent runs in a terminal the daemon hosts; the apps attach to it, and what you type there overrides the agent that started it.
-- **Plan first, then the same agent executes.** Large tasks plan on the tier the root picks and get reviewed before any code changes; approval reopens the *same conversation* on the execution tier the root names. Small tasks skip the plan. A later "think about it" (research, options, a rewrite, an optimisation) sends a worker back into planning in the same conversation (`mesh send --type task --plan`, or "Plan first" in the desktop's message dialog), on a strong tier or a higher effort; Claude workers plan in Claude Code's own plan mode.
+- **Plan first, then the same agent executes.** Large tasks plan on the tier the root picks and get reviewed before any code changes; approval reopens the *same conversation* on the execution tier the root names. Small tasks skip the plan. A later "think about it" (research, options, a rewrite, an optimisation) sends a worker back into planning in the same conversation (`mesh send --type task --plan --tier <tier>`, or "Plan first" in the desktop's message dialog), on the tier the root names, with an optional higher effort; Claude workers plan in Claude Code's own plan mode.
 - **Claude, Gemini, Copilot and OpenCode as reviewers and workers in one run** (each as far as its adapter goes), with a PR reviewed by several vendors at once.
 - **Supervised, not fire-and-forget.** Every message is stored before a doorbell wakes the recipient, so a missed doorbell loses nothing. The daemon flags an agent that went silent, exited, sits at a dialog or hit a quota.
 
@@ -154,6 +156,8 @@ Every default (what each tier runs per CLI, reviewers per PR size, review rounds
 ## Docs
 
 - [`daemon/README.md`](daemon/README.md): the daemon's reference: layout, installing, behaviour, settings, the protocol.
+- [`docs/releases.md`](docs/releases.md): building, signing and verifying a release, and installing from an archive.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): the toolchain, the checks, where a change goes.
 - [`docs/apps.md`](docs/apps.md): the plan and decisions for the daemon and the apps.
 - [`docs/design.md`](docs/design.md): why the mesh works this way (it records the `bin/mesh` era, whose decisions still hold where `docs/apps.md` doesn't say otherwise).
 - [Protocol](daemon/share/protocol/PROTOCOL.md): the rules every agent in a mesh follows. The root's and workers' procedure is [`ORCHESTRATE.md`](daemon/share/protocol/ORCHESTRATE.md).
@@ -162,7 +166,8 @@ Every default (what each tier runs per CLI, reviewers per PR size, review rounds
 
 ```bash
 daemon/scripts/check.sh       # buf, gofmt, vet, go test -race and the Python suite; desktop/ and android/ have their own check.sh
-uvx pytest -q tests           # install.sh, the plugin, the rules files; go, systemctl and herdr are stubbed
+uvx pytest -q tests           # install.sh, the plugin, the rules files, the release scripts; go, systemctl and herdr are stubbed
+scripts/release.sh --version v0.0.0-test --no-sign --allow-dirty --out dist   # a local test build; see docs/releases.md
 ```
 
 ## License

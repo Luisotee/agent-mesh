@@ -113,7 +113,9 @@ func (b *Bus) PublishView(v *v1.ViewRequest) int {
 }
 
 // PublishShell tells the apps connected now (a device's live subscribers that asked for activity) that a project shell
-// opened or ended. Never stored or replayed: a client that was away lists the shells when it connects.
+// opened or ended. Never stored or replayed: a client that was away lists the shells when it connects. A shell frame a
+// subscriber can't take (its buffer full: it is not reading) is not worth losing silently, because the app would keep a
+// ghost tab until it next connects: the subscriber is dropped like one that fell behind, and its reconnect re-lists.
 func (b *Bus) PublishShell(c *v1.ShellChange) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -124,6 +126,9 @@ func (b *Bus) PublishShell(c *v1.ShellChange) {
 		select {
 		case s.shells <- c:
 		default:
+			s.dropped = true
+			close(s.ch)
+			delete(b.subs, s)
 		}
 	}
 }

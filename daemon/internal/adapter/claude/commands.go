@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -202,21 +201,21 @@ func (a *Adapter) probedCommands(ctx context.Context, m *adapterv1.ListCommandsR
 // hook of the user's, the repo's or the mesh's (`disableAllHooks`), no MCP server started (`--strict-mcp-config`
 // with no config: a repo's `.mcp.json` can't run a program from a probe), and for a read-only agent the user's
 // settings only, as its launch.
-func commandsArgv(bin, share string, readOnly bool, settings string) []string {
+func commandsArgv(bin string, pluginDirs []string, readOnly bool, settings string) []string {
 	argv := []string{bin, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--no-session-persistence", "--strict-mcp-config", "--settings", settings}
 	if readOnly {
 		argv = append(argv, "--setting-sources", "user")
 	}
-	if share != "" {
-		argv = append(argv, "--plugin-dir", share)
+	for _, dir := range pluginDirs {
+		argv = append(argv, "--plugin-dir", dir)
 	}
 	return argv
 }
 
 // probeSettings is the probe's `--settings`: hooks off, and what the agent's launch turns off (its plugins, the
-// claude.ai skills) and the share plugin's own copies in the user's plugins (`shadowedPlugins`), so the list is the
-// one the launched CLI has.
+// claude.ai skills) and the plugins' own copies in the user's plugins (`shadowedPlugins`), so the list is the one
+// the launched CLI has.
 func probeSettings(m *adapterv1.ListCommandsRequest) string {
 	out := map[string]any{"disableAllHooks": true}
 	if m.Lean != nil {
@@ -224,8 +223,8 @@ func probeSettings(m *adapterv1.ListCommandsRequest) string {
 			out[k] = v
 		}
 	}
-	if share := shareOf(m.Env); share != "" {
-		if off := shadowedPlugins(m.Env, share); len(off) > 0 {
+	if dirs := PluginDirs(m.Env); len(dirs) > 0 {
+		if off := shadowedPlugins(m.Env, dirs); len(off) > 0 {
 			merged := map[string]any{}
 			if cur, ok := out["enabledPlugins"].(map[string]bool); ok {
 				for k, v := range cur {
@@ -242,16 +241,6 @@ func probeSettings(m *adapterv1.ListCommandsRequest) string {
 	return string(b)
 }
 
-// shareOf is the share folder of an environment when it is the Claude plugin (`.claude-plugin/plugin.json`).
-func shareOf(env map[string]string) string {
-	if s := env["AGENT_MESH_SHARE"]; s != "" {
-		if _, err := os.Stat(filepath.Join(s, ".claude-plugin", "plugin.json")); err == nil {
-			return s
-		}
-	}
-	return ""
-}
-
 const initializeRequest = `{"type":"control_request","request_id":"mesh-commands","request":{"subtype":"initialize"}}` + "\n"
 
 // runCommandsProbe runs the probe. It belongs to everyone waiting on it, not to the caller that started it: once it
@@ -262,7 +251,7 @@ func (a *Adapter) runCommandsProbe(ctx context.Context, m *adapterv1.ListCommand
 	if bin == "" {
 		bin = "claude"
 	}
-	argv := commandsArgv(bin, shareOf(m.Env), m.ReadOnly, settings)
+	argv := commandsArgv(bin, PluginDirs(m.Env), m.ReadOnly, settings)
 	var env []string
 	for k, v := range m.Env {
 		if strings.HasPrefix(k, "AGENT_MESH_") && k != "AGENT_MESH_SHARE" {

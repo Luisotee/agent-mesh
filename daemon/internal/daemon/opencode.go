@@ -58,7 +58,10 @@ type openCodeRuntime struct {
 	// listing). A tier chain skips a model not in it (a free model that left OpenCode's list) instead of launching on it.
 	listed map[string]bool
 	// costs is each listed model's cost class (opencode.CostClasses); nil until a listing was read.
-	costs        map[string]string
+	costs map[string]string
+	// prices is each listed model's input and output price per 1M tokens (opencode.ModelInfo.Cost), for the Go
+	// "or cheaper than DeepSeek" rule; nil until a listing was read.
+	prices       map[string]goPrice
 	lastWarmFail time.Time
 	lastWarmErr  string
 }
@@ -150,6 +153,13 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 	if err == nil {
 		// What OpenCode reports as each model's cost, for `repos.no_free_models` (freemodels.go).
 		d.rt.openCode.costs = opencode.CostClasses(listing)
+		prices := make(map[string]goPrice, len(listing))
+		for m, info := range listing {
+			if info.Cost.Input != nil && info.Cost.Output != nil {
+				prices[m] = goPrice{in: *info.Cost.Input, out: *info.Cost.Output}
+			}
+		}
+		d.rt.openCode.prices = prices
 		if len(listing) > 0 { // an empty listing keeps the last good one
 			d.rt.openCode.listed = make(map[string]bool, len(listing))
 			for m := range listing {
@@ -415,7 +425,17 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED && (dbErr != nil || info.Status == "" || info.Status == "working") {
 			if raw, serr := d.readScreen(ctx, a.TerminalId); serr == nil {
 				if hit, ok := opencode.MatchPaneLimit(opencode.ScreenLines(raw)); ok {
-					if (dbErr != nil || info.HasModelReply) && !d.seenOpenCodeEvidence(a.Id, a.TerminalId, a.Model, hit.Evidence) {
+					gate := dbErr != nil || info.HasModelReply
+					if !gate && goModel(a.Kind, a.Model) {
+						// A Go usage window is shared: the line counts even with no assistant row for the model
+						// yet, and a locked meter agrees with it.
+						if goUsageWindow(hit.Message) {
+							gate = true
+						} else if m, mok := d.goUsage(ctx, false, false); mok && goMeterLocked(m, d.now()) {
+							gate = true
+						}
+					}
+					if gate && !d.seenOpenCodeEvidence(a.Id, a.TerminalId, a.Model, hit.Evidence) {
 						markedEvidence = hit.Evidence
 						events = append(events, &adapterv1.AgentEvent{
 							Time: timestamppb.New(now),
@@ -577,17 +597,43 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 		return // this stretch of the reply was told (or found told): the next poll of it reads nothing
 	}
 	r := d.store.Read(ctx)
+	// A declared wait is the agent saying it waits on something long (a gate queue, a test suite): the reply is not
+	// a stalled stream.
+	if w := d.messageWait(ctx, r, a, nil); w.GetKind() == v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED {
+		return
+	}
 	after := d.openCodeStallAfter(r)
+	what := "a stalled or silently failing stream"
+	if info.ToolRunning {
+		// A tool call is in progress (a gate, a suite, a build): a long one is not a stalled model stream, so it gets
+		// its own, longer threshold.
+		after = d.openCodeStallAfterTool(r)
+		what = "a tool call still running (a long gate, suite or build)"
+	}
 	if after <= 0 {
 		return
 	}
 	if idle := d.now().Sub(info.UpdatedAt); idle < after {
 		return
 	}
+	// A Go agent that looks stalled may be at Go's shared lockout, which is not on the screen: the meter settles it
+	// and the agent goes LIMITED instead of a stall alert.
+	if goModel(a.Kind, a.Model) {
+		if m, ok := d.goUsage(ctx, true, false); ok && goMeterLocked(m, d.now()) {
+			ev := &adapterv1.AgentEvent{
+				Time: timestamppb.New(d.now()),
+				Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{Message: goMeterMessage(m), ResetIn: goResetIn(m, d.now())}},
+			}
+			if err := d.applyOpenCodeEvents(ctx, a.Id, a.TerminalId, []*adapterv1.AgentEvent{ev}); err != nil && ctx.Err() == nil {
+				d.log.Warn("recording the OpenCode Go lockout", "agent", a.Name, "err", err)
+			}
+			return
+		}
+	}
 	inStore, err := d.alertOnceSince(ctx, r, a, "stalled", info.UpdatedAt, func(ctx context.Context) string {
-		return fmt.Sprintf("%s's OpenCode reply has been open for %s with no new part or token (a stalled or silently failing stream, "+
-			"or one long tool call). Look at its terminal; if it is stuck, interrupt it (esc) and send it a task to go on.",
-			a.Name, ago(d.now().Sub(info.UpdatedAt))) + d.afterwards(ctx, a)
+		return fmt.Sprintf("%s's OpenCode reply has been open for %s with no new part or token (%s). Look at its terminal; "+
+			"if it is stuck, interrupt it (esc) and send it a task to go on.",
+			a.Name, ago(d.now().Sub(info.UpdatedAt)), what) + d.afterwards(ctx, a)
 	})
 	if err != nil {
 		if ctx.Err() == nil {
@@ -607,7 +653,18 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 
 // openCodeStallAfter is `opencode.stall_after` as a duration; 0 when it is off (or can't be read).
 func (d *Daemon) openCodeStallAfter(r store.Reader) time.Duration {
-	v, err := d.Setting(r, "opencode.stall_after")
+	return d.secondsLeaf(r, "opencode.stall_after")
+}
+
+// openCodeStallAfterTool is `opencode.stall_after_tool`: how long an open reply with a running tool call may stay
+// unchanged before its parent is told; 0 when it is off (or can't be read).
+func (d *Daemon) openCodeStallAfterTool(r store.Reader) time.Duration {
+	return d.secondsLeaf(r, "opencode.stall_after_tool")
+}
+
+// secondsLeaf reads a Seconds setting; 0 when it is off or can't be read.
+func (d *Daemon) secondsLeaf(r store.Reader, key string) time.Duration {
+	v, err := d.Setting(r, key)
 	if err != nil || v.(float64) <= 0 {
 		return 0
 	}

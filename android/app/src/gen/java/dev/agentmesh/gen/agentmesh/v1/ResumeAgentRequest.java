@@ -193,7 +193,7 @@ public  final class ResumeAgentRequest extends
   private boolean plan_;
   /**
    * <pre>
-   * The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+   * The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
    * </pre>
    *
    * <code>bool plan = 4 [json_name = "plan"];</code>
@@ -205,7 +205,7 @@ public  final class ResumeAgentRequest extends
   }
   /**
    * <pre>
-   * The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+   * The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
    * </pre>
    *
    * <code>bool plan = 4 [json_name = "plan"];</code>
@@ -217,7 +217,7 @@ public  final class ResumeAgentRequest extends
   }
   /**
    * <pre>
-   * The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+   * The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
    * </pre>
    *
    * <code>bool plan = 4 [json_name = "plan"];</code>
@@ -1094,7 +1094,7 @@ public  final class ResumeAgentRequest extends
 
     /**
      * <pre>
-     * The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+     * The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
      * </pre>
      *
      * <code>bool plan = 4 [json_name = "plan"];</code>
@@ -1106,7 +1106,7 @@ public  final class ResumeAgentRequest extends
     }
     /**
      * <pre>
-     * The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+     * The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
      * </pre>
      *
      * <code>bool plan = 4 [json_name = "plan"];</code>
@@ -1120,7 +1120,7 @@ public  final class ResumeAgentRequest extends
     }
     /**
      * <pre>
-     * The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+     * The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
      * </pre>
      *
      * <code>bool plan = 4 [json_name = "plan"];</code>

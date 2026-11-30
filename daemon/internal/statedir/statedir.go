@@ -33,6 +33,8 @@ func (p Paths) ClaudeUsageFailed() string {
 }
 func (p Paths) AgyUsage() string       { return filepath.Join(p.Dir, "agy-usage.txt") }
 func (p Paths) AgyUsageFailed() string { return filepath.Join(p.Dir, "agy-usage.failed") }
+func (p Paths) GoUsage() string        { return filepath.Join(p.Dir, "go-usage.json") }
+func (p Paths) GoUsageFailed() string  { return filepath.Join(p.Dir, "go-usage.failed") }
 
 // AgyLoginNeeded records that a probe of agy tried to open a login (its time, and a signature of the token file).
 func (p Paths) AgyLoginNeeded() string { return filepath.Join(p.Dir, "agy-login-needed") }
@@ -46,6 +48,12 @@ func (p Paths) Term() string { return filepath.Join(p.Dir, "term") }
 
 // Worktrees is where agents' worktrees go unless the daemon is told otherwise.
 func (p Paths) Worktrees() string { return filepath.Join(p.Dir, "worktrees") }
+
+// Plugins is where installed declarative plugins live, one folder each (`internal/plugin`).
+func (p Paths) Plugins() string { return filepath.Join(p.Dir, "plugins") }
+
+// Plugin is one installed plugin's folder.
+func (p Paths) Plugin(name string) string { return filepath.Join(p.Plugins(), name) }
 
 // RunDir is a run's own folder, where its agents write plans, reports and tasks (and the root its notes): the
 // protocol's `$(mesh dir)`. The daemon makes it with the run, and names it to every agent in $AGENT_MESH_RUN_DIR.

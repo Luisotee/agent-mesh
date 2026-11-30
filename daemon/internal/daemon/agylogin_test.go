@@ -37,6 +37,7 @@ func TestAnAgyThatWantsALoginIsCaughtReportedAndLeftAlone(t *testing.T) {
 		c.ReserveEvery = 40 * time.Millisecond
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true}
 	})
+	w.set(t, "quota_stop.agy", 90) // the spawn warms agy first (its shipped reserve is 100); the probe order is the test's
 	ctx := context.Background()
 	usage := func() *v1.GetUsageResponse {
 		res, err := w.device.Mesh.GetUsage(ctx, connect.NewRequest(&v1.GetUsageRequest{Refresh: true}))
