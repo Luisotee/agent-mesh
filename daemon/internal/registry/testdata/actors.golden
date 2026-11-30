@@ -1,4 +1,5 @@
 ACTOR_CLASS_ROOT
+  /agentmesh.v1.MeshService/AddBacklogItem
   /agentmesh.v1.MeshService/AddPeer
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/ApproveAgent
@@ -27,6 +28,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListAgentWaits
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListAsks
+  /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListMCPServers
@@ -46,9 +48,11 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ReadTranscript
   /agentmesh.v1.MeshService/RecordDecision
   /agentmesh.v1.MeshService/RecordVerdict
+  /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RenameRun
   /agentmesh.v1.MeshService/ReportHook
+  /agentmesh.v1.MeshService/RequestBacklogStart
   /agentmesh.v1.MeshService/RequestPermission
   /agentmesh.v1.MeshService/ResetRoot
   /agentmesh.v1.MeshService/ResetSetting
@@ -153,6 +157,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/SubscribeEvents
 ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/AddAttachment
+  /agentmesh.v1.MeshService/AddBacklogItem
   /agentmesh.v1.MeshService/AddPeer
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/AdoptSession
@@ -191,6 +196,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListAgentWaits
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListAsks
+  /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListMCPServers
@@ -218,9 +224,11 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RecordDecision
   /agentmesh.v1.MeshService/RecordVerdict
   /agentmesh.v1.MeshService/RegisterPush
+  /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RemovePlugin
   /agentmesh.v1.MeshService/RenameRun
+  /agentmesh.v1.MeshService/RequestBacklogStart
   /agentmesh.v1.MeshService/ResetRoot
   /agentmesh.v1.MeshService/ResetSetting
   /agentmesh.v1.MeshService/ResolveModel
@@ -267,6 +275,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListAgentWaits
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListAsks
+  /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages

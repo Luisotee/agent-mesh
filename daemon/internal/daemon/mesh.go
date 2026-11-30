@@ -845,6 +845,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 		d.releaseHeldSoon(out.Message.RunId) // tasks held for the task this report answers
 	}
+	if !replayed && out.Message != nil && out.Message.Type == v1.MessageType_MESSAGE_TYPE_DONE && IsAgent(actor.Class) {
+		d.backlogHintSoon(out.Message.RunId, actor.Id) // work held in the repo the worker just finished in
+	}
 	return connect.NewResponse(out), nil
 }
 
