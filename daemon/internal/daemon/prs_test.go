@@ -56,19 +56,20 @@ type prWorld struct {
 	repo, branchTip  string
 	base             string
 
-	mu      sync.Mutex
-	list    []map[string]any            // `gh pr list --head`
-	byHead  map[string][]map[string]any // the answer for a `--head <branch>` when the test names that branch
-	heads   []string                    // the branches `gh pr list` was asked about, in order
-	raw     []byte                      // when set, the answer to any list call (gh pr list --state open)
-	views   map[string]map[string]any
-	inline  []map[string]any // `gh api repos/…/pulls/N/comments`
-	fail    error
-	gate    chan struct{} // while set, a gh call waits for it to close
-	meet    *meeting      // while set, a `gh pr list` waits for the others of its read to be under way too
-	calls   atomic.Int32
-	clockMu sync.Mutex
-	skew    time.Duration
+	mu        sync.Mutex
+	list      []map[string]any            // `gh pr list --head`
+	byHead    map[string][]map[string]any // the answer for a `--head <branch>` when the test names that branch
+	heads     []string                    // the branches `gh pr list` was asked about, in order
+	raw       []byte                      // when set, the answer to any list call (gh pr list --state open)
+	views     map[string]map[string]any
+	inline    []map[string]any // `gh api repos/…/pulls/N/comments`
+	checkRuns []map[string]any // `gh api repos/…/commits/<head>/check-runs`
+	fail      error
+	gate      chan struct{} // while set, a gh call waits for it to close
+	meet      *meeting      // while set, a `gh pr list` waits for the others of its read to be under way too
+	calls     atomic.Int32
+	clockMu   sync.Mutex
+	skew      time.Duration
 }
 
 func startPR(t *testing.T) *prWorld {
@@ -102,6 +103,9 @@ func startPR(t *testing.T) *prWorld {
 					return nil, w.fail
 				}
 				if len(args) > 1 && args[0] == "api" {
+					if strings.Contains(args[1], "/check-runs") {
+						return json.Marshal(map[string]any{"check_runs": w.checkRuns})
+					}
 					return json.Marshal(w.inline)
 				}
 				if len(args) > 1 && args[1] == "view" {
@@ -864,5 +868,51 @@ func TestAStacksBranchesAreAskedAboutAtOnce(t *testing.T) {
 	}
 	if !got[1] || !got[2] || !got[3] {
 		t.Errorf("PRs %v, want #1, #2 and #3", got)
+	}
+}
+
+// A check that fails in under five seconds is a real check when GitHub's check-runs read shows it ran a job step; only
+// a run with no steps (GitHub refusing to start Actions) is the one left out.
+func TestAShortFailedCheckIsJudgedByItsStepsNotItsDuration(t *testing.T) {
+	short := map[string]any{"__typename": "CheckRun", "name": "lint", "status": "COMPLETED", "conclusion": "FAILURE",
+		"startedAt": "2026-11-27T09:17:19Z", "completedAt": "2026-11-27T09:17:20Z"}
+	billing := map[string]any{"__typename": "CheckRun", "name": "billing", "status": "COMPLETED", "conclusion": "FAILURE",
+		"startedAt": "2026-11-27T09:17:19Z", "completedAt": "2026-11-27T09:17:21Z"}
+	rollup := []map[string]any{short, billing}
+	// Without the steps read, the duration alone drops both: the behaviour the steps replace.
+	if got := daemon.ChecksWord(rollup); got != "" {
+		t.Errorf("by duration alone: %q, want no check", got)
+	}
+	ran := map[string]bool{"lint": true, "billing": false}
+	if got := daemon.ChecksWordWith(rollup, ran); got != "failing" {
+		t.Errorf("with the steps: %q, want failing", got)
+	}
+	if got := daemon.FailingChecksWith(rollup, ran); len(got) != 1 || !strings.HasPrefix(got[0], "lint failure") {
+		t.Errorf("named failures %v, want only the one that ran steps", got)
+	}
+}
+
+// The feedback watch reads the check runs' steps for a short failure: the real one (steps) is told, the one GitHub never
+// started (no steps) is not.
+func TestFeedbackTellsAShortFailedCheckThatRanStepsAndNotOneThatRanNothing(t *testing.T) {
+	w := startFB(t)
+	w.pass() // first look: passing, so the cursor is set and the next failure is news
+	fail := func(name, start, end string) map[string]any {
+		return map[string]any{"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": "FAILURE",
+			"startedAt": "2026-11-27T" + start, "completedAt": "2026-11-27T" + end}
+	}
+	w.head = "1111111aaaa"
+	w.rollup = []any{fail("lint", "09:17:19Z", "09:17:20Z"), fail("billing", "09:17:19Z", "09:17:21Z")}
+	w.mu.Lock()
+	w.checkRuns = []map[string]any{
+		{"name": "lint", "steps": []any{map[string]any{"name": "Set up job"}}},
+		{"name": "billing", "steps": []any{}},
+	}
+	w.mu.Unlock()
+	w.publish()
+	w.pass()
+	wk, _ := w.told()
+	if len(wk) != 1 || !strings.Contains(wk[0], "lint failure") || strings.Contains(wk[0], "billing") {
+		t.Fatalf("told %v, want only lint", wk)
 	}
 }

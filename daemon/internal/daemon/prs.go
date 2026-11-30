@@ -179,29 +179,91 @@ type ghPRState struct {
 // failedOutcomes are the conclusions and states of a check that count as failing.
 var failedOutcomes = map[string]bool{"FAILURE": true, "ERROR": true, "TIMED_OUT": true, "CANCELLED": true, "ACTION_REQUIRED": true, "STARTUP_FAILURE": true}
 
-// neverRanWithin: a check run that finished this soon after it started ran no job (GitHub refusing to start Actions
-// for billing, 2 s from start to finish): a job that ran takes longer than its set-up. Its failure says nothing of the
-// PR's code.
+// neverRanWithin: a check run that finished this soon after it started is the shape of one GitHub never started
+// (GitHub refusing to start Actions for billing, 2 s from start to finish). It is only a fallback when the run's
+// steps can't be read: a real check can fail in under 5 s (a lint with nothing to set up), and it has steps.
 const neverRanWithin = 5 * time.Second
 
-// neverRan tells whether a check run is a failure that ran nothing, by its start and finish times.
-func neverRan(c map[string]any) bool {
+// quickFailure reports whether a rollup entry is a completed FAILURE that finished within neverRanWithin: a run whose
+// steps have to be looked at before it is dropped, since its duration alone can't tell a billing refusal from a real
+// one.
+func quickFailure(c map[string]any) bool {
+	conclusion, _ := c["conclusion"].(string)
+	if !strings.EqualFold(conclusion, "FAILURE") {
+		return false // a STARTUP_FAILURE (an invalid workflow) or a timeout is news whatever it took
+	}
 	at := func(k string) (time.Time, bool) {
 		s, _ := c[k].(string)
 		t, err := time.Parse(time.RFC3339, s)
 		return t, err == nil
-	}
-	if conclusion, _ := c["conclusion"].(string); !strings.EqualFold(conclusion, "FAILURE") {
-		return false // a STARTUP_FAILURE (an invalid workflow) or a timeout is news whatever it took
 	}
 	start, ok1 := at("startedAt")
 	end, ok2 := at("completedAt")
 	return ok1 && ok2 && !end.Before(start) && end.Sub(start) < neverRanWithin
 }
 
+// neverRan tells whether a check run is a failure that ran no job. ran says, for a check run's name, whether GitHub's
+// check-runs read found any job steps for it: that, not the duration, tells a billing refusal (no steps) from a real
+// check that failed at once (set-up is a step too). Without that read (nil, or the name absent) its start and finish
+// times decide, as before.
+func neverRan(c map[string]any, ran map[string]bool) bool {
+	if _, run := c["conclusion"]; !run && c["status"] == nil {
+		return false // a commit status: no check run, no steps to read
+	}
+	if !quickFailure(c) {
+		return false
+	}
+	if name, _ := c["name"].(string); ran != nil && name != "" {
+		if hasSteps, ok := ran[name]; ok {
+			return !hasSteps
+		}
+	}
+	return true
+}
+
+// ranChecksAreNeeded reports whether a rollup holds a failure short enough that its duration alone would read as no
+// check: the only case where reading the check runs' steps is worth a `gh api` call.
+func ranChecksAreNeeded(rollup []map[string]any) bool {
+	for _, c := range rollup {
+		if quickFailure(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// checkRunsRan reads a commit's check runs and says, for each name, whether any of them ran a job step. nil when there
+// is nothing to tell (no failure short enough to be doubtful, or the read failed: the duration decides then).
+func (d *Daemon) checkRunsRan(ctx context.Context, dir, repo, head string, rollup []map[string]any) map[string]bool {
+	if repo == "" || head == "" || !ranChecksAreNeeded(rollup) {
+		return nil
+	}
+	out, err := d.runGH(ctx, dir, "api", "repos/"+repo+"/commits/"+head+"/check-runs?per_page=100&filter=all")
+	if err != nil {
+		return nil
+	}
+	var res struct {
+		CheckRuns []struct {
+			Name  string            `json:"name"`
+			Steps []json.RawMessage `json:"steps"`
+		} `json:"check_runs"`
+	}
+	if json.Unmarshal(out, &res) != nil {
+		return nil
+	}
+	ran := map[string]bool{}
+	for _, c := range res.CheckRuns {
+		ran[c.Name] = ran[c.Name] || len(c.Steps) > 0
+	}
+	return ran
+}
+
 // checksWord folds `gh`'s statusCheckRollup to one word: failing, pending or pass ("" with no checks). A check run
 // has a status and a conclusion; a commit status only a state. A failed run that ran no job (neverRan) is no check.
-func checksWord(rollup []map[string]any) string {
+func checksWord(rollup []map[string]any) string { return checksWordWith(rollup, nil) }
+
+// checksWordWith is checksWord with the check runs' steps, when they were read (checkRunsRan).
+func checksWordWith(rollup []map[string]any, ran map[string]bool) string {
 	str := func(c map[string]any, k string) string { s, _ := c[k].(string); return strings.ToUpper(s) }
 	seen := map[string]bool{}
 	for _, c := range rollup {
@@ -216,7 +278,7 @@ func checksWord(rollup []map[string]any) string {
 		switch {
 		case !done:
 			seen["pending"] = true
-		case failedOutcomes[outcome] && neverRan(c):
+		case failedOutcomes[outcome] && neverRan(c, ran):
 			// no job ran: not a result (all of them: no checks)
 		case failedOutcomes[outcome]:
 			seen["failing"] = true
@@ -232,9 +294,17 @@ func checksWord(rollup []map[string]any) string {
 	return ""
 }
 
-func (g ghPRState) record(agentID, source string, at time.Time) *v1.PullRequest {
+func (g ghPRState) record(agentID, source string, at time.Time, ran map[string]bool) *v1.PullRequest {
 	return &v1.PullRequest{AgentId: agentID, Url: g.URL, Number: g.Number, State: strings.ToLower(g.State), Draft: g.IsDraft,
-		Checks: checksWord(g.Rollup), Source: source, CheckedAt: timestamppb.New(at), HeadRef: g.HeadRef, Head: g.HeadRefOid}
+		Checks: checksWordWith(g.Rollup, ran), Source: source, CheckedAt: timestamppb.New(at), HeadRef: g.HeadRef, Head: g.HeadRefOid}
+}
+
+// prRepo is the "owner/repo" of a PR's URL, "" when it is none.
+func prRepo(url string) string {
+	if m := prRepoRE.FindStringSubmatch(url); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 // ghDir is where gh runs for an agent: its worktree while that exists, else its repo.
@@ -375,7 +445,8 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 	}
 	for _, p := range branch {
 		seen[prKey(p.URL)] = true
-		found = append(found, p.record(a.Id, "branch", now))
+		ran := d.checkRunsRan(ghCtx, ghDir(a), prRepo(p.URL), p.HeadRefOid, p.Rollup)
+		found = append(found, p.record(a.Id, "branch", now, ran))
 	}
 	for _, u := range reportPRs(msgs, a) {
 		if seen[prKey(u)] {
@@ -387,7 +458,8 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 			continue
 		}
 		seen[prKey(p.URL)] = true
-		found = append(found, p.record(a.Id, "report", now))
+		ran := d.checkRunsRan(ghCtx, ghDir(a), prRepo(p.URL), p.HeadRefOid, p.Rollup)
+		found = append(found, p.record(a.Id, "report", now, ran))
 	}
 	if ctx.Err() != nil {
 		return
