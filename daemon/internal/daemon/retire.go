@@ -57,7 +57,7 @@ func retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
 	return true, nil
 }
 
-// retireWithHelpersTx is retireTx and its reviewers and askers too, in the same write
+// retireWithHelpersTx is retireTx and its reviewers and peer askers too, in the same write
 // (stopping a run retires every agent of it on its own, so it uses retireTx).
 func retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
 	changed, err := retireTx(tx, a, reason)
@@ -67,9 +67,9 @@ func retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error)
 	return changed, retireHelpersTx(tx, a) // also for one retired before: helpers it left running go now
 }
 
-// helpersOf are the reviewers and askers a worker spawned that are still running: they answer to it and have no use
-// once it is gone (a retired parent's asker is never revived: resume.go's parentRetired). A peer asker stays only
-// until its own answer, so it goes with its parent's retirement too.
+// helpersOf are the reviewers and peer askers a worker spawned that are still running: a reviewer answers to it and
+// has no use once it is gone, and a peer asker was for its answer. (A plain asker may carry on a conversation with a
+// parent that is resumed, so it stays; it is still never revived once that parent is retired, see parentRetired.)
 func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 	if parent.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || parent.Role == v1.AgentRole_AGENT_ROLE_ASKER {
 		return nil, nil
@@ -80,7 +80,7 @@ func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 	}
 	var out []*v1.Agent
 	for _, c := range all {
-		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || c.Role == v1.AgentRole_AGENT_ROLE_ASKER
+		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
 		if c.ParentId == parent.Id && helper && (!stopped(c) || c.PendingReopen != nil) {
 			out = append(out, c)
 		}
@@ -88,7 +88,7 @@ func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 	return out, nil
 }
 
-// retireHelpersTx retires a retired worker's reviewers and askers in the same write; their processes are stopped
+// retireHelpersTx retires a retired worker's reviewers and peer askers in the same write; their processes are stopped
 // after it (stopRetiredHelpers).
 func retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 	hs, err := helpersOf(tx.Reader, parent)
@@ -103,7 +103,7 @@ func retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 	return nil
 }
 
-// stopRetiredHelpers stops the processes of the reviewers and askers a retire of parent retired with it.
+// stopRetiredHelpers stops the processes of the reviewers and peer askers a retire of parent retired with it.
 func (d *Daemon) stopRetiredHelpers(ctx context.Context, parentID string) error {
 	r := d.store.Read(ctx)
 	all, err := r.ListAgents("")
@@ -112,7 +112,7 @@ func (d *Daemon) stopRetiredHelpers(ctx context.Context, parentID string) error 
 	}
 	var errs []error // one that cannot be stopped does not leave the others running
 	for _, c := range all {
-		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || c.Role == v1.AgentRole_AGENT_ROLE_ASKER
+		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
 		if c.ParentId == parentID && c.State == v1.AgentState_AGENT_STATE_RETIRED && c.TerminalId != "" && helper {
 			errs = append(errs, d.stopRetiredProcess(ctx, c.Id))
 		}

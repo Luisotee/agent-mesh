@@ -158,18 +158,20 @@ func TestGoModelsPeerAskerRefused(t *testing.T) {
 	}
 }
 
-// Retiring a worker retires the askers it spawned, and a retired parent's asker is never revived by hand.
-func TestRetiringAWorkerRetiresItsAskersAndTheyStayRetired(t *testing.T) {
-	w := startReviews(t, fastPass)
+// Retiring a worker retires the peer askers it spawned, and a retired parent's asker is never revived by hand.
+func TestRetiringAWorkerRetiresItsPeerAskersAndTheyStayRetired(t *testing.T) {
+	w := startPeers(t)
 	ctx := context.Background()
+	up := newUpstream(t, "alpha")
+	p := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "g"})
 	wk := w.worker(t, "parent")
 	wc := w.as(w.token(t, wk.Id))
-	res, err := wc.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Body: "what is this?"}))
+	res, err := wc.Ask(ctx, connect.NewRequest(&v1.AskRequest{Peers: p.Name, Body: "q", NoRefresh: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Msg.Agents) != 1 || res.Msg.Agents[0].ParentId != wk.Id {
-		t.Fatalf("the worker's asker: %v", res.Msg.Agents)
+	if len(res.Msg.Agents) != 1 || res.Msg.Agents[0].ParentId != wk.Id || !res.Msg.Agents[0].Peer {
+		t.Fatalf("the worker's peer asker: %v", res.Msg.Agents)
 	}
 	asker := res.Msg.Agents[0]
 	if _, err := w.asRoot.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: wk.Id})); err != nil {
