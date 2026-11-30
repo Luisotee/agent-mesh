@@ -246,4 +246,15 @@ class StoreTest {
         assertTrue(withPrompts(s, "a1", listOf(queuedPrompt("p1", "a1")), asked).prompts["a1"].isNullOrEmpty())
         assertEquals(listOf("p1"), withPrompts(s, "a1", listOf(queuedPrompt("p1", "a1")), s.promptTouch["a1"] ?: 0).prompts["a1"]!!.map { it.id })
     }
+
+    @Test fun `a headline and an about change the rows at once, and move the run's epoch`() {
+        var s = applyFrame(HostState(), snapshot(listOf(run("r1")), listOf(a1)))
+        s = applyFrame(s, headlineChanged(8, "r1", "Now the apps"))
+        s = applyFrame(s, aboutChanged(9, "a1", "The desktop half", runId = "r1"))
+        assertEquals("Now the apps", s.runs["r1"]!!.headline)
+        assertEquals(8L, s.runs["r1"]!!.headlineSeq)
+        assertEquals("The desktop half", s.agents["a1"]!!.about)
+        assertEquals("set", s.agents["a1"]!!.aboutSource)
+        assertTrue((s.runEpoch["r1"] ?: 0) >= 2)
+    }
 }

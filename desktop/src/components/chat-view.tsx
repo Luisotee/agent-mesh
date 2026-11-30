@@ -20,7 +20,7 @@ import { chatKeys } from '@/prefs'
 import { addPrompt, dropPrompt, setPrompts } from '@/store'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
-import { sameBlock, emptyTranscript, fromTail, timeline, toBlocks, toolsSummary, withEarlier, withLater, type Block, type ToolCall, type Transcript } from '@/transcript'
+import { sameBlock, emptyTranscript, fromTail, timeline, toBlocks, toolsSummary, trimmed, withEarlier, withLater, type Block, type ToolCall, type Transcript } from '@/transcript'
 import { MessageCard } from './messages-panel'
 import { AskedRow, PromptCards } from './prompt-cards'
 import { promptsFor } from '@/prompts'
@@ -40,15 +40,22 @@ const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\
 const POLL_MS = 2000
 /** How many blocks of a long conversation are drawn at first, and with each "Show earlier". */
 const WINDOW = 60
+/** While the reader follows the end, no more than this many items are drawn: past it the window moves on to the newest. */
+const MAX_DRAWN = 80
+/** The entries held on to while following the end: past `HELD_MAX` they are trimmed to its newest `HELD_KEEP`. */
+const HELD_MAX = 600
+const HELD_KEEP = 400
 /** How long after an event the chat reads on: a burst of events is one read. */
 const SETTLE_MS = 300
 
 /**
  * An agent's conversation as its CLI recorded it, kept up to date: the tail first, earlier entries on request, newer
  * ones as the agent's events (and a slow poll while it works) say there is more. Reads only while `active`, and starts
- * over when the agent's conversation changes (a reopen, `/clear`).
+ * over when the agent's conversation changes (a reopen, `/clear`). While the reader follows the end, old entries are
+ * dropped as new ones come in (`follow` is the chat's stick-to-the-end flag), so a long turn doesn't grow without bound;
+ * "Load earlier" reads them back from the host.
  */
-function useTranscript(host: HostRuntime, agentId: string, sessionId: string, active: boolean) {
+function useTranscript(host: HostRuntime, agentId: string, sessionId: string, active: boolean, follow: { current: boolean }) {
   const [state, setState] = useState<{ t: Transcript; loaded: boolean }>({ t: emptyTranscript(), loaded: false })
   const [error, setError] = useState('')
   const [earlierBusy, setEarlierBusy] = useState(false)
@@ -85,7 +92,8 @@ function useTranscript(host: HostRuntime, agentId: string, sessionId: string, ac
             setState(cur.current)
             again.current = true
           } else if (next.kind === 'more') {
-            cur.current = { t: next.transcript, loaded: true }
+            const kept = follow.current && next.transcript.entries.length > HELD_MAX ? trimmed(next.transcript, HELD_KEEP) : next.transcript
+            cur.current = { t: kept, loaded: true }
             setState(cur.current)
           } else if (from !== cur.current.t.end) {
             // The read began somewhere else than where the transcript ends now: read again from the right place.
@@ -100,7 +108,7 @@ function useTranscript(host: HostRuntime, agentId: string, sessionId: string, ac
       // A read of an earlier conversation ends without freeing the flag: the reset did, and a newer read may hold it now.
       if (mine === gen.current) busy.current = false
     }
-  }, [host, agentId])
+  }, [host, agentId, follow])
 
   // Another conversation (or another agent): what was held is not it.
   useEffect(() => {
@@ -176,7 +184,9 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
   const agent = useHostState(host, (s) => s.agents[agentId])
   const wait = useAgentWait(host, agent, active)
   const readOnly = useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
-  const { transcript, loaded, error, sync, loadEarlier, earlierBusy } = useTranscript(host, agentId, agent?.sessionId ?? '', active)
+  // Whether the reader is at the end of the conversation: the transcript drops old entries only while they follow it.
+  const stick = useRef(true)
+  const { transcript, loaded, error, sync, loadEarlier, earlierBusy } = useTranscript(host, agentId, agent?.sessionId ?? '', active, stick)
   const blocks = useMemo(() => toBlocks(transcript.entries), [transcript.entries])
   // The agent's mesh messages, as cards where they were sent; read with the run's messages once the chat shows.
   const runId = agent?.runId
@@ -209,6 +219,12 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
   let from = win.current.all ? 0 : win.current.top ? items.findIndex((i) => i.id === win.current.top) : -1
   // The first block's item left (a card answered): the window stays where it was, never past the newest 60.
   if (from < 0) from = Math.min(win.current.index ?? Infinity, Math.max(0, items.length - WINDOW))
+  // While the reader follows the end, the window slides on to the newest with the conversation: a turn that keeps writing
+  // draws the same 60 blocks, not everything it has said. A reader who scrolled up keeps what is above them.
+  if (stick.current && !win.current.all) {
+    const waitingAbove = items.slice(0, from).reduce((n, i) => n + (i.kind === 'message' && shown.has(i.message.id) ? 1 : 0), 0)
+    if (items.length - from + waitingAbove > MAX_DRAWN) from = Math.max(0, items.length - WINDOW)
+  }
   // Only a transcript that has its blocks sets the window: before that the items are the run's cards alone, and they are
   // windowed too (a big run's lead has a thousand, and drawing them all froze the window for seconds before its transcript came).
   if (loaded && blocks.length > 0) {
@@ -263,7 +279,6 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
   // Scrolling: follow the end while the reader is at it; keep the place when earlier entries come in above. Sending
   // goes to the end whatever the reader was at, and a pill brings a reader who scrolled up back.
   const scroller = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
   const anchor = useRef<{ height: number; top: number; start: bigint }>(undefined)
   const [followTick, setFollowTick] = useState(0)
   const follow = () => {
@@ -364,9 +379,14 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
         data-testid="chat"
         onScroll={(e) => {
           const el = e.currentTarget
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-          if (stick.current) seenLast.current = items[items.length - 1]?.id
-          setAway(!stick.current)
+          const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+          const wasAway = !stick.current
+          stick.current = atEnd
+          // Back at the end after reading history ("Load earlier" draws it all): follow the newest window again, so the
+          // transcript may trim the history it outgrew. A stick restore the layout did is not the reader moving (`wasAway`).
+          if (atEnd && wasAway && win.current.all) win.current = { session: win.current.session, all: false }
+          if (atEnd) seenLast.current = items[items.length - 1]?.id
+          setAway(!atEnd)
         }}
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-md border bg-surface p-3"
       >

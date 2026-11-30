@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { sendMessage } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -8,6 +8,7 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { AgentRole, MessageType } from '@/gen/agentmesh/v1/types_pb'
 import type { AgentTab, HostRuntime } from '@/model'
 import { ChatView } from './chat-view'
+import { RunOverview } from './run-overview'
 import { tiersOf } from './spawn-dialogs'
 import { TerminalView } from './terminal-view'
 import { ShellPanel } from './shell-panel'
@@ -32,15 +33,31 @@ function AgentBody({ host, agentId, view }: { host: HostRuntime; agentId: string
   const mainTab = useAppState((s) => s.tab)
   const tab = view?.tab ?? mainTab
   const setTab = (t: AgentTab) => (view ? view.setTab(t) : app.setTab(t))
+  // Mounted when the CLI view is first shown, then kept: every open agent holding an xterm with 10,000 lines of scrollback
+  // attached to the live stream is what a restored session cost. After that, Chat | CLI keeps the terminal's scrollback.
+  // The state and its effect are before the early return: every render runs the same hooks.
+  const [hadTerminal, setHadTerminal] = useState(false)
+  const wantsTerminal = tab === 'terminal'
+  useLayoutEffect(() => {
+    if (wantsTerminal) setHadTerminal(true)
+  }, [wantsTerminal])
   // A restored tab shows before the host's first snapshot: its agent is not missing, only not here yet.
   if (!agent) return <Empty>{synced ? "That agent isn't on this host any more." : 'Connecting to the host…'}</Empty>
   const hasTerminal = canTerminal && !!agent.terminalId
-  // The terminal, when the agent has one; else the chat (its terminal went away).
-  const shown = viewShown(tab, hasTerminal)
+  // Only a lead has its run's overview; any other agent falls back to its chat.
+  const isLead = agent.role === AgentRole.ROOT
+  const wanted = viewShown(tab, hasTerminal)
+  const shown = !isLead && wanted === 'run' ? 'chat' : wanted
   return (
     <article aria-label={agent.name} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+      {isLead && shown === 'run' && (
+        <section className="flex min-h-0 flex-1 flex-col">
+          {/* Mounted only while it is the view: a hidden one would read (and advance the device's "since" cursor) for every run event. */}
+          <RunOverview host={host} runId={agent.runId} />
+        </section>
+      )}
       <ChatView host={host} agentId={agent.id} active={shown === 'chat'} onTerminal={() => setTab('terminal')} />
-      {hasTerminal && <TerminalView host={host} agentId={agent.id} active={shown === 'terminal'} />}
+      {hasTerminal && hadTerminal && <TerminalView host={host} agentId={agent.id} active={shown === 'terminal'} />}
     </article>
   )
 }

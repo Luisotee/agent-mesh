@@ -66,6 +66,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 // every one held or spent, the one freed first (or with the most quota left). Returns "" when no launchable
 // model is in `chain` (never the literal unexpanded `free` family).
 func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, reviewer bool) string {
+	chain = d.allowGoChain(r, chain) // a Go model the host doesn't allow is skipped, never picked
 	now := d.nowTime()
 	var best string
 	var bestAt time.Time
@@ -125,7 +126,7 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
 	for _, m := range chain[i+1:] {
-		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
+		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
 		until, _, err := r.ModelHold(kind, m, now)
@@ -367,6 +368,9 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		return "", nil // a tier the settings no longer have: nothing to walk
 	}
 	chain = d.expandChain(a.Kind, chain)
+	if isReviewer(a) && a.Kind == opencode.Kind {
+		chain = d.reviewChain(a.Kind, chain) // a reviewer may move on to a free model
+	}
 	// A repo set against free models (freemodels.go) never moves on to one: the next paid model, or none.
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		kept, err := d.dropFree(a.Repo, off, chain)
