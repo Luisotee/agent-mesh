@@ -28,6 +28,7 @@ type fakeOpenCodeLaunch struct {
 	Config     string   `json:"config"`
 	Permission string   `json:"permission"`
 	Autoupdate string   `json:"autoupdate"`
+	Role       string   `json:"role"`
 }
 
 func readOpenCodeLaunches(t *testing.T, logPath string) []fakeOpenCodeLaunch {

@@ -32,6 +32,15 @@ try {
 } catch {
   check("another tool passes", false)
 }
+// A root's terminal is the user's: the question is theirs, so it passes there.
+process.env.AGENT_MESH_ROLE = "root"
+try {
+  await h["tool.execute.before"]({ tool: "question" }, { args: {} })
+  check("a root keeps the question tool", true)
+} catch {
+  check("a root keeps the question tool", false)
+}
+delete process.env.AGENT_MESH_ROLE
 // A session the mesh did not start: no state, no agent to report to, and nothing to spawn.
 delete process.env.AGENT_MESH_STATE
 delete process.env.AGENT_MESH_AGENT

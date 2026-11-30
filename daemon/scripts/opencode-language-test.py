@@ -94,7 +94,8 @@ def cjk_ratio(text):
 def check_task(reply):
     low = reply.lower()
     lines = [ln for ln in reply.splitlines() if ln.strip()]
-    return 2 <= len(lines) <= 6 and "--dry-run" in low and "test" in low
+    # Both languages' word for it: the Chinese reply says 测试, not "test".
+    return 2 <= len(lines) <= 6 and "--dry-run" in low and ("test" in low or "测试" in reply)
 
 
 def run_one(work, model, prompt):

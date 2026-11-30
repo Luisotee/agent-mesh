@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -180,6 +181,18 @@ func TestDecodeHookReadsTheMeshPluginsEvents(t *testing.T) {
 	if evs := next(`{"event":"error"}`, "error", ""); len(evs) != 1 || evs[0].GetTurnFailed() == nil {
 		t.Errorf("error: %v", evs)
 	}
+	// One rule for a failed turn: an abort is an idle end (as the poll treats MessageAbortedError), a limit is a
+	// RateLimited (the poll's own classification, so a limit the plugin reports first is not overwritten), else a
+	// TurnFailed that carries the error's text.
+	if evs := next(`{"event":"error","error":{"name":"MessageAbortedError","message":"aborted"}}`, "error", ""); len(evs) != 1 || evs[0].GetTurnEnded() == nil {
+		t.Errorf("abort: %v", evs)
+	}
+	if evs := next(`{"event":"error","error":{"name":"APIError","message":"usage limit reached. It will reset in 4h","statusCode":429,"responseBody":"GoUsageLimitError"}}`, "error", ""); len(evs) != 1 || evs[0].GetRateLimited() == nil {
+		t.Errorf("limit: %v", evs)
+	}
+	if evs := next(`{"event":"error","error":{"name":"ProviderError","message":"connection reset"}}`, "error", ""); len(evs) != 1 || evs[0].GetTurnFailed().GetError() != "connection reset" {
+		t.Errorf("failure: %v", evs)
+	}
 	if evs := next(`{"event":"idle","sessionID":"ses_1"}`, "idle", "ses_1"); len(evs) != 1 {
 		t.Errorf("its own session: %v", evs)
 	}
@@ -191,6 +204,83 @@ func TestDecodeHookReadsTheMeshPluginsEvents(t *testing.T) {
 	}
 	if evs := next(`{"event":"something"}`, "x", ""); len(evs) != 0 {
 		t.Errorf("unknown: %v", evs)
+	}
+}
+
+// The plugin's real payload, run through node as OpenCode runs it: the event's session id reaches `mesh hook opencode`
+// (so a child session's turn cannot end its parent's), an abort's name is forwarded (DecodeHook classifies it), the
+// idle pair is reported once per session, and the `question` refusal applies to a worker but not a root.
+func TestTheMeshPluginForwardsTheEventAndItsSession(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node to run the plugin with")
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "hook.log")
+	fake := "#!/bin/sh\nbody=$(cat)\nprintf '%s\\n%s\\n' \"$*\" \"$body\" >> " + log + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "mesh"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := filepath.Abs("../../../share/opencode/mesh-plugin.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `const m = await import(process.argv[1])
+const h = await m.MeshPlugin()
+process.env.AGENT_MESH_STATE = "/state"
+process.env.AGENT_MESH_AGENT = "a1"
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+await h.event({ event: { type: "session.status", properties: { sessionID: "ses_child", status: { type: "idle" } } } })
+await h.event({ event: { type: "session.idle", properties: { sessionID: "ses_child" } } })
+await h.event({ event: { type: "session.idle", properties: { sessionID: "ses_other" } } })
+await h.event({ event: { type: "session.error", properties: { sessionID: "ses_child", error: { name: "MessageAbortedError", data: { message: "aborted" } } } } })
+const out = {}
+process.env.AGENT_MESH_ROLE = "worker"
+try { await h["tool.execute.before"]({ tool: "question" }); out.worker = false } catch { out.worker = true }
+process.env.AGENT_MESH_ROLE = "root"
+try { await h["tool.execute.before"]({ tool: "question" }); out.root = true } catch { out.root = false }
+await sleep(1500)
+console.log(JSON.stringify(out))`
+	cmd := exec.Command(node, "--input-type=module", "-e", script, "file://"+file)
+	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
+	res, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v: %s", err, res)
+	}
+	var answers map[string]bool
+	if err := json.Unmarshal(res, &answers); err != nil {
+		t.Fatal(err)
+	}
+	if !answers["worker"] || !answers["root"] {
+		t.Errorf("the question refusal: worker refused %v, root allowed %v", answers["worker"], answers["root"])
+	}
+	raw, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bodies []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "{") {
+			bodies = append(bodies, line)
+		}
+	}
+	if len(bodies) != 3 {
+		t.Fatalf("hook reports: %q", raw)
+	}
+	for _, want := range []string{
+		`"event":"idle","sessionID":"ses_child"`,
+		`"event":"idle","sessionID":"ses_other"`,
+		`"sessionID":"ses_child","error":{"name":"MessageAbortedError"`,
+	} {
+		found := false
+		for _, b := range bodies {
+			if strings.Contains(b, want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no report holds %s: %q", want, bodies)
+		}
 	}
 }
 

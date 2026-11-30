@@ -99,9 +99,11 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 	}), nil
 }
 
-// DecodeHook reads the mesh plugin's event (`share/opencode/mesh-plugin.js`): a turn's end is a TurnEnded, a failed
-// one a TurnFailed. A payload it can't read is a DecodeError; an event it doesn't know, or one of another session,
-// is nothing.
+// DecodeHook reads the mesh plugin's event (`share/opencode/mesh-plugin.js`). A turn's end is a TurnEnded. A turn that
+// failed is classified here, by one rule: the abort error is an idle end (as the poll treats `MessageAbortedError`), a
+// usage or availability error is a RateLimited (the poll's `ClassifyReplyError`, so a limit the plugin reports first is
+// not overwritten as a plain error), and everything else a TurnFailed. A payload it can't read is a DecodeError; an
+// event it doesn't know, or one of another session (a subagent's child session), is nothing.
 func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
 	m := req.Msg
 	out := &adapterv1.DecodeHookResponse{}
@@ -112,6 +114,12 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	var p struct {
 		Event     string `json:"event"`
 		SessionID string `json:"sessionID"`
+		Error     *struct {
+			Name         string `json:"name"`
+			Message      string `json:"message"`
+			StatusCode   int    `json:"statusCode"`
+			ResponseBody string `json:"responseBody"`
+		} `json:"error"`
 	}
 	if err := json.Unmarshal(m.Payload, &p); err != nil {
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_DecodeError{DecodeError: &adapterv1.DecodeError{Error: err.Error()}}})
@@ -124,8 +132,32 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	case "idle":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
 	case "error":
-		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{
-			Error: "the model call failed (the daemon's poll of opencode.db names a usage limit with its reset)"}}})
+		e := p.Error
+		if e == nil {
+			e = &struct {
+				Name         string `json:"name"`
+				Message      string `json:"message"`
+				StatusCode   int    `json:"statusCode"`
+				ResponseBody string `json:"responseBody"`
+			}{}
+		}
+		if e.Name == "MessageAbortedError" {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+			return connect.NewResponse(out), nil
+		}
+		if hit, ok := ClassifyReplyError("hook", e.Name, e.Message, e.ResponseBody, e.StatusCode); ok {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{
+				Message: hit.Message, ResetIn: hit.ResetIn}}})
+			return connect.NewResponse(out), nil
+		}
+		text := firstLine(e.Message)
+		if text == "" {
+			text = firstLine(e.Name)
+		}
+		if text == "" {
+			text = "the model call failed"
+		}
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{Error: text}}})
 	}
 	return connect.NewResponse(out), nil
 }

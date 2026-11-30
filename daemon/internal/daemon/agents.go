@@ -870,6 +870,21 @@ var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
 // mayStart is who may start which role: a device any, the root workers and read-only agents, a worker only
 // read-only agents.
+// roleEnvName is the agent's role as its environment names it (`AGENT_MESH_ROLE`), for a CLI plugin that must know
+// whether its terminal is the user's (a root's is; a worker's is not).
+func roleEnvName(r v1.AgentRole) string {
+	switch r {
+	case v1.AgentRole_AGENT_ROLE_ROOT:
+		return "root"
+	case v1.AgentRole_AGENT_ROLE_ASKER:
+		return "asker"
+	case v1.AgentRole_AGENT_ROLE_REVIEWER:
+		return "reviewer"
+	default:
+		return "worker"
+	}
+}
+
 func mayStart(c v1.ActorClass, role v1.AgentRole) bool {
 	switch c {
 	case v1.ActorClass_ACTOR_CLASS_DEVICE:
@@ -937,6 +952,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	env["TERM"], env["COLORTERM"] = "xterm-256color", "truecolor"
 	env[client.TokenEnv], env[client.StateEnv] = token, d.paths.Dir
 	env["AGENT_MESH_AGENT"], env["AGENT_MESH_RUN"] = a.Id, a.RunId
+	env["AGENT_MESH_ROLE"] = roleEnvName(a.Role)
 	env[client.RunDirEnv] = d.paths.RunDir(a.RunId)
 	if s := d.rt.cfg.Share; filepath.IsAbs(s) {
 		env[client.ShareEnv] = s
