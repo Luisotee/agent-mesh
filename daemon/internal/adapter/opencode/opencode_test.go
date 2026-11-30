@@ -200,8 +200,8 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 	share := t.TempDir()
 	mcpPath := filepath.Join(t.TempDir(), "mcp.json")
 	mcpDoc := `{"mcpServers": {
-		"context7": {"type": "http", "url": "https://mcp.context7.com/mcp"},
-		"playwright": {"type": "stdio", "command": "npx", "args": ["-y", "@playwright/mcp"], "env": {"NODE_ENV": "test"}}
+		"context7": {"type": "http", "url": "https://mcp.context7.com/mcp", "headers": {"Authorization": "Bearer ${CTX_KEY}"}},
+		"playwright": {"type": "stdio", "command": "npx", "args": ["-y", "${PW_PKG:-@playwright/mcp}"], "env": {"NODE_ENV": "test", "TOKEN": "${PW_TOKEN}"}}
 	}}`
 	if err := os.WriteFile(mcpPath, []byte(mcpDoc), 0o600); err != nil {
 		t.Fatal(err)
@@ -209,7 +209,7 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(),
 		Binary: "/opt/opencode", Model: "opencode/beam-free",
-		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share},
+		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share, "CTX_KEY": "ctx-secret", "PW_TOKEN": "pw-secret"},
 		Lean: &adapterv1.LeanLaunch{McpConfigPath: mcpPath},
 	}))
 	if err != nil {
@@ -224,6 +224,7 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 			Command     []string          `json:"command"`
 			Environment map[string]string `json:"environment"`
 			URL         string            `json:"url"`
+			Headers     map[string]string `json:"headers"`
 			Enabled     bool              `json:"enabled"`
 		} `json:"mcp"`
 		Permission map[string]map[string]string `json:"permission"`
@@ -243,9 +244,41 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 	if !ok || ctx7.Type != "remote" || ctx7.URL != "https://mcp.context7.com/mcp" || !ctx7.Enabled {
 		t.Errorf("context7 = %+v", ctx7)
 	}
+	// `${VAR}` is Claude's substitution in a server's config; OpenCode takes only `{env:VAR}`, so the launch expands it.
+	if got := ctx7.Headers["Authorization"]; got != "Bearer ctx-secret" {
+		t.Errorf("context7's headers = %v", ctx7.Headers)
+	}
 	pw, ok := cfg.Mcp["playwright"]
 	if !ok || pw.Type != "local" || !pw.Enabled || !reflect.DeepEqual(pw.Command, []string{"npx", "-y", "@playwright/mcp"}) || pw.Environment["NODE_ENV"] != "test" {
 		t.Errorf("playwright = %+v", pw)
+	}
+	if got := pw.Environment["TOKEN"]; got != "pw-secret" {
+		t.Errorf("playwright's env = %v", pw.Environment)
+	}
+
+	// A root keeps the delegate-family skills (a plain OpenCode chat is a root, and a root starts meshes); its other
+	// launches still get the share's skills.
+	rootRes, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+		AgentId: "r1", Role: agentmeshv1.AgentRole_AGENT_ROLE_ROOT, Cwd: t.TempDir(), Repo: t.TempDir(),
+		Binary: "/opt/opencode", Env: map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rootCfg struct {
+		Skills struct {
+			Paths []string `json:"paths"`
+		} `json:"skills"`
+		Permission map[string]map[string]string `json:"permission"`
+	}
+	if err := json.Unmarshal([]byte(rootRes.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &rootCfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(rootCfg.Skills.Paths) != 1 {
+		t.Errorf("a root's skills paths = %v", rootCfg.Skills.Paths)
+	}
+	if len(rootCfg.Permission["skill"]) != 0 {
+		t.Errorf("a root's skills are denied: %v", rootCfg.Permission["skill"])
 	}
 }
 

@@ -28,6 +28,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1/adapterv1connect"
+	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
@@ -618,8 +619,9 @@ func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
 // OpenCode 1.19.6's `mcp` map: `{"type": "local", "command": [...], "environment": {...}, "enabled": true}` from a
 // command and its args, `{"type": "remote", "url": …, "headers": {...}, "enabled": true}` from a url. A server with
 // neither is left out; the file is the daemon's own (mode 0600, since a server's config may carry secrets), so an
-// unreadable one is a bug, not a user's input.
-func mcpServers(path string) (map[string]any, error) {
+// unreadable one is a bug, not a user's input. `${VAR}` and `${VAR:-default}` are expanded from the launch's env, as
+// Claude Code does for its own config: OpenCode substitutes only `{env:VAR}`, so a `${…}` would reach it literally.
+func mcpServers(path string, env map[string]string) (map[string]any, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -636,24 +638,54 @@ func mcpServers(path string) (map[string]any, error) {
 	if err := json.Unmarshal(b, &doc); err != nil {
 		return nil, err
 	}
+	expand := func(v string) string { return expandEnv(v, env) }
 	out := map[string]any{}
 	for name, s := range doc.McpServers {
 		switch {
 		case s.URL != "":
-			server := map[string]any{"type": "remote", "url": s.URL, "enabled": true}
+			server := map[string]any{"type": "remote", "url": expand(s.URL), "enabled": true}
 			if len(s.Headers) > 0 {
-				server["headers"] = s.Headers
+				headers := make(map[string]string, len(s.Headers))
+				for k, v := range s.Headers {
+					headers[k] = expand(v)
+				}
+				server["headers"] = headers
 			}
 			out[name] = server
 		case s.Command != "":
-			server := map[string]any{"type": "local", "command": append([]string{s.Command}, s.Args...), "enabled": true}
+			command := make([]string, 0, len(s.Args)+1)
+			command = append(command, expand(s.Command))
+			for _, a := range s.Args {
+				command = append(command, expand(a))
+			}
+			server := map[string]any{"type": "local", "command": command, "enabled": true}
 			if len(s.Env) > 0 {
-				server["environment"] = s.Env
+				vars := make(map[string]string, len(s.Env))
+				for k, v := range s.Env {
+					vars[k] = expand(v)
+				}
+				server["environment"] = vars
 			}
 			out[name] = server
 		}
 	}
 	return out, nil
+}
+
+// envRef is `${NAME}` or `${NAME:-default}`: Claude Code's substitution in an MCP server's config.
+var envRef = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}`)
+
+// expandEnv substitutes each `${NAME}` with the launch environment's value (empty when unset, as Claude does) and
+// `${NAME:-default}` with the default when the value is unset or empty.
+func expandEnv(s string, env map[string]string) string {
+	return envRef.ReplaceAllStringFunc(s, func(m string) string {
+		parts := envRef.FindStringSubmatch(m)
+		v, ok := env[parts[1]]
+		if (!ok || v == "") && parts[2] != "" {
+			return parts[2]
+		}
+		return v
+	})
 }
 
 // PlanLaunch builds the OpenCode launch command and per-launch environment (`OPENCODE_CONFIG_CONTENT`,
@@ -710,18 +742,21 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	// The mesh's skills, per launch and never installed into the user's own config: the share's `skills/` folder is in
 	// OpenCode's own SKILL.md format, and an inline source list replaces the user's paths for this launch, which is
-	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from
-	// every OpenCode agent, since one is never a root: their listing is tokens a worker does not spend.
+	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a
+	// worker, a planner, an asker and a reviewer, whose listing is tokens they do not spend; a root keeps them (a plain
+	// OpenCode chat started from the app is a root, and a root starts meshes).
 	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
 		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
-		perm["skill"] = map[string]string{
-			"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
+		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+			perm["skill"] = map[string]string{
+				"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
+			}
 		}
 	}
 	// The MCP servers the daemon chose for this launch (the user's Claude config read through `claude.mcp`,
 	// `claude.mcp_keep` and the spawn's names), in OpenCode's own `mcp` shape.
 	if m.Lean != nil && m.Lean.McpConfigPath != "" {
-		servers, err := mcpServers(m.Lean.McpConfigPath)
+		servers, err := mcpServers(m.Lean.McpConfigPath, env)
 		if err != nil {
 			return nil, err
 		}

@@ -224,10 +224,11 @@ func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string
 	if err != nil {
 		return err
 	}
-	if !d.leanOn(ctx) || mode == claude.MCPInherit {
-		why := "claude.lean is off"
-		if d.leanOn(ctx) {
-			why = "claude.mcp is `inherit`"
+	lean := d.leanOn(ctx)
+	if mode == claude.MCPInherit || (kind == claude.Kind && !lean) {
+		why := "claude.mcp is `inherit`"
+		if kind == claude.Kind && !lean {
+			why = "claude.lean is off"
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("mcp has nothing to add: %s, so every agent loads all of the user's servers already", why))
 	}
@@ -320,9 +321,14 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 			}
 			continue
 		}
-		_, loaded, _, err := d.mcpLoad(r, other, env, cache)
+		mode, loaded, _, err := d.mcpLoad(r, other, env, cache)
 		if err != nil {
 			return nil, err
+		}
+		if other.Kind == opencode.Kind && mode == claude.MCPInherit {
+			// No file: it loads the user's own OpenCode config, which this daemon does not read as the source of the
+			// lease, so it cannot be said to hold anything unnamed.
+			continue
 		}
 		for _, n := range loaded {
 			if exclSet[n] {
@@ -372,7 +378,12 @@ func (d *Daemon) noteHeldUnnamed(tx *store.Tx, a *v1.Agent) (bool, error) {
 		left = append(left, fmt.Sprintf("%s (held by %s)", n, holderLabelOrElse(h, a.RunId)))
 	}
 	slices.Sort(left)
-	_, err = tellTx(tx, a, "left this repo's exclusive MCP server(s) out of your MCP file: "+strings.Join(left, ", ")+" (`mesh tools add <name>` once the holder is done)")
+	// `mesh tools add` starts a lean Claude session only; an OpenCode agent takes a server back on a resume.
+	bringBack := "`mesh tools add <name>` once the holder is done"
+	if a.Kind == opencode.Kind {
+		bringBack = "`mesh resume " + a.Name + " --mcp <name>` once the holder is done"
+	}
+	_, err = tellTx(tx, a, "left this repo's exclusive MCP server(s) out of your MCP file: "+strings.Join(left, ", ")+" ("+bringBack+")")
 	return err == nil, err
 }
 

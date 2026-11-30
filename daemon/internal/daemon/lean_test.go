@@ -198,9 +198,6 @@ func TestSpawnRefusesMCPServersTheUsersConfigLacksAndOnesAnAgentCannotTake(t *te
 	if err := spawn("claude", "nope"); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("an unknown server: %v", err)
 	}
-	if err := spawn("opencode", "context7"); err != nil {
-		t.Errorf("an opencode agent: %v", err)
-	}
 	if err := spawn("agy", "context7"); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("an agy agent: %v", err)
 	}
@@ -210,6 +207,10 @@ func TestSpawnRefusesMCPServersTheUsersConfigLacksAndOnesAnAgentCannotTake(t *te
 	}
 	if err := spawn("claude", "context7"); code(err) != connect.CodeFailedPrecondition {
 		t.Errorf("with claude.lean off: %v", err)
+	}
+	// claude.lean is Claude's: an OpenCode agent's per-launch config is written whatever it says.
+	if err := spawn("opencode", "context7"); err != nil {
+		t.Errorf("an opencode agent with claude.lean off: %v", err)
 	}
 }
 
