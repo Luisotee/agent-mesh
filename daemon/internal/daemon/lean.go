@@ -12,6 +12,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -86,14 +87,45 @@ func filterAddedPlugins(xs, added []string) []string {
 // OPENCODE_CONFIG_CONTENT); the other fields are Claude's. env is the agent's.
 func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]string) (*adapterv1.LeanLaunch, error) {
 	if a.Kind == opencode.Kind {
-		// An OpenCode agent's MCP servers, the same policy as a lean Claude one; the adapter inlines them into
-		// OPENCODE_CONFIG_CONTENT. `inherit` (or `mcp_all`) leaves them to the user's own OpenCode config, which loads
-		// anyway, so there is no file, and `claude.lean` (Claude's bundled-tool tax) does not apply to OpenCode.
-		path, err := d.writeMCPFile(d.store.Read(ctx), a, env)
-		if err != nil || path == "" {
+		// An OpenCode agent's MCP servers, the same policy as a lean Claude one (the adapter inlines them into
+		// OPENCODE_CONFIG_CONTENT); `inherit` leaves them to the user's own config, so there is no file. The lean
+		// session is OpenCode's own (`opencode.lean`): the user's global config is kept out of the launch (its MCP
+		// servers and skills cost ~75.9k of a ~89.7k-token first call, measured 2026-11-30), and the tools and skills
+		// below are cut.
+		pc, err := d.writeMCPFile(d.store.Read(ctx), a, env)
+		if err != nil {
 			return nil, err
 		}
-		return &adapterv1.LeanLaunch{McpConfigPath: path}, nil
+		lean := &adapterv1.LeanLaunch{McpConfigPath: pc}
+		if d.opencodeLeanOn(d.store.Read(ctx)) {
+			lean.Lean = true
+			root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
+			hidden, err := d.settingStrings(d.store.Read(ctx), "opencode.skills_hidden")
+			if err != nil {
+				return nil, err
+			}
+			if !root {
+				more, err := d.settingStrings(d.store.Read(ctx), "opencode.worker_skills_hidden")
+				if err != nil {
+					return nil, err
+				}
+				hidden = append(hidden, more...)
+			}
+			deny, err := d.settingStrings(d.store.Read(ctx), "opencode.deny_tools")
+			if err != nil {
+				return nil, err
+			}
+			if adapter.ReadOnly(a.Role) {
+				more, err := d.settingStrings(d.store.Read(ctx), "opencode.read_only_deny_tools")
+				if err != nil {
+					return nil, err
+				}
+				deny = append(deny, more...)
+			}
+			lean.HiddenSkills = dedupe(hidden)
+			lean.DenyTools = dedupe(deny)
+		}
+		return lean, nil
 	}
 	if a.Kind != claude.Kind || !d.leanOn(ctx) {
 		return nil, nil
@@ -391,6 +423,63 @@ func (d *Daemon) noteHeldUnnamed(tx *store.Tx, a *v1.Agent) (bool, error) {
 	slices.Sort(left)
 	_, err = tellTx(tx, a, "left this repo's exclusive MCP server(s) out of your MCP file: "+strings.Join(left, ", ")+" ("+bringBackNote(a, "<name>")+")")
 	return err == nil, err
+}
+
+// opencodeLeanOn reports `opencode.lean` (an unreadable setting keeps the default: lean): the launch gets its own
+// XDG_CONFIG_HOME, so the user's global OpenCode config (MCP servers, skills, custom providers) does not load.
+func (d *Daemon) opencodeLeanOn(r store.Reader) bool {
+	v, err := d.Setting(r, "opencode.lean")
+	on, ok := v.(bool)
+	return err != nil || !ok || on
+}
+
+// opencodeConfigDir prepares an OpenCode agent's own XDG_CONFIG_HOME and returns it: `opencode/AGENTS.md` is the
+// user's global one (else `~/.claude/CLAUDE.md`), so the rules they give every OpenCode session still reach an agent,
+// while their global config (MCP servers, skills, custom providers) does not.
+func (d *Daemon) opencodeConfigDir(a *v1.Agent, env map[string]string) (string, error) {
+	home := env["HOME"]
+	dir := filepath.Join(d.paths.Agent(a.Id), "opencode-xdg")
+	cfg := filepath.Join(dir, "opencode")
+	if err := os.MkdirAll(cfg, 0o700); err != nil {
+		return "", err
+	}
+	xdg := env["XDG_CONFIG_HOME"]
+	if xdg == "" && home != "" {
+		xdg = filepath.Join(home, ".config")
+	}
+	// Only OpenCode's own config is replaced: every other CLI the agent's shell runs (gh, gcloud, wrangler, netlify,
+	// sentry) reads the same XDG_CONFIG_HOME, so their entries are linked in and keep working while `opencode/` is the
+	// mesh's. Best effort: an unreadable entry fails no launch.
+	if xdg != "" {
+		if entries, err := os.ReadDir(xdg); err == nil {
+			for _, e := range entries {
+				name := e.Name()
+				if name == "opencode" {
+					continue
+				}
+				link := filepath.Join(dir, name)
+				if _, err := os.Lstat(link); err == nil {
+					continue
+				}
+				_ = os.Symlink(filepath.Join(xdg, name), link)
+			}
+		}
+	}
+	var src []string
+	if xdg != "" {
+		src = append(src, filepath.Join(xdg, "opencode", "AGENTS.md"))
+	}
+	if home != "" {
+		src = append(src, filepath.Join(home, ".claude", "CLAUDE.md"))
+	}
+	for _, path := range src {
+		b, err := os.ReadFile(path)
+		if err != nil || len(b) == 0 {
+			continue
+		}
+		return dir, fsutil.WriteAtomic(filepath.Join(cfg, "AGENTS.md"), b, 0o600)
+	}
+	return dir, nil
 }
 
 // leanSetting reads `claude.lean` (an unreadable setting keeps the default: lean).

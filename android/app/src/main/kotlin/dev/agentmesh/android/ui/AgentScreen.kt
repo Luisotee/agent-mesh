@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
@@ -63,8 +62,9 @@ import dev.agentmesh.gen.agentmesh.v1.Run
 /**
  * One agent, chat first: its conversation is the screen, with the mesh's messages to and from it as cards in place. The top
  * bar has its vendor and state, `>_` to swap the chat for its terminal, and ⋯ for the details
- * (pull requests, the agent tree, cost, branch, a message to it, Stop). Under it, the model (a tap changes it) and a strip with
- * the agent's tree: a tap switches agent. [initialTab] only says which view opens: the terminal, or else the chat.
+ * (pull requests, the agent tree, cost, branch, a message to it, Shut down). Under it, a strip with the agent's tree: a
+ * tap switches agent. The composer bar below holds the model, the file attach and the context meter. [initialTab] only
+ * says which view opens: the terminal, or else the chat.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +84,8 @@ fun AgentScreen(
     val prefs = LocalContainer.current.prefs
     val actionScope = androidx.compose.runtime.rememberCoroutineScope()
     val draft = rememberTextFieldState(remember(runtime.hostId, agentId) { prefs.draft(runtime.hostId, agentId) })
+    // Staged files live here beside the draft, so the chat↔terminal toggle (which disposes the chat) doesn't lose them.
+    val attachments = remember(runtime.hostId, agentId) { androidx.compose.runtime.mutableStateOf(emptyList<dev.agentmesh.android.chat.Attached>()) }
     LaunchedEffect(draft, runtime.hostId, agentId) {
         snapshotFlow { draft.text.toString() }.drop(1).debounce(400).collect { prefs.setDraft(runtime.hostId, agentId, it) }
     }
@@ -141,11 +143,6 @@ fun AgentScreen(
         }
         val row = screen.row
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
-            // The model the agent runs on (a tap changes it) and a switch under way.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ModelChip(runtime, agent, canChange = canAct, modifier = Modifier.widthIn(max = 260.dp))
-                PendingSwitch(agent, Modifier.weight(1f))
-            }
             TreeStrip(row, agent, waits = screen.waits, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
             AnimatedContent(
                 terminal, Modifier.weight(1f),
@@ -153,7 +150,7 @@ fun AgentScreen(
                 label = "chat-or-terminal",
             ) { showTerminal ->
                 if (showTerminal) TerminalTab(runtime, agentId, Modifier.fillMaxSize())
-                else ChatTab(runtime, agentId, Modifier.fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope)
+                else ChatTab(runtime, agentId, Modifier.fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments)
             }
         }
         if (details) DetailsSheetLive(
