@@ -283,14 +283,30 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 		}
 		return out
 	}
-	for _, tier := range []string{"mid", "strong"} {
+	// Free models never build: an OpenCode build tier is Go only (a host without Go has no OpenCode build model).
+	for _, tier := range []string{"light", "mid", "strong"} {
 		got := chainOf("tiers.opencode." + tier + ".model")
-		if got[0] != "opencode/deepseek-v4.1-flash-free" || got[len(got)-1] != "free" ||
-			got[len(got)-3] != "opencode/beam-free" || got[len(got)-2] != "opencode/flint-40b-free" {
-			t.Errorf("opencode %s chain = %v: want DeepSeek first, beam and flint just before free", tier, got)
+		if len(got) != 1 || got[0] != "opencode-go/deepseek-v4.1-flash" {
+			t.Errorf("opencode %s chain = %v: want DeepSeek on Go only (free models are for askers and reviewers)", tier, got)
+		}
+	}
+	allowed := def("opencode.go_models").([]any)
+	if len(allowed) != len(opencodeGoAllowed) {
+		t.Fatalf("opencode.go_models = %v, want the shipped DeepSeek-or-cheaper list %v", allowed, opencodeGoAllowed)
+	}
+	for i, m := range opencodeGoAllowed {
+		if allowed[i] != m {
+			t.Errorf("opencode.go_models[%d] = %v, want %s", i, allowed[i], m)
 		}
 	}
 	for key, want := range map[string]any{
+		"quota_stop.claude":                 90.0,
+		"quota_stop_weekly.claude":          90.0,
+		"quota_stop.agy":                    100.0, // may run out
+		"quota_stop_weekly.agy":             100.0,
+		"quota_stop.opencode-go":            100.0,
+		"quota_stop_weekly.opencode-go":     100.0,
+		"opencode.compact_at":               110000.0,
 		"tiers.agy.light.effort":            "medium",
 		"tiers.claude.strong.effort":        "high",
 		"tiers.claude.strong.exec_effort":   "medium", // Opus executes a plan at medium

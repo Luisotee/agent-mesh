@@ -51,7 +51,7 @@ func (d *Daemon) ResolveModel(ctx context.Context, req *connect.Request[v1.Resol
 		}
 		lim := d.reserveLimits(r, kind)
 		now := d.now()
-		for _, c := range d.expandChain(kind, chain) {
+		for _, c := range d.allowGoChain(r, d.expandChain(kind, chain)) {
 			if c == "" || (kind == opencode.Kind && c == opencode.FreeFamily) {
 				continue
 			}
@@ -95,6 +95,11 @@ func (d *Daemon) standing(r store.Reader, kind, model, effort string, lim reserv
 				return fmt.Sprintf("takes only PR reviews (%d%% left)", hit.left)
 			}
 			return fmt.Sprintf("at the reserve (%d%% left)", hit.left)
+		}
+	}
+	if goModel(kind, model) && !lim.off() {
+		if hit := d.goModelAtReserveCached(model, lim, false); hit != nil {
+			return fmt.Sprintf("at the reserve (%s at %.0f%%)", hit.key, hit.used)
 		}
 	}
 	return ""

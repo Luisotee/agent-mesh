@@ -28,6 +28,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1/adapterv1connect"
+	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
@@ -122,6 +123,12 @@ type ModelCaps struct {
 }
 
 // ModelInfo is one entry parsed from `opencode models --verbose`.
+type ModelLimits struct {
+	Context int `json:"context"`
+	Input   int `json:"input"`
+	Output  int `json:"output"`
+}
+
 type ModelInfo struct {
 	ID           string         `json:"id"`
 	ProviderID   string         `json:"providerID"`
@@ -130,6 +137,7 @@ type ModelInfo struct {
 	Cost         ModelCost      `json:"cost"`
 	Capabilities ModelCaps      `json:"capabilities"`
 	Variants     map[string]any `json:"variants"`
+	Limit        ModelLimits    `json:"limit"`
 }
 
 var modelHeaderRE = regexp.MustCompile(`(?m)^([A-Za-z0-9_.-]+/[A-Za-z0-9_.:@/-]+)[ \t]*\r?$`)
@@ -389,6 +397,14 @@ func AgentName(model, effort string) string {
 	return "mesh-" + hex.EncodeToString(u[:])[:6]
 }
 
+// PlanAgentName is the agent name of a worker in its plan phase: the same deterministic naming under a prefix of its
+// own, so a plan launch never reuses the agent a session's last message ran on (the built-in `plan` agent keeps a
+// session's stored model, so `-m` does not hold under its name), and a re-plan or a quota switch holds the model.
+func PlanAgentName(model, effort string) string {
+	u := uuid.NewSHA1(uuid.NameSpaceURL, []byte("plan|"+model+"|"+effort))
+	return "mesh-plan-" + hex.EncodeToString(u[:])[:6]
+}
+
 type orderedKV struct {
 	key string
 	val string
@@ -606,6 +622,79 @@ func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
 	return string(b), nil
 }
 
+// mcpServers reads a launch's MCP file (the daemon's `{"mcpServers": …}`, Claude's shape) and translates it into
+// OpenCode 1.19.6's `mcp` map: `{"type": "local", "command": [...], "environment": {...}, "enabled": true}` from a
+// command and its args, `{"type": "remote", "url": …, "headers": {...}, "enabled": true}` from a url. A server with
+// neither is left out; the file is the daemon's own (mode 0600, since a server's config may carry secrets), so an
+// unreadable one is a bug, not a user's input. `${VAR}` and `${VAR:-default}` are expanded from the launch's env, as
+// Claude Code does for its own config: OpenCode substitutes only `{env:VAR}`, so a `${…}` would reach it literally.
+func mcpServers(path string, env map[string]string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		McpServers map[string]struct {
+			Command string            `json:"command"`
+			Args    []string          `json:"args"`
+			Env     map[string]string `json:"env"`
+			URL     string            `json:"url"`
+			Headers map[string]string `json:"headers"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	expand := func(v string) string { return expandEnv(v, env) }
+	out := map[string]any{}
+	for name, s := range doc.McpServers {
+		switch {
+		case s.URL != "":
+			server := map[string]any{"type": "remote", "url": expand(s.URL), "enabled": true}
+			if len(s.Headers) > 0 {
+				headers := make(map[string]string, len(s.Headers))
+				for k, v := range s.Headers {
+					headers[k] = expand(v)
+				}
+				server["headers"] = headers
+			}
+			out[name] = server
+		case s.Command != "":
+			command := make([]string, 0, len(s.Args)+1)
+			command = append(command, expand(s.Command))
+			for _, a := range s.Args {
+				command = append(command, expand(a))
+			}
+			server := map[string]any{"type": "local", "command": command, "enabled": true}
+			if len(s.Env) > 0 {
+				vars := make(map[string]string, len(s.Env))
+				for k, v := range s.Env {
+					vars[k] = expand(v)
+				}
+				server["environment"] = vars
+			}
+			out[name] = server
+		}
+	}
+	return out, nil
+}
+
+// envRef is `${NAME}` or `${NAME:-default}`: Claude Code's substitution in an MCP server's config.
+var envRef = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}`)
+
+// expandEnv substitutes each `${NAME}` with the launch environment's value (empty when unset, as Claude does) and
+// `${NAME:-default}` with the default when the value is unset or empty.
+func expandEnv(s string, env map[string]string) string {
+	return envRef.ReplaceAllStringFunc(s, func(m string) string {
+		parts := envRef.FindStringSubmatch(m)
+		v, ok := env[parts[1]]
+		if (!ok || v == "") && parts[2] != "" {
+			return parts[2]
+		}
+		return v
+	})
+}
+
 // PlanLaunch builds the OpenCode launch command and per-launch environment (`OPENCODE_CONFIG_CONTENT`,
 // `OPENCODE_DISABLE_AUTOUPDATE`, and `OPENCODE_PERMISSION` when read-only or planning).
 func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1.PlanLaunchRequest]) (*connect.Response[adapterv1.PlanLaunchResponse], error) {
@@ -631,6 +720,11 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		effort = namedEffort
 	}
 	agentName := AgentName(model, effort)
+	if m.PlanMode {
+		// The plan phase runs as the mesh's own plan agent: the built-in `plan` agent stores the session's model, so a
+		// re-plan or a switch would run on the old one (`AgentName`'s per-model names exist for that).
+		agentName = PlanAgentName(model, effort)
+	}
 	agentCfg := map[string]any{
 		"mode": "primary",
 	}
@@ -653,6 +747,30 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if err != nil {
 		return nil, err
 	}
+	// The mesh's skills, per launch and never installed into the user's own config: the share's `skills/` folder is in
+	// OpenCode's own SKILL.md format, and an inline source list replaces the user's paths for this launch, which is
+	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a
+	// worker, a planner, an asker and a reviewer, whose listing is tokens they do not spend; a root keeps them (a plain
+	// OpenCode chat started from the app is a root, and a root starts meshes).
+	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
+		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
+		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+			perm["skill"] = map[string]string{
+				"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
+			}
+		}
+	}
+	// The MCP servers the daemon chose for this launch (the user's Claude config read through `claude.mcp`,
+	// `claude.mcp_keep` and the spawn's names), in OpenCode's own `mcp` shape.
+	if m.Lean != nil && m.Lean.McpConfigPath != "" {
+		servers, err := mcpServers(m.Lean.McpConfigPath, env)
+		if err != nil {
+			return nil, err
+		}
+		if len(servers) > 0 {
+			cfg["mcp"] = servers
+		}
+	}
 	cfg["permission"] = perm
 	// The guards are files of the installed share; a meshd with no share has no protocol for its agents either, so it is
 	// no real launch. Every agent's bash refuses a kill by pattern (kill-guard.js); a read-only or planning agent's also
@@ -673,6 +791,26 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			plugins = append(plugins, guard("edit-guard.js"))
 		}
 		cfg["plugin"] = plugins
+	}
+	// An OpenCode Go conversation compacts at the mesh's threshold (OpenCode would otherwise use the model's ~1M
+	// context). OpenCode requires all three `limit` keys, so context and output come from the listing.
+	if m.CompactAt > 0 {
+		if id, ok := strings.CutPrefix(model, "opencode-go/"); ok {
+			ctxLimit, outLimit := 1000000, 32000
+			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
+				if info, ok := listing[model]; ok {
+					if info.Limit.Context > 0 {
+						ctxLimit = info.Limit.Context
+					}
+					if info.Limit.Output > 0 {
+						outLimit = info.Limit.Output
+					}
+				}
+			}
+			cfg["provider"] = map[string]any{"opencode-go": map[string]any{"models": map[string]any{
+				id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
+			}}}
+		}
 	}
 	cfgBytes, err := json.Marshal(cfg)
 	if err != nil {

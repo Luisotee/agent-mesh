@@ -699,15 +699,22 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	}
 	r := d.store.Read(ctx)
 	reuse, reviewedAt, unanswered := reusableReviewer(r, actor, j.last, j.kind)
-	// An OpenCode reviewer that ran on a zero-cost model before the repo was set against them (freemodels.go) is not
-	// sent the new head: a fresh one starts on a model the tier allows, or is refused.
+	// An OpenCode reviewer that ran on a zero-cost model before the repo was set against them (freemodels.go), or on
+	// a Go model the host no longer allows, is not sent the new head: a fresh one starts on a model it may run, or is
+	// refused.
 	var freshNote string
 	var notReused *v1.Agent // retired once its replacement has started
-	if reuse != nil && d.freeOffFor(r, reuse.Kind, reuse.Repo) != "" {
-		d.warmOpenCodeModels(ctx, opencode.Kind)
+	if reuse != nil {
+		if d.freeOffFor(r, reuse.Kind, reuse.Repo) != "" {
+			d.warmOpenCodeModels(ctx, opencode.Kind)
+		}
 		at, _, _ := target(reuse) // where it will run, when a reopen is pending
 		if err := d.checkKept(r, reuse, at); err != nil {
-			freshNote = fmt.Sprintf("%s is on a model its repo keeps code from (repos.no_free_models): a new %s reviewer instead", reuse.Name, j.kind)
+			if !d.goAllowed(r, at) {
+				freshNote = fmt.Sprintf("%s is on an OpenCode Go model the host doesn't allow (opencode.go_models): a new %s reviewer instead", reuse.Name, j.kind)
+			} else {
+				freshNote = fmt.Sprintf("%s is on a model its repo keeps code from (repos.no_free_models): a new %s reviewer instead", reuse.Name, j.kind)
+			}
 			notReused, reuse, unanswered = reuse, nil, true
 		}
 	}

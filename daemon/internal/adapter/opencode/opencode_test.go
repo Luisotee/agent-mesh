@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -158,6 +159,147 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	}
 	if strings.Contains(res2.Msg.Env["OPENCODE_CONFIG_CONTENT"], `"variant"`) {
 		t.Errorf("unexpected variant in %s", res2.Msg.Env["OPENCODE_CONFIG_CONTENT"])
+	}
+}
+
+// expandEnv is Claude Code's `${VAR}` / `${VAR:-default}` substitution, done here because OpenCode substitutes only
+// `{env:VAR}`: unset with no default is empty, an empty value with a default takes the default.
+func TestExpandEnv(t *testing.T) {
+	env := map[string]string{"SET": "v", "EMPTY": ""}
+	for in, want := range map[string]string{
+		"${SET}":             "v",
+		"${UNSET}":           "",
+		"${UNSET:-fallback}": "fallback",
+		"${EMPTY:-fallback}": "fallback",
+		"${SET:-fallback}":   "v",
+		"${EMPTY}":           "",
+		"plain":              "plain",
+		"{env:SET}":          "{env:SET}",
+		"a${SET}b${UNSET}c":  "avbc",
+	} {
+		if got := expandEnv(in, env); got != want {
+			t.Errorf("expandEnv(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A planning launch runs as the plan agent's name, in its own namespace: a plan never reuses the agent a session's last
+// message ran on (the built-in `plan` agent keeps a session's stored model), and an exec launch of the same model and
+// effort gets the plain name.
+func TestPlanModeUsesThePlanAgentName(t *testing.T) {
+	a := New()
+	root := t.TempDir()
+	agentOf := func(plan bool) string {
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: root, Repo: root,
+			Binary: "/opt/opencode", Model: "opencode/beam-free", Effort: "high", PlanMode: plan, DenyEdits: plan,
+			Env: map[string]string{"HOME": root},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, arg := range res.Msg.Argv {
+			if arg == "--agent" && i+1 < len(res.Msg.Argv) {
+				return res.Msg.Argv[i+1]
+			}
+		}
+		return ""
+	}
+	plan, exec := agentOf(true), agentOf(false)
+	if want := PlanAgentName("opencode/beam-free", "high"); plan != want {
+		t.Errorf("the plan launch's agent = %q, want %q", plan, want)
+	}
+	if want := AgentName("opencode/beam-free", "high"); exec != want || exec == plan {
+		t.Errorf("the exec launch's agent = %q, want %q (and not the plan agent)", exec, want)
+	}
+}
+
+// A launch gets the share's skills (its own per-launch source, never the user's), the delegate-family skill IDs denied,
+// and the MCP servers the daemon picked for it, in OpenCode's own `mcp` shape.
+func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
+	a := New()
+	share := t.TempDir()
+	mcpPath := filepath.Join(t.TempDir(), "mcp.json")
+	mcpDoc := `{"mcpServers": {
+		"context7": {"type": "http", "url": "https://mcp.context7.com/mcp", "headers": {"Authorization": "Bearer ${CTX_KEY}"}},
+		"playwright": {"type": "stdio", "command": "npx", "args": ["-y", "${PW_PKG:-@playwright/mcp}"], "env": {"NODE_ENV": "test", "TOKEN": "${PW_TOKEN}"}}
+	}}`
+	if err := os.WriteFile(mcpPath, []byte(mcpDoc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+		AgentId: "w1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(),
+		Binary: "/opt/opencode", Model: "opencode/beam-free",
+		Env:  map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share, "CTX_KEY": "ctx-secret", "PW_TOKEN": "pw-secret"},
+		Lean: &adapterv1.LeanLaunch{McpConfigPath: mcpPath},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Skills struct {
+			Paths []string `json:"paths"`
+		} `json:"skills"`
+		Mcp map[string]struct {
+			Type        string            `json:"type"`
+			Command     []string          `json:"command"`
+			Environment map[string]string `json:"environment"`
+			URL         string            `json:"url"`
+			Headers     map[string]string `json:"headers"`
+			Enabled     bool              `json:"enabled"`
+		} `json:"mcp"`
+		Permission map[string]map[string]string `json:"permission"`
+	}
+	if err := json.Unmarshal([]byte(res.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.ToSlash(filepath.Join(share, "skills")); !reflect.DeepEqual(cfg.Skills.Paths, []string{want}) {
+		t.Errorf("skills paths = %v, want %s", cfg.Skills.Paths, want)
+	}
+	for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
+		if cfg.Permission["skill"][id] != "deny" {
+			t.Errorf("the %s skill is not denied: %v", id, cfg.Permission["skill"])
+		}
+	}
+	ctx7, ok := cfg.Mcp["context7"]
+	if !ok || ctx7.Type != "remote" || ctx7.URL != "https://mcp.context7.com/mcp" || !ctx7.Enabled {
+		t.Errorf("context7 = %+v", ctx7)
+	}
+	// `${VAR}` is Claude's substitution in a server's config; OpenCode takes only `{env:VAR}`, so the launch expands it.
+	if got := ctx7.Headers["Authorization"]; got != "Bearer ctx-secret" {
+		t.Errorf("context7's headers = %v", ctx7.Headers)
+	}
+	pw, ok := cfg.Mcp["playwright"]
+	if !ok || pw.Type != "local" || !pw.Enabled || !reflect.DeepEqual(pw.Command, []string{"npx", "-y", "@playwright/mcp"}) || pw.Environment["NODE_ENV"] != "test" {
+		t.Errorf("playwright = %+v", pw)
+	}
+	if got := pw.Environment["TOKEN"]; got != "pw-secret" {
+		t.Errorf("playwright's env = %v", pw.Environment)
+	}
+
+	// A root keeps the delegate-family skills (a plain OpenCode chat is a root, and a root starts meshes); its other
+	// launches still get the share's skills.
+	rootRes, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+		AgentId: "r1", Role: agentmeshv1.AgentRole_AGENT_ROLE_ROOT, Cwd: t.TempDir(), Repo: t.TempDir(),
+		Binary: "/opt/opencode", Env: map[string]string{"HOME": t.TempDir(), "AGENT_MESH_SHARE": share},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rootCfg struct {
+		Skills struct {
+			Paths []string `json:"paths"`
+		} `json:"skills"`
+		Permission map[string]map[string]string `json:"permission"`
+	}
+	if err := json.Unmarshal([]byte(rootRes.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &rootCfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(rootCfg.Skills.Paths) != 1 {
+		t.Errorf("a root's skills paths = %v", rootCfg.Skills.Paths)
+	}
+	if len(rootCfg.Permission["skill"]) != 0 {
+		t.Errorf("a root's skills are denied: %v", rootCfg.Permission["skill"])
 	}
 }
 
@@ -513,8 +655,16 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 					t.Errorf("%v: edits in %s are denied: %v", role, d, edit)
 				}
 			}
-			if len(perm) != 2 {
-				t.Errorf("%v: permission = %v, want external_directory and edit only", role, perm)
+			// The delegate-family skills are a root's, and an OpenCode agent is never one: their IDs are denied here
+			// rather than listed for the model.
+			skill, _ := perm["skill"].(map[string]any)
+			for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
+				if skill[id] != "deny" {
+					t.Errorf("%v: the %s skill is not denied: %v", role, id, skill)
+				}
+			}
+			if len(perm) != 3 {
+				t.Errorf("%v: permission = %v, want external_directory, edit and skill", role, perm)
 			}
 		}
 	}
@@ -527,6 +677,79 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 		}
 		if strings.Contains(cfgJSON, "share/*") {
 			t.Errorf("env %v: a share rule without a share: %s", e, cfgJSON)
+		}
+	}
+}
+
+// An OpenCode Go launch compacts at the mesh's threshold: the provider block sets the model's `limit.input` (the
+// threshold plus its output reservation) and keeps context and output from the listing. A free model or no value
+// sets no provider block.
+func TestPlanLaunchCompactsAnOpenCodeGoModelAtTheMeshThreshold(t *testing.T) {
+	const listing = `opencode-go/deepseek-v4.1-flash
+{
+  "id": "deepseek-v4.1-flash",
+  "providerID": "opencode-go",
+  "status": "active",
+  "cost": {"input": 0.15, "output": 0.6},
+  "capabilities": {"toolcall": true},
+  "limit": {"context": 1000000, "output": 32000},
+  "release_date": "2026-11-10"
+}
+opencode/beam-free
+{
+  "id": "beam-free",
+  "providerID": "opencode",
+  "status": "active",
+  "cost": {"input": 0, "output": 0},
+  "capabilities": {"toolcall": true},
+  "release_date": "2026-10-05"
+}
+`
+	type req struct {
+		model     string
+		compactAt int32
+	}
+	launch := func(r req) (map[string]any, error) {
+		a := New()
+		a.ListModels = func(context.Context, string, map[string]string) (string, error) { return listing, nil }
+		root := t.TempDir()
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "a1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: filepath.Join(root, "wt"),
+			Repo: filepath.Join(root, "proj"), Binary: "/opt/opencode", Model: r.model, Effort: "high", CompactAt: r.compactAt,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		var cfg map[string]any
+		if err := json.Unmarshal([]byte(res.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &cfg); err != nil {
+			return nil, err
+		}
+		return cfg, nil
+	}
+
+	cfg, err := launch(req{model: "opencode-go/deepseek-v4.1-flash", compactAt: 110000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prov, _ := cfg["provider"].(map[string]any)
+	goProv, _ := prov["opencode-go"].(map[string]any)
+	models, _ := goProv["models"].(map[string]any)
+	modelCfg, _ := models["deepseek-v4.1-flash"].(map[string]any)
+	limit, _ := modelCfg["limit"].(map[string]any)
+	if limit["input"] != float64(130000) || limit["context"] != float64(1000000) || limit["output"] != float64(32000) {
+		t.Errorf("provider limit = %v, want input 130000, context 1000000, output 32000", limit)
+	}
+
+	for name, r := range map[string]req{
+		"a free model": {model: "opencode/beam-free", compactAt: 110000},
+		"no threshold": {model: "opencode-go/deepseek-v4.1-flash", compactAt: 0},
+	} {
+		cfg, err := launch(r)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, ok := cfg["provider"]; ok {
+			t.Errorf("%s: provider block set: %v", name, cfg["provider"])
 		}
 	}
 }

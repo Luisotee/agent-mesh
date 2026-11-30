@@ -44,6 +44,8 @@ describe('attachments', () => {
   })
 
   it('keeps thumbnails under a total size, the newest always', () => {
+    // 16 MB of data URLs, not the 48 MB that let forty 10 MB screenshots' thumbnails and their bitmaps sit in memory.
+    expect(MAX_THUMB_CHARS).toBe(16_000_000)
     thumbs.clear()
     const big = 'x'.repeat(MAX_THUMB_CHARS / 2 - 1)
     keepThumb('/a', big)

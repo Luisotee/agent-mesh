@@ -201,7 +201,10 @@ func feedbackSince(v ghFeedback, inline []ghInline, cursor time.Time) (items []f
 }
 
 // failingChecks names the failed checks of a rollup, with their conclusions and links.
-func failingChecks(rollup []map[string]any) []string {
+func failingChecks(rollup []map[string]any) []string { return failingChecksWith(rollup, nil) }
+
+// failingChecksWith is failingChecks with the check runs' steps, when they were read (checkRunsRan).
+func failingChecksWith(rollup []map[string]any, ran map[string]bool) []string {
 	str := func(c map[string]any, k string) string { s, _ := c[k].(string); return s }
 	var out []string
 	for _, c := range rollup {
@@ -210,7 +213,7 @@ func failingChecks(rollup []map[string]any) []string {
 			if !strings.EqualFold(str(c, "status"), "COMPLETED") {
 				continue
 			}
-			if neverRan(c) {
+			if neverRan(c, ran) {
 				continue // no job ran: no result to tell (checksWord)
 			}
 			name, outcome, link = str(c, "name"), str(c, "conclusion"), str(c, "detailsUrl")
@@ -357,7 +360,8 @@ func (d *Daemon) watchPR(ctx context.Context, a *v1.Agent, p *v1.PullRequest, mo
 	if json.Unmarshal(out, &v) != nil {
 		return
 	}
-	failing := checksWord(v.Rollup) == "failing"
+	ran := d.checkRunsRan(ctx, ghDir(a), m[1], v.HeadRefOid, v.Rollup)
+	failing := checksWordWith(v.Rollup, ran) == "failing"
 	out, err = d.runGH(ctx, ghDir(a), "api", "repos/"+m[1]+"/pulls/"+m[2]+"/comments?per_page=100&sort=created&direction=desc")
 	if err != nil {
 		return
@@ -388,7 +392,7 @@ func (d *Daemon) watchPR(ctx context.Context, a *v1.Agent, p *v1.PullRequest, mo
 	items, newest := feedbackSince(v, inline, cursor)
 	var checks []string
 	if failing && v.HeadRefOid != "" && v.HeadRefOid != p.FailingHead {
-		checks = failingChecks(v.Rollup)
+		checks = failingChecksWith(v.Rollup, ran)
 	}
 	failedHead := p.FailingHead
 	if !failing {

@@ -90,13 +90,16 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	lim := d.reserveLimits(r, kind)
 	var out []string
 	for _, m := range chain {
-		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
+		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
 		if until, _, err := r.ModelHold(kind, m, now); err != nil || !until.IsZero() {
 			continue
 		}
 		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, false) != nil {
+			continue
+		}
+		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
 			continue
 		}
 		out = append(out, m)

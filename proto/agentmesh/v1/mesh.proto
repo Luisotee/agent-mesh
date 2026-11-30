@@ -1562,8 +1562,8 @@ message SpawnAgentRequest {
   // The execution tier, when known before the plan is read; ApproveAgent may name another.
   string exec_tier = 13;
   // Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
-  // such as "playwright" for a frontend worker. A Claude agent only, and only while the claude.lean setting is on
-  // (else every server loads already).
+  // such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
+  // claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
   repeated string mcp = 14;
   // Who runs the review rounds of this worker's PR: "worker", "relay" (the worker runs them as a relay, for a risky PR)
   // or "root"; empty means the `review.by` setting.
@@ -1814,8 +1814,8 @@ message SendMessageRequest {
   // it the agent keeps the about line it has, and the response says which (`about_note`).
   string about = 8;
   // Only for a task from the worker's parent or a device, to a worker (not a root): put it back into planning in the
-  // same conversation. It plans under the deny list, on `tier` (empty: the tier it planned on, else strong) at its
-  // effort or `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
+  // same conversation. It plans under the deny list, on the tier it names (`tier` is required) at its effort or
+  // `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
   bool plan = 9;
   string tier = 10;
   string effort = 11;
@@ -1850,6 +1850,11 @@ message HeldTask {
   google.protobuf.Timestamp created_at = 7;
   // The `about` the task was sent with, applied when it is sent.
   string about = 8;
+  // The task was a re-plan (`SendMessageRequest.plan`): its plan phase is entered when it is sent.
+  bool plan = 9;
+  // The plan tier and effort a re-plan was sent with, applied when it is sent.
+  string tier = 10;
+  string effort = 11;
 }
 
 message ListHeldTasksRequest {
@@ -2265,7 +2270,7 @@ message ResumeAgentRequest {
   string agent = 2;
   // A task to resume it for; empty brings it back as it was.
   string task = 3;
-  // The task has a plan phase (it plans under the deny list, on tier: given, else the tier it had).
+  // The task has a plan phase (it plans under the deny list, on the `tier` it names, which is required).
   bool plan = 4;
   string tier = 5;
   string model = 6;
@@ -2277,8 +2282,9 @@ message ResumeAgentRequest {
   string compact = 10;
   // What the compaction keeps, instead of the default for the task.
   string focus = 11;
-  // Replace the agent's extra MCP servers on resume (Claude only; "none" clears them). Empty carries over what it
-  // had, dropping any exclusive server another live agent now holds.
+  // Replace the agent's extra MCP servers on resume (a Claude or OpenCode agent; "none" clears them, on Claude only:
+  // an OpenCode agent's per-launch config is rebuilt from the settings and these names each launch, so it has nothing
+  // carried over to clear). Empty carries over what it had, dropping any exclusive server another live agent now holds.
   repeated string mcp = 12;
   // With a task: what the agent is for from now on (see `SendMessageRequest.about`).
   string about = 13;

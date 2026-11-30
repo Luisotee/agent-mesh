@@ -119,6 +119,9 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	if model != "" {
+		if kind == opencode.Kind && !d.goAllowed(r, model) {
+			return "", "", d.goRefusal(r, model)
+		}
 		if effort == "" && !(kind == opencode.Kind && model == opencode.FreeFamily) {
 			effort = d.rt.adapters.ModelEffort(context.Background(), kind, model)
 		}
@@ -153,6 +156,9 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", err
 	}
 	chain = d.expandChain(kind, chain)
+	if reviewer && kind == opencode.Kind {
+		chain = d.reviewChain(kind, chain)
+	}
 	if freeOff != "" && kind == opencode.Kind {
 		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {
 			return "", "", err
@@ -224,45 +230,14 @@ func backTier(a *v1.Agent) string {
 	return routeKey(a.Tier, a.Profile)
 }
 
-// replanTier is the tier a re-plan runs on when none is named: the one the agent planned on (still its Tier while it
-// executes), else strong, which is where research and design are planned.
-func replanTier(a *v1.Agent) string {
-	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING || a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
-		if key := routeKey(a.Tier, a.Profile); key != "" {
-			return key
-		}
-	}
-	return "strong"
-}
-
-// replanTarget is the model, effort and tier an agent plans on again. A model or tier named is taken as given; an
-// effort alone is a step up on the model it is on (the tier it runs on, kept for `next`); nothing named is its plan
-// tier (replanTier).
+// replanTarget is the model, effort and tier an agent plans on again. The tier is required: which one fits is the
+// task's, the risk's and the quota's call, not a default. A model a resume also names is taken (the tier still decides
+// its default effort and is recorded), and an effort steps up on it.
 func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort string) (string, string, string, error) {
-	what := a.Name + "'s planning"
-	if a.Pinned && tier == "" && model == "" && effort == "" {
-		return "", "", "", failedPrecondition("%s runs on a named model, which covers its whole task: name the tier to plan on (--tier), "+
-			"or an effort (--effort) to plan on its own model", a.Name)
-	}
-	switch {
-	case model != "":
-		m, e, err := d.pickFor(r, a, "", model, effort, what)
-		return m, e, "", err
-	case tier == "" && effort != "":
-		cm, _, _ := target(a)
-		if err := d.checkKept(r, a, cm); err != nil {
-			return "", "", "", err
-		}
-		keep := routeKey(a.Tier, a.Profile)
-		if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
-			keep = routeKey(a.ExecTier, a.ExecProfile)
-		}
-		return cm, effort, keep, nil
-	}
 	if tier == "" {
-		tier = replanTier(a)
+		return "", "", "", invalid("a re-plan names the tier to plan on: add --tier <tier>")
 	}
-	m, e, err := d.pickFor(r, a, tier, "", effort, what)
+	m, e, err := d.pickFor(r, a, tier, model, effort, a.Name+"'s planning")
 	return m, e, tier, err
 }
 
@@ -270,10 +245,6 @@ func (d *Daemon) replanTarget(r store.Reader, a *v1.Agent, tier, model, effort s
 // and the plan tier's model (or the effort given), by a reopen; ApproveAgent then moves it to execution as after a
 // first plan. A worker already planning under the deny list, with nothing to change, takes the task as more work for its plan (one that entered planning by sending a plan, with no deny list, is reopened under it).
 func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) error {
-	if _, _, cd := target(a); a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && tier == "" && effort == "" && cd {
-		cm, ce, _ := target(a)
-		return d.reserveCheck(tx.Reader, a.RunId, a.Kind, cm, ce, "re-planning "+a.Name, isReviewer(a))
-	}
 	cm, ce, cd := target(a)
 	back := backTier(a)
 	model, eff, planTier, err := d.replanTarget(tx.Reader, a, tier, "", effort)
@@ -759,6 +730,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 		case m.Model != "":
 			model = m.Model
+			if a.Kind == opencode.Kind && !d.goAllowed(tx.Reader, model) {
+				return d.goRefusal(tx.Reader, model)
+			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.
 			if off := d.freeOffFor(tx.Reader, a.Kind, a.Repo); off != "" {
 				if err := d.checkNotFree(a.Repo, off, model); err != nil {
@@ -819,7 +793,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 							return failedPrecondition("every model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain, ", "), soonest.UTC().Format(time.RFC3339))
 						}
-						return failedPrecondition("no free model in the %s %s chain (%s) to move %s to",
+						return failedPrecondition("no model of the %s %s chain (%s) may run (held, or an OpenCode Go model not in `opencode.go_models`); nothing to move %s to",
 							a.Kind, phaseTier, strings.Join(chain, ", "), a.Name)
 					}
 				} else {
@@ -834,6 +808,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 							return failedPrecondition("every remaining model of the %s %s chain (%s) is held; soonest reset at %s",
 								a.Kind, phaseTier, strings.Join(chain[i+1:], ", "), soonest.UTC().Format(time.RFC3339))
 						}
+						// Never fall back onto chain[i+1]: it may be a Go model the host refuses to run.
+						return failedPrecondition("no model of the %s %s chain (%s) may run (held, or an OpenCode Go model not in `opencode.go_models`); nothing to move %s to",
+							a.Kind, phaseTier, strings.Join(chain[i+1:], ", "), a.Name)
 					}
 					model = chain[i+1]
 				}
@@ -989,6 +966,9 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if m.Plan && task == "" {
 		return nil, invalid("plan is for a task: give the task it plans")
 	}
+	if m.Plan && m.Tier == "" {
+		return nil, invalid("a re-plan names the tier to plan on: add --tier <tier>")
+	}
 	if task == "" && strings.TrimSpace(m.About) != "" {
 		return nil, invalid("--about goes with a task (to change an agent's line alone: `mesh about <agent> --text …`)")
 	}
@@ -1067,6 +1047,15 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
+	}
+	// Same run only: a cross-run resume gives the follow-up the resumer as its parent, so a retired parent in the
+	// earlier run is no reason to refuse it.
+	if targetRunID == a0.RunId {
+		if name, gone, err := parentRetired(r1, a0); err != nil {
+			return nil, err
+		} else if gone {
+			return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a0.Name, name)
+		}
 	}
 	if a0.SessionId == "" {
 		return nil, failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a0.Name)
@@ -1354,9 +1343,33 @@ type reviveSpec struct {
 	capShared []string
 }
 
+// parentRetired reports whether a is an asker or reviewer whose parent was retired: nothing is waiting on its
+// answer, so it is never revived (not by hand and not by a machine restart). The parent's name is returned with it.
+func parentRetired(r store.Reader, a *v1.Agent) (string, bool, error) {
+	if a.ParentId == "" || (a.Role != v1.AgentRole_AGENT_ROLE_ASKER && a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER) {
+		return "", false, nil
+	}
+	p, err := r.GetAgent(a.ParentId)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if p.State == v1.AgentState_AGENT_STATE_RETIRED {
+		return p.Name, true, nil
+	}
+	return "", false, nil
+}
+
 // revive requests the reopen that brings a stopped agent back, applying spec to the agent (the caller stores
 // it). The launch is refused (ResourceExhausted) when it would pass the host's agent cap or its memory floor.
 func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen, error) {
+	if name, gone, err := parentRetired(tx.Reader, a); err != nil {
+		return nil, err
+	} else if gone {
+		return nil, failedPrecondition("%s's parent %s was retired: an asker or reviewer does not outlive its parent, so it is not resumed; start a fresh one", a.Name, name)
+	}
 	if isAdopted(a) {
 		return nil, failedPrecondition("%s was your own Claude Code session (process %d): it is not the daemon's to resume; resume it yourself "+
 			"(`claude --resume %s`) and adopt it again", a.Name, a.AdoptedPid, a.SessionId)
@@ -1396,7 +1409,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	}
 	switch {
 	case spec.plan:
-		// A task it plans: on the tier or model given, else the tier it planned on (replanTarget).
+		// A task it plans: on the tier it names (replanTarget).
 		back := backTier(a)
 		var tierKey string
 		if model, effort, tierKey, err = d.replanTarget(tx.Reader, a, spec.tier, spec.model, spec.effort); err != nil {

@@ -1329,13 +1329,15 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 }
 
 // planModeFor reports whether the host starts a worker of this CLI in the CLI's own plan mode while it plans
-// (`plan_mode.claude`; only Claude has one wired: OpenCode's plan agent keeps a session's last model, so a re-plan or a
-// quota switch would not take, and agy's and Copilot's are unchecked: README, "Live checks").
+// (`plan_mode.<kind>`): Claude's own plan mode (`plan_mode.claude`), or the mesh's plan agent for OpenCode
+// (`plan_mode.opencode`: the planner's own agent name, so a re-plan or a quota switch holds its model — the built-in
+// `plan` agent keeps a session's last model, so it is not used). agy's and Copilot's are unchecked (README, "Live
+// checks").
 func (d *Daemon) planModeFor(r store.Reader, kind string) bool {
-	if kind != "claude" {
+	if kind != "claude" && kind != "opencode" {
 		return false
 	}
-	on, err := d.Setting(r, "plan_mode.claude")
+	on, err := d.Setting(r, "plan_mode."+kind)
 	b, _ := on.(bool)
 	return err == nil && b
 }
@@ -1363,7 +1365,8 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: a.Model, Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
 		Env:      env, SkipPermissions: d.rt.cfg.SkipPermissions,
-		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a)}))
+		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
+		CompactAt: d.openCodeCompactAt(ctx, d.store.Read(ctx))}))
 	if err != nil {
 		return nil, err
 	}
