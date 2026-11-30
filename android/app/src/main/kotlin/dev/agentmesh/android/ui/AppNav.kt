@@ -111,6 +111,8 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     val current = when (route) {
         Routes.AGENT -> entry?.arguments?.let { it.getString("id").orEmpty() to it.getString("agent").orEmpty() }
         Routes.SHELL -> entry?.arguments?.let { it.getString("id").orEmpty() to shellScreenId(it.getString("shell").orEmpty()) }
+        // The drawer marks the run's row while its overview shows.
+        Routes.RUN -> entry?.arguments?.let { it.getString("id").orEmpty() to "run:${it.getString("run").orEmpty()}" }
         else -> null
     }
     // The drawer is on the screens that are about the work; settings and forms use the whole window.

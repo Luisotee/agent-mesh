@@ -139,7 +139,7 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
                     r.run.headline.ifEmpty { lead?.let(::statusSentence) ?: "No agent yet" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (attention) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val counts = countsLine(r.working, r.merged, r.needs)
+                val counts = countsLine(r.working, r.merged, r.trouble, r.needs)
                 if (counts.isNotEmpty()) Text(counts, Modifier.testTag("run-counts"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 val workers = allWorkers(r.workers).size
                 val extras = listOfNotNull(

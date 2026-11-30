@@ -389,7 +389,8 @@ fun shellScreenId(shellId: String) = "shell:$shellId"
 @Composable
 private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean) {
     val lead = r.lead
-    val here = lead != null && current == (r.hostId to lead.id)
+    // The lead's row is marked when its chat is open and when the run's overview is.
+    val here = (lead != null && current == (r.hostId to lead.id)) || current == (r.hostId to "run:${r.run.id}")
     var menu by remember { mutableStateOf(false) }
     val canAdd = canAct && r.run.status == RunStatus.RUN_STATUS_OPEN
     // The host counts a reopen that is on its way as a process: it refuses to delete the run.

@@ -175,7 +175,9 @@ class ProjectsTest {
         val row = leadRows(SidebarHost("h1", "wsl", true, false, runs.associateBy { it.id }, ag.associateBy { it.id }, emptySet(), pullRequests = prs)).single()
         assertEquals(2, row.working)
         assertEquals(1, row.merged)
-        assertEquals("2 working · 1 merged", countsLine(row.working, row.merged, 0))
+        assertEquals(0, row.trouble)
+        assertEquals("2 working · 1 merged", countsLine(row.working, row.merged, row.trouble, 0))
+        assertEquals("1 in trouble · 1 needs you", countsLine(0, 0, 1, 1))
     }
 
     @Test fun `a typed path is made the way the runs name it`() {

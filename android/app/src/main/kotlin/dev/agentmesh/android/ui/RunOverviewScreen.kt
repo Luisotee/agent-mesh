@@ -92,12 +92,14 @@ fun RunOverviewScreen(runtime: HostRuntime, runId: String, onBack: () -> Unit, o
         }
     }
     val o = overview
+    // The header says what merged, not what is done: the host's Done section counts closed pull requests too.
+    val counts = o?.let { countsLine(it.workingCount, it.donePrsList.count { p -> p.pullRequest.state == "merged" }, it.troubleCount, it.needsYouCount) }.orEmpty()
     Scaffold(topBar = {
         TopAppBar(
             title = {
                 Column {
                     Text(o?.title?.ifEmpty { run?.title ?: "Run" } ?: (run?.title ?: "Run"), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (o != null) Text(countsLine(o.workingCount, o.donePrsCount, o.needsYouCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    if (counts.isNotEmpty()) Text(counts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             },
             navigationIcon = {
@@ -116,6 +118,9 @@ fun RunOverviewScreen(runtime: HostRuntime, runId: String, onBack: () -> Unit, o
         val agents = state.agents
         val now = System.currentTimeMillis()
         LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("run-overview")) {
+            if (error.isNotEmpty()) item("refresh-error") {
+                Text("Couldn't refresh: $error", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("run-overview-error"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            }
             item("headline") {
                 val at = if (o.hasHeadlineAt()) o.headlineAt.seconds * 1000 else 0L
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -194,9 +199,10 @@ private fun AgentRow(a: OverviewAgent, agent: Agent?, onAgent: (String, Tab) -> 
         // The overview row carries no exit code; the store's record does, so a failed exit is not drawn as finished.
         StateIcon(a.state, agent?.exitCode ?: if (a.state == AgentState.AGENT_STATE_EXITED) 1 else 0, agent?.stateDetail ?: "", a.now, size = 16.dp, modifier = Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            val about = a.about.ifEmpty { agent?.about.orEmpty() }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(a.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (a.about.isNotEmpty()) Text(a.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(a.now, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if ((showReport || a.report.isNotEmpty()) && a.report.isNotEmpty()) {

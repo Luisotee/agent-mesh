@@ -42,7 +42,11 @@ export function RunOverview({ host, runId }: { host: HostRuntime; runId: string 
         <div className="flex items-center gap-2">
           <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{overview.title || runId}</h1>
           {loading && <span className="text-xs text-muted-foreground">Reading…</span>}
-          <Chips>          {countsLine(counts) && <Chip>{countsLine(counts)}</Chip>}{cost !== undefined && cost > 0n && <Chip>{`${tokens(cost)} tokens`}</Chip>}</Chips>
+          {error && <span className="text-xs text-destructive" title={error}>Couldn't refresh</span>}
+          <Chips>
+            {countsLine(counts) && <Chip>{countsLine(counts)}</Chip>}
+            {cost !== undefined && cost > 0n && <Chip>{`${tokens(cost)} tokens`}</Chip>}
+          </Chips>
         </div>
         {sinceLine && <p className="text-xs text-primary" data-testid="overview-since">{sinceLine}</p>}
         <Headline host={host} runId={runId} overview={overview} now={now} onChanged={reload} />
@@ -327,42 +331,53 @@ function DecisionList({ decisions }: { decisions: RunDecision[] }) {
 
 const firstLine = (body: string) => body.split('\n').find((l) => l.trim()) ?? ''
 
-/** Reads one run's overview, again (debounced) when its events move; `since` is kept from the look that opened it. */
+/**
+ * Reads one run's overview, again (debounced) when its events move. The device's cursor is taken once when the panel
+ * opens: the first read counts what happened since then, and the cursor is saved when the panel closes (not in between,
+ * so leaving for the chat and coming back to a still-open panel never labels later events as "since you looked").
+ */
 function useRunOverview(host: HostRuntime, runId: string) {
   const epoch = useHostState(host, (s) => s.runEpoch[runId] ?? 0)
   const snapshots = useHostState(host, (s) => s.snapshots)
   const [state, setState] = useState<{ overview?: RunOverview; error?: string; loading: boolean }>({ loading: true })
   const [since, setSince] = useState<RunOverview['since']>()
-  const sinceAt = useRef<number | undefined>(undefined)
-  const first = useRef(true)
+  // The look before this panel was opened, read once (not re-read on a reload: then it would be this look's own writes).
+  const [openedWith] = useState(() => loadOverviewSeen(host.info.id, runId))
+  const lastSeq = useRef(openedWith?.seq ?? 0n)
+  const firstScan = useRef(true)
   const [again, setAgain] = useState(0)
   useEffect(() => {
+    return () => {
+      if (lastSeq.current > 0n) saveOverviewSeen(host.info.id, runId, { seq: lastSeq.current, at: Date.now() })
+    }
+  }, [host.info.id, runId])
+  useEffect(() => {
     let alive = true
-    const seen = loadOverviewSeen(host.info.id, runId)
-    if (sinceAt.current === undefined) sinceAt.current = seen?.at
+    const first = firstScan.current
+    firstScan.current = false
     const t = setTimeout(() => {
       setState((s) => ({ ...s, loading: true }))
       // An older host has no GetRunOverview: its refusal shows in the panel instead of throwing out of the timer.
       void (async () => {
         try {
-          const res = await getRunOverview(host.client, runId, seen?.seq ?? 0n)
+          const res = await getRunOverview(host.client, runId, lastSeq.current)
           const ov = res.overview
           if (!alive || !ov) return
-          setSince((cur) => cur ?? ov.since)
-          saveOverviewSeen(host.info.id, runId, { seq: ov.seq, at: Date.now() })
-          setState({ overview: ov, loading: false })
+          // Only the opening read says what happened since the user last looked; a reload is the same look.
+          if (first && openedWith) setSince(ov.since)
+          lastSeq.current = ov.seq
+          setState({ overview: ov, error: undefined, loading: false })
         } catch (e) {
           if (alive) setState((s) => ({ ...s, error: e instanceof Error ? e.message : String(e), loading: false }))
         }
       })()
-    }, first.current ? 0 : 250)
-    first.current = false
+    }, first ? 0 : 250)
     return () => {
       alive = false
       clearTimeout(t)
     }
-  }, [host, runId, epoch, snapshots, again])
-  return { ...state, since, sinceAt: sinceAt.current, reload: () => setAgain((n) => n + 1) }
+  }, [host, runId, epoch, snapshots, again, openedWith])
+  return { ...state, since, sinceAt: openedWith?.at, reload: () => setAgain((n) => n + 1) }
 }
 
 /** The run's spend in tokens, read with the overview (one line; `GetCost` is the host's own). */
