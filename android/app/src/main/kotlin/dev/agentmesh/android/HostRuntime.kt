@@ -400,6 +400,25 @@ class HostRuntime(
         live().sendMessage(to, type, body, plan, tier).also { stored(it.message) }
 
     /**
+     * Starts a plain agent on [kind] in [repo] (the desktop's "New agent"): a run of its own and a root with no task, which
+     * the mesh never resets or briefs — the user's own conversation with the CLI, in a worktree of its own. A refused spawn
+     * stops the run it made, so a click that fails leaves nothing behind. Returns the agent.
+     */
+    suspend fun newPlainAgent(repo: String, kind: String): Agent {
+        val api = connectedApi()
+        val run = api.startRun("$kind in ${dev.agentmesh.android.derive.repoName(repo)}")
+        try {
+            val agent = api.spawnAgent(run.id, repo, kind, dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT, kind, "", "", "", plain = true).agent
+            // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
+            if (agent.runId.isNotEmpty() && agent.runId != run.id) runCatching { api.stopRun(run.id) }
+            return agent
+        } catch (e: Exception) {
+            runCatching { api.stopRun(run.id) }
+            throw e
+        }
+    }
+
+    /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same
      * conversation, any other agent just gets the approval; the host takes it only while the agent's newest report is a
      * plan nobody has answered, so a root that answered first wins). With [askId], the plan the user was shown: it must still

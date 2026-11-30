@@ -127,6 +127,28 @@ public interface MeshServiceClientInterface {
   public suspend fun cancelHeldTask(request: CancelHeldTaskRequest, headers: Headers = emptyMap()): ResponseMessage<CancelHeldTaskResponse>
 
   /**
+   *  Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
+   *  "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
+   */
+  public suspend fun addBacklogItem(request: AddBacklogItemRequest, headers: Headers = emptyMap()): ResponseMessage<AddBacklogItemResponse>
+
+  /**
+   *  The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+   *  names one, or every run when it names none.
+   */
+  public suspend fun listBacklog(request: ListBacklogRequest, headers: Headers = emptyMap()): ResponseMessage<ListBacklogResponse>
+
+  /**
+   *  Drop a held piece of work: it will not be started.
+   */
+  public suspend fun removeBacklogItem(request: RemoveBacklogItemRequest, headers: Headers = emptyMap()): ResponseMessage<RemoveBacklogItemResponse>
+
+  /**
+   *  Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
+   */
+  public suspend fun requestBacklogStart(request: RequestBacklogStartRequest, headers: Headers = emptyMap()): ResponseMessage<RequestBacklogStartResponse>
+
+  /**
    *  The calling agent's messages; unread ones are marked read unless peek is set.
    */
   public suspend fun readInbox(request: ReadInboxRequest, headers: Headers = emptyMap()): ResponseMessage<ReadInboxResponse>

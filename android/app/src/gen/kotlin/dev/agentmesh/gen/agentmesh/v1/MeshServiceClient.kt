@@ -352,6 +352,68 @@ public class MeshServiceClient(
 
 
   /**
+   *  Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
+   *  "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
+   */
+  override suspend fun addBacklogItem(request: AddBacklogItemRequest, headers: Headers): ResponseMessage<AddBacklogItemResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AddBacklogItem",
+      dev.agentmesh.gen.agentmesh.v1.AddBacklogItemRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AddBacklogItemResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+   *  names one, or every run when it names none.
+   */
+  override suspend fun listBacklog(request: ListBacklogRequest, headers: Headers): ResponseMessage<ListBacklogResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListBacklog",
+      dev.agentmesh.gen.agentmesh.v1.ListBacklogRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListBacklogResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Drop a held piece of work: it will not be started.
+   */
+  override suspend fun removeBacklogItem(request: RemoveBacklogItemRequest, headers: Headers): ResponseMessage<RemoveBacklogItemResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RemoveBacklogItem",
+      dev.agentmesh.gen.agentmesh.v1.RemoveBacklogItemRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RemoveBacklogItemResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
+   */
+  override suspend fun requestBacklogStart(request: RequestBacklogStartRequest, headers: Headers): ResponseMessage<RequestBacklogStartResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RequestBacklogStart",
+      dev.agentmesh.gen.agentmesh.v1.RequestBacklogStartRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RequestBacklogStartResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  The calling agent's messages; unread ones are marked read unless peek is set.
    */
   override suspend fun readInbox(request: ReadInboxRequest, headers: Headers): ResponseMessage<ReadInboxResponse> = client.unary(

@@ -285,7 +285,7 @@ interface MeshApi {
      * Starts an agent in a new git worktree of [repo] on a branch of [runId]: a lead or a worker, of [kind] (a CLI), on a [tier]
      * or a named [model] (a worker always has one of the two), given [task] as its first message once ready.
      */
-    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String): SpawnAgentResponse
+    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean = false): SpawnAgentResponse
 
     /** The repos the host knows (its `repos.dir` folders and where agents worked), with their branches. */
     suspend fun listProjects(): List<Project>
@@ -483,10 +483,10 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun startRun(title: String): Run = service.startRun(StartRunRequest.newBuilder().setMeta(newMeta()).setTitle(title).build()).ok().run
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String): SpawnAgentResponse =
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): SpawnAgentResponse =
         service.spawnAgent(
             SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setRepo(repo).setSlug(slug).setRole(role).setKind(kind)
-                .setTier(tier).setModel(model).setTask(task).build(),
+                .setTier(tier).setModel(model).setTask(task).setPlain(plain).build(),
         ).ok()
 
     override suspend fun listProjects(): List<Project> = service.listProjects(ListProjectsRequest.getDefaultInstance()).ok().projectsList

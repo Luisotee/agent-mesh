@@ -419,13 +419,16 @@ class RecordingApi : MeshApi {
         return run("run-${runsStarted.size}", title)
     }
 
-    /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task. */
+    /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task, and whether it was plain. */
     val spawns = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
     @Volatile var failSpawn: Exception? = null
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
+    val plains = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
         failSpawn?.let { throw it }
         spawns += listOf(runId, repo, slug, role.name, kind, tier, model, task)
+        plains += plain
         return dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse.newBuilder().setAgent(agent("spawned-${spawns.size}", runId = runId)).build()
     }
 

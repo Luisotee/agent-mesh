@@ -334,6 +334,60 @@ service MeshService {
     };
   }
 
+  // Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
+  // "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
+  rpc AddBacklogItem(AddBacklogItemRequest) returns (AddBacklogItemResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "hold"
+      summary: "Hold work for later, by repo and area"
+    };
+  }
+
+  // The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+  // names one, or every run when it names none.
+  rpc ListBacklog(ListBacklogRequest) returns (ListBacklogResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "backlog"
+      summary: "List the work held for later"
+    };
+  }
+
+  // Drop a held piece of work: it will not be started.
+  rpc RemoveBacklogItem(RemoveBacklogItemRequest) returns (RemoveBacklogItemResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "unhold"
+      summary: "Drop a piece of held work"
+    };
+  }
+
+  // Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
+  rpc RequestBacklogStart(RequestBacklogStartRequest) returns (RequestBacklogStartResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "start-hold"
+      summary: "Ask the lead to start a held piece of work now"
+    };
+  }
+
   // The calling agent's messages; unread ones are marked read unless peek is set.
   rpc ReadInbox(ReadInboxRequest) returns (ReadInboxResponse) {
     option (action) = {
@@ -1557,6 +1611,8 @@ message RunOverview {
   repeated OverviewPR open_prs = 14;
   // Tasks held for another task (`mesh held`).
   repeated HeldTask held = 15;
+  // Work the lead holds for later (`mesh backlog`).
+  repeated BacklogItem backlog = 18;
   // The lead's decisions, newest first (the last 20).
   repeated RunDecision decisions = 16;
   // What happened after `since_seq`; unset when none was given.
@@ -1998,6 +2054,69 @@ message CancelHeldTaskRequest {
 }
 
 message CancelHeldTaskResponse {}
+
+// A piece of work the run's lead holds for later, by repo and area, instead of starting a fresh worker now. It is a
+// task's text plus where and why it waits, and outlives the lead's context.
+message BacklogItem {
+  string id = 1;
+  string run_id = 2;
+  // The git repository's top level.
+  string repo = 3;
+  // The area or group it belongs to, as the lead words it (empty: the repo alone).
+  string area = 4;
+  // The task text.
+  string body = 5;
+  // Why it waits (optional).
+  string why = 6;
+  // Who held it.
+  Actor from = 7;
+  google.protobuf.Timestamp created_at = 8;
+  // When the user asked for it to start now (a device's "start now"); the lead is told, and starts it or not.
+  google.protobuf.Timestamp requested_at = 9;
+}
+
+message AddBacklogItemRequest {
+  RequestMeta meta = 1;
+  // The run to hold it in; empty means the caller's own (a lead). A device must name one.
+  string run_id = 2;
+  // The git repository: a path, or a bare name of a folder of the repos.dir setting.
+  string repo = 3 [(path) = true, (repo_name) = true];
+  // The area or group it belongs to (empty: the repo alone).
+  string area = 4;
+  // The task text.
+  string body = 5;
+  // Why it waits (optional).
+  string why = 6;
+}
+
+message AddBacklogItemResponse {
+  BacklogItem item = 1;
+}
+
+message ListBacklogRequest {
+  // A lead's own run unless it names another; a device names one, or every run when it names none.
+  string run_id = 1;
+}
+
+message ListBacklogResponse {
+  repeated BacklogItem items = 1;
+}
+
+message RemoveBacklogItemRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message RemoveBacklogItemResponse {}
+
+message RequestBacklogStartRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message RequestBacklogStartResponse {
+  BacklogItem item = 1;
+}
 
 message ReadInboxRequest {
   RequestMeta meta = 1;

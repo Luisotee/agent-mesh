@@ -84,6 +84,17 @@ const (
 	// MeshServiceCancelHeldTaskProcedure is the fully-qualified name of the MeshService's
 	// CancelHeldTask RPC.
 	MeshServiceCancelHeldTaskProcedure = "/agentmesh.v1.MeshService/CancelHeldTask"
+	// MeshServiceAddBacklogItemProcedure is the fully-qualified name of the MeshService's
+	// AddBacklogItem RPC.
+	MeshServiceAddBacklogItemProcedure = "/agentmesh.v1.MeshService/AddBacklogItem"
+	// MeshServiceListBacklogProcedure is the fully-qualified name of the MeshService's ListBacklog RPC.
+	MeshServiceListBacklogProcedure = "/agentmesh.v1.MeshService/ListBacklog"
+	// MeshServiceRemoveBacklogItemProcedure is the fully-qualified name of the MeshService's
+	// RemoveBacklogItem RPC.
+	MeshServiceRemoveBacklogItemProcedure = "/agentmesh.v1.MeshService/RemoveBacklogItem"
+	// MeshServiceRequestBacklogStartProcedure is the fully-qualified name of the MeshService's
+	// RequestBacklogStart RPC.
+	MeshServiceRequestBacklogStartProcedure = "/agentmesh.v1.MeshService/RequestBacklogStart"
 	// MeshServiceReadInboxProcedure is the fully-qualified name of the MeshService's ReadInbox RPC.
 	MeshServiceReadInboxProcedure = "/agentmesh.v1.MeshService/ReadInbox"
 	// MeshServiceAdoptSessionProcedure is the fully-qualified name of the MeshService's AdoptSession
@@ -355,6 +366,16 @@ type MeshServiceClient interface {
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
 	// Drop a held task: it is never sent.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
+	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
+	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
+	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
+	// The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+	// names one, or every run when it names none.
+	ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error)
+	// Drop a held piece of work: it will not be started.
+	RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error)
+	// Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
+	RequestBacklogStart(context.Context, *connect.Request[v1.RequestBacklogStartRequest]) (*connect.Response[v1.RequestBacklogStartResponse], error)
 	// The calling agent's messages; unread ones are marked read unless peek is set.
 	ReadInbox(context.Context, *connect.Request[v1.ReadInboxRequest]) (*connect.Response[v1.ReadInboxResponse], error)
 	// Make a running Claude Code session the run's root, in place: the session keeps its terminal, and its `mesh`
@@ -741,6 +762,30 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceCancelHeldTaskProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("CancelHeldTask")),
+			connect.WithClientOptions(opts...),
+		),
+		addBacklogItem: connect.NewClient[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse](
+			httpClient,
+			baseURL+MeshServiceAddBacklogItemProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AddBacklogItem")),
+			connect.WithClientOptions(opts...),
+		),
+		listBacklog: connect.NewClient[v1.ListBacklogRequest, v1.ListBacklogResponse](
+			httpClient,
+			baseURL+MeshServiceListBacklogProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListBacklog")),
+			connect.WithClientOptions(opts...),
+		),
+		removeBacklogItem: connect.NewClient[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse](
+			httpClient,
+			baseURL+MeshServiceRemoveBacklogItemProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RemoveBacklogItem")),
+			connect.WithClientOptions(opts...),
+		),
+		requestBacklogStart: connect.NewClient[v1.RequestBacklogStartRequest, v1.RequestBacklogStartResponse](
+			httpClient,
+			baseURL+MeshServiceRequestBacklogStartProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RequestBacklogStart")),
 			connect.WithClientOptions(opts...),
 		),
 		readInbox: connect.NewClient[v1.ReadInboxRequest, v1.ReadInboxResponse](
@@ -1268,6 +1313,10 @@ type meshServiceClient struct {
 	sendMessage         *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	listHeldTasks       *connect.Client[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse]
 	cancelHeldTask      *connect.Client[v1.CancelHeldTaskRequest, v1.CancelHeldTaskResponse]
+	addBacklogItem      *connect.Client[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse]
+	listBacklog         *connect.Client[v1.ListBacklogRequest, v1.ListBacklogResponse]
+	removeBacklogItem   *connect.Client[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse]
+	requestBacklogStart *connect.Client[v1.RequestBacklogStartRequest, v1.RequestBacklogStartResponse]
 	readInbox           *connect.Client[v1.ReadInboxRequest, v1.ReadInboxResponse]
 	adoptSession        *connect.Client[v1.AdoptSessionRequest, v1.AdoptSessionResponse]
 	checkAgent          *connect.Client[v1.CheckAgentRequest, v1.CheckAgentResponse]
@@ -1461,6 +1510,26 @@ func (c *meshServiceClient) ListHeldTasks(ctx context.Context, req *connect.Requ
 // CancelHeldTask calls agentmesh.v1.MeshService.CancelHeldTask.
 func (c *meshServiceClient) CancelHeldTask(ctx context.Context, req *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	return c.cancelHeldTask.CallUnary(ctx, req)
+}
+
+// AddBacklogItem calls agentmesh.v1.MeshService.AddBacklogItem.
+func (c *meshServiceClient) AddBacklogItem(ctx context.Context, req *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error) {
+	return c.addBacklogItem.CallUnary(ctx, req)
+}
+
+// ListBacklog calls agentmesh.v1.MeshService.ListBacklog.
+func (c *meshServiceClient) ListBacklog(ctx context.Context, req *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error) {
+	return c.listBacklog.CallUnary(ctx, req)
+}
+
+// RemoveBacklogItem calls agentmesh.v1.MeshService.RemoveBacklogItem.
+func (c *meshServiceClient) RemoveBacklogItem(ctx context.Context, req *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error) {
+	return c.removeBacklogItem.CallUnary(ctx, req)
+}
+
+// RequestBacklogStart calls agentmesh.v1.MeshService.RequestBacklogStart.
+func (c *meshServiceClient) RequestBacklogStart(ctx context.Context, req *connect.Request[v1.RequestBacklogStartRequest]) (*connect.Response[v1.RequestBacklogStartResponse], error) {
+	return c.requestBacklogStart.CallUnary(ctx, req)
 }
 
 // ReadInbox calls agentmesh.v1.MeshService.ReadInbox.
@@ -1935,6 +2004,16 @@ type MeshServiceHandler interface {
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
 	// Drop a held task: it is never sent.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
+	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
+	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
+	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
+	// The work held for later in a run, oldest first. A lead reads its own run's unless it names another; a device
+	// names one, or every run when it names none.
+	ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error)
+	// Drop a held piece of work: it will not be started.
+	RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error)
+	// Ask the run's lead to start a held piece of work now (the user's "start now"); it is marked and the lead told.
+	RequestBacklogStart(context.Context, *connect.Request[v1.RequestBacklogStartRequest]) (*connect.Response[v1.RequestBacklogStartResponse], error)
 	// The calling agent's messages; unread ones are marked read unless peek is set.
 	ReadInbox(context.Context, *connect.Request[v1.ReadInboxRequest]) (*connect.Response[v1.ReadInboxResponse], error)
 	// Make a running Claude Code session the run's root, in place: the session keeps its terminal, and its `mesh`
@@ -2317,6 +2396,30 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceCancelHeldTaskProcedure,
 		svc.CancelHeldTask,
 		connect.WithSchema(meshServiceMethods.ByName("CancelHeldTask")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceAddBacklogItemHandler := connect.NewUnaryHandler(
+		MeshServiceAddBacklogItemProcedure,
+		svc.AddBacklogItem,
+		connect.WithSchema(meshServiceMethods.ByName("AddBacklogItem")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListBacklogHandler := connect.NewUnaryHandler(
+		MeshServiceListBacklogProcedure,
+		svc.ListBacklog,
+		connect.WithSchema(meshServiceMethods.ByName("ListBacklog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRemoveBacklogItemHandler := connect.NewUnaryHandler(
+		MeshServiceRemoveBacklogItemProcedure,
+		svc.RemoveBacklogItem,
+		connect.WithSchema(meshServiceMethods.ByName("RemoveBacklogItem")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRequestBacklogStartHandler := connect.NewUnaryHandler(
+		MeshServiceRequestBacklogStartProcedure,
+		svc.RequestBacklogStart,
+		connect.WithSchema(meshServiceMethods.ByName("RequestBacklogStart")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceReadInboxHandler := connect.NewUnaryHandler(
@@ -2863,6 +2966,14 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListHeldTasksHandler.ServeHTTP(w, r)
 		case MeshServiceCancelHeldTaskProcedure:
 			meshServiceCancelHeldTaskHandler.ServeHTTP(w, r)
+		case MeshServiceAddBacklogItemProcedure:
+			meshServiceAddBacklogItemHandler.ServeHTTP(w, r)
+		case MeshServiceListBacklogProcedure:
+			meshServiceListBacklogHandler.ServeHTTP(w, r)
+		case MeshServiceRemoveBacklogItemProcedure:
+			meshServiceRemoveBacklogItemHandler.ServeHTTP(w, r)
+		case MeshServiceRequestBacklogStartProcedure:
+			meshServiceRequestBacklogStartHandler.ServeHTTP(w, r)
 		case MeshServiceReadInboxProcedure:
 			meshServiceReadInboxHandler.ServeHTTP(w, r)
 		case MeshServiceAdoptSessionProcedure:
@@ -3124,6 +3235,22 @@ func (UnimplementedMeshServiceHandler) ListHeldTasks(context.Context, *connect.R
 
 func (UnimplementedMeshServiceHandler) CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CancelHeldTask is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddBacklogItem is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListBacklog(context.Context, *connect.Request[v1.ListBacklogRequest]) (*connect.Response[v1.ListBacklogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListBacklog is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RemoveBacklogItem(context.Context, *connect.Request[v1.RemoveBacklogItemRequest]) (*connect.Response[v1.RemoveBacklogItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RemoveBacklogItem is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RequestBacklogStart(context.Context, *connect.Request[v1.RequestBacklogStartRequest]) (*connect.Response[v1.RequestBacklogStartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RequestBacklogStart is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ReadInbox(context.Context, *connect.Request[v1.ReadInboxRequest]) (*connect.Response[v1.ReadInboxResponse], error) {
