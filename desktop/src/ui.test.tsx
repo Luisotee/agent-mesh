@@ -2438,6 +2438,16 @@ describe('ChatView', () => {
     expect(within(card).getByRole('button', { name: 'Approve' })).toBeInTheDocument()
   })
 
+  it('shows what the CLI wrote itself as an event, not the user\'s prompt', async () => {
+    const read = vi.fn(async () => res([entry('u', TranscriptKind.USER, { text: 'fix it' }), entry('e', TranscriptKind.EVENT, { text: 'Background command "go test" completed (exit code 0)' })]))
+    const { ui } = chat({ read })
+    render(ui)
+    const list = await screen.findByRole('list', { name: 'Conversation' })
+    const event = within(list).getByText('Background command "go test" completed (exit code 0)')
+    expect(event).toHaveAttribute('data-kind', 'event')
+    expect(event.closest('[data-kind="user"]')).toBeNull()
+  })
+
   it('quotes a reply into the composer, copies it, and shimmers a tool run the agent is still at', async () => {
     const writeText = vi.fn(async () => {})
     Object.assign(navigator, { clipboard: { writeText } })
