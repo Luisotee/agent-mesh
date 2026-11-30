@@ -6,7 +6,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
-// Backlog (migration 0020): the work a run's lead holds for later instead of starting a fresh worker for it.
+// Backlog (migration 0021): the work a run's lead holds for later instead of starting a fresh worker for it.
 
 // PutBacklogItem stores a held item.
 func (t *Tx) PutBacklogItem(b *v1.BacklogItem) error {

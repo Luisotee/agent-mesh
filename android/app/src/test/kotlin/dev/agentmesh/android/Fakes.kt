@@ -22,6 +22,8 @@ import dev.agentmesh.gen.agentmesh.v1.ListMessagesResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.Setting
+import dev.agentmesh.gen.agentmesh.v1.Schedule
+import dev.agentmesh.gen.agentmesh.v1.ScheduleRun
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -59,9 +61,35 @@ class RecordingApi : MeshApi {
     var revokedSelf = 0
     var failRevokeSelf: Exception? = null
 
+    /** The host's schedules, and the toggles the screen asked for. */
+    var schedules: List<Schedule> = emptyList()
+    var scheduleRuns: Map<String, List<ScheduleRun>> = emptyMap()
+    val scheduleToggles = mutableListOf<Pair<String, Boolean>>()
+    var schedulesError: Exception? = null
+
     override suspend fun revokeSelf() {
         failRevokeSelf?.let { throw it }
         revokedSelf++
+    }
+
+    override suspend fun listSchedules(): List<Schedule> {
+        schedulesError?.let { throw it }
+        return schedules
+    }
+
+    override suspend fun listScheduleRuns(scheduleId: String, limit: Int): List<ScheduleRun> =
+        scheduleRuns[scheduleId].orEmpty().take(limit)
+
+    override suspend fun enableSchedule(id: String): Schedule {
+        schedulesError?.let { throw it }
+        scheduleToggles += id to true
+        return schedules.first { it.id == id }
+    }
+
+    override suspend fun disableSchedule(id: String): Schedule {
+        schedulesError?.let { throw it }
+        scheduleToggles += id to false
+        return schedules.first { it.id == id }
     }
 
     override suspend fun hello(): HelloResponse = CompletableDeferred<HelloResponse>().await()
@@ -281,6 +309,17 @@ class RecordingApi : MeshApi {
         waitingListings++
         failWaiting?.let { throw it }
         return waitingList ?: throw ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method")
+    }
+
+    /** What `ListAgentWaits` answers; null is a host too old to have the action. */
+    @Volatile var agentWaitRows: List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow>? = null
+    var agentWaitListings = 0
+    @Volatile var failAgentWaits: Exception? = null
+
+    override suspend fun listAgentWaits(): List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow> {
+        agentWaitListings++
+        failAgentWaits?.let { throw it }
+        return agentWaitRows ?: throw ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method")
     }
 
     /** Pull requests by run id. */

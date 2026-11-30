@@ -191,8 +191,14 @@ func (a *Adapter) DescribeModel(context.Context, *connect.Request[adapterv1.Desc
 
 // ModelCost is a model's token pricing from `opencode models --verbose`.
 type ModelCost struct {
-	Input  *float64 `json:"input"`
-	Output *float64 `json:"output"`
+	Input  *float64   `json:"input"`
+	Output *float64   `json:"output"`
+	Cache  ModelCache `json:"cache"`
+}
+
+type ModelCache struct {
+	Read  *float64 `json:"read"`
+	Write *float64 `json:"write"`
 }
 
 // ModelCaps is a model's capabilities from `opencode models --verbose`.
@@ -216,6 +222,7 @@ type ModelInfo struct {
 	Capabilities ModelCaps      `json:"capabilities"`
 	Variants     map[string]any `json:"variants"`
 	Limit        ModelLimits    `json:"limit"`
+	Family       string         `json:"family"`
 }
 
 var modelHeaderRE = regexp.MustCompile(`(?m)^([A-Za-z0-9_.-]+/[A-Za-z0-9_.:@/-]+)[ \t]*\r?$`)

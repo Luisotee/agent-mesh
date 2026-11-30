@@ -16,7 +16,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// Held work (the backlog, migration 0020): the run's lead keeps a task it would start a fresh worker for in
+// Held work (the backlog, migration 0021): the run's lead keeps a task it would start a fresh worker for in
 // `$(mesh dir)/backlog.md` today (ORCHESTRATE, "Holding work for a group"); the daemon stores it so a restart, the
 // brief, the run overview and the apps keep it. A row is a task's text with its repo and area, added by the lead or a
 // device and shown in `mesh brief`/`mesh backlog`/the overview. The daemon never starts a worker for it: it tells the

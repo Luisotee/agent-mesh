@@ -228,4 +228,87 @@ public interface GetUsageResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHeldBytes(int index);
+
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.GoUsageWindow> 
+      getGoList();
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.GoUsageWindow getGo(int index);
+  /**
+   * <pre>
+   * OpenCode Go's meter: its 5-hour, weekly and monthly windows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.GoUsageWindow go = 14 [json_name = "go"];</code>
+   */
+  int getGoCount();
+
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.FreeModelLimit> 
+      getFreeLimitsList();
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.FreeModelLimit getFreeLimits(int index);
+  /**
+   * <pre>
+   * OpenCode's free models hit at a limit over the last 7 days, with their reset and an estimate of their daily tokens.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.FreeModelLimit free_limits = 15 [json_name = "freeLimits"];</code>
+   */
+  int getFreeLimitsCount();
+
+  /**
+   * <pre>
+   * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+   * @return Whether the goFetchedAt field is set.
+   */
+  boolean hasGoFetchedAt();
+  /**
+   * <pre>
+   * When Go's meter was read, and how: "live", "cache" or "none: &lt;why&gt;".
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp go_fetched_at = 16 [json_name = "goFetchedAt"];</code>
+   * @return The goFetchedAt.
+   */
+  com.google.protobuf.Timestamp getGoFetchedAt();
+
+  /**
+   * <code>string go_source = 17 [json_name = "goSource"];</code>
+   * @return The goSource.
+   */
+  java.lang.String getGoSource();
+  /**
+   * <code>string go_source = 17 [json_name = "goSource"];</code>
+   * @return The bytes for goSource.
+   */
+  com.google.protobuf.ByteString
+      getGoSourceBytes();
 }

@@ -64,7 +64,21 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if !rl.AllModels && goModel(a.Kind, a.Model) && goUsageWindow(rl.Message) {
 		model = goGroup
 	}
-	return tx.PutModelLimit(a.Kind, model, until)
+	if err := tx.PutModelLimit(a.Kind, model, until); err != nil {
+		return err
+	}
+	// An OpenCode free model's daily cap is worth showing: record the hit (no token count on the write path).
+	if a.Kind == opencode.Kind && a.Model != "" && !goModel(a.Kind, a.Model) {
+		if costs, ok := d.openCodeCosts(); ok && costs[a.Model] == opencode.CostZero {
+			if err := tx.AddModelLimitHit(a.Kind, a.Model, at, until, 0); err != nil {
+				return err
+			}
+			if err := tx.PruneModelLimitHits(at.Add(-8 * 24 * time.Hour)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // firstFree is the first model of a chain with quota left (not held in SQLite and not under agy's reserve); with

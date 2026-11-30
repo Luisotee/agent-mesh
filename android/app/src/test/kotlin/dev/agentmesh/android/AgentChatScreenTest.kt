@@ -119,6 +119,19 @@ class AgentChatScreenTest {
         assertEquals("", opened)
     }
 
+    @Test fun `a worker waiting on a plan to its lead stays in the strip`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            waitingList = listOf(waiting(WaitingKind.WAITING_KIND_PLAN, "w1"))
+        }
+        NotificationsTest.api = api
+        val idle = worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build()
+        val rt = host(lead, idle, reviewer)
+        show(rt, agentId = "lead")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tree-w1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tree-w1").assertIsDisplayed()
+    }
+
     @Test fun `a lone agent has no strip`() {
         fresh()
         val rt = host(lead)
