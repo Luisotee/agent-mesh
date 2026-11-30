@@ -20,6 +20,9 @@ type prInfo struct {
 	Head    string // the full commit id
 	HeadRef string
 	BaseRef string
+	Base    string // the merge base of head and baseRef, full id, when known
+	Title   string
+	Body    string
 	// Show is the command that shows the change: a git diff from the merge base when that is known, else gh's.
 	Show string
 }
@@ -51,7 +54,7 @@ func (d *Daemon) ghBinary() string {
 func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, d.ghBinary(), "pr", "view", ref, "--json", "number,url,headRefOid,headRefName,baseRefName")
+	cmd := exec.CommandContext(ctx, d.ghBinary(), "pr", "view", ref, "--json", "number,url,headRefOid,headRefName,baseRefName,title,body")
 	cmd.Dir = repo
 	out, err := cmd.Output()
 	if err != nil {
@@ -68,11 +71,13 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 		HeadRefOid  string `json:"headRefOid"`
 		HeadRefName string `json:"headRefName"`
 		BaseRefName string `json:"baseRefName"`
+		Title       string `json:"title"`
+		Body        string `json:"body"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil || v.Number == 0 || v.HeadRefOid == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("gh pr view %s: unexpected answer %q", ref, strings.TrimSpace(string(out))))
 	}
-	pr := &prInfo{Number: v.Number, URL: v.URL, Head: v.HeadRefOid, HeadRef: v.HeadRefName, BaseRef: v.BaseRefName}
+	pr := &prInfo{Number: v.Number, URL: v.URL, Head: v.HeadRefOid, HeadRef: v.HeadRefName, BaseRef: v.BaseRefName, Title: v.Title, Body: v.Body}
 	if pr.URL == "" {
 		pr.URL = "#" + strconv.Itoa(int(pr.Number))
 	}
@@ -83,6 +88,7 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 	if pr.BaseRef != "" {
 		git(ctx, repo, "fetch", "--quiet", "origin", pr.BaseRef) // best effort: the merge base needs it
 		if mb, err := git(ctx, repo, "merge-base", pr.Head, "origin/"+pr.BaseRef); err == nil && mb != "" {
+			pr.Base = mb
 			pr.Show = "git diff " + short(mb) + ".." + short(pr.Head)
 		}
 	}
