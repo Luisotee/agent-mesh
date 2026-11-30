@@ -396,3 +396,105 @@ func TestScheduleReconcileStopsTheOrphanRun(t *testing.T) {
 		t.Fatalf("history after reconcile = %v", history)
 	}
 }
+
+func TestScheduleEventsCIFailedAndRunFinished(t *testing.T) {
+	w := startReopen(t)
+	repo := gitRepo(t)
+	w.d.SchedulePass(context.Background()) // start the event cursor at now
+
+	run := startRun(t, w.device.Mesh, "event source")
+	root, err := w.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		RunId: run.Id, Repo: repo, Slug: "lead", Role: v1.AgentRole_AGENT_ROLE_ROOT, Tier: "strong", About: "lead"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lead := root.Msg.Agent
+	w.waitState(lead.Id, v1.AgentState_AGENT_STATE_IDLE)
+
+	ci := createSchedule(t, w, &v1.CreateScheduleRequest{
+		Name: "on-ci", Event: v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_CI_FAILED, EventRepo: repo,
+		Mode: v1.ScheduleMode_SCHEDULE_MODE_RUN, Title: "fix ci", Repo: repo, Task: "fix it", Cli: "claude", Tier: "mid",
+	})
+	finished := createSchedule(t, w, &v1.CreateScheduleRequest{
+		Name: "on-done", Event: v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_RUN_FINISHED, EventRepo: repo,
+		Mode: v1.ScheduleMode_SCHEDULE_MODE_RUN, Title: "follow up", Repo: repo, Task: "follow it", Cli: "claude", Tier: "mid",
+	})
+	appendEvent := func(ev *v1.Event) {
+		t.Helper()
+		if ev.RunId == "" {
+			ev.RunId = run.Id
+		}
+		if ev.AgentId == "" {
+			ev.AgentId = lead.Id
+		}
+		if err := w.d.Store().Write(context.Background(), &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_DEVICE, Id: "test"}, "", func(tx *store.Tx) error {
+			_, err := tx.AppendEvent(ev)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendEvent(&v1.Event{Payload: &v1.Event_PullRequestChanged{PullRequestChanged: &v1.PullRequestChanged{
+		PullRequest: &v1.PullRequest{Url: "https://github.com/o/r/pull/8", Number: 8, State: "open", Checks: "failing"},
+		FromState:   "open", FromChecks: "pending"}}})
+	w.d.SchedulePass(context.Background())
+	if ci = getSchedule(t, w, ci.Id); ci.LastRun == nil || ci.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED {
+		t.Fatalf("ci_failed fire = %v, want started", ci.LastRun)
+	}
+
+	// A run stopped fires run_finished; a root's done with the run quiescent fires it too (the old run is closed
+	// first, so the next event's repo still resolves from its lead).
+	appendEvent(&v1.Event{Payload: &v1.Event_RunStopped{RunStopped: &v1.RunStopped{}}})
+	w.d.SchedulePass(context.Background())
+	if finished = getSchedule(t, w, finished.Id); finished.LastRun == nil || finished.LastRun.Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED {
+		t.Fatalf("run_finished (stopped) = %v, want started", finished.LastRun)
+	}
+	// A root's done: a fresh quiescent run, then its lead's done.
+	run2 := startRun(t, w.device.Mesh, "done source")
+	root2, err := w.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		RunId: run2.Id, Repo: repo, Slug: "lead", Role: v1.AgentRole_AGENT_ROLE_ROOT, Tier: "strong", About: "lead"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(root2.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	done := &v1.Message{Id: "m_done", RunId: run2.Id,
+		From: &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: root2.Msg.Agent.Id, Name: root2.Msg.Agent.Name, RunId: run2.Id},
+		ToId: "user", ToName: "user", Type: v1.MessageType_MESSAGE_TYPE_DONE, Body: "done", CreatedAt: timestamppb.Now()}
+	appendEvent(&v1.Event{RunId: run2.Id, AgentId: root2.Msg.Agent.Id,
+		Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: done}}})
+	w.d.SchedulePass(context.Background())
+	if finished = getSchedule(t, w, finished.Id); len(scheduleRuns(t, w, finished.Id)) < 2 {
+		t.Fatalf("run_finished (done) did not fire: %v", finished.LastRun)
+	}
+}
+
+// A fire whose spawn mutation is stored is reconciled as started, not interrupted.
+func TestScheduleReconcileSeesTheStartedSpawn(t *testing.T) {
+	w := startReopen(t)
+	repo := gitRepo(t)
+	run := startRun(t, w.device.Mesh, "reconcile")
+	s := createSchedule(t, w, &v1.CreateScheduleRequest{
+		Name: "spawned", Cron: "0 3 * * *", Mode: v1.ScheduleMode_SCHEDULE_MODE_RUN,
+		Title: "spawned", Repo: repo, Task: "t", Cli: "claude", Tier: "mid",
+	})
+	fireKey := "cron-777"
+	spawned, err := w.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta:  &v1.RequestMeta{MutationId: "schedule-" + s.Id + "-" + fireKey + "-agent"},
+		RunId: run.Id, Repo: repo, Slug: "audit", Role: v1.AgentRole_AGENT_ROLE_WORKER, Tier: "mid", About: "audit"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = w.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		return tx.PutScheduleRun(&v1.ScheduleRun{Id: "sr_spawned", ScheduleId: s.Id, FireKey: fireKey, Trigger: "cron",
+			At: timestamppb.New(time.Now()), Status: v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_DISPATCHING})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.d.ScheduleReconcile(context.Background())
+	history := scheduleRuns(t, w, s.Id)
+	if len(history) == 0 || history[0].Status != v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_STARTED ||
+		history[0].AgentId != spawned.Msg.Agent.Id || history[0].RunId != run.Id {
+		t.Fatalf("history after reconcile = %v", history)
+	}
+}

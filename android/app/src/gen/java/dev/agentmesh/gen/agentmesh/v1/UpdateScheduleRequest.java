@@ -6,6 +6,11 @@
 package dev.agentmesh.gen.agentmesh.v1;
 
 /**
+ * <pre>
+ * Replaces a schedule's fields: the whole schedule is sent, not a merge of what changed. Fields the caller leaves
+ * empty are stored as empty.
+ * </pre>
+ *
  * Protobuf type {@code agentmesh.v1.UpdateScheduleRequest}
  */
 @com.google.protobuf.Generated
@@ -133,10 +138,6 @@ public  final class UpdateScheduleRequest extends
   public static final int NAME_FIELD_NUMBER = 3;
   private java.lang.String name_;
   /**
-   * <pre>
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   * </pre>
-   *
    * <code>string name = 3 [json_name = "name"];</code>
    * @return The name.
    */
@@ -145,10 +146,6 @@ public  final class UpdateScheduleRequest extends
     return name_;
   }
   /**
-   * <pre>
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   * </pre>
-   *
    * <code>string name = 3 [json_name = "name"];</code>
    * @return The bytes for name.
    */
@@ -158,10 +155,6 @@ public  final class UpdateScheduleRequest extends
     return com.google.protobuf.ByteString.copyFromUtf8(name_);
   }
   /**
-   * <pre>
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   * </pre>
-   *
    * <code>string name = 3 [json_name = "name"];</code>
    * @param value The name to set.
    */
@@ -172,10 +165,6 @@ public  final class UpdateScheduleRequest extends
     name_ = value;
   }
   /**
-   * <pre>
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   * </pre>
-   *
    * <code>string name = 3 [json_name = "name"];</code>
    */
   private void clearName() {
@@ -183,10 +172,6 @@ public  final class UpdateScheduleRequest extends
     name_ = getDefaultInstance().getName();
   }
   /**
-   * <pre>
-   * Every field below replaces the stored one when present (the schedule is not merged).
-   * </pre>
-   *
    * <code>string name = 3 [json_name = "name"];</code>
    * @param value The bytes for name to set.
    */
@@ -1316,6 +1301,11 @@ public  final class UpdateScheduleRequest extends
   }
 
   /**
+   * <pre>
+   * Replaces a schedule's fields: the whole schedule is sent, not a merge of what changed. Fields the caller leaves
+   * empty are stored as empty.
+   * </pre>
+   *
    * Protobuf type {@code agentmesh.v1.UpdateScheduleRequest}
    */
   public static final class Builder extends
@@ -1426,10 +1416,6 @@ public  final class UpdateScheduleRequest extends
     }
 
     /**
-     * <pre>
-     * Every field below replaces the stored one when present (the schedule is not merged).
-     * </pre>
-     *
      * <code>string name = 3 [json_name = "name"];</code>
      * @return The name.
      */
@@ -1438,10 +1424,6 @@ public  final class UpdateScheduleRequest extends
       return instance.getName();
     }
     /**
-     * <pre>
-     * Every field below replaces the stored one when present (the schedule is not merged).
-     * </pre>
-     *
      * <code>string name = 3 [json_name = "name"];</code>
      * @return The bytes for name.
      */
@@ -1451,10 +1433,6 @@ public  final class UpdateScheduleRequest extends
       return instance.getNameBytes();
     }
     /**
-     * <pre>
-     * Every field below replaces the stored one when present (the schedule is not merged).
-     * </pre>
-     *
      * <code>string name = 3 [json_name = "name"];</code>
      * @param value The name to set.
      * @return This builder for chaining.
@@ -1466,10 +1444,6 @@ public  final class UpdateScheduleRequest extends
       return this;
     }
     /**
-     * <pre>
-     * Every field below replaces the stored one when present (the schedule is not merged).
-     * </pre>
-     *
      * <code>string name = 3 [json_name = "name"];</code>
      * @return This builder for chaining.
      */
@@ -1479,10 +1453,6 @@ public  final class UpdateScheduleRequest extends
       return this;
     }
     /**
-     * <pre>
-     * Every field below replaces the stored one when present (the schedule is not merged).
-     * </pre>
-     *
      * <code>string name = 3 [json_name = "name"];</code>
      * @param value The bytes for name to set.
      * @return This builder for chaining.

@@ -630,7 +630,6 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.TranscriptEntry.truncated":                "`text` was cut to fit.",
 	"agentmesh.v1.UnregisterPushRequest.device_id":          "Empty: the caller's own. Another device's only for the host's own device.",
 	"agentmesh.v1.UnregisterPushResponse.removed":           "Whether there was an endpoint to remove.",
-	"agentmesh.v1.UpdateScheduleRequest.name":               "Every field below replaces the stored one when present (the schedule is not merged).",
 	"agentmesh.v1.UserNotice.agent_id":                      "The agent it is about; the app opens its chat (or terminal when `tab` says so).",
 	"agentmesh.v1.UserNotice.body":                          "Plain text, at most 200 characters.",
 	"agentmesh.v1.UserNotice.for_user":                      "The user has something to do or to know. False: Activity only, never pushed or shown as a notification.",

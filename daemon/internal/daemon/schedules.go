@@ -78,6 +78,13 @@ func scheduleNextFire(s *v1.Schedule, t time.Time) (time.Time, error) {
 	if next.IsZero() {
 		return time.Time{}, invalid("cron %q never fires", c.Spec)
 	}
+	// A fire key is the slot's second: an @every under a minute would give two fires the same key (or spin).
+	if spec := strings.TrimSpace(c.Spec); strings.HasPrefix(strings.ToLower(spec), "@every") {
+		d, derr := time.ParseDuration(strings.TrimSpace(spec[len("@every"):]))
+		if derr != nil || d < time.Minute {
+			return time.Time{}, invalid("@every %s: a schedule fires at most once a second; give at least a minute", strings.TrimSpace(spec[len("@every"):]))
+		}
+	}
 	return next, nil
 }
 
@@ -784,20 +791,10 @@ func (d *Daemon) reconcileSchedules(ctx context.Context) {
 			// empty run it left open (as the schedule's creator), then mark the fire interrupted.
 			if _, resp, err := r.Mutation(creator.Id, "schedule-"+s.Id+"-"+run.FireKey+"-run"); err == nil {
 				out := &v1.StartRunResponse{}
-				uerr := proto.Unmarshal(resp, out)
-				println("DEBUG unmarshal", fmt.Sprint(uerr), "run", func() string {
-					if out.Run == nil {
-						return "<nil>"
-					}
-					return out.Run.Id
-				}())
-				if uerr == nil && out.Run != nil {
+				if proto.Unmarshal(resp, out) == nil && out.Run != nil {
 					actx := auth.WithActor(ctx, creator)
-					agents, aerr := r.ListAgents(out.Run.Id)
-					println("DEBUG agents", len(agents), fmt.Sprint(aerr))
-					if aerr == nil && len(agents) == 0 {
-						_, serr := d.StopRun(actx, connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: out.Run.Id}))
-						println("DEBUG stop", fmt.Sprint(serr))
+					if agents, err := r.ListAgents(out.Run.Id); err == nil && len(agents) == 0 {
+						_, _ = d.StopRun(actx, connect.NewRequest(&v1.StopRunRequest{Meta: &v1.RequestMeta{}, RunId: out.Run.Id}))
 					}
 					run.RunId = out.Run.Id
 				}
