@@ -99,9 +99,35 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 	}), nil
 }
 
-// DecodeHook returns empty: OpenCode has no hooks.
-func (a *Adapter) DecodeHook(context.Context, *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
-	return connect.NewResponse(&adapterv1.DecodeHookResponse{}), nil
+// DecodeHook reads the mesh plugin's event (`share/opencode/mesh-plugin.js`): a turn's end is a TurnEnded, a failed
+// one a TurnFailed. A payload it can't read is a DecodeError; an event it doesn't know, or one of another session,
+// is nothing.
+func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
+	m := req.Msg
+	out := &adapterv1.DecodeHookResponse{}
+	emit := func(ev *adapterv1.AgentEvent) {
+		ev.Time = m.FiredAt
+		out.Events = append(out.Events, ev)
+	}
+	var p struct {
+		Event     string `json:"event"`
+		SessionID string `json:"sessionID"`
+	}
+	if err := json.Unmarshal(m.Payload, &p); err != nil {
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_DecodeError{DecodeError: &adapterv1.DecodeError{Error: err.Error()}}})
+		return connect.NewResponse(out), nil
+	}
+	if m.SessionId != "" && p.SessionID != "" && p.SessionID != m.SessionId {
+		return connect.NewResponse(out), nil
+	}
+	switch p.Event {
+	case "idle":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+	case "error":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{
+			Error: "the model call failed (the daemon's poll of opencode.db names a usage limit with its reset)"}}})
+	}
+	return connect.NewResponse(out), nil
 }
 
 // DescribeModel returns empty: OpenCode model IDs do not encode effort.
@@ -772,7 +798,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		guard := func(name string) string {
 			return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(share, "opencode", name))}).String()
 		}
-		plugins := []string{guard("kill-guard.js")}
+		// The mesh plugin reports a turn's end (and a failed one) through `mesh hook opencode` at once, and refuses the
+		// `question` tool: OpenCode has no hooks, and a worker's question is its parent's.
+		plugins := []string{guard("mesh-plugin.js"), guard("kill-guard.js")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
 			// A read-only or planning agent's bash is fenced by patterns; this closes what no pattern sees, a bare
 			// redirect (`> file`, `>> file`), which OpenCode 1.19.6 runs with no rule asked.

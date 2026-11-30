@@ -162,6 +162,38 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	}
 }
 
+// The mesh plugin's events are a turn's end and a failed one; an unknown event, another session's, or a payload that
+// can't be read is nothing to apply (the last one a DecodeError, so the log says why).
+func TestDecodeHookReadsTheMeshPluginsEvents(t *testing.T) {
+	a := New()
+	next := func(payload, event, session string) []*adapterv1.AgentEvent {
+		res, err := a.DecodeHook(context.Background(), connect.NewRequest(&adapterv1.DecodeHookRequest{
+			EventName: event, Payload: []byte(payload), SessionId: session, FiredAt: timestamppb.Now()}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Events
+	}
+	if evs := next(`{"event":"idle"}`, "idle", "ses_1"); len(evs) != 1 || evs[0].GetTurnEnded() == nil {
+		t.Errorf("idle: %v", evs)
+	}
+	if evs := next(`{"event":"error"}`, "error", ""); len(evs) != 1 || evs[0].GetTurnFailed() == nil {
+		t.Errorf("error: %v", evs)
+	}
+	if evs := next(`{"event":"idle","sessionID":"ses_1"}`, "idle", "ses_1"); len(evs) != 1 {
+		t.Errorf("its own session: %v", evs)
+	}
+	if evs := next(`{"event":"idle","sessionID":"ses_2"}`, "idle", "ses_1"); len(evs) != 0 {
+		t.Errorf("another session: %v", evs)
+	}
+	if evs := next(`not json`, "idle", ""); len(evs) != 1 || evs[0].GetDecodeError() == nil {
+		t.Errorf("malformed: %v", evs)
+	}
+	if evs := next(`{"event":"something"}`, "x", ""); len(evs) != 0 {
+		t.Errorf("unknown: %v", evs)
+	}
+}
+
 // expandEnv is Claude Code's `${VAR}` / `${VAR:-default}` substitution, done here because OpenCode substitutes only
 // `{env:VAR}`: unset with no default is empty, an empty value with a default takes the default.
 func TestExpandEnv(t *testing.T) {
