@@ -55,4 +55,14 @@ class AgentTreeTest {
         // idle rests; the lead, the working one, own (its own wait) and asked (waits on the user) show; the reviewer is the chip.
         assertEquals(1, restingCount(row, waits, working))
     }
+
+    @Test fun `an open reviewer does not hide a resting worker from the count`() {
+        val other = WorkerRow(agent("resting", parent = "lead"), emptyList(), emptyList(), false)
+        val withResting = row.copy(workers = row.workers + other)
+        // The open agent is the reviewer folded under a worker: it is shown as the open one, and the idle worker still counts.
+        assertEquals(2, restingCount(withResting, waits, rev))
+        val shown = stripAgents(withResting, rev, waits, showResting = false).map { it.id }
+        assert(shown.contains("rev"))
+        assert(!shown.contains("resting"))
+    }
 }

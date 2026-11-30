@@ -68,6 +68,40 @@ class HostRefresherTest {
         rig.refresher.stop()
     }
 
+    /** A host whose agent-waits listing waits for the test, call by call. */
+    private class GatedWaits(val api: RecordingApi) : dev.agentmesh.android.net.MeshApi by api {
+        val gates = ArrayDeque<kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow>>>()
+        val asked = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        override suspend fun listAgentWaits(): List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow> {
+            asked += 1
+            return if (gates.isEmpty()) emptyList() else gates.removeFirst().await()
+        }
+    }
+
+    @Test fun `a waits re-read that arrived during a listing is read again after it`() = runTest {
+        val gated = GatedWaits(RecordingApi())
+        val first = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow>>()
+        val second = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow>>()
+        gated.gates.addLast(first); gated.gates.addLast(second)
+        val rig = Rig(gated, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.synced(); runCurrent()
+        assertEquals(1, gated.asked.size)
+        // A report arrives while the listing is out: its pause asks again, which only sets the flag.
+        rig.refresher.event(messageSent(2, message("m1", from = "w1", to = "lead", type = MessageType.MESSAGE_TYPE_DONE)).event)
+        advanceTimeBy(250); runCurrent()
+        assertEquals(1, gated.asked.size)
+        first.complete(listOf(dev.agentmesh.gen.agentmesh.v1.AgentWaitRow.newBuilder().setAgentId("w1")
+            .setWait(dev.agentmesh.gen.agentmesh.v1.AgentWait.newBuilder().setKind(dev.agentmesh.gen.agentmesh.v1.AgentWaitKind.AGENT_WAIT_KIND_ANSWER)).build()))
+        runCurrent()
+        // The stale answer is shown, then the change is read again and replaces it.
+        assertEquals(2, gated.asked.size)
+        second.complete(listOf(dev.agentmesh.gen.agentmesh.v1.AgentWaitRow.newBuilder().setAgentId("w1")
+            .setWait(dev.agentmesh.gen.agentmesh.v1.AgentWait.newBuilder().setKind(dev.agentmesh.gen.agentmesh.v1.AgentWaitKind.AGENT_WAIT_KIND_REPORTED)).build()))
+        runCurrent()
+        assertEquals(dev.agentmesh.gen.agentmesh.v1.AgentWaitKind.AGENT_WAIT_KIND_REPORTED, rig.state.agentWaits["w1"]!!.kind)
+        rig.refresher.stop()
+    }
+
     @Test fun `a host that doesn't know ListAgentWaits keeps the words it had and says so once`() = runTest {
         val api = RecordingApi().apply { failAgentWaits = dev.agentmesh.android.net.ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method") }
         val rig = Rig(api, backgroundScope, agents = listOf(agent("w1")))

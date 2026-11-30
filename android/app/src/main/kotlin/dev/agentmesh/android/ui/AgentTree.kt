@@ -58,11 +58,22 @@ fun stripHelpers(row: LeadRow): List<Agent> = row.helpers + row.workers.flatMap 
 
 private fun allHelpers(w: WorkerRow): List<Agent> = w.helpers + w.workers.flatMap(::allHelpers)
 
-/** How many agents of the run the strip keeps out as resting (a reviewer or asker is always in the chip, never counted here). */
+/**
+ * How many workers the strip keeps out as resting, by the same rule it walks with (a reviewer or asker is always in the
+ * chip, never counted here). The open agent is shown even when it rests, so it is not counted; one under a hidden worker
+ * is still shown as the open one, and its own resting children stay hidden.
+ */
 fun restingCount(row: LeadRow, waits: Map<String, AgentWait>, current: Agent): Int {
-    fun workers(w: WorkerRow): List<Agent> = listOf(w.agent) + w.workers.flatMap(::workers)
-    val all = listOfNotNull(row.lead) + row.workers.flatMap(::workers)
-    return (all.size - stripAgents(row, current, waits, showResting = false).size).coerceAtLeast(0)
+    fun live(a: Agent) = isActive(a, a.id in row.waiting, waits[a.id], false)
+    fun workerLive(w: WorkerRow): Boolean = live(w.agent) || w.helpers.any(::live) || w.workers.any(::workerLive)
+    var hidden = 0
+    fun count(w: WorkerRow, walked: Boolean) {
+        val shown = walked && (workerLive(w) || w.agent.id == current.id)
+        if (!shown && w.agent.id != current.id) hidden++
+        w.workers.forEach { count(it, shown) }
+    }
+    row.workers.forEach { count(it, true) }
+    return hidden
 }
 
 /**

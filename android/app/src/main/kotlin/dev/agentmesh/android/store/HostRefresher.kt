@@ -168,6 +168,11 @@ class HostRefresher(
             if (epoch.get() == e0) complain(waitsComplained, "list what the idle agents wait on", e)
         } finally {
             synchronized(lock) { if (waitsLoading == e0) waitsLoading = -1 }
+            // What changed while the call was out is asked for once it is done (the desktop's `waitsAgain`).
+            if (waitsAgain && epoch.get() == e0 && !stopped) {
+                waitsAgain = false
+                loadAgentWaits()
+            }
         }
     }
 
@@ -304,6 +309,7 @@ class HostRefresher(
             waitingTouches.incrementAndGet()
             agentTouches.incrementAndGet()
             prTouches.incrementAndGet()
+            waitsAgain = false
             pause?.cancel()
             pause = null
         }
