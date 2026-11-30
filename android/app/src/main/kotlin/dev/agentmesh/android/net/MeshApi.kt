@@ -73,6 +73,12 @@ import dev.agentmesh.gen.agentmesh.v1.RequestMeta
 import dev.agentmesh.gen.agentmesh.v1.ResetSettingRequest
 import dev.agentmesh.gen.agentmesh.v1.RevokeSelfRequest
 import dev.agentmesh.gen.agentmesh.v1.SetSettingRequest
+import dev.agentmesh.gen.agentmesh.v1.Schedule
+import dev.agentmesh.gen.agentmesh.v1.ScheduleRun
+import dev.agentmesh.gen.agentmesh.v1.ListSchedulesRequest
+import dev.agentmesh.gen.agentmesh.v1.ListScheduleRunsRequest
+import dev.agentmesh.gen.agentmesh.v1.EnableScheduleRequest
+import dev.agentmesh.gen.agentmesh.v1.DisableScheduleRequest
 import dev.agentmesh.gen.agentmesh.v1.Setting
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsRequest
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse
@@ -103,6 +109,7 @@ val UI_ACTIONS = listOf(
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listPullRequests", "holdPullRequest", "getUsage", "getCost",
     "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
+    "listSchedules", "listScheduleRuns", "enableSchedule", "disableSchedule",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -222,6 +229,16 @@ interface MeshApi {
     suspend fun holdPullRequest(url: String, release: Boolean): List<PullRequest>
 
     suspend fun getUsage(refresh: Boolean = false): GetUsageResponse
+
+    /** The host's schedules: what starts a run or a worker on a cron spec or an event. */
+    suspend fun listSchedules(): List<Schedule>
+
+    /** A schedule's run history, newest first. */
+    suspend fun listScheduleRuns(scheduleId: String, limit: Int = 20): List<ScheduleRun>
+
+    suspend fun enableSchedule(id: String): Schedule
+
+    suspend fun disableSchedule(id: String): Schedule
 
     /** Opens a run with a title (a device may start one; its lead is spawned into it next). */
     suspend fun startRun(title: String): Run
@@ -390,6 +407,17 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.holdPullRequest(HoldPullRequestRequest.newBuilder().setMeta(newMeta()).setUrl(url).setRelease(release).build()).ok().pullRequestsList
 
     override suspend fun getUsage(refresh: Boolean): GetUsageResponse = service.getUsage(GetUsageRequest.newBuilder().setRefresh(refresh).build()).ok()
+
+    override suspend fun listSchedules(): List<Schedule> = service.listSchedules(ListSchedulesRequest.getDefaultInstance()).ok().schedulesList
+
+    override suspend fun listScheduleRuns(scheduleId: String, limit: Int): List<ScheduleRun> =
+        service.listScheduleRuns(ListScheduleRunsRequest.newBuilder().setScheduleId(scheduleId).setLimit(limit).build()).ok().runsList
+
+    override suspend fun enableSchedule(id: String): Schedule =
+        service.enableSchedule(EnableScheduleRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok().schedule
+
+    override suspend fun disableSchedule(id: String): Schedule =
+        service.disableSchedule(DisableScheduleRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok().schedule
 
     override suspend fun getCost(runId: String, since: String, agents: Boolean): GetCostResponse =
         service.getCost(GetCostRequest.newBuilder().setRunId(runId).setSince(since).setAgents(agents).build()).ok()

@@ -30,6 +30,7 @@ import dev.agentmesh.android.ui.AllHostsDockScreen
 import dev.agentmesh.android.ui.HomeScreen
 import dev.agentmesh.android.ui.rememberSidebar
 import dev.agentmesh.android.ui.LocalContainer
+import dev.agentmesh.android.ui.SchedulesScreen
 import dev.agentmesh.android.ui.UsageScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
 import dev.agentmesh.gen.agentmesh.v1.Actor
@@ -45,6 +46,11 @@ import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse
+import dev.agentmesh.gen.agentmesh.v1.Schedule
+import dev.agentmesh.gen.agentmesh.v1.ScheduleCron
+import dev.agentmesh.gen.agentmesh.v1.ScheduleMode
+import dev.agentmesh.gen.agentmesh.v1.ScheduleTarget
+import dev.agentmesh.gen.agentmesh.v1.ScheduleTrigger
 import dev.agentmesh.gen.agentmesh.v1.Reopen
 import dev.agentmesh.gen.agentmesh.v1.Setting
 import dev.agentmesh.gen.agentmesh.v1.SettingSchema
@@ -388,6 +394,26 @@ class ParityScreensTest {
         compose.onNodeWithTag("span-run").performClick()
         compose.onNodeWithText("Fix the typo").performClick()
         compose.waitUntil(5_000) { api.costCalls.snapshot().any { it.first == "r1" } }
+    }
+
+    // ── Schedules ──
+
+    @Test fun `schedules show their trigger and can be disabled`() {
+        api = RecordingApi().apply {
+            schedules = listOf(
+                Schedule.newBuilder().setId("s1").setName("nightly audit").setEnabled(true)
+                    .setTrigger(ScheduleTrigger.newBuilder().setCron(ScheduleCron.newBuilder().setSpec("0 9 * * *")))
+                    .setTarget(ScheduleTarget.newBuilder().setMode(ScheduleMode.SCHEDULE_MODE_RUN).setTitle("audit").setRepo("/shop-api")).build(),
+            )
+        }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        show { SchedulesScreen(rt) {} }
+        waitForText("nightly audit")
+        compose.onNodeWithText("cron 0 9 * * *").assertIsDisplayed()
+        compose.onNodeWithText("Disable").performClick()
+        compose.waitUntil(5_000) { api.scheduleToggles.isNotEmpty() }
+        assertEquals("s1" to false, api.scheduleToggles.first())
     }
 
     // ── Settings ──

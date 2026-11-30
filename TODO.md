@@ -84,7 +84,7 @@ herdr and the terminal workflow are replaced by a daemon per host plus desktop a
 - [ ] Android release-type APK (`assembleRelease`, R8 without shrinking, debug-signed): built by `check.sh` but never run on a device. Try it on a phone beside the debug APK (startup, the chat, the terminal, push, the pairing screen's camera, Markdown tables, the Keystore-sealed tokens); if R8 breaks a reflection, add the class to `app/proguard-rules.pro`. Then: shrinking (a smaller APK) with real keep rules, a keystore of the user's own for signing, and a baseline profile of the app's own (`androidx.benchmark`, needs a device).
 - [ ] Workers on other hosts: a daemon on the Oracle server, reached through the same routes (plan: `runs/r2lscbp/plans/agent-mesh-unattended.md`).
 - [ ] Apps: show what `GetUsageResponse` now carries (each window's `elapsed`, `pace` and `worth`, `pools`, OpenCode's `held`), `ModelPhaseCost.effort` and `VerdictCostSummary.effort`, and `KindModels.effort_problems` in the usage, cost and models screens (the CLI prints them; the apps only regenerated their clients).
-- [ ] The rest of `docs/apps.md`'s feature list: schedules in the apps, usage screens, plugins (the git, PR and CI review features and the web client are deferred, above).
+- [ ] The rest of `docs/apps.md`'s feature list: schedules in the apps are built (desktop list/create, Android list); usage screens, plugins (the git, PR and CI review features and the web client are deferred, above).
 
 **Orchestration ideas from them**
 
