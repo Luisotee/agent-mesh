@@ -40,6 +40,8 @@ import dev.agentmesh.android.derive.EFFORTS
 import dev.agentmesh.android.derive.currentFamily
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.pendingText
+import dev.agentmesh.android.derive.profileRefOf
+import dev.agentmesh.android.derive.profilesOf
 import dev.agentmesh.android.derive.runsOn
 import dev.agentmesh.android.derive.tiersOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -56,7 +58,9 @@ import kotlinx.coroutines.launch
 fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier) {
     var open by rememberSaveable(agent.id) { mutableStateOf(false) }
     val pending = pendingText(agent)
-    val text = if (pending.isNotEmpty()) pending.replace(Regex("^Switching to "), "→ ").replace(Regex(" \\(.*\\)…$|…$"), "") else runsOn(agent).ifEmpty { agent.kind }
+    val profileText = agent.profile.ifEmpty { agent.execProfile }
+    val base = if (pending.isNotEmpty()) pending.replace(Regex("^Switching to "), "→ ").replace(Regex(" \\(.*\\)…$|…$"), "") else runsOn(agent).ifEmpty { agent.kind }
+    val text = base + (if (profileText.isNotEmpty()) " · $profileText" else "")
     Surface(
         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.then(if (canChange) Modifier.clickable { open = true }.testTag("change-model") else Modifier),
@@ -89,8 +93,11 @@ fun PendingSwitch(agent: Agent, modifier: Modifier = Modifier) {
 private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val tiers = remember(state.settings.keys, agent.kind) { tiersOf(state.settings.keys, agent.kind) }
-    // An executing worker keeps its planning tier in `tier` and runs on `execTier` (the desktop's runTier).
+    val profiles = remember(state.profiles, agent.kind) { profilesOf(state.profiles, agent.kind) }
+    // An executing worker keeps its planning tier in `tier` and runs on `execTier` (the desktop's runTier); its pick
+    // is its execution profile then.
     val runTier = if (agent.phase == AgentPhase.AGENT_PHASE_EXECUTING && agent.execTier.isNotEmpty()) agent.execTier else agent.tier
+    val runProfile = if (agent.phase == AgentPhase.AGENT_PHASE_EXECUTING && agent.execProfile.isNotEmpty()) agent.execProfile else agent.profile
     var families by remember { mutableStateOf(emptyList<String>()) }
     var other by remember { mutableStateOf("") }
     var typing by remember { mutableStateOf(false) }
@@ -103,13 +110,13 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
     }
     val current = remember(families, agent.model) { currentFamily(families, agent.model) }
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
-    fun pick(tier: String = "", model: String = "", effort: String = "") {
+    fun pick(tier: String = "", model: String = "", effort: String = "", profile: String = "") {
         if (busy) return
         busy = true
         error = ""
         scope.launch {
             try {
-                runtime.connectedApi().switchAgent(agent.id, tier = tier, model = model, effort = effort)
+                runtime.connectedApi().switchAgent(agent.id, tier = tier, model = model, effort = effort, profile = profile)
                 onDismiss()
             } catch (e: CancellationException) {
                 throw e
@@ -132,6 +139,13 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
                     item { GroupLabel("Tier") }
                     items(tiers) { t ->
                         ChoiceRow("/tier $t", checked = runTier == t, enabled = connected && !busy, tag = "tier-$t") { pick(tier = t) }
+                    }
+                    if (profiles.isNotEmpty()) {
+                        item { GroupLabel("Profile") }
+                        items(profiles) { p ->
+                            val ref = profileRefOf(p)
+                            ChoiceRow(p.name, checked = ref == runProfile, enabled = connected && !busy, tag = "profile-$ref") { pick(profile = ref) }
+                        }
                     }
                     item { GroupLabel("Model") }
                     items(families) { f ->

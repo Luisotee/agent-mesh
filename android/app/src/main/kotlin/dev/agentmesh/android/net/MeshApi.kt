@@ -81,7 +81,9 @@ import dev.agentmesh.gen.agentmesh.v1.SendMessageRequest
 import dev.agentmesh.gen.agentmesh.v1.SendMessageResponse
 import dev.agentmesh.gen.agentmesh.v1.HelloRequest
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
+import dev.agentmesh.gen.agentmesh.v1.ListProfilesRequest
 import dev.agentmesh.gen.agentmesh.v1.ListSettingsRequest
+import dev.agentmesh.gen.agentmesh.v1.Profile
 import dev.agentmesh.gen.agentmesh.v1.PairingServiceClient
 import dev.agentmesh.gen.agentmesh.v1.RedeemPairingRequest
 import dev.agentmesh.gen.agentmesh.v1.MeshServiceClient
@@ -120,7 +122,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
  * same registry.
  */
 val UI_ACTIONS = listOf(
-    "hello", "subscribeEvents", "listSettings", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
+    "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
@@ -188,6 +190,9 @@ interface MeshApi {
     suspend fun revokeSelf()
 
     suspend fun listSettings(prefix: String = ""): List<Setting>
+
+    /** The host's agent profiles: the built-in tiers, the user's and plugins'. */
+    suspend fun listProfiles(): List<Profile> = emptyList()
     suspend fun setSetting(key: String, value: Value): Setting
     suspend fun resetSetting(key: String): Setting
 
@@ -229,7 +234,7 @@ interface MeshApi {
     suspend fun interruptAgent(agent: String): Boolean
 
     /** Reopens the agent's conversation on another tier, a model, or an effort alone; the host's refusal says why not. */
-    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = ""): SwitchAgentResponse
+    suspend fun switchAgent(agent: String, tier: String = "", model: String = "", effort: String = "", profile: String = ""): SwitchAgentResponse
 
     /** The model families each CLI lists on the host (a day-old answer unless the host checks again). */
     suspend fun checkModels(): CheckModelsResponse
@@ -298,7 +303,7 @@ interface MeshApi {
      * Starts an agent in a new git worktree of [repo] on a branch of [runId]: a lead or a worker, of [kind] (a CLI), on a [tier]
      * or a named [model] (a worker always has one of the two), given [task] as its first message once ready.
      */
-    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean = false): SpawnAgentResponse
+    suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String = "", plain: Boolean = false): SpawnAgentResponse
 
     /** The repos the host knows (its `repos.dir` folders and where agents worked), with their branches. */
     suspend fun listProjects(): List<Project>
@@ -404,6 +409,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun listSettings(prefix: String): List<Setting> =
         service.listSettings(ListSettingsRequest.newBuilder().setPrefix(prefix).build()).ok().settingsList
 
+    override suspend fun listProfiles(): List<Profile> =
+        service.listProfiles(ListProfilesRequest.newBuilder().build()).ok().profilesList
+
     override suspend fun setSetting(key: String, value: Value): Setting =
         service.setSetting(SetSettingRequest.newBuilder().setMeta(newMeta()).setKey(key).setValue(value).build()).ok().setting
 
@@ -441,8 +449,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun interruptAgent(agent: String): Boolean =
         service.interruptAgent(InterruptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().stopped
 
-    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String): SwitchAgentResponse =
-        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).build()).ok()
+    override suspend fun switchAgent(agent: String, tier: String, model: String, effort: String, profile: String): SwitchAgentResponse =
+        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setModel(model).setEffort(effort).setProfile(profile).build()).ok()
 
     override suspend fun checkModels(): CheckModelsResponse =
         service.checkModels(CheckModelsRequest.newBuilder().setMeta(newMeta()).build()).ok()
@@ -505,10 +513,10 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun startRun(title: String): Run = service.startRun(StartRunRequest.newBuilder().setMeta(newMeta()).setTitle(title).build()).ok().run
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): SpawnAgentResponse =
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String, plain: Boolean): SpawnAgentResponse =
         service.spawnAgent(
             SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setRepo(repo).setSlug(slug).setRole(role).setKind(kind)
-                .setTier(tier).setModel(model).setTask(task).setPlain(plain).build(),
+                .setTier(tier).setModel(model).setTask(task).setProfile(profile).setPlain(plain).build(),
         ).ok()
 
     override suspend fun listProjects(): List<Project> = service.listProjects(ListProjectsRequest.getDefaultInstance()).ok().projectsList
