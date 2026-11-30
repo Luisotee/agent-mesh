@@ -38,6 +38,21 @@ class HostRefresherTest {
         assertEquals(listOf("r1"), api.prListings.toList())
     }
 
+    @Test fun `the held permission prompts are read at connect and when the host says one changed`() = runTest {
+        val api = RecordingApi().apply {
+            permissionList = listOf(dev.agentmesh.gen.agentmesh.v1.PendingPermission.newBuilder().setId("p1").setAgentId("w1").setForUser(true).build())
+        }
+        val rig = Rig(api, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.synced(); runCurrent()
+        assertEquals(listOf("p1"), rig.state.permissions.map { it.id })
+        assertEquals(1, api.permissionListings)
+        api.permissionList = emptyList()
+        rig.refresher.event(permissionChanged(2, "p1", state = "allowed").event)
+        runCurrent()
+        assertEquals(emptyList<String>(), rig.state.permissions.map { it.id })
+        assertEquals(2, api.permissionListings)
+    }
+
     @Test fun `a synced connection lists what each idle agent waits on`() = runTest {
         val api = RecordingApi().apply {
             agentWaitRows = listOf(
@@ -222,6 +237,57 @@ class HostRefresherTest {
             asked += runId
             return gates.removeFirst().await()
         }
+    }
+
+    /** A host whose permission listing waits for the test, call by call. */
+    private class GatedPerms(val api: RecordingApi) : dev.agentmesh.android.net.MeshApi by api {
+        val gates = ArrayDeque<kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>>()
+        val asked = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        override suspend fun listPermissions(): List<dev.agentmesh.gen.agentmesh.v1.PendingPermission> {
+            asked += 1
+            return if (gates.isEmpty()) emptyList() else gates.removeFirst().await()
+        }
+    }
+
+    @Test fun `a permission change during a listing is listed again after it`() = runTest {
+        val gated = GatedPerms(RecordingApi())
+        val first = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        val second = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        gated.gates.addLast(first); gated.gates.addLast(second)
+        val rig = Rig(gated, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.synced(); runCurrent()
+        assertEquals(1, gated.asked.size)
+        // The change arrives while the listing is out: nothing is asked yet, and the flag holds the re-read.
+        rig.refresher.event(permissionChanged(2, "p1").event); runCurrent()
+        assertEquals(1, gated.asked.size)
+        first.complete(listOf(dev.agentmesh.gen.agentmesh.v1.PendingPermission.newBuilder().setId("p1").setAgentId("w1").build()))
+        runCurrent()
+        // The stale answer is shown, then the change is read again.
+        assertEquals(2, gated.asked.size)
+        second.complete(emptyList()); runCurrent()
+        assertEquals(emptyList<String>(), rig.state.permissions.map { it.id })
+        rig.refresher.stop()
+    }
+
+    @Test fun `a change held while a listing was out is not read again after a stop and a start`() = runTest {
+        val gated = GatedPerms(RecordingApi())
+        val first = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        val second = kotlinx.coroutines.CompletableDeferred<List<dev.agentmesh.gen.agentmesh.v1.PendingPermission>>()
+        gated.gates.addLast(first); gated.gates.addLast(second)
+        val rig = Rig(gated, backgroundScope, agents = listOf(agent("w1")))
+        rig.refresher.start(); rig.refresher.synced(); runCurrent()
+        assertEquals(1, gated.asked.size)
+        // The change arrives while the listing is out, then the refresher is stopped and started again (a new lifetime).
+        rig.refresher.event(permissionChanged(2, "p1").event); runCurrent()
+        rig.refresher.stop(); rig.refresher.start()
+        rig.refresher.event(permissionChanged(3, "p1").event); runCurrent()
+        assertEquals(2, gated.asked.size)
+        second.complete(emptyList()); runCurrent()
+        // The change that was held belongs to the old lifetime: it is not listed once more.
+        assertEquals(2, gated.asked.size)
+        first.complete(emptyList()); runCurrent()
+        assertEquals(2, gated.asked.size)
+        rig.refresher.stop()
     }
 
     @Test fun `after stop nothing is asked, not even the retry an event had scheduled`() = runTest {

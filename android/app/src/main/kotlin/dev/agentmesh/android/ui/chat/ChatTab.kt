@@ -35,6 +35,8 @@ import dev.agentmesh.android.chat.quoteReply
 import dev.agentmesh.android.chat.stamped
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.messages.MessageCard
+import dev.agentmesh.android.ui.messages.PromptCards
+import dev.agentmesh.android.ui.messages.AskedRow
 import dev.agentmesh.android.ui.LocalReducedMotion
 import dev.agentmesh.android.ui.stateColors
 import androidx.compose.animation.shrinkVertically
@@ -241,6 +243,10 @@ fun ChatTab(
     val messages = screen.messages
     val messagesFailed = screen.messagesFailed
     val waitingOn = screen.waitingOn
+    // The prompts this agent waits on that only the user answers: cards at the foot of the conversation.
+    val prompts = screen.prompts
+    // The tool calls a held prompt names, so a question's row says it is the one waiting.
+    val waitingTools = remember(prompts) { prompts.mapNotNullTo(HashSet()) { it.toolUseId.ifEmpty { null } } }
     // Cards stand in for the doorbell lines only once the run's history has loaded, and stay so over a reconnect (which
     // keeps what is held): a live message before the load must not hide the older lines, nor a failed load all of them.
     val loaded = screen.loaded
@@ -281,11 +287,11 @@ fun ChatTab(
     // What a take-back said (the host refused, or the prompt was already typed): here, not in the queue, which may be gone by then.
     var queueNote by remember { mutableStateOf("") }
     // The queue stands under the conversation as one more item: the end is that, when there is a queue.
-    val tail = entries.size + if (queued.isNotEmpty() || outgoing.isNotEmpty()) 1 else 0
+    val tail = entries.size + (if (prompts.isNotEmpty()) 1 else 0) + if (queued.isNotEmpty() || outgoing.isNotEmpty()) 1 else 0
     val lastChat = entries.lastOrNull { it is Entry.Chat }
     // A tool block above a trailing card grows too: follow that as well.
     val lastTools = (lastChat as? Entry.Chat)?.block as? Block.Tools
-    LaunchedEffect(last?.id, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size) {
+    LaunchedEffect(last?.id, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size) {
         if (stick && tail > 0) list.scrollToItem(tail)
     }
     // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in view.
@@ -362,12 +368,13 @@ fun ChatTab(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (e.id in stamps) Text(ago(entryTime(e) - screen.clockSkewMs, now), Modifier.fillMaxWidth().testTag("chat-time"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         when (e) {
-                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat)
+                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
                 }
             }
+            if (prompts.isNotEmpty()) item(key = "prompts", contentType = "prompts") { PromptCards(runtime, prompts, canAct = !readOnly) }
             if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), scope, draftState) { queueNote = it } }
         }
         // The reader is up in the history and the chat has moved on below: one tap goes to the end (and follows it again).
@@ -903,7 +910,7 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quot
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean) {
+private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
     when (block) {
@@ -943,6 +950,7 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
             }
             MessageMenu(menu, { menu = false }, block.entry.text, quote) { select = true }
         }
+        is Block.Asked -> AskedRow(block.call, waiting = block.call.result == null && block.call.toolUseId in waitingTools)
         // What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's.
         is Block.Output -> Surface(
             shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainer,

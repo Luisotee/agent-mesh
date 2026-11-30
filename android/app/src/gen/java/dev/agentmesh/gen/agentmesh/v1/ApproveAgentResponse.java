@@ -178,6 +178,73 @@ public  final class ApproveAgentResponse extends
     bitField0_ = (bitField0_ & ~0x00000004);
   }
 
+  public static final int EXECUTOR_FIELD_NUMBER = 4;
+  private dev.agentmesh.gen.agentmesh.v1.Agent executor_;
+  /**
+   * <pre>
+   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+   */
+  @java.lang.Override
+  public boolean hasExecutor() {
+    return ((bitField0_ & 0x00000008) != 0);
+  }
+  /**
+   * <pre>
+   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.Agent getExecutor() {
+    return executor_ == null ? dev.agentmesh.gen.agentmesh.v1.Agent.getDefaultInstance() : executor_;
+  }
+  /**
+   * <pre>
+   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+   */
+  private void setExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+    java.util.Objects.requireNonNull(value);
+    executor_ = value;
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+    java.util.Objects.requireNonNull(value);
+    if (executor_ != null &&
+        executor_ != dev.agentmesh.gen.agentmesh.v1.Agent.getDefaultInstance()) {
+      executor_ =
+        dev.agentmesh.gen.agentmesh.v1.Agent.newBuilder(executor_).mergeFrom(value).buildPartial();
+    } else {
+      executor_ = value;
+    }
+    bitField0_ |= 0x00000008;
+  }
+  /**
+   * <pre>
+   * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+   */
+  private void clearExecutor() {
+    executor_ = null;
+    bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ApproveAgentResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -440,6 +507,77 @@ public  final class ApproveAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+     */
+    @java.lang.Override
+    public boolean hasExecutor() {
+      return instance.hasExecutor();
+    }
+    /**
+     * <pre>
+     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.Agent getExecutor() {
+      return instance.getExecutor();
+    }
+    /**
+     * <pre>
+     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+     */
+    public Builder setExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+      copyOnWrite();
+      instance.setExecutor(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+     */
+    public Builder setExecutor(
+        dev.agentmesh.gen.agentmesh.v1.Agent.Builder builderForValue) {
+      copyOnWrite();
+      instance.setExecutor(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+     */
+    public Builder mergeExecutor(dev.agentmesh.gen.agentmesh.v1.Agent value) {
+      copyOnWrite();
+      instance.mergeExecutor(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.Agent executor = 4 [json_name = "executor"];</code>
+     */
+    public Builder clearExecutor() {  copyOnWrite();
+      instance.clearExecutor();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ApproveAgentResponse)
   }
   @java.lang.Override
@@ -460,10 +598,11 @@ public  final class ApproveAgentResponse extends
             "agent_",
             "message_",
             "reopen_",
+            "executor_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u1009\u0002";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u1009\u0002\u0004\u1009\u0003";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

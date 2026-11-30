@@ -13,12 +13,16 @@ import dev.agentmesh.gen.agentmesh.v1.AddAttachmentRequest
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.DecidePermissionRequest
 import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressRequest
 import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse
 import dev.agentmesh.gen.agentmesh.v1.GetPromptSuggestionRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
 import dev.agentmesh.gen.agentmesh.v1.InterruptAgentRequest
+import dev.agentmesh.gen.agentmesh.v1.ListPermissionsRequest
+import dev.agentmesh.gen.agentmesh.v1.PendingPermission
+import dev.agentmesh.gen.agentmesh.v1.PromptAnswer
 import dev.agentmesh.gen.agentmesh.v1.ListProjectsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPromptsRequest
 import dev.agentmesh.gen.agentmesh.v1.Project
@@ -121,7 +125,7 @@ val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
-    "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
+    "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "listSchedules", "listScheduleRuns", "enableSchedule", "disableSchedule",
@@ -264,6 +268,15 @@ interface MeshApi {
      * device last saw, so the host counts what happened since). A fake that doesn't need it answers an empty overview.
      */
     suspend fun getRunOverview(runId: String, sinceSeq: Long = 0): RunOverview = RunOverview.getDefaultInstance()
+
+    /** The permission prompts the host holds, the user's (a question, a plan, a tool only the user decides) among them. */
+    suspend fun listPermissions(): List<PendingPermission>
+
+    /**
+     * Answers a held prompt: allow or deny it (with [why] the agent reads), with [answers] for a question and [mode] for an
+     * approved plan ("default" or "acceptEdits"; empty leaves it to the CLI). Returns the prompt as it stands.
+     */
+    suspend fun decidePermission(id: String, decision: String, why: String = "", answers: List<PromptAnswer> = emptyList(), mode: String = ""): PendingPermission
 
     /** The pull requests of the change workers of [runId], from GitHub (the host caches two minutes). */
     suspend fun listPullRequests(runId: String): List<AgentPullRequests>
@@ -466,6 +479,15 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun getRunOverview(runId: String, sinceSeq: Long): RunOverview =
         service.getRunOverview(GetRunOverviewRequest.newBuilder().setRunId(runId).setSinceSeq(sinceSeq).build()).ok().overview
+
+    override suspend fun listPermissions(): List<PendingPermission> =
+        service.listPermissions(ListPermissionsRequest.getDefaultInstance()).ok().permissionsList
+
+    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<PromptAnswer>, mode: String): PendingPermission =
+        service.decidePermission(
+            DecidePermissionRequest.newBuilder().setMeta(newMeta()).setId(id).setDecision(decision).setWhy(why)
+                .addAllAnswers(answers).setMode(mode).build(),
+        ).ok().permission
 
     override suspend fun listPullRequests(runId: String): List<AgentPullRequests> =
         service.listPullRequests(ListPullRequestsRequest.newBuilder().setRunId(runId).build()).ok().agentsList

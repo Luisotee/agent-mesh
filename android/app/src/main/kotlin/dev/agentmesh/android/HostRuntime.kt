@@ -5,6 +5,7 @@ import dev.agentmesh.android.notify.Notice
 import dev.agentmesh.android.notify.noticeFor
 import dev.agentmesh.android.store.MessageLoader
 import dev.agentmesh.android.store.mergeMessages
+import dev.agentmesh.android.store.withPermissions
 import dev.agentmesh.android.store.withPrompts
 import dev.agentmesh.android.store.withQueued
 import dev.agentmesh.android.store.withoutPrompt
@@ -344,6 +345,9 @@ class HostRuntime(
 
     /** A prompt the host answered as queued, shown before its event arrives. */
     fun noteQueued(q: QueuedPrompt) { _state.update { withQueued(it, q) } }
+
+    /** A permission prompt that was answered (or is gone): its card goes now, not at the next listing. */
+    fun noteAnswered(id: String) { _state.update { s -> withPermissions(s, s.permissions.filter { it.id != id }) } }
 
     /** A prompt taken back, gone at once and for good. */
     fun noteWithdrawn(agentId: String, id: String) { _state.update { withoutPrompt(it, agentId, id) } }

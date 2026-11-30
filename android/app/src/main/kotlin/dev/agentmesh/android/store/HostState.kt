@@ -9,6 +9,7 @@ import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.Event
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
+import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.Profile
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.Run
@@ -62,6 +63,11 @@ data class HostState(
      * host first answered, or when it can't (an older daemon): the screens then derive it from the messages.
      */
     val waiting: List<Waiting>? = null,
+    /**
+     * The permission prompts the host holds (`ListPermissions`), read at connect and when the host says one changed: the
+     * chat shows the ones only the user answers as cards.
+     */
+    val permissions: List<PendingPermission> = emptyList(),
     /**
      * What each idle agent waits on (`ListAgentWaits`), by agent id, kept up to date by `HostRefresher`; an agent with no
      * entry is worded as waiting for a message (or as the screens derive it, on an older host).
@@ -345,6 +351,9 @@ fun withPullRequest(mine: AgentPullRequests?, pr: dev.agentmesh.gen.agentmesh.v1
 
 /** The host's answer to `ListWaiting`, which replaces the last one. */
 fun withWaiting(s: HostState, list: List<Waiting>): HostState = s.copy(waiting = list)
+
+/** The host's answer to `ListPermissions`, which replaces the last one. */
+fun withPermissions(s: HostState, list: List<PendingPermission>): HostState = s.copy(permissions = list)
 
 /**
  * The host's answer to `ListAgentWaits`, which replaces the last one; a wait that did not change keeps its object, so a
