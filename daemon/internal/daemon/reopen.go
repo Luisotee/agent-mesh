@@ -61,8 +61,15 @@ func failedPrecondition(format string, args ...any) error {
 // ── tiers ──
 
 // tierChain is a tier's model chain and effort for a kind, from the settings. A tier the kind doesn't have is
-// InvalidArgument, naming the ones it has.
+// InvalidArgument, naming the ones it has. An `@<profile>` key resolves through the profile (profiles.go).
 func (d *Daemon) tierChain(r store.Reader, kind, tier string) ([]string, string, error) {
+	if strings.HasPrefix(tier, "@") {
+		rt, err := d.resolveRoute(r, kind, tier)
+		if err != nil {
+			return nil, "", err
+		}
+		return rt.Chain, rt.Effort, nil
+	}
 	key := "tiers." + kind + "." + tier + "."
 	if _, ok := d.schema.Lookup(key + "model"); !ok {
 		var have []string
@@ -657,10 +664,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		was, wasEffort, deny := target(a)
 		model, effort := was, wasEffort
 		executing := a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING
-		phaseTier := a.Tier
-		if executing {
-			phaseTier = a.ExecTier
-		}
+		phaseTier := phaseRoute(a)
 		switch {
 		case m.Tier != "":
 			if model, effort, err = d.pickFor(tx.Reader, a, m.Tier, "", m.Effort, a.Name); err != nil {
