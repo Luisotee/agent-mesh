@@ -90,7 +90,7 @@ const (
 
 // commandGroups are the commands whose first argument may name a subcommand, `mesh tools add` for the action
 // `tools-add`. Any other command keeps its words as arguments, so `mesh stop run` is not `stop-run`.
-var commandGroups = map[string]bool{"tools": true, "plugin": true}
+var commandGroups = map[string]bool{"tools": true, "schedule": true, "plugin": true}
 
 // spoken is how a user types an action's name: `tools add` for `tools-add`.
 func spoken(cli string) string {
