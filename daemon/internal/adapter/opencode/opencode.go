@@ -99,9 +99,87 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 	}), nil
 }
 
-// DecodeHook returns empty: OpenCode has no hooks.
-func (a *Adapter) DecodeHook(context.Context, *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
-	return connect.NewResponse(&adapterv1.DecodeHookResponse{}), nil
+// statusCodeOf reads an error's status code, which OpenCode reports as a number or a string; anything else is 0
+// (an unreadable one must not make the whole event a DecodeError).
+func statusCodeOf(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var n int
+	if json.Unmarshal(raw, &n) == nil {
+		return n
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		n, _ = strconv.Atoi(strings.TrimSpace(s))
+	}
+	return n
+}
+
+// DecodeHook reads the mesh plugin's event (`share/opencode/mesh-plugin.js`). A turn's end is a TurnEnded. A turn that
+// failed is classified here, by one rule: the abort error is an idle end (as the poll treats `MessageAbortedError`), a
+// usage or availability error is a RateLimited (the poll's `ClassifyReplyError`, so a limit the plugin reports first is
+// not overwritten as a plain error), and everything else a TurnFailed. A payload it can't read is a DecodeError; an
+// event it doesn't know, or one of another session (a subagent's child session), is nothing.
+func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.DecodeHookRequest]) (*connect.Response[adapterv1.DecodeHookResponse], error) {
+	m := req.Msg
+	out := &adapterv1.DecodeHookResponse{}
+	emit := func(ev *adapterv1.AgentEvent) {
+		ev.Time = m.FiredAt
+		out.Events = append(out.Events, ev)
+	}
+	var p struct {
+		Event     string `json:"event"`
+		SessionID string `json:"sessionID"`
+		Error     *struct {
+			Name         string          `json:"name"`
+			Message      string          `json:"message"`
+			StatusCode   json.RawMessage `json:"statusCode"`
+			ResponseBody string          `json:"responseBody"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(m.Payload, &p); err != nil {
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_DecodeError{DecodeError: &adapterv1.DecodeError{Error: err.Error()}}})
+		return connect.NewResponse(out), nil
+	}
+	// One session's turn at a time: an event of another session (a `task` subagent's child session) is nothing, and so
+	// is one that arrives before the daemon has learned the agent's session id — the poll of opencode.db ends that
+	// first turn, late but safely, rather than risking a child's event for the parent's.
+	if p.SessionID != "" && p.SessionID != m.SessionId {
+		return connect.NewResponse(out), nil
+	}
+	switch p.Event {
+	case "idle":
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+	case "error":
+		e := p.Error
+		if e == nil {
+			e = &struct {
+				Name         string          `json:"name"`
+				Message      string          `json:"message"`
+				StatusCode   json.RawMessage `json:"statusCode"`
+				ResponseBody string          `json:"responseBody"`
+			}{}
+		}
+		if e.Name == "MessageAbortedError" {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+			return connect.NewResponse(out), nil
+		}
+		if hit, ok := ClassifyReplyError("hook", e.Name, e.Message, e.ResponseBody, statusCodeOf(e.StatusCode)); ok {
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: &adapterv1.RateLimited{
+				Message: hit.Message, ResetIn: hit.ResetIn}}})
+			return connect.NewResponse(out), nil
+		}
+		text := firstLine(e.Message)
+		if text == "" {
+			text = firstLine(e.Name)
+		}
+		if text == "" {
+			text = "the model call failed"
+		}
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{Error: text}}})
+	}
+	return connect.NewResponse(out), nil
 }
 
 // DescribeModel returns empty: OpenCode model IDs do not encode effort.
@@ -123,6 +201,12 @@ type ModelCaps struct {
 }
 
 // ModelInfo is one entry parsed from `opencode models --verbose`.
+type ModelLimits struct {
+	Context int `json:"context"`
+	Input   int `json:"input"`
+	Output  int `json:"output"`
+}
+
 type ModelInfo struct {
 	ID           string         `json:"id"`
 	ProviderID   string         `json:"providerID"`
@@ -131,6 +215,7 @@ type ModelInfo struct {
 	Cost         ModelCost      `json:"cost"`
 	Capabilities ModelCaps      `json:"capabilities"`
 	Variants     map[string]any `json:"variants"`
+	Limit        ModelLimits    `json:"limit"`
 }
 
 var modelHeaderRE = regexp.MustCompile(`(?m)^([A-Za-z0-9_.-]+/[A-Za-z0-9_.:@/-]+)[ \t]*\r?$`)
@@ -772,7 +857,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		guard := func(name string) string {
 			return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(share, "opencode", name))}).String()
 		}
-		plugins := []string{guard("kill-guard.js")}
+		// The mesh plugin reports a turn's end (and a failed one) through `mesh hook opencode` at once, and refuses the
+		// `question` tool: OpenCode has no hooks, and a worker's question is its parent's.
+		plugins := []string{guard("mesh-plugin.js"), guard("kill-guard.js")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
 			// A read-only or planning agent's bash is fenced by patterns; this closes what no pattern sees, a bare
 			// redirect (`> file`, `>> file`), which OpenCode 1.19.6 runs with no rule asked.
@@ -784,6 +871,26 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			plugins = append(plugins, guard("edit-guard.js"))
 		}
 		cfg["plugin"] = plugins
+	}
+	// An OpenCode Go conversation compacts at the mesh's threshold (OpenCode would otherwise use the model's ~1M
+	// context). OpenCode requires all three `limit` keys, so context and output come from the listing.
+	if m.CompactAt > 0 {
+		if id, ok := strings.CutPrefix(model, "opencode-go/"); ok {
+			ctxLimit, outLimit := 1000000, 32000
+			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
+				if info, ok := listing[model]; ok {
+					if info.Limit.Context > 0 {
+						ctxLimit = info.Limit.Context
+					}
+					if info.Limit.Output > 0 {
+						outLimit = info.Limit.Output
+					}
+				}
+			}
+			cfg["provider"] = map[string]any{"opencode-go": map[string]any{"models": map[string]any{
+				id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
+			}}}
+		}
 	}
 	cfgBytes, err := json.Marshal(cfg)
 	if err != nil {
