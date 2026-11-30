@@ -275,7 +275,7 @@ func TestToolchainEditDeniesAreRelativeToTheWorktree(t *testing.T) {
 // A non-default TMPDIR is allowed like /tmp, and a bare directory is, not only what is under it.
 func TestExternalAllowsTheTmpdirAndTheBareDirectories(t *testing.T) {
 	a := New()
-	perm, err := a.externalPermission(map[string]string{"HOME": "/home/u", "TMPDIR": "/scratch/tmp", "AGENT_MESH_RUN_DIR": "/state/runs/r"}, "")
+	perm, err := a.externalPermission(map[string]string{"HOME": "/home/u", "TMPDIR": "/scratch/tmp", "AGENT_MESH_RUN_DIR": "/state/runs/r"}, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func TestExternalAllowsTheTmpdirAndTheBareDirectories(t *testing.T) {
 	}
 	// HOME or / as TMPDIR is not a scratch dir.
 	for _, tmp := range []string{"/", "/home/u", "relative"} {
-		perm, _ := a.externalPermission(map[string]string{"HOME": "/home/u", "TMPDIR": tmp}, "")
+		perm, _ := a.externalPermission(map[string]string{"HOME": "/home/u", "TMPDIR": tmp}, "", "", false)
 		b, _ := json.Marshal(perm)
 		_, actions := externalRules(t, `{"permission":`+string(b)+`}`)
 		for _, k := range []string{"/", "/*", "/home/u", "/home/u/*", "relative", "relative/*"} {
@@ -360,37 +360,32 @@ func guardPlugins(t *testing.T, env map[string]string) []string {
 	return cfg.Plugin
 }
 
-// A bare redirect is no command to OpenCode 1.19.6, so no bash pattern sees it: the launch of every agent whose bash is fenced
-// loads the guard that refuses a `>`, and no other agent gets it. Every agent but a standalone session loads the guard
-// that refuses a kill by pattern.
-func TestAReadOnlyOrPlanningLaunchLoadsTheRedirectGuard(t *testing.T) {
+// A bare redirect is no command to OpenCode 1.19.6, so no bash pattern sees it: an agent whose bash is fenced (a
+// read-only role, a planner) loads the guard that refuses every `>`, and a worker (or a root) loads the one that
+// refuses a redirect outside its worktree, the run folder and the scratch dirs (its edit tools are denied there by
+// rules, but a redirect is invisible to them). Every agent but a standalone session loads the kill guard.
+func TestTheRedirectGuardsOfAFencedAndAnUnfencedBash(t *testing.T) {
 	share := filepath.Join(shortdir.New(t), "share")
 	kill := "file://" + share + "/opencode/kill-guard.js"
-	want := []string{kill, "file://" + share + "/opencode/readonly-guard.js"}
+	readonly := []string{kill, "file://" + share + "/opencode/readonly-guard.js"}
+	edit := []string{kill, "file://" + share + "/opencode/edit-guard.js"}
 	for _, c := range []struct {
 		name       string
 		role       agentmeshv1.AgentRole
 		denyEdits  bool
 		standalone bool
-		guarded    bool
+		want       []string
 	}{
-		{"an asker", agentmeshv1.AgentRole_AGENT_ROLE_ASKER, false, false, true},
-		{"a reviewer", agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER, false, false, true},
-		{"a planner", agentmeshv1.AgentRole_AGENT_ROLE_WORKER, true, false, true},
-		{"a worker", agentmeshv1.AgentRole_AGENT_ROLE_WORKER, false, false, false},
-		{"a root", agentmeshv1.AgentRole_AGENT_ROLE_ROOT, false, false, false},
-		{"a standalone session", agentmeshv1.AgentRole_AGENT_ROLE_ASKER, false, true, false},
+		{"an asker", agentmeshv1.AgentRole_AGENT_ROLE_ASKER, false, false, readonly},
+		{"a reviewer", agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER, false, false, readonly},
+		{"a planner", agentmeshv1.AgentRole_AGENT_ROLE_WORKER, true, false, readonly},
+		{"a worker", agentmeshv1.AgentRole_AGENT_ROLE_WORKER, false, false, edit},
+		{"a root", agentmeshv1.AgentRole_AGENT_ROLE_ROOT, false, false, edit},
+		{"a standalone session", agentmeshv1.AgentRole_AGENT_ROLE_ASKER, false, true, nil},
 	} {
 		got := guardPlugins(t, planLaunchEnv(t, c.role, c.denyEdits, c.standalone, share))
-		wantHere := []string{kill}
-		if c.guarded {
-			wantHere = want
-		}
-		if c.standalone {
-			wantHere = nil
-		}
-		if !reflect.DeepEqual(got, wantHere) && len(got)+len(wantHere) > 0 {
-			t.Errorf("%s: plugin = %v, want %v", c.name, got, wantHere)
+		if !reflect.DeepEqual(got, c.want) && len(got)+len(c.want) > 0 {
+			t.Errorf("%s: plugin = %v, want %v", c.name, got, c.want)
 		}
 	}
 	if got := guardPlugins(t, planLaunchEnv(t, agentmeshv1.AgentRole_AGENT_ROLE_ASKER, false, false, "")); len(got) != 0 {
