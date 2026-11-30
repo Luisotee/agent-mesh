@@ -45,6 +45,16 @@
     "vendor-copilot": "#f8f8f2",
     "vendor-opencode": "#f8f8f2",
     "vendor-deepseek": "#6b84ff",
+    "vendor-moonshot": "#f8f8f2",
+    "vendor-zai": "#f8f8f2",
+    "vendor-qwen": "#9381f3",
+    "vendor-minimax": "#ec5f83",
+    "vendor-xiaomi": "#ff6900",
+    "vendor-xai": "#f8f8f2",
+    "vendor-tencent": "#478dff",
+    "vendor-meituan": "#ffd100",
+    "vendor-nvidia": "#75b800",
+    "vendor-stepfun": "#8988ed",
     "glow": "#ffb86c"
   },
   "terminal": {

@@ -148,7 +148,8 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	if agent2 == agent {
 		t.Fatalf("distinct models/efforts produced same agent name %s", agent2)
 	}
-	wantArgv2 := []string{"opencode", "--agent", agent2, "-m", "opencode/big-pickle", "-s", "ses_9"}
+	// Every launch gets --auto, whatever meshd's skip_permissions says: a worker must not stop at a prompt.
+	wantArgv2 := []string{"opencode", "--agent", agent2, "-m", "opencode/big-pickle", "-s", "ses_9", "--auto"}
 	if strings.Join(res2.Msg.Argv, "\x00") != strings.Join(wantArgv2, "\x00") {
 		t.Fatalf("resume argv = %v, want %v", res2.Msg.Argv, wantArgv2)
 	}
@@ -174,7 +175,7 @@ func TestPlanLaunchEmptyModelOmitsFlagAndLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent := AgentName("", namedEffort)
-	wantArgv := []string{"/opt/opencode", "--agent", agent}
+	wantArgv := []string{"/opt/opencode", "--agent", agent, "--auto"}
 	if strings.Join(res.Msg.Argv, "\x00") != strings.Join(wantArgv, "\x00") {
 		t.Fatalf("argv = %v, want %v", res.Msg.Argv, wantArgv)
 	}
@@ -482,16 +483,25 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 					t.Errorf("%v: %s = %s, want allow after the deny", role, k, actions[k])
 				}
 			}
-			// Its repo's main checkout is not opened: its untracked files are the user's.
-			if _, ok := actions[repo+"/*"]; ok {
-				t.Errorf("%v: the repo is allowed", role)
-			}
 			var cfg map[string]any
 			if err := json.Unmarshal([]byte(cfgJSON), &cfg); err != nil {
 				t.Fatal(err)
 			}
 			perm, _ := cfg["permission"].(map[string]any)
 			edit, _ := perm["edit"].(map[string]any)
+			// A worker reads its repo's main checkout (the worktree's source, and the user's untracked work) but
+			// cannot edit it; a read-only role is fenced at everything outside its worktree.
+			_, repoAllowed := actions[repo+"/*"]
+			if role == agentmeshv1.AgentRole_AGENT_ROLE_WORKER {
+				if !repoAllowed {
+					t.Errorf("%v: the repo is not readable: %v", role, actions)
+				}
+				if edit[repo+"/*"] != "deny" || edit[repo+"/**"] != "deny" {
+					t.Errorf("%v: edits in the repo are not denied: %v", role, edit)
+				}
+			} else if repoAllowed {
+				t.Errorf("%v: the repo is allowed", role)
+			}
 			// The share and the toolchain can be read, not edited; scratch dirs and the run folder are not listed.
 			for _, d := range []string{share, home + "/.local/go", home + "/go", home + "/.local/opt", "/usr/local/go"} {
 				if edit[d+"/*"] != "deny" || edit[d+"/**"] != "deny" {

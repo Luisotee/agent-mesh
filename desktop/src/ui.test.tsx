@@ -21,6 +21,7 @@ import { WatchAll } from './components/watch-all'
 import { ModelControl } from './components/model-control'
 import { ModelPicker } from './components/model-picker'
 import { VendorIcon } from './components/vendor-icon'
+import { modelVendor } from './vendor'
 import { NewWorkspaceDialog } from './components/workspace-dialog'
 import { ShortcutField } from './components/shortcut-field'
 import { useShortcuts } from './shortcuts'
@@ -1695,10 +1696,22 @@ describe('ModelControl and vendor icons', () => {
     expect(screen.queryByRole('button')).toBeNull() // the picker by the composer is the one place to change it
   })
 
+  it('draws the agent in its billing plan even on another provider\'s model, while the model chip shows that provider', () => {
+    // The Claude-via-Go case: the agent is billed OpenCode, its model chip is the Kimi model's vendor.
+    const { host, a, wrap } = control({ model: 'kimi-k3.1-pro' })
+    render(wrap(<><ModelControl agent={a} /><ModelPicker host={host} agent={a} /></>))
+    expect(screen.getByRole('img', { name: 'OpenCode' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Moonshot AI' })).toBeInTheDocument()
+  })
+
   it('the picker\'s chip names the model and effort, and says what a reopen under way will switch to', () => {
     const { host, a, wrap } = control()
     const { unmount } = render(wrap(<ModelPicker host={host} agent={a} />))
-    expect(screen.getByTestId('model-chip')).toHaveTextContent('sonnet · high')
+    const chip = screen.getByTestId('model-chip')
+    expect(within(chip).getByText('sonnet')).toBeInTheDocument()
+    expect(within(chip).getByText('high')).toBeInTheDocument()
+    // The old "model · effort" string is gone: two chips, no separator text between them.
+    expect(chip).not.toHaveTextContent(' · ')
     unmount()
     render(wrap(<ModelPicker host={host} agent={{ ...a, pendingReopen: create(ReopenSchema, { model: 'opus' }) }} />))
     expect(screen.getByTestId('model-chip')).toHaveTextContent('→ opus')
@@ -1792,6 +1805,50 @@ describe('ModelControl and vendor icons', () => {
     await waitFor(() => expect(model.store.getState().notices.map((n) => n.text)).toEqual(['app-c already runs on sonnet at high effort']))
   })
 
+  it('reads the host\'s models when the menu opens from the keyboard, with a reading row while they are on their way', async () => {
+    const { host, a, wrap, client } = control()
+    let resolve!: (v: typeof kinds) => void
+    client.checkModels.mockImplementation(() => new Promise((r) => { resolve = r }))
+    render(wrap(<ModelPicker host={host} agent={a} />))
+    // No pointer, no click: only `onOpenChange` can start the read.
+    screen.getByRole('button', { name: /^Model: / }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(client.checkModels).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
+    resolve(kinds)
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull())
+    expect(await screen.findByRole('menuitemradio', { name: 'opus' })).toBeInTheDocument()
+  })
+
+  it('ignores a models read whose key another read replaced before its answer came', async () => {
+    const { host, a, wrap, client } = control()
+    let resolveOld!: (v: typeof kinds) => void
+    let resolveNew!: (v: typeof kinds) => void
+    client.checkModels.mockImplementationOnce(() => new Promise((r) => { resolveOld = r })).mockImplementationOnce(() => new Promise((r) => { resolveNew = r }))
+    const { rerender } = render(wrap(<ModelPicker host={host} agent={a} />))
+    screen.getByRole('button', { name: /^Model: / }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(client.checkModels).toHaveBeenCalledTimes(1)
+    // The key changes (another kind) and its read starts: only that answer may fill the menu.
+    rerender(wrap(<ModelPicker host={host} agent={{ ...a, kind: 'agy' }} />))
+    await userEvent.hover(screen.getByRole('button', { name: /^Model: / }))
+    expect(client.checkModels).toHaveBeenCalledTimes(2)
+    resolveOld(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'claude', listed: [create(ModelFamilyEntrySchema, { family: 'old-opus' })] })] }))
+    // Flush the old answer's handlers: without the guard they would have cleared the skeleton and shown its family.
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
+    resolveNew(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: [create(ModelFamilyEntrySchema, { family: 'new-gemini' })] })] }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull()
+    expect(screen.getByRole('menuitemradio', { name: 'new-gemini' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
+  })
+
   it('asks the host for its models again when the first answer failed', async () => {
     const { host, a, wrap, client } = control()
     client.checkModels.mockRejectedValueOnce(new Error('[unavailable] busy'))
@@ -1811,12 +1868,16 @@ describe('ModelControl and vendor icons', () => {
   it('draws a mark for each known vendor and a letter badge for the rest', () => {
     render(<>
       <VendorIcon kind="agy" /><VendorIcon kind="opencode" /><VendorIcon kind="copilot" /><VendorIcon kind="codex" /><VendorIcon kind="zed" />
+      <VendorIcon kind="claude" vendor={modelVendor('claude', 'kimi-k3.1-pro')} /><VendorIcon kind="claude" vendor={modelVendor('claude', 'glm-5.3')} />
     </>)
     expect(screen.getByRole('img', { name: 'Google Gemini' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'OpenCode' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'GitHub Copilot' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'OpenAI' })).toHaveTextContent('O')
     expect(screen.getByRole('img', { name: 'zed' })).toHaveTextContent('Z')
+    // A model chip on a Kimi or GLM model draws that provider's mark.
+    expect(screen.getByRole('img', { name: 'Moonshot AI' }).tagName.toLowerCase()).toBe('svg')
+    expect(screen.getByRole('img', { name: 'Z.ai' }).tagName.toLowerCase()).toBe('svg')
     // Each in its vendor's brand colour (a theme token), an unknown CLI in the muted text colour.
     expect(screen.getByRole('img', { name: 'Google Gemini' })).toHaveClass('text-vendor-gemini')
     expect(screen.getByRole('img', { name: 'OpenAI' })).toHaveClass('text-vendor-openai')
@@ -2375,6 +2436,16 @@ describe('ChatView', () => {
     expect(within(list).queryByText(/From the mesh/)).toBeNull()
     const card = await within(list).findByRole('article', { name: 'Plan from w1' })
     expect(within(card).getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  })
+
+  it('shows what the CLI wrote itself as an event, not the user\'s prompt', async () => {
+    const read = vi.fn(async () => res([entry('u', TranscriptKind.USER, { text: 'fix it' }), entry('e', TranscriptKind.EVENT, { text: 'Background command "go test" completed (exit code 0)' })]))
+    const { ui } = chat({ read })
+    render(ui)
+    const list = await screen.findByRole('list', { name: 'Conversation' })
+    const event = within(list).getByText('Background command "go test" completed (exit code 0)')
+    expect(event).toHaveAttribute('data-kind', 'event')
+    expect(event.closest('[data-kind="user"]')).toBeNull()
   })
 
   it('quotes a reply into the composer, copies it, and shimmers a tool run the agent is still at', async () => {

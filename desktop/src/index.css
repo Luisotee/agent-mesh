@@ -43,6 +43,16 @@
   --color-vendor-copilot: var(--vendor-copilot);
   --color-vendor-opencode: var(--vendor-opencode);
   --color-vendor-deepseek: var(--vendor-deepseek);
+  --color-vendor-moonshot: var(--vendor-moonshot);
+  --color-vendor-zai: var(--vendor-zai);
+  --color-vendor-qwen: var(--vendor-qwen);
+  --color-vendor-minimax: var(--vendor-minimax);
+  --color-vendor-xiaomi: var(--vendor-xiaomi);
+  --color-vendor-xai: var(--vendor-xai);
+  --color-vendor-tencent: var(--vendor-tencent);
+  --color-vendor-meituan: var(--vendor-meituan);
+  --color-vendor-nvidia: var(--vendor-nvidia);
+  --color-vendor-stepfun: var(--vendor-stepfun);
   --color-glow: var(--glow);
   /* A project's identity hue (src/hue.ts sets --hue on the element that carries it). */
   --color-identity: var(--hue, var(--primary));

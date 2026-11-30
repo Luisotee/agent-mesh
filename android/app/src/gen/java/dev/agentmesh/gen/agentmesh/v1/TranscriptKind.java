@@ -63,6 +63,15 @@ public enum TranscriptKind
    * <code>TRANSCRIPT_KIND_COMMAND_OUTPUT = 6;</code>
    */
   TRANSCRIPT_KIND_COMMAND_OUTPUT(6),
+  /**
+   * <pre>
+   * Something the CLI wrote into the conversation itself, which the user didn't: a background task's notification
+   * when its job ended, or the marker an interrupted turn leaves. An event, never the user's prompt.
+   * </pre>
+   *
+   * <code>TRANSCRIPT_KIND_EVENT = 7;</code>
+   */
+  TRANSCRIPT_KIND_EVENT(7),
   UNRECOGNIZED(-1),
   ;
 
@@ -118,6 +127,15 @@ public enum TranscriptKind
    * <code>TRANSCRIPT_KIND_COMMAND_OUTPUT = 6;</code>
    */
   public static final int TRANSCRIPT_KIND_COMMAND_OUTPUT_VALUE = 6;
+  /**
+   * <pre>
+   * Something the CLI wrote into the conversation itself, which the user didn't: a background task's notification
+   * when its job ended, or the marker an interrupted turn leaves. An event, never the user's prompt.
+   * </pre>
+   *
+   * <code>TRANSCRIPT_KIND_EVENT = 7;</code>
+   */
+  public static final int TRANSCRIPT_KIND_EVENT_VALUE = 7;
 
 
   @java.lang.Override
@@ -147,6 +165,7 @@ public enum TranscriptKind
       case 4: return TRANSCRIPT_KIND_TOOL_RESULT;
       case 5: return TRANSCRIPT_KIND_MESH;
       case 6: return TRANSCRIPT_KIND_COMMAND_OUTPUT;
+      case 7: return TRANSCRIPT_KIND_EVENT;
       default: return null;
     }
   }

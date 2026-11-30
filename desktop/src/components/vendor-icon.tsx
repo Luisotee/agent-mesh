@@ -10,17 +10,28 @@ const COLOR: Record<Vendor, string> = {
   copilot: 'text-vendor-copilot',
   opencode: 'text-vendor-opencode',
   deepseek: 'text-vendor-deepseek',
+  moonshot: 'text-vendor-moonshot',
+  zai: 'text-vendor-zai',
+  qwen: 'text-vendor-qwen',
+  minimax: 'text-vendor-minimax',
+  xiaomi: 'text-vendor-xiaomi',
+  xai: 'text-vendor-xai',
+  tencent: 'text-vendor-tencent',
+  meituan: 'text-vendor-meituan',
+  nvidia: 'text-vendor-nvidia',
+  stepfun: 'text-vendor-stepfun',
   other: 'text-muted-foreground',
 }
 
 /**
- * The mark of the vendor behind a CLI or a model (simple-icons, CC0, in the vendor's brand colour): by the agent's CLI
- * `kind` and `model`, or by a `vendor` given. OpenAI has no mark in the set and an unknown kind has none at all: both
- * get a letter badge, so a row never lacks its icon.
+ * The mark of the vendor behind an agent or a model (simple-icons and lobe-icons, in the vendor's brand colour): an
+ * agent's plan by its CLI `kind` and `model` (a Claude agent on a Go model bills OpenCode), or a model's own vendor by
+ * a `vendor` given. OpenAI has no mark in the set and an unknown kind has none at all: both get a letter badge, so a
+ * row never lacks its icon.
  */
 export function VendorIcon({ kind = '', model = '', vendor, className, decorative }: { kind?: string; model?: string; vendor?: Vendor; className?: string; /** Beside text that already names it (a tab): no label of its own. */ decorative?: boolean }) {
   const v = vendor ?? vendorOf(kind, model)
-  const mark = MARKS[v === 'claude' || v === 'gemini' || v === 'copilot' || v === 'opencode' || v === 'deepseek' ? v : '']
+  const mark = v === 'other' || v === 'openai' ? '' : MARKS[v]
   const label = v === 'other' && kind ? kind : VENDOR_NAME[v]
   if (mark) {
     return (

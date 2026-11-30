@@ -138,6 +138,7 @@ Size every task. Only large work pays for a plan; the rest goes out as a direct 
    - Does it solve what was asked, and only that? Are the files and functions real (spot-check the code)?
    - Is the *done when* a real check (tests, lint, build), not "looks right"?
    - Do cross-repo contracts match (field names, API shapes)?
+   - Does it ship as more PRs than the work needs? One PR unless a split pays for itself (Worker step 4): a split without one of that step's reasons gets `changes:` naming the grouping.
 
    Then reply **once**:
    - **approved:** `mesh approve <worker> --tier <execution tier> --why "<reason>"`, with `--body "<notes>"` if you have any ("Tiers": `mid` for a plan that leaves nothing open). This moves it to that tier's model and effort, in the same conversation, and lifts its deny list. It is refused unless the worker's newest report since its last task or answer is a `plan`: after a `question` or a `changes:` answer, the worker must send its plan again, changed or not, before you can approve it.
@@ -164,6 +165,7 @@ Size every task. Only large work pays for a plan; the rest goes out as a direct 
     - what's left for them to do (review, test, deploy)
     - anything that failed or was restarted
     - the follow-ups you added to a repo's list of open work, or did in the run
+    - the work still held (`$(mesh dir)/backlog.md`, "Holding work for a group"): each task, and whether to start its group
 
     Then `mesh retire` every agent that is still open. Closing the run (`mesh stop-run`: it retires every agent, removes clean worktrees, keeps branches with commits) is the user's: it is a device action, from the app or their shell. Workers can still be resumed after it by the user reopening the run.
 
@@ -198,6 +200,16 @@ When the request is a list of tasks ("work through TODO.md", "fix these five iss
 6. **Conflicts:** run `mesh conflicts --run-id <run>` before you report a merge order (it simulates merges across open PR branches, flags overlapping files and stacked branches); compare PR diffs by hand (`gh pr diff <url> --name-only`) only when needed. Nobody merges. When the user says a PR was merged, send each worker whose branch now conflicts a task to rebase onto the new default branch and push.
    - **Gates:** don't re-run a part's gate (`check.sh`) on a tree a worker already gated and reported: read its output in the `done`. Gate again only a different tree, such as a merge with a newer default branch. Every gate takes memory from one host-wide queue (`scripts/gate-slot.sh`), and a repeated one makes the others wait.
 7. **Report:** the board as a table, with each task's PR, worker name, state (`mesh agents`) and review outcome and size; then the suggested merge order, and what's left for the user.
+
+## Holding work for a group
+
+New work for this run that comes up mid-run (a task the user adds, a follow-up a worker proposes that you agree to build, an item of the repo's open work you would take on) is not urgent by default, and a fresh worker started for one small task pays a first task's cost (cold reads and context, about 5 times a follow-up in the same conversation: "Task lists" step 3) for little work. So, to save tokens, unless it is urgent, hold it until its area has enough for a worker. (Work nobody asked for and the run won't do still goes on the repo's own list: "Follow-ups land somewhere".)
+
+1. **A worker already in its area** (working, idle, or retired with its conversation) takes it as a follow-up ("Follow-ups"): that is not holding; send it. A follow-up big enough to plan is still proposed first (Root step 3), unless the run is autonomous.
+2. **Otherwise hold it:** add a row to `$(mesh dir)/backlog.md` (the task, its repo and area, when it came, why it waits) and tell the user in one line (`mesh send user --type info`) what you hold, for which group, and what starts it; they can say to start it alone.
+3. **Start a held group** when its area has a worker's worth (several tasks, or one `large` task), or when the user says to: one fresh worker for the group ("Task lists" step 3), proposed like any new work (Root step 3); in an autonomous run, start it at the trigger without asking. If a worker turns up in a held row's area meanwhile (a worker you started for something else), step 1 applies to that row. Remove the rows you start.
+4. **Urgent** work starts at once, alone if no group fits: the user says it is urgent or wants it now, it fixes something that blocks agents or the user (the mesh itself, a broken default branch), or work in flight waits on it. The request a run was started for is not held: the user started the run for it.
+5. **At the end** (Root step 11) what is still held goes to the user with the report, and each row not started lands on its repo's list of open work like any follow-up ("Follow-ups land somewhere"), marked for the user to file where no worker of the run can add it.
 
 ## Questions and reviews
 
@@ -288,7 +300,7 @@ Then end your turn. A later task may ask more. You stay read-only while your tas
 1. **Follow the repo's rules.** The repo's `CLAUDE.md` / `AGENTS.md` apply to everything repo-specific: task tracking, branch and commit conventions, contract checks, the PR process. **Never edit files or switch branches in the main checkout**, and never touch another agent's worktree.
 2. **Set up:** a fresh worktree has no installed dependencies and no untracked files such as `.env`. Install what the repo needs. Don't copy secrets in unless the task says to.
 3. **Research** until you know exactly what to change: read the code, run the existing tests, reproduce the bug if there is one. Check every assumption the task marks before you rely on it. **Change nothing yet.** A Claude worker can't: until `approved`, the daemon denies it file edits in its worktree and `git push` (set-up and tests in the shell still run). That denial is expected; don't route around it with shell writes.
-4. **Plan:** write `$(mesh dir)/plans/<your-name>.md` from `PLAN_TEMPLATE.md` (same folder as this file). It is written for a reviewer who hasn't read the code: say what you found and where, name the exact files and functions, the invariants, the steps, the done-when command, and your open questions. For a group (your task has a `Group` section), one plan covers every task, a section each. Then run the `check-plan` skill on it: it checks the plan's load-bearing claims in the code, attacks it, and fixes it (and its Self-check section) before your parent reads it.
+4. **Plan:** write `$(mesh dir)/plans/<your-name>.md` from `PLAN_TEMPLATE.md` (same folder as this file). It is written for a reviewer who hasn't read the code: say what you found and where, name the exact files and functions, the invariants, the steps, the done-when command, and your open questions. For a group (your task has a `Group` section), one plan covers every task, a section each. **One PR** unless a split pays for itself: each PR costs its review rounds, a gate in the queue and a merge (and an install), so split only for an API change that regenerates the clients, a part another worker needs merged first, a part of another risk (a risky part that needs a relay), or a part too big to review in one round (more than about 25 hand-written files, counted as in "Sizes": generated code, lockfiles, fixtures, golden files and pure moves don't count); never one PR per step, file or layer. Name the PRs in the plan, with the reason for each split. Then run the `check-plan` skill on it: it checks the plan's load-bearing claims in the code, attacks it, and fixes it (and its Self-check section) before your parent reads it.
 5. **Ask for review:** `mesh send parent --type plan --body @"$(mesh dir)/plans/<your-name>.md"`, then **end your turn**. Don't start implementing while you wait.
 6. **On the answer:**
    - `approved` → go on (the daemon reopens you on the execution tier, without the deny list: your conversation continues).
