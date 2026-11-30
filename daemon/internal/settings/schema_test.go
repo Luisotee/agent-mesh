@@ -258,9 +258,10 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 	}
 	for _, tier := range []string{"mid", "strong"} {
 		got := chainOf("tiers.opencode." + tier + ".model")
-		if got[0] != "opencode/deepseek-v4.1-flash-free" || got[len(got)-1] != "free" ||
+		if got[0] != "opencode-go/deepseek-v4.1-flash" || got[1] != "opencode/deepseek-v4.1-flash-free" ||
+			got[len(got)-1] != "free" ||
 			got[len(got)-3] != "opencode/beam-free" || got[len(got)-2] != "opencode/flint-40b-free" {
-			t.Errorf("opencode %s chain = %v: want DeepSeek first, beam and flint just before free", tier, got)
+			t.Errorf("opencode %s chain = %v: want DeepSeek on Go first, then the free DeepSeek, beam and flint just before free", tier, got)
 		}
 	}
 	for key, want := range map[string]any{

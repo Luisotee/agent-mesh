@@ -12,7 +12,7 @@ Read `PROTOCOL.md` as well: it applies to you too, and `ROOT_CARD.md` is the par
 
 ## Modes
 
-The CLI of a new agent is `--kind claude` (the default), `--kind agy`, `--kind opencode` or `--kind copilot`: each is a full worker (tasks, asks, reviews), and `mesh spawn` refuses a kind that isn't installed, and says what is. A request that names one ("have Gemini do it", "use the free models") sets it; otherwise you pick by "Routing" below. OpenCode runs the free models at no cost (a per-model daily cap, no plan), so it takes the work they do well; `repos.no_free_models` keeps a repo's code off them. Copilot stays out of the picks until it is verified live. A CLI can't be switched later: a conversation stays on its CLI (`mesh switch` moves it between models of the same one).
+The CLI of a new agent is `--kind claude` (the default), `--kind agy`, `--kind opencode` or `--kind copilot`: each is a full worker (tasks, asks, reviews), and `mesh spawn` refuses a kind that isn't installed, and says what is. A request that names one ("have Gemini do it", "use the free models") sets it; otherwise you pick by "Routing" below. OpenCode runs the free models at no cost (a per-model daily cap, no plan), so it takes the work they do well; `repos.no_free_models` keeps a repo's code off them. Copilot stays out of the picks until it is verified live. A conversation stays on its CLI (`mesh switch` moves it between models of the same one), but a plan can be handed to an executor of another CLI (Root step 6): the planner stays read-only and answers the executor's questions.
 
 ### Tiers
 
@@ -43,27 +43,31 @@ The tier says how strong, the CLI says whose quota. Pick both by the work. Model
 **The pools differ in size, so a percentage means different amounts:**
 - **Claude** is the big pool: most of a week's work fits in it, and its Opus share is what runs out first.
 - **agy** is a small pool: its week can run out in days, with one meter shared by its Gemini models. It is scarce, not a second Claude: use it where it adds a second model family or relieves Claude (a second review, a relay step, planning or frontend work when Claude is near its limit), never for volume or trivial work.
-- **OpenCode's free models** have no plan but a daily cap per model. **Free models first** wherever the table below allows; when their caps are out, fall back to Claude `light` or `mid`, never `strong`.
+- **OpenCode's free models** have no plan but a daily cap per model. The free DeepSeek does the free work; when their caps are out, fall back to Claude `light` or `mid`, never `strong`.
+- **OpenCode Go** is a paid $10-a-month allowance that every Go model shares, in 5-hour, weekly and monthly windows. Only DeepSeek V4.1 Flash may run: the daemon refuses any other Go model (`opencode.go_models`), because the others spend the same allowance many times faster for similar work. Use it before the free models where the table allows, and keep it off trivial work.
 
 | Work | CLI, in order | Tier and effort |
 |---|---|---|
-| Planning, unclear work, a bug of unknown cause | Claude; agy `strong` when Claude is near its limit | `strong`, `high` (`xhigh` only for the hardest) |
-| Executing a clear plan | Claude; agy `mid` when it has headroom | `mid` (Sonnet at `high`, never `medium` for work that changes code); a plan that left something open: `strong` with Opus at `medium` |
+| Planning open design, the daemon's hardest parts, unclear work, a bug of unknown cause | Claude; agy `strong` when Claude is near its limit | `strong`, `high` (`xhigh` only for the hardest) |
+| Planning well-scoped work it then executes | OpenCode `strong`: DeepSeek on Go, then the free models | `strong`, `high` |
+| Executing a plan that names every file and step | OpenCode `mid`: DeepSeek on Go, then the free models; else the planner's own CLI | `mid`, `high` (a plan that left something open: `strong` with Opus at `medium`) |
 | Frontend and design | by quality and headroom, like other work (no vendor rule) | `mid` at a high effort, or `strong` at `medium`; agy's work gets a Claude reviewer |
-| Trivial and mechanical work | OpenCode, then Claude `light`; not agy | `light` |
-| An asker or a peer | OpenCode (a model with a long context), then Claude `mid`: the asker role, taken when the ask names no tier and no model | the role's (`roles.asker.*`: free models at `high`, Sonnet at `medium`); `--kind claude --tier strong` for a hard question |
-| A small PR's review | OpenCode, then Claude | `mid` |
-| A large routine PR's review | OpenCode plus Claude (two slots) | `mid` |
+| Trivial and mechanical work | OpenCode `light` (free models) or `mid` (DeepSeek on Go, then free); not agy | `light`, or `mid` for mechanical work that changes code |
+| An asker or a peer (a lookup) | OpenCode's free models, then Claude `mid`: the asker role, taken when the ask names no tier and no model | the role's (`roles.asker.*`: free models at `high`, Sonnet at `medium`); `--kind claude --tier strong` for a hard question |
+| A small PR's review | OpenCode `mid` (DeepSeek on Go, then free), then Claude | `mid` |
+| A large routine PR's review | two model families: OpenCode plus Claude, or agy instead of Claude when Claude wrote the PR | `mid` |
 | A risky PR's review (any size) | a relay ("A relay for a risky PR") | `strong` |
+
+**OpenCode Go is DeepSeek V4.1 Flash only.** Never run Kimi, GLM, Qwen Max, MiMo Pro or any other Go model, for any role: the daemon refuses one that is not in `opencode.go_models` (DeepSeek by default), and a tier chain skips it. The other Go models eat the shared allowance ($9.80 for Kimi, $6.90 for GLM against $0.25 for DeepSeek over similar call counts).
 
 **Effort matters as much as the model:** above `high` the tokens and the time grow much faster than the scores, and `low` weakens long tool loops and bug finding.
 - Claude: Sonnet `high`, never `medium` (it is weak there). Opus plans on `high` and, for a plan that left something open, executes it on `medium` (`mesh approve --tier strong` does it by itself: the tier's execution effort `tiers.claude.strong.exec_effort` is `medium`, which beats Sonnet `high` at about its cost; never `--tier mid --effort medium`, which is Sonnet at `medium`; `--effort` overrides); risky work after a plan stays on `high` (`mesh approve --tier strong --effort high`). Haiku `medium`. Fable (`top`) plans on `medium`, `high` for long unattended work.
 - agy: `high` (`medium` for a reviewer); `xhigh` only when `high` failed (about 2.3 times the tokens for 2 points, and the quota is tokens); `light` work stays off agy (its light tier runs at `medium`, for when Claude and OpenCode are out).
-- OpenCode: DeepSeek `high`, never `max` (it hits the free route's output cap); `low` or no thinking for trivial work.
+- OpenCode: DeepSeek `high`, never `max` (it hits the free route's output cap); `low` or no thinking for trivial work. Go models run at `high`, never `xhigh` or `max`.
 - `max` on any model is never a default.
 - A reviewer's effort is its own, not the author's: its tier's `review_effort` (Opus `medium`, Sonnet `high`, agy `medium`, DeepSeek `high`), and every step of a relay `high` (`review.effort.relay`); a round or a review that names `--effort` overrides both.
 
-**In a repo listed in `repos.no_free_models`** skip every OpenCode-first row and use Claude `light` or `mid`.
+**In a repo listed in `repos.no_free_models`** skip the free OpenCode models and use Go's DeepSeek (paid, allowed there) or Claude `light` or `mid`.
 
 **The shipped defaults follow this table** (`mesh settings --prefix tiers`, `review`): a host's own settings can differ. Pass `--tier`, `--reviewers` or `--effort` to override a pick.
 
@@ -134,6 +138,10 @@ Size every task. Only large work pays for a plan; the rest goes out as a direct 
    Then reply **once**:
    - **approved:** `mesh approve <worker> --tier <execution tier> --why "<reason>"`, with `--body "<notes>"` if you have any ("Tiers": `mid` for a plan that leaves nothing open). This moves it to that tier's model and effort, in the same conversation, and lifts its deny list. It is refused unless the worker's newest report since its last task or answer is a `plan`: after a `question` or a `changes:` answer, the worker must send its plan again, changed or not, before you can approve it.
    - **changes:** `mesh send <worker> --type answer --body "changes: <specific list>"`. The worker revises and sends the plan again, still on its planning model.
+   - **handing it to another CLI** (interim, until the daemon's cross-CLI hand-over lands): when the plan names every file and step and another CLI should execute it, don't retire or reopen the planner.
+     1. Spawn the executor: `mesh spawn --repo <repo> --kind opencode --tier mid --slug <planner slug>-exec --about "<planner's about>" --task "Direct task (no plan): execute the approved plan in $(mesh dir)/plans/<planner>.md; a step you can't carry out as written: mesh send parent --type question"` (spawn has no `--body`).
+     2. Forward the executor's questions to the planner (`mesh send <planner> --type question`); the planner is still planning, so read-only, and answers with `mesh send <executor> --type answer`.
+     3. Retire the planner when the executor reports `done`.
 
    Ask the user only when a plan raises a real product decision; otherwise decide yourself. `mesh approve <worker> --keep-model` executes on the planning model (the deny list still goes, by a reopen); a later `mesh switch --tier` moves it.
 7. **Answer questions** with `mesh send <worker> --type answer --body "…"`: pass cross-repo facts between workers, make the call yourself whenever the request or the code settles it, and ask the user only for real product decisions, missing credentials, or a destructive choice.
@@ -146,7 +154,7 @@ Size every task. Only large work pays for a plan; the rest goes out as a direct 
 9. **Close what you're done with:** once a worker's `done` checks out and you have nothing more for it, `mesh retire <worker>`: its process stops, its worktree and conversation stay, and `mesh resume <worker>` or a message brings it back with everything it knew. The daemon retires a worker for you once it has been idle `idle_retire` seconds (0 never) after its `done` or `failed`, unless a message waits for it, it declared a wait, a `plan` or `question` waits on you, or the user is attached to it. A message to a retired worker reopens it (same conversation): `mesh send` of a task, answer or question resumes it, then delivers; an `info` is only stored and read when it is next resumed. Retiring a worker retires the reviewers it spawned, and a reviewer goes when its PR merges or closes; you may `mesh retire` any agent of your run, a worker's reviewer included.
 10. **A stuck worker** asks before it gives up: a `question` saying what blocks it, what it tried and its options. Answer it with a hint, a decision, or, when the task proves too costly or isn't needed any more, "drop it" (ask the user when the call is theirs); more effort is yours to add if you judge it helps. Its work stays with it: a buggy or unpolished result is a fix for the same worker, never a reason to hand the task to another.
     - **`failed`** is only for what nobody in the run can fix: missing credentials or access, a decision only the user can make (a usage limit isn't one). Tell the user what blocked it, and resume the same worker once that's resolved.
-    - **Another CLI** (agy → Claude) only when the user asks for it: retire the worker and spawn a new one with `--base mesh/<run>/<old slug>` (a worktree starts from that branch's commits, on a branch of its own), giving it the plan and what blocked the first.
+    - **Another CLI:** to hand an approved plan to an executor of another CLI, use Root step 6's interim procedure. To move a *stuck* worker when the user asks for another CLI, retire it and spawn a new one with `--base mesh/<run>/<old slug>` (a worktree starts from that branch's commits, on a branch of its own), giving it the plan and what blocked the first.
 11. **Finish:** when every worker has reported, its PR's reviews are settled and any work of your own is done, tell the user:
     - one line per repo with the PR link and the worker's name (so it can be resumed later), plus anything you changed yourself
     - what's left for them to do (review, test, deploy)
@@ -257,7 +265,7 @@ When the request is about something a worker already built — in this run or an
 
 A follow-up that changes what the worker is for says so: `--about "<new line>"` on the `mesh send` task or the `mesh resume`.
 
-A conversation can't move to another CLI. A resumed worker keeps the model it ran on, except for a task that has a plan phase: that one plans on the tier you pass, and `mesh approve --tier` then moves it to the execution tier. A conversation that has grown big is compacted before it is reopened when that pays, so a resume does not re-read all of it (`compact.*` settings; `mesh resume --compact yes|no|auto`, `--focus "…"` for what the summary keeps); so is a planner at `mesh approve` and a finished worker before a follow-up round. Nothing to do for it. If the worker's PR was merged or closed (and none is open), `mesh resume` (and `mesh send --type task` to a stopped worker) moves a clean worktree onto a fresh `mesh/<run>/<slug>` branch from the fetched default branch (after merge) or closed PR head/tip (after close) and notes the new branch in the task.
+A conversation can't move to another CLI, but a plan can be handed to an executor of another CLI (Root step 6). A resumed worker keeps the model it ran on, except for a task that has a plan phase: that one plans on the tier you pass, and `mesh approve --tier` then moves it to the execution tier. A conversation that has grown big is compacted before it is reopened when that pays, so a resume does not re-read all of it (`compact.*` settings; `mesh resume --compact yes|no|auto`, `--focus "…"` for what the summary keeps); so is a planner at `mesh approve` and a finished worker before a follow-up round. Nothing to do for it. If the worker's PR was merged or closed (and none is open), `mesh resume` (and `mesh send --type task` to a stopped worker) moves a clean worktree onto a fresh `mesh/<run>/<slug>` branch from the fetched default branch (after merge) or closed PR head/tip (after close) and notes the new branch in the task.
 
 ## Worker
 

@@ -37,6 +37,30 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+const goModels = `opencode-go/deepseek-v4.1-flash
+{
+  "id": "deepseek-v4.1-flash",
+  "providerID": "opencode-go",
+  "status": "active",
+  "family": "deepseek",
+  "cost": {"input": 0.15, "output": 0.6, "cache": {"read": 0.003, "write": 0}},
+  "capabilities": {"toolcall": true},
+  "release_date": "2026-11-10",
+  "variants": {"low": {"reasoningEffort": "low"}, "high": {"reasoningEffort": "high"}}
+}
+opencode-go/glm-5.3
+{
+  "id": "glm-5.3",
+  "providerID": "opencode-go",
+  "status": "active",
+  "family": "glm",
+  "cost": {"input": 0.6, "output": 2.2, "cache": {"read": 0.06, "write": 0}},
+  "capabilities": {"toolcall": true},
+  "release_date": "2026-11-01",
+  "variants": {"low": {"reasoningEffort": "low"}, "high": {"reasoningEffort": "high"}}
+}
+`
+
 const defaultModels = `opencode/big-pickle
 {
   "id": "big-pickle",
@@ -188,6 +212,9 @@ func main() {
 			return
 		}
 		fmt.Print(defaultModels)
+		if os.Getenv("FAKEOPENCODE_GO") != "" {
+			fmt.Print(goModels)
+		}
 		return
 	}
 

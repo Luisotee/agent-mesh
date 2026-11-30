@@ -426,6 +426,8 @@ func TestOpenCodeReviewRoundAndHeldModelFallback(t *testing.T) {
 	until := time.Now().Add(2 * time.Hour)
 	if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
 		for _, m := range []string{
+			"opencode-go/deepseek-v4.1-flash",
+			"opencode-go/glm-5.3",
 			"opencode/big-pickle",
 			"opencode/deepseek-v4.1-flash-free",
 			"opencode/flint-40b-free",

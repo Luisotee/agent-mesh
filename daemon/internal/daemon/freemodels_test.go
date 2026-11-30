@@ -429,7 +429,8 @@ func TestFreeModelsOffTellsTheParentWhenALimitedAgentIsNotReopened(t *testing.T)
 	ctx := context.Background()
 	repo := gitRepo(t)
 	w.set(t, "limits.auto", "continue")
-	w.set(t, "limits.hold", 2) // seconds
+	w.set(t, "limits.hold", 2)                                                       // seconds
+	w.set(t, "tiers.opencode.mid.model", []any{"opencode/deepseek-v4.1-flash-free"}) // a free model, the point of the test
 	res, err := w.asRoot.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
 		RunId: w.run.Id, Repo: repo, Slug: "oc-lim", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind, Tier: "mid",
 	}))

@@ -279,6 +279,7 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		return true, ""
 	}
 	chain = d.expandChain(opencode.Kind, chain)
+	chain = d.allowGoChain(r, chain)
 	if len(chain) == 0 {
 		return false, d.openCodeNoFreeError()
 	}

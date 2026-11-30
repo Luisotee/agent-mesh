@@ -66,6 +66,7 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 // every one held or spent, the one freed first (or with the most quota left). Returns "" when no launchable
 // model is in `chain` (never the literal unexpanded `free` family).
 func (d *Daemon) firstFree(r store.Reader, kind, effort string, chain []string, reviewer bool) string {
+	chain = d.allowGoChain(r, chain) // a Go model the host doesn't allow is skipped, never picked
 	now := d.nowTime()
 	var best string
 	var bestAt time.Time
@@ -125,7 +126,7 @@ func (d *Daemon) nextFree(r store.Reader, kind, effort string, chain []string, i
 	now := d.now()
 	lim := d.reserveLimits(r, kind)
 	for _, m := range chain[i+1:] {
-		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) {
+		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
 		until, _, err := r.ModelHold(kind, m, now)

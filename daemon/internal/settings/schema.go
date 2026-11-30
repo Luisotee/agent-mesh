@@ -333,6 +333,16 @@ var opencodeChain = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-
 // opencodeLight is trivial work: DeepSeek, then the fast one.
 var opencodeLight = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"}
 
+// opencodeGo is the cheap paid OpenCode model, tried before the free ones. The user measured the other Go models
+// spending the same shared allowance many times faster for similar call counts (Kimi about $9.80, GLM about $6.90
+// against DeepSeek's $0.25), so DeepSeek V4.1 Flash is the only Go model in the chains; the rest run only when the
+// root names one. expandChain drops a model OpenCode doesn't list, so a host without Go starts at the free models.
+var opencodeGo = []string{"opencode-go/deepseek-v4.1-flash"}
+
+// opencodeStrongNote: OpenCode's strong tier is DeepSeek on Go, which plans well-scoped work it then executes; open
+// design and the daemon's hardest parts still plan on Claude, and the root picks per task.
+const opencodeStrongNote = "a well-scoped plan the OpenCode worker then executes, reviews of risky PRs, a bug of unknown cause inside an OpenCode worker; open design and the daemon's hardest parts plan on Claude (the root picks per task). DeepSeek V4.1 Flash is the only Go model in the chains, because Kimi, GLM, Qwen Max and MiMo Pro on Go spend the shared allowance many times faster: they run only when the root names one"
+
 // tierDefaults are the shipped tiers (docs/model-routing-research.md, section 5). effort is what the tier plans and
 // works at; exec is what a planned task executes at once `mesh approve` picks the tier without an effort (Opus
 // executes a plan at medium, which beats Sonnet at high for about its cost); review is a fresh reviewer's effort on
@@ -355,8 +365,8 @@ var tierDefaults = []struct {
 	{"copilot", "mid", []string{"auto"}, "medium", "medium", "medium", ""},
 	{"copilot", "strong", []string{"auto"}, "high", "high", "high", ""},
 	{"opencode", "light", opencodeLight, "low", "low", "high", ""},
-	{"opencode", "mid", opencodeChain, "high", "high", "high", ""},
-	{"opencode", "strong", opencodeChain, "high", "high", "high", ""},
+	{"opencode", "mid", append(opencodeGo, opencodeChain...), "high", "high", "high", ""},
+	{"opencode", "strong", append(opencodeGo, opencodeChain...), "high", "high", "high", opencodeStrongNote},
 }
 
 // agyLightNote: agy's plan is small and its light model scores below Claude's and the free ones, so trivial work goes
@@ -479,6 +489,9 @@ func DefaultLeaves() []Leaf {
 			Summary: "after a machine restart (the terminal host dies with it) meshd resumes the agents that were live, each in its own conversation: the root first, then workers with no report since their last task, then the members of open asks, a few seconds apart and within the agent cap, the memory floor and the quota reserve (what is refused is tried again for 10 minutes, then its parent is told); each is told what died with the machine. A worker that had reported stays stopped; false resumes nothing by itself"},
 		Leaf{Key: "opencode.stall_after", Label: "OpenCode stall alert after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 900.0,
 			Summary: "seconds an OpenCode agent's open reply may go with no new part or token (a stalled stream, or one long tool call) before its parent is told once; 0 never tells"},
+		Leaf{Key: "opencode.go_models", Label: "OpenCode Go models allowed", Group: GroupAgents, Advanced: true, Type: Strings,
+			Default: []any{opencodeGo[0]},
+			Summary: "the opencode-go/ models this host allows (default: DeepSeek V4.1 Flash only): every Go model shares one allowance, and the others spend it many times faster for similar work, so a spawn, switch, quota move, asker, peer, reviewer or resume that lands on a Go model not listed here is refused (or skipped in a chain). Free models and other kinds are unaffected"},
 		Leaf{Key: "accountability.input_after", Label: "Tell the parent about a prompt after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 120.0,
 			Summary: "seconds an agent waits at a permission prompt or question with no answer before its parent is told (once per prompt); 0 never tells"},
 		Leaf{Key: "permission.wait", Label: "Hold permission prompts for the root", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,
