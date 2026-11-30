@@ -879,3 +879,21 @@ func TestAPeerAskRefusedAtLaunchLeavesItsCheckoutWhereItWas(t *testing.T) {
 		t.Fatalf("a refused ask left the checkout at the new upstream head %s", got[:9])
 	}
 }
+
+// A peer ask's --model names its CLI the same way a fresh ask's does: an opencode/ prefix starts OpenCode, and a bare
+// model is refused, never handed to Claude.
+func TestAPeerAskModelNamesItsCLIOrIsRefused(t *testing.T) {
+	w := startPeers(t)
+	ctx := context.Background()
+	up := newUpstream(t, "orchestrator")
+	p := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "orchestrators", About: "an orchestrator"})
+	// The peers path wraps a per-peer refusal (failed_precondition); the message still names --kind and no asker started.
+	if _, err := w.asRoot.Ask(ctx, connect.NewRequest(&v1.AskRequest{Peers: p.Name, Model: "sonnet", Body: "q"})); err == nil ||
+		!strings.Contains(err.Error(), "--kind") || !strings.Contains(err.Error(), "nobody could be asked") {
+		t.Fatalf("a peer ask on a bare model: %v", err)
+	}
+	res := w.ask(t, &v1.AskRequest{Peers: p.Name, Model: "opencode/hy4-flash-free", Body: "q", Timeout: 60})
+	if len(res.Agents) != 1 || res.Agents[0].Kind != "opencode" {
+		t.Fatalf("a peer ask on an opencode/ model: %v", res.Agents)
+	}
+}
