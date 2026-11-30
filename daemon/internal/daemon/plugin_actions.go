@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,16 +93,19 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cloning %s: %v: %s", src, err, strings.TrimSpace(string(out))))
 		}
-		sha, err := git(ctx, tree, "rev-parse", "--verify", ref+"^{commit}")
-		if err != nil || strings.TrimSpace(sha) == "" {
+		sha, err := resolvePluginRef(ctx, tree, ref)
+		if err != nil {
 			return nil, invalid("%s has no branch, tag or commit %q", src, ref)
 		}
-		commit = strings.TrimSpace(sha)
+		commit = sha
 		if _, err := git(ctx, tree, "checkout", "--quiet", "--detach", commit); err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("checking out %s at %s: %w", src, commit, err))
 		}
 		os.RemoveAll(filepath.Join(tree, ".git"))
-		source = src
+		if err := checkPluginTree(tree); err != nil {
+			return nil, invalid("plugin %s: %v", src, err)
+		}
+		source = redactedSource(src)
 	} else {
 		abs, err := filepath.Abs(expandHome(src))
 		if err != nil {
@@ -154,7 +158,12 @@ func (d *Daemon) InstallPlugin(ctx context.Context, req *connect.Request[v1.Inst
 	if err := os.Rename(tree, final); err != nil {
 		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("a folder named %s is already in %s", p.Name, d.paths.Plugins()))
 	}
-	out := &v1.InstallPluginResponse{Plugin: pluginMessage(plugin.Load(final, false))}
+	installedPlugin := plugin.Load(final, false)
+	if installedPlugin == nil {
+		os.RemoveAll(final)
+		return nil, connect.NewError(connect.CodeInternal, errors.New("the installed plugin disappeared before it could be read"))
+	}
+	out := &v1.InstallPluginResponse{Plugin: pluginMessage(installedPlugin)}
 	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
 		os.RemoveAll(final)
 		return nil, err
@@ -190,12 +199,15 @@ func (d *Daemon) RemovePlugin(ctx context.Context, req *connect.Request[v1.Remov
 	} else if err != nil {
 		return nil, err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return nil, err
-	}
 	out := &v1.RemovePluginResponse{Name: name}
+	// Record the removal first: a request that is refused (expired, a store error) must not have destroyed the
+	// folder, as it would if the delete came first.
 	if _, err := d.write(ctx, m.Meta, proc, out, func(*store.Tx) error { return nil }); err != nil {
 		return nil, err
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return nil, connect.NewError(connect.CodeInternal,
+			fmt.Errorf("plugin %s is removed, but its folder %s could not be deleted: %v", name, dir, err))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -216,6 +228,56 @@ func replayPluginWrite(ctx context.Context, d *Daemon, meta *v1.RequestMeta, pro
 		return false, err
 	}
 	return true, nil
+}
+
+// resolvePluginRef resolves a branch, tag or commit in a fresh clone. A clone has a local branch only for the
+// remote's default one; every other branch is a remote-tracking ref, which a bare name does not reach.
+func resolvePluginRef(ctx context.Context, tree, ref string) (string, error) {
+	for _, cand := range []string{ref, "origin/" + ref} {
+		if sha, err := git(ctx, tree, "rev-parse", "--verify", cand+"^{commit}"); err == nil {
+			if s := strings.TrimSpace(sha); s != "" {
+				return s, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("no branch, tag or commit %q", ref)
+}
+
+// redactedSource is a plugin's source with any URL credentials stripped: a token in an install URL must not be
+// written to the lock file or handed to every agent that lists the plugins.
+func redactedSource(src string) string {
+	u, err := url.Parse(src)
+	if err != nil || u.User == nil {
+		return src
+	}
+	u.User = nil
+	return u.String()
+}
+
+// checkPluginTree refuses what copyPluginTree already refuses while copying: a symlink or a special file
+// anywhere in a checked-out plugin tree.
+func checkPluginTree(root string) error {
+	return filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if e.IsDir() {
+			return nil
+		}
+		info, err := e.Info()
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			rel, _ := filepath.Rel(root, path)
+			return fmt.Errorf("%s is a symlink: a plugin folder may not contain one", rel)
+		}
+		if !info.Mode().IsRegular() {
+			rel, _ := filepath.Rel(root, path)
+			return fmt.Errorf("%s is not a regular file or folder", rel)
+		}
+		return nil
+	})
 }
 
 // copyPluginTree copies a plugin folder: directories and regular files only (a symlink anywhere is refused),
