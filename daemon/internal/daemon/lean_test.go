@@ -151,6 +151,9 @@ func TestAnOpenCodeWorkerGetsTheShareSkillsAndTheKeptAndNamedMCPServers(t *testi
 	if len(launches) == 0 {
 		t.Fatal("no opencode launch recorded")
 	}
+	if role := launches[len(launches)-1].Role; role != "worker" {
+		t.Errorf("the worker's AGENT_MESH_ROLE = %q", role)
+	}
 	var cfg struct {
 		Skills struct {
 			Paths []string `json:"paths"`

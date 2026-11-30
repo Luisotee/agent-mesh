@@ -218,6 +218,45 @@ Same mesh text (protocol excerpt plus a report finding, 2,855 chars, identifiers
 
 - **Tools surveyed** (2026-10-28): the built-in `Concise` style (adopted); caveman (skip: its rules exempt files and agent-to-agent messages; independent tests found 4% over a plain "be concise" line); caveman-compress and squeez (skip: drop connectives, hedges and examples, where rules keep their "why"; caveman-compress's before/after validator is worth borrowing); Anthropic's `claude-md-management` (skip: additive, ignores `AGENTS.md`); token-optimizer (skip: hooks and a daemon, overlaps this study); agnix (lint only). agy has no concise mode.
 
+## Language, on the OpenCode models we route to (2026-11-30)
+
+The test above chose concise English for Claude Code, with one caveat: "It may hold on Chinese-built tokenizers
+(Qwen, DeepSeek), which we don't run". The models now routed to are DeepSeek V4.1 Flash on OpenCode Go and its free
+route, so the caveat is measured: `daemon/scripts/opencode-language-test.py` (by hand; its `--tokenizer` mode asks the
+Go gateway for the model's own `usage.prompt_tokens` with `max_tokens: 1`, so the counts are exact, and its CLI mode
+records what the model actually answers).
+
+The same three mesh texts, counted by DeepSeek V4.1 Flash's tokenizer (Go gateway):
+
+| text | concise English | Chinese | terse English |
+|---|---|---|---|
+| a task header (the `--dry-run` task) | 98 | 91 (−7%) | 62 (−37%) |
+| a one-line doorbell: "📬 [mesh] task from lead (m3x): run mesh inbox" | 48 | 50 (+4%) | 45 (−6%) |
+| a 1,200-character protocol excerpt and a two-line instruction | 374 | 371 (−1%) | 369 (−1%) |
+
+- **Chinese is at parity, not cheaper**, on DeepSeek's tokenizer (as suspected: the Cl100k-style +21% does not hold
+  there), and it is not reliably cheaper on short mesh lines (+4% on the doorbell).
+- **A Chinese prompt makes the reply partly Chinese unasked**: a Chinese task's report drew 48% CJK on Go (53% on the
+  free route in the earlier run). Mesh reports and plans are read by the parent and the user; the protocol is English.
+  (The run's format checker first required the English word `test` and so failed correct Chinese answers; it accepts
+  `测试` now. The one-run quality signal is not evidence either way — the pick rests on the token counts and on the
+  reply's language.)
+- **Terse English saves prompt tokens** (−37% on the task) but not on the long protocol text (−1%), and the Claude
+  study showed terse prompts make agents skip checks. Not adopted as a rule; the protocol and `PLAN_TEMPLATE` keep
+  their "write briefly" guidance.
+
+Pick, per model: **concise English for every OpenCode model, no per-model language switch**: Chinese buys no tokens
+on the tokenizer that matters (-7%/+4%/-1%) and changes the reply's language. The caveat is closed; the shorter terse
+prompts are the only cheaper option, and the Claude study showed they make agents skip checks, so the protocol's own
+"write briefly" guidance stays.
+- The free route could not be measured end to end: its runs timed out under the host's load (it is the same model,
+  so the tokenizer table applies; behaviour runs are unfinished).
+- **The starting context dwarfs the prompts**: one trivial call on Go carried 89,717 tokens. With the user's global
+  OpenCode config isolated, the same call is 13,804; with the built-in tools stripped too, 10,932. The user's own MCP
+  servers and skills (their `~/.config/opencode` and `~/.claude/skills`) are 75,898 of those tokens. That is the lean
+  OpenCode work (`TODO.md`; `daemon/README.md`, "Lean Claude sessions"), and it matters more than any language choice.
+
+
 ## What the peers taught (2026-10-28 round)
 
 `reports/peers-20261028T020813337474Z.md` in the run. The useful lessons, beyond the ledger:
