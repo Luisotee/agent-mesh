@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -20,6 +22,10 @@ func pluginCtx() context.Context {
 }
 
 func metaFor(id string) *v1.RequestMeta { return &v1.RequestMeta{MutationId: id} }
+
+func expiredMetaFor(id string) *v1.RequestMeta {
+	return &v1.RequestMeta{MutationId: id, ExpiresAt: timestamppb.New(time.Now().Add(-time.Minute))}
+}
 
 func connectCode(err error) connect.Code {
 	var ce *connect.Error
@@ -95,6 +101,13 @@ func TestRemovePluginDeletesOnlyAnInstalledOne(t *testing.T) {
 		if connectCode(err) != connect.CodeInvalidArgument {
 			t.Errorf("removing the built-in %s: %v", name, err)
 		}
+	}
+	// A refused removal (an expired request) must not have deleted the folder.
+	if _, err := d.RemovePlugin(ctx, connect.NewRequest(&v1.RemovePluginRequest{Meta: expiredMetaFor("r-expired"), Name: "custom"})); err == nil {
+		t.Fatal("an expired removal was accepted")
+	}
+	if _, err := os.Stat(filepath.Join(state, "plugins", "custom")); err != nil {
+		t.Fatalf("an expired removal deleted the folder: %v", err)
 	}
 	if _, err := d.RemovePlugin(ctx, connect.NewRequest(&v1.RemovePluginRequest{Meta: metaFor("r-1"), Name: "custom"})); err != nil {
 		t.Fatal(err)
@@ -195,12 +208,14 @@ func TestInstallPluginFromAGitURLIsPinnedToTheResolvedCommit(t *testing.T) {
 	runGit(t, repo, "add", ".")
 	runGit(t, repo, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "one")
 	first := strings.TrimSpace(runGit(t, repo, "rev-parse", "HEAD"))
+	runGit(t, repo, "branch", "feature")
 	writeFile(t, filepath.Join(repo, "plugin.json"), `{"name":"gitpng","description":"two","api":1,"kind":"declarative","content":["skills"]}`)
 	runGit(t, repo, "add", ".")
 	runGit(t, repo, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "two")
 
+	// A branch that is not the clone's default lives only as a remote-tracking ref: `--ref feature` must find it.
 	res, err := d.InstallPlugin(ctx, connect.NewRequest(&v1.InstallPluginRequest{
-		Meta: metaFor("i-1"), Source: "file://" + repo, Ref: first}))
+		Meta: metaFor("i-1"), Source: "file://" + repo, Ref: "feature"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,6 +227,38 @@ func TestInstallPluginFromAGitURLIsPinnedToTheResolvedCommit(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(state, "plugins", "gitpng", ".git")); !os.IsNotExist(err) {
 		t.Errorf(".git was copied: %v", err)
+	}
+}
+
+func TestAGitCloneWithASymlinkIsRefused(t *testing.T) {
+	state, share := pluginState(t)
+	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
+	d := newPluginDaemon(t, state, share)
+	repo := t.TempDir()
+	writePlugin(t, repo, "linked", []string{"skills"}, true)
+	if err := os.Symlink("/etc/passwd", filepath.Join(repo, "skills", "leak")); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "init", "-q")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-qm", "one")
+	_, err := d.InstallPlugin(pluginCtx(), connect.NewRequest(&v1.InstallPluginRequest{
+		Meta: metaFor("i-1"), Source: "file://" + repo}))
+	if connectCode(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("a cloned symlink: %v", err)
+	}
+}
+
+func TestRedactedSourceStripsURLCredentials(t *testing.T) {
+	for src, want := range map[string]string{
+		"https://user:token@example.com/x.git": "https://example.com/x.git",
+		"https://example.com/x.git":            "https://example.com/x.git",
+		"git@example.com:owner/x.git":          "git@example.com:owner/x.git",
+		"/some/folder":                         "/some/folder",
+	} {
+		if got := redactedSource(src); got != want {
+			t.Errorf("redactedSource(%q) = %q, want %q", src, got, want)
+		}
 	}
 }
 
