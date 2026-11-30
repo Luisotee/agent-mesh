@@ -27,6 +27,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.adapter.v1.PlanCompactRequest.focus":            "What the compaction keeps.",
 	"agentmesh.adapter.v1.PlanCompactRequest.lean":             "The agent's lean session policy (Claude), so the compaction loads no more than the agent did.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.binary":            "The CLI's binary, from the host's settings.",
+	"agentmesh.adapter.v1.PlanLaunchRequest.compact_at":        "Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.deny_edits":        "Deny edits under cwd and repo, and publishing, whatever the role: a planner not yet approved. A read-only role is denied either way.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.env":               "The environment to start from: the daemon's allowlist plus the agent's identity.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.hook_argv":         "The command every hook runs, as argv; the adapter appends its own arguments (the event name).",

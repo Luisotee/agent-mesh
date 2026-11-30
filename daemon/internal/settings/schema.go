@@ -15,6 +15,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/profile"
 )
 
 // Type names a value's rule. They are `bin/mesh`'s POLICY_CHECKS names, plus json.
@@ -63,6 +65,9 @@ type Leaf struct {
 	Choices []string
 	// Restart marks a leaf the daemon reads only at start.
 	Restart bool
+	// Validate, when set, is an extra check after the type's, for a leaf whose value carries a structure the type
+	// can't express (the profiles in a json leaf). Its error names what is wrong as the type's does.
+	Validate func(any) error
 }
 
 // The groups of the settings screen, in the order it lists them.
@@ -295,7 +300,38 @@ func Check(l Leaf, v any) (any, error) {
 	default:
 		return nil, fmt.Errorf("%s has unknown type %q", l.Key, l.Type)
 	}
+	if l.Validate != nil {
+		if err := l.Validate(v); err != nil {
+			return nil, err
+		}
+	}
 	return v, nil
+}
+
+// checkProfiles is the `profiles` leaf's extra check: an object from name to a profile, each passing its static
+// checks. The daemon checks a profile's tier against the kind's tiers when it is picked (settings knows none).
+func checkProfiles(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("profiles must be a JSON object from a profile name to its fields")
+	}
+	specs, _, err := profile.ParseJSON(m)
+	if err != nil {
+		return err
+	}
+	builtins := map[string]struct{ kind, tier string }{}
+	for _, t := range tierDefaults {
+		builtins[t.kind+"-"+t.tier] = struct{ kind, tier string }{t.kind, t.tier}
+	}
+	for _, s := range specs {
+		if err := s.Check(AgentKinds, Efforts); err != nil {
+			return err
+		}
+		if b, ok := builtins[s.Name]; ok {
+			return fmt.Errorf("profile %q is the name of a built-in profile: edit tiers.%s.%s.* instead", s.Name, b.kind, b.tier)
+		}
+	}
+	return nil
 }
 
 // tierNotes say when to pick a tier; the tiers are what the root picks per agent and phase (design §9): a model chain and an effort per CLI, and a note
@@ -425,6 +461,9 @@ func DefaultLeaves() []Leaf {
 				Summary: who + "the effort of a fresh reviewer on this tier, unless the review names one (a relay step takes `review.effort.relay`)"},
 			Leaf{Key: p + "note", Label: name + "when to pick it", Group: GroupAgents, Advanced: true, Type: String, Default: noteOf(t.tier, t.note), Summary: who + "when the root should pick it"})
 	}
+	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Type: JSON, Default: map[string]any{},
+		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
+		Validate: checkProfiles})
 	ls = append(ls, planLeaves()...)
 	ls = append(ls, roleLeaves()...)
 	reviewLevel := map[string]string{"trivial": "medium", "small": "medium", "large": "high"}
@@ -478,6 +517,23 @@ func DefaultLeaves() []Leaf {
 			Summary: "top folders of repos whose code must not go to OpenCode's free models (some of their providers keep prompts or train on them): nothing there is started on, switched to or picked as a reviewer on a zero-cost model; a zero-cost model is one OpenCode itself lists at no cost, and one it lists no cost for is refused too; a paid OpenCode model is not held back (absolute folders; a leading ~ is the daemon's home: a relative entry matches nothing). Agents already running keep their model; one stopped is not resumed onto a free model, and a root names its model"},
 		Leaf{Key: "tier_lean", Label: "How the root leans", Group: GroupAgents, Type: String, Default: "balanced", Choices: []string{"quality", "balanced", "thrifty"},
 			Summary: "how the root leans when a task could go either way (guidance in `mesh brief` and ORCHESTRATE \"Tiers\", not enforced): quality takes the stronger tier or the higher effort, thrifty the cheaper one and raises it when the work shows it needs more, balanced has no lean: the root judges each task"},
+		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
+			Default: chain(opencodeGoFirst...),
+			Summary: "the OpenCode Go models the host treats as cheaper than DeepSeek V4.1 Flash (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below DeepSeek's): today's shipped reading of the user's DeepSeek-or-cheaper rule, with `opencode.go_models`"},
+		Leaf{Key: "quota_stop.claude", Label: "Stop starting Claude agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
+			Summary: "the five-hour reserve for Claude, per plan; falls back to `quota_stop` when unset"},
+		Leaf{Key: "quota_stop_weekly.claude", Label: "Stop starting Claude agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 90.0,
+			Summary: "the weekly reserve for Claude, per plan; falls back to `quota_stop_weekly` when unset"},
+		Leaf{Key: "quota_stop.agy", Label: "Stop starting agy agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the five-hour reserve for agy, per plan; 100 may run out. Falls back to `quota_stop` when unset"},
+		Leaf{Key: "quota_stop_weekly.agy", Label: "Stop starting agy agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the weekly reserve for agy, per plan; 100 may run out. Falls back to `quota_stop_weekly` when unset"},
+		Leaf{Key: "quota_stop.opencode-go", Label: "Stop starting OpenCode Go agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the five-hour reserve for OpenCode Go, per plan; 100 may run out. Falls back to `quota_stop` when unset"},
+		Leaf{Key: "quota_stop_weekly.opencode-go", Label: "Stop starting OpenCode Go agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 100.0,
+			Summary: "the weekly reserve for OpenCode Go, per plan; 100 may run out. Falls back to `quota_stop_weekly` when unset"},
+		Leaf{Key: "opencode.compact_at", Label: "Compact OpenCode on Go at", Group: GroupLimits, Advanced: true, Type: Int, Default: 110000.0,
+			Summary: "input tokens at which an OpenCode Go agent compacts its conversation (OpenCode compacts at its context limit otherwise, about 1M for Go); 0 uses OpenCode's own. Set as the model's `limit.input` in the launch config"},
 		Leaf{Key: "quota_stop", Label: "Stop starting agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
 			Summary: "percent of a vendor's short quota window (Claude's five-hour one, an agy five-hour row) used at which nothing new starts on it"},
 		Leaf{Key: "quota_stop_weekly", Label: "Stop starting agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 90.0,

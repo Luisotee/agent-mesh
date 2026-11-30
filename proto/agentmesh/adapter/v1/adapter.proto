@@ -79,6 +79,9 @@ message PlanLaunchRequest {
   // The agent is a worker in its plan phase: start the CLI in its own plan mode too (Claude `--permission-mode plan`),
   // on top of the deny list, which stays the enforcement. An adapter with no plan mode ignores it.
   bool plan_mode = 17;
+  // Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The
+  // adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.
+  int32 compact_at = 18;
 }
 
 // LeanLaunch is the policy of a lean Claude session (design §11 of docs/design.md): tools, skills and plugins

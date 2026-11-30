@@ -255,8 +255,16 @@ if [[ "$PLUGIN" == 1 && "$UNINSTALL" == 1 ]]; then
   echo "install.sh: --plugin and --uninstall don't go together" >&2; echo "$USAGE" >&2; exit 2
 fi
 if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]]; then
-  if claude_plugin_user_scope agent-mesh || claude_plugin_user_scope make-concise; then
-    echo "the agent-mesh Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
+  found=()
+  for p in agent-mesh make-concise; do
+    claude_plugin_user_scope "$p" && found+=("$p")
+  done
+  if [[ ${#found[@]} -eq 1 ]]; then
+    echo "the ${found[0]} Claude Code plugin is installed: its skills stay out of ~/.claude/skills"
+  elif [[ ${#found[@]} -gt 1 ]]; then
+    joined="${found[0]}"
+    for p in "${found[@]:1}"; do joined+=" and $p"; done
+    echo "the $joined Claude Code plugins are installed: their skills stay out of ~/.claude/skills"
   fi
 fi
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/shortdir"
@@ -129,6 +130,20 @@ func TestASameNamedLaterPluginIsIgnoredAndTheWinnerSaysSo(t *testing.T) {
 	}
 	if len(ps[0].Warnings) == 0 {
 		t.Errorf("the winner does not say the other was ignored: %+v", ps[0].Warnings)
+	}
+}
+
+func TestABrokenFolderLosingTheNameKeepsItsErrorOnTheWinner(t *testing.T) {
+	state, share := pluginState(t)
+	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
+	writeFile(t, filepath.Join(state, "plugins", "agent-mesh", "plugin.json"), `{"name":"agent-mesh"}`)
+	d := newPluginDaemon(t, state, share)
+	ps := d.plugins()
+	if len(ps) != 1 || ps[0].Name != "agent-mesh" {
+		t.Fatalf("plugins %+v", ps)
+	}
+	if !strings.Contains(strings.Join(ps[0].Warnings, "\n"), "description is required") {
+		t.Errorf("the ignored folder's parse error is lost: %+v", ps[0].Warnings)
 	}
 }
 

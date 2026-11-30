@@ -214,8 +214,8 @@ func commandsArgv(bin string, pluginDirs []string, readOnly bool, settings strin
 }
 
 // probeSettings is the probe's `--settings`: hooks off, and what the agent's launch turns off (its plugins, the
-// claude.ai skills) and the share plugin's own copies in the user's plugins (`shadowedPlugins`), so the list is the
-// one the launched CLI has.
+// claude.ai skills) and the plugins' own copies in the user's plugins (`shadowedPlugins`), so the list is the one
+// the launched CLI has.
 func probeSettings(m *adapterv1.ListCommandsRequest) string {
 	out := map[string]any{"disableAllHooks": true}
 	if m.Lean != nil {

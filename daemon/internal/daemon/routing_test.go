@@ -144,6 +144,7 @@ func TestAReviewerSlotFallsThroughWhenAgyIsAtItsReserveAtTheReviewEffort(t *test
 			},
 		}
 	})
+	w.set(t, "quota_stop.agy", 90) // the user set agy's reserve to 100; this test wants a reserve
 	w.pr.push(t, "the feature")
 	w.set(t, "tiers.agy.strong.model", []any{"neon"})
 	w.set(t, "review.reviewers.large", []any{[]any{"agy", "claude"}})
