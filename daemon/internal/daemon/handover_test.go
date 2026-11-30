@@ -19,8 +19,12 @@ func (w *reviewWorld) planFile(a *v1.Agent) string {
 }
 
 func handoverPlanner(t *testing.T, w *reviewWorld) *v1.Agent {
+	return handoverPlannerNamed(t, w, "plan")
+}
+
+func handoverPlannerNamed(t *testing.T, w *reviewWorld, slug string) *v1.Agent {
 	t.Helper()
-	p := w.spawnUnder(t, w.asRoot, "plan", &v1.SpawnAgentRequest{About: "test planner", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: "claude", Tier: "strong", Plan: true, Task: "plan it"})
+	p := w.spawnUnder(t, w.asRoot, slug, &v1.SpawnAgentRequest{About: "test planner", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: "claude", Tier: "strong", Plan: true, Task: "plan it"})
 	readInbox(t, w.as(w.token(t, p.Id)))
 	w.report(t, p, v1.MessageType_MESSAGE_TYPE_PLAN)
 	return p
@@ -79,6 +83,27 @@ func TestApproveHandsAPlanToAnotherCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.waitState(p.Id, v1.AgentState_AGENT_STATE_RETIRED)
+	waitFor(t, "the planner's process stopped", func() bool { return w.agent(p.Id).TerminalId == "" })
+}
+
+// A stopped planner is not handed over, and --keep-model goes with approving the planner itself.
+func TestApproveKindRefusesAStoppedPlannerAndKeepModel(t *testing.T) {
+	w := startReviews(t, fastPass)
+	ctx := context.Background()
+	p := handoverPlanner(t, w)
+	if _, err := w.asRoot.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: p.Id})); err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(p.Id, v1.AgentState_AGENT_STATE_RETIRED)
+	if _, err := w.asRoot.ApproveAgent(ctx, connect.NewRequest(&v1.ApproveAgentRequest{Agent: p.Id, Kind: opencode.Kind, Tier: "mid"})); err == nil ||
+		connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("approve --kind on a stopped planner: want FailedPrecondition, got %v", err)
+	}
+	p2 := handoverPlannerNamed(t, w, "plan2")
+	if _, err := w.asRoot.ApproveAgent(ctx, connect.NewRequest(&v1.ApproveAgentRequest{Agent: p2.Id, Kind: opencode.Kind, KeepModel: true})); err == nil ||
+		connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("approve --kind --keep-model: want InvalidArgument, got %v", err)
+	}
 }
 
 // Approving a plan onto another CLI on an agent that is not planning is refused.

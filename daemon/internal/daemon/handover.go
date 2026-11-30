@@ -18,6 +18,12 @@ import (
 // on its own worktree and branch from the planner's base commit, with the plan file named in its direct task.
 
 func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agent, m *v1.ApproveAgentRequest) (*connect.Response[v1.ApproveAgentResponse], error) {
+	if m.KeepModel {
+		return nil, invalid("--keep-model executes on the planning model: it goes with approving the planner itself, not --kind")
+	}
+	if stopped(planner) {
+		return nil, failedPrecondition("%s has stopped: resume it, then approve its plan", planner.Name)
+	}
 	if planner.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING {
 		return nil, failedPrecondition("%s is not planning (phase %s): a hand-over approves a plan in its plan phase",
 			planner.Name, strings.ToLower(strings.TrimPrefix(planner.Phase.String(), "AGENT_PHASE_")))
@@ -34,8 +40,11 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	dir := filepath.Join(d.paths.RunDir(planner.RunId), "plans")
 	path := filepath.Join(dir, planner.Name+".md")
 	if _, err := os.Stat(path); err != nil {
-		if merr := os.MkdirAll(dir, 0o755); merr == nil {
-			_ = os.WriteFile(path, []byte(rep.Body), 0o644)
+		if merr := os.MkdirAll(dir, 0o755); merr != nil {
+			return nil, failedPrecondition("writing the plan file %s: %v", path, merr)
+		}
+		if werr := os.WriteFile(path, []byte(rep.Body), 0o644); werr != nil {
+			return nil, failedPrecondition("writing the plan file %s: %v", path, werr)
 		}
 	}
 	// A unique slug: the planner's own plus -exec (or -exec-2, … when that name is taken).
@@ -51,6 +60,17 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 			break
 		}
 		slug = fmt.Sprintf("%s-exec-%d", base, i)
+	}
+	parentID := planner.ParentId
+	if parentID == "" {
+		if agents, lerr := r.ListAgents(planner.RunId); lerr == nil {
+			for _, x := range agents {
+				if x.Role == v1.AgentRole_AGENT_ROLE_ROOT && x.State != v1.AgentState_AGENT_STATE_RETIRED {
+					parentID = x.Id
+					break
+				}
+			}
+		}
 	}
 	task := fmt.Sprintf("Direct task (no plan): execute the approved plan in `%s`. Follow its steps in order; a step you "+
 		"can't carry out as written: `mesh send planner --type question --body …` (your planner wrote the plan and "+
@@ -79,10 +99,15 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 		if err != nil {
 			return err
 		}
+		already := p.ExecutorId == e.Id
 		p.ExecutorId = e.Id
 		e.PlannerId = p.Id
 		if e.ParentId == "" {
-			e.ParentId = p.ParentId
+			if parentID != "" {
+				e.ParentId = parentID
+			} else {
+				e.ParentId = p.ParentId
+			}
 		}
 		if err := tx.PutAgent(p); err != nil {
 			return err
@@ -90,9 +115,13 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 		if err := tx.PutAgent(e); err != nil {
 			return err
 		}
-		info := fmt.Sprintf("Your plan was handed to %s (%s/%s). Stay read-only. Answer its questions with "+
-			"`mesh send %s --type answer`; nothing else is needed from you.", e.Name, e.Kind, orDefaultModel(e.Model), e.Name)
-		out.Message, err = storeMessage(tx, p, v1.MessageType_MESSAGE_TYPE_INFO, info)
+		if !already {
+			info := fmt.Sprintf("Your plan was handed to %s (%s/%s). Stay read-only. Answer its questions with "+
+				"`mesh send %s --type answer`; nothing else is needed from you.", e.Name, e.Kind, orDefaultModel(e.Model), e.Name)
+			if out.Message, err = storeMessage(tx, p, v1.MessageType_MESSAGE_TYPE_INFO, info); err != nil {
+				return err
+			}
+		}
 		out.Agent = d.view(p)
 		out.Executor = d.view(e) // the linked record (the spawn's response predates the link)
 		return err

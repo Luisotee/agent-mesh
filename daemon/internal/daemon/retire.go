@@ -126,6 +126,13 @@ func (d *Daemon) stopRetiredHelpers(ctx context.Context, parentID string) error 
 			errs = append(errs, d.stopRetiredProcess(ctx, c.Id))
 		}
 	}
+	// A planner linked to a retired executor is not its child: stop it here too, or it keeps its model process
+	// under a retired agent and holds its terminal and memory slot.
+	if p, perr := r.GetAgent(parentID); perr == nil && p.PlannerId != "" {
+		if pl, perr := r.GetAgent(p.PlannerId); perr == nil && pl.State == v1.AgentState_AGENT_STATE_RETIRED && pl.TerminalId != "" {
+			errs = append(errs, d.stopRetiredProcess(ctx, pl.Id))
+		}
+	}
 	return errors.Join(errs...)
 }
 
