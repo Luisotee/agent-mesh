@@ -67,7 +67,7 @@ verify() {
   if [[ -f "$dir/SHA256SUMS.minisig" ]]; then
     [[ -n "$pubkey" ]] || { echo "release.sh: SHA256SUMS.minisig is there but no pinned public key: pass --pubkey (a .pub beside the archive is not a pin)" >&2; exit 1; }
     command -v minisign >/dev/null || { echo "release.sh: minisign is needed to verify the signature (install it, or verify SHA256SUMS elsewhere)" >&2; exit 1; }
-    minisign -Vm "$dir/SHA256SUMS" -P "$(cat "$pubkey")" || { echo "release.sh: the signature does not verify against $pubkey" >&2; exit 1; }
+    minisign -Vm "$dir/SHA256SUMS" -p "$pubkey" || { echo "release.sh: the signature does not verify against $pubkey" >&2; exit 1; }
     echo "signature: ok against $pubkey"
   else
     echo "warning: SHA256SUMS has no .minisig: checksums only, not an authentic release" >&2
@@ -110,9 +110,9 @@ if [[ "$no_sign" == 1 ]]; then
   echo "warning: --no-sign: this is a test build, not a release" >&2
 else
   [[ -n "$sign_key" ]] || { echo "release.sh: --sign-key <minisign key> is required for a release (or --no-sign for a test build)" >&2; exit 1; }
-  if ! command -v minisign >/dev/null && ! command -v cosign >/dev/null; then
-    echo "release.sh: signing needs minisign (or cosign); install it, or pass --no-sign for a test build" >&2; exit 1
-  fi
+  command -v minisign >/dev/null || {
+    echo "release.sh: signing needs minisign (install it, or pass --no-sign for a test build)" >&2; exit 1
+  }
 fi
 
 mkdir -p "$out"
@@ -130,6 +130,8 @@ for arch in amd64 arm64; do
   cp -R "$repo/daemon/packaging" "$stage/packaging"
   cp -R "$repo/rules" "$stage/rules"
   cp "$repo/install.sh" "$stage/install.sh"
+  cp "$repo/scripts/install-release.sh" "$stage/install-release.sh"
+  [[ ! -f "$repo/release/minisign.pub" ]] || cp "$repo/release/minisign.pub" "$stage/minisign.pub"
   cp "$repo/README.md" "$repo/LICENSE" "$stage/"
   tar -czf "$out/$name.tar.gz" -C "$out" "$name"
   rm -rf "$stage"
@@ -137,13 +139,8 @@ done
 (cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"
 if [[ "$no_sign" == 0 ]]; then
-  if command -v minisign >/dev/null; then
-    minisign -S -s "$sign_key" -m "$out/SHA256SUMS"
-    echo "signed $out/SHA256SUMS.minisig"
-  else
-    cosign sign-blob --yes --key "$sign_key" --output-signature "$out/SHA256SUMS.sig" "$out/SHA256SUMS" >/dev/null
-    echo "signed $out/SHA256SUMS.sig"
-  fi
+  minisign -S -s "$sign_key" -m "$out/SHA256SUMS"
+  echo "signed $out/SHA256SUMS.minisig"
 fi
 cat >&2 <<EOF
 

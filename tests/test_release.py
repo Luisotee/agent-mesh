@@ -6,6 +6,8 @@ import subprocess
 import tarfile
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 BASH = shutil.which("bash") or "bash"
 RELEASE = ROOT / "scripts" / "release.sh"
@@ -64,7 +66,7 @@ def test_a_release_builds_two_archives_with_the_installer_tree(tmp_path):
             for path in ("bin/meshd", "bin/mesh", "bin/mesh-term", "bin/mesh-relay", "share/plugin.json",
                          "share/skills/delegate/SKILL.md", "packaging/systemd/agent-mesh.service",
                          "packaging/systemd/agent-mesh-term.service", "rules/global-snippet.md", "install.sh",
-                         "README.md", "LICENSE"):
+                         "install-release.sh", "README.md", "LICENSE"):
                 assert f"{top}/{path}" in names, path
 
 
@@ -81,6 +83,24 @@ def test_verify_accepts_a_good_release_and_refuses_a_tampered_one(tmp_path):
     assert bad.returncode == 1 and "checksum" in bad.stderr
 
 
+def test_verify_passes_the_pinned_key_file_to_minisign(tmp_path):
+    out = tmp_path / "dist"
+    assert run(tmp_path, "--version", "v0.0.0-test", "--no-sign", "--allow-dirty", "--out", str(out)).returncode == 0
+    (out / "SHA256SUMS.minisig").write_text("fake")
+    pub = tmp_path / "minisign.pub"
+    pub.write_text("RWQfakekey")
+    stubs = tmp_path / "stub-bin"
+    log = tmp_path / "minisign.log"
+    (stubs / "minisign").write_text(f'#!/bin/sh\necho "$@" >> {log}\nexit 0\n')
+    (stubs / "minisign").chmod(0o755)
+    env = env_with_go(tmp_path)
+    env["PATH"] = f"{stubs}:{env['PATH']}"
+    done = run(tmp_path, "--verify", str(out), "--pubkey", str(pub), env=env)
+    assert done.returncode == 0, done.stderr
+    called = log.read_text()
+    assert "-Vm" in called and f"-p {pub}" in called and "-P" not in called
+
+
 def test_a_release_refuses_a_missing_version_and_unsigned_build_without_no_sign(tmp_path):
     assert run(tmp_path, "--out", str(tmp_path / "dist")).returncode == 2
     unsigned = run(tmp_path, "--version", "v0.0.0-test", "--allow-dirty", "--out", str(tmp_path / "dist"))
@@ -88,6 +108,9 @@ def test_a_release_refuses_a_missing_version_and_unsigned_build_without_no_sign(
 
 
 def test_a_dirty_tree_is_refused_without_allow_dirty(tmp_path):
+    clean = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True)
+    if clean.stdout.strip() or not os.access(ROOT, os.W_OK):
+        pytest.skip("the checkout is dirty or read-only")
     marker = ROOT / "release-dirty-marker.tmp"
     marker.write_text("x")
     try:

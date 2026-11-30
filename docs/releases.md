@@ -21,12 +21,12 @@ It refuses a dirty tree unless `--allow-dirty`, and warns when `HEAD` is not the
 dist/agent-mesh_v0.2.0_linux_amd64.tar.gz
 dist/agent-mesh_v0.2.0_linux_arm64.tar.gz
 dist/SHA256SUMS
-dist/SHA256SUMS.minisig        (or SHA256SUMS.sig with cosign)
+dist/SHA256SUMS.minisig
 ```
 
 Each archive is one folder with `bin/{meshd,mesh,mesh-term,mesh-relay}`, `share/` (the protocol, the skills and the built-in/bundled plugins), `packaging/systemd/`, `rules/`, `install.sh`, `README.md` and `LICENSE`. Hashes are computed after the binaries are final.
 
-`--no-sign` builds an unverified test archive. A real release is signed: install `minisign` (`apt install minisign`, `brew install minisign`, or from [jedisct1/minisign](https://jedisct1.github.io/minisign/)) and keep the secret key off the repo. `cosign sign-blob` is used if `minisign` is absent.
+`--no-sign` builds an unverified test archive. A real release is signed with `minisign` (`apt install minisign`, `brew install minisign`, or from [jedisct1/minisign](https://jedisct1.github.io/minisign/)); the secret key stays off the repo. The installer and verifier accept minisign only (a `.sig` from cosign is refused: it cannot be verified against the pinned key here).
 
 ## Verify
 
@@ -48,7 +48,7 @@ scripts/install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
   --sha256sums SHA256SUMS --minisig SHA256SUMS.minisig --pubkey release/minisign.pub
 ```
 
-`scripts/install-release.sh` verifies the signature first, then the checksum, refuses an absolute or `..` path in the archive, extracts it and runs the installer inside, which needs **no Go and no checkout**: it stages `bin/` and `share/` from the tree, installs the systemd units and the links exactly as a checkout install does, and takes the same flags after `--` (`--plugin`, `--uninstall`). Without a `SHA256SUMS` beside the archive it refuses unless `--yes` (for an archive you built yourself).
+`scripts/install-release.sh` verifies the signature first (against the pinned key, never a key beside the archive), then the SHA-256 of **this** archive (a `SHA256SUMS` that does not name it is refused), refuses an absolute or `..` path in the archive, extracts it and runs the installer inside, which needs **no Go and no checkout**: it stages `bin/` and `share/` from the tree, installs the systemd units and the links exactly as a checkout install does, and takes the same flags after `--` (`--plugin`, `--uninstall`). Unsigned or sum-less archives are refused unless `--yes` (for one you built yourself). The script also ships inside the archive, so a downloaded release can run its own copy.
 
 `install.sh` in an extracted archive does the same directly: a tree with `bin/`, `share/`, `packaging/` and `rules/` but no `daemon/cmd` is installed prebuilt.
 

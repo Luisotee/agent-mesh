@@ -14,7 +14,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -55,6 +55,22 @@ default_sums="$dir/SHA256SUMS"
 default_sig="$dir/SHA256SUMS.minisig"
 [[ -n "$sums" ]] || [[ ! -f "$default_sums" ]] || sums="$default_sums"
 [[ -n "$sig" ]] || [[ ! -f "$default_sig" ]] || sig="$default_sig"
+# Relative paths are the caller's, not the archive's (a downloaded archive lives in a temp dir).
+for f in sums sig pubkey; do
+  v="${!f}"
+  if [[ -n "$v" && ! "$v" = /* && -e "$v" ]]; then
+    printf -v "$f" '%s' "$(cd "$(dirname "$v")" && pwd)/$(basename "$v")"
+  fi
+done
+
+if [[ -z "$sig" && -f "$dir/SHA256SUMS.sig" ]]; then
+  echo "install-release.sh: SHA256SUMS.sig is a cosign signature, which this installer does not verify: releases are signed with minisign" >&2
+  exit 1
+fi
+if [[ -z "$sig" && "$yes" == 0 ]]; then
+  echo "install-release.sh: no signature beside the archive: refusing an unauthenticated install (pass --minisig, or --yes for a checksum-only archive you built yourself)" >&2
+  exit 1
+fi
 
 if [[ -n "$sig" ]]; then
   [[ -n "$pubkey" ]] || {
@@ -66,14 +82,24 @@ if [[ -n "$sig" ]]; then
   if [[ ! -f "$pubkey" ]]; then
     echo "install-release.sh: $pubkey is not a file" >&2; exit 1
   fi
-  minisign -Vm "$sums" -P "$(cat "$pubkey")" || { echo "install-release.sh: the signature does not verify against $pubkey" >&2; exit 1; }
+  minisign -Vm "$sums" -p "$pubkey" -x "$sig" || { echo "install-release.sh: the signature does not verify against $pubkey" >&2; exit 1; }
   echo "signature: ok against $pubkey"
+elif [[ "$yes" == 1 ]]; then
+  echo "warning: no signature: --yes accepts a checksum-only archive (a local test build)" >&2
 fi
 
 if [[ -n "$sums" ]]; then
   tool=sha256sum
   command -v sha256sum >/dev/null || tool="shasum -a 256"
-  (cd "$dir" && $tool -c --ignore-missing "$sums") || { echo "install-release.sh: the checksum does not match (corrupted or tampered archive)" >&2; exit 1; }
+  base="$(basename "$archive")"
+  # Only the archive being installed: --ignore-missing would skip it when the sums name another arch instead.
+  line="$(grep -F "  $base" "$sums" | head -1 || true)"
+  if [[ -z "$line" ]]; then
+    echo "install-release.sh: $sums has no line for $base: it does not vouch for this archive" >&2
+    exit 1
+  fi
+  printf '%s\n' "$line" > "$tmp/one.sum"
+  (cd "$dir" && $tool -c "$tmp/one.sum") || { echo "install-release.sh: the checksum does not match (corrupted or tampered archive)" >&2; exit 1; }
   echo "checksum: ok"
 elif [[ "$yes" == 1 ]]; then
   echo "warning: no SHA256SUMS: --yes accepts an unverified archive (a local test build)" >&2

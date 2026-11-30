@@ -48,7 +48,7 @@ def run(tmp: Path, *args: str, env=None) -> subprocess.CompletedProcess:
 def test_a_verified_archive_runs_the_installer_it_holds(tmp_path):
     archive = make_archive(tmp_path)
     sums_for(archive)
-    done = run(tmp_path, str(archive))
+    done = run(tmp_path, str(archive), "--yes")
     assert done.returncode == 0, done.stderr
     assert "checksum: ok" in done.stdout
     assert (tmp_path / "home" / "installed").read_text().strip() == ""
@@ -57,7 +57,7 @@ def test_a_verified_archive_runs_the_installer_it_holds(tmp_path):
 def test_installer_flags_after_a_double_dash_are_forwarded(tmp_path):
     archive = make_archive(tmp_path)
     sums_for(archive)
-    done = run(tmp_path, str(archive), "--", "--plugin")
+    done = run(tmp_path, str(archive), "--yes", "--", "--plugin")
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "home" / "installed").read_text().strip() == "--plugin"
 
@@ -65,18 +65,29 @@ def test_installer_flags_after_a_double_dash_are_forwarded(tmp_path):
 def test_a_corrupted_checksum_is_refused(tmp_path):
     archive = make_archive(tmp_path)
     (tmp_path / "SHA256SUMS").write_text("0" * 64 + f"  {archive.name}\n")
-    done = run(tmp_path, str(archive))
+    done = run(tmp_path, str(archive), "--yes")
     assert done.returncode == 1 and "checksum" in done.stderr
     assert not (tmp_path / "home" / "installed").exists()
 
 
-def test_an_archive_without_sha256sums_needs_yes(tmp_path):
+def test_an_unsigned_archive_needs_yes_and_one_without_sums_too(tmp_path):
     archive = make_archive(tmp_path)
     refused = run(tmp_path, str(archive))
-    assert refused.returncode == 1 and "no SHA256SUMS" in refused.stderr
+    assert refused.returncode == 1 and "no signature" in refused.stderr
+    sums_for(archive)
+    refused = run(tmp_path, str(archive))
+    assert refused.returncode == 1 and "no signature" in refused.stderr
     accepted = run(tmp_path, str(archive), "--yes")
     assert accepted.returncode == 0, accepted.stderr
-    assert "unverified" in accepted.stderr
+    assert "checksum: ok" in accepted.stdout and "no signature" in accepted.stderr
+
+
+def test_sums_that_do_not_name_the_archive_are_refused(tmp_path):
+    archive = make_archive(tmp_path)
+    other = make_archive(tmp_path, name="agent-mesh_v0.0.0-test_linux_arm64")
+    sums_for(other)
+    done = run(tmp_path, str(archive), "--yes")
+    assert done.returncode == 1 and "does not vouch" in done.stderr
 
 
 def test_a_signature_is_verified_against_a_pinned_key_before_the_checksum(tmp_path):
@@ -105,7 +116,8 @@ def test_a_signature_is_verified_against_a_pinned_key_before_the_checksum(tmp_pa
     stub(0)
     good = run(tmp_path, str(archive), "--pubkey", str(pub), env=env)
     assert good.returncode == 0, good.stderr
-    assert "-Vm" in log.read_text()
+    called = log.read_text()
+    assert "-Vm" in called and f"-p {pub}" in called and "-x" in called
 
 
 def test_an_archive_with_an_unsafe_path_is_refused(tmp_path):
@@ -115,5 +127,5 @@ def test_an_archive_with_an_unsafe_path_is_refused(tmp_path):
         info.size = 1
         tf.addfile(info, io.BytesIO(b"x"))
     sums_for(archive)
-    done = run(tmp_path, str(archive))
+    done = run(tmp_path, str(archive), "--yes")
     assert done.returncode == 1 and "unsafe path" in done.stderr
