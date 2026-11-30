@@ -158,6 +158,27 @@ class RecordingApi : MeshApi {
         return "/home/u/.agent-mesh/attachments/$name"
     }
 
+    /** What `ListPermissions` answers; empty by default. */
+    @Volatile var permissionList: List<dev.agentmesh.gen.agentmesh.v1.PendingPermission> = emptyList()
+    var permissionListings = 0
+    @Volatile var failPermissions: Exception? = null
+
+    override suspend fun listPermissions(): List<dev.agentmesh.gen.agentmesh.v1.PendingPermission> {
+        permissionListings++
+        failPermissions?.let { throw it }
+        return permissionList
+    }
+
+    /** The decisions made: the id, the decision, the reason, the answers and the mode. */
+    val decisions = java.util.Collections.synchronizedList(mutableListOf<List<Any>>())
+    @Volatile var failDecide: Exception? = null
+
+    override suspend fun decidePermission(id: String, decision: String, why: String, answers: List<dev.agentmesh.gen.agentmesh.v1.PromptAnswer>, mode: String): dev.agentmesh.gen.agentmesh.v1.PendingPermission {
+        failDecide?.let { throw it }
+        decisions += listOf(id, decision, why, answers, mode)
+        return dev.agentmesh.gen.agentmesh.v1.PendingPermission.newBuilder().setId(id).build()
+    }
+
     override suspend fun approveAgent(agent: String): Message {
         approved += agent
         return message("approved-${approved.size}", from = "me", to = agent, type = MessageType.MESSAGE_TYPE_ANSWER, body = "approved", at = 90_000L + approved.size)
@@ -419,13 +440,16 @@ class RecordingApi : MeshApi {
         return run("run-${runsStarted.size}", title)
     }
 
-    /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task. */
+    /** What each SpawnAgent asked: run, repo, slug, role, kind, tier, model, task, and whether it was plain. */
     val spawns = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
     @Volatile var failSpawn: Exception? = null
 
-    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
+    val plains = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+
+    override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse {
         failSpawn?.let { throw it }
         spawns += listOf(runId, repo, slug, role.name, kind, tier, model, task)
+        plains += plain
         return dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse.newBuilder().setAgent(agent("spawned-${spawns.size}", runId = runId)).build()
     }
 

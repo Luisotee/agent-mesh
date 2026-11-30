@@ -5,6 +5,7 @@ import dev.agentmesh.android.notify.Notice
 import dev.agentmesh.android.notify.noticeFor
 import dev.agentmesh.android.store.MessageLoader
 import dev.agentmesh.android.store.mergeMessages
+import dev.agentmesh.android.store.withPermissions
 import dev.agentmesh.android.store.withPrompts
 import dev.agentmesh.android.store.withQueued
 import dev.agentmesh.android.store.withoutPrompt
@@ -344,6 +345,9 @@ class HostRuntime(
     /** A prompt the host answered as queued, shown before its event arrives. */
     fun noteQueued(q: QueuedPrompt) { _state.update { withQueued(it, q) } }
 
+    /** A permission prompt that was answered (or is gone): its card goes now, not at the next listing. */
+    fun noteAnswered(id: String) { _state.update { s -> withPermissions(s, s.permissions.filter { it.id != id }) } }
+
     /** A prompt taken back, gone at once and for good. */
     fun noteWithdrawn(agentId: String, id: String) { _state.update { withoutPrompt(it, agentId, id) } }
 
@@ -398,6 +402,25 @@ class HostRuntime(
     /** The stored message; `resumeError` is the host's reason it could not resume a stopped agent it was sent to. */
     suspend fun send(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): SendMessageResponse =
         live().sendMessage(to, type, body, plan, tier).also { stored(it.message) }
+
+    /**
+     * Starts a plain agent on [kind] in [repo] (the desktop's "New agent"): a run of its own and a root with no task, which
+     * the mesh never resets or briefs — the user's own conversation with the CLI, in a worktree of its own. A refused spawn
+     * stops the run it made, so a click that fails leaves nothing behind. Returns the agent.
+     */
+    suspend fun newPlainAgent(repo: String, kind: String): Agent {
+        val api = connectedApi()
+        val run = api.startRun("$kind in ${dev.agentmesh.android.derive.repoName(repo)}")
+        try {
+            val agent = api.spawnAgent(run.id, repo, kind, dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT, kind, "", "", "", plain = true).agent
+            // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
+            if (agent.runId.isNotEmpty() && agent.runId != run.id) runCatching { api.stopRun(run.id) }
+            return agent
+        } catch (e: Exception) {
+            runCatching { api.stopRun(run.id) }
+            throw e
+        }
+    }
 
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same

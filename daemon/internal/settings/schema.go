@@ -597,6 +597,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "doorbells (written to an inbox socket or typed) rung for one set of messages before giving up with a DoorbellFailed event; nothing more is typed until the agent's activity moves"},
 		Leaf{Key: "delivery.draft_hold_alert", Label: "Alert on a held draft after", Group: GroupDelivery, Advanced: true, Type: Seconds, Default: 600.0,
 			Summary: "seconds a doorbell waits for a human's draft in the agent's input box before a DoorbellHeld event says so (it is never typed into the draft); 0 never says"},
+		Leaf{Key: "backlog.group_at", Label: "Hold work until an area has", Group: GroupProjects, Advanced: true, Type: Int, Default: 3.0,
+			Summary: "how many tasks held for later (`mesh hold`) an area (a repo and its group) needs before the daemon hints the run's lead that it is a worker's worth (a worker of that repo reporting done hints too); 0 never hints"},
 		Leaf{Key: "worktree.include_max_mb", Label: "Most copied into a new worktree", Group: GroupProjects, Advanced: true, Type: Int, Default: 50.0,
 			Summary: "the most, in megabytes, a new worktree gets copied in from the repo's .worktreeinclude list (git-ignored files such as a .env); 0 copies nothing"},
 		Leaf{Key: "editor.command", Label: "Editor command", Group: GroupProjects, Type: String, Default: "code",

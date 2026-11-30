@@ -26,6 +26,7 @@ public  final class RunOverview extends
     doneReports_ = emptyProtobufList();
     openPrs_ = emptyProtobufList();
     held_ = emptyProtobufList();
+    backlog_ = emptyProtobufList();
     decisions_ = emptyProtobufList();
   }
   private int bitField0_;
@@ -1461,6 +1462,144 @@ public  final class RunOverview extends
   private void removeHeld(int index) {
     ensureHeldIsMutable();
     held_.remove(index);
+  }
+
+  public static final int BACKLOG_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.BacklogItem> backlog_;
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.BacklogItem> getBacklogList() {
+    return backlog_;
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.BacklogItemOrBuilder> 
+      getBacklogOrBuilderList() {
+    return backlog_;
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  @java.lang.Override
+  public int getBacklogCount() {
+    return backlog_.size();
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.BacklogItem getBacklog(int index) {
+    return backlog_.get(index);
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.BacklogItemOrBuilder getBacklogOrBuilder(
+      int index) {
+    return backlog_.get(index);
+  }
+  private void ensureBacklogIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.BacklogItem> tmp = backlog_;
+    if (!tmp.isModifiable()) {
+      backlog_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  private void setBacklog(
+      int index, dev.agentmesh.gen.agentmesh.v1.BacklogItem value) {
+    java.util.Objects.requireNonNull(value);
+    ensureBacklogIsMutable();
+    backlog_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  private void addBacklog(dev.agentmesh.gen.agentmesh.v1.BacklogItem value) {
+    java.util.Objects.requireNonNull(value);
+    ensureBacklogIsMutable();
+    backlog_.add(value);
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  private void addBacklog(
+      int index, dev.agentmesh.gen.agentmesh.v1.BacklogItem value) {
+    java.util.Objects.requireNonNull(value);
+    ensureBacklogIsMutable();
+    backlog_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  private void addAllBacklog(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.BacklogItem> values) {
+    ensureBacklogIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, backlog_);
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  private void clearBacklog() {
+    backlog_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Work the lead holds for later (`mesh backlog`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+   */
+  private void removeBacklog(int index) {
+    ensureBacklogIsMutable();
+    backlog_.remove(index);
   }
 
   public static final int DECISIONS_FIELD_NUMBER = 16;
@@ -3311,6 +3450,156 @@ public  final class RunOverview extends
 
     /**
      * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.BacklogItem> getBacklogList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getBacklogList());
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    @java.lang.Override
+    public int getBacklogCount() {
+      return instance.getBacklogCount();
+    }/**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.BacklogItem getBacklog(int index) {
+      return instance.getBacklog(index);
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder setBacklog(
+        int index, dev.agentmesh.gen.agentmesh.v1.BacklogItem value) {
+      copyOnWrite();
+      instance.setBacklog(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder setBacklog(
+        int index, dev.agentmesh.gen.agentmesh.v1.BacklogItem.Builder builderForValue) {
+      copyOnWrite();
+      instance.setBacklog(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder addBacklog(dev.agentmesh.gen.agentmesh.v1.BacklogItem value) {
+      copyOnWrite();
+      instance.addBacklog(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder addBacklog(
+        int index, dev.agentmesh.gen.agentmesh.v1.BacklogItem value) {
+      copyOnWrite();
+      instance.addBacklog(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder addBacklog(
+        dev.agentmesh.gen.agentmesh.v1.BacklogItem.Builder builderForValue) {
+      copyOnWrite();
+      instance.addBacklog(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder addBacklog(
+        int index, dev.agentmesh.gen.agentmesh.v1.BacklogItem.Builder builderForValue) {
+      copyOnWrite();
+      instance.addBacklog(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder addAllBacklog(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.BacklogItem> values) {
+      copyOnWrite();
+      instance.addAllBacklog(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder clearBacklog() {
+      copyOnWrite();
+      instance.clearBacklog();
+      return this;
+    }
+    /**
+     * <pre>
+     * Work the lead holds for later (`mesh backlog`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.BacklogItem backlog = 18 [json_name = "backlog"];</code>
+     */
+    public Builder removeBacklog(int index) {
+      copyOnWrite();
+      instance.removeBacklog(index);
+      return this;
+    }
+
+    /**
+     * <pre>
      * The lead's decisions, newest first (the last 20).
      * </pre>
      *
@@ -3573,12 +3862,14 @@ public  final class RunOverview extends
             "decisions_",
             dev.agentmesh.gen.agentmesh.v1.RunDecision.class,
             "since_",
+            "backlog_",
+            dev.agentmesh.gen.agentmesh.v1.BacklogItem.class,
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\t\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\n\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u0002\u0005\u0208\u0006\u1009\u0000\u0007\u0004\b\u001b\t\u001b\n" +
               "\u001b\u000b\u001b\f\u001b\r\u001b\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u1009" +
-              "\u0001";
+              "\u0001\u0012\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
