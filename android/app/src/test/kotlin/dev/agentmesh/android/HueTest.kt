@@ -30,7 +30,11 @@ class HueTest {
             for (i in 1..HUES) assertTrue("${spec.name} hue-$i", spec.tokens["hue-$i"]?.matches(Regex("#[0-9a-f]{6}")) == true)
             assertEquals(HUES, t.hues.size)
             assertEquals(HUES, t.hues.toSet().size)
-            for (k in listOf("vendor-claude", "vendor-gemini", "vendor-openai", "vendor-copilot", "vendor-opencode", "vendor-deepseek", "glow")) assertTrue("${spec.name} $k", k in spec.tokens)
+            for (k in listOf(
+                "vendor-claude", "vendor-gemini", "vendor-openai", "vendor-copilot", "vendor-opencode", "vendor-deepseek",
+                "vendor-moonshot", "vendor-zai", "vendor-qwen", "vendor-minimax", "vendor-xiaomi", "vendor-xai",
+                "vendor-tencent", "vendor-meituan", "vendor-nvidia", "vendor-stepfun", "glow",
+            )) assertTrue("${spec.name} $k", k in spec.tokens)
         }
     }
 

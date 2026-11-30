@@ -56,6 +56,18 @@ class TranscriptTest {
         assertTrue(Transcript().supported)
     }
 
+    @Test fun `shows what the CLI wrote itself as an event, not a tool run or a prompt`() {
+        val blocks = toBlocks(
+            listOf(
+                entry("c", TranscriptKind.TRANSCRIPT_KIND_TOOL_CALL, tool = "Bash", toolUseId = "t"),
+                entry("e", TranscriptKind.TRANSCRIPT_KIND_EVENT, "Background command \"go test\" completed (exit code 0)"),
+                entry("c2", TranscriptKind.TRANSCRIPT_KIND_TOOL_CALL, tool = "Read", toolUseId = "t2"),
+            ),
+        )
+        assertEquals(listOf("Tools", "Event", "Tools"), blocks.map { it::class.simpleName })
+        assertEquals("Background command \"go test\" completed (exit code 0)", (blocks[1] as Block.Event).entry.text)
+    }
+
     @Test fun `folds consecutive tool calls into one block, each with its own result`() {
         val blocks = toBlocks(
             listOf(
