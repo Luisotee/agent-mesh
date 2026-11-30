@@ -98,6 +98,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		}
 		lean := &adapterv1.LeanLaunch{McpConfigPath: pc}
 		if d.opencodeLeanOn(d.store.Read(ctx)) {
+			lean.Lean = true
 			root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
 			hidden, err := d.settingStrings(d.store.Read(ctx), "opencode.skills_hidden")
 			if err != nil {
@@ -445,6 +446,24 @@ func (d *Daemon) opencodeConfigDir(a *v1.Agent, env map[string]string) (string, 
 	xdg := env["XDG_CONFIG_HOME"]
 	if xdg == "" && home != "" {
 		xdg = filepath.Join(home, ".config")
+	}
+	// Only OpenCode's own config is replaced: every other CLI the agent's shell runs (gh, gcloud, wrangler, netlify,
+	// sentry) reads the same XDG_CONFIG_HOME, so their entries are linked in and keep working while `opencode/` is the
+	// mesh's. Best effort: an unreadable entry fails no launch.
+	if xdg != "" {
+		if entries, err := os.ReadDir(xdg); err == nil {
+			for _, e := range entries {
+				name := e.Name()
+				if name == "opencode" {
+					continue
+				}
+				link := filepath.Join(dir, name)
+				if _, err := os.Lstat(link); err == nil {
+					continue
+				}
+				_ = os.Symlink(filepath.Join(xdg, name), link)
+			}
+		}
 	}
 	var src []string
 	if xdg != "" {

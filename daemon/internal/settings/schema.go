@@ -574,7 +574,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "opencode.lean", Label: "Lean OpenCode agents", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "launch OpenCode agents with their own config directory (XDG_CONFIG_HOME), so the user's global OpenCode MCP servers and skills do not load (one call without it carried ~89.7k tokens, ~75.9k of them the user's servers and skills; with it ~13.8k), keeping the user's global AGENTS.md/CLAUDE.md, and with the tools in opencode.deny_tools off; false loads the user's full OpenCode config (their custom providers live there too)"},
 		Leaf{Key: "opencode.deny_tools", Label: "Tools an OpenCode agent starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain("question", "todowrite"),
-			Summary: "tools a lean OpenCode agent starts without: their schema costs every call, and the mesh does not use them (the question tool is refused anyway in favour of `mesh send --type question`)"},
+			Summary: "tools a lean OpenCode agent starts without: their schema costs every call, and the mesh does not use them (a root keeps the question tool: its terminal is the user's)"},
 		Leaf{Key: "opencode.read_only_deny_tools", Label: "Tools a read-only OpenCode agent starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain("edit", "write", "task"),
 			Summary: "more tools a lean OpenCode asker or reviewer starts without: a read-only agent cannot edit (its permission rules deny it), and it starts no agents; a root does not get these"},
 		Leaf{Key: "opencode.skills_hidden", Label: "Skills hidden from OpenCode agents", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(),

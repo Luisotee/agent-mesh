@@ -28,6 +28,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1/adapterv1connect"
+	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
@@ -826,16 +827,28 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	// The mesh's skills, per launch and never installed into the user's own config: the share's `skills/` folder is in
 	// OpenCode's own SKILL.md format, and an inline source list replaces the user's paths for this launch, which is
-	// what a mesh agent wants.
+	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a
+	// worker, a planner, an asker and a reviewer, whose listing is tokens they do not spend, lean or not; a root keeps
+	// them (a plain OpenCode chat started from the app is a root, and a root starts meshes).
 	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
 		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
+		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+			perm["skill"] = map[string]string{
+				"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
+			}
+		}
 	}
 	if m.Lean != nil {
-		// A lean launch (the daemon's `opencode.*` settings): the skill IDs a role has no use for are hidden (a deny
-		// keeps them out of the listing), the tools a role doesn't use are off (each schema costs every call), and the
-		// title agent (a second model call per session) and the image/video generators are off.
+		// A lean launch (the daemon's `opencode.*` settings): the skill IDs a role has no use for are hidden too (a
+		// deny keeps them out of the listing), and the tools a role doesn't use are off (each schema costs every
+		// call). A root keeps `question`: its terminal is the user's (the plugin refuses it only for a worker).
 		if len(m.Lean.HiddenSkills) > 0 {
 			skill := map[string]string{}
+			if have, ok := perm["skill"].(map[string]string); ok {
+				for id, v := range have {
+					skill[id] = v
+				}
+			}
 			for _, id := range m.Lean.HiddenSkills {
 				skill[id] = "deny"
 			}
@@ -844,11 +857,18 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		if len(m.Lean.DenyTools) > 0 {
 			tools := map[string]any{}
 			for _, name := range m.Lean.DenyTools {
+				if name == "question" && m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+					continue
+				}
 				tools[name] = false
 			}
-			agentCfg["tools"] = tools
+			if len(tools) > 0 {
+				agentCfg["tools"] = tools
+			}
 		}
-		cfg["experimental"] = map[string]any{"image_generate": false, "video_generate": false}
+		if m.Lean.Lean {
+			cfg["experimental"] = map[string]any{"image_generate": false, "video_generate": false}
+		}
 	}
 	// The MCP servers the daemon chose for this launch (the user's Claude config read through `claude.mcp`,
 	// `claude.mcp_keep` and the spawn's names), in OpenCode's own `mcp` shape.
@@ -884,7 +904,8 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		cfg["plugin"] = plugins
 	}
-	if m.Lean != nil {
+	// The title agent is a second model call a session, so only a lean launch turns it off.
+	if m.Lean.GetLean() {
 		if agents, ok := cfg["agent"].(map[string]any); ok {
 			agents["title"] = map[string]any{"disable": true}
 		}

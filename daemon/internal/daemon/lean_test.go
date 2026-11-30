@@ -141,6 +141,15 @@ func TestAnOpenCodeAgentUnderLeanGetsItsOwnConfigDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(w.home, ".claude", "CLAUDE.md"), []byte(userRules), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// The user's other CLI configs share the lean XDG_CONFIG_HOME: theirs are linked in, so gh, gcloud and the like keep
+	// their `~/.config` (only `opencode/` is the mesh's).
+	ghDir := filepath.Join(w.home, ".config", "gh")
+	if err := os.MkdirAll(ghDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ghDir, "hosts.yml"), []byte("github.com: {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -164,6 +173,12 @@ func TestAnOpenCodeAgentUnderLeanGetsItsOwnConfigDir(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(first.XdgConfig, "opencode", "AGENTS.md"))
 	if err != nil || string(b) != userRules {
 		t.Errorf("the isolated config's AGENTS.md = %q, %v", string(b), err)
+	}
+	if target, err := os.Readlink(filepath.Join(first.XdgConfig, "gh")); err != nil || target != ghDir {
+		t.Errorf("the user's gh config is not linked into the lean config: %q, %v", target, err)
+	}
+	if b, err := os.ReadFile(filepath.Join(first.XdgConfig, "gh", "hosts.yml")); err != nil || !strings.Contains(string(b), "github.com") {
+		t.Errorf("gh's config is not readable through the lean config dir: %q, %v", string(b), err)
 	}
 	var cfg struct {
 		Agent      map[string]map[string]any    `json:"agent"`
