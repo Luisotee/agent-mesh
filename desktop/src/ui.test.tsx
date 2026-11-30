@@ -21,6 +21,7 @@ import { WatchAll } from './components/watch-all'
 import { ModelControl } from './components/model-control'
 import { ModelPicker } from './components/model-picker'
 import { VendorIcon } from './components/vendor-icon'
+import { modelVendor } from './vendor'
 import { NewWorkspaceDialog } from './components/workspace-dialog'
 import { ShortcutField } from './components/shortcut-field'
 import { useShortcuts } from './shortcuts'
@@ -1811,12 +1812,16 @@ describe('ModelControl and vendor icons', () => {
   it('draws a mark for each known vendor and a letter badge for the rest', () => {
     render(<>
       <VendorIcon kind="agy" /><VendorIcon kind="opencode" /><VendorIcon kind="copilot" /><VendorIcon kind="codex" /><VendorIcon kind="zed" />
+      <VendorIcon kind="claude" vendor={modelVendor('claude', 'kimi-k3.1-pro')} /><VendorIcon kind="claude" vendor={modelVendor('claude', 'glm-5.3')} />
     </>)
     expect(screen.getByRole('img', { name: 'Google Gemini' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'OpenCode' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'GitHub Copilot' }).tagName.toLowerCase()).toBe('svg')
     expect(screen.getByRole('img', { name: 'OpenAI' })).toHaveTextContent('O')
     expect(screen.getByRole('img', { name: 'zed' })).toHaveTextContent('Z')
+    // A model chip on a Kimi or GLM model draws that provider's mark.
+    expect(screen.getByRole('img', { name: 'Moonshot AI' }).tagName.toLowerCase()).toBe('svg')
+    expect(screen.getByRole('img', { name: 'Z.ai' }).tagName.toLowerCase()).toBe('svg')
     // Each in its vendor's brand colour (a theme token), an unknown CLI in the muted text colour.
     expect(screen.getByRole('img', { name: 'Google Gemini' })).toHaveClass('text-vendor-gemini')
     expect(screen.getByRole('img', { name: 'OpenAI' })).toHaveClass('text-vendor-openai')

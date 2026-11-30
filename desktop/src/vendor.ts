@@ -1,24 +1,60 @@
 /**
  * Which vendor a CLI or a model belongs to, for the icon beside it. A CLI is known by its kind (`claude`, `agy`,
- * `opencode`, `copilot`, `codex`); a model by its name, since OpenCode and Copilot run other vendors' models.
+ * `opencode`, `copilot`, `codex`); a model by its name, since every CLI can run another vendor's model.
  */
-export type Vendor = 'claude' | 'gemini' | 'openai' | 'opencode' | 'copilot' | 'deepseek' | 'other'
+export type Vendor =
+  | 'claude'
+  | 'gemini'
+  | 'openai'
+  | 'opencode'
+  | 'copilot'
+  | 'deepseek'
+  | 'moonshot'
+  | 'zai'
+  | 'qwen'
+  | 'minimax'
+  | 'xiaomi'
+  | 'xai'
+  | 'tencent'
+  | 'meituan'
+  | 'nvidia'
+  | 'stepfun'
+  | 'other'
 
 const KIND: Record<string, Vendor> = { claude: 'claude', agy: 'gemini', opencode: 'opencode', copilot: 'copilot', codex: 'openai' }
 
 /** The vendor of a CLI kind; `other` for one this app does not know. */
 export const vendorOfKind = (kind: string): Vendor => KIND[kind.trim().toLowerCase()] ?? 'other'
 
+/**
+ * A model's vendor by its provider prefix or family words (`deepseek`, `claude`/`opus`, `gpt`/`codex`, `gemini`/`neon`,
+ * `kimi`, `glm`, `qwen`, `minimax`, `mimo`, `grok`, `hy*`/`hunyuan`, `longcat`, `nemotron`, `step-*`). A word like
+ * `flash` or `pro` names an effort, not a vendor, so it is never matched.
+ */
+const MODEL_PROVIDERS: [RegExp, Vendor][] = [
+  // DeepSeek first: its models are named `deepseek-v4-flash` and `-pro`, which other families also use.
+  [/deepseek/, 'deepseek'],
+  [/(^|[^a-z])(claude|opus|sonnet|haiku|fable)([^a-z]|$)/, 'claude'],
+  // OpenAI before Gemini: `gpt-5-pro` and `o3-pro` carry a bare `pro`.
+  [/^(gpt|o\d|codex|chatgpt)|[-/](gpt|codex)/, 'openai'],
+  [/gemini|neon|carbon|argon|hydrogen/, 'gemini'],
+  [/kimi|moonshot/, 'moonshot'],
+  [/(^|[/_.-])glm([/_.-]|$)|z\.ai|zhipu/, 'zai'],
+  [/qwen/, 'qwen'],
+  [/minimax/, 'minimax'],
+  [/(^|[/_.-])mimo([/_.-]|$)|xiaomi/, 'xiaomi'],
+  [/grok|\bxai\b/, 'xai'],
+  [/(^|[/_.-])hy\d|hunyuan|tencent/, 'tencent'],
+  [/longcat|meituan/, 'meituan'],
+  [/nemotron|nvidia/, 'nvidia'],
+  [/(^|[/_.-])step-\d|stepfun/, 'stepfun'],
+]
+
 /** The vendor of a model by its name or family (`claude-sonnet-5-5`, `opus`, `gemini-4-neon-high`, `gpt-5`), or `other`. */
 export function vendorOfModel(model: string): Vendor {
   const m = model.trim().toLowerCase()
   if (!m) return 'other'
-  // DeepSeek first: its models are named `deepseek-v4-flash` and `-pro`, which the Gemini names below would claim.
-  if (/deepseek/.test(m)) return 'deepseek'
-  if (/(^|[^a-z])(claude|opus|sonnet|haiku|fable)([^a-z]|$)/.test(m)) return 'claude'
-  // OpenAI before Gemini: `gpt-5-pro` and `o3-pro` carry the bare `pro` the Gemini names below match.
-  if (/^(gpt|o\d|codex|chatgpt)|[-/](gpt|codex)/.test(m)) return 'openai'
-  if (/gemini|neon|carbon|argon|hydrogen|flash|(^|[^a-z])pro([^a-z]|$)/.test(m)) return 'gemini'
+  for (const [pattern, vendor] of MODEL_PROVIDERS) if (pattern.test(m)) return vendor
   return 'other'
 }
 
@@ -29,19 +65,34 @@ export const VENDOR_NAME: Record<Vendor, string> = {
   opencode: 'OpenCode',
   copilot: 'GitHub Copilot',
   deepseek: 'DeepSeek',
+  moonshot: 'Moonshot AI',
+  zai: 'Z.ai',
+  qwen: 'Alibaba Qwen',
+  minimax: 'MiniMax',
+  xiaomi: 'Xiaomi',
+  xai: 'xAI',
+  tencent: 'Tencent',
+  meituan: 'Meituan',
+  nvidia: 'NVIDIA',
+  stepfun: 'StepFun',
   other: 'Unknown vendor',
 }
 
 /**
- * The vendor to show for an agent: its model's when the model says (OpenCode runs a model of another vendor), else its
- * CLI's.
+ * The vendor an agent's icon shows: the plan its usage is billed to, which today is its CLI's (`claude` and `agy` bill
+ * Anthropic and Google, OpenCode and Copilot their plans). One exception: a Claude agent whose model is another
+ * provider's is routed through OpenCode Go (ANTHROPIC_BASE_URL to opencode.ai), so it bills OpenCode; until the daemon
+ * reports the pool, a known non-Claude model id is the only sign of it. A model the app does not know keeps the CLI's.
  */
 export function vendorOf(kind: string, model = ''): Vendor {
   const byKind = vendorOfKind(kind)
-  // A CLI that runs only its own vendor's models says it by its kind; one that runs others' says it by the model.
-  if (byKind === 'opencode' || byKind === 'copilot' || byKind === 'other') {
-    const byModel = vendorOfModel(model)
-    return byModel === 'other' ? byKind : byModel
-  }
+  const byModel = vendorOfModel(model)
+  if (byKind === 'claude' && byModel !== 'claude' && byModel !== 'other') return 'opencode'
   return byKind
+}
+
+/** The vendor of a model shown on its own (a model chip): the model's provider, else the CLI's own. */
+export function modelVendor(kind: string, model = ''): Vendor {
+  const byModel = vendorOfModel(model)
+  return byModel === 'other' ? vendorOfKind(kind) : byModel
 }
