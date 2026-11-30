@@ -422,6 +422,23 @@ public interface MeshServiceClientInterface {
   public suspend fun listPeers(request: ListPeersRequest, headers: Headers = emptyMap()): ResponseMessage<ListPeersResponse>
 
   /**
+   *  The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+   *  device installed. Any actor may list them; only a device installs or removes one.
+   */
+  public suspend fun listPlugins(request: ListPluginsRequest, headers: Headers = emptyMap()): ResponseMessage<ListPluginsResponse>
+
+  /**
+   *  Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+   *  resolved commit. Declarative only: installing runs no plugin code.
+   */
+  public suspend fun installPlugin(request: InstallPluginRequest, headers: Headers = emptyMap()): ResponseMessage<InstallPluginResponse>
+
+  /**
+   *  Remove an installed plugin and its content. Built-in plugins cannot be removed.
+   */
+  public suspend fun removePlugin(request: RemovePluginRequest, headers: Headers = emptyMap()): ResponseMessage<RemovePluginResponse>
+
+  /**
    *  Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
    */
   public suspend fun addPeer(request: AddPeerRequest, headers: Headers = emptyMap()): ResponseMessage<AddPeerResponse>

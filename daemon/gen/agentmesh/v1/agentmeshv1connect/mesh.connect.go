@@ -205,6 +205,14 @@ const (
 	MeshServiceListAsksProcedure = "/agentmesh.v1.MeshService/ListAsks"
 	// MeshServiceListPeersProcedure is the fully-qualified name of the MeshService's ListPeers RPC.
 	MeshServiceListPeersProcedure = "/agentmesh.v1.MeshService/ListPeers"
+	// MeshServiceListPluginsProcedure is the fully-qualified name of the MeshService's ListPlugins RPC.
+	MeshServiceListPluginsProcedure = "/agentmesh.v1.MeshService/ListPlugins"
+	// MeshServiceInstallPluginProcedure is the fully-qualified name of the MeshService's InstallPlugin
+	// RPC.
+	MeshServiceInstallPluginProcedure = "/agentmesh.v1.MeshService/InstallPlugin"
+	// MeshServiceRemovePluginProcedure is the fully-qualified name of the MeshService's RemovePlugin
+	// RPC.
+	MeshServiceRemovePluginProcedure = "/agentmesh.v1.MeshService/RemovePlugin"
 	// MeshServiceAddPeerProcedure is the fully-qualified name of the MeshService's AddPeer RPC.
 	MeshServiceAddPeerProcedure = "/agentmesh.v1.MeshService/AddPeer"
 	// MeshServiceEditPeerProcedure is the fully-qualified name of the MeshService's EditPeer RPC.
@@ -475,6 +483,14 @@ type MeshServiceClient interface {
 	// The peers: registered projects (a clone, a group, what it is for). Each `ask --peers` starts a fresh read-only asker
 	// in the peer's checkout; continuing the last one's conversation is the asking agent's choice (`--continue`).
 	ListPeers(context.Context, *connect.Request[v1.ListPeersRequest]) (*connect.Response[v1.ListPeersResponse], error)
+	// The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+	// device installed. Any actor may list them; only a device installs or removes one.
+	ListPlugins(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
+	// Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+	// resolved commit. Declarative only: installing runs no plugin code.
+	InstallPlugin(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
+	// Remove an installed plugin and its content. Built-in plugins cannot be removed.
+	RemovePlugin(context.Context, *connect.Request[v1.RemovePluginRequest]) (*connect.Response[v1.RemovePluginResponse], error)
 	// Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
 	AddPeer(context.Context, *connect.Request[v1.AddPeerRequest]) (*connect.Response[v1.AddPeerResponse], error)
 	// Change what a peer, or a group of peers, is said to be for.
@@ -972,6 +988,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ListPeers")),
 			connect.WithClientOptions(opts...),
 		),
+		listPlugins: connect.NewClient[v1.ListPluginsRequest, v1.ListPluginsResponse](
+			httpClient,
+			baseURL+MeshServiceListPluginsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListPlugins")),
+			connect.WithClientOptions(opts...),
+		),
+		installPlugin: connect.NewClient[v1.InstallPluginRequest, v1.InstallPluginResponse](
+			httpClient,
+			baseURL+MeshServiceInstallPluginProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("InstallPlugin")),
+			connect.WithClientOptions(opts...),
+		),
+		removePlugin: connect.NewClient[v1.RemovePluginRequest, v1.RemovePluginResponse](
+			httpClient,
+			baseURL+MeshServiceRemovePluginProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RemovePlugin")),
+			connect.WithClientOptions(opts...),
+		),
 		addPeer: connect.NewClient[v1.AddPeerRequest, v1.AddPeerResponse](
 			httpClient,
 			baseURL+MeshServiceAddPeerProcedure,
@@ -1191,6 +1225,9 @@ type meshServiceClient struct {
 	recordVerdict       *connect.Client[v1.RecordVerdictRequest, v1.RecordVerdictResponse]
 	listAsks            *connect.Client[v1.ListAsksRequest, v1.ListAsksResponse]
 	listPeers           *connect.Client[v1.ListPeersRequest, v1.ListPeersResponse]
+	listPlugins         *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
+	installPlugin       *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
+	removePlugin        *connect.Client[v1.RemovePluginRequest, v1.RemovePluginResponse]
 	addPeer             *connect.Client[v1.AddPeerRequest, v1.AddPeerResponse]
 	editPeer            *connect.Client[v1.EditPeerRequest, v1.EditPeerResponse]
 	removePeer          *connect.Client[v1.RemovePeerRequest, v1.RemovePeerResponse]
@@ -1567,6 +1604,21 @@ func (c *meshServiceClient) ListPeers(ctx context.Context, req *connect.Request[
 	return c.listPeers.CallUnary(ctx, req)
 }
 
+// ListPlugins calls agentmesh.v1.MeshService.ListPlugins.
+func (c *meshServiceClient) ListPlugins(ctx context.Context, req *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error) {
+	return c.listPlugins.CallUnary(ctx, req)
+}
+
+// InstallPlugin calls agentmesh.v1.MeshService.InstallPlugin.
+func (c *meshServiceClient) InstallPlugin(ctx context.Context, req *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error) {
+	return c.installPlugin.CallUnary(ctx, req)
+}
+
+// RemovePlugin calls agentmesh.v1.MeshService.RemovePlugin.
+func (c *meshServiceClient) RemovePlugin(ctx context.Context, req *connect.Request[v1.RemovePluginRequest]) (*connect.Response[v1.RemovePluginResponse], error) {
+	return c.removePlugin.CallUnary(ctx, req)
+}
+
 // AddPeer calls agentmesh.v1.MeshService.AddPeer.
 func (c *meshServiceClient) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerRequest]) (*connect.Response[v1.AddPeerResponse], error) {
 	return c.addPeer.CallUnary(ctx, req)
@@ -1895,6 +1947,14 @@ type MeshServiceHandler interface {
 	// The peers: registered projects (a clone, a group, what it is for). Each `ask --peers` starts a fresh read-only asker
 	// in the peer's checkout; continuing the last one's conversation is the asking agent's choice (`--continue`).
 	ListPeers(context.Context, *connect.Request[v1.ListPeersRequest]) (*connect.Response[v1.ListPeersResponse], error)
+	// The declarative plugins this host carries: the share folder (built in), its bundled plugins, and what a
+	// device installed. Any actor may list them; only a device installs or removes one.
+	ListPlugins(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
+	// Install a declarative plugin from a folder or a git URL, copied under the state dir and pinned to the
+	// resolved commit. Declarative only: installing runs no plugin code.
+	InstallPlugin(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
+	// Remove an installed plugin and its content. Built-in plugins cannot be removed.
+	RemovePlugin(context.Context, *connect.Request[v1.RemovePluginRequest]) (*connect.Response[v1.RemovePluginResponse], error)
 	// Register a project as a peer: clone a URL (or use a clone that exists) and give it a worktree of its own.
 	AddPeer(context.Context, *connect.Request[v1.AddPeerRequest]) (*connect.Response[v1.AddPeerResponse], error)
 	// Change what a peer, or a group of peers, is said to be for.
@@ -2388,6 +2448,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ListPeers")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListPluginsHandler := connect.NewUnaryHandler(
+		MeshServiceListPluginsProcedure,
+		svc.ListPlugins,
+		connect.WithSchema(meshServiceMethods.ByName("ListPlugins")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceInstallPluginHandler := connect.NewUnaryHandler(
+		MeshServiceInstallPluginProcedure,
+		svc.InstallPlugin,
+		connect.WithSchema(meshServiceMethods.ByName("InstallPlugin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRemovePluginHandler := connect.NewUnaryHandler(
+		MeshServiceRemovePluginProcedure,
+		svc.RemovePlugin,
+		connect.WithSchema(meshServiceMethods.ByName("RemovePlugin")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceAddPeerHandler := connect.NewUnaryHandler(
 		MeshServiceAddPeerProcedure,
 		svc.AddPeer,
@@ -2674,6 +2752,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListAsksHandler.ServeHTTP(w, r)
 		case MeshServiceListPeersProcedure:
 			meshServiceListPeersHandler.ServeHTTP(w, r)
+		case MeshServiceListPluginsProcedure:
+			meshServiceListPluginsHandler.ServeHTTP(w, r)
+		case MeshServiceInstallPluginProcedure:
+			meshServiceInstallPluginHandler.ServeHTTP(w, r)
+		case MeshServiceRemovePluginProcedure:
+			meshServiceRemovePluginHandler.ServeHTTP(w, r)
 		case MeshServiceAddPeerProcedure:
 			meshServiceAddPeerHandler.ServeHTTP(w, r)
 		case MeshServiceEditPeerProcedure:
@@ -3009,6 +3093,18 @@ func (UnimplementedMeshServiceHandler) ListAsks(context.Context, *connect.Reques
 
 func (UnimplementedMeshServiceHandler) ListPeers(context.Context, *connect.Request[v1.ListPeersRequest]) (*connect.Response[v1.ListPeersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListPeers is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListPlugins(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListPlugins is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) InstallPlugin(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.InstallPlugin is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RemovePlugin(context.Context, *connect.Request[v1.RemovePluginRequest]) (*connect.Response[v1.RemovePluginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RemovePlugin is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) AddPeer(context.Context, *connect.Request[v1.AddPeerRequest]) (*connect.Response[v1.AddPeerResponse], error) {

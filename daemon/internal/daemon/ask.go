@@ -183,6 +183,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 		}
 		kind = row.Kind
 	}
+	if kind, err = askKind(kind, model); err != nil {
+		return nil, err
+	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
 	if !d.spawnReplays(ctx, actor, meta) {
 		r := d.store.Read(ctx)
@@ -228,6 +231,19 @@ func orClaude(kind string) string {
 		return "claude"
 	}
 	return kind
+}
+
+// askKind is the CLI an ask runs on: the kind named, or the one a model id's prefix names (`opencode/`,
+// `opencode-go/`). A model with neither and no --kind is refused: the daemon would otherwise run it on Claude, which
+// is how `mesh ask --review --model opencode/hy4-flash-free` started a Claude reviewer.
+func askKind(kind, model string) (string, error) {
+	if kind != "" || model == "" {
+		return kind, nil
+	}
+	if strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, "opencode-go/") {
+		return opencode.Kind, nil
+	}
+	return "", invalid("--model %q names no CLI: add --kind <cli> (an `opencode/` or `opencode-go/` model id names OpenCode)", model)
 }
 
 // askAgent gives an existing agent of this run a read-only task: a question, or (with review) a review of a
@@ -312,7 +328,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size); err != nil {
 		return nil, err
 	}
-	kind := orClaude(m.Kind)
+	kind, err := askKind(m.Kind, m.Model)
+	if err != nil {
+		return nil, err
+	}
+	kind = orClaude(kind)
 	askTier, tierKey := m.Tier, m.Tier
 	if m.Profile != "" {
 		row, err := d.pickProfile(r, m.Kind, m.Profile)

@@ -35,6 +35,8 @@ func fakeShare(t *testing.T, plugin bool) string {
 	if plugin {
 		os.MkdirAll(filepath.Join(share, ".claude-plugin"), 0o755)
 		os.WriteFile(filepath.Join(share, ".claude-plugin", "plugin.json"), []byte(`{"name":"agent-mesh"}`), 0o644)
+		os.WriteFile(filepath.Join(share, "plugin.json"), []byte(`{"name":"agent-mesh","description":"the share","api":1,"kind":"declarative","content":["skills"]}`), 0o644)
+		os.MkdirAll(filepath.Join(share, "skills"), 0o755)
 	}
 	return share
 }
@@ -60,6 +62,9 @@ func TestAgentsGetTheShareFolderTheSkillsAndTheProtocolInTheirFirstDoorbell(t *t
 	raw, err := os.ReadFile(envLog)
 	if err != nil || !strings.Contains(string(raw), "AGENT_MESH_SHARE="+share) {
 		t.Fatalf("the agent's environment lacks AGENT_MESH_SHARE: %v %.200s", err, raw)
+	}
+	if !strings.Contains(string(raw), "AGENT_MESH_PLUGIN_DIRS="+share) {
+		t.Fatalf("the agent's environment lacks AGENT_MESH_PLUGIN_DIRS with the share: %v %.200s", err, raw)
 	}
 	pointer := "firstonehere:read" + flat(filepath.Join(share, "protocol", "PROTOCOL.md"))
 	waitFor(t, "the first doorbell naming the protocol", func() bool { return strings.Contains(flat(w.screen(t, worker)), pointer) })
