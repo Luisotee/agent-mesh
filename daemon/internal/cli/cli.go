@@ -572,9 +572,16 @@ func (c *command) parse(args []string) (*dynamicpb.Message, error) {
 	for _, apply := range c.pending {
 		apply()
 	}
+	hostSet := false
+	if hf := c.action.Method.Input().Fields().ByName("host"); hf != nil && c.req.Has(hf) {
+		hostSet = c.req.Get(hf).String() != ""
+	}
 	fields := c.action.Method.Input().Fields()
 	for i := 0; i < fields.Len(); i++ {
 		f := fields.Get(i)
+		if hostSet && f.Name() == "repo" {
+			continue // the host running the work resolves the repo: a path or repos.dir name there, not here
+		}
 		if isPathField(f) && c.req.Has(f) {
 			val := c.req.Get(f).String()
 			if isRepoNameField(f) && repoarg.IsBareName(val) && !localRepo(val, c.env) {

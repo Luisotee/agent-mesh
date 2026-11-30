@@ -1922,7 +1922,11 @@ type SpawnAgentRequest struct {
 	Plain bool `protobuf:"varint,16,opt,name=plain,proto3" json:"plain,omitempty"`
 	// What the agent is for, one line of at most 80 characters (`mesh spawn --about`). A root starting a change worker
 	// must give it; the others may leave it out and it is derived (the task's first line that says something, the ask, the run's title).
-	About         string `protobuf:"bytes,17,opt,name=about,proto3" json:"about,omitempty"`
+	About string `protobuf:"bytes,17,opt,name=about,proto3" json:"about,omitempty"`
+	// A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
+	// a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
+	// leads, and the plan, tier, role, kind, model and effort are unchanged.
+	Host          string `protobuf:"bytes,18,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2072,6 +2076,13 @@ func (x *SpawnAgentRequest) GetPlain() bool {
 func (x *SpawnAgentRequest) GetAbout() string {
 	if x != nil {
 		return x.About
+	}
+	return ""
+}
+
+func (x *SpawnAgentRequest) GetHost() string {
+	if x != nil {
+		return x.Host
 	}
 	return ""
 }
@@ -11754,7 +11765,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xbf\x03\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xd3\x03\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -11773,7 +11784,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03mcp\x18\x0e \x03(\tR\x03mcp\x12\x18\n" +
 	"\areviews\x18\x0f \x01(\tR\areviews\x12\x14\n" +
 	"\x05plain\x18\x10 \x01(\bR\x05plain\x12\x14\n" +
-	"\x05about\x18\x11 \x01(\tR\x05about\"[\n" +
+	"\x05about\x18\x11 \x01(\tR\x05about\x12\x12\n" +
+	"\x04host\x18\x12 \x01(\tR\x04host\"[\n" +
 	"\x12SpawnAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12\x1a\n" +
 	"\bcapacity\x18\x02 \x01(\tR\bcapacity\"*\n" +

@@ -760,7 +760,12 @@ type Agent struct {
 	AboutSource string `protobuf:"bytes,46,opt,name=about_source,json=aboutSource,proto3" json:"about_source,omitempty"`
 	// A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
 	// no lifecycle pass starts, resumes, retires, compacts or counts it.
-	Bridge        bool `protobuf:"varint,47,opt,name=bridge,proto3" json:"bridge,omitempty"`
+	Bridge bool `protobuf:"varint,47,opt,name=bridge,proto3" json:"bridge,omitempty"`
+	// The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+	// local agent.
+	HostId string `protobuf:"bytes,48,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+	RemoteId      string `protobuf:"bytes,49,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1124,6 +1129,20 @@ func (x *Agent) GetBridge() bool {
 	return false
 }
 
+func (x *Agent) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *Agent) GetRemoteId() string {
+	if x != nil {
+		return x.RemoteId
+	}
+	return ""
+}
+
 // Reopen is a relaunch of an agent's own conversation (`claude --resume <session>`) on another model, effort or
 // deny list. A model change is always a reopen of the same conversation, never a fresh agent.
 type Reopen struct {
@@ -1259,7 +1278,10 @@ type Message struct {
 	WaitUntil *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=wait_until,json=waitUntil,proto3" json:"wait_until,omitempty"`
 	// A report (plan, question, done, failed) to the sender's parent: the id of the task it answers, the sender's
 	// current task when it was sent. Empty for any other message.
-	Re            string `protobuf:"bytes,12,opt,name=re,proto3" json:"re,omitempty"`
+	Re string `protobuf:"bytes,12,opt,name=re,proto3" json:"re,omitempty"`
+	// The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+	// and there is the same message. Empty for a local one.
+	RemoteId      string `protobuf:"bytes,13,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1374,6 +1396,13 @@ func (x *Message) GetWaitUntil() *timestamppb.Timestamp {
 func (x *Message) GetRe() string {
 	if x != nil {
 		return x.Re
+	}
+	return ""
+}
+
+func (x *Message) GetRemoteId() string {
+	if x != nil {
+		return x.RemoteId
 	}
 	return ""
 }
@@ -4812,7 +4841,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\x81\r\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xb7\r\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -4871,7 +4900,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\bhad_turn\x18, \x01(\bR\ahadTurn\x12\x14\n" +
 	"\x05about\x18- \x01(\tR\x05about\x12!\n" +
 	"\fabout_source\x18. \x01(\tR\vaboutSource\x12\x16\n" +
-	"\x06bridge\x18/ \x01(\bR\x06bridge\"\x9c\x02\n" +
+	"\x06bridge\x18/ \x01(\bR\x06bridge\x12\x17\n" +
+	"\ahost_id\x180 \x01(\tR\x06hostId\x12\x1b\n" +
+	"\tremote_id\x181 \x01(\tR\bremoteId\"\x9c\x02\n" +
 	"\x06Reopen\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x16\n" +
@@ -4882,7 +4913,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12=\n" +
 	"\frequested_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vrequestedAt\x126\n" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
-	"\x05fresh\x18\t \x01(\bR\x05fresh\"\xc4\x03\n" +
+	"\x05fresh\x18\t \x01(\bR\x05fresh\"\xe1\x03\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -4898,7 +4929,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\x129\n" +
 	"\n" +
 	"wait_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\twaitUntil\x12\x0e\n" +
-	"\x02re\x18\f \x01(\tR\x02re\":\n" +
+	"\x02re\x18\f \x01(\tR\x02re\x12\x1b\n" +
+	"\tremote_id\x18\r \x01(\tR\bremoteId\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +

@@ -198,6 +198,14 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 	if err != nil {
 		return nil, err
 	}
+	if found.RemoteId != "" {
+		if err := mayRetire(actor, found); err != nil {
+			return nil, err
+		}
+		if err := d.remoteStop(ctx, found, true); err != nil {
+			return nil, err
+		}
+	}
 	mu := d.agentLock(found.Id)
 	mu.Lock()
 	defer mu.Unlock()

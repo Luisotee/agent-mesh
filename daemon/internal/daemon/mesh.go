@@ -442,6 +442,13 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if err != nil {
 		return nil, err
 	}
+	// A message to a worker running on a paired host goes there, keeping this run's trace of it.
+	if out, done, err := d.forwardRemote(ctx, req.Msg); done {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	if req.Msg.After != "" {
 		// A task for after another's done is held (held.go); one whose task is already done goes the plain way.
 		if res, done, err := d.holdTask(ctx, req); done {

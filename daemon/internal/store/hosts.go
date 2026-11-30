@@ -65,10 +65,11 @@ func (t *Tx) PutRemoteRun(rr *v1.RemoteRun) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO remote_runs (id, host_id, run_id, created_at, data)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET host_id = excluded.host_id, run_id = excluded.run_id, data = excluded.data`,
-		rr.Id, rr.HostId, rr.RunId, rr.CreatedAt.AsTime().UnixNano(), b)
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO remote_runs (id, host_id, run_id, local_run_id, created_at, data)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET host_id = excluded.host_id, run_id = excluded.run_id,
+			local_run_id = excluded.local_run_id, data = excluded.data`,
+		rr.Id, rr.HostId, rr.RunId, rr.LocalRunId, rr.CreatedAt.AsTime().UnixNano(), b)
 	return err
 }
 
@@ -81,6 +82,12 @@ func (r Reader) GetRemoteRun(id string) (*v1.RemoteRun, error) {
 func (r Reader) GetRemoteRunByRunID(hostID, runID string) (*v1.RemoteRun, error) {
 	return scanOne(r, `SELECT data FROM remote_runs WHERE host_id = ? AND run_id = ?`, []any{hostID, runID},
 		&v1.RemoteRun{})
+}
+
+// GetRemoteRunByLocalRun returns the remote run a local run leads on a paired host, if it leads one there.
+func (r Reader) GetRemoteRunByLocalRun(hostID, localRunID string) (*v1.RemoteRun, error) {
+	return scanOne(r, `SELECT data FROM remote_runs WHERE host_id = ? AND local_run_id = ?`,
+		[]any{hostID, localRunID}, &v1.RemoteRun{})
 }
 
 // ListRemoteRuns returns every remote run, newest first.
