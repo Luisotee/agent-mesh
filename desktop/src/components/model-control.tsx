@@ -1,7 +1,6 @@
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
 import { pendingText, runsOn } from '@/models'
 import { cn } from '@/lib/utils'
-import { modelVendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
 
 /**
@@ -12,7 +11,7 @@ export function ModelControl({ agent, className }: { agent: Agent; className?: s
   const pending = pendingText(agent)
   return (
     <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground', className)}>
-      <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.model)} />
+      <VendorIcon kind={agent.kind} model={agent.model} />
       <span data-testid="runs-on">{runsOn(agent) || agent.kind}</span>
       {pending && <span role="status" className="text-state-needs">{pending}</span>}
     </div>

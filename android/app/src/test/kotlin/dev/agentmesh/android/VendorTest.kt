@@ -6,9 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import dev.agentmesh.android.derive.Vendor
 import dev.agentmesh.android.derive.modelVendor
 import dev.agentmesh.android.derive.vendorOf
-import dev.agentmesh.android.derive.modelVendor
 import dev.agentmesh.android.derive.vendorOfKind
-import dev.agentmesh.android.derive.modelVendor
 import dev.agentmesh.android.derive.vendorOfModel
 import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.ui.AgentMeshTheme

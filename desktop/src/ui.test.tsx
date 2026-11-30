@@ -1696,6 +1696,14 @@ describe('ModelControl and vendor icons', () => {
     expect(screen.queryByRole('button')).toBeNull() // the picker by the composer is the one place to change it
   })
 
+  it('draws the agent in its billing plan even on another provider\'s model, while the model chip shows that provider', () => {
+    // The Claude-via-Go case: the agent is billed OpenCode, its model chip is the Kimi model's vendor.
+    const { host, a, wrap } = control({ model: 'kimi-k3.1-pro' })
+    render(wrap(<><ModelControl agent={a} /><ModelPicker host={host} agent={a} /></>))
+    expect(screen.getByRole('img', { name: 'OpenCode' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Moonshot AI' })).toBeInTheDocument()
+  })
+
   it('the picker\'s chip names the model and effort, and says what a reopen under way will switch to', () => {
     const { host, a, wrap } = control()
     const { unmount } = render(wrap(<ModelPicker host={host} agent={a} />))
