@@ -1089,12 +1089,6 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		// Nothing named, so the CLI's default model, which may be a free one: a root here names a paid model.
 		return nil, freeRootRefusal(freeRepo, freeOff)
 	}
-	if role == v1.AgentRole_AGENT_ROLE_ROOT && kind == opencode.Kind && m.Tier == "" && m.Model == "" {
-		// An OpenCode root that names no tier or model runs on OpenCode's own default, which may be a Go model the
-		// host doesn't allow: the daemon can't see that default, so it is refused rather than trusted.
-		return nil, invalid("an OpenCode root that names no tier or model runs on OpenCode's default model, which may be an " +
-			"OpenCode Go model not in `opencode.go_models`: name a tier or a model (for example `--tier strong`)")
-	}
 	if role != v1.AgentRole_AGENT_ROLE_ROOT || m.Tier != "" || m.Model != "" || m.Effort != "" {
 		if role == v1.AgentRole_AGENT_ROLE_ROOT && m.Tier == "" && m.Model == "" {
 			if freeOff != "" {

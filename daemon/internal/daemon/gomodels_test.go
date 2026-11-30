@@ -237,15 +237,3 @@ func TestGoModelSendToAStoppedAgentStoresTheTaskAndTheReason(t *testing.T) {
 		t.Errorf("the agent left %v", got.State)
 	}
 }
-
-// An OpenCode root that names no tier or model runs on OpenCode's own default, which the daemon can't check: refused.
-func TestGoModelOpenCodeRootWithNoModelRefused(t *testing.T) {
-	w := startReopen(t, fastPass, goModelsListed)
-	ctx := context.Background()
-	run := startRun(t, w.device.Mesh, "")
-	_, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test root",
-		RunId: run.Id, Repo: gitRepo(t), Slug: "oc-root", Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: opencode.Kind}))
-	if err == nil || connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "opencode.go_models") {
-		t.Errorf("an OpenCode root with no tier or model: want InvalidArgument naming opencode.go_models, got %v", err)
-	}
-}
