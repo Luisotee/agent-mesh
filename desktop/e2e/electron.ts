@@ -90,7 +90,23 @@ export async function openFromSidebar(page: Page, name: string, timeout = 20_000
   const row = nav.locator(`[data-sidebar-row="agent"][aria-label="${name}"], [data-sidebar-row="agent"][aria-label$=", lead ${name}"]`).first()
   const end = Date.now() + timeout
   while (Date.now() < end) {
-    if ((await row.count()) > 0) return row.click()
+    if ((await row.count()) > 0) {
+      await row.click()
+      // A run's row opens its overview: this helper opens the agent itself, so a lead lands on its chat. Wait for the
+      // lead's switch (it has Overview) so a worker already on its chat is not caught before the row's render.
+      const view = page.getByRole('group', { name: 'View' }).first()
+      // An agent with no terminal and no run overview has no switch: there is no view to change.
+      if ((await view.count()) === 0) return
+      const chat = view.getByRole('button', { name: 'Chat', exact: true })
+      const overview = view.getByRole('button', { name: 'Overview', exact: true })
+      const end = Date.now() + 2_000
+      while (Date.now() < end && (await overview.count()) === 0) {
+        if ((await chat.getAttribute('aria-pressed').catch(() => null)) === 'true') return
+        await page.waitForTimeout(50)
+      }
+      if ((await chat.getAttribute('aria-pressed').catch(() => null)) === 'false') await chat.click()
+      return
+    }
     const folded = nav.locator('button[aria-label^="Show the workers of"]')
     for (let i = (await folded.count()) - 1; i >= 0; i--) await folded.nth(i).click()
     await page.waitForTimeout(200)

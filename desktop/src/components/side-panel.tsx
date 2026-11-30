@@ -44,6 +44,7 @@ export function SidePanel({ host, agentId }: { host: HostRuntime; agentId?: stri
           </Button>
         </Tip>
       </header>
+      {agent?.about && <p className="border-b px-3 py-1 text-xs text-muted-foreground">{agent.about}</p>}
       {agent ? <ForAgent host={host} agentId={agent.id} /> : <p className="p-3 text-xs text-muted-foreground">Open an agent to see its tree, pull requests and cost here.</p>}
     </aside>
   )

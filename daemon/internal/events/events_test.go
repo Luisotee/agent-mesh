@@ -408,3 +408,23 @@ func TestVisibleToShowsAViewerOnlyItsOwnTextBearingEvents(t *testing.T) {
 		}
 	}
 }
+
+// A shell frame a subscriber can't take is not silently lost: the subscriber is dropped, and its reconnect (which
+// re-lists the shells) is how the app learns of a change it missed, instead of keeping a ghost tab forever.
+func TestALostShellFrameDropsTheSubscriberSoItRelistsOnReconnect(t *testing.T) {
+	bus := New(nil)
+	sub := bus.subscribe("", false, true, true)
+	for i := 0; i < cap(sub.shells); i++ {
+		bus.PublishShell(&v1.ShellChange{})
+	}
+	if bus.Subscribers() != 1 {
+		t.Fatalf("%d subscribers after a full buffer, want 1", bus.Subscribers())
+	}
+	bus.PublishShell(&v1.ShellChange{}) // one past the buffer
+	if bus.Subscribers() != 0 {
+		t.Errorf("%d subscribers after a lost frame, want the slow one dropped", bus.Subscribers())
+	}
+	if _, ok := <-sub.ch; ok {
+		t.Error("the dropped subscriber's stream is still open")
+	}
+}

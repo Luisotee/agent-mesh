@@ -98,6 +98,30 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         o.keys().asSequence().associateWith { o.getLong(it) }
     }.getOrDefault(emptyMap())
 
+    private val _overviewSeen = MutableStateFlow(readOverviewSeen())
+
+    /** The event number and time each run's overview was last read, by "hostId/runId": what its `since_seq` counts from. */
+    val overviewSeen: StateFlow<Map<String, Pair<Long, Long>>> get() = _overviewSeen
+
+    fun markOverviewSeen(hostId: String, runId: String, seq: Long, at: Long) {
+        val key = "$hostId/$runId"
+        val next = _overviewSeen.value + (key to (seq to at))
+        if (next[key] == _overviewSeen.value[key]) return
+        _overviewSeen.value = next
+        prefs.edit().putString(OVERVIEW_SEEN, seenJson(next)).apply()
+    }
+
+    private fun readOverviewSeen(): Map<String, Pair<Long, Long>> = runCatching {
+        val o = org.json.JSONObject(prefs.getString(OVERVIEW_SEEN, null) ?: return emptyMap())
+        o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { it.getLong(0) to it.getLong(1) } }
+    }.getOrDefault(emptyMap())
+
+    private fun seenJson(m: Map<String, Pair<Long, Long>>): String {
+        val o = org.json.JSONObject()
+        for ((k, v) in m) o.put(k, org.json.JSONArray().put(v.first).put(v.second))
+        return o.toString()
+    }
+
     /** The shells this phone opened (`hostId/shellId`, oldest first): their terminal is sized to the phone's view, also after the app was restarted. Bounded: the oldest are forgotten. */
     private fun phoneShells(): List<String> = prefs.getString(PHONE_SHELLS, null).orEmpty().split('\n').filter { it.isNotEmpty() }
 
@@ -130,6 +154,8 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
             prefs.edit().putString(PINS, arr.toString()).apply()
         }
         if (hostId in _activitySeen.value) { _activitySeen.value = _activitySeen.value - hostId; prefs.edit().putString(SEEN, org.json.JSONObject(_activitySeen.value as Map<*, *>).toString()).apply() }
+        val keepSeen = _overviewSeen.value.filterKeys { !it.startsWith("$hostId/") }
+        if (keepSeen.size != _overviewSeen.value.size) { _overviewSeen.value = keepSeen; prefs.edit().putString(OVERVIEW_SEEN, seenJson(keepSeen)).apply() }
         val keep = _hidden.value.filterTo(HashSet()) { !it.startsWith("$hostId\n") }
         if (keep.size != _hidden.value.size) { prefs.edit().putStringSet(HIDDEN, keep).apply(); _hidden.value = keep }
     }
@@ -162,6 +188,7 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         const val PINS = "pins"
         const val HIDDEN = "hidden_projects"
         const val SEEN = "activity_seen"
+        const val OVERVIEW_SEEN = "overview_seen"
         const val PHONE_SHELLS = "phone_shell_marks"
         const val MAX_PHONE_SHELLS = 60
         const val MAX_DRAFT = 50_000

@@ -852,3 +852,51 @@ func TestMessageCacheReadsARunsWholeListOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// PRsByURL finds a record by the normalized key PRKey makes (case, a trailing slash, a query and a fragment), through
+// the indexed column rather than by decoding the rows.
+func TestPRsByURLReadsByItsKey(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	if err := s.Write(ctx, nil, "", func(tx *Tx) error {
+		return tx.PutAgentPR(&v1.PullRequest{AgentId: "a1", Url: "https://GitHub.com/o/r/pull/7/"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Read(ctx).PRsByURL("https://github.com/o/r/pull/7?tab=checks#top")
+	if err != nil || len(got) != 1 || got[0].AgentId != "a1" {
+		t.Fatalf("PRsByURL: %v, %v", got, err)
+	}
+	if none, err := s.Read(ctx).PRsByURL("https://github.com/o/r/pull/8"); err != nil || len(none) != 0 {
+		t.Errorf("another PR: %v, %v", none, err)
+	}
+}
+
+// A record stored before the key column existed (its key empty) is found again once open has backfilled it with PRKey.
+func TestPRKeysAreBackfilledFromAnOlderDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meshd.db")
+	s, err := OpenAt(path, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Write(ctx, nil, "", func(tx *Tx) error {
+		return tx.PutAgentPR(&v1.PullRequest{AgentId: "a1", Url: "https://GitHub.com/o/r/pull/7/"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Make it look like a row from before migration 18.
+	if _, err := s.w.Exec(`UPDATE agent_prs SET key = ''`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = OpenAt(path, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	got, err := s.Read(ctx).PRsByURL("https://github.com/o/r/pull/7")
+	if err != nil || len(got) != 1 || got[0].AgentId != "a1" {
+		t.Fatalf("after the backfill: %v, %v", got, err)
+	}
+}
