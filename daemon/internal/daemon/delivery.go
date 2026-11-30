@@ -178,6 +178,12 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 	if a.PendingReopen != nil {
 		return d.reopen(ctx, a)
 	}
+	if stopped(a) {
+		// A stopped process takes no doorbell: its exit moved the activity, but no turn took it. The ring goes with
+		// the process, and the messages stay undelivered, so a resume (or a start that reaches idle) rings them.
+		d.setRing(agentID, nil)
+		return nil
+	}
 	rg := d.ringOf(agentID)
 	if rg != nil && rg.terminalID != a.TerminalId {
 		d.setRing(agentID, nil) // a ring of a process that is gone: its doorbell was typed to nobody

@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { Agent, Cursor, Device, Event, Message, QueuedPrompt, Run, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
+import type { Agent, Cursor, Device, Event, Message, QueuedPrompt, Run, RunDecision, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { equals } from '@bufbuild/protobuf'
 import { AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
@@ -41,6 +41,13 @@ export interface HostState {
   githubProblem: string
   /** The permission prompts held for agents' parents (ListPermissions), listed again by `refresh.ts` when a `PermissionChanged` event comes. */
   permissions: PendingPermission[]
+  /** The lead's recorded decisions (`RecordDecision`), newest first, by run id: kept by `DecisionRecorded` events. */
+  decisions: Record<string, RunDecision[]>
+  /**
+   * How many events each run saw that may change its overview: the open overview reads again (debounced) when it moves.
+   * The host computes the overview from stored rows, so every event of the run is a reason to read, not a timer.
+   */
+  runEpoch: Record<string, number>
   /** The devices paired with the host (ListDevices, then DevicePaired and DeviceRevoked events), once it was asked. */
   devices: Device[]
   /** The pairing each device came through (a `DevicePaired` event's `pairingId`), by device id; a device with no entry is one whose event we didn't see, or from a host before the field. */
@@ -89,11 +96,13 @@ export function dropRun(s: HostState, runId: string): HostState {
     waiting: s.waiting.filter((w) => w.runId !== runId),
     waitingAll: s.waitingAll.filter((w) => w.runId !== runId),
     permissions: s.permissions.filter((p) => p.runId !== runId),
+    decisions: without(s.decisions, (id) => id === runId),
+    runEpoch: without(s.runEpoch, (id) => id === runId),
   }
 }
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -132,7 +141,9 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
 
 function applyEvent(s: HostState, e: Event): HostState {
   const cursor: Cursor = { $typeName: 'agentmesh.v1.Cursor', generation: e.generation, seq: e.seq }
-  const next = { ...s, cursor }
+  // Every event of a run may change its overview (an agent's state, a plan, a report, a pull request): an open overview
+  // reads it again, debounced, when this moves (never on a timer).
+  const next: HostState = e.runId ? { ...s, cursor, runEpoch: { ...s.runEpoch, [e.runId]: (s.runEpoch[e.runId] ?? 0) + 1 } } : { ...s, cursor }
   const p = e.payload
   switch (p.case) {
     case 'runStarted':
@@ -219,6 +230,25 @@ function applyEvent(s: HostState, e: Event): HostState {
     case 'runRenamed': {
       const r = s.runs[e.runId]
       return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, title: p.value.title } } } : next
+    }
+    // The lead's headline for the user (`mesh headline`): the sidebar's lead row shows it, and the overview reads it again.
+    case 'runHeadlineChanged': {
+      const r = s.runs[e.runId]
+      if (!r) return next
+      const changed: Run = { ...r, headline: p.value.headline, headlineAt: e.time ?? r.headlineAt, headlineSeq: e.seq }
+      return { ...next, runs: { ...s.runs, [r.id]: changed } }
+    }
+    // What an agent is for (`mesh about`, or derived from its plan or task): its row and the overview's show it.
+    case 'agentAboutChanged': {
+      const a = s.agents[e.agentId]
+      return a ? { ...next, agents: { ...s.agents, [a.id]: { ...a, about: p.value.about, aboutSource: p.value.source } } } : next
+    }
+    // A decision the lead recorded: the overview lists it (the RPC carries the last 20 too; the event keeps this one at once).
+    case 'decisionRecorded': {
+      const d = p.value.decision
+      if (!d) return next
+      const list = s.decisions[e.runId] ?? []
+      return { ...next, decisions: { ...s.decisions, [e.runId]: [d, ...list.filter((x) => x.id !== d.id)].slice(0, 20) } }
     }
     // The host forgot the run (`DeleteRun`): what we hold of it and of its agents goes.
     case 'runDeleted':
