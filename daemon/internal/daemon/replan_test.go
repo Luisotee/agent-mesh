@@ -63,7 +63,7 @@ func TestATaskWithPlanSendsAnExecutingWorkerBackToPlanning(t *testing.T) {
 	}
 
 	res, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
-		Body: "Should we move the store to another database? Think it through.", Plan: true}))
+		Body: "Should we move the store to another database? Think it through.", Plan: true, Tier: "strong"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,19 +105,19 @@ func TestATaskWithPlanSendsAnExecutingWorkerBackToPlanning(t *testing.T) {
 	}
 }
 
-// An effort alone is a step up on the model the worker is on, with no change of model.
-func TestAReplanWithAnEffortOnlyKeepsTheModel(t *testing.T) {
+// An effort on the tier a re-plan names is a step up on that tier's model.
+func TestAReplanWithATierAndAnEffortPlansOnThatTier(t *testing.T) {
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
 	worker := w.executingWorker(t, asLead)
 	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
-		Body: "Think about the edge cases of this change.", Plan: true, Effort: "max"})); err != nil {
+		Body: "Think about the edge cases of this change.", Plan: true, Tier: "strong", Effort: "max"})); err != nil {
 		t.Fatal(err)
 	}
 	after := w.waitReopened(t, worker.Id, worker.TerminalId)
-	if after.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || !after.DenyEdits || after.Model != "sonnet" || after.Effort != "max" || after.ExecTier != "mid" {
+	if after.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || !after.DenyEdits || after.Model != "opus" || after.Effort != "max" || after.ExecTier != "mid" {
 		t.Fatalf("after %v", after)
 	}
 }
@@ -164,13 +164,12 @@ func TestAReplanIsRefusedWhereItMakesNoSense(t *testing.T) {
 		req *v1.SendMessageRequest
 		is  connect.Code
 	}{
-		"a tier without plan":   {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Tier: "strong"}, connect.CodeInvalidArgument},
-		"an effort without it":  {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Effort: "high"}, connect.CodeInvalidArgument},
-		"not a task":            {asLead, worker.Id, &v1.SendMessageRequest{Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: "x", Plan: true}, connect.CodeInvalidArgument},
-		"a direct task":         {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "Direct task (no plan): x", Plan: true}, connect.CodeInvalidArgument},
-		"a bad effort":          {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Effort: "huge"}, connect.CodeInvalidArgument},
-		"held for another task": {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, After: "m1"}, connect.CodeInvalidArgument},
-		"a root":                {w.device.Mesh, lead.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true}, connect.CodeInvalidArgument},
+		"a tier without plan":  {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Tier: "strong"}, connect.CodeInvalidArgument},
+		"an effort without it": {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Effort: "high"}, connect.CodeInvalidArgument},
+		"not a task":           {asLead, worker.Id, &v1.SendMessageRequest{Type: v1.MessageType_MESSAGE_TYPE_INFO, Body: "x", Plan: true}, connect.CodeInvalidArgument},
+		"a direct task":        {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "Direct task (no plan): x", Plan: true}, connect.CodeInvalidArgument},
+		"a bad effort":         {asLead, worker.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Tier: "strong", Effort: "huge"}, connect.CodeInvalidArgument},
+		"a root":               {w.device.Mesh, lead.Id, &v1.SendMessageRequest{Type: task, Body: "x", Plan: true, Tier: "strong"}, connect.CodeInvalidArgument},
 	} {
 		if err := send(tc.c, tc.to, tc.req); code(err) != tc.is {
 			t.Errorf("%s: %v, want %v", name, err, tc.is)
@@ -271,9 +270,9 @@ func TestAnExitPlanModeStillReachesTheParentAfterTheSettingIsTurnedOff(t *testin
 	})
 }
 
-// A re-plan that can't be: a named model covers the whole task, so it names a tier or an effort; and the user is not
-// a worker to send back to planning.
-func TestAReplanOfANamedModelWorkerNamesATierAndIsNotForTheUser(t *testing.T) {
+// A re-plan names the tier to plan on, even for a worker on a named model (an effort does not stand in for it), and
+// the user is not a worker to send back to planning.
+func TestAReplanNamesItsTierAndIsNotForTheUser(t *testing.T) {
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -286,17 +285,20 @@ func TestAReplanOfANamedModelWorkerNamesATierAndIsNotForTheUser(t *testing.T) {
 	worker := res.Msg.Agent
 	w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE)
 	task := v1.MessageType_MESSAGE_TYPE_TASK
-	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: task, Body: "Think about it.", Plan: true})); code(err) != connect.CodeFailedPrecondition {
-		t.Errorf("a re-plan of a named-model worker with no tier: %v", err)
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: task, Body: "Think about it.", Plan: true})); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("a re-plan with no tier: %v", err)
 	}
 	if a := w.agent(worker.Id); a.Phase != v1.AgentPhase_AGENT_PHASE_UNSPECIFIED || a.PendingReopen != nil {
 		t.Errorf("the refusal changed the worker: %v", a)
 	}
-	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: task, Body: "Think about it.", Plan: true, Effort: "high"})); err != nil {
-		t.Errorf("a re-plan at an effort on its own model: %v", err)
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: task, Body: "Think about it.", Plan: true, Effort: "high"})); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("a re-plan at an effort alone: %v", err)
 	}
-	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "user", Type: task, Body: "x", Plan: true})); code(err) != connect.CodeInvalidArgument {
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "user", Type: task, Body: "x", Plan: true, Tier: "strong"})); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("a re-plan task to the user: %v", err)
+	}
+	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: task, Body: "Think about it.", Plan: true, Tier: "strong"})); err != nil {
+		t.Errorf("a re-plan that names its tier: %v", err)
 	}
 }
 
@@ -317,7 +319,7 @@ func TestAReplanOfAPlannerWithNoDenyListReopensItUnderOne(t *testing.T) {
 		t.Fatalf("a plan from an executing worker: %v", a)
 	}
 	if _, err := asLead.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: worker.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
-		Body: "Think about the other option too.", Plan: true})); err != nil {
+		Body: "Think about the other option too.", Plan: true, Tier: "mid"})); err != nil {
 		t.Fatal(err)
 	}
 	if a := w.agent(worker.Id); a.PendingReopen == nil || !a.PendingReopen.DenyEdits || a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || a.PendingReopen.Model != "sonnet" {
