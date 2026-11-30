@@ -100,4 +100,15 @@ public interface CreatePairingRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRelayUrlBytes();
+
+  /**
+   * <pre>
+   * Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+   * create a guest run here. Cannot be combined with `read_only`.
+   * </pre>
+   *
+   * <code>bool for_host = 7 [json_name = "forHost"];</code>
+   * @return The forHost.
+   */
+  boolean getForHost();
 }

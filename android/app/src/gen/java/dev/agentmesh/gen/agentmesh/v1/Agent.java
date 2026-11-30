@@ -2918,6 +2918,47 @@ public  final class Agent extends
 
   }
 
+  public static final int BRIDGE_FIELD_NUMBER = 51;
+  private boolean bridge_;
+  /**
+   * <pre>
+   * A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+   * no lifecycle pass starts, resumes, retires, compacts or counts it.
+   * </pre>
+   *
+   * <code>bool bridge = 51 [json_name = "bridge"];</code>
+   * @return The bridge.
+   */
+  @java.lang.Override
+  public boolean getBridge() {
+    return bridge_;
+  }
+  /**
+   * <pre>
+   * A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+   * no lifecycle pass starts, resumes, retires, compacts or counts it.
+   * </pre>
+   *
+   * <code>bool bridge = 51 [json_name = "bridge"];</code>
+   * @param value The bridge to set.
+   */
+  private void setBridge(boolean value) {
+    
+    bridge_ = value;
+  }
+  /**
+   * <pre>
+   * A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+   * no lifecycle pass starts, resumes, retires, compacts or counts it.
+   * </pre>
+   *
+   * <code>bool bridge = 51 [json_name = "bridge"];</code>
+   */
+  private void clearBridge() {
+
+    bridge_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -5991,6 +6032,49 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+     * no lifecycle pass starts, resumes, retires, compacts or counts it.
+     * </pre>
+     *
+     * <code>bool bridge = 51 [json_name = "bridge"];</code>
+     * @return The bridge.
+     */
+    @java.lang.Override
+    public boolean getBridge() {
+      return instance.getBridge();
+    }
+    /**
+     * <pre>
+     * A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+     * no lifecycle pass starts, resumes, retires, compacts or counts it.
+     * </pre>
+     *
+     * <code>bool bridge = 51 [json_name = "bridge"];</code>
+     * @param value The bridge to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBridge(boolean value) {
+      copyOnWrite();
+      instance.setBridge(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+     * no lifecycle pass starts, resumes, retires, compacts or counts it.
+     * </pre>
+     *
+     * <code>bool bridge = 51 [json_name = "bridge"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBridge() {
+      copyOnWrite();
+      instance.clearBridge();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -6058,15 +6142,16 @@ public  final class Agent extends
             "executorId_",
             "profile_",
             "execProfile_",
+            "bridge_",
           };
           java.lang.String info =
-              "\u00002\u0000\u0001\u000122\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u00003\u0000\u0001\u000133\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
-              "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u0208";
+              "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/actor.proto.
  */
 export const file_agentmesh_v1_actor: GenFile = /*@__PURE__*/
-  fileDesc("ChhhZ2VudG1lc2gvdjEvYWN0b3IucHJvdG8SDGFnZW50bWVzaC52MSJaCgVBY3RvchInCgVjbGFzcxgBIAEoDjIYLmFnZW50bWVzaC52MS5BY3RvckNsYXNzEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGcnVuX2lkGAQgASgJKsIBCgpBY3RvckNsYXNzEhsKF0FDVE9SX0NMQVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNUT1JfQ0xBU1NfUk9PVBABEhYKEkFDVE9SX0NMQVNTX1dPUktFUhACEhUKEUFDVE9SX0NMQVNTX0FTS0VSEAMSGAoUQUNUT1JfQ0xBU1NfUkVWSUVXRVIQBBIWChJBQ1RPUl9DTEFTU19ERVZJQ0UQBRIgChxBQ1RPUl9DTEFTU19SRUFEX09OTFlfREVWSUNFEAZiBnByb3RvMw");
+  fileDesc("ChhhZ2VudG1lc2gvdjEvYWN0b3IucHJvdG8SDGFnZW50bWVzaC52MSJaCgVBY3RvchInCgVjbGFzcxgBIAEoDjIYLmFnZW50bWVzaC52MS5BY3RvckNsYXNzEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGcnVuX2lkGAQgASgJKtgBCgpBY3RvckNsYXNzEhsKF0FDVE9SX0NMQVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNUT1JfQ0xBU1NfUk9PVBABEhYKEkFDVE9SX0NMQVNTX1dPUktFUhACEhUKEUFDVE9SX0NMQVNTX0FTS0VSEAMSGAoUQUNUT1JfQ0xBU1NfUkVWSUVXRVIQBBIWChJBQ1RPUl9DTEFTU19ERVZJQ0UQBRIgChxBQ1RPUl9DTEFTU19SRUFEX09OTFlfREVWSUNFEAYSFAoQQUNUT1JfQ0xBU1NfSE9TVBAHYgZwcm90bzM");
 
 /**
  * Actor is the resolved caller of an action, recorded with every event it causes.
@@ -105,6 +105,14 @@ export enum ActorClass {
    * @generated from enum value: ACTOR_CLASS_READ_ONLY_DEVICE = 6;
    */
   READ_ONLY_DEVICE = 6,
+
+  /**
+   * A paired host's bootstrap token (`mesh pair --for-host`): it may only hello and create a guest run, which
+   * hands it a run-scoped root token for that run. It reads and changes nothing else on this host.
+   *
+   * @generated from enum value: ACTOR_CLASS_HOST = 7;
+   */
+  HOST = 7,
 }
 
 /**

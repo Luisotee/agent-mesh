@@ -48,6 +48,7 @@ type Client struct {
 	HTTP    *http.Client
 	Mesh    agentmeshv1connect.MeshServiceClient
 	Pairing agentmeshv1connect.PairingServiceClient
+	Hello   *v1.HelloResponse
 }
 
 // New builds a client over one route: direct when `direct` is set and the route has a direct address, else the
@@ -93,10 +94,12 @@ func Dial(ctx context.Context, r Route, token string) (*Client, error) {
 		}
 		hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		if _, err := c.Mesh.Hello(hctx, connect.NewRequest(&v1.HelloRequest{Client: "mesh", ProtocolVersion: 0})); err != nil {
+		hello, err := c.Mesh.Hello(hctx, connect.NewRequest(&v1.HelloRequest{Client: "mesh", ProtocolVersion: 0}))
+		if err != nil {
 			c.HTTP.CloseIdleConnections()
 			return nil, err
 		}
+		c.Hello = hello.Msg
 		return c, nil
 	}
 	if r.DirectURL != "" {
@@ -107,7 +110,7 @@ func Dial(ctx context.Context, r Route, token string) (*Client, error) {
 		firstErr = err
 		// A refusal over a working route (bad token, wrong host) is the answer: the relay would say the same, so
 		// fall back only when the direct route itself failed.
-		if !transportFailure(err) {
+		if !routeFailure(ctx, err) {
 			return nil, err
 		}
 	}
@@ -129,7 +132,16 @@ func Dial(ctx context.Context, r Route, token string) (*Client, error) {
 // transportFailure reports whether err is a route that failed rather than a host that answered and refused.
 func transportFailure(err error) bool {
 	var ce *connect.Error
-	return errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable
+	return errors.As(err, &ce) && (ce.Code() == connect.CodeUnavailable || ce.Code() == connect.CodeDeadlineExceeded)
+}
+
+// routeFailure reports whether a failed direct attempt should be retried over the relay: the route itself failed,
+// and the caller's own context is still alive (its deadline is the answer, not the route's).
+func routeFailure(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	return transportFailure(err)
 }
 
 // Redeem exchanges a pairing link's one-time token for the other host's device token, over the route the link
@@ -138,12 +150,14 @@ func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
 	c, err := New(r, "", true)
 	if err == nil {
 		defer func() { c.HTTP.CloseIdleConnections() }()
-		resp, rerr := c.Pairing.RedeemPairing(ctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+		hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		resp, rerr := c.Pairing.RedeemPairing(hctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+		cancel()
 		if rerr == nil {
 			return &Agent{Client: c, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
 				CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
 		}
-		if !transportFailure(rerr) {
+		if !routeFailure(ctx, rerr) {
 			return nil, rerr
 		}
 		err = rerr
@@ -193,9 +207,5 @@ func Hello(ctx context.Context, r Route, token string) (*v1.HelloResponse, error
 		return nil, err
 	}
 	defer c.HTTP.CloseIdleConnections()
-	resp, err := c.Mesh.Hello(ctx, connect.NewRequest(&v1.HelloRequest{Client: "mesh", ProtocolVersion: 0}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg, nil
+	return c.Hello, nil
 }
