@@ -96,6 +96,12 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 	if req.Msg.ReadOnly {
 		class = v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE
 	}
+	if req.Msg.ForHost {
+		if req.Msg.ReadOnly {
+			return nil, invalid("a host link cannot be read-only")
+		}
+		class = v1.ActorClass_ACTOR_CLASS_HOST
+	}
 	relayURL := strings.TrimSpace(req.Msg.RelayUrl)
 	cfgRelayURL := strings.TrimSpace(d.cfg.Relay.URL)
 	var relayTCP string
@@ -147,6 +153,7 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 			RelayClientToken: relayClientTok,
 			DirectURL:        directURL,
 			DeviceName:       name,
+			ForHost:          req.Msg.ForHost,
 		})
 		if err != nil {
 			return err

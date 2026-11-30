@@ -153,6 +153,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/SubscribeEvents
 ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/AddAttachment
+  /agentmesh.v1.MeshService/AddHost
   /agentmesh.v1.MeshService/AddPeer
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/AdoptSession
@@ -193,6 +194,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListAsks
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
+  /agentmesh.v1.MeshService/ListHosts
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListPeers
@@ -213,11 +215,13 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/OpenShell
   /agentmesh.v1.MeshService/OpenTerminal
   /agentmesh.v1.MeshService/OpenView
+  /agentmesh.v1.MeshService/PingHost
   /agentmesh.v1.MeshService/PromptAgent
   /agentmesh.v1.MeshService/ReadTranscript
   /agentmesh.v1.MeshService/RecordDecision
   /agentmesh.v1.MeshService/RecordVerdict
   /agentmesh.v1.MeshService/RegisterPush
+  /agentmesh.v1.MeshService/RemoveHost
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RemovePlugin
   /agentmesh.v1.MeshService/RenameRun
@@ -290,3 +294,6 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/SubscribeEvents
   /agentmesh.v1.MeshService/TestPush
   /agentmesh.v1.MeshService/UnregisterPush
+ACTOR_CLASS_HOST
+  /agentmesh.v1.MeshService/CreateGuestRun
+  /agentmesh.v1.MeshService/Hello

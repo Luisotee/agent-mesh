@@ -25,6 +25,9 @@ type Payload struct {
 	RelayClientToken string
 	DirectURL        string
 	DeviceName       string
+	// ForHost marks a host link (`mesh pair --for-host`): the token redeems as a bootstrap HOST token that may only
+	// hello and create a guest run.
+	ForHost bool
 }
 
 // EncodeURI formats p as an agentmesh://pair?... URI.
@@ -62,6 +65,9 @@ func EncodeURI(p Payload) (string, error) {
 	if p.DeviceName != "" {
 		q.Set("n", p.DeviceName)
 	}
+	if p.ForHost {
+		q.Set("k", "host")
+	}
 	return (&url.URL{Scheme: "agentmesh", Host: "pair", RawQuery: q.Encode()}).String(), nil
 }
 
@@ -95,5 +101,12 @@ func ParseURI(raw string) (Payload, error) {
 	p.RelayClientToken = q.Get("rt")
 	p.DirectURL = q.Get("d")
 	p.DeviceName = q.Get("n")
+	switch k := q.Get("k"); k {
+	case "":
+	case "host":
+		p.ForHost = true
+	default:
+		return p, fmt.Errorf("unsupported pairing URI kind %q", k)
+	}
 	return p, nil
 }

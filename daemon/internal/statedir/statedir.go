@@ -66,6 +66,12 @@ var RunFolders = []string{"plans", "reports", "tasks"}
 func (p Paths) Agent(id string) string      { return filepath.Join(p.Dir, "agents", id) }
 func (p Paths) AgentToken(id string) string { return filepath.Join(p.Agent(id), "token") }
 
+// Hosts is where paired hosts' links live: the device token and relay route, never in the database.
+func (p Paths) Hosts() string { return filepath.Join(p.Dir, "hosts") }
+
+// HostLink is one paired host's link file, named by the other daemon's id.
+func (p Paths) HostLink(hostID string) string { return filepath.Join(p.Hosts(), hostID+".json") }
+
 // Spool is where an agent's hooks wait while the daemon is down.
 func (p Paths) Spool(id string) string { return filepath.Join(p.Dir, "spool", id) }
 func (p Paths) SpoolRoot() string      { return filepath.Join(p.Dir, "spool") }

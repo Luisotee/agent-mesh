@@ -1,0 +1,187 @@
+// Package remote is the client one daemon uses to talk to a paired host: the route a host link carried, and the
+// token this daemon holds for the other side. A route is tried over the direct address first and then through the
+// relay, so a host that is reachable on the tailnet costs no relay hop.
+package remote
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/relay"
+)
+
+// Route is how to reach a paired host and which certificate to pin.
+type Route struct {
+	HostID          string
+	DirectURL       string
+	RelayURL        string
+	RelayTCP        string
+	RelayClientToken string
+	CertFingerprint string
+}
+
+// FromPayload is the route a redeemed host link describes.
+func FromPayload(p pairing.Payload) Route {
+	return Route{
+		HostID:           p.HostID,
+		DirectURL:        p.DirectURL,
+		RelayURL:         p.RelayURL,
+		RelayTCP:         p.RelayTCP,
+		RelayClientToken: p.RelayClientToken,
+		CertFingerprint:  p.CertFingerprint,
+	}
+}
+
+// Client talks to one paired host with one token.
+type Client struct {
+	Route
+	Token    string
+	Direct   bool
+	HTTP     *http.Client
+	Mesh     agentmeshv1connect.MeshServiceClient
+	Pairing  agentmeshv1connect.PairingServiceClient
+}
+
+// New builds a client over one route: direct when `direct` is set and the route has a direct address, else the
+// relay's TCP endpoint.
+func New(r Route, token string, direct bool) (*Client, error) {
+	var hc *http.Client
+	var base string
+	if direct {
+		if r.DirectURL == "" {
+			return nil, errors.New("host link has no direct address")
+		}
+		var err error
+		hc, err = relay.NewDirectHTTPClient(r.CertFingerprint, true)
+		if err != nil {
+			return nil, err
+		}
+		base = strings.TrimSuffix(r.DirectURL, "/")
+	} else {
+		if r.RelayTCP == "" || r.RelayClientToken == "" {
+			return nil, errors.New("host link has no relay route")
+		}
+		var err error
+		hc, err = relay.NewTCPHTTPClient(r.RelayTCP, r.HostID, r.RelayClientToken, r.CertFingerprint, true)
+		if err != nil {
+			return nil, err
+		}
+		base = relay.BaseURL
+	}
+	c := &Client{Route: r, Token: token, Direct: direct, HTTP: hc}
+	c.Mesh = agentmeshv1connect.NewMeshServiceClient(hc, base, connect.WithInterceptors(bearer(token)))
+	c.Pairing = agentmeshv1connect.NewPairingServiceClient(hc, base, connect.WithInterceptors(bearer(token)))
+	return c, nil
+}
+
+// Dial connects to the host, preferring the direct address and falling back to the relay, and checks the token
+// with a Hello so a dead route fails here rather than on the first real call.
+func Dial(ctx context.Context, r Route, token string) (*Client, error) {
+	var firstErr error
+	try := func(direct bool) (*Client, error) {
+		c, err := New(r, token, direct)
+		if err != nil {
+			return nil, err
+		}
+		hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		if _, err := c.Mesh.Hello(hctx, connect.NewRequest(&v1.HelloRequest{Client: "mesh", ProtocolVersion: 0})); err != nil {
+			c.HTTP.CloseIdleConnections()
+			return nil, err
+		}
+		return c, nil
+	}
+	if r.DirectURL != "" {
+		c, err := try(true)
+		if err == nil {
+			return c, nil
+		}
+		firstErr = err
+	}
+	if r.RelayTCP != "" && r.RelayClientToken != "" {
+		c, err := try(false)
+		if err == nil {
+			return c, nil
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+	if firstErr == nil {
+		firstErr = errors.New("host link has no route")
+	}
+	return nil, firstErr
+}
+
+// Redeem exchanges a pairing link's one-time token for the other host's device token, over the route the link
+// carried (no token is needed for it).
+func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
+	c, err := New(r, "", true)
+	if err == nil {
+		resp, rerr := c.Pairing.RedeemPairing(ctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+		if rerr == nil {
+			c.HTTP.CloseIdleConnections()
+			return &Agent{Client: c, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
+				CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
+		}
+		err = rerr
+	}
+	if r.RelayTCP == "" || r.RelayClientToken == "" {
+		return nil, err
+	}
+	rc, rerr := New(r, "", false)
+	if rerr != nil {
+		return nil, rerr
+	}
+	resp, rerr := rc.Pairing.RedeemPairing(ctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+	rc.HTTP.CloseIdleConnections()
+	if rerr != nil {
+		return nil, rerr
+	}
+	return &Agent{Client: rc, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
+		CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
+}
+
+// Agent is what a redeemed host link gives us: the other daemon's identity and the device token to act as it.
+type Agent struct {
+	Client          *Client
+	DeviceToken     string
+	HostID          string
+	HostName        string
+	CertFingerprint string
+	Class           v1.ActorClass
+}
+
+func bearer(token string) connect.Interceptor {
+	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			if token != "" {
+				req.Header().Set("Authorization", "Bearer "+token)
+			}
+			return next(ctx, req)
+		}
+	})
+}
+
+// Hello dials the host and returns what it says about itself, refusing a daemon whose protocol this client cannot
+// speak. It is the cheapest way to check a route and a token.
+func Hello(ctx context.Context, r Route, token string) (*v1.HelloResponse, error) {
+	c, err := Dial(ctx, r, token)
+	if err != nil {
+		return nil, err
+	}
+	defer c.HTTP.CloseIdleConnections()
+	resp, err := c.Mesh.Hello(ctx, connect.NewRequest(&v1.HelloRequest{Client: "mesh", ProtocolVersion: 0}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
