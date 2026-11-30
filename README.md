@@ -47,6 +47,8 @@ agent-mesh/install.sh          # builds and starts the daemon, links mesh and th
 
 `install.sh` builds `meshd`, `mesh-term` and `mesh` into `~/.local/lib/agent-mesh`, starts the daemon as a systemd user service (its state is in `~/.local/state/agent-mesh-daemon`), links `mesh` into `~/.local/bin`, and adds the skills and a short rules block to the global files of the CLIs it finds. Re-run it after a `git pull` to upgrade, or to refresh the `PATH` the daemon's units hold. If you had the earlier `bin/mesh` install it replaces its links, and leaves its run state alone.
 
+To install without Go or a checkout, take a release archive and run `scripts/install-release.sh <archive> --pubkey <pinned key>`: it verifies the signature and checksum first, then installs the prebuilt tree ([`docs/releases.md`](docs/releases.md)).
+
 Then ask for something in another repo, from Claude Code or agy:
 
 ```
@@ -154,6 +156,8 @@ Every default (what each tier runs per CLI, reviewers per PR size, review rounds
 ## Docs
 
 - [`daemon/README.md`](daemon/README.md): the daemon's reference: layout, installing, behaviour, settings, the protocol.
+- [`docs/releases.md`](docs/releases.md): building, signing and verifying a release, and installing from an archive.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): the toolchain, the checks, where a change goes.
 - [`docs/apps.md`](docs/apps.md): the plan and decisions for the daemon and the apps.
 - [`docs/design.md`](docs/design.md): why the mesh works this way (it records the `bin/mesh` era, whose decisions still hold where `docs/apps.md` doesn't say otherwise).
 - [Protocol](daemon/share/protocol/PROTOCOL.md): the rules every agent in a mesh follows. The root's and workers' procedure is [`ORCHESTRATE.md`](daemon/share/protocol/ORCHESTRATE.md).
@@ -162,7 +166,8 @@ Every default (what each tier runs per CLI, reviewers per PR size, review rounds
 
 ```bash
 daemon/scripts/check.sh       # buf, gofmt, vet, go test -race and the Python suite; desktop/ and android/ have their own check.sh
-uvx pytest -q tests           # install.sh, the plugin, the rules files; go, systemctl and herdr are stubbed
+uvx pytest -q tests           # install.sh, the plugin, the rules files, the release scripts; go, systemctl and herdr are stubbed
+scripts/release.sh --version v0.0.0-test --no-sign --allow-dirty --out dist   # a local test build; see docs/releases.md
 ```
 
 ## License
