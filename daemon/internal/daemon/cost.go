@@ -25,6 +25,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/costweight"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -1710,9 +1711,13 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 			ColdUsd: round2(b.coldUSD),
 		})
 	}
+	// Rows sort by quota-weighted tokens: a cache read is cheap but not free, so a long cached conversation must not
+	// look cheaper than it is beside a short one with more fresh input.
 	sort.Slice(agents, func(i, j int) bool {
-		if agents[i].Total != agents[j].Total {
-			return agents[i].Total > agents[j].Total
+		wi := costweight.Tokens(agents[i].Input, agents[i].W1, agents[i].W5, agents[i].Read, agents[i].Output)
+		wj := costweight.Tokens(agents[j].Input, agents[j].W1, agents[j].W5, agents[j].Read, agents[j].Output)
+		if wi != wj {
+			return wi > wj
 		}
 		si := agents[i].Usd + agents[i].SubUsd
 		sj := agents[j].Usd + agents[j].SubUsd
@@ -1786,8 +1791,10 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 		})
 	}
 	sort.Slice(kinds, func(i, j int) bool {
-		if kinds[i].Total != kinds[j].Total {
-			return kinds[i].Total > kinds[j].Total
+		wi := costweight.Tokens(kinds[i].Input, kinds[i].W1, kinds[i].W5, kinds[i].Read, kinds[i].Output)
+		wj := costweight.Tokens(kinds[j].Input, kinds[j].W1, kinds[j].W5, kinds[j].Read, kinds[j].Output)
+		if wi != wj {
+			return wi > wj
 		}
 		if kinds[i].Usd != kinds[j].Usd {
 			return kinds[i].Usd > kinds[j].Usd
@@ -1820,8 +1827,10 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 		})
 	}
 	sort.Slice(byModel, func(i, j int) bool {
-		if byModel[i].Total != byModel[j].Total {
-			return byModel[i].Total > byModel[j].Total
+		wi := costweight.Tokens(byModel[i].Input, byModel[i].W1, byModel[i].W5, byModel[i].Read, byModel[i].Output)
+		wj := costweight.Tokens(byModel[j].Input, byModel[j].W1, byModel[j].W5, byModel[j].Read, byModel[j].Output)
+		if wi != wj {
+			return wi > wj
 		}
 		if byModel[i].Usd != byModel[j].Usd {
 			return byModel[i].Usd > byModel[j].Usd

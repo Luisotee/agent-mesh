@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1348,6 +1349,13 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	// Claude's own auto-compaction caps a long conversation where the CLI runs rather than at a resume; workers and
+	// the root carry one, reviewers and askers read a snapshot and don't.
+	if a.Kind == claude.Kind && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
+		if window, err := d.settingInt(d.store.Read(ctx), "compact.claude_window"); err == nil && window > 0 {
+			env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.Itoa(window)
+		}
+	}
 	if a.Kind == opencode.Kind && d.opencodeLeanOn(d.store.Read(ctx)) {
 		// The agent's own OpenCode config directory: the user's global MCP servers and skills stay out of the launch
 		// (measured at ~75.9k of an ~89.7k-token first call); the user's global AGENTS.md still reaches it.
