@@ -30,9 +30,9 @@ const (
 	LockFile = "plugin.lock.json"
 	// APIVersion is the manifest/API major this daemon understands.
 	APIVersion = 1
-	// BuiltinName is the share folder's plugin: a user or bundled plugin may not take it.
+	// BuiltinName is the share folder's plugin: the install refuses a user or bundled plugin of that name.
 	BuiltinName = "agent-mesh"
-	// MaxCount bounds the plugins a host carries, so an agent's `--plugin-dir` argv stays short.
+	// MaxCount is the install's cap on installed plugins, so an agent's `--plugin-dir` argv stays short.
 	MaxCount = 20
 	// KindDeclarative is the only kind v1 runs: data only, no plugin code.
 	KindDeclarative = "declarative"

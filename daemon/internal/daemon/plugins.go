@@ -62,7 +62,11 @@ func (d *Daemon) plugins() []*plugin.Plugin {
 			continue
 		}
 		if prev, dup := seen[p.Name]; dup {
-			prev.Warnings = append(prev.Warnings, "another plugin of the same name is ignored: "+c.dir)
+			ignored := "another plugin of the same name is ignored: " + c.dir
+			if p.Err != "" {
+				ignored += " (" + p.Err + ")"
+			}
+			prev.Warnings = append(prev.Warnings, ignored)
 			continue
 		}
 		seen[p.Name] = p
@@ -85,8 +89,9 @@ func (d *Daemon) pluginDirs() []string {
 	return out
 }
 
-// pluginProfileDirs are the `profiles/` folders of the loaded plugins, for the profiles resolver to read
-// (agent profiles: a plugin's profile is `<plugin>:<name>`).
+// pluginProfileDirs are the `profiles/` folders of the loaded plugins. It is the hook the agent-profiles work
+// calls from its `d.profileDirs()` (its PR adds the call): a plugin's profile is then `<plugin>:<name>`. Until
+// that lands the folders are discovered but nothing picks a plugin profile.
 func (d *Daemon) pluginProfileDirs() []string {
 	var out []string
 	for _, p := range d.plugins() {
