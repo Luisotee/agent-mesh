@@ -192,6 +192,16 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 		if t.Tier == "" && t.Model == "" {
 			return nil, invalid("give the worker a tier (--tier) or a model (--model)")
 		}
+		run, err := d.store.Read(ctx).GetRun(t.RunId)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, notFound("no run %q", t.RunId)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+			return nil, failedPrecondition("run %s is closed", t.RunId)
+		}
 	}
 	if t.ExecTier != "" && !t.Plan {
 		return nil, invalid("--exec-tier goes with --plan")
@@ -266,7 +276,6 @@ func (d *Daemon) CreateSchedule(ctx context.Context, req *connect.Request[v1.Cre
 
 // UpdateSchedule replaces a schedule's fields. Trigger, target and name are all needed, as on create.
 func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.UpdateScheduleResponse], error) {
-	actor := auth.ActorFrom(ctx)
 	out := &v1.UpdateScheduleResponse{}
 	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceUpdateScheduleProcedure, out, func(t *store.Tx) error {
 		old, err := t.GetSchedule(req.Msg.Id)
@@ -279,9 +288,6 @@ func (d *Daemon) UpdateSchedule(ctx context.Context, req *connect.Request[v1.Upd
 		}
 		s.Id = old.Id
 		s.CreatedBy, s.CreatedAt = old.CreatedBy, old.CreatedAt
-		if actor != nil && old.CreatedBy != nil && old.CreatedBy.Id != actor.Id {
-			return denied("another device made this schedule")
-		}
 		s.UpdatedAt = timestamppb.New(t.Now())
 		if err := t.PutSchedule(s); err != nil {
 			return err
