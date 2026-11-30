@@ -99,6 +99,9 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		if kind == "agy" && !lim.off() && d.agyModelAtReserveCached(m, effort, lim, false) != nil {
 			continue
 		}
+		if goModel(kind, m) && !lim.off() && d.goModelAtReserveCached(m, lim, false) != nil {
+			continue
+		}
 		out = append(out, m)
 	}
 	return out

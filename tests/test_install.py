@@ -164,7 +164,8 @@ def test_installed_plugin_keeps_the_skills_out_on_a_plain_rerun(tmp_path):
     install(tmp_path)
     plugin_installed(tmp_path)
     done = install(tmp_path)
-    assert done.returncode == 0 and "plugin is installed" in done.stdout
+    assert done.returncode == 0 and "plugins are installed" in done.stdout
+    assert "agent-mesh and make-concise" in done.stdout
     assert claude_skills(tmp_path) == []
     assert gemini_skills(tmp_path) == SKILLS  # agy still gets them
 
@@ -179,7 +180,8 @@ def test_only_the_skills_of_the_installed_claude_plugins_stay_out(tmp_path):
     """The share and make-concise are separate plugins: installing one does not cover the other's skill."""
     plugin_installed(tmp_path, plugins=("agent-mesh",))
     done = install(tmp_path)
-    assert done.returncode == 0 and "plugin is installed" in done.stdout
+    assert done.returncode == 0 and "the agent-mesh Claude Code plugin is installed" in done.stdout
+    assert "make-concise" not in done.stdout.split("building")[0]
     assert claude_skills(tmp_path) == ["make-concise"]
     assert gemini_skills(tmp_path) == SKILLS
 
