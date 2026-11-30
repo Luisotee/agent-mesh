@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/options.proto";
+import "agentmesh/v1/types.proto";
+
+// Declarative plugins: a folder with plugin.json at its root and the content folders it declares (skills,
+// profiles). A plugin carries content, never code in v1. Installed plugins live under the host's state dir,
+// pinned to the commit they came from; the share folder and its bundled plugins are built in.
+
+message Plugin {
+  string name = 1;
+  string description = 2;
+  // "declarative": the only kind v1 loads.
+  string kind = 3;
+  // The folder the daemon reads it from.
+  string dir = 4;
+  // The share folder and its bundled plugins are built in; an installed plugin is not.
+  bool builtin = 5;
+  // The content folders the manifest declares (skills, profiles; others are refused at install for now).
+  repeated string content = 6;
+  // Where an installed plugin came from: a git URL or a path. Empty for a built-in one.
+  string source = 7;
+  // The full commit an installed plugin is pinned to. Empty for a path install or a built-in one.
+  string commit = 8;
+  repeated string skills = 9;
+  repeated string profiles = 10;
+  // A manifest or content problem: the plugin is listed but not loaded.
+  string error = 11;
+  repeated string warnings = 12;
+}
+
+message ListPluginsRequest {}
+
+message ListPluginsResponse {
+  repeated Plugin plugins = 1;
+}
+
+message InstallPluginRequest {
+  RequestMeta meta = 1;
+  // A folder (a path) or a git URL. Anything with a scheme or user@host:path is a URL.
+  string source = 2 [(path) = true];
+  // For a URL: the branch, tag or commit to resolve and pin. Empty means the remote's HEAD.
+  string ref = 3;
+}
+
+message InstallPluginResponse {
+  Plugin plugin = 1;
+}
+
+message RemovePluginRequest {
+  RequestMeta meta = 1;
+  string name = 2;
+}
+
+message RemovePluginResponse {
+  string name = 1;
+}

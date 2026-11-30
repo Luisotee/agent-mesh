@@ -597,7 +597,19 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 		return // this stretch of the reply was told (or found told): the next poll of it reads nothing
 	}
 	r := d.store.Read(ctx)
+	// A declared wait is the agent saying it waits on something long (a gate queue, a test suite): the reply is not
+	// a stalled stream.
+	if w := d.messageWait(ctx, r, a, nil); w.GetKind() == v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED {
+		return
+	}
 	after := d.openCodeStallAfter(r)
+	what := "a stalled or silently failing stream"
+	if info.ToolRunning {
+		// A tool call is in progress (a gate, a suite, a build): a long one is not a stalled model stream, so it gets
+		// its own, longer threshold.
+		after = d.openCodeStallAfterTool(r)
+		what = "a tool call still running (a long gate, suite or build)"
+	}
 	if after <= 0 {
 		return
 	}
@@ -619,9 +631,9 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 		}
 	}
 	inStore, err := d.alertOnceSince(ctx, r, a, "stalled", info.UpdatedAt, func(ctx context.Context) string {
-		return fmt.Sprintf("%s's OpenCode reply has been open for %s with no new part or token (a stalled or silently failing stream, "+
-			"or one long tool call). Look at its terminal; if it is stuck, interrupt it (esc) and send it a task to go on.",
-			a.Name, ago(d.now().Sub(info.UpdatedAt))) + d.afterwards(ctx, a)
+		return fmt.Sprintf("%s's OpenCode reply has been open for %s with no new part or token (%s). Look at its terminal; "+
+			"if it is stuck, interrupt it (esc) and send it a task to go on.",
+			a.Name, ago(d.now().Sub(info.UpdatedAt)), what) + d.afterwards(ctx, a)
 	})
 	if err != nil {
 		if ctx.Err() == nil {
@@ -641,7 +653,18 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 
 // openCodeStallAfter is `opencode.stall_after` as a duration; 0 when it is off (or can't be read).
 func (d *Daemon) openCodeStallAfter(r store.Reader) time.Duration {
-	v, err := d.Setting(r, "opencode.stall_after")
+	return d.secondsLeaf(r, "opencode.stall_after")
+}
+
+// openCodeStallAfterTool is `opencode.stall_after_tool`: how long an open reply with a running tool call may stay
+// unchanged before its parent is told; 0 when it is off (or can't be read).
+func (d *Daemon) openCodeStallAfterTool(r store.Reader) time.Duration {
+	return d.secondsLeaf(r, "opencode.stall_after_tool")
+}
+
+// secondsLeaf reads a Seconds setting; 0 when it is off or can't be read.
+func (d *Daemon) secondsLeaf(r store.Reader, key string) time.Duration {
+	v, err := d.Setting(r, key)
 	if err != nil || v.(float64) <= 0 {
 		return 0
 	}

@@ -189,6 +189,26 @@ func TestAFreshQuestionStartsAnAskerWithTheReadOnlyPrefix(t *testing.T) {
 	}
 }
 
+// A model with a CLI prefix names its kind; a model with no prefix and no --kind is refused instead of starting a
+// Claude agent on it. Both a fresh asker and a single reviewer.
+func TestAnAskModelNamesItsCLIOrIsRefused(t *testing.T) {
+	w := startReviews(t)
+	ctx := context.Background()
+	w.pr.push(t, "the feature")
+	fresh := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Model: "opencode/go-model", Body: "Where is the retry logic?"}).Agents[0]
+	if fresh.Kind != "opencode" {
+		t.Fatalf("a fresh asker on an opencode/ model runs on %q, want opencode", fresh.Kind)
+	}
+	one := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: w.pr.url(), Size: "small", Model: "opencode-go/deepseek-v4.1-flash"})
+	if len(one.Agents) != 1 || one.Agents[0].Kind != "opencode" {
+		t.Fatalf("a single reviewer on an opencode-go/ model: %v", one.Agents)
+	}
+	_, err := w.asRoot.Ask(ctx, connect.NewRequest(&v1.AskRequest{Repo: w.pr.repo, Model: "sonnet", Body: "x"}))
+	if code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "--kind") || !strings.Contains(err.Error(), "opencode/") {
+		t.Fatalf("a model with no CLI prefix and no --kind: %v", err)
+	}
+}
+
 func TestAskingAnExistingAgentSendsItAReadOnlyTaskAndResumesARetiredOne(t *testing.T) {
 	w := startReviews(t)
 	ctx := context.Background()
@@ -703,5 +723,24 @@ func TestAnAnswersFileThatCantBeWrittenDoesNotFailTheReviewersReport(t *testing.
 	list, _ := w.asRoot.ListAsks(context.Background(), connect.NewRequest(&v1.ListAsksRequest{}))
 	if len(list.Msg.Asks) != 1 || list.Msg.Asks[0].Members[0].Text != "the finding" {
 		t.Errorf("the answer is not in the ask: %v", list.Msg.Asks)
+	}
+}
+
+func TestASingleReviewerRunsOnAProfile(t *testing.T) {
+	a := startAuthor(t, "")
+	a.pr.push(t, "the feature")
+	if _, err := a.device.Mesh.SetProfile(context.Background(), connect.NewRequest(&v1.SetProfileRequest{
+		Meta: meta(""), Name: "rev", Body: `{"note":"a reviewer","kind":"claude","tier":"mid","model":["haiku"],"effort":"low","review_effort":"low"}`})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Size: "small", Profile: "rev", Body: "mind the retry"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Agents) != 1 {
+		t.Fatalf("%d reviewers", len(res.Agents))
+	}
+	if got := res.Agents[0]; got.Profile != "rev" || got.Tier != "mid" || got.Model != "haiku" || got.Effort != "low" {
+		t.Errorf("the reviewer: %+v", got)
 	}
 }

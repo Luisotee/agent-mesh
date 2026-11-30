@@ -1011,6 +1011,7 @@ type costTally struct {
 	kinds         map[string]*tallyBucket
 	models        map[modelPhaseKey]*tallyBucket
 	profiles      map[profilePhaseKey]*tallyBucket
+	profileAgents map[profilePhaseKey]map[agentKey]bool
 	agentProfiles map[agentKey]agentProfilePair
 	clis          map[string]*tallyBucket
 	priced        bool
@@ -1022,6 +1023,7 @@ func newCostTally(priced bool) *costTally {
 		kinds:         map[string]*tallyBucket{},
 		models:        map[modelPhaseKey]*tallyBucket{},
 		profiles:      map[profilePhaseKey]*tallyBucket{},
+		profileAgents: map[profilePhaseKey]map[agentKey]bool{},
 		agentProfiles: map[agentKey]agentProfilePair{},
 		clis:          map[string]*tallyBucket{},
 		priced:        priced,
@@ -1079,7 +1081,9 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 		if pb == nil {
 			pb = newBucket("")
 			ct.profiles[pp] = pb
+			ct.profileAgents[pp] = map[agentKey]bool{}
 		}
+		ct.profileAgents[pp][ag] = true
 	}
 	targets := []*tallyBucket{kb, mb, cb}
 	if pb != nil {
@@ -1918,8 +1922,12 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 	allProfiles := mergedBuckets(tally.profiles, tokenTally.profiles)
 	profiles := make([]*v1.ProfileCost, 0, len(allProfiles))
 	for pp, b := range allProfiles {
+		agents := len(tally.profileAgents[pp])
+		if agents == 0 {
+			agents = len(tokenTally.profileAgents[pp])
+		}
 		profiles = append(profiles, &v1.ProfileCost{Profile: pp.profile, Phase: pp.phase, Tokens: b.tokens(),
-			Usd: round2(b.usd), Agents: int32(len(b.sessions))})
+			Usd: round2(b.usd), Agents: int32(agents)})
 	}
 	sort.Slice(profiles, func(i, j int) bool {
 		if profiles[i].Tokens != profiles[j].Tokens {
