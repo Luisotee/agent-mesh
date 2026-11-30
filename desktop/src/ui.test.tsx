@@ -1707,7 +1707,9 @@ describe('ModelControl and vendor icons', () => {
   it('the picker\'s chip names the model and effort, and says what a reopen under way will switch to', () => {
     const { host, a, wrap } = control()
     const { unmount } = render(wrap(<ModelPicker host={host} agent={a} />))
-    expect(screen.getByTestId('model-chip')).toHaveTextContent('sonnet · high')
+    const chip = screen.getByTestId('model-chip')
+    expect(within(chip).getByText('sonnet')).toBeInTheDocument()
+    expect(within(chip).getByText('high')).toBeInTheDocument()
     unmount()
     render(wrap(<ModelPicker host={host} agent={{ ...a, pendingReopen: create(ReopenSchema, { model: 'opus' }) }} />))
     expect(screen.getByTestId('model-chip')).toHaveTextContent('→ opus')
@@ -1799,6 +1801,18 @@ describe('ModelControl and vendor icons', () => {
     await waitFor(() => expect(client.checkModels).toHaveBeenCalledTimes(1))
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'opus' }))
     await waitFor(() => expect(model.store.getState().notices.map((n) => n.text)).toEqual(['app-c already runs on sonnet at high effort']))
+  })
+
+  it('shows a reading row in the menu while the host\'s models are on their way', async () => {
+    const { host, a, wrap, client } = control()
+    let resolve!: (v: typeof kinds) => void
+    client.checkModels.mockImplementation(() => new Promise((r) => { resolve = r }))
+    render(wrap(<ModelPicker host={host} agent={a} />))
+    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
+    expect(await screen.findByRole('status', { name: 'Reading the models' })).toBeInTheDocument()
+    resolve(kinds)
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Reading the models' })).toBeNull())
+    expect(await screen.findByRole('menuitemradio', { name: 'opus' })).toBeInTheDocument()
   })
 
   it('asks the host for its models again when the first answer failed', async () => {
