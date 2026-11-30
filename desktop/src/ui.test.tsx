@@ -1710,6 +1710,8 @@ describe('ModelControl and vendor icons', () => {
     const chip = screen.getByTestId('model-chip')
     expect(within(chip).getByText('sonnet')).toBeInTheDocument()
     expect(within(chip).getByText('high')).toBeInTheDocument()
+    // The old "model · effort" string is gone: two chips, no separator text between them.
+    expect(chip).not.toHaveTextContent(' · ')
     unmount()
     render(wrap(<ModelPicker host={host} agent={{ ...a, pendingReopen: create(ReopenSchema, { model: 'opus' }) }} />))
     expect(screen.getByTestId('model-chip')).toHaveTextContent('→ opus')
@@ -1816,6 +1818,35 @@ describe('ModelControl and vendor icons', () => {
     resolve(kinds)
     await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull())
     expect(await screen.findByRole('menuitemradio', { name: 'opus' })).toBeInTheDocument()
+  })
+
+  it('ignores a models read whose key another read replaced before its answer came', async () => {
+    const { host, a, wrap, client } = control()
+    let resolveOld!: (v: typeof kinds) => void
+    let resolveNew!: (v: typeof kinds) => void
+    client.checkModels.mockImplementationOnce(() => new Promise((r) => { resolveOld = r })).mockImplementationOnce(() => new Promise((r) => { resolveNew = r }))
+    const { rerender } = render(wrap(<ModelPicker host={host} agent={a} />))
+    screen.getByRole('button', { name: /^Model: / }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(client.checkModels).toHaveBeenCalledTimes(1)
+    // The key changes (another kind) and its read starts: only that answer may fill the menu.
+    rerender(wrap(<ModelPicker host={host} agent={{ ...a, kind: 'agy' }} />))
+    await userEvent.hover(screen.getByRole('button', { name: /^Model: / }))
+    expect(client.checkModels).toHaveBeenCalledTimes(2)
+    resolveOld(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'claude', listed: [create(ModelFamilyEntrySchema, { family: 'old-opus' })] })] }))
+    // Flush the old answer's handlers: without the guard they would have cleared the skeleton and shown its family.
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
+    resolveNew(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: [create(ModelFamilyEntrySchema, { family: 'new-gemini' })] })] }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull()
+    expect(screen.getByRole('menuitemradio', { name: 'new-gemini' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
   })
 
   it('asks the host for its models again when the first answer failed', async () => {
