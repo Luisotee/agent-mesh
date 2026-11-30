@@ -22,6 +22,8 @@ import dev.agentmesh.gen.agentmesh.v1.ListMessagesResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.Setting
+import dev.agentmesh.gen.agentmesh.v1.Schedule
+import dev.agentmesh.gen.agentmesh.v1.ScheduleRun
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -59,9 +61,35 @@ class RecordingApi : MeshApi {
     var revokedSelf = 0
     var failRevokeSelf: Exception? = null
 
+    /** The host's schedules, and the toggles the screen asked for. */
+    var schedules: List<Schedule> = emptyList()
+    var scheduleRuns: Map<String, List<ScheduleRun>> = emptyMap()
+    val scheduleToggles = mutableListOf<Pair<String, Boolean>>()
+    var schedulesError: Exception? = null
+
     override suspend fun revokeSelf() {
         failRevokeSelf?.let { throw it }
         revokedSelf++
+    }
+
+    override suspend fun listSchedules(): List<Schedule> {
+        schedulesError?.let { throw it }
+        return schedules
+    }
+
+    override suspend fun listScheduleRuns(scheduleId: String, limit: Int): List<ScheduleRun> =
+        scheduleRuns[scheduleId].orEmpty().take(limit)
+
+    override suspend fun enableSchedule(id: String): Schedule {
+        schedulesError?.let { throw it }
+        scheduleToggles += id to true
+        return schedules.first { it.id == id }
+    }
+
+    override suspend fun disableSchedule(id: String): Schedule {
+        schedulesError?.let { throw it }
+        scheduleToggles += id to false
+        return schedules.first { it.id == id }
     }
 
     override suspend fun hello(): HelloResponse = CompletableDeferred<HelloResponse>().await()
@@ -79,10 +107,55 @@ class RecordingApi : MeshApi {
         return ListMessagesResponse.newBuilder().addAllMessages(page).setMore(idx + 1 < all.size).build()
     }
 
-    override suspend fun sendMessage(to: String, type: MessageType, body: String): Message {
+    /** A task's "Plan first": the tier the last send planned on (null: not a planning task). */
+    @Volatile var lastPlan: String? = null
+
+    @Volatile var resumeError = ""
+
+    override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): dev.agentmesh.gen.agentmesh.v1.SendMessageResponse {
         failSend?.let { throw it }
         sent += Triple(to, type, body)
-        return message("sent-${sent.size}", from = "me", to = to, type = type, body = body, at = 90_000L + sent.size)
+        lastPlan = if (plan) tier else null
+        return dev.agentmesh.gen.agentmesh.v1.SendMessageResponse.newBuilder()
+            .setMessage(message("sent-${sent.size}", from = "me", to = to, type = type, body = body, at = 90_000L + sent.size))
+            .setResumeError(resumeError).build()
+    }
+
+    /** What `GetAgentProgress` answers, by agent; a context of 0 tokens and no marks when unset. */
+    @Volatile var progress: Map<String, dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse> = emptyMap()
+    var progressReads = 0
+
+    override suspend fun getAgentProgress(agent: String): dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse {
+        progressReads++
+        return progress[agent] ?: dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse.newBuilder().setSupported(true).build()
+    }
+
+    /** What `ListAgentCommands` answers; null keeps the list empty (a CLI with no list). */
+    @Volatile var agentCommands: dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse? = null
+    var commandReads = 0
+
+    override suspend fun listAgentCommands(agent: String): dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse {
+        commandReads++
+        return agentCommands ?: dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse.newBuilder().setSupported(false).build()
+    }
+
+    /** The suggested prompt, or empty. */
+    @Volatile var suggestion: String = ""
+    var suggestionReads = 0
+
+    override suspend fun getPromptSuggestion(agent: String): String {
+        suggestionReads++
+        return suggestion
+    }
+
+    /** Files stored by `AddAttachment`: the agent, the name and the bytes. */
+    val attachments = java.util.Collections.synchronizedList(mutableListOf<Triple<String, String, ByteArray>>())
+    @Volatile var attachError: Exception? = null
+
+    override suspend fun addAttachment(agent: String, name: String, data: ByteArray): String {
+        attachError?.let { throw it }
+        attachments += Triple(agent, name, data)
+        return "/home/u/.agent-mesh/attachments/$name"
     }
 
     override suspend fun approveAgent(agent: String): Message {
@@ -282,6 +355,17 @@ class RecordingApi : MeshApi {
         waitingListings++
         failWaiting?.let { throw it }
         return waitingList ?: throw ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method")
+    }
+
+    /** What `ListAgentWaits` answers; null is a host too old to have the action. */
+    @Volatile var agentWaitRows: List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow>? = null
+    var agentWaitListings = 0
+    @Volatile var failAgentWaits: Exception? = null
+
+    override suspend fun listAgentWaits(): List<dev.agentmesh.gen.agentmesh.v1.AgentWaitRow> {
+        agentWaitListings++
+        failAgentWaits?.let { throw it }
+        return agentWaitRows ?: throw ApiException(com.connectrpc.Code.UNIMPLEMENTED, "unknown method")
     }
 
     /** Pull requests by run id. */

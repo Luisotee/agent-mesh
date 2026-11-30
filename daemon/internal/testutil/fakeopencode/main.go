@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -247,6 +248,7 @@ func main() {
 			"permission": os.Getenv("OPENCODE_PERMISSION"),
 			"autoupdate": os.Getenv("OPENCODE_DISABLE_AUTOUPDATE"),
 			"role":       os.Getenv("AGENT_MESH_ROLE"),
+			"xdg_config": os.Getenv("XDG_CONFIG_HOME"),
 		}
 		if f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 			b, _ := json.Marshal(rec)
@@ -571,6 +573,23 @@ func writeAssistantMessage(db *sql.DB, sid, mid, providerID, modelID string, cre
 	}
 	if errObj != nil {
 		msg["error"] = errObj
+	}
+	if v := os.Getenv("FAKEOPENCODE_TOKENS"); v != "" {
+		// "input,output[,cacheRead,cacheWrite]"
+		parts := strings.Split(v, ",")
+		n := func(i int) int64 {
+			if i >= len(parts) {
+				return 0
+			}
+			x, _ := strconv.ParseInt(strings.TrimSpace(parts[i]), 10, 64)
+			return x
+		}
+		msg["tokens"] = map[string]any{"input": n(0), "output": n(1), "cache": map[string]any{"read": n(2), "write": n(3)}}
+	}
+	if v := os.Getenv("FAKEOPENCODE_COST"); v != "" {
+		if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
+			msg["cost"] = f
+		}
 	}
 	data, _ := json.Marshal(msg)
 	_, _ = db.Exec(`INSERT OR REPLACE INTO message (id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?)`,

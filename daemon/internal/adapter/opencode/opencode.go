@@ -191,8 +191,14 @@ func (a *Adapter) DescribeModel(context.Context, *connect.Request[adapterv1.Desc
 
 // ModelCost is a model's token pricing from `opencode models --verbose`.
 type ModelCost struct {
-	Input  *float64 `json:"input"`
-	Output *float64 `json:"output"`
+	Input  *float64   `json:"input"`
+	Output *float64   `json:"output"`
+	Cache  ModelCache `json:"cache"`
+}
+
+type ModelCache struct {
+	Read  *float64 `json:"read"`
+	Write *float64 `json:"write"`
 }
 
 // ModelCaps is a model's capabilities from `opencode models --verbose`.
@@ -216,6 +222,7 @@ type ModelInfo struct {
 	Capabilities ModelCaps      `json:"capabilities"`
 	Variants     map[string]any `json:"variants"`
 	Limit        ModelLimits    `json:"limit"`
+	Family       string         `json:"family"`
 }
 
 var modelHeaderRE = regexp.MustCompile(`(?m)^([A-Za-z0-9_.-]+/[A-Za-z0-9_.:@/-]+)[ \t]*\r?$`)
@@ -828,14 +835,46 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	// The mesh's skills, per launch and never installed into the user's own config: the share's `skills/` folder is in
 	// OpenCode's own SKILL.md format, and an inline source list replaces the user's paths for this launch, which is
 	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a
-	// worker, a planner, an asker and a reviewer, whose listing is tokens they do not spend; a root keeps them (a plain
-	// OpenCode chat started from the app is a root, and a root starts meshes).
+	// worker, a planner, an asker and a reviewer, whose listing is tokens they do not spend, lean or not; a root keeps
+	// them (a plain OpenCode chat started from the app is a root, and a root starts meshes).
 	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
 		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
 		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
 			perm["skill"] = map[string]string{
 				"delegate": "deny", "delegate-review": "deny", "find-peers": "deny", "harvest-peers": "deny",
 			}
+		}
+	}
+	if m.Lean != nil {
+		// A lean launch (the daemon's `opencode.*` settings): the skill IDs a role has no use for are hidden too (a
+		// deny keeps them out of the listing), and the tools a role doesn't use are off (each schema costs every
+		// call). A root keeps `question`: its terminal is the user's (the plugin refuses it only for a worker).
+		if len(m.Lean.HiddenSkills) > 0 {
+			skill := map[string]string{}
+			if have, ok := perm["skill"].(map[string]string); ok {
+				for id, v := range have {
+					skill[id] = v
+				}
+			}
+			for _, id := range m.Lean.HiddenSkills {
+				skill[id] = "deny"
+			}
+			perm["skill"] = skill
+		}
+		if len(m.Lean.DenyTools) > 0 {
+			tools := map[string]any{}
+			for _, name := range m.Lean.DenyTools {
+				if name == "question" && m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+					continue
+				}
+				tools[name] = false
+			}
+			if len(tools) > 0 {
+				agentCfg["tools"] = tools
+			}
+		}
+		if m.Lean.Lean {
+			cfg["experimental"] = map[string]any{"image_generate": false, "video_generate": false}
 		}
 	}
 	// The MCP servers the daemon chose for this launch (the user's Claude config read through `claude.mcp`,
@@ -871,6 +910,12 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			plugins = append(plugins, guard("edit-guard.js"))
 		}
 		cfg["plugin"] = plugins
+	}
+	// The title agent is a second model call a session, so only a lean launch turns it off.
+	if m.Lean.GetLean() {
+		if agents, ok := cfg["agent"].(map[string]any); ok {
+			agents["title"] = map[string]any{"disable": true}
+		}
 	}
 	// An OpenCode Go conversation compacts at the mesh's threshold (OpenCode would otherwise use the model's ~1M
 	// context). OpenCode requires all three `limit` keys, so context and output come from the listing.

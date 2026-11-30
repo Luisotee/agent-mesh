@@ -101,6 +101,10 @@ message LeanLaunch {
   string mcp_config_path = 5;
   // Pass `--system-prompt-snapshot off` on resume so tools added after the initial lean turn appear in requests.
   bool disable_prompt_snapshot = 6;
+  // The launch is lean (`opencode.lean`): OpenCode's title agent and image/video generators are off (each is an
+  // extra model call). False while a lean launch still carries its MCP file (`mcp_config_path`), which is not a
+  // strip.
+  bool lean = 7;
 }
 
 message WorktreeFile {

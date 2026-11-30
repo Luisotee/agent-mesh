@@ -353,6 +353,8 @@ test('a repo is kept from free models by a switch in its project settings, opene
 
 test('the usage and cost screen asks the host for what mesh usage and mesh cost print', async () => {
   const { page } = app
+  // The shipped per-plan default leaves agy at 100 (only Claude is reserved): this test wants an agy reserve.
+  await host.client().setSetting({ key: 'quota_stop.agy', value: { kind: { case: 'numberValue', value: 90 } } })
   await page.getByRole('button', { name: /^Quota.*open usage and cost/ }).click()
   const panel = page.getByRole('region', { name: 'Usage' })
   await panel.getByRole('heading', { name: /Usage and cost of local/ }).waitFor()

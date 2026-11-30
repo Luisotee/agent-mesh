@@ -137,3 +137,24 @@ func TestGoStallWithALockedMeterGoesLimited(t *testing.T) {
 		}
 	}
 }
+
+// A bare `quota_stop` (a host's line for Claude) does not reserve OpenCode Go: Go's own default is 100. Its own key
+// still does.
+func TestGoReserveIgnoresABareQuotaStop(t *testing.T) {
+	w := startReopen(t, fastPass)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	repo := gitRepo(t)
+	w.set(t, "quota_stop", 85)
+	writeGoMeter(t, w.state, 86) // over the bare line, under Go's default
+	if _, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
+		RunId: run.Id, Repo: repo, Slug: "go-bare", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind, Model: goDeepseek})); err != nil {
+		t.Errorf("a bare quota_stop must not reserve Go (its own default is 100): %v", err)
+	}
+	w.set(t, "quota_stop.opencode-go", 85)
+	_, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
+		RunId: run.Id, Repo: repo, Slug: "go-own", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind, Model: goDeepseek}))
+	if err == nil || !strings.Contains(err.Error(), "quota_stop.opencode-go") {
+		t.Errorf("Go's own reserve at 85 must refuse a named Go model, got %v", err)
+	}
+}

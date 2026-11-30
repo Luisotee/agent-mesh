@@ -22,6 +22,13 @@ fun pendingText(a: Agent): String {
     return if (to.isNotEmpty()) "Switching to $to$why…" else "Reopening$why…"
 }
 
+/**
+ * The family [model] runs on, among [families]: the longest one it contains, so `opencode/gpt-5-codex` is not also
+ * `opencode/gpt-5` (the desktop's rule, `desktop/src/components/model-picker.tsx`).
+ */
+fun currentFamily(families: List<String>, model: String): String =
+    families.filter { model.contains(it, ignoreCase = true) }.maxByOrNull { it.length }.orEmpty()
+
 /** The families the host lists for a CLI kind, from a `CheckModels` answer. */
 fun familiesOf(r: CheckModelsResponse, kind: String): List<String> = r.kindsList.firstOrNull { it.kind == kind }?.listedList?.map { it.family }.orEmpty()
 

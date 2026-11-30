@@ -8,6 +8,7 @@ import dev.agentmesh.android.derive.ago
 import dev.agentmesh.android.derive.sentAgo
 import dev.agentmesh.android.derive.costView
 import dev.agentmesh.android.derive.dockTiles
+import dev.agentmesh.android.derive.currentFamily
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.resetText
@@ -77,6 +78,13 @@ class DockModelsUsageTest {
         val r = CheckModelsResponse.newBuilder().addKinds(KindModels.newBuilder().setKind("claude").addListed(ModelFamilyEntry.newBuilder().setFamily("opus")).addListed(ModelFamilyEntry.newBuilder().setFamily("sonnet"))).build()
         assertEquals(listOf("opus", "sonnet"), familiesOf(r, "claude"))
         assertEquals(emptyList<String>(), familiesOf(r, "agy"))
+    }
+
+    @Test fun `the current family is the longest one the model contains`() {
+        val families = listOf("opencode/gpt-5", "opencode/gpt-5-codex")
+        assertEquals("opencode/gpt-5-codex", currentFamily(families, "opencode/gpt-5-codex"))
+        assertEquals("opencode/gpt-5", currentFamily(families, "opencode/gpt-5"))
+        assertEquals("", currentFamily(families, "claude-opus-4-5"))
     }
 
     @Test fun `quota bars, the reserve and what is at it`() {
