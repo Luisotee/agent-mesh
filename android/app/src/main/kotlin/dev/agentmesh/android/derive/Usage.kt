@@ -19,11 +19,22 @@ class QuotaBar(
     val resetsAtMs: Long?,
     /** Past the CLI's reviews-only line, under the reserve: the host starts only PR reviews on it. */
     val reviewsOnly: Boolean = false,
+    /** The percent used at which this window's reserve is: `quota_stop` for the five-hour one, `quota_stop_weekly` for a weekly one. */
+    val reserve: Int = 100,
 )
 
-class AgyRow(val group: String, val label: String, val left: Int, val resets: String, val atReserve: Boolean, val reviewsOnly: Boolean = false)
+class AgyRow(
+    val group: String, val label: String, val left: Int, val resets: String, val atReserve: Boolean,
+    val reviewsOnly: Boolean = false,
+    /** The percent used at which this row's reserve is: `quota_stop` for a short row, `quota_stop_weekly` for a weekly one. */
+    val reserve: Int = 100,
+)
 
-class AgyTier(val tier: String, val model: String, val left: Int?, val notes: List<String>)
+class AgyTier(
+    val tier: String, val model: String, val left: Int?, val notes: List<String>,
+    /** The agy row the tier's model draws on, as the host matched it (empty from an older host, or when none matched). */
+    val group: String = "", val label: String = "",
+)
 
 class UsageView(
     /** The percent of a five-hour quota used at which the host starts nothing new (`quota_stop`). */
@@ -53,12 +64,21 @@ fun usageView(u: GetUsageResponse): UsageView {
     val reserveWeekly = if (split) u.quotaStopWeekly else reserve
     val claude = u.claude.windowsList.map { w ->
         // The host says which windows are at the reserve (a window whose reset has passed isn't, whatever it last read).
-        QuotaBar(w.key, w.label, w.used, w.label in u.claude.atReserveList, if (w.hasResetsAt()) w.resetsAt.toMillis() else null, w.label in u.claude.reviewsOnlyList)
+        QuotaBar(
+            w.key, w.label, w.used, w.label in u.claude.atReserveList, if (w.hasResetsAt()) w.resetsAt.toMillis() else null,
+            w.label in u.claude.reviewsOnlyList,
+            if (split) w.reserve else if (w.key == "five_hour") reserve else reserveWeekly,
+        )
     }
     // agy reports what is left; the host says which rows are at their line (a weekly row has the weekly reserve). A host that
     // predates the weekly reserve sends no flags: its one reserve, from `min_quota`, is read as before.
-    val agy = u.agyRowsList.map { AgyRow(it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly) }
-    val tiers = u.agyTiersList.map { AgyTier(it.tier, it.model, if (it.hasLeft) it.left else null, it.notesList) }
+    val agy = u.agyRowsList.map {
+        AgyRow(
+            it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly,
+            if (Regex("week", RegexOption.IGNORE_CASE).containsMatchIn(it.label)) reserveWeekly else reserve,
+        )
+    }
+    val tiers = u.agyTiersList.map { AgyTier(it.tier, it.model, if (it.hasLeft) it.left else null, it.notesList, it.group, it.label) }
     val warnings = claude.filter { it.atReserve }.map { "Claude ${it.label}" } + agy.filter { it.atReserve }.map { "agy ${it.group} ${it.label}" }
     val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { "Claude ${it.label}" } + agy.filter { it.reviewsOnly }.map { "agy ${it.group} ${it.label}" }
     return UsageView(
@@ -67,19 +87,87 @@ fun usageView(u: GetUsageResponse): UsageView {
     )
 }
 
-/** One line of the drawer's quota footer. */
-class QuotaLine(val label: String, val used: Double, val atReserve: Boolean, val resetsAtMs: Long?)
+/** One bar of the drawer's quota footer: a line of a provider. */
+class QuotaLine(
+    /** What the bar says: "5h", "7d", an agy row's name. */
+    val label: String,
+    /** The window in words. */
+    val title: String,
+    /** Percent used, 0 to 100. */
+    val used: Double,
+    val atReserve: Boolean,
+    /** The percent used at which this bar's reserve is (its own: five-hour and weekly differ). */
+    val reserve: Int,
+    /** Past the reviews-only line: the host starts only PR reviews on it. */
+    val reviewsOnly: Boolean = false,
+    val resetsAtMs: Long? = null,
+    /** agy gives its reset as text ("1h"), not a time. */
+    val resetsIn: String = "",
+)
+
+/** A provider's bars, under its mark. */
+class QuotaSection(val vendor: String, val name: String, val lines: List<QuotaLine>)
 
 /** The tone of a quota line: ok below the reserve, warn from it on, over when used up. */
 enum class QuotaTone { Ok, Warn, Over }
 
-val QuotaLine.tone: QuotaTone get() = if (used >= 100) QuotaTone.Over else if (atReserve) QuotaTone.Warn else QuotaTone.Ok
+val QuotaLine.tone: QuotaTone get() = if (used >= 100) QuotaTone.Over else if (atReserve || reviewsOnly) QuotaTone.Warn else QuotaTone.Ok
 
-/** The compact reading the drawer shows (the desktop's `quotaRows`): Claude's windows, and agy's fullest row; empty without a reading. */
-fun quotaLines(v: UsageView): List<QuotaLine> {
-    val rows = v.claude.map { QuotaLine("Claude ${it.label}", it.used, it.atReserve, it.resetsAtMs) }.toMutableList()
-    v.agy.minByOrNull { it.left }?.let { rows.add(QuotaLine("agy ${it.group} ${it.label}".trim(), 100.0 - it.left, it.atReserve, null)) }
-    return rows
+/** "five_hour" and "seven-day window" read "5h" and "7d"; the model windows keep their model ("7d Opus"). */
+private fun windowLabel(key: String, label: String): String {
+    val k = "$key $label".lowercase()
+    val base = when {
+        Regex("five.?hour|\\b5h\\b").containsMatchIn(k) -> "5h"
+        Regex("seven.?day|weekly|\\b7d\\b").containsMatchIn(k) -> "7d"
+        else -> ""
+    }
+    if (base.isEmpty()) return label
+    val model = when {
+        "opus" in k -> "Opus"
+        "sonnet" in k -> "Sonnet"
+        else -> ""
+    }
+    return if (model.isNotEmpty()) "$base $model" else base
+}
+
+private fun minorWindow(key: String, label: String) = Regex("opus|sonnet", RegexOption.IGNORE_CASE).containsMatchIn("$key $label")
+
+/** Whether a tier of the chain starts on the model an agy row measures: the host's match, else the names overlapping. */
+private fun rowIsUsed(r: AgyRow, tiers: List<AgyTier>): Boolean {
+    val names = listOf(r.group, r.label).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+    return tiers.any { t ->
+        if (t.group.isNotEmpty() || t.label.isNotEmpty()) return@any t.group == r.group && t.label == r.label
+        val m = t.model.trim().lowercase()
+        m.isNotEmpty() && names.any { it.contains(m) || m.contains(it) }
+    }
+}
+
+/**
+ * What the drawer's footer shows of the quota, a section per provider (the desktop's `quotaSections`): Claude's short
+ * windows ("5h", "7d"; its Opus and Sonnet windows wait until one is at the reserve or reviews-only) and the agy rows a
+ * tier of the chain starts on (else the fullest row). With no reading, no sections.
+ */
+fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
+    val v = usageView(u)
+    val sections = ArrayList<QuotaSection>()
+    val claude = v.claude
+        .filter { !minorWindow(it.key, it.label) || it.atReserve || it.reviewsOnly }
+        .map { QuotaLine(windowLabel(it.key, it.label), "Claude ${it.label}", it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs) }
+    if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude", claude))
+    // With no tier to say what is used, the fullest row stands for agy; with tiers, the rows they start on.
+    val named = if (v.tiers.any { it.model.isNotEmpty() }) v.agy.filter { it.atReserve || it.reviewsOnly || rowIsUsed(it, v.tiers) } else emptyList()
+    val used = if (named.isNotEmpty()) named else v.agy.sortedBy { it.left }.take(1)
+    val chosen = used.sortedBy { it.left }.take(3)
+    // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
+    fun clash(r: AgyRow) = chosen.count { (it.label.ifEmpty { it.group }) == (r.label.ifEmpty { r.group }) } > 1
+    val agy = chosen.map {
+        QuotaLine(
+            if (clash(it)) "${it.group} ${it.label}".trim() else it.label.ifEmpty { it.group },
+            "agy ${it.group} ${it.label}".trim(), 100.0 - it.left, it.atReserve, it.reserve, it.reviewsOnly, resetsIn = it.resets,
+        )
+    }
+    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy", agy))
+    return sections
 }
 
 /** When a window resets, as a span from [nowMs] ("resets in 2 h 10 min") within a day, else the day and time. */

@@ -71,11 +71,13 @@ class SidebarTest {
     private val opened = mutableListOf<Triple<String, String, Tab>>()
     private val actions = SidebarActions(
         openAgent = { h, ag, t -> opened += Triple(h, ag, t) }, home = {}, settings = {}, live = {}, usage = { opened += Triple("usage", it, Tab.Overview) },
-        newLead = { _, _ -> }, addAgent = { _, _ -> }, addProject = {},
+        newLead = { _, _ -> }, addAgent = { _, _ -> }, addProject = {}, newAgent = { h, r, k -> newAgents += Triple(h, r, k) },
         openShell = { h, s -> shellsOpened += h to s }, newShell = { h, r -> shellsStarted += h to r },
     )
     private val shellsOpened = mutableListOf<Pair<String, String>>()
     private val shellsStarted = mutableListOf<Pair<String, String>>()
+
+    private val newAgents = mutableListOf<Triple<String, String, String>>()
 
     private fun drawer(current: Pair<String, String>? = null) = compose.setContent {
         CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { SidebarContent(rememberSidebar(), current, actions) } }
@@ -222,9 +224,11 @@ class SidebarTest {
         val rt = host("wsl", runs, team)
         drawer()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("quota-footer").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Claude 5 h").assertIsDisplayed()
-        compose.onNodeWithText("92%").assertIsDisplayed()
-        compose.onNodeWithText("agy Gemini Pro").assertIsDisplayed()
+        compose.onNodeWithTag("quota-section-Claude", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("5h", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("92%", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("quota-section-agy", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Pro", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("quota-wsl").performClick()
         assertEquals(listOf(Triple("usage", rt.hostId, Tab.Overview)), opened)
     }
@@ -367,5 +371,29 @@ class SidebarTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("shell-sh1").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("new-shell-shop-api").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Menu of the terminal").assertCountEquals(0)
+    }
+
+    @Test fun `a project's menu starts a plain agent on a CLI the host has`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        val rt = host("wsl", runs, team)
+        drawer()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("project-shop-api").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Menu of shop-api").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-agent-claude").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("new-agent-claude").performClick()
+        assertEquals(listOf(Triple(rt.hostId, shop, "claude")), newAgents)
+    }
+
+    @Test fun `a host that names its installed CLIs offers only those for a new agent`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        val conn = ConnState.Ready(HelloResponse.newBuilder().addCapabilities("clis").addClis("opencode").build())
+        val rt = host("wsl", runs, team, conn = conn)
+        drawer()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("project-shop-api").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Menu of shop-api").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-agent-opencode").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("new-agent-claude").assertCountEquals(0)
+        compose.onNodeWithTag("new-agent-opencode").performClick()
+        assertEquals(listOf(Triple(rt.hostId, shop, "opencode")), newAgents)
     }
 }

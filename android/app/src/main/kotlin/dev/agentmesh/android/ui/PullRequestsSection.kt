@@ -14,11 +14,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
@@ -26,17 +29,27 @@ import dev.agentmesh.gen.agentmesh.v1.PullRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** "open · checks passing", for a PR's row. */
-fun prSummary(p: PullRequest): String = buildString {
-    append(if (p.draft && p.state == "open") "draft" else p.state)
-    when (p.checks) {
-        "pass" -> append(" · checks passing")
-        "failing" -> append(" · checks failing")
-        "pending" -> append(" · checks running")
-    }
-    if (p.stale) append(" · not read lately")
-    if (p.held) append(" · merge held")
+/** The checks as one icon: ✓ passing, ✗ failing, ◐ running; empty with no checks. The wording is its content description. */
+fun checkGlyph(p: PullRequest): String = when (p.checks) {
+    "pass" -> "✓"
+    "failing" -> "✗"
+    "pending" -> "◐"
+    else -> ""
 }
+
+fun checkWords(p: PullRequest): String = when (p.checks) {
+    "pass" -> "checks passing"
+    "failing" -> "checks failing"
+    "pending" -> "checks running"
+    else -> ""
+}
+
+/** The other words of a PR's row: a draft, an old read, a held merge (the state and the checks have their own places). */
+fun prNotes(p: PullRequest): String = listOfNotNull(
+    if (p.draft && p.state == "open") "draft" else null,
+    if (p.stale) "not read lately" else null,
+    if (p.held) "merge held" else null,
+).joinToString(" · ")
 
 /**
  * The pull requests of a change worker, with what the user can do about each: look at it on GitHub, and hold its merge (or
@@ -47,9 +60,17 @@ fun PullRequestsSection(runtime: HostRuntime, agentId: String, canAct: Boolean) 
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val prs = state.pullRequests[agentId] ?: return
     if (prs.pullRequestsCount == 0) return
+    val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
+    val open = prs.pullRequestsList.filter { it.state == "open" }
+    val closed = prs.pullRequestsList.filter { it.state != "open" }
+    var openFold by rememberSaveable(agentId) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag("pull-requests")) {
         SectionHeader("Pull requests")
-        prs.pullRequestsList.forEach { androidx.compose.runtime.key(it.url) { PrRow(runtime, it, canAct, connected = state.conn is dev.agentmesh.android.store.ConnState.Ready) } }
+        open.forEach { androidx.compose.runtime.key(it.url) { PrRow(runtime, it, canAct, connected) } }
+        if (closed.isNotEmpty()) {
+            TextButton(onClick = { openFold = !openFold }, Modifier.testTag("pr-fold")) { Text("${if (openFold) "▾" else "▸"} Merged / closed (${closed.size})") }
+            if (openFold) closed.forEach { androidx.compose.runtime.key(it.url) { PrRow(runtime, it, canAct, connected) } }
+        }
     }
 }
 
@@ -79,8 +100,16 @@ private fun PrRow(runtime: HostRuntime, pr: PullRequest, canAct: Boolean, connec
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("pr-row")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("#${pr.number}", style = MaterialTheme.typography.bodyMedium)
-                Text(prSummary(pr), style = MaterialTheme.typography.bodySmall, color = if (pr.checks == "failing") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("#${pr.number}", style = MaterialTheme.typography.bodyMedium)
+                    if (pr.state != "open") Text(pr.state, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (checkGlyph(pr).isNotEmpty()) Text(
+                        checkGlyph(pr), style = MaterialTheme.typography.bodySmall,
+                        color = if (pr.checks == "failing") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { contentDescription = checkWords(pr) },
+                    )
+                }
+                if (prNotes(pr).isNotEmpty()) Text(prNotes(pr), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (pr.url.startsWith("https://")) TextButton(onClick = { uri.openUri(pr.url) }) { Text("Open") }
             if (canAct && pr.state == "open") {

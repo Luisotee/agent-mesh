@@ -121,6 +121,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     var spawn by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var shellProblem by remember { mutableStateOf<String?>(null) }
+    var newAgentProblem by remember { mutableStateOf<String?>(null) }
     val reduced = LocalReducedMotion.current
     // The slide stands still under reduced motion.
     fun closeDrawer(then: () -> Unit) { scope.launch { if (reduced) drawer.snapTo(DrawerValue.Closed) else drawer.close() }; then() }
@@ -132,6 +133,20 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         usage = { h -> closeDrawer { nav.navigate(Routes.usage(h)) } },
         newLead = { h, repo -> closeDrawer { spawn = "$h\n$repo\n" } },
         addAgent = { h, run -> closeDrawer { spawn = "$h\n\n$run" } },
+        // A plain agent: the run and its taskless root, then its chat. A refusal leaves no empty run behind (the runtime stops it).
+        newAgent = { h, repo, kind ->
+            closeDrawer {}
+            scope.launch {
+                try {
+                    val agent = runtimes[h]?.newPlainAgent(repo, kind) ?: return@launch
+                    openAgent(h, agent.id, Tab.Chat)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    newAgentProblem = dev.agentmesh.android.chat.say(e)
+                }
+            }
+        },
         addProject = { h -> closeDrawer { adding = h } },
         activity = { closeDrawer { nav.navigate(Routes.ACTIVITY) { launchSingleTop = true } } },
         openShell = { h, s -> closeDrawer { openShell(h, s) } },
@@ -163,6 +178,12 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     }
     spawn?.split('\n')?.let { (host, repo, run) -> runtimes[host]?.let { rt -> SpawnSheet(rt, runId = run.ifEmpty { null }, onDismiss = { spawn = null }, repo = repo) } }
     adding?.let { host -> runtimes[host]?.let { rt -> AddProjectSheet(rt) { adding = null } } }
+    newAgentProblem?.let { why ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { newAgentProblem = null }, title = { Text("Couldn't start the agent") }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { newAgentProblem = null }) { Text("OK") } },
+        )
+    }
     shellProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { shellProblem = null }, title = { Text("Couldn't open a terminal") }, text = { Text(why, Modifier.testTag("shell-problem")) },

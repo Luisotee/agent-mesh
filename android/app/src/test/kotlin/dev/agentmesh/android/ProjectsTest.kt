@@ -6,7 +6,7 @@ import dev.agentmesh.android.derive.buildProjects
 import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.leadRows
 import dev.agentmesh.android.derive.projectKey
-import dev.agentmesh.android.derive.quotaLines
+import dev.agentmesh.android.derive.quotaSections
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.tone
 import dev.agentmesh.android.derive.usageView
@@ -14,6 +14,7 @@ import dev.agentmesh.android.derive.visibleProjects
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgyTierPick
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsageWindow
@@ -139,7 +140,7 @@ class ProjectsTest {
         assertEquals(1, searchProjects(rows, "shop").single().runs.size)
     }
 
-    @Test fun `the quota lines are Claude's windows and agy's fullest row, green then amber then red`() {
+    @Test fun `the quota footer is a section per provider, its short windows and the agy row that matters`() {
         val u = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
             .setClaude(
                 ClaudeUsage.newBuilder().addAtReserve("7 d").addAtReserve("Opus")
@@ -149,11 +150,34 @@ class ProjectsTest {
             )
             .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Pro").setLeft(60))
             .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Flash").setLeft(5))
-        val lines = quotaLines(usageView(u.build()))
-        assertEquals(listOf("Claude 5 h", "Claude 7 d", "Claude Opus", "agy Gemini Flash"), lines.map { it.label })
-        assertEquals(listOf(QuotaTone.Ok, QuotaTone.Warn, QuotaTone.Over, QuotaTone.Warn), lines.map { it.tone })
-        assertEquals(95.0, lines.last().used, 0.0)
-        assertFalse(quotaLines(usageView(GetUsageResponse.getDefaultInstance())).isNotEmpty())
+        val sections = quotaSections(u.build())
+        assertEquals(listOf("Claude", "agy"), sections.map { it.name })
+        assertEquals(listOf("5h", "7d", "Opus"), sections[0].lines.map { it.label })
+        assertEquals(listOf(QuotaTone.Ok, QuotaTone.Warn, QuotaTone.Over), sections[0].lines.map { it.tone })
+        // No tier says what agy is used for: the fullest row stands for it.
+        assertEquals(listOf("Flash"), sections[1].lines.map { it.label })
+        assertEquals(95.0, sections[1].lines.single().used, 0.0)
+        assertTrue(quotaSections(GetUsageResponse.getDefaultInstance()).isEmpty())
+    }
+
+    @Test fun `an agy row a tier starts on is the one the footer shows, and minor windows wait for the reserve`() {
+        val u = GetUsageResponse.newBuilder().setQuotaStop(90)
+            .setClaude(
+                ClaudeUsage.newBuilder()
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("five_hour").setLabel("five-hour window").setUsed(40.0).setReserve(80))
+                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("seven_day_opus").setLabel("seven-day Opus window").setUsed(20.0)),
+            )
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Pro").setLeft(80))
+            .addAgyRows(AgyUsageRow.newBuilder().setGroup("Gemini").setLabel("Flash").setLeft(30))
+            .addAgyTiers(AgyTierPick.newBuilder().setTier("mid").setModel("gemini-3-pro").setGroup("Gemini").setLabel("Pro"))
+            .setSplitReserves(true).setQuotaStopWeekly(70).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
+            .build()
+        val sections = quotaSections(u)
+        // The Opus window is minor and off its reserve: it is left to Usage and cost.
+        assertEquals(listOf("5h"), sections[0].lines.map { it.label })
+        assertEquals(80, sections[0].lines.single().reserve)
+        assertEquals(listOf("Pro"), sections[1].lines.map { it.label })
+        assertEquals(20.0, sections[1].lines.single().used, 0.0)
     }
 
     @Test fun `a typed path is made the way the runs name it`() {

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -319,7 +320,7 @@ class ParityScreensTest {
         show { AgentScreen(rt, "w1", {}) }
         compose.onNodeWithTag("details-open").performClick()
         compose.onNodeWithText("#7").assertIsDisplayed()
-        compose.onNodeWithText("open · checks failing").assertIsDisplayed()
+        compose.onNodeWithContentDescription("checks failing").assertIsDisplayed()
         compose.onNodeWithTag("hold").performClick()
         compose.waitUntil(5_000) { api.holds.isNotEmpty() }
         assertEquals(listOf("https://github.com/o/r/pull/7" to false), api.holds.toList())
@@ -581,6 +582,23 @@ class ParityScreensTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("cost-error").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("per-agent").performClick()
         compose.waitUntil(5_000) { true in api.costAgents }
+    }
+    @Test fun `the pull requests are open first, then the merged and closed ones in a fold, with checks as icons`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            pullRequests = mapOf("r1" to listOf(agentPrs("w1", pr("w1", "https://github.com/o/r/pull/7", 7, checks = "pass"), pr("w1", "https://github.com/o/r/pull/8", 8, state = "merged", checks = "pass"))))
+        }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        waitUntilState(rt) { "w1" in it.pullRequests }
+        show { AgentScreen(rt, "w1", {}) }
+        compose.onNodeWithTag("details-open").performClick()
+        compose.onNodeWithText("#7").assertIsDisplayed()
+        compose.onAllNodesWithText("#8").assertCountEquals(0)
+        compose.onNodeWithContentDescription("checks passing").assertIsDisplayed()
+        compose.onNodeWithTag("pr-fold").performClick()
+        compose.onNodeWithText("#8").assertIsDisplayed()
+        compose.onNodeWithText("merged").assertIsDisplayed()
     }
 }
 
