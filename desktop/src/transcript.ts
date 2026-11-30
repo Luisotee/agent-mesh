@@ -31,6 +31,22 @@ export function withEarlier(t: Transcript, res: ReadTranscriptResponse): Transcr
   return { ...t, entries: [...res.entries, ...t.entries], start: res.startOffset, atStart: res.atStart }
 }
 
+/**
+ * What is held after the oldest entries were dropped while following the end: the newest `keep` entries (about), from a
+ * line's first entry (entries of one record line share its offset, so a cut inside a line would lose its earlier entries
+ * when the page is read back) and never between a tool call and its result. `start` moves to the first kept entry, which
+ * "Load earlier" reads back from. A transcript under `keep` entries, or whose cut falls past them, is unchanged.
+ */
+export function trimmed(t: Transcript, keep: number): Transcript {
+  if (t.entries.length <= keep) return t
+  let n = t.entries.length - keep
+  // A line's first entry, and one that starts a block: a tool's result does not (it would lose its call).
+  while (n < t.entries.length && (t.entries[n]!.offset === t.entries[n - 1]!.offset || t.entries[n]!.kind === TranscriptKind.TOOL_RESULT)) n++
+  if (n >= t.entries.length) return t
+  const entries = t.entries.slice(n)
+  return { ...t, entries, start: entries[0]!.offset, atStart: false }
+}
+
 export type Followed = { kind: 'more'; transcript: Transcript } | { kind: 'same' } | { kind: 'reload' }
 
 /**

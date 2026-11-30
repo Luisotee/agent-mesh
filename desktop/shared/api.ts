@@ -65,6 +65,14 @@ export interface SocketHandle {
   close(): void
 }
 
+/** The renderer's own memory figures, read by the preload for the journal (all in KB): V8's heap and Blink's allocations. */
+export interface RendererMetrics {
+  heapUsed: number
+  heapTotal: number
+  blinkAllocated: number
+  blinkTotal: number
+}
+
 export type AgentTabId = 'chat' | 'terminal'
 
 /** A desktop notification the renderer asks main to show. A later one with the same tag replaces the earlier. */

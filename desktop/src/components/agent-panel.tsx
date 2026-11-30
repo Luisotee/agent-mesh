@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { sendMessage } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -37,10 +37,16 @@ function AgentBody({ host, agentId, view }: { host: HostRuntime; agentId: string
   const hasTerminal = canTerminal && !!agent.terminalId
   // The terminal, when the agent has one; else the chat (its terminal went away).
   const shown = viewShown(tab, hasTerminal)
+  // Mounted when the CLI view is first shown, then kept: every open agent holding an xterm with 10,000 lines of scrollback
+  // attached to the live stream is what a restored session cost. After that, Chat | CLI keeps the terminal's scrollback.
+  const [hadTerminal, setHadTerminal] = useState(false)
+  useLayoutEffect(() => {
+    if (shown === 'terminal') setHadTerminal(true)
+  }, [shown])
   return (
     <article aria-label={agent.name} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
       <ChatView host={host} agentId={agent.id} active={shown === 'chat'} onTerminal={() => setTab('terminal')} />
-      {hasTerminal && <TerminalView host={host} agentId={agent.id} active={shown === 'terminal'} />}
+      {hasTerminal && hadTerminal && <TerminalView host={host} agentId={agent.id} active={shown === 'terminal'} />}
     </article>
   )
 }

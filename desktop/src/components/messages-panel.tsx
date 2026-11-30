@@ -11,6 +11,8 @@ import type { HostRuntime } from '@/model'
 import { Markdown } from './markdown'
 
 const LONG = 700
+/** What a collapsed card draws of its body: a preview, not the whole report (Streamdown parses what it renders). */
+const PREVIEW = 1200
 
 function fromName(m: Message): string {
   return m.from?.name || m.from?.id || 'someone'
@@ -56,7 +58,7 @@ export function MessageCard({ host, message: m, open }: { host: HostRuntime; mes
         <time className="text-muted-foreground">{stamp(m)}</time>
       </header>
       <div className={collapsed ? 'max-h-40 overflow-hidden [mask-image:linear-gradient(black_60%,transparent)]' : ''}>
-        <Markdown>{m.body}</Markdown>
+        <Markdown>{collapsed ? m.body.slice(0, PREVIEW) : m.body}</Markdown>
       </div>
       {long && !open && (
         <Button size="sm" variant="ghost" className="self-start" onClick={() => setExpanded((e) => !e)}>

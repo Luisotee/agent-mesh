@@ -159,13 +159,14 @@ export function TabBar() {
           return (
             <m.div
               key={tabKey(t)}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
+              // A new tab takes its width and fades in (a closed one gives both back), so the strip opens rather than jumps.
+              initial={{ opacity: 0, y: 6, width: 0 }}
+              animate={{ opacity: 1, y: 0, width: 'auto' }}
               exit={{ opacity: 0, width: 0, minWidth: 0, overflow: 'hidden', pointerEvents: 'none' }}
               transition={{ duration: still ? 0 : 0.14 }}
-              className="flex w-48 min-w-28 shrink self-end"
+              className="flex shrink-0 self-end overflow-hidden"
             >
-            <RowContextMenu entries={entriesOf(t, agent, label)} className="flex w-full min-w-0 self-end">
+            <RowContextMenu entries={entriesOf(t, agent, label)} className="flex w-48 min-w-28 shrink-0 self-end">
               <div
                 draggable
                 // Dropped on an edge of the main pane (`DropEdges`), the tab opens as a split there.

@@ -14,7 +14,7 @@ The workspace: open agents are **tabs** across hosts (each keeps the view it was
 
 ## Layout
 
-- `electron/`: the main process, kept thin. `bridge.ts` is the host bridge (below), `hosts.ts` the saved host list, `main.ts` the window, `window-input.ts` what it does with zoom keys, right-clicks and find in page, `preload.cts` the API the renderer gets (`window.desktop`, from `shared/api.ts`).
+- `electron/`: the main process, kept thin. `bridge.ts` is the host bridge (below), `hosts.ts` the saved host list, `main.ts` the window, `window-input.ts` what it does with zoom keys, right-clicks and find in page, `preload.cts` the API the renderer gets (`window.desktop`, from `shared/api.ts`), `metrics.ts` the memory journal: one JSON line every five minutes in `<userData>/metrics.jsonl` with `app.getAppMetrics()` and the renderer's heap and Blink figures (numbers only, from the preload; the file keeps its newest half past 5 MB).
 - `electron/local.ts`: finding the daemon on this machine, for the first run (below): a state dir on Linux and macOS, a WSL distro through `wsl.exe` on Windows; the renderer gets `window.desktop.local` (`detect`, `connect`, `fix`) and passes ids, never commands.
 - `electron/links.ts`: the pairing links the OS opens the app with: checked with `parsePairingLink`, kept until the window takes them (`links:take`), never acted on without the user.
 - `electron/shell.ts`: notifications, the tray and what closing the window means; it knows nothing of agents (`shell-rules.ts` holds its checks). `scripts/make-icons.mjs` draws the tray icons into `electron/icons.ts`.
