@@ -105,6 +105,11 @@ func Dial(ctx context.Context, r Route, token string) (*Client, error) {
 			return c, nil
 		}
 		firstErr = err
+		// A refusal over a working route (bad token, wrong host) is the answer: the relay would say the same, so
+		// fall back only when the direct route itself failed.
+		if !transportFailure(err) {
+			return nil, err
+		}
 	}
 	if r.RelayTCP != "" && r.RelayClientToken != "" {
 		c, err := try(false)
@@ -121,16 +126,25 @@ func Dial(ctx context.Context, r Route, token string) (*Client, error) {
 	return nil, firstErr
 }
 
+// transportFailure reports whether err is a route that failed rather than a host that answered and refused.
+func transportFailure(err error) bool {
+	var ce *connect.Error
+	return errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable
+}
+
 // Redeem exchanges a pairing link's one-time token for the other host's device token, over the route the link
 // carried (no token is needed for it).
 func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
 	c, err := New(r, "", true)
 	if err == nil {
+		defer func() { c.HTTP.CloseIdleConnections() }()
 		resp, rerr := c.Pairing.RedeemPairing(ctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
 		if rerr == nil {
-			c.HTTP.CloseIdleConnections()
 			return &Agent{Client: c, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
 				CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
+		}
+		if !transportFailure(rerr) {
+			return nil, rerr
 		}
 		err = rerr
 	}

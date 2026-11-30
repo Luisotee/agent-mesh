@@ -25,7 +25,8 @@ func (t *Tx) PutHost(h *v1.Host) error {
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO hosts (id, host_id, name, added_at, last_seen_at, unreachable, data)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET host_id = excluded.host_id, name = excluded.name,
-			last_seen_at = excluded.last_seen_at, unreachable = excluded.unreachable, data = excluded.data`,
+			added_at = excluded.added_at, last_seen_at = excluded.last_seen_at,
+			unreachable = excluded.unreachable, data = excluded.data`,
 		h.Id, h.HostId, h.Name, h.AddedAt.AsTime().UnixNano(), lastSeen, unreachable, b)
 	return err
 }

@@ -175,7 +175,8 @@ func TestGuestRunActsAsBridgeRootUnderItsScope(t *testing.T) {
 			t.Fatalf("bridge root may not rename its own run: %v", err)
 		}
 	}
-	// Roots may read across runs by design (a lead looks at another run); writes stay in the guest run.
+	// Roots may read across runs by design (a lead looks at another run); run work stays in the guest run. The
+	// bridge root holds ROOT's host-wide rights on B too (a paired host is trusted like a paired device).
 	if _, err := asBridge.ListAgents(context.Background(), connect.NewRequest(&v1.ListAgentsRequest{
 		RunId: other.Msg.Run.Id,
 	})); err != nil {

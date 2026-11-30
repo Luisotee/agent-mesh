@@ -133,6 +133,9 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 	if cert := agent.CertFingerprint; cert != "" && cert != p.CertFingerprint {
 		return nil, failedPrecondition("host %s answered with a different certificate than its link names", name)
 	}
+	if agent.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		return nil, failedPrecondition("host %s answered as %s, not as a host: remove it and pair again", name, agent.Class)
+	}
 	now := d.now()
 	h := &v1.Host{
 		Id:              ids.New("ho", 10),
@@ -148,6 +151,9 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 	}
 	link := hostLinkFile{HostID: agent.HostID, Token: agent.DeviceToken, CertFingerprint: p.CertFingerprint,
 		DirectURL: p.DirectURL, RelayURL: p.RelayURL, RelayTCP: p.RelayTCP, RelayClientToken: p.RelayClientToken}
+	// Keep the link in step with the row: a second pairing of the same host rewrites both, and a failed write must
+	// leave the link this state dir already had (the row it belongs to was not changed either).
+	prev, prevErr := os.ReadFile(d.paths.HostLink(agent.HostID))
 	if err := d.putHostLink(link); err != nil {
 		return nil, err
 	}
@@ -165,7 +171,11 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 		return nil
 	})
 	if werr != nil {
-		_ = os.Remove(d.paths.HostLink(agent.HostID))
+		if prevErr == nil {
+			_ = os.WriteFile(d.paths.HostLink(agent.HostID), prev, 0o600)
+		} else {
+			_ = os.Remove(d.paths.HostLink(agent.HostID))
+		}
 		return nil, werr
 	}
 	return connect.NewResponse(out), nil
