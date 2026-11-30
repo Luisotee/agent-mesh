@@ -1127,6 +1127,49 @@ func (t *Tx) PutModelLimit(kind, model string, until time.Time) error {
 	return err
 }
 
+// ModelLimitHit is one OpenCode free-model hit at a limit.
+type ModelLimitHit struct {
+	Kind             string
+	Model            string
+	HitAt            time.Time
+	ResetsAt         time.Time
+	TokensSinceReset int64
+}
+
+// AddModelLimitHit records that an OpenCode free model was hit at a limit.
+func (t *Tx) AddModelLimitHit(kind, model string, hitAt, resetsAt time.Time, tokensSince int64) error {
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO model_limit_hits (kind, model, hit_at, resets_at, tokens_since_reset)
+		VALUES (?, ?, ?, ?, ?)`, kind, model, nanos(hitAt), nanos(resetsAt), tokensSince)
+	return err
+}
+
+// PruneModelLimitHits drops free-model hits older than `before` (they are only shown for 7 days).
+func (t *Tx) PruneModelLimitHits(before time.Time) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limit_hits WHERE hit_at < ?`, nanos(before))
+	return err
+}
+
+// ModelLimitHits are the free-model hits of kind since `since`, oldest first.
+func (r Reader) ModelLimitHits(kind string, since time.Time) ([]ModelLimitHit, error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT kind, model, hit_at, resets_at, tokens_since_reset FROM model_limit_hits
+		WHERE kind = ? AND hit_at >= ? ORDER BY hit_at`, kind, nanos(since))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ModelLimitHit
+	for rows.Next() {
+		var h ModelLimitHit
+		var hitAt, resetsAt int64
+		if err := rows.Scan(&h.Kind, &h.Model, &hitAt, &resetsAt, &h.TokensSinceReset); err != nil {
+			return nil, err
+		}
+		h.HitAt, h.ResetsAt = time.Unix(0, hitAt), time.Unix(0, resetsAt)
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
 // DeleteModelLimit removes the hold recorded for (kind, model): the CLI answered again, so the limit is over.
 func (t *Tx) DeleteModelLimit(kind, model string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limits WHERE kind = ? AND model = ?`, kind, model)

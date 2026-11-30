@@ -100,6 +100,9 @@ message ModelPhaseCost {
   int64 total = 12;
   // The effort the agent ran at when it spent these tokens; empty for a conversation no event records an effort for.
   string effort = 13;
+  // What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+  // 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+  double provider_usd = 14;
 }
 
 // Deprecated: GetCostResponse.by_model now carries agy and OpenCode as well; this list is no longer filled.

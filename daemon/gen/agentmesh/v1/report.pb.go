@@ -639,7 +639,10 @@ type ModelPhaseCost struct {
 	// input + w1 + w5 + output, as AgentCost.total.
 	Total int64 `protobuf:"varint,12,opt,name=total,proto3" json:"total,omitempty"`
 	// The effort the agent ran at when it spent these tokens; empty for a conversation no event records an effort for.
-	Effort        string `protobuf:"bytes,13,opt,name=effort,proto3" json:"effort,omitempty"`
+	Effort string `protobuf:"bytes,13,opt,name=effort,proto3" json:"effort,omitempty"`
+	// What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+	// 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+	ProviderUsd   float64 `protobuf:"fixed64,14,opt,name=provider_usd,json=providerUsd,proto3" json:"provider_usd,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -763,6 +766,13 @@ func (x *ModelPhaseCost) GetEffort() string {
 		return x.Effort
 	}
 	return ""
+}
+
+func (x *ModelPhaseCost) GetProviderUsd() float64 {
+	if x != nil {
+		return x.ProviderUsd
+	}
+	return 0
 }
 
 // Deprecated: GetCostResponse.by_model now carries agy and OpenCode as well; this list is no longer filled.
@@ -2201,7 +2211,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x05input\x18\x04 \x01(\x03R\x05input\x12\x12\n" +
 	"\x04read\x18\x05 \x01(\x03R\x04read\x12\x16\n" +
 	"\x06output\x18\x06 \x01(\x03R\x06output\x12\x10\n" +
-	"\x03usd\x18\a \x01(\x01R\x03usd:\x02\x18\x01\"\xb8\x02\n" +
+	"\x03usd\x18\a \x01(\x01R\x03usd:\x02\x18\x01\"\xdb\x02\n" +
 	"\x0eModelPhaseCost\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
 	"\x05phase\x18\x02 \x01(\tR\x05phase\x12\x14\n" +
@@ -2218,7 +2228,8 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	" \x01(\x03R\x04read\x12\x16\n" +
 	"\x06output\x18\v \x01(\x03R\x06output\x12\x14\n" +
 	"\x05total\x18\f \x01(\x03R\x05total\x12\x16\n" +
-	"\x06effort\x18\r \x01(\tR\x06effort\"\xaf\x01\n" +
+	"\x06effort\x18\r \x01(\tR\x06effort\x12!\n" +
+	"\fprovider_usd\x18\x0e \x01(\x01R\vproviderUsd\"\xaf\x01\n" +
 	"\x13TokenModelPhaseCost\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
 	"\x05phase\x18\x02 \x01(\tR\x05phase\x12\x14\n" +

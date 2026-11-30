@@ -1,4 +1,4 @@
-import { Server, Settings } from 'lucide-react'
+import { CalendarClock, Server, Settings } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { getUsage } from '@/actions'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,7 @@ export function SidebarFooter() {
   const hosts = useAppState((s) => s.hosts)
   const host = useSelectedHost()
   const settingsOpen = useAppState((s) => s.settingsOpen)
+  const schedulesOpen = useAppState((s) => s.schedulesOpen)
   const keys = useKeys(hosts)
   const ready = useHostState(host ?? hosts[0]!, (s) => !!host && s.conn.kind === 'ready')
   // The host's own device, by its last hello: the label does not flip while the connection drops and comes back.
@@ -51,6 +52,13 @@ export function SidebarFooter() {
             <Settings />
           </Button>
         </Tip>
+        {host && (
+          <Tip label={`Schedules${many ? ` of ${host.info.name}` : ''}`}>
+            <Button size="icon" variant={schedulesOpen ? 'secondary' : 'ghost'} aria-label="Schedules" aria-pressed={schedulesOpen} onClick={() => app.openSchedules(!schedulesOpen)}>
+              <CalendarClock />
+            </Button>
+          </Tip>
+        )}
         {host && <ActivityBell host={host} />}
         <ActionMenu side="top" entries={hostEntries} trigger={<Button size="icon" variant="ghost" aria-label="Hosts"><Server /></Button>} />
         <span className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">{host && <HostLine host={host} />}</span>

@@ -34,6 +34,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hook"
 	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -148,16 +149,30 @@ func planOf(kind string) string {
 // plan's row is unset (an older host's setting), else `def`.
 func (d *Daemon) percentSettingPlan(r store.Reader, base, plan string, def float64) float64 {
 	planKey := base + "." + plan
-	if _, ok := d.schema.Lookup(planKey); !ok {
+	leaf, ok := d.schema.Lookup(planKey)
+	if !ok {
 		return d.percentSetting(r, base, def) // no per-plan leaf (Copilot): the bare key
 	}
 	if _, err := r.Setting(planKey); err == nil {
-		return d.percentSetting(r, planKey, def) // this plan's own setting
+		return d.percentSetting(r, planKey, def) // this plan's own setting, or one the host set
 	}
-	if _, err := r.Setting(base); err == nil {
-		return d.percentSetting(r, base, def) // an older host's bare setting
+	// A plan with a default of its own (agy and OpenCode Go ship 100: they may run out) is not moved by a bare
+	// setting, which is how a host reaches the CLIs that share its default (Claude's 90). A bare `quota_stop` meant
+	// for Claude must not reserve a plan that opted out.
+	if bare, ok := d.schema.Lookup(base); ok {
+		if pd, _ := leaf.Default.(float64); pd == 0 || pd == bareDefault(bare) {
+			if _, err := r.Setting(base); err == nil {
+				return d.percentSetting(r, base, def)
+			}
+		}
 	}
-	return d.percentSetting(r, planKey, def) // the plan leaf's default (Claude 90, agy and Go 100)
+	return d.percentSetting(r, planKey, def)
+}
+
+// bareDefault is a leaf's default as a percent.
+func bareDefault(l settings.Leaf) float64 {
+	v, _ := l.Default.(float64)
+	return v
 }
 
 // reserveLimits are the lines of one CLI's quota: the percent used at which a short window and a weekly window take
@@ -917,14 +932,13 @@ func (d *Daemon) agyTierNames() []string {
 // GetUsage reports Claude quota windows, agy quota rows, and each agy tier's current pick.
 func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	r := d.store.Read(ctx)
-	stop := d.quotaStop(r)
 	refresh := req.Msg.Refresh
 	climits, alimits := d.reserveLimits(r, "claude"), d.reserveLimits(r, "agy")
 
 	out := &v1.GetUsageResponse{
-		QuotaStop:         int32(math.Round(stop)),
-		MinQuota:          int32(math.Round(100 - stop)),
-		QuotaStopWeekly:   int32(math.Round(alimits.weekly)),
+		QuotaStop:         int32(math.Round(climits.short)),
+		MinQuota:          int32(math.Round(100 - climits.short)),
+		QuotaStopWeekly:   int32(math.Round(climits.weekly)),
 		ReviewsOnlyClaude: int32(math.Round(climits.reviews)),
 		ReviewsOnlyAgy:    int32(math.Round(alimits.reviews)),
 		SplitReserves:     true,
@@ -1019,6 +1033,73 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		}
 	}
 
+	// OpenCode Go's meter and the free models' recent hits.
+	gm, goOK := d.goUsage(ctx, true, refresh)
+	golim := d.reserveLimits(r, opencode.Kind)
+	if goOK {
+		if !gm.FetchedAt.IsZero() {
+			out.GoFetchedAt = timestamppb.New(gm.FetchedAt)
+		}
+		out.GoSource = gm.Source
+		if out.GoSource == "" {
+			out.GoSource = "cache"
+		}
+		nowGo := d.now()
+		for _, w := range gm.Windows {
+			gw := &v1.GoUsageWindow{Key: w.Key, Label: goWindowLabel(w.Key), Used: w.Percent, Status: w.Status, Reserve: golim.weekly}
+			if w.Key == "rolling" {
+				gw.Reserve = golim.short
+			}
+			if !w.ResetsAt.IsZero() {
+				gw.ResetsAt = timestamppb.New(w.ResetsAt)
+			}
+			gw.Elapsed = goWindowElapsed(w, nowGo)
+			gw.Pace = goPace(w.Percent, gw.Elapsed)
+			out.Go = append(out.Go, gw)
+		}
+	} else {
+		out.GoSource = "none: no OpenCode Go key or no reading"
+	}
+	if hits, err := r.ModelLimitHits(opencode.Kind, d.now().Add(-7*24*time.Hour)); err == nil && len(hits) > 0 {
+		type agg struct {
+			hits         int32
+			last, resets time.Time
+			tokens       []int64
+		}
+		by := map[string]*agg{}
+		var models []string
+		for _, h := range hits {
+			a := by[h.Model]
+			if a == nil {
+				a = &agg{}
+				by[h.Model] = a
+				models = append(models, h.Model)
+			}
+			a.hits++
+			if h.HitAt.After(a.last) {
+				a.last = h.HitAt
+			}
+			if h.ResetsAt.After(d.now()) && h.ResetsAt.After(a.resets) {
+				a.resets = h.ResetsAt
+			}
+			a.tokens = append(a.tokens, h.TokensSinceReset)
+		}
+		sort.Strings(models)
+		for _, m := range models {
+			a := by[m]
+			fl := &v1.FreeModelLimit{Model: m, Hits: a.hits, LastHit: timestamppb.New(a.last)}
+			if !a.resets.IsZero() {
+				fl.ResetsAt = timestamppb.New(a.resets)
+			}
+			if len(a.tokens) >= 3 {
+				sorted := append([]int64(nil), a.tokens...)
+				sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
+				fl.EstDailyTokens = sorted[len(sorted)/2]
+			}
+			out.FreeLimits = append(out.FreeLimits, fl)
+		}
+	}
+
 	now := d.now()
 	for _, tier := range d.agyTierNames() {
 		chain, effort, err := d.tierChain(r, "agy", tier)
@@ -1075,11 +1156,16 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 	}
 
 	formatSummary := func(over bool, r store.Reader) string {
-		stop, weekly := d.quotaStop(r), d.percentSetting(r, "quota_stop_weekly", 90)
-		if over {
-			return fmt.Sprintf("reserve off: new tasks allowed past %.0f%% quota_stop (5h) and %.0f%% quota_stop_weekly, and past any reviews-only line", stop, weekly)
+		var plans []string
+		for _, kind := range []string{"claude", "agy", opencode.Kind} {
+			lim := d.reserveLimits(r, kind)
+			plans = append(plans, fmt.Sprintf("%s %.0f%%/%.0f%%", planOf(kind), lim.short, lim.weekly))
 		}
-		s := fmt.Sprintf("reserve on: new tasks stop at %.0f%% quota_stop (5h) and %.0f%% quota_stop_weekly (weekly)", stop, weekly)
+		joined := strings.Join(plans, ", ")
+		if over {
+			return "reserve off: new tasks allowed past the plan reserves (" + joined + ", 5h/weekly), and past any reviews-only line"
+		}
+		s := "reserve on: new tasks stop at " + joined + " (5h/weekly, the plan's own keys)"
 		for _, kind := range []string{"claude", "agy"} {
 			if at := d.reserveLimits(r, kind).reviews; at < 100 {
 				s += fmt.Sprintf("; %s takes only PR reviews from %.0f%% (quota_reviews_only.%s)", kind, at, kind)

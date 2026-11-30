@@ -117,4 +117,15 @@ public interface ModelPhaseCostOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEffortBytes();
+
+  /**
+   * <pre>
+   * What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
+   * 0 for every other CLI. `usd` stays Claude's API-equivalent price.
+   * </pre>
+   *
+   * <code>double provider_usd = 14 [json_name = "providerUsd"];</code>
+   * @return The providerUsd.
+   */
+  double getProviderUsd();
 }
