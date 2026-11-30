@@ -32,6 +32,11 @@ const RunDirEnv = "AGENT_MESH_RUN_DIR"
 // agent: the protocol file its first doorbell names is under it, and a Claude agent loads the skills from it.
 const ShareEnv = "AGENT_MESH_SHARE"
 
+// PluginDirsEnv names the plugin folders an agent's CLI loads, one absolute path per line (the share first,
+// then bundled and installed declarative plugins). A plugin loads in Claude Code only when the folder carries
+// `.claude-plugin/plugin.json`; a CLI with no such mechanism ignores it.
+const PluginDirsEnv = "AGENT_MESH_PLUGIN_DIRS"
+
 // StateEnv names the daemon's state dir.
 const StateEnv = "AGENT_MESH_STATE"
 

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BridgeEvent, DesktopApi, NoticeClick, OpenedLink, SocketEvent } from '../shared/api.js'
+import type { BridgeEvent, DesktopApi, NoticeClick, OpenedLink, RendererMetrics, SocketEvent } from '../shared/api.js'
 
 const listeners = new Map<string, (e: BridgeEvent) => void>()
 ipcRenderer.on('bridge:event', (_e, id: string, ev: BridgeEvent) => {
@@ -7,6 +7,14 @@ ipcRenderer.on('bridge:event', (_e, id: string, ev: BridgeEvent) => {
   if (!fn) return
   if (ev.type === 'end' || ev.type === 'error') listeners.delete(id)
   fn(ev)
+})
+
+// The memory journal: main asks every five minutes and this answers with the renderer's own figures (KB), never text.
+ipcRenderer.on('metrics:ask', () => {
+  const heap = process.getHeapStatistics()
+  const blink = process.getBlinkMemoryInfo()
+  const reply: RendererMetrics = { heapUsed: heap.usedHeapSize, heapTotal: heap.totalHeapSize, blinkAllocated: blink.allocated, blinkTotal: blink.total }
+  ipcRenderer.send('metrics:reply', reply)
 })
 
 const sockets = new Map<string, (e: SocketEvent) => void>()

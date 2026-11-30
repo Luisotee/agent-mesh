@@ -80,6 +80,26 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
   return tiles.sort((x, y) => rank(x) - rank(y) || at(y.agent) - at(x.agent) || x.agent.name.localeCompare(y.agent.name))
 }
 
+/**
+ * Whether two tiles show the same: the store keeps the record of an unchanged agent, so the same agent, run, wait and
+ * last message mean the same tile. A grid or dock memoized on this redraws only the tile that changed.
+ */
+export function sameTile(a: Tile, b: Tile): boolean {
+  return (
+    a.key === b.key &&
+    a.hostId === b.hostId &&
+    a.hostName === b.hostName &&
+    a.clockSkewMs === b.clockSkewMs &&
+    a.agent === b.agent &&
+    a.run === b.run &&
+    a.isNew === b.isNew &&
+    a.activity === b.activity &&
+    a.lastSent === b.lastSent &&
+    a.waiting === b.waiting &&
+    a.wait === b.wait
+  )
+}
+
 /** A dock tile with the read-only agents (reviewers, askers) that work for its agent, shown as a chip on it. */
 export interface TreeTile {
   tile: Tile

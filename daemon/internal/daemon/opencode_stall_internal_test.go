@@ -123,6 +123,36 @@ func (g *stallRig) part(at time.Time) {
 	}
 }
 
+// toolPart adds a tool part to the open reply, in the given state ("running", "completed"), at `at`.
+func (g *stallRig) toolPart(at time.Time, status string) {
+	g.t.Helper()
+	db, err := sql.Open("sqlite", "file:"+g.dbPath)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	defer db.Close()
+	ms := at.UnixMilli()
+	data, _ := json.Marshal(map[string]any{"type": "tool", "tool": "bash", "state": map[string]any{
+		"status": status, "input": map[string]any{"command": "scripts/check.sh"}}})
+	if _, err := db.Exec(`INSERT INTO part VALUES (?, 'm1', 'ses_1', ?, ?, ?)`,
+		"p"+at.Format("150405.000"), ms, ms, string(data)); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
+// wait declares a wait from the worker to its root until two hours on, as the gate-slot helper does while it queues.
+func (g *stallRig) wait() {
+	g.t.Helper()
+	until := timestamppb.New(g.clock.Add(2 * time.Hour))
+	if err := g.st.Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		return tx.PutMessage(&v1.Message{Id: "w1", RunId: "r1", From: &v1.Actor{Id: "a1", Name: "repo-oc"},
+			ToId: "root", Type: v1.MessageType_MESSAGE_TYPE_WAIT, Body: "daemon gate waiting for a slot",
+			CreatedAt: timestamppb.New(g.clock), WaitUntil: until})
+	}); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
 // outputAt is the terminal's last output.
 func (g *stallRig) outputAt(at time.Time) {
 	g.term.terminals[0].LastOutput = timestamppb.New(at)
@@ -369,5 +399,64 @@ func TestStallAfterZeroNeverTells(t *testing.T) {
 	g.d.pollOpenCode(context.Background())
 	if n := g.alerts(); n != 0 {
 		t.Fatalf("stall alerts with stall_after 0: %d", n)
+	}
+}
+
+// A reply whose newest part is a tool call still running gets `opencode.stall_after_tool` (60 min), not the 15 min
+// stream threshold: a long gate is not a stalled model.
+func TestAReplyWithARunningToolGetsTheLongerStallThreshold(t *testing.T) {
+	g := newStallRig(t, nil)
+	ctx := context.Background()
+	g.toolPart(g.clock, "running")
+	g.clock = g.clock.Add(16 * time.Minute)
+	g.outputAt(g.clock) // the TUI spinner keeps the agent's view WORKING
+	g.d.pollOpenCode(ctx)
+	if n := g.alerts(); n != 0 {
+		t.Fatalf("a stall alert 16 min into a running tool: %d", n)
+	}
+	g.clock = g.clock.Add(45 * time.Minute) // 61 min in all
+	g.outputAt(g.clock)
+	g.d.pollOpenCode(ctx)
+	if n := g.alerts(); n != 1 {
+		t.Fatalf("stall alerts 61 min into a running tool: %d, want 1", n)
+	}
+}
+
+// A declared wait holds the stall alert however long the reply has been open: the agent said it waits on something.
+func TestADeclaredWaitHoldsTheStallAlert(t *testing.T) {
+	g := newStallRig(t, nil)
+	ctx := context.Background()
+	g.wait()
+	g.clock = g.clock.Add(20 * time.Minute)
+	g.d.pollOpenCode(ctx)
+	if n := g.alerts(); n != 0 {
+		t.Fatalf("a stall alert with a declared wait: %d", n)
+	}
+}
+
+// A tool part that is no longer running falls back to the stream threshold.
+func TestAFinishedToolPartUsesTheStreamThreshold(t *testing.T) {
+	g := newStallRig(t, nil)
+	ctx := context.Background()
+	g.toolPart(g.clock, "completed")
+	g.clock = g.clock.Add(16 * time.Minute)
+	g.outputAt(g.clock)
+	g.d.pollOpenCode(ctx)
+	if n := g.alerts(); n != 1 {
+		t.Fatalf("a stall alert 16 min after a finished tool: %d, want 1", n)
+	}
+}
+
+// One assistant message can issue parallel tool calls; a finished newer part must not hide an older one still running.
+func TestAnyRunningToolPartHoldsTheLongerThreshold(t *testing.T) {
+	g := newStallRig(t, nil)
+	ctx := context.Background()
+	g.toolPart(g.clock.Add(-time.Minute), "running")
+	g.toolPart(g.clock, "completed")
+	g.clock = g.clock.Add(16 * time.Minute)
+	g.outputAt(g.clock)
+	g.d.pollOpenCode(ctx)
+	if n := g.alerts(); n != 0 {
+		t.Fatalf("a stall alert 16 min into one of two parallel tools: %d", n)
 	}
 }

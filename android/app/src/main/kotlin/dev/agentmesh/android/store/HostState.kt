@@ -94,6 +94,8 @@ data class HostState(
     val shellTouch: Int = 0,
     /** How many snapshots arrived: what an event carries can have been missed across one, so a screen reads again. */
     val snapshots: Int = 0,
+    /** How many events each run saw (by run id): a screen showing its overview reads it again (debounced) when this moves. */
+    val runEpoch: Map<String, Int> = emptyMap(),
     val cursor: Cursor? = null,
     val log: List<LogLine> = emptyList(),
 )
@@ -152,7 +154,12 @@ fun applyShell(s: HostState, c: dev.agentmesh.gen.agentmesh.v1.ShellChange): Hos
 }
 
 private fun applyEvent(s: HostState, e: Event): HostState {
-    val next = s.copy(cursor = Cursor.newBuilder().setGeneration(e.generation).setSeq(e.seq).build())
+    // Every event of a run may change its overview (an agent's state, a plan, a report, a pull request): a screen showing
+    // it reads again, debounced, when this moves (never on a timer).
+    val next = s.copy(
+        cursor = Cursor.newBuilder().setGeneration(e.generation).setSeq(e.seq).build(),
+        runEpoch = if (e.runId.isNotEmpty()) s.runEpoch + (e.runId to ((s.runEpoch[e.runId] ?: 0) + 1)) else s.runEpoch,
+    )
     return when (e.payloadCase) {
         // A run that starts while we listen has no history before this event: everything said in it comes as events,
         // so there is nothing for the loader to fetch and its messages are complete as they arrive.
@@ -227,6 +234,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
                 prompts = s.prompts - gone,
                 pullRequests = s.pullRequests - gone,
                 waiting = s.waiting?.filter { it.runId != e.runId },
+                runEpoch = s.runEpoch - e.runId,
             )
         }
         // A PR's state or checks changed: it replaces what we hold for it (or is added), so the buckets follow a merge at once.
@@ -238,6 +246,16 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         Event.PayloadCase.RUN_RENAMED -> s.runs[e.runId]?.let { r ->
             next.copy(runs = s.runs + (r.id to r.toBuilder().setTitle(e.runRenamed.title).build()))
         } ?: next
+        // The lead's headline for the user (`mesh headline`): the home card and the overview show it.
+        Event.PayloadCase.RUN_HEADLINE_CHANGED -> s.runs[e.runId]?.let { r ->
+            val b = r.toBuilder().setHeadline(e.runHeadlineChanged.headline).setHeadlineSeq(e.seq)
+            if (e.hasTime()) b.setHeadlineAt(e.time)
+            next.copy(runs = s.runs + (r.id to b.build()))
+        } ?: next
+        // What an agent is for (`mesh about`, or derived from its plan or task): its row in the tree and its header show it.
+        Event.PayloadCase.AGENT_ABOUT_CHANGED -> next.withAgent(e.agentId) {
+            it.setAbout(e.agentAboutChanged.about).setAboutSource(e.agentAboutChanged.source)
+        }
         // The Activity list. A host's event always has a seq (without one it could not be ordered, keyed or marked seen); a frame
         // seen twice (a resume replays) is listed once; a later notice with the same tag replaces the earlier (`UserNotice.tag`).
         Event.PayloadCase.USER_NOTICE -> if (e.seq <= 0 || s.activity.any { it.seq == e.seq }) next

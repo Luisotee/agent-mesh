@@ -108,3 +108,9 @@ fun promptTyped(seq: Long, agentId: String, id: String) =
     ev(seq, agentId = agentId) { setPromptTyped(dev.agentmesh.gen.agentmesh.v1.PromptTyped.newBuilder().setPromptId(id)) }
 fun promptWithdrawn(seq: Long, agentId: String, id: String) =
     ev(seq, agentId = agentId) { setPromptWithdrawn(dev.agentmesh.gen.agentmesh.v1.PromptWithdrawn.newBuilder().setPromptId(id)) }
+
+fun headlineChanged(seq: Long, runId: String, headline: String, at: Long = 5_000) =
+    ev(seq, at, runId = runId) { setRunHeadlineChanged(dev.agentmesh.gen.agentmesh.v1.RunHeadlineChanged.newBuilder().setHeadline(headline)) }
+
+fun aboutChanged(seq: Long, agentId: String, about: String, source: String = "set", runId: String = "") =
+    ev(seq, agentId = agentId, runId = runId) { setAgentAboutChanged(dev.agentmesh.gen.agentmesh.v1.AgentAboutChanged.newBuilder().setAbout(about).setSource(source)) }

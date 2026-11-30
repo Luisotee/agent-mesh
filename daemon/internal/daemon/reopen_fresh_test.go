@@ -2,10 +2,12 @@ package daemon_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -109,6 +111,14 @@ func TestAnAgentWhoseConversationWasDeletedIsToldItStartsWithNoMemoryAndSoIsItsP
 		t.Fatal(err)
 	}
 	a = w.waitReopened(t, a.Id, old)
-	waitFor(t, "the agent told its context is gone", func() bool { return w.infoTo(t, a, "was not found where Claude Code keeps it") != nil })
-	waitFor(t, "its parent told", func() bool { return w.infoTo(t, lead, "[mesh alert context "+a.Id+"]") != nil })
+	// The reopen's own writes and the daemon's alert can land seconds later on a loaded host: give them a budget well
+	// past a gate's stall (60 s) instead of the 15 s default the test flaked under.
+	say := func() string {
+		got := w.agent(a.Id)
+		return fmt.Sprintf("agent %v (%q), %d events in the run", got.State, got.StateDetail, len(w.events(t, run.Id)))
+	}
+	waitForWithinSaying(t, 60*time.Second, "the agent told its context is gone",
+		func() bool { return w.infoTo(t, a, "was not found where Claude Code keeps it") != nil }, say)
+	waitForWithinSaying(t, 60*time.Second, "its parent told",
+		func() bool { return w.infoTo(t, lead, "[mesh alert context "+a.Id+"]") != nil }, say)
 }

@@ -3,6 +3,7 @@ package claude
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"regexp"
 	"strings"
 	"time"
@@ -15,9 +16,10 @@ import (
 
 // The chat view reads Claude Code's own record of a session: the same JSONL file as the context size (context.go),
 // one JSON object per line. Only the lines a person would call the conversation are shown: what the user typed,
-// what the model said, the tools it called and what they answered, and the mesh's doorbells. Thinking, subagents'
-// own turns, injected context and the CLI's bookkeeping lines are left out, and a line that doesn't parse is skipped
-// (the record is the CLI's, not ours, and is being written while we read it).
+// what the model said, the tools it called and what they answered, the mesh's doorbells, and the events the CLI wrote
+// into the conversation itself (a background task's notification, an interrupted turn). Thinking, subagents' own
+// turns, injected context and the CLI's bookkeeping lines are left out, and a line that doesn't parse is skipped (the
+// record is the CLI's, not ours, and is being written while we read it).
 
 const (
 	// CapTranscript is the capability of an adapter that can read a conversation for the chat view.
@@ -52,6 +54,12 @@ var (
 	ansi        = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\([A-Za-z0-9]`)
 	commandName = regexp.MustCompile(`(?s)<command-name>\s*(.*?)\s*</command-name>`)
 	commandArgs = regexp.MustCompile(`(?s)<command-args>\s*(.*?)\s*</command-args>`)
+	// A background task's notification when its job ended (an agent's, a command's, a monitor's), which is an event
+	// and not the user's words (notificationLine): the record marks it `origin.kind` `task-notification`, but only its
+	// body carries what to show.
+	taskSummary = regexp.MustCompile(`(?s)<summary>(.*?)</summary>`)
+	taskEvent   = regexp.MustCompile(`(?s)<event>(.*?)</event>`)
+	taskStatus  = regexp.MustCompile(`<status>(.*?)</status>`)
 )
 
 type transcriptLine struct {
@@ -64,7 +72,16 @@ type transcriptLine struct {
 	// leaves, which is context for the model, not something the user said).
 	IsCompactSummary          bool `json:"isCompactSummary"`
 	IsVisibleInTranscriptOnly bool `json:"isVisibleInTranscriptOnly"`
-	Message                   struct {
+	// Origin says where a user line came from: `human` for what the user typed, `peer` for another session's message,
+	// `task-notification` for a background job that ended (a notification, not a prompt).
+	Origin struct {
+		Kind string `json:"kind"`
+	} `json:"origin"`
+	// InterruptedMessageID and RowSource mark the line an interrupted turn leaves as the CLI's own, not a prompt the
+	// user typed (which carries neither; older records carry neither either).
+	InterruptedMessageID string `json:"interruptedMessageId"`
+	RowSource            string `json:"rowSource"`
+	Message              struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
@@ -92,6 +109,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	if t, err := time.Parse(time.RFC3339Nano, l.Timestamp); err == nil {
 		at = timestamppb.New(t)
 	}
+	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness"}
 	var out []*agentmeshv1.TranscriptEntry
 	add := func(i int, e *agentmeshv1.TranscriptEntry) {
 		e.Id = fmt.Sprintf("%d", offset)
@@ -107,7 +125,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	var asText string
 	if json.Unmarshal(l.Message.Content, &asText) == nil {
 		if l.Type == "user" {
-			if e := userEntry(asText, l.IsMeta); e != nil {
+			if e := userEntry(asText, flags); e != nil {
 				add(0, e)
 			}
 		}
@@ -120,7 +138,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	for i, b := range blocks {
 		switch {
 		case l.Type == "user" && b.Type == "text":
-			if e := userEntry(b.Text, l.IsMeta); e != nil {
+			if e := userEntry(b.Text, flags); e != nil {
 				add(i, e)
 			}
 		case l.Type == "user" && b.Type == "tool_result":
@@ -143,16 +161,25 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 // doorbellPrefix is how Claude presents what its inbox socket received, before the doorbell's own line.
 const doorbellPrefix = "Another Claude session sent a message:"
 
+// userFlags is what a user line's record says beyond its text.
+type userFlags struct {
+	meta         bool // injected context
+	notification bool // a background task's notification
+	interrupt    bool // the marker an interrupted turn leaves
+}
+
 // userEntry is what a user line holds: a mesh doorbell (even when the CLI marks it as injected context), what the
-// user typed, or nothing (injected context, an empty line). A doorbell is a line that begins with the mark, alone or
-// after Claude's own prefix: injected context that only quotes it (the user's CLAUDE.md does) is not one.
-func userEntry(text string, meta bool) *agentmeshv1.TranscriptEntry {
+// user typed, an event the CLI wrote into the conversation itself, or nothing (injected context, an empty line). A
+// doorbell is a line that begins with the mark, alone or after Claude's own prefix: injected context that only quotes
+// it (the user's CLAUDE.md does) is not one. The flags are the record's own word about the line, which its text alone
+// cannot always tell.
+func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 	text = strings.TrimSpace(systemReminder.ReplaceAllString(text, ""))
 	if rest := strings.TrimSpace(strings.TrimPrefix(text, doorbellPrefix)); strings.HasPrefix(rest, doorbellMark) {
 		line, _, _ := strings.Cut(rest, "\n")
 		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_MESH, Text: line}
 	}
-	if m := commandOut.FindStringSubmatch(text); m != nil && !meta {
+	if m := commandOut.FindStringSubmatch(text); m != nil && !flags.meta {
 		// What a slash command printed (`/context`, `/usage`): the CLI's own words, kept so the chat answers it.
 		out := strings.TrimSpace(ansi.ReplaceAllString(m[2], ""))
 		if out == "" {
@@ -160,9 +187,13 @@ func userEntry(text string, meta bool) *agentmeshv1.TranscriptEntry {
 		}
 		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_COMMAND_OUTPUT, Text: out, IsError: m[1] == "stderr"}
 	}
+	if flags.notification {
+		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: notificationLine(text)}
+	}
 	// What the user pasted is theirs whatever it starts with: the marks below are looked for before the paste tags go, so a pasted
 	// doorbell or `<bash-stdout>` is shown as typed text and not taken for the real one.
-	if meta || pastedTag.ReplaceAllString(text, "") == "" || localOutput.MatchString(text) || bashOutput.MatchString(text) {
+	pasted := pastedTag.MatchString(text)
+	if flags.meta || pastedTag.ReplaceAllString(text, "") == "" || localOutput.MatchString(text) || bashOutput.MatchString(text) {
 		return nil
 	}
 	if m := bashInput.FindStringSubmatch(text); m != nil {
@@ -176,8 +207,64 @@ func userEntry(text string, meta bool) *agentmeshv1.TranscriptEntry {
 		}
 		text = cmd
 	}
+	// A line the CLI wrote itself (a background job's notification, an interrupted turn) is an event, not the user's
+	// prompt. A paste that holds one is still the user's.
+	if !pasted {
+		if s := eventText(text, flags.interrupt); s != "" {
+			return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: s}
+		}
+	}
 	text = strings.TrimSpace(pastedTag.ReplaceAllString(text, ""))
 	return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: text}
+}
+
+// eventText is the one line a user-role line the CLI wrote itself shows as an event, or "" when the user wrote it:
+// a `<task-notification>` in a record too old to mark it as one (a whole one, not a prompt that starts by naming it),
+// and the `[Request interrupted by user]` marker an interrupted turn leaves. An interrupt only counts when the record
+// says it was one (`interrupt`): a user who types the marker verbatim keeps their prompt.
+func eventText(text string, interrupt bool) string {
+	if strings.HasPrefix(text, "<task-notification>") && strings.Contains(text, "</task-notification>") {
+		return notificationLine(text)
+	}
+	if !interrupt {
+		return ""
+	}
+	switch text {
+	case "[Request interrupted by user]":
+		return "The user interrupted the turn."
+	case "[Request interrupted by user for tool use]":
+		return "The user interrupted the tool call."
+	}
+	return ""
+}
+
+// notificationLine is the one line a background task's notification shows as: its `<summary>`, else its `<event>`,
+// else its `<status>`; "Background task finished" when the record says it is one but none of them is readable.
+func notificationLine(text string) string {
+	body := text
+	if i := strings.Index(text, "<task-notification>"); i >= 0 {
+		body = text[i:]
+	}
+	line := func(re *regexp.Regexp) string {
+		if m := re.FindStringSubmatch(body); m != nil {
+			return transcript.OneLine(strings.TrimSpace(html.UnescapeString(m[1])))
+		}
+		return ""
+	}
+	summary, event := line(taskSummary), line(taskEvent)
+	switch {
+	case summary != "" && event != "" && event != summary:
+		// A monitor names itself in the summary and says what fired in the event: both, or the chat loses the point.
+		return summary + " — " + event
+	case summary != "":
+		return summary
+	case event != "":
+		return event
+	}
+	if s := line(taskStatus); s != "" {
+		return "Background task " + s
+	}
+	return "Background task finished"
 }
 
 // resultText is a tool result's text: a string, or the text blocks of a list (an image is named, not shown).

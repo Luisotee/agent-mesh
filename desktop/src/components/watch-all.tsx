@@ -1,5 +1,5 @@
 import { Columns2, Eye } from 'lucide-react'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { readTranscript } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,7 @@ import { SkeletonLines } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
 import { bucketOf, BUCKET_LABEL, waitingIds } from '@/buckets'
 import { useApp, useAppState, useHostState } from '@/context'
-import { ago, activityMs, dockTiles, type Tile } from '@/dock'
+import { ago, activityMs, dockTiles, sameTile, type Tile } from '@/dock'
 import { joinWaiting, repoName, ROLE_LABEL, statusSentence } from '@/derive'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import { useHostViews, useNow } from '@/hooks'
@@ -85,16 +85,16 @@ function useStoreOf<T>(host: HostRuntime | undefined, select: (s: HostState) => 
   )
 }
 
-function GridTile({ tile, host, now, many }: { tile: Tile; host?: HostRuntime; now: number; many: boolean }) {
+const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile; host?: HostRuntime; now: number; many: boolean }) {
   const app = useApp()
   const a = tile.agent
   const tail = useTail(host, a.id, a.state)
   // Read from the host's store, so a plan that arrives or a PR that merges moves the tile at once.
   const rows = useStoreOf(host, (s) => s.waiting)
   const runs = useStoreOf(host, (s) => s.runs)
-  const agents = useStoreOf(host, (s) => s.agents)
+  const agents = useStoreOf(host, (s) => s.agents[a.id])
   const pullRequests = useStoreOf(host, (s) => s.pullRequests)
-  const joined = useMemo(() => joinWaiting(rows ?? [], runs ?? {}, agents ?? {}), [rows, runs, agents])
+  const joined = useMemo(() => joinWaiting(rows ?? [], runs ?? {}, agents ? { [a.id]: agents } : {}), [rows, runs, agents, a.id])
   const waiting = useMemo(() => waitingIds(joined), [joined])
   // The plans and questions of this agent that nobody has answered: answered here, in the tile.
   const asks = useMemo(() => joined.filter((w) => w.agent.id === a.id && w.message), [joined, a.id])
@@ -128,6 +128,7 @@ function GridTile({ tile, host, now, many }: { tile: Tile; host?: HostRuntime; n
           {tile.run && <Chip>{tile.run.title || tile.run.id}</Chip>}
           <Chip>{BUCKET_LABEL[bucket]}</Chip>
         </Chips>
+        {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
         <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait)}</span>
         <ul aria-label="Recent" className="mt-1 flex flex-col gap-1 text-xs leading-snug">
           {tail.lines.map((l) => (
@@ -150,4 +151,4 @@ function GridTile({ tile, host, now, many }: { tile: Tile; host?: HostRuntime; n
       ))}
     </li>
   )
-}
+}, (a, b) => a.host === b.host && a.now === b.now && a.many === b.many && sameTile(a.tile, b.tile))
