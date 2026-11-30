@@ -954,6 +954,20 @@ func TestOpenCodeLimitedReviewerSettlesItsMemberWhenItCannotMove(t *testing.T) {
 			w.set(t, "limits.auto", tc.auto)
 			w.set(t, "review.reviewers.small", []any{[]any{"opencode"}})
 			w.set(t, "tiers.opencode.mid.model", []any{"opencode/beam-free"}) // nothing to move to
+			// A review may still fall back to the free models (reviewChain): hold them, so the tier really has no
+			// other model to move this reviewer to.
+			ctx := context.Background()
+			if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
+				until := time.Now().Add(5 * time.Hour)
+				for _, m := range []string{"opencode/big-pickle", "opencode/deepseek-v4.1-flash-free", "opencode/flint-40b-free", "opencode/tidepool-alpha-free"} {
+					if err := tx.PutModelLimit(opencode.Kind, m, until); err != nil {
+						return err
+					}
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
 			w.pr.push(t, "round 1")
 			res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto"})
 			if len(res.Agents) != 1 || res.Agents[0].Kind != opencode.Kind {

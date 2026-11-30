@@ -124,8 +124,8 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 	w.set(t, "tiers.opencode.mid.model", []any{"opencode-go/glm-5.3", "opencode-go/deepseek-v4.1-flash", "opencode/deepseek-v4.1-flash-free"})
 	w.pr.push(t, "the feature")
 	round := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto"})
-	if len(round.Agents) != 1 || round.Agents[0].Model != "opencode-go/deepseek-v4.1-flash" {
-		t.Fatalf("a reviewer should skip the GLM for DeepSeek on Go, got %v (notes %v)", round.Agents, round.Notes)
+	if len(round.Agents) != 1 || round.Agents[0].Model != "opencode/deepseek-v4.1-flash-free" {
+		t.Fatalf("a reviewer should skip the GLM and start on the free DeepSeek variant, got %v (notes %v)", round.Agents, round.Notes)
 	}
 
 	// The asker is stopped and the host no longer allows its model: a resume is refused.

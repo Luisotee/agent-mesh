@@ -3,6 +3,7 @@ package daemon
 import (
 	"strings"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -69,6 +70,42 @@ func (d *Daemon) allowGoChain(r store.Reader, chain []string) []string {
 		if d.goAllowed(r, m) {
 			out = append(out, m)
 		}
+	}
+	return out
+}
+
+// reviewChain is the OpenCode order for a review: the free variant of each build model first (when the listing has
+// it, e.g. opencode-go/deepseek-v4.1-flash-deepseek), then the build model, then the free models. A review may run on
+// a free model (its quota is unknown, so it is not a builder); a worker, planner or executor never does. A free model
+// the PR's diff won't fit falls to the next in the order, the paid one.
+func (d *Daemon) reviewChain(kind string, chain []string) []string {
+	if kind != opencode.Kind {
+		return chain
+	}
+	d.rt.openCode.mu.Lock()
+	listed := make(map[string]bool, len(d.rt.openCode.listed))
+	for k, v := range d.rt.openCode.listed {
+		listed[k] = v
+	}
+	free := append([]string(nil), d.rt.openCode.freeModels...)
+	d.rt.openCode.mu.Unlock()
+	var out []string
+	seen := map[string]bool{}
+	add := func(m string) {
+		if m == "" || seen[m] || (len(listed) > 0 && !listed[m]) {
+			return
+		}
+		seen[m] = true
+		out = append(out, m)
+	}
+	for _, m := range chain {
+		if id, ok := strings.CutPrefix(m, opencodeGoPrefix); ok {
+			add("opencode/" + id + "-free")
+		}
+		add(m)
+	}
+	for _, m := range free {
+		add(m)
 	}
 	return out
 }

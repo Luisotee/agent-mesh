@@ -212,9 +212,7 @@ func main() {
 			return
 		}
 		fmt.Print(defaultModels)
-		if os.Getenv("FAKEOPENCODE_GO") != "" {
-			fmt.Print(goModels)
-		}
+		fmt.Print(goModels)
 		return
 	}
 

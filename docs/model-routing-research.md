@@ -186,11 +186,11 @@ The order within each cell is the order to try: first choice, then the next when
 | Subagents (Claude Code's Agent tool) | Haiku for a search or a summary | Sonnet for reading code to a conclusion | the caller's Opus except for planning-grade work |
 | `top` tier (Fable, only when the user names it) | Fable `medium` to plan, `high` for long unattended work | – | `xhigh` and `max` (2–5× the cost, self-checking subagents) |
 
-**OpenCode Go (2026-11-29).** DeepSeek V4.1 Flash on Go takes the first-choice column for executing a clear backend plan and for small reviews, before the free models; an asker or peer still starts on the free models unless the root names Go. The rest of this table is unchanged. A Go model dearer than DeepSeek is refused unless a host adds it to `opencode.go_models`.
+**OpenCode Go (2026-11-29; free models never build, 2026-11-30).** DeepSeek V4.1 Flash on Go takes the first-choice column for executing a clear backend plan and for small reviews. Free models are for askers and reviewers only (their quota is unknown): a review runs the free variant of its model first and falls to the paid one; an asker or peer still starts on the free models unless the root names Go. The rest of this table is unchanged. A Go model dearer than DeepSeek is refused unless a host adds it to `opencode.go_models`.
 
 Standing rules:
 - **agy is a scarce pool.** Use it where it adds a second model family or relieves Claude: second reviews, risky-PR relays, planning or frontend when Claude is near its limit. Never use it for volume, and never for trivial work.
-- **DeepSeek on Go, then the free models,** for execution and reviews (since 2026-11-29). When their caps run out, fall back to Haiku or Sonnet, never Opus.
+- **DeepSeek on Go for execution; the free variant first for reviews** (since 2026-11-29/30). Free models never build. When caps run out, fall back to Haiku or Sonnet, never Opus.
 - **Opus is for planning, risky work and hard reviews.** Most of its 63% share last week was work Sonnet, or Opus at lower effort, could have done.
 
 ### Effort

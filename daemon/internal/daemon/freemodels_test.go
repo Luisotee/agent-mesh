@@ -20,6 +20,7 @@ import (
 // whose chain is all free, or on a free model named, is refused, and every other repo, kind and paid model is as before.
 func TestFreeModelsOffRefusesZeroCostOpenCodeModelsForAListedRepo(t *testing.T) {
 	w := startReviews(t)
+	w.set(t, "tiers.opencode.light.model", []any{"opencode/deepseek-v4.1-flash-free"}) // free models never build by default
 	ctx := context.Background()
 	repo, other := gitRepo(t), gitRepo(t)
 	link := filepath.Join(t.TempDir(), "link")
@@ -92,11 +93,8 @@ func TestFreeModelsOffKeepsOpenCodeOutOfAReviewRound(t *testing.T) {
 	ctx := context.Background()
 
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto"})
-	if len(res.Agents) != 1 || res.Agents[0].Kind != "agy" {
-		t.Fatalf("a listed repo's slot should fall to agy, got %v (notes %v)", res.Agents, res.Notes)
-	}
-	if !strings.Contains(strings.Join(res.Notes, "\n"), "keep its code from free models") {
-		t.Errorf("the round should say why OpenCode is out: %v", res.Notes)
+	if len(res.Agents) != 1 || res.Agents[0].Kind != opencode.Kind || res.Agents[0].Model != "opencode-go/deepseek-v4.1-flash" {
+		t.Fatalf("a listed repo's OpenCode reviewer runs on the paid Go model, got %v (notes %v)", res.Agents, res.Notes)
 	}
 
 	// With a paid model on the tier, OpenCode takes the slot again, on that model.
@@ -244,6 +242,7 @@ func TestFreeModelsOffRefusesResumingAStoppedAgentOnAFreeModel(t *testing.T) {
 	w := startReviews(t)
 	ctx := context.Background()
 	repo := gitRepo(t)
+	w.set(t, "tiers.opencode.mid.model", []any{"opencode/deepseek-v4.1-flash-free"})
 	a := w.spawnUnder(t, w.asRoot, "oc-stopped", &v1.SpawnAgentRequest{About: "test worker", Repo: repo, Kind: opencode.Kind, Tier: "mid", Role: v1.AgentRole_AGENT_ROLE_WORKER})
 	a = w.opencodeTurn(t, a, "hello") // a turn, so the conversation has an id to resume
 	if !strings.HasSuffix(a.Model, "-free") && a.Model != "opencode/big-pickle" {
@@ -315,6 +314,7 @@ func TestFreeModelsOffCoversALinkedWorktree(t *testing.T) {
 	wt := filepath.Join(t.TempDir(), "linked")
 	runGit(t, repo, "worktree", "add", "-b", "side", wt)
 	w.set(t, "repos.no_free_models", []any{repo})
+	w.set(t, "tiers.opencode.light.model", []any{"opencode/deepseek-v4.1-flash-free"})
 	_, err := w.asRoot.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
 		RunId: w.run.Id, Repo: wt, Slug: "from-wt", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: opencode.Kind, Tier: "light",
 	}))
@@ -358,6 +358,7 @@ func TestFreeModelsOffResumesAPaidAgentAfterARestartOnAnAnswer(t *testing.T) {
 // stays in its plan phase with no phase event; a running planner's deny list is not lifted onto the free model either.
 func TestFreeModelsOffRefusalsLeaveAPlannerAsItWas(t *testing.T) {
 	w := startReviews(t)
+	w.set(t, "tiers.opencode.mid.model", []any{"opencode/deepseek-v4.1-flash-free"})
 	ctx := context.Background()
 	repo := gitRepo(t)
 	phaseEvents := func() int {
@@ -410,6 +411,7 @@ func TestFreeModelsOffRefusesAnEffortOnlySwitchOnAFreeModel(t *testing.T) {
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	repo := gitRepo(t)
+	w.set(t, "tiers.opencode.mid.model", []any{"opencode/deepseek-v4.1-flash-free"})
 	sp, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker", RunId: run.Id, Repo: repo, Slug: "oc-eff", Kind: opencode.Kind, Tier: "mid"}))
 	if err != nil {
 		t.Fatal(err)

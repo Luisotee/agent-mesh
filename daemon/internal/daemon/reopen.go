@@ -149,6 +149,9 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", err
 	}
 	chain = d.expandChain(kind, chain)
+	if reviewer && kind == opencode.Kind {
+		chain = d.reviewChain(kind, chain)
+	}
 	if freeOff != "" && kind == opencode.Kind {
 		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {
 			return "", "", err

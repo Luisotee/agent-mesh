@@ -256,12 +256,11 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 		}
 		return out
 	}
-	for _, tier := range []string{"mid", "strong"} {
+	// Free models never build: an OpenCode build tier is Go only (a host without Go has no OpenCode build model).
+	for _, tier := range []string{"light", "mid", "strong"} {
 		got := chainOf("tiers.opencode." + tier + ".model")
-		if got[0] != "opencode-go/deepseek-v4.1-flash" || got[1] != "opencode/deepseek-v4.1-flash-free" ||
-			got[len(got)-1] != "free" ||
-			got[len(got)-3] != "opencode/beam-free" || got[len(got)-2] != "opencode/flint-40b-free" {
-			t.Errorf("opencode %s chain = %v: want DeepSeek on Go first, then the free DeepSeek, beam and flint just before free", tier, got)
+		if len(got) != 1 || got[0] != "opencode-go/deepseek-v4.1-flash" {
+			t.Errorf("opencode %s chain = %v: want DeepSeek on Go only (free models are for askers and reviewers)", tier, got)
 		}
 	}
 	allowed := def("opencode.go_models").([]any)

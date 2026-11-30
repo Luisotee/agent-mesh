@@ -330,11 +330,12 @@ func chain(models ...string) []any {
 var opencodeChain = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free", "opencode/seaglass-alpha-free",
 	"opencode/mimo-v2.6-flash-free", "opencode/beam-free", "opencode/flint-40b-free", "free"}
 
-// opencodeLight is trivial work: DeepSeek, then the fast one.
-var opencodeLight = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"}
+// opencodeLight is trivial work: DeepSeek on Go. Free models never build (they are for askers and reviewers only): a
+// host without OpenCode Go has no OpenCode build model, and a spawn says so.
+var opencodeLight = []string{"opencode-go/deepseek-v4.1-flash"}
 
-// opencodeGoFirst is the Go model a tier chain starts with: DeepSeek V4.1 Flash, the cheap paid one. expandChain drops
-// a model OpenCode doesn't list, so a host without Go starts at the free models.
+// opencodeGoFirst is the Go model a build tier uses: DeepSeek V4.1 Flash, the cheap paid one. expandChain drops a
+// model OpenCode doesn't list, so a host without Go has no OpenCode build model at all.
 var opencodeGoFirst = []string{"opencode-go/deepseek-v4.1-flash"}
 
 // opencodeGoAllowed is the shipped reading of the user's rule for Go: DeepSeek V4.1 Flash or cheaper, meaning at
@@ -379,8 +380,8 @@ var tierDefaults = []struct {
 	{"copilot", "mid", []string{"auto"}, "medium", "medium", "medium", ""},
 	{"copilot", "strong", []string{"auto"}, "high", "high", "high", ""},
 	{"opencode", "light", opencodeLight, "low", "low", "high", ""},
-	{"opencode", "mid", append(opencodeGoFirst, opencodeChain...), "high", "high", "high", ""},
-	{"opencode", "strong", append(opencodeGoFirst, opencodeChain...), "high", "high", "high", opencodeStrongNote},
+	{"opencode", "mid", opencodeGoFirst, "high", "high", "high", ""},
+	{"opencode", "strong", opencodeGoFirst, "high", "high", "high", opencodeStrongNote},
 }
 
 // agyLightNote: agy's plan is small and its light model scores below Claude's and the free ones, so trivial work goes

@@ -43,20 +43,24 @@ The tier says how strong, the CLI says whose quota. Pick both by the work. Model
 **The pools differ in size, so a percentage means different amounts:**
 - **Claude** is the big pool: most of a week's work fits in it, and its Opus share is what runs out first.
 - **agy** is a small pool: its week can run out in days, with one meter shared by its Gemini models. It is scarce, not a second Claude: use it where it adds a second model family or relieves Claude (a second review, a relay step, planning or frontend work when Claude is near its limit), never for volume or trivial work.
-- **OpenCode's free models** have no plan but a daily cap per model. The free DeepSeek does the free work; when their caps are out, fall back to Claude `light` or `mid`, never `strong`.
+- **OpenCode's free models** have no plan but a daily cap per model. They never build (their quota is unknown): a free model is for an asker or a reviewer only, and its cap running out just falls to the next. A worker, planner or executor on OpenCode runs on Go.
 - **OpenCode Go** is a paid $10-a-month allowance that every Go model shares, in 5-hour, weekly and monthly windows. Only DeepSeek V4.1 Flash may run: the daemon refuses any other Go model (`opencode.go_models`), because the others spend the same allowance many times faster for similar work. Use it before the free models where the table allows, and keep it off trivial work.
 
 | Work | CLI, in order | Tier and effort |
 |---|---|---|
 | Planning open design, the daemon's hardest parts, unclear work, a bug of unknown cause | Claude; agy `strong` when Claude is near its limit | `strong`, `high` (`xhigh` only for the hardest) |
 | Planning well-scoped work it then executes | OpenCode `strong`: DeepSeek on Go, then the free models | `strong`, `high` |
-| Executing a plan that names every file and step | OpenCode `mid`: DeepSeek on Go, then the free models; else the planner's own CLI | `mid`, `high` (a plan that left something open: `strong` with Opus at `medium`) |
+| Executing a plan that names every file and step | OpenCode `mid` (DeepSeek on Go; free models never build); else the planner's own CLI | `mid`, `high` (a plan that left something open: `strong` with Opus at `medium`) |
 | Frontend and design | by quality and headroom, like other work (no vendor rule) | `mid` at a high effort, or `strong` at `medium`; agy's work gets a Claude reviewer |
-| Trivial and mechanical work | OpenCode `light` (free models) or `mid` (DeepSeek on Go, then free); not agy | `light`, or `mid` for mechanical work that changes code |
+| Trivial and mechanical work | OpenCode `light` or `mid` (DeepSeek on Go); not agy | `light`, or `mid` for mechanical work that changes code |
 | An asker or a peer (a lookup) | OpenCode's free models, then Claude `mid`: the asker role, taken when the ask names no tier and no model | the role's (`roles.asker.*`: free models at `high`, Sonnet at `medium`); `--kind claude --tier strong` for a hard question |
-| A small PR's review | OpenCode `mid` (DeepSeek on Go, then free), then Claude | `mid` |
+| A small PR's review | OpenCode `mid` (the free variant of its model first, then the paid one), then Claude | `mid` |
 | A large routine PR's review | two model families: OpenCode plus Claude, or agy instead of Claude when Claude wrote the PR | `mid` |
 | A risky PR's review (any size) | a relay ("A relay for a risky PR") | `strong` |
+
+**A review runs the free variant of its model first** (e.g. `opencode/deepseek-v4.1-flash-free` for DeepSeek on Go), and falls to the paid one when the free model is at its limit or the PR's diff won't fit its context (free DeepSeek: 200K context, 32K output). If that model has no free variant, the review starts on the paid one. Workers, planners and executors never run on a free model.
+
+**A host without OpenCode Go has no OpenCode build model** (`tiers.opencode.*` are Go only): build there on Claude or agy, or add a paid model of its own to the tier.
 
 **OpenCode Go is DeepSeek V4.1 Flash or cheaper.** Run any Go model as cheap as DeepSeek (at least its 43,300 requests per five hours) or free; the shipped `opencode.go_models` is today's reading (DeepSeek, the two Muse Spark contributors and Go's free models). The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro) eat the shared allowance many times faster ($9.80 for Kimi, $6.90 for GLM against $0.25 for DeepSeek over similar call counts), so the daemon refuses one that is not in `opencode.go_models` and a tier chain skips it.
 
@@ -69,7 +73,7 @@ The tier says how strong, the CLI says whose quota. Pick both by the work. Model
 
 **In a repo listed in `repos.no_free_models`** skip the free OpenCode models and use Go's DeepSeek (paid, allowed there) or Claude `light` or `mid`.
 
-**The shipped defaults follow this table** (`mesh settings --prefix tiers`, `review`): a host's own settings can differ. Pass `--tier`, `--reviewers` or `--effort` to override a pick. No model or CLI has a hard rule to plan or to review: the table is guidance, and you pick by the task, its risk, the quota left and the lean.
+**The shipped defaults follow this table** (`mesh settings --prefix tiers`, `review`): a host's own settings can differ. Pass `--tier`, `--reviewers` or `--effort` to override a pick. No model or CLI has a hard rule to plan or to review: the table is guidance, and you pick by the task, its risk, the quota left and its pace, and the run's budget. Name the model (`--model`) rather than trusting a tier's first: each model has its strengths (Sonnet is far better at web dev than DeepSeek Flash; in backend the gap narrows). A tier's list is only the fallback order when no model is named.
 
 ### Sizes
 
