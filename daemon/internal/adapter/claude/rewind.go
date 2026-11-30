@@ -146,7 +146,7 @@ func promptText(msg json.RawMessage) (string, bool) {
 		return "", false
 	}
 	typed := func(text string) (string, bool) {
-		e := userEntry(text, false, false)
+		e := userEntry(text, userFlags{})
 		if e == nil || e.Kind != agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER {
 			return "", false
 		}

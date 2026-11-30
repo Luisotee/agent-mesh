@@ -77,7 +77,11 @@ type transcriptLine struct {
 	Origin struct {
 		Kind string `json:"kind"`
 	} `json:"origin"`
-	Message struct {
+	// InterruptedMessageID and RowSource mark the line an interrupted turn leaves as the CLI's own, not a prompt the
+	// user typed (which carries neither; older records carry neither either).
+	InterruptedMessageID string `json:"interruptedMessageId"`
+	RowSource            string `json:"rowSource"`
+	Message              struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
@@ -105,7 +109,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	if t, err := time.Parse(time.RFC3339Nano, l.Timestamp); err == nil {
 		at = timestamppb.New(t)
 	}
-	notification := l.Origin.Kind == "task-notification"
+	flags := userFlags{meta: l.IsMeta, notification: l.Origin.Kind == "task-notification", interrupt: l.InterruptedMessageID != "" || l.RowSource == "harness"}
 	var out []*agentmeshv1.TranscriptEntry
 	add := func(i int, e *agentmeshv1.TranscriptEntry) {
 		e.Id = fmt.Sprintf("%d", offset)
@@ -121,7 +125,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	var asText string
 	if json.Unmarshal(l.Message.Content, &asText) == nil {
 		if l.Type == "user" {
-			if e := userEntry(asText, l.IsMeta, notification); e != nil {
+			if e := userEntry(asText, flags); e != nil {
 				add(0, e)
 			}
 		}
@@ -134,7 +138,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 	for i, b := range blocks {
 		switch {
 		case l.Type == "user" && b.Type == "text":
-			if e := userEntry(b.Text, l.IsMeta, notification); e != nil {
+			if e := userEntry(b.Text, flags); e != nil {
 				add(i, e)
 			}
 		case l.Type == "user" && b.Type == "tool_result":
@@ -157,18 +161,25 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 // doorbellPrefix is how Claude presents what its inbox socket received, before the doorbell's own line.
 const doorbellPrefix = "Another Claude session sent a message:"
 
+// userFlags is what a user line's record says beyond its text.
+type userFlags struct {
+	meta         bool // injected context
+	notification bool // a background task's notification
+	interrupt    bool // the marker an interrupted turn leaves
+}
+
 // userEntry is what a user line holds: a mesh doorbell (even when the CLI marks it as injected context), what the
 // user typed, an event the CLI wrote into the conversation itself, or nothing (injected context, an empty line). A
 // doorbell is a line that begins with the mark, alone or after Claude's own prefix: injected context that only quotes
-// it (the user's CLAUDE.md does) is not one. `notification` is the record's own word that the line is a background
-// task's notification.
-func userEntry(text string, meta, notification bool) *agentmeshv1.TranscriptEntry {
+// it (the user's CLAUDE.md does) is not one. The flags are the record's own word about the line, which its text alone
+// cannot always tell.
+func userEntry(text string, flags userFlags) *agentmeshv1.TranscriptEntry {
 	text = strings.TrimSpace(systemReminder.ReplaceAllString(text, ""))
 	if rest := strings.TrimSpace(strings.TrimPrefix(text, doorbellPrefix)); strings.HasPrefix(rest, doorbellMark) {
 		line, _, _ := strings.Cut(rest, "\n")
 		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_MESH, Text: line}
 	}
-	if m := commandOut.FindStringSubmatch(text); m != nil && !meta {
+	if m := commandOut.FindStringSubmatch(text); m != nil && !flags.meta {
 		// What a slash command printed (`/context`, `/usage`): the CLI's own words, kept so the chat answers it.
 		out := strings.TrimSpace(ansi.ReplaceAllString(m[2], ""))
 		if out == "" {
@@ -176,13 +187,13 @@ func userEntry(text string, meta, notification bool) *agentmeshv1.TranscriptEntr
 		}
 		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_COMMAND_OUTPUT, Text: out, IsError: m[1] == "stderr"}
 	}
-	if notification {
+	if flags.notification {
 		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: notificationLine(text)}
 	}
 	// What the user pasted is theirs whatever it starts with: the marks below are looked for before the paste tags go, so a pasted
 	// doorbell or `<bash-stdout>` is shown as typed text and not taken for the real one.
 	pasted := pastedTag.MatchString(text)
-	if meta || pastedTag.ReplaceAllString(text, "") == "" || localOutput.MatchString(text) || bashOutput.MatchString(text) {
+	if flags.meta || pastedTag.ReplaceAllString(text, "") == "" || localOutput.MatchString(text) || bashOutput.MatchString(text) {
 		return nil
 	}
 	if m := bashInput.FindStringSubmatch(text); m != nil {
@@ -199,7 +210,7 @@ func userEntry(text string, meta, notification bool) *agentmeshv1.TranscriptEntr
 	// A line the CLI wrote itself (a background job's notification, an interrupted turn) is an event, not the user's
 	// prompt. A paste that holds one is still the user's.
 	if !pasted {
-		if s := eventText(text); s != "" {
+		if s := eventText(text, flags.interrupt); s != "" {
 			return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: s}
 		}
 	}
@@ -207,14 +218,16 @@ func userEntry(text string, meta, notification bool) *agentmeshv1.TranscriptEntr
 	return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: text}
 }
 
-// eventText is the one line a user-role line the CLI wrote itself shows as an event, or "" when the user wrote it.
-// It covers a `<task-notification>` in a record too old to mark it as one (a whole one, not a prompt that starts by
-// naming it), and the `[Request interrupted by user]` marker an interrupted turn leaves: both appear in real Claude
-// Code sessions (`~/.claude/projects`) as ordinary user-role lines that only their text tells apart.
-func eventText(text string) string {
-	whole := strings.Contains(text, "</task-notification>")
-	if whole && (strings.HasPrefix(text, "<task-notification>") || strings.HasPrefix(text, "[SYSTEM NOTIFICATION")) {
+// eventText is the one line a user-role line the CLI wrote itself shows as an event, or "" when the user wrote it:
+// a `<task-notification>` in a record too old to mark it as one (a whole one, not a prompt that starts by naming it),
+// and the `[Request interrupted by user]` marker an interrupted turn leaves. An interrupt only counts when the record
+// says it was one (`interrupt`): a user who types the marker verbatim keeps their prompt.
+func eventText(text string, interrupt bool) string {
+	if strings.HasPrefix(text, "<task-notification>") && strings.Contains(text, "</task-notification>") {
 		return notificationLine(text)
+	}
+	if !interrupt {
+		return ""
 	}
 	switch text {
 	case "[Request interrupted by user]":
