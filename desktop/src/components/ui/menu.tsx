@@ -35,7 +35,13 @@ function Items({ entries }: { entries: MenuEntry[] }) {
       group = []
       label = e.heading
     } else if ('loading' in e) {
-      const row = <SkeletonLines key={i} label={e.loading} lines={2} className="px-2 py-1.5" />
+      // A disabled item, not a live region: an ARIA menu takes only menuitem, group and separator children.
+      const row = (
+        <Base.Item key={i} disabled className={cn(ITEM, 'pointer-events-none')}>
+          <SkeletonLines lines={2} className="flex-1 py-0" />
+          <span className="sr-only">{e.loading}</span>
+        </Base.Item>
+      )
       if (group) group.push(row)
       else out.push(row)
     } else {

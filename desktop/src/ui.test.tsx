@@ -1803,15 +1803,18 @@ describe('ModelControl and vendor icons', () => {
     await waitFor(() => expect(model.store.getState().notices.map((n) => n.text)).toEqual(['app-c already runs on sonnet at high effort']))
   })
 
-  it('shows a reading row in the menu while the host\'s models are on their way', async () => {
+  it('reads the host\'s models when the menu opens from the keyboard, with a reading row while they are on their way', async () => {
     const { host, a, wrap, client } = control()
     let resolve!: (v: typeof kinds) => void
     client.checkModels.mockImplementation(() => new Promise((r) => { resolve = r }))
     render(wrap(<ModelPicker host={host} agent={a} />))
-    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    expect(await screen.findByRole('status', { name: 'Reading the models' })).toBeInTheDocument()
+    // No pointer, no click: only `onOpenChange` can start the read.
+    screen.getByRole('button', { name: /^Model: / }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(client.checkModels).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
     resolve(kinds)
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Reading the models' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull())
     expect(await screen.findByRole('menuitemradio', { name: 'opus' })).toBeInTheDocument()
   })
 

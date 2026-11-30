@@ -43,12 +43,15 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
     setLoading(true)
     checkModels(host.client).then(
       (r) => {
+        // A later key's read owns the menu now: its answer replaces this one's.
+        if (asked.current !== key) return
         setFamilies(familiesOf(r.kinds, agent.kind))
         setLoading(false)
       },
       () => {
+        if (asked.current !== key) return
         // Asked again at the next hover, open or click: the host may only have been busy.
-        if (asked.current === key) asked.current = ''
+        asked.current = ''
         setLoading(false)
       },
     )
