@@ -108,7 +108,7 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
         className="absolute inset-0 rounded-lg outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
       />
       <span className="pointer-events-none flex min-w-0 flex-1 flex-col gap-1 p-2.5 [&_button]:pointer-events-auto">
-        <CardTitle tile={tile} reserve="pr-10" />
+        <CardTitle tile={tile} reserve="pr-10" onOpen={() => app.selectAgent(tile.hostId, a.id)} />
         <CardStage tile={tile} workers={workers} />
         <CardProgress tile={tile} host={host} />
         <CardFoot tile={tile} many={many} />

@@ -46,12 +46,12 @@ func stageOf(a *v1.Agent, f stageFacts) (v1.AgentStage, string) {
 		}
 		return v1.AgentStage_AGENT_STAGE_REVIEW, fmt.Sprintf("%d reviewers working", len(f.reviewers))
 	case f.wait != nil && f.wait.Kind == v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND:
-		return v1.AgentStage_AGENT_STAGE_CHECKS, "a background command runs"
+		return v1.AgentStage_AGENT_STAGE_CHECKS, orDefault(firstLineOf(f.wait.Detail, 80), "a background command runs")
 	case f.wait != nil && f.wait.Kind == v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED && onGate.MatchString(f.wait.Detail):
 		if strings.Contains(strings.ToLower(f.wait.Detail), "gate slot") {
 			return v1.AgentStage_AGENT_STAGE_CHECKS, "waiting for a gate slot"
 		}
-		return v1.AgentStage_AGENT_STAGE_CHECKS, "checks pending"
+		return v1.AgentStage_AGENT_STAGE_CHECKS, orDefault(firstLineOf(f.wait.Detail, 80), "checks pending")
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.State != v1.AgentState_AGENT_STATE_EXITED && a.State != v1.AgentState_AGENT_STATE_RETIRED:
 		return v1.AgentStage_AGENT_STAGE_PLANNING, "writing its plan"
 	case a.State == v1.AgentState_AGENT_STATE_WORKING:

@@ -35,10 +35,9 @@ class Tile(
 }
 
 /** How urgent a tile is: what needs the user, then what is on its way to them, then what works, then what is over. */
-private fun Tile.rank() = stage?.rank ?: if (attention(agent)) 0 else NO_STAGE_RANK
+private fun Tile.rank() = stage?.rank ?: NO_STAGE_RANK
 
 private fun alive(a: Agent) = a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED
-private fun attention(a: Agent) = a.state == AgentState.AGENT_STATE_NEEDS_INPUT || a.state == AgentState.AGENT_STATE_ERROR || a.state == AgentState.AGENT_STATE_LIMITED
 private fun at(a: Agent) = if (a.hasLastActivity()) a.lastActivity.toMillis() else 0L
 
 /** An agent's last activity as epoch milliseconds in the host's clock (0 when it has none). */

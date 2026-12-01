@@ -20,14 +20,14 @@ import { ModelBadge } from './model-badge'
  * the stage is always a word. The full `about` is the name's tooltip.
  */
 
-/** The card's top row: the state, the short name, a crown on a lead (top right). `reserve` keeps room for buttons that overlay the corner. */
-export function CardTitle({ tile, reserve }: { tile: Tile; reserve?: string }) {
+/** The card's top row: the state, the short name, a crown on a lead (top right). `reserve` keeps room for buttons that overlay the corner; `onOpen` is for a card whose lines let clicks through to a stretched button (the name takes the hover for its tooltip, so it opens the agent itself). */
+export function CardTitle({ tile, reserve, onOpen }: { tile: Tile; reserve?: string; onOpen?: () => void }) {
   const a = tile.agent
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', reserve)}>
       <AgentStateIcon hostId={tile.hostId} agent={a} />
       <Tip label={a.about || a.name}>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{shortName(a)}</span>
+        <span onClick={onOpen} className={cn('min-w-0 flex-1 truncate text-[13px] font-medium', onOpen && 'pointer-events-auto')}>{shortName(a)}</span>
       </Tip>
       {isLead(a) && <Crown aria-label="Lead" role="img" className="size-3.5 shrink-0 text-state-needs" />}
     </span>
@@ -84,7 +84,7 @@ export function CardProgress({ tile, host }: { tile: Tile; host?: HostRuntime })
   const got = usePolled(async () => getAgentProgress(host!.client, a.id), `${tile.key}/card`, 20_000, !!host && seen && a.state === AgentState.WORKING && !a.archived, String(a.state))
   const bar = got.value?.supported ? todoBar(got.value.plan) : undefined
   return (
-    <span ref={ref} className="contents">
+    <span ref={ref} className="block min-w-0">
       {bar && (
         <span className="flex min-w-0 items-center gap-1.5 text-xs">
           <progress aria-label="Plan progress" max={bar.total} value={bar.done} className="h-1 w-16 shrink-0 overflow-hidden rounded bg-muted accent-primary" />
