@@ -1258,6 +1258,9 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 							return err
 						}
 						a.Mcp, a.McpAll = servers, all
+						if all {
+							out.Notes = append(out.Notes, connectorsNote)
+						}
 					}
 				} else if dropNote, dropped, err := d.dropHeldExclusiveMCP(tx.Reader, a); err != nil {
 					return err
@@ -1353,6 +1356,9 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 						return err
 					}
 					created.Mcp, created.McpAll = servers, all
+					if all {
+						out.Notes = append(out.Notes, connectorsNote)
+					}
 				}
 			} else if dropNote, dropped, err := d.dropHeldExclusiveMCP(tx.Reader, created); err != nil {
 				return err

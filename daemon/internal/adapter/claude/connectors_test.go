@@ -39,8 +39,10 @@ func TestAConnectorIsMatchedByItsShortOrFullNameInAnySpelling(t *testing.T) {
 			t.Errorf("MatchConnector(%q) = %q, want no match", in, got)
 		}
 	}
-	if got := ConnectorShort("claude.ai Google Drive"); got != "Google Drive" {
-		t.Errorf("short: %q", got)
+	for in, want := range map[string]string{"claude.ai Google Drive": "Google Drive", "claude.ai  Google  Drive": "Google  Drive", "claude_ai_Gmail": "Gmail", "Gmail": "Gmail"} {
+		if got := ConnectorShort(in); got != want {
+			t.Errorf("ConnectorShort(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

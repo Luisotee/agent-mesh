@@ -40,15 +40,11 @@ func ConnectorNamesCached(env map[string]string, cache map[string]map[string]any
 	return out
 }
 
+var connectorPrefix = regexp.MustCompile(`(?i)^claude[\s._-]*ai[\s._-]+`)
+
 // ConnectorShort is a connector's name without the `claude.ai ` prefix: `Gmail`.
 func ConnectorShort(full string) string {
-	if rest, ok := strings.CutPrefix(connectorKey(full), "claude ai "); ok {
-		// The original spelling, past the same prefix.
-		if len(full) >= len(rest) {
-			return strings.TrimSpace(full[len(full)-len(rest):])
-		}
-	}
-	return strings.TrimSpace(full)
+	return strings.TrimSpace(connectorPrefix.ReplaceAllString(strings.TrimSpace(full), ""))
 }
 
 var connectorSep = regexp.MustCompile(`[\s._-]+`)
