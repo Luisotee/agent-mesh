@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compile a static linux/arm64 mesh-relay binary for the Oracle ARM VPS.
+# Cross-compile a static linux/arm64 mesh-relay binary for an ARM VPS.
 set -euo pipefail
 
 daemon_dir=$(cd "$(dirname "$0")/../.." && pwd)

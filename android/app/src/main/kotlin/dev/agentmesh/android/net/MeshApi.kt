@@ -191,8 +191,8 @@ interface MeshApi {
     /** [openTerminal] for a project shell (`ListShells`): a ticket for the shell's own stream, which a device with the input right may type into. */
     suspend fun openShellTerminal(shell: String, input: Boolean = false): String
 
-    /** Starts a plain login shell in a project's folder on the host (a path it knows, or a folder name of its `repos.dir`); it outlives the app. */
-    suspend fun openShell(repo: String): Shell
+    /** Starts a plain login shell in a project's folder on the host (a path it knows, or a folder name of its `repos.dir`), or with [group] (a name of `projects.groups`, and no repo) in that super project's own folder; it outlives the app. */
+    suspend fun openShell(repo: String, group: String = ""): Shell
 
     /** The host's project shells, oldest first. */
     suspend fun listShells(): List<Shell>
@@ -442,8 +442,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun openShellTerminal(shell: String, input: Boolean): String =
         service.openTerminal(OpenTerminalRequest.newBuilder().setShell(shell).setInput(input).build()).ok().path
 
-    override suspend fun openShell(repo: String): Shell =
-        service.openShell(OpenShellRequest.newBuilder().setMeta(newMeta()).setRepo(repo).build()).ok().shell
+    override suspend fun openShell(repo: String, group: String): Shell =
+        service.openShell(OpenShellRequest.newBuilder().setMeta(newMeta()).setRepo(repo).setGroup(group).build()).ok().shell
 
     override suspend fun listShells(): List<Shell> = service.listShells(ListShellsRequest.getDefaultInstance()).ok().shellsList
 
