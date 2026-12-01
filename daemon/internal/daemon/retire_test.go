@@ -279,6 +279,33 @@ func TestAnIdleAgentIsRetiredAfterItsReportUnlessSomethingHoldsItOpen(t *testing
 	}
 }
 
+// A worker that reported done and then declared a wait (it went back to work: its gate waits for a slot) is not idle:
+// the retire pass leaves it open, where it would end the gate.
+func TestAnIdleRetireLeavesAWorkerThatDeclaredAWaitAfterItsReport(t *testing.T) {
+	t.Parallel()
+	w := startReopen(t, func(c *daemon.AgentConfig) { c.RetireEvery = 100 * time.Millisecond })
+	ctx := context.Background()
+	w.set(t, "idle_retire", 1)
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	waiting := w.spawnUnder(t, asLead, "waiting", &v1.SpawnAgentRequest{About: "test worker"})
+	plain := w.spawnUnder(t, asLead, "plain", &v1.SpawnAgentRequest{About: "test worker"})
+	w.report(t, waiting, v1.MessageType_MESSAGE_TYPE_DONE)
+	w.report(t, plain, v1.MessageType_MESSAGE_TYPE_DONE)
+	if _, err := w.as(w.token(t, waiting.Id)).SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{
+		To: "parent", Type: v1.MessageType_MESSAGE_TYPE_WAIT, Until: "30m", Body: "my gate waits for a slot"})); err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(plain.Id, v1.AgentState_AGENT_STATE_RETIRED) // the same pass that would have retired the waiting one
+	time.Sleep(2 * time.Second)
+	if got := w.agent(waiting.Id); got.State != v1.AgentState_AGENT_STATE_IDLE {
+		t.Errorf("a worker with a wait declared after its done: %v", got.State)
+	}
+	// Its next report ends the wait: it is idle again, and goes.
+	w.report(t, waiting, v1.MessageType_MESSAGE_TYPE_DONE)
+	w.waitState(waiting.Id, v1.AgentState_AGENT_STATE_RETIRED)
+}
+
 func TestAMessageArrivingJustBeforeAnIdleRetireKeepsTheAgentOpen(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.RetireEvery = 50 * time.Millisecond })
