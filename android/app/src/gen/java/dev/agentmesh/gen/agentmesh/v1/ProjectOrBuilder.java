@@ -169,4 +169,24 @@ public interface ProjectOrBuilder extends
    * @return The lastUsed.
    */
   com.google.protobuf.Timestamp getLastUsed();
+
+  /**
+   * <pre>
+   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @return The mode.
+   */
+  java.lang.String getMode();
+  /**
+   * <pre>
+   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @return The bytes for mode.
+   */
+  com.google.protobuf.ByteString
+      getModeBytes();
 }

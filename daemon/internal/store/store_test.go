@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -306,6 +307,52 @@ func TestMarkDeliveredKeepsAReadTimeSetSinceTheSnapshot(t *testing.T) {
 	}
 	if unread, _ := s.Read(ctx).Inbox("a1", false); len(unread) != 0 {
 		t.Errorf("a read message turned unread: %v", unread)
+	}
+}
+
+func TestUndeliverUnreadTakesBackOnlyRecentUnreadDeliveries(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	now := timestamppb.New(fixed)
+	at := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(fixed.Add(d)) }
+	s.Write(ctx, nil, "", func(tx *Tx) error {
+		for _, m := range []*v1.Message{
+			{Id: "recent", DeliveredAt: at(-time.Minute)},
+			{Id: "old", DeliveredAt: at(-time.Hour)},
+			{Id: "read", DeliveredAt: at(-time.Minute), ReadAt: now},
+			{Id: "never"},
+			{Id: "other", ToId: "a2", DeliveredAt: at(-time.Minute)},
+		} {
+			m.RunId, m.CreatedAt = "r1", now
+			if m.ToId == "" {
+				m.ToId = "a1"
+			}
+			if err := tx.PutMessage(m); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	var n int
+	if err := s.Write(ctx, nil, "", func(tx *Tx) (err error) {
+		n, err = tx.UndeliverUnread("a1", fixed.Add(-2*time.Minute))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("%d messages undelivered, want 1", n)
+	}
+	got := map[string]bool{}
+	all, _ := s.Read(ctx).Inbox("a1", true)
+	for _, m := range all {
+		got[m.Id] = m.DeliveredAt != nil
+	}
+	if got["recent"] || !got["old"] || !got["read"] || got["never"] {
+		t.Errorf("delivered marks after: %v", got)
+	}
+	if other, _ := s.Read(ctx).Inbox("a2", true); len(other) != 1 || other[0].DeliveredAt == nil {
+		t.Errorf("another agent's message was touched: %v", other)
 	}
 }
 
@@ -912,5 +959,54 @@ func TestPRKeysAreBackfilledFromAnOlderDatabase(t *testing.T) {
 	got, err := s.Read(ctx).PRsByURL("https://github.com/o/r/pull/7")
 	if err != nil || len(got) != 1 || got[0].AgentId != "a1" {
 		t.Fatalf("after the backfill: %v, %v", got, err)
+	}
+}
+
+// Migration 22 renames the `tier_lean` setting to `mode` (thrifty is budget) and keeps a `mode` already set.
+func TestMigrationRenamesTierLeanToMode(t *testing.T) {
+	type rows = map[string]string
+	for name, c := range map[string]struct{ have, want rows }{
+		"thrifty":      {rows{"tier_lean": `"thrifty"`}, rows{"mode": `"budget"`}},
+		"quality":      {rows{"tier_lean": `"quality"`}, rows{"mode": `"quality"`}},
+		"balanced":     {rows{"tier_lean": `"balanced"`}, rows{"mode": `"balanced"`}},
+		"mode is kept": {rows{"tier_lean": `"thrifty"`, "mode": `"quality"`}, rows{"mode": `"quality"`}},
+		"none":         {rows{"quota_stop": `70`}, rows{"quota_stop": `70`}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "meshd.db")
+			db, err := sql.Open("sqlite", "file:"+path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ms, err := migrations()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := migrateWith(db, path, clock, ms[:21]); err != nil {
+				t.Fatal(err)
+			}
+			for k, v := range c.have {
+				if _, err := db.Exec(`INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, 1, x'')`, k, v); err != nil {
+					t.Fatal(err)
+				}
+			}
+			db.Close()
+			s, err := OpenAt(path, clock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			recs, err := s.Read(context.Background()).Settings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := rows{}
+			for _, r := range recs {
+				got[r.Key] = r.Value
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("settings %v, want %v", got, c.want)
+			}
+		})
 	}
 }

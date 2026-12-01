@@ -78,7 +78,7 @@ func waitLines(t *testing.T, path string, n int) {
 // waitLinesIn is waitLines that says more (what the lines and `more` were) when it gives up.
 func waitLinesIn(t *testing.T, path string, n int, more func() string) {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(scaledLimit(15 * time.Second))
 	for len(lines(t, path)) < n {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %d lines logged by the agent: %q; %s", n, lines(t, path), more())
@@ -312,6 +312,30 @@ func TestAnExitIsNoTurnSoTheNextResumeRingsTheMessageAgain(t *testing.T) {
 	}
 	w.waitReopened(t, worker.Id, worker.TerminalId)
 	waitLines(t, log, 2) // a doorbell typed into the new process
+}
+
+// The race the test above cannot make: the doorbell is taken (a turn starts, the message is marked delivered via the
+// turn) and the process is gone before the agent ran `mesh inbox`. The message is still unread, so the resumed agent
+// is rung for it again instead of coming up idle with mail nobody announces (agent-mesh-claude-via-go, 2026-11-30).
+func TestAMessageTakenByAProcessThatExitedUnreadIsRungAgainOnTheResume(t *testing.T) {
+	w, log := boxWorld(t, nil)
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	worker := w.spawnUnder(t, asLead, "dies-after", &v1.SpawnAgentRequest{About: "test worker"})
+	msg := send(t, asLead, worker.Id, v1.MessageType_MESSAGE_TYPE_INFO, "fyi")
+	waitFor(t, "the delivery", func() bool { return !w.deliveredAt(t, worker.Id, msg.Id).IsZero() })
+	w.typeInto(worker, "/exit\r") // the fake never ran `mesh inbox`: the message is unread
+	w.waitState(worker.Id, v1.AgentState_AGENT_STATE_EXITED)
+	if got := w.deliveredAt(t, worker.Id, msg.Id); !got.IsZero() {
+		t.Fatalf("an unread message of a process that exited still counts as delivered at %s", got)
+	}
+	if _, err := asLead.ResumeAgent(context.Background(), connect.NewRequest(&v1.ResumeAgentRequest{
+		Meta: meta(""), Agent: worker.Id, Task: "carry on"})); err != nil {
+		t.Fatal(err)
+	}
+	w.waitReopened(t, worker.Id, worker.TerminalId)
+	waitFor(t, "the message rung again", func() bool { return !w.deliveredAt(t, worker.Id, msg.Id).IsZero() })
+	waitLines(t, log, 2)
 }
 
 // ── the inbox socket ──
