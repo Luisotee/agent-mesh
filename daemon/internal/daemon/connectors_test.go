@@ -200,3 +200,38 @@ func TestResumeWithAConnectorNameTurnsOnAllConnectorsAndSaysSo(t *testing.T) {
 		t.Errorf("resume --mcp sentry,gmail: McpAll=%v Mcp=%v notes=%v", res.Msg.Agent.McpAll, res.Msg.Agent.Mcp, res.Msg.Notes)
 	}
 }
+
+// A spawn with a connector name takes the exclusive servers with it: refused while another agent holds one, and
+// concurrent spawns cannot both get them (the check is repeated inside the spawn's transaction, on the same lease names).
+func TestConnectorSpawnsAreSerializedOnTheExclusiveServers(t *testing.T) {
+	t.Parallel()
+	w := startReopen(t)
+	w.userConnectors(t, []string{"playwright"}, testConnectors) // claude.mcp_exclusive defaults to playwright
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	spawn := func(slug string, mcp []string) error {
+		_, err := asLead.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{RunId: run.Id, Slug: slug, About: "test worker", Repo: gitRepo(t), Tier: "mid", Task: "x", Mcp: mcp}))
+		return err
+	}
+	holder := w.spawnUnder(t, asLead, "holder", &v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Tier: "mid", Task: "x", Mcp: []string{"playwright"}})
+	if err := spawn("claude-ai", []string{"claude.ai"}); err == nil || !strings.Contains(err.Error(), "playwright") {
+		t.Errorf("--mcp claude.ai while another agent holds playwright: %v", err)
+	}
+	// Free the lease, then race four connector spawns: exactly one may hold the exclusive set.
+	if _, err := asLead.RetireAgent(context.Background(), connect.NewRequest(&v1.RetireAgentRequest{Agent: holder.Id})); err != nil {
+		t.Fatal(err)
+	}
+	errs := make(chan error, 4)
+	for i := 0; i < 4; i++ {
+		go func(i int) { errs <- spawn("racer"+string(rune('a'+i)), []string{"gmail"}) }(i)
+	}
+	ok := 0
+	for i := 0; i < 4; i++ {
+		if err := <-errs; err == nil {
+			ok++
+		}
+	}
+	if ok != 1 {
+		t.Errorf("%d of 4 concurrent connector spawns got the exclusive set, want exactly 1", ok)
+	}
+}
