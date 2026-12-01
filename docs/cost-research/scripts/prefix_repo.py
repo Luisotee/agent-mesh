@@ -2,7 +2,7 @@
 exec(open('agg.py').read())
 import statistics
 WINS=[w.split('..') for w in os.environ.get('WINDOWS','2026-10-21..2026-10-28,2026-10-28..2026-11-04').split(',')]
-REPOS=os.environ.get('REPOS','city-tour-app,agent-mesh,walklore-landing,curupira-bot,castanha-bot,ai-boilerplate,career-ops,caminho-do-fogo,app-fogo').split(',')
+REPOS=os.environ.get('REPOS','agent-mesh').split(',')
 def repo_of(sid,s):
     """The run's agent record names the repo; else the path, matched by whole components (every mesh worktree path holds `agent-mesh`)."""
     a=agents.get(sid)
