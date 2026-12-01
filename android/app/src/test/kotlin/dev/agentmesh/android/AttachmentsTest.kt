@@ -51,4 +51,13 @@ class AttachmentsTest {
         assertTrue(dev.agentmesh.android.chat.attachmentsUnsupported("opencode").contains("isn't checked"))
         assertTrue(dev.agentmesh.android.chat.attachmentsUnsupported("copilot").isNotEmpty())
     }
+
+    @Test fun `a chip's name is the last part of a path of either kind, and a taken-back prompt stages them again`() {
+        assertEquals("notes.txt", dev.agentmesh.android.chat.attachBase("/a/b/notes.txt"))
+        assertEquals("one.png", dev.agentmesh.android.chat.attachBase("C:\\shots\\one.png"))
+        assertEquals("plain", dev.agentmesh.android.chat.attachBase("plain"))
+        val back = dev.agentmesh.android.chat.attachedOf(listOf("/a/notes.txt", "C:\\shots\\one.png"))
+        assertEquals(listOf("/a/notes.txt", "C:\\shots\\one.png"), back.map { it.path })
+        assertEquals(listOf("notes.txt", "one.png"), back.map { it.name })
+    }
 }
