@@ -32,7 +32,10 @@ test('a run is renamed in place, a held permission prompt is allowed from the ap
   await until('the lead', async () => (await host.client().listAgents({})).agents.length === 1)
   const lead = (await host.client().listAgents({})).agents[0]!
   const asLead = host.client(host.agentToken(lead.id))
-  const { agent: worker } = await asLead.spawnAgent({ about: 'test worker', repo: host.repo, slug: 'fix', role: AgentRole.WORKER, kind: 'claude', tier: 'mid' })
+  // An agent of a run of its own has no lead to answer for it, so its prompts are the user's from the start (a worker's is held for
+  // its lead first, and is not "Waiting on you": the unit tests pin that).
+  const { run: own } = await host.client().startRun({ title: 'second' })
+  await host.client().spawnAgent({ runId: own!.id, repo: host.repo, slug: 'fix', role: AgentRole.ROOT, kind: 'claude', tier: 'mid' })
 
   // Rename: the run's menu (or F2) edits the title in place; the host's event updates the sidebar (and so would another device's).
   const nav = page.getByRole('navigation', { name: 'Projects' })
@@ -43,8 +46,8 @@ test('a run is renamed in place, a held permission prompt is allowed from the ap
   await nav.getByRole('listitem', { name: 'the shop checkout' }).waitFor()
   expect((await host.client().listRuns({})).runs.find((r) => r.id === run!.id)?.title).toBe('the shop checkout')
 
-  // A worker at a permission prompt the host holds for its lead: Allow and Deny are in "Waiting on you".
-  // Type the fake CLI's `/perm` line in the worker's terminal, as a person would.
+  // An agent at a permission prompt only the user can answer: Allow and Deny are in "Waiting on you".
+  // Type the fake CLI's `/perm` line in its terminal, as a person would.
   await openFromSidebar(page, 'repo-fix')
   const panel = page.getByRole('article', { name: 'repo-fix' })
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'CLI' }).click()
@@ -61,11 +64,11 @@ test('a run is renamed in place, a held permission prompt is allowed from the ap
   expect((await host.client().listPermissions({})).permissions).toEqual([])
 
   // An agent asks the app to show a view: a toast the user opens (it never switches their view by itself).
-  const told = await asLead.openView({ view: 'agent', target: 'repo-fix' })
+  const told = await asLead.openView({ view: 'agent', target: 'repo-lead' })
   expect(told.delivered).toBeGreaterThan(0)
   const toast = page.getByRole('status').filter({ hasText: 'wants to show you' })
   await toast.waitFor({ timeout: 20_000 })
-  expect(await toast.innerText()).toContain("repo-fix's chat")
+  expect(await toast.innerText()).toContain("repo-lead's chat")
   await toast.getByRole('button', { name: 'Open' }).click()
-  await page.getByRole('article', { name: 'repo-fix' }).waitFor({ timeout: 20_000 })
+  await page.getByRole('article', { name: 'repo-lead' }).waitFor({ timeout: 20_000 })
 })
