@@ -47,8 +47,8 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
     var items by remember(runtime.hostId, runId) { mutableStateOf<List<BacklogItem>?>(null) }
     var error by remember(runtime.hostId, runId) { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
-    var failed by remember { mutableStateOf("") }
-    var dropping by remember { mutableStateOf<AgentAction.RemoveBacklogItem?>(null) }
+    var failed by remember(runtime.hostId, runId) { mutableStateOf("") }
+    var dropping by remember(runtime.hostId, runId) { mutableStateOf<AgentAction.RemoveBacklogItem?>(null) }
     val now = rememberNowMs(true)
     val scope = rememberCoroutineScope()
     LaunchedEffect(runtime.hostId, runId, epoch, again) {
@@ -65,7 +65,7 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
     if (list.isNullOrEmpty() && error.isEmpty()) return
     SectionHeader("Held for later")
     Column(Modifier.padding(horizontal = 16.dp).testTag("run-backlog"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (list == null) Text("Couldn't read the held work: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (list.isNullOrEmpty()) Text("Couldn't read the held work: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         list?.forEach { it ->
             val asked = if (it.hasRequestedAt()) it.requestedAt.toMillis() - state.clockSkewMs else 0L
             Column(Modifier.fillMaxWidth().testTag("backlog-${it.id}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -94,7 +94,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
             </button>
           </nav>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-            {onPlugins && <PluginsPanel host={host} />}
+            {onPlugins && <PluginsPanel key={host.info.id} host={host} />}
             {!onPlugins && shown.map((x) => (
               <GroupSection key={x.group} host={host} section={x} repos={knownRepos(agents)} settings={settings} />
             ))}

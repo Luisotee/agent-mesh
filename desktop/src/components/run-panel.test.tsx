@@ -140,6 +140,16 @@ describe('RunPanel', () => {
     expect(client.setReserve).not.toHaveBeenCalled()
   })
 
+  it('says so when a re-read of an empty backlog fails, in place of an empty section', async () => {
+    const { host, client, wrap } = fixture()
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    await waitFor(() => expect(client.listBacklog).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: 'Held work' })).toBeNull()
+    client.listBacklog.mockRejectedValueOnce(new Error('[unavailable] host busy'))
+    act(() => host.store.setState({ runEpoch: { r1: 1 } }))
+    expect(await screen.findByText(/Couldn't read the held work: host busy/)).toBeInTheDocument()
+  })
+
   it('shows no held-work section while nothing is held', async () => {
     const { host, wrap } = fixture()
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
