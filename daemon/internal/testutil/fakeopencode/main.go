@@ -5,7 +5,11 @@
 // lines typed into its terminal:
 //
 //	any text       inserts user + completed assistant message in opencode.db
-//	/hold          inserts user + open assistant message, waits for a line, then completes
+//	/hold          inserts user + open assistant message, waits for a line, then completes. With $FAKEOPENCODE_ESC
+//	               set, two Escs in a row abort it as OpenCode 1.19.6 does (the first only draws `esc again to
+//	               interrupt`; a line typed in between disarms it)
+//	/init, /review with $FAKEOPENCODE_POPUP set: the first Enter only completes the command into the box (as the `/`
+//	               popup of OpenCode 1.19.6 does for a bare prompt-template command), the second submits it
 //	/abort         writes MessageAbortedError assistant message (Esc abort)
 //	/edit          creates blocked.txt unless OPENCODE_PERMISSION denies edits
 //	/push          prints "pushed" unless OPENCODE_PERMISSION denies git push
@@ -29,6 +33,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
@@ -40,6 +45,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sys/unix"
 	_ "modernc.org/sqlite"
 )
 
@@ -275,11 +281,32 @@ func main() {
 	prompt()
 
 	in := bufio.NewScanner(os.Stdin)
-	for in.Scan() {
-		line := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(in.Text()))
+	// next is the next line typed (a lone "\x1b" for an Esc with $FAKEOPENCODE_ESC set).
+	next := func() (string, bool) { ok := in.Scan(); return in.Text(), ok }
+	if os.Getenv("FAKEOPENCODE_ESC") != "" {
+		keys := make(chan string)
+		go readKeys(keys)
+		next = func() (string, bool) { l, ok := <-keys; return l, ok }
+	}
+	for {
+		text, ok := next()
+		if !ok {
+			return
+		}
+		line := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(text))
+		if line == "\x1b" {
+			continue // an Esc at the idle prompt does nothing
+		}
 		if line == "" {
 			prompt()
 			continue
+		}
+		if os.Getenv("FAKEOPENCODE_POPUP") != "" && (line == "/init" || line == "/review") {
+			// The `/` popup swallows the first Enter of a bare prompt-template command to complete it into the box.
+			promptWith(line)
+			if _, ok := next(); !ok {
+				return
+			}
 		}
 		if line == "/exit" {
 			fmt.Print("bye\r\n")
@@ -316,8 +343,17 @@ func main() {
 		switch line {
 		case "/hold":
 			fmt.Print("holding\r\n")
-			in.Scan()
-			nextLine := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(in.Text()))
+			held, _ := next()
+			nextLine := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(held))
+			if nextLine == "\x1b" {
+				// The first Esc only arms the interrupt (OpenCode 1.19.6: `esc again to interrupt`).
+				fmt.Print("esc again to interrupt\r\n")
+				if again, _ := next(); again == "\x1b" {
+					nextLine = "/abort"
+				} else {
+					nextLine = ""
+				}
+			}
 			if nextLine == "/abort" {
 				writeAssistantMessage(db, sessionID, asstID, providerID, modelID, created, "", map[string]any{
 					"name": "MessageAbortedError",
@@ -431,14 +467,17 @@ func paneLine(cmd string) string {
 	return "  \u2503  Too Many Requests [retrying in 30s attempt #4]\r\n"
 }
 
-func prompt() {
+func prompt() { promptWith("") }
+
+// promptWith draws the box with text already in it (a command the `/` popup completed).
+func promptWith(typed string) {
 	const gut = "\x1b[0m\x1b[38;2;255;255;255m\x1b[48;2;10;10;10m  \x1b[0m\x1b[38;2;245;167;66m\x1b[48;2;10;10;10m\u2503\x1b[0m"
 	const bottom = "\x1b[0m\x1b[38;2;255;255;255m\x1b[48;2;10;10;10m  \x1b[0m\x1b[38;2;245;167;66m\u2579\x1b[0m\x1b[38;2;30;30;30m\u2580\u2580\u2580\u2580\x1b[0m"
 	fmt.Printf("\r\n%s  \r\n", gut)
 	if os.Getenv("FAKEOPENCODE_PLACEHOLDER") != "" {
 		fmt.Printf("%s\x1b[48;2;30;30;30m  \x1b[0m\x1b[38;2;128;128;128m\x1b[48;2;30;30;30mAsk anything\u2026 \"Fix a TODO in the codebase\"\x1b[0m\r\n", gut)
 	} else {
-		fmt.Printf("%s  \r\n", gut)
+		fmt.Printf("%s  %s\r\n", gut, typed)
 	}
 	fmt.Printf("%s  \r\n", gut)
 	if os.Getenv("FAKEOPENCODE_STATUS_WRAP") != "" {
@@ -636,4 +675,45 @@ func installPlugin() {
 	os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"name":"@opencode-ai/plugin","version":"`+version+`"}`), 0o600)
 	os.WriteFile(filepath.Join(cfg, "package-lock.json"), []byte("{}"), 0o600)
 	os.WriteFile(filepath.Join(cfg, "package.json"), []byte(`{"dependencies":{"@opencode-ai/plugin":"`+version+`"}}`), 0o600)
+}
+
+// readKeys feeds lines typed into the terminal to lines, one per Enter, and a lone Esc as "\x1b" at once: the
+// terminal leaves canonical mode, so an Esc reaches the program as a key, as it does a real TUI (FAKEOPENCODE_ESC).
+func readKeys(lines chan<- string) {
+	fd := int(os.Stdin.Fd())
+	if t, err := unix.IoctlGetTermios(fd, unix.TCGETS); err == nil {
+		t.Lflag &^= unix.ICANON
+		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
+		unix.IoctlSetTermios(fd, unix.TCSETS, t)
+	}
+	buf := make([]byte, 4096)
+	var line []byte
+	for {
+		n, err := os.Stdin.Read(buf)
+		if err != nil || n == 0 {
+			close(lines)
+			return
+		}
+		if len(line) == 0 && n == 1 && buf[0] == 0x1b {
+			lines <- "\x1b"
+			continue
+		}
+		for _, b := range buf[:n] {
+			switch {
+			case (b == '\r' || b == '\n') && bytes.Contains(line, []byte("\x1b[200~")) && !bytes.Contains(line, []byte("\x1b[201~")):
+				line = append(line, '\n')
+			case b == '\r' || b == '\n':
+				lines <- string(line)
+				line = line[:0]
+			case b == 0x15:
+				line = line[:0]
+			case b == 0x7f:
+				if len(line) > 0 {
+					line = line[:len(line)-1]
+				}
+			default:
+				line = append(line, b)
+			}
+		}
+	}
 }

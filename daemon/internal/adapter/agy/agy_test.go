@@ -321,7 +321,7 @@ func TestHooksJSONPreToolUseFailOpenForWritersAndFailClosedForDeny(t *testing.T)
 			t.Fatal(err)
 		}
 		pre := spec["agent-mesh"].PreToolUse
-		if len(pre) != 1 || pre[0].Matcher != "*" || pre[0].Hooks[0].Timeout != HookTimeout {
+		if len(pre) != 2 || pre[0].Matcher != "*" || pre[0].Hooks[0].Timeout != HookTimeout {
 			t.Fatalf("unexpected writer PreToolUse: %+v", pre)
 		}
 		if strings.Contains(pre[0].Hooks[0].Command, "timeout ") {
@@ -367,7 +367,7 @@ func TestHooksJSONPreToolUseFailOpenForWritersAndFailClosedForDeny(t *testing.T)
 		t.Fatal(err)
 	}
 	pre := spec["agent-mesh"].PreToolUse
-	if len(pre) != 1 || pre[0].Matcher != "*" || pre[0].Hooks[0].Timeout != HookTimeout {
+	if len(pre) != 2 || pre[0].Matcher != "*" || pre[0].Hooks[0].Timeout != HookTimeout {
 		t.Fatalf("unexpected deny PreToolUse: %+v", pre)
 	}
 }
