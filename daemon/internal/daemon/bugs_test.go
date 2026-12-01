@@ -455,9 +455,9 @@ func TestAnIssueNamedByTheAgentMustBeARealOpenIssueNotAPullRequestOrALockedThrea
 	t.Parallel()
 	w := startBugs(t)
 	w.gh.mu.Lock()
-	w.gh.issues = append(w.gh.issues, &fakeIssue{number: 7, title: "a PR", state: "open", pr: true}, &fakeIssue{number: 8, title: "locked", state: "open", locked: true})
+	w.gh.issues = append(w.gh.issues, &fakeIssue{number: 7, title: "a PR", state: "open", pr: true}, &fakeIssue{number: 8, title: "locked", state: "open", locked: true}, &fakeIssue{number: 9, title: "closed", state: "closed", closeAt: "2026-11-01T00:00:00Z"})
 	w.gh.mu.Unlock()
-	for _, n := range []int32{7, 8, 99} {
+	for _, n := range []int32{7, 8, 9, 99} {
 		res := w.report(t, &v1.ReportBugRequest{Command: "mesh q", Error: "same thing here", Issue: n})
 		if res.Action != "skipped" {
 			t.Errorf("--issue %d: %+v", n, res)

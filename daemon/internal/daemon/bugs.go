@@ -557,6 +557,9 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 		if len(it.PullRequest) > 0 || it.Locked {
 			return skip(fmt.Sprintf("#%d is a pull request or a locked thread: comment on an issue", target.Number))
 		}
+		if it.State != "open" {
+			return skip(fmt.Sprintf("#%d is not an open issue: comment on an open issue", target.Number))
+		}
 		target = it.ghIssue
 	} else {
 		out, why := d.bugGH(ctx, "-X", "GET", "search/issues", "-f",
