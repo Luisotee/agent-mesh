@@ -286,6 +286,11 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			extra["enabledPlugins"] = merged
 		}
 	}
+	if ReadOnly(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo, m.Env) { // never the user's own checkout: its rules are trusted
+		if ex := claudeMdExcludes(m.Cwd, m.Repo); len(ex) > 0 {
+			extra["claudeMdExcludes"] = ex
+		}
+	}
 	settings, err := settingsWith(m.HookArgv, deny, extra)
 	if err != nil {
 		return nil, err
@@ -333,6 +338,10 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		// An asker or a reviewer can sit on a PR head nobody trusted: its `.claude/settings.json` hooks, its project
 		// settings and its `.mcp.json` servers must not run. `user` loads only the user's own settings; the mesh's
 		// hooks and statusLine (`--settings`) and its plugin (`--plugin-dir`) are not settings sources and stay.
+		// Checked live on 2.1.333 against a hostile repo: with it none of the repo's hooks, `.mcp.json` servers,
+		// `CLAUDE.md` / `CLAUDE.local.md` / `.claude/CLAUDE.md` / `.claude/rules`, skills, commands or agents load, and
+		// the mesh's hooks, `~/.claude/CLAUDE.md` and `/code-review` stay. `claudeMdExcludes` (above) also keeps a
+		// `CLAUDE.md` read lazily from a subfolder out of the context.
 		argv = append(argv, "--setting-sources", "user")
 	}
 	argv = append(argv, "--settings", settings)
@@ -704,4 +713,32 @@ func PermissionSummary(input json.RawMessage) string {
 // ReadInputBox reads the input box from a repaint: Claude's rules box, its `Try …` placeholder dim.
 func (a *Adapter) ReadInputBox(_ context.Context, req *connect.Request[adapterv1.ReadInputBoxRequest]) (*connect.Response[adapterv1.ReadInputBoxResponse], error) {
 	return connect.NewResponse(adapter.ReadInputBox(req.Msg, inputbox.Claude)), nil
+}
+
+// claudeMdExcludes lists the globs of `claudeMdExcludes` for a read-only agent's folder: every `CLAUDE.md` under its
+// working folder (also by its symlink-resolved path) and under the repo's main checkout, so a file of a PR head Claude
+// Code would read lazily from a subfolder never enters the context. Empty when there is no folder.
+func claudeMdExcludes(cwd, repo string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(dir string) {
+		if dir == "" {
+			return
+		}
+		g := filepath.Join(filepath.Clean(dir), "**")
+		if !seen[g] {
+			seen[g] = true
+			out = append(out, g)
+		}
+	}
+	for _, dir := range []string{cwd, repo} {
+		if dir == "" {
+			continue
+		}
+		add(dir)
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			add(real)
+		}
+	}
+	return out
 }
