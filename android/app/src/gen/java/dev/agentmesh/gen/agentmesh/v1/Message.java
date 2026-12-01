@@ -21,6 +21,7 @@ public  final class Message extends
     toName_ = "";
     body_ = "";
     re_ = "";
+    remoteId_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -685,6 +686,78 @@ public  final class Message extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     re_ = value.toStringUtf8();
+
+  }
+
+  public static final int REMOTE_ID_FIELD_NUMBER = 13;
+  private java.lang.String remoteId_;
+  /**
+   * <pre>
+   * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+   * and there is the same message. Empty for a local one.
+   * </pre>
+   *
+   * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+   * @return The remoteId.
+   */
+  @java.lang.Override
+  public java.lang.String getRemoteId() {
+    return remoteId_;
+  }
+  /**
+   * <pre>
+   * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+   * and there is the same message. Empty for a local one.
+   * </pre>
+   *
+   * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+   * @return The bytes for remoteId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRemoteIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(remoteId_);
+  }
+  /**
+   * <pre>
+   * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+   * and there is the same message. Empty for a local one.
+   * </pre>
+   *
+   * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+   * @param value The remoteId to set.
+   */
+  private void setRemoteId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    remoteId_ = value;
+  }
+  /**
+   * <pre>
+   * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+   * and there is the same message. Empty for a local one.
+   * </pre>
+   *
+   * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+   */
+  private void clearRemoteId() {
+
+    remoteId_ = getDefaultInstance().getRemoteId();
+  }
+  /**
+   * <pre>
+   * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+   * and there is the same message. Empty for a local one.
+   * </pre>
+   *
+   * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+   * @param value The bytes for remoteId to set.
+   */
+  private void setRemoteIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    remoteId_ = value.toStringUtf8();
 
   }
 
@@ -1478,6 +1551,80 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+     * and there is the same message. Empty for a local one.
+     * </pre>
+     *
+     * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+     * @return The remoteId.
+     */
+    @java.lang.Override
+    public java.lang.String getRemoteId() {
+      return instance.getRemoteId();
+    }
+    /**
+     * <pre>
+     * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+     * and there is the same message. Empty for a local one.
+     * </pre>
+     *
+     * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+     * @return The bytes for remoteId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRemoteIdBytes() {
+      return instance.getRemoteIdBytes();
+    }
+    /**
+     * <pre>
+     * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+     * and there is the same message. Empty for a local one.
+     * </pre>
+     *
+     * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+     * @param value The remoteId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRemoteId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRemoteId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+     * and there is the same message. Empty for a local one.
+     * </pre>
+     *
+     * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRemoteId() {
+      copyOnWrite();
+      instance.clearRemoteId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+     * and there is the same message. Empty for a local one.
+     * </pre>
+     *
+     * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+     * @param value The bytes for remoteId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRemoteIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRemoteIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -1507,11 +1654,12 @@ public  final class Message extends
             "readAt_",
             "waitUntil_",
             "re_",
+            "remoteId_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009\u0002\n" +
-              "\u1009\u0003\u000b\u1009\u0004\f\u0208";
+              "\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

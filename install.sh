@@ -82,6 +82,26 @@ PY
   echo "$( [[ "$add" == 1 ]] && echo updated || echo cleaned ) $file"
 }
 
+# The daemon keeps its own marked block in the same rule files (the files named by the `private.files` setting, which
+# meshd rewrites): uninstall takes it out too, leaving the rest of the file as it was.
+remove_private_block() { # remove_private_block <file>
+  local file="$1"
+  [[ -f "$file" ]] && grep -qF "<!-- agent-mesh:private:begin" "$file" || return 0
+  cp "$file" "$file.bak-agent-mesh"
+  python3 - "$file" <<'PY'
+import re, sys
+from pathlib import Path
+file = sys.argv[1]
+text = Path(file).read_text()
+head, sep, rest = text.partition("<!-- agent-mesh:private:begin")
+if sep and "<!-- agent-mesh:private:end -->" in rest:
+    _, _, tail = rest.partition("<!-- agent-mesh:private:end -->")
+    text = head.rstrip("\n") + ("\n" + tail.lstrip("\n") if tail.strip() else "\n")
+    Path(file).write_text(text)
+PY
+  echo "cleaned $file (private files block)"
+}
+
 claude_plugin_user_scope() { # the named agent-mesh Claude Code plugin, from any marketplace, at user scope
   local name="$1"
   [[ -f "$INSTALLED_PLUGINS" ]] || return 1
@@ -296,7 +316,7 @@ if [[ "$UNINSTALL" == 1 ]]; then
   unlink_if_into "$BIN_DIR/mesh" "$DAEMON_LIB"
   unlink_if_into "$CONFIG_LINK" "$DAEMON_LIB"
   clean_old_world
-  for file in "${RULE_FILES[@]}"; do set_block "$file" 0; done
+  for file in "${RULE_FILES[@]}"; do set_block "$file" 0; remove_private_block "$file"; done
   daemon_uninstall
   echo "agent-mesh uninstalled (run state in ~/.local/state/agent-mesh-daemon, and the bin/mesh era's in ~/.local/state/agent-mesh, is kept)"
   exit 0
