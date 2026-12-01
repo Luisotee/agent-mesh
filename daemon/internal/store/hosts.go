@@ -31,8 +31,11 @@ func (t *Tx) PutHost(h *v1.Host) error {
 	return err
 }
 
-// DeleteHost removes a paired host.
+// DeleteHost removes a paired host and the guest runs this daemon led on it.
 func (t *Tx) DeleteHost(id string) error {
+	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM remote_runs WHERE host_id = ?`, id); err != nil {
+		return err
+	}
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM hosts WHERE id = ?`, id)
 	return err
 }
@@ -95,4 +98,10 @@ func (r Reader) GetRemoteRunByLocalRun(hostID, localRunID string) (*v1.RemoteRun
 func (r Reader) ListRemoteRuns() ([]*v1.RemoteRun, error) {
 	return scanAll(r, `SELECT data FROM remote_runs ORDER BY created_at DESC`, nil,
 		func() *v1.RemoteRun { return &v1.RemoteRun{} })
+}
+
+// ListRemoteRunsByLocalRun returns the guest runs this host leads for a local run, newest first.
+func (r Reader) ListRemoteRunsByLocalRun(localRunID string) ([]*v1.RemoteRun, error) {
+	return scanAll(r, `SELECT data FROM remote_runs WHERE local_run_id = ? ORDER BY created_at DESC`,
+		[]any{localRunID}, func() *v1.RemoteRun { return &v1.RemoteRun{} })
 }
