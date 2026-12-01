@@ -328,6 +328,56 @@ func checkModeProjects(v any) error {
 	return nil
 }
 
+// DefaultPreferencesFile is where `preferences.file` points until the user moves it: per user and machine, outside the
+// repo, and not under ~/.config/agent-mesh (that is a link into the installed share folder).
+const DefaultPreferencesFile = "~/.config/agent-mesh-user/PREFERENCES.md"
+
+// checkPrivateFiles is the `private.files` leaf's extra check: a list of objects with a `path` (absolute, or with a
+// leading ~), an optional one-line `about` and an optional `kinds` (CLIs allowed to be told of the file). It holds
+// paths only, never what a file says.
+func checkPrivateFiles(v any) error {
+	list, ok := v.([]any)
+	if !ok {
+		return fmt.Errorf("private.files must be a JSON list of {path, about, kinds}")
+	}
+	for i, e := range list {
+		m, ok := e.(map[string]any)
+		if !ok {
+			return fmt.Errorf("private.files[%d] must be an object with a path", i)
+		}
+		for k := range m {
+			if k != "path" && k != "about" && k != "kinds" {
+				return fmt.Errorf("private.files[%d] has an unknown field %q (path, about, kinds)", i, k)
+			}
+		}
+		p, _ := m["path"].(string)
+		if p == "~" || p == "/" || (!strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, "/")) {
+			return fmt.Errorf("private.files[%d].path must be a file: an absolute path or one starting with ~/", i)
+		}
+		if strings.ContainsFunc(p, unicode.IsControl) {
+			return fmt.Errorf("private.files[%d].path must not hold a control character or a newline", i)
+		}
+		if a, present := m["about"]; present {
+			s, ok := a.(string)
+			if !ok || strings.ContainsAny(s, "\r\n") || utf8.RuneCountInString(s) > 200 {
+				return fmt.Errorf("private.files[%d].about must be one line of at most 200 characters", i)
+			}
+		}
+		if ks, present := m["kinds"]; present {
+			xs, ok := ks.([]any)
+			if !ok || len(xs) == 0 {
+				return fmt.Errorf("private.files[%d].kinds must be a non-empty list of %s", i, strings.Join(AgentKinds, ", "))
+			}
+			for _, x := range xs {
+				if s, ok := x.(string); !ok || !slices.Contains(AgentKinds, s) {
+					return fmt.Errorf("private.files[%d].kinds has %v: one of %s", i, x, strings.Join(AgentKinds, ", "))
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // checkProfiles is the `profiles` leaf's extra check: an object from name to a profile, each passing its static
 // checks. The daemon checks a profile's tier against the kind's tiers when it is picked (settings knows none).
 func checkProfiles(v any) error {
@@ -547,6 +597,11 @@ func DefaultLeaves() []Leaf {
 			Summary: "things the root asks the user before doing, in every run and at every level (for example `migrations`, `deploys`, `pushes to the default branch`, `deletes outside a worktree`, `a run costing over $20`): each is a line of the root's brief"},
 		Leaf{Key: "repos.no_free_models", Label: "Repos kept from free models", Group: GroupProjects, Type: Strings, Default: []any{},
 			Summary: "top folders of repos whose code must not go to OpenCode's free models (some of their providers keep prompts or train on them): nothing there is started on, switched to or picked as a reviewer on a zero-cost model; a zero-cost model is one OpenCode itself lists at no cost, and one it lists no cost for is refused too; a paid OpenCode model is not held back (absolute folders; a leading ~ is the daemon's home: a relative entry matches nothing). Agents already running keep their model; one stopped is not resumed onto a free model, and a root names its model"},
+		Leaf{Key: "preferences.file", Label: "Preferences file", Group: GroupAgents, Type: String, Default: DefaultPreferencesFile,
+			Summary: "the user's own notes on how they work (models they like, how they want reports, what not to do), one Markdown file per user and machine, outside the repo: every agent's first doorbell names it when it exists, and the root's brief too (a leading ~ is the daemon's home). Keep it short and in the user's words; a preference a setting can hold belongs in that setting instead"},
+		Leaf{Key: "private.files", Label: "Private files", Group: GroupProjects, Type: JSON, Default: []any{},
+			Summary:  "files that tell an agent how to reach the user's servers or other credentials, by path only (never their contents): a JSON list of `{\"path\": \"~/projects/CLAUDE.md\", \"about\": \"how to reach my servers\", \"kinds\": [\"claude\", \"agy\", \"opencode\"]}`. Workers and roots on a listed CLI (default claude, agy and opencode; copilot only when named) are told the path and its `about`, and a paid OpenCode model is told too; a free or unknown-cost model never is, askers and reviewers never are, and an agent that was told is not moved onto a free model. Set by the user or the setup agent, never by another agent; the daemon also keeps a marked block naming the files in the user's own `~/.claude/CLAUDE.md` and `~/.gemini/AGENTS.md`",
+			Validate: checkPrivateFiles},
 		Leaf{Key: "mode", Label: "Mode", Group: GroupAgents, Type: String, Default: "balanced", Choices: Modes,
 			Summary: "how the host spends its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode`, a repo with `mesh mode --repo`, or `mode.projects`): budget keeps free and cheap models first (lookup askers on free OpenCode models only, understanding askers on agy first, reviews no higher than mid, Claude last in the reviewer slots) and tells the root to lean on the cheaper tier, balanced changes nothing, quality takes the stronger tier on a close call (reviews one tier up, Claude first in the reviewer slots). A named --kind, --model, --tier or reviewer list always wins"},
 		Leaf{Key: "mode.projects", Label: "Mode by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},

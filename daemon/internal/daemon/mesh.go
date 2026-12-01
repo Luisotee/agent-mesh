@@ -454,6 +454,13 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if err != nil {
 		return nil, err
 	}
+	// A message to a worker running on a paired host goes there, keeping this run's trace of it.
+	if out, done, err := d.forwardRemote(ctx, req.Msg); done {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	if req.Msg.After != "" {
 		// A task for after another's done is held (held.go); one whose task is already done goes the plain way.
 		if res, done, err := d.holdTask(ctx, req); done {
@@ -1000,7 +1007,16 @@ func (d *Daemon) SubscribeEvents(ctx context.Context, req *connect.Request[v1.Su
 	// (requireHostDevice).
 	deviceEvents := actor != nil && actor.Id == localDeviceID
 	isDevice := actor != nil && !IsAgent(actor.Class)
-	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, restrictedViewer(actor), d.stopping, stream.Send)
+	send := stream.Send
+	if !d.seesPrivateFiles(ctx) {
+		send = func(r *v1.SubscribeEventsResponse) error {
+			if ev := r.GetEvent(); ev != nil {
+				r = &v1.SubscribeEventsResponse{Frame: &v1.SubscribeEventsResponse_Event{Event: redactPrivateEvent(ev)}}
+			}
+			return stream.Send(r)
+		}
+	}
+	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, restrictedViewer(actor), d.stopping, send)
 }
 
 // parseWaitUntil reads a wait's `until`: a duration from now (`45m`) or an RFC 3339 time, in the future. It is
