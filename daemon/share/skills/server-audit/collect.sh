@@ -13,7 +13,9 @@
 # POSIX sh only. Every command is guarded by `have`, so a host without it gets a "not installed" line.
 
 LC_ALL=C
-export LC_ALL
+# a non-root ssh session often lacks the sbin dirs: without them sshd, ufw, nft, sysctl would read as "not installed"
+[ -n "${COLLECT_ROOT:-}" ] || PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin" # not under a test root: it keeps the test PATH
+export LC_ALL PATH
 ROOT=${COLLECT_ROOT:-}
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -22,6 +24,16 @@ skip() { printf '(%s)\n' "$1"; }
 is_root() { [ "$(id -u 2>/dev/null)" = 0 ]; }
 # bounded: a command that hangs (a stuck NFS mount under find) ends after $1 seconds when timeout exists.
 bounded() { s=$1; shift; if have timeout; then timeout "$s" "$@"; else "$@"; fi; }
+# capped N SECONDS cmd...: at most N lines of a command's output, and a line saying so when it was cut or timed out,
+# so a partial list never looks complete.
+capped() {
+	n=$1; t=$2; shift 2
+	out=$(bounded "$t" "$@" 2>/dev/null); rc=$?
+	[ -n "$out" ] && printf '%s\n' "$out" | head -n "$n"
+	[ "$(printf '%s' "$out" | grep -c '')" -gt "$n" ] && skip "truncated at $n lines"
+	[ "$rc" = 124 ] && skip "timed out after ${t}s: the list is partial"
+	return 0
+}
 
 redact() {
 	sed -E \
@@ -63,7 +75,7 @@ firewall() {
 	section firewall
 	found=0
 	if have ufw; then found=1; echo "-- ufw"; ufw status verbose 2>/dev/null || skip "needs root"; fi
-	if have nft; then found=1; echo "-- nft"; nft list ruleset 2>/dev/null | head -n 120 || skip "needs root"; fi
+	if have nft; then found=1; echo "-- nft"; if out=$(nft list ruleset 2>/dev/null); then printf '%s\n' "$out" | head -n 120; else skip "needs root"; fi; fi
 	if have iptables; then
 		found=1
 		echo "-- iptables policies"
@@ -105,8 +117,9 @@ accounts() {
 		echo "-- admin groups"
 		grep -E '^(sudo|wheel|admin|docker|adm|lxd):' "$ROOT/etc/group"
 	fi
-	echo "-- sudoers rules without a password"
-	grep -rHn 'NOPASSWD' "$ROOT/etc/sudoers" "$ROOT/etc/sudoers.d" 2>/dev/null || echo "(none found, or needs root)"
+	echo "-- sudoers rules without a password (comments and this audit's own mesh-collect line left out)"
+	out=$(grep -rHn 'NOPASSWD' "$ROOT/etc/sudoers" "$ROOT/etc/sudoers.d" 2>/dev/null | grep -vE ':[0-9]+:[[:space:]]*#' | grep -v mesh-collect)
+	if [ -n "$out" ]; then printf '%s\n' "$out"; else echo "(none found, or needs root: /etc/sudoers is mode 0440)"; fi
 }
 
 authorized_keys() {
@@ -120,11 +133,13 @@ authorized_keys() {
 		# options per key (command=, from=, restrict): which keys are limited and which are not
 		printf 'keys without options: %s\n' "$(grep -vE '^[[:space:]]*(#|$)' "$f" 2>/dev/null | grep -cE '^(ssh-|ecdsa-|sk-)')"
 	done
+	is_root || skip "needs root: root's and other users' authorized_keys are not readable, so they are not listed"
 }
 
 logins() {
 	section logins
 	have last && { echo "-- last logins"; last -n 10 -w 2>/dev/null; }
+	is_root || skip "needs root (or the adm group): the journal and auth.log may be unreadable, so an empty list below is not 'no failures'"
 	if have journalctl; then
 		echo "-- failed ssh logins, last 7 days, by source (count source)"
 		journalctl --no-pager -q --since '7 days ago' -u ssh -u sshd 2>/dev/null \
@@ -153,9 +168,9 @@ containers() {
 	section containers
 	if have docker; then
 		docker ps --format '{{.Names}}	{{.Image}}	{{.Ports}}	{{.Status}}' 2>/dev/null || { skip "docker is installed but not readable by this user"; return; }
-		echo "-- per container: privileged, network mode, bind mounts (the environment is never read)"
+		echo "-- per container: privileged, network and pid mode, capabilities, devices, binds and mounts (the environment is never read)"
 		for c in $(docker ps -q 2>/dev/null); do
-			docker inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} network={{.HostConfig.NetworkMode}} user={{.Config.User}} binds={{.HostConfig.Binds}}' "$c" 2>/dev/null
+			docker inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} network={{.HostConfig.NetworkMode}} pid={{.HostConfig.PidMode}} user={{.Config.User}} capadd={{.HostConfig.CapAdd}} devices={{.HostConfig.Devices}} binds={{.HostConfig.Binds}} mounts={{.HostConfig.Mounts}}' "$c" 2>/dev/null
 		done
 		echo "-- images (created)"
 		docker images --format '{{.Repository}}:{{.Tag}}	{{.CreatedSince}}' 2>/dev/null | head -n 40
@@ -182,12 +197,11 @@ packages() {
 			echo "unattended upgrades: no 20auto-upgrades file"
 		fi
 		have pro && { echo "-- ubuntu pro security status"; pro security-status 2>/dev/null | head -n 20; }
-		have debsecan && { echo "-- debsecan (known CVEs of installed packages, fixed ones)"; debsecan --suite "$(. "$ROOT/etc/os-release" 2>/dev/null; echo "$VERSION_CODENAME")" --only-fixed 2>/dev/null | head -n 60; }
 	elif have dnf; then
-		echo "-- security advisories"
-		dnf -q updateinfo list security 2>/dev/null | head -n 60
+		echo "-- security advisories (from the cached metadata: no refresh, so as old as the last dnf check)"
+		dnf -C -q updateinfo list security 2>/dev/null | head -n 60
 	elif have yum; then
-		yum -q updateinfo list security 2>/dev/null | head -n 60
+		yum -C -q updateinfo list security 2>/dev/null | head -n 60
 	else
 		skip "no known package manager (apt, dnf, yum)"
 	fi
@@ -209,6 +223,7 @@ tls() {
 			echo
 		fi
 	done
+	is_root || skip "needs root: /etc/letsencrypt/live is usually unreadable, so its certificates are not listed"
 }
 
 filesystem() {
@@ -216,18 +231,20 @@ filesystem() {
 	have df && { echo "-- disk"; df -hP 2>/dev/null | head -n 20; }
 	if have find; then
 		echo "-- setuid files in system paths"
-		bounded 60 find "$ROOT/usr" "$ROOT/bin" "$ROOT/sbin" "$ROOT/opt" -xdev -perm -4000 -type f 2>/dev/null | head -n 80
+		capped 80 60 find "$ROOT/usr" "$ROOT/bin" "$ROOT/sbin" "$ROOT/opt" -xdev -perm -4000 -type f
 		echo "-- world-writable files in /etc and /usr"
-		bounded 60 find "$ROOT/etc" "$ROOT/usr" -xdev -perm -0002 -type f 2>/dev/null | head -n 40
+		capped 40 60 find "$ROOT/etc" "$ROOT/usr" -xdev -perm -0002 -type f
 		echo "-- world-readable .env files (paths only; contents are never read)"
-		bounded 60 find "$ROOT/home" "$ROOT/srv" "$ROOT/opt" "$ROOT/root" -maxdepth 5 -xdev -type f -name '.env*' -perm -004 2>/dev/null | head -n 40
+		capped 40 60 find "$ROOT/home" "$ROOT/srv" "$ROOT/opt" "$ROOT/root" -maxdepth 5 -xdev -type f -name '.env*' -perm -004
+		is_root || skip "needs root: /root and other users' private directories were not searched"
 	fi
 }
 
 kernel() {
 	section kernel-settings
 	for k in kernel.randomize_va_space net.ipv4.ip_forward net.ipv4.conf.all.rp_filter net.ipv4.tcp_syncookies kernel.kptr_restrict; do
-		have sysctl && printf '%s = %s\n' "$k" "$(sysctl -n "$k" 2>/dev/null || echo 'unreadable')"
+		have sysctl || { skip "sysctl not installed"; return; }
+		printf '%s = %s\n' "$k" "$(sysctl -n "$k" 2>/dev/null || echo 'unreadable')"
 	done
 }
 

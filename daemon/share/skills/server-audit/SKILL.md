@@ -24,9 +24,9 @@ You look at a server and report what is wrong. You change nothing on it until th
 
 ## 1. Reach the server
 
-1. `mesh knowledge` lists the user's hosts and notes: read the entry for the project. It says how to connect (the ssh name, or that a restricted audit key exists). It holds no secret. If it has no entry or no way in, send the parent a `question` naming the project and stop; do not ask for a key to be pasted.
-2. Connect with `ssh -o StrictHostKeyChecking=yes -o BatchMode=yes <host>`: a changed or unknown host key stops the audit (`yes` refuses rather than asks). Never `-o StrictHostKeyChecking=no`, never accept a key for the user.
-3. If the entry names an audit key (a forced command), `ssh -i <key> <host>` already runs the collector: its output is what you analyse. Otherwise pipe the script: `ssh <host> 'sh -s' < <this skill's dir>/collect.sh`. Run it as root when the entry says the login may (`sudo -n sh -s` fails closed without a password: then note "needs root" sections as not checked).
+1. `mesh knowledge` lists the user's hosts and notes: read the entry for the project. It says how to connect (the ssh name, or that a restricted audit key exists). It holds no secret. If the command does not exist yet (the knowledge store is PR #321), or it has no entry or no way in, send the parent a `question` naming the project and asking for the ssh name to use, then stop; do not ask for a key to be pasted.
+2. Every ssh call below carries `SSH="ssh -o StrictHostKeyChecking=yes -o BatchMode=yes"`: a changed or unknown host key stops the audit (`yes` refuses rather than asks, whatever the user's ssh config says). Never `StrictHostKeyChecking=no` or `accept-new`, never accept a key for the user.
+3. If the entry names an audit key (a forced command), `$SSH -i <key> <host>` already runs the collector: its output is what you analyse. Otherwise pipe the script: `$SSH <host> 'sh -s' < <this skill's dir>/collect.sh`. Run it as root when the entry says the login may (`sudo -n sh -s` fails closed without a password: then the "needs root" sections are "not checked").
 4. Save the raw output to `$(mesh dir)/reports/server-audit-<project>-<date>.raw` (it holds no secret, but it describes the server, so it stays in the run dir) and analyse that file.
 
 ## 2. Analyse
@@ -63,14 +63,14 @@ Send the parent `done` only after the approvals below. For the report itself sen
 
 1. Send the fix items to the parent as a `plan` (`mesh send parent --type plan --body @<file>`), each with its id, so the root puts them to the user. Approval is per item: "approve all" is the user's to say, not yours to assume. An item the user does not mention is not approved.
 2. When an approval arrives, apply **only** the approved items, **one at a time**, in the order that keeps access: change what could lock the user out (SSH, firewall) last, keep a second session open while you do, and test a new SSH setting with `sshd -t` before reloading.
-3. After each item re-run the collector's matching part (`ssh <host> 'sh -s' < collect.sh` and read that section) and check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's rollback and tell the parent; do not try the next item.
+3. After each item re-run the collector (`$SSH <host> 'sh -s' < collect.sh`) and read the matching section and check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's rollback and tell the parent; do not try the next item.
 4. Record each applied item (id, time, result) in the report under "Applied". A change the user did not approve is never applied, even a trivial one and even if you are sure.
 
 A restricted audit key (below) cannot apply anything: the fixes then go to the user, or to an owner's session with a normal login, as the commands in the items.
 
 ## Ad hoc reads
 
-After the collector, read more only when a finding needs it, and only with these (one command per ssh call, no pipes into a shell, no redirects to a file on the server): `cat` of a config file you have seen named in the output (never a key, `shadow`, `.env`, a credentials file or a dotfile in a home), `ls -l`, `stat`, `systemctl status <unit>`, `systemctl cat <unit>`, `ss -tulpn`, `dpkg -l <pkg>`, `apt-cache policy <pkg>`, `journalctl -u <unit> --since "<time>" --no-pager`, `docker inspect` of a container the collector listed (and read none of the `Env` field). Anything else is a change or a risk: ask first.
+After the collector, read more only when a finding needs it, and only with these (one command per ssh call, no pipes into a shell, no redirects to a file on the server): `cat` of a config file you have seen named in the output (never a key, `shadow`, `.env`, a credentials file or a dotfile in a home), `ls -l`, `stat`, `systemctl status <unit>`, `ss -tulpn`, `dpkg -l <pkg>`, `apt-cache policy <pkg>`, `journalctl -u <unit> --since "<time>" --no-pager`, and `docker inspect --format '<template>'` of a container the collector listed, with a template that leaves out `Config.Env` (a bare `docker inspect` prints it). A config file or a journal can still hold a password: unlike the collector, these reads are not masked, so never copy such a line into the report. Anything else (`systemctl cat`, which shows `Environment=` lines, included) is a change or a risk: ask first.
 
 ## The restricted audit key (the user installs it once, per host)
 
