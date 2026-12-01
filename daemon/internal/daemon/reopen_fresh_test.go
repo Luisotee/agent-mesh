@@ -106,8 +106,23 @@ func TestAnAgentWhoseConversationWasDeletedIsToldItStartsWithNoMemoryAndSoIsItsP
 	if len(gone) == 0 {
 		t.Fatal("the fake wrote no conversation")
 	}
+	// The fake writes the file again on any turn, and a late one (the doorbell of the switch notice, still being typed
+	// when the typed turn ended) would put it back before the reopen looks for it and the agent would not be told (1 run
+	// in 7, at any load): the folder is made read-only once the file is gone, so no later turn can write it.
 	for _, f := range gone {
-		os.Remove(f)
+		dir := filepath.Dir(f)
+		t.Cleanup(func() { os.Chmod(dir, 0o700) })
+		for range 20 {
+			os.Chmod(dir, 0o700)
+			os.Remove(f)
+			os.Chmod(dir, 0o500)
+			if _, err := os.Stat(f); err != nil {
+				break
+			}
+		}
+		if _, err := os.Stat(f); err == nil {
+			t.Fatalf("the conversation %s could not be deleted", f)
+		}
 	}
 	old = a.TerminalId
 	if _, err := root.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Meta: meta("sw-b"), Agent: a.Id, Effort: "medium"})); err != nil {
