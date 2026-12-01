@@ -170,7 +170,8 @@ export const getAgentProgress = (c: MeshClient, agent: string) => c.getAgentProg
 export const archiveAgent = (c: MeshClient, agent: string, force = false) => c.archiveAgent({ meta: meta(), agent, force })
 
 /** Brings a stopped, retired or archived agent back as it was: an archived agent's worktree is made again from its branch. */
-export const resumeAgent = (c: MeshClient, agent: string) => c.resumeAgent({ meta: meta(), agent })
+/** Brings a stopped agent back as it was; `launch` replaces its extra CLI arguments (an empty list clears them), unset keeps them. */
+export const resumeAgent = (c: MeshClient, agent: string, launch?: string[]) => c.resumeAgent({ meta: meta(), agent, launch: launch ? { args: launch } : undefined })
 
 /** Opens a path of an agent's worktree (empty: the worktree) in the host's editor. Only the host's own device may: it runs a program on the host. */
 export const openInEditor = (c: MeshClient, agent: string, path = '') => c.openInEditor({ meta: meta(), agent, path })

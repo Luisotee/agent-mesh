@@ -13,7 +13,7 @@ import { LAUNCH_FLAGS, joinArgs, splitArgs } from '@/launch-flags'
  * refuses a flag it sets itself (the model, the session, the permission mode), and its words show here. `onApply` gets the new
  * list; for a live agent that restarts it in the same conversation, for a draft it is what the first message starts with.
  */
-export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember, disabled, onApply }: {
+export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember, base, disabled, onApply }: {
   kind: string
   /** The arguments now in force. */
   value: string[]
@@ -22,6 +22,8 @@ export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember
   note?: string
   /** A draft in a project: whether to keep the list for that project's next agents. */
   remember?: { on: boolean; set(on: boolean): void }
+  /** A draft in a repo: the branch its worktree starts from (a branch, or a pull request's `origin/<branch>`); empty is the default branch. */
+  base?: { value: string; set(v: string): void }
   disabled?: boolean
   onApply(args: string[]): Promise<void> | void
 }) {
@@ -82,6 +84,11 @@ export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember
             <Field label="Other arguments" hint={'Quote an argument with a space: --add-dir "/my repo"'}>
               <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="--add-dir /path/to/repo" spellCheck={false} />
             </Field>
+            {base && (
+              <Field label="Start from" hint="A branch, or a pull request's branch as origin/<branch>. Empty: the repo's default branch.">
+                <Input value={base.value} onChange={(e) => base.set(e.target.value)} placeholder="origin/feature-x" spellCheck={false} />
+              </Field>
+            )}
             {remember && (
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={remember.on} onCheckedChange={(on) => remember.set(!!on)} />
