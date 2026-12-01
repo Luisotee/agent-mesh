@@ -169,7 +169,8 @@ containers() {
 packages() {
 	section packages
 	if have apt-get; then
-		echo "-- pending upgrades (simulated; nothing is installed)"
+		echo "-- pending upgrades (simulated; nothing is installed; as of the last apt update, which this does not run)"
+		[ -d "$ROOT/var/lib/apt/lists" ] && printf 'apt lists last changed: %s\n' "$(stat -c %y "$ROOT/var/lib/apt/lists" 2>/dev/null | cut -d. -f1)"
 		up=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst ')
 		printf 'total: %s\n' "$(printf '%s\n' "$up" | grep -c '^Inst')"
 		echo "-- of them from a security pocket"

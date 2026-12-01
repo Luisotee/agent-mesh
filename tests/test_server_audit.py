@@ -120,6 +120,7 @@ def test_reports_the_findings_an_audit_needs(host):
     assert "-- accounts with an empty password (names only)\nbare" in out
     assert "NOPASSWD" in out
     assert "openssl" in out and "security" in out
+    assert "as of the last apt update" in out  # a stale list is said to be
     assert "SHA256:FINGERPRINTONLY" in out
     assert "/home/deploy/app/.env" in out  # world-readable env file: the path only
 
