@@ -86,6 +86,10 @@ func TestAnOpenCodeAgentAtAHeldPromptNeedsInputUntilItIsAnswered(t *testing.T) {
 		t.Fatalf("an unrelated request id ended the prompt: %v", r)
 	default:
 	}
+	// Send now never types into a dialog: refused while the prompt waits.
+	if _, err := promptNow(w.device.Mesh, worker.Id, "urgent", "now-held"); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "waits at a prompt") {
+		t.Errorf("send-now to an agent at a prompt: %v", err)
+	}
 	// The root's answer ends the wait and the agent works on.
 	if _, err := asLead.DecidePermission(ctx, connect.NewRequest(&v1.DecidePermissionRequest{Meta: meta(""), Id: p.Id, Decision: "allow"})); err != nil {
 		t.Fatal(err)
