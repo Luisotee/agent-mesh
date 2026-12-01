@@ -22,6 +22,7 @@ import (
 )
 
 func TestLookPathAndTheAgentEnvAllowlist(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "claude")
 	os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755)
@@ -71,6 +72,7 @@ func (s *stubTerm) WriteTerminal(_ context.Context, r *connect.Request[termv1.Wr
 }
 
 func TestTypeLineRetriesEnterOnlyWhereTheWriteDidNotHappen(t *testing.T) {
+	t.Parallel()
 	down := connect.NewError(connect.CodeUnavailable, errors.New("down"))
 	cases := []struct {
 		name       string
@@ -95,6 +97,7 @@ func TestTypeLineRetriesEnterOnlyWhereTheWriteDidNotHappen(t *testing.T) {
 }
 
 func TestTypePromptPastesWhatATypedKeyWouldMangleAndTakesAFailedPasteBack(t *testing.T) {
+	t.Parallel()
 	reg, err := adapter.NewRegistry(context.Background(), claude.New(), agy.New())
 	if err != nil {
 		t.Fatal(err)

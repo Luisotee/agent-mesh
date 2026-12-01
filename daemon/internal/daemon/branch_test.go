@@ -15,6 +15,7 @@ import (
 // A worker that moves to a branch for its next PR is shown, checked and counted on that branch, not on the one it
 // was spawned on (`mesh check` said it "does not exist" once the first was merged and deleted).
 func TestAWorkerThatMovedBranchIsShownOnTheBranchItIsOn(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	repo := gitRepo(t)
@@ -74,6 +75,7 @@ func TestAWorkerThatMovedBranchIsShownOnTheBranchItIsOn(t *testing.T) {
 // The recorded branch follows a worker that moved itself (`git checkout -b fix-2`) once it goes idle, with the base re-derived,
 // so the PR stack, the finished-PR move and a recreated worktree start from the branch it is on.
 func TestTheRecordedBranchFollowsAWorkerThatMovedItself(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	repo := gitRepo(t)

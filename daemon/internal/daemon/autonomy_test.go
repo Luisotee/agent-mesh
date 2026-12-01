@@ -12,6 +12,7 @@ import (
 )
 
 func TestTheBriefNamesTheReposTheUserMergesOrApprovesPlansForOnlyWhenSet(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	brief := func() string {
 		res, err := w.as(w.rootTok).GetBrief(context.Background(), connect.NewRequest(&v1.GetBriefRequest{}))

@@ -29,7 +29,6 @@ type shellWorld struct {
 
 func startShells(t *testing.T) *shellWorld {
 	t.Helper()
-	t.Setenv("SHELL", "/bin/bash") // the tests type bash syntax, whatever shell the developer uses
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir())
 	project := gitRepo(t)
@@ -133,6 +132,7 @@ func TestAShellRunsInTheProjectWithoutTheDaemonsSecrets(t *testing.T) {
 }
 
 func TestOnlyAProjectTheHostListsOpensAShell(t *testing.T) {
+	t.Parallel()
 	w := startShells(t)
 	other := gitRepo(t) // a git repo outside repos.dir that no agent used
 	_, err := w.device.Mesh.OpenShell(context.Background(), connect.NewRequest(&v1.OpenShellRequest{Meta: meta("x"), Repo: other}))
@@ -147,6 +147,7 @@ func TestOnlyAProjectTheHostListsOpensAShell(t *testing.T) {
 
 // An agent (a root or a worker) opens no shell and gets no ticket for one; a read-only device may look at a shell, not type.
 func TestAgentsAreRefusedShellsAndAReadOnlyDeviceGetsNoInput(t *testing.T) {
+	t.Parallel()
 	w := startShells(t)
 	ctx := context.Background()
 	sh, err := w.open(t, "s1")
@@ -204,6 +205,7 @@ func TestAgentsAreRefusedShellsAndAReadOnlyDeviceGetsNoInput(t *testing.T) {
 }
 
 func TestAShellTicketOpensOnlyItsShellAndAClosedOneIsRefused(t *testing.T) {
+	t.Parallel()
 	w := startShells(t)
 	ctx := context.Background()
 	a, err := w.open(t, "a")
@@ -271,6 +273,7 @@ func TestAShellTicketOpensOnlyItsShellAndAClosedOneIsRefused(t *testing.T) {
 
 // A shell that exits is forgotten by the host (acknowledged), and the cap counts only the live ones.
 func TestAShellThatExitsIsForgottenAndTheCapCountsLiveShellsOnly(t *testing.T) {
+	t.Parallel()
 	w := startShells(t)
 	ctx := context.Background()
 	sh, err := w.open(t, "s1")
@@ -312,6 +315,7 @@ func TestAShellThatExitsIsForgottenAndTheCapCountsLiveShellsOnly(t *testing.T) {
 
 // The shells live in the terminal host: a daemon restart finds them, and one that died while the daemon was down is forgotten.
 func TestShellsSurviveADaemonRestart(t *testing.T) {
+	t.Parallel()
 	w := startShells(t)
 	ctx := context.Background()
 	alive, err := w.open(t, "alive")
@@ -357,6 +361,7 @@ func TestShellsSurviveADaemonRestart(t *testing.T) {
 // init in about a third of the runs, more under load), so the terminal host hangs the shell's session up itself
 // (proc.SignalSession), before it signals the shell.
 func TestEndingAShellHangsUpItsBackgroundJobs(t *testing.T) {
+	t.Parallel()
 	w := startShells(t)
 	ctx := context.Background()
 	sh, err := w.open(t, "s1")
@@ -411,6 +416,7 @@ func TestEndingAShellHangsUpItsBackgroundJobs(t *testing.T) {
 // An app (a device's subscriber that asked for activity) is told when a shell opens and when it ends, by CloseShell or by its
 // own exit; a subscriber that is no app is told nothing.
 func TestAnAppIsToldWhenAShellOpensAndEnds(t *testing.T) {
+	t.Parallel()
 	w := startShells(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

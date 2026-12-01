@@ -12,6 +12,7 @@ import (
 )
 
 func TestStreamLogFiltersFormatsAndFollowsUntilStop(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "log-demo")

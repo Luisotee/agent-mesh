@@ -23,6 +23,7 @@ type checker interface {
 // mesh check is a worker's branch at a glance: commits past the base, the diff stat, pushed or not, the worktree's
 // state and its PRs; a root, a device and a read-only device may ask, and an agent without a branch says so.
 func TestCheckAgentShowsABranchInOneCall(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -79,6 +80,7 @@ func TestCheckAgentShowsABranchInOneCall(t *testing.T) {
 // A worker that merged the default branch in is credited only with its own work: the base moves to the newest
 // commit of that branch it has merged, and merge commits are not counted.
 func TestCheckAgentDoesNotCountWhatMainBrought(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	repo := gitRepo(t)
@@ -112,6 +114,7 @@ func TestCheckAgentDoesNotCountWhatMainBrought(t *testing.T) {
 // A read-only device is shown the stored PRs: its call runs no gh (a phone polling it would spend the host's
 // GitHub rate limit) and writes nothing.
 func TestCheckAgentForAReadOnlyDeviceRunsNoGH(t *testing.T) {
+	t.Parallel()
 	var ghCalls atomic.Int32
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true, RunGH: func(context.Context, string, ...string) ([]byte, error) {

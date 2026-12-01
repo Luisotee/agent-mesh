@@ -35,6 +35,7 @@ func (w *reopenWorld) setState(t *testing.T, id string, state v1.AgentState) {
 // addition to that plan: it ends no phase and reopens nothing (ui-overhaul lost its plan phase to one). After the
 // plan, or when its turn has ended, it is the parent's choice to skip the plan, as before.
 func TestADirectTaskAddedToAPlannerStillPlanningChangesNoPhase(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -82,6 +83,7 @@ func TestADirectTaskAddedToAPlannerStillPlanningChangesNoPhase(t *testing.T) {
 // A planner that is starting, held at a permission prompt, or idle with a follow-up task unread, has not begun its plan either: a direct task is an
 // addition to it too, not the end of its plan phase.
 func TestADirectTaskToAPlannerThatHasNotReadItsTaskIsAnAddition(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -111,6 +113,7 @@ func TestADirectTaskToAPlannerThatHasNotReadItsTaskIsAnAddition(t *testing.T) {
 // Approving a planner that has sent no plan is the parent skipping its plan: allowed, and the answer says so. An
 // agent with no plan phase has nothing to skip.
 func TestApprovingAPlannerWithNoPlanSkipsItsPlan(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

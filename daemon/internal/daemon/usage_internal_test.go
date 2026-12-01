@@ -15,6 +15,7 @@ import (
 )
 
 func TestReserveAlertDedupeSurvivesPastOneHour(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{rt: &runtime{}}
 	t0 := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	resetAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -41,6 +42,7 @@ func TestReserveAlertDedupeSurvivesPastOneHour(t *testing.T) {
 }
 
 func TestReserveAlertDedupeResetNormalizationAndExpiry(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{rt: &runtime{}}
 	t0 := time.Date(2026, 11, 26, 10, 0, 10, 0, time.UTC)
 
@@ -105,6 +107,7 @@ func TestReserveAlertDedupeResetNormalizationAndExpiry(t *testing.T) {
 }
 
 func TestAgyResolveExpiredTTLUsesStaleEntryWithoutExecAndFreshDiskUsesModTime(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
 	d := &Daemon{
@@ -156,6 +159,7 @@ func TestAgyResolveExpiredTTLUsesStaleEntryWithoutExecAndFreshDiskUsesModTime(t 
 }
 
 func TestCanResumeMissingSourceRunReturnsNotFound(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	st, err := store.Open(filepath.Join(t.TempDir(), "mesh.db"))
 	if err != nil {

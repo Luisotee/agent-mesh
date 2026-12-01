@@ -160,6 +160,7 @@ func (w *reviewWorld) task(t *testing.T, agentID string) string {
 }
 
 func TestAFreshQuestionStartsAnAskerWithTheReadOnlyPrefix(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Tier: "mid", Body: "Where is the retry logic, exactly?"})
 	if len(res.Agents) != 1 || res.Ask != nil {
@@ -192,6 +193,7 @@ func TestAFreshQuestionStartsAnAskerWithTheReadOnlyPrefix(t *testing.T) {
 // A model with a CLI prefix names its kind; a model with no prefix and no --kind is refused instead of starting a
 // Claude agent on it. Both a fresh asker and a single reviewer.
 func TestAnAskModelNamesItsCLIOrIsRefused(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "the feature")
@@ -210,6 +212,7 @@ func TestAnAskModelNamesItsCLIOrIsRefused(t *testing.T) {
 }
 
 func TestAskingAnExistingAgentSendsItAReadOnlyTaskAndResumesARetiredOne(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	first := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Tier: "mid", Body: "first", Slug: "q"}).Agents[0]
@@ -239,6 +242,7 @@ func TestAskingAnExistingAgentSendsItAReadOnlyTaskAndResumesARetiredOne(t *testi
 }
 
 func TestARoundStartsEveryReviewerAtTheHeadAndTheCallerIsRungOnce(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	head := w.pr.push(t, "the feature")
@@ -335,6 +339,7 @@ func answeredOf(a *v1.Ask) int {
 }
 
 func TestAMembersFailureQuestionExitOrSilenceSettlesItWithoutAnAnswer(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, func(c *daemon.AgentConfig) { c.AccountEvery = 100 * time.Millisecond })
 	ctx := context.Background()
 	w.set(t, "ask.timeout", 2)
@@ -373,6 +378,7 @@ func TestAMembersFailureQuestionExitOrSilenceSettlesItWithoutAnAnswer(t *testing
 }
 
 func TestAMemberStoppedBeforeItAnswersSettlesTheRound(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"})
@@ -402,6 +408,7 @@ func TestAMemberStoppedBeforeItAnswersSettlesTheRound(t *testing.T) {
 }
 
 func TestAReReviewInTheSameRunAsksTheSameReviewersAgainOnTheNewHead(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.set(t, "review.rounds.large", 3)
@@ -464,6 +471,7 @@ func TestAReReviewInTheSameRunAsksTheSameReviewersAgainOnTheNewHead(t *testing.T
 }
 
 func TestAReReviewInAnotherRunStartsFreshReviewersOfTheSameKindsOnTheFixCommits(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	head1 := w.pr.push(t, "the feature")
 	round1 := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "large", Tier: "mid", Reviewers: "claude,agy"})
@@ -524,6 +532,7 @@ func TestAReReviewInAnotherRunStartsFreshReviewersOfTheSameKindsOnTheFixCommits(
 }
 
 func TestAReviewNeedsASizeAndAPRGhCanRead(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "the feature")
@@ -554,6 +563,7 @@ func TestAReviewNeedsASizeAndAPRGhCanRead(t *testing.T) {
 }
 
 func TestAVerdictIsRecordedOnTheReviewersNewestRoundAndChecked(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "the feature")
@@ -601,6 +611,7 @@ func TestAVerdictIsRecordedOnTheReviewersNewestRoundAndChecked(t *testing.T) {
 }
 
 func TestAMemberThatCrashesSettlesWithItsExitAlertInsteadOfRingingTheCaller(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"})
@@ -631,6 +642,7 @@ func TestAMemberThatCrashesSettlesWithItsExitAlertInsteadOfRingingTheCaller(t *t
 }
 
 func TestAReusedReviewersWorktreeThatCantMoveStaysAndSaysSo(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	head1 := w.pr.push(t, "the feature")
 	round1 := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "large", Tier: "mid", Reviewers: "claude"})
@@ -660,6 +672,7 @@ func TestAReusedReviewersWorktreeThatCantMoveStaysAndSaysSo(t *testing.T) {
 }
 
 func TestARoundAskedTwiceWithTheSameMutationIdStartsReviewersOnce(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	req := func() *v1.AskRequest {
@@ -683,6 +696,7 @@ func TestARoundAskedTwiceWithTheSameMutationIdStartsReviewersOnce(t *testing.T) 
 }
 
 func TestARoundOnTheSameHeadAgainStartsFreshReviewers(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	round1 := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "large", Tier: "mid", Reviewers: "claude,agy"})
@@ -705,6 +719,7 @@ func TestARoundOnTheSameHeadAgainStartsFreshReviewers(t *testing.T) {
 }
 
 func TestAnAnswersFileThatCantBeWrittenDoesNotFailTheReviewersReport(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude"})
@@ -727,6 +742,7 @@ func TestAnAnswersFileThatCantBeWrittenDoesNotFailTheReviewersReport(t *testing.
 }
 
 func TestASingleReviewerRunsOnAProfile(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	if _, err := a.device.Mesh.SetProfile(context.Background(), connect.NewRequest(&v1.SetProfileRequest{

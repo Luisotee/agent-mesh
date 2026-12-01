@@ -205,6 +205,50 @@ public  final class PromptAgentRequest extends
 
   }
 
+  public static final int SEND_NOW_FIELD_NUMBER = 4;
+  private boolean sendNow_;
+  /**
+   * <pre>
+   * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+   * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+   * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+   * </pre>
+   *
+   * <code>bool send_now = 4 [json_name = "sendNow"];</code>
+   * @return The sendNow.
+   */
+  @java.lang.Override
+  public boolean getSendNow() {
+    return sendNow_;
+  }
+  /**
+   * <pre>
+   * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+   * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+   * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+   * </pre>
+   *
+   * <code>bool send_now = 4 [json_name = "sendNow"];</code>
+   * @param value The sendNow to set.
+   */
+  private void setSendNow(boolean value) {
+    
+    sendNow_ = value;
+  }
+  /**
+   * <pre>
+   * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+   * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+   * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+   * </pre>
+   *
+   * <code>bool send_now = 4 [json_name = "sendNow"];</code>
+   */
+  private void clearSendNow() {
+
+    sendNow_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.PromptAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -492,6 +536,52 @@ public  final class PromptAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+     * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+     * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+     * </pre>
+     *
+     * <code>bool send_now = 4 [json_name = "sendNow"];</code>
+     * @return The sendNow.
+     */
+    @java.lang.Override
+    public boolean getSendNow() {
+      return instance.getSendNow();
+    }
+    /**
+     * <pre>
+     * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+     * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+     * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+     * </pre>
+     *
+     * <code>bool send_now = 4 [json_name = "sendNow"];</code>
+     * @param value The sendNow to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSendNow(boolean value) {
+      copyOnWrite();
+      instance.setSendNow(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+     * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+     * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+     * </pre>
+     *
+     * <code>bool send_now = 4 [json_name = "sendNow"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSendNow() {
+      copyOnWrite();
+      instance.clearSendNow();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PromptAgentRequest)
   }
   @java.lang.Override
@@ -512,10 +602,11 @@ public  final class PromptAgentRequest extends
             "meta_",
             "agent_",
             "text_",
+            "sendNow_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

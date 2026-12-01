@@ -33,6 +33,7 @@ func (w *resetWorld) plainRoot(t *testing.T) (*v1.Run, *v1.Agent, agentmeshv1con
 }
 
 func TestAPlainAgentIsARootWithNoTaskAndNoPlan(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -50,6 +51,7 @@ func TestAPlainAgentIsARootWithNoTaskAndNoPlan(t *testing.T) {
 }
 
 func TestTheMeshNeverResetsAPlainAgent(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{Every: 100 * time.Millisecond, Quiet: 300 * time.Millisecond, UserQuiet: 300 * time.Millisecond, Backoff: time.Hour})
 	ctx := context.Background()
 	spawnLive := func(as agentmeshv1connect.MeshServiceClient) {
@@ -83,6 +85,7 @@ func TestTheMeshNeverResetsAPlainAgent(t *testing.T) {
 }
 
 func TestAPlainAgentGetsNoContextHintAndNoReminder(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	_, plain, asPlain := w.plainRoot(t)
@@ -105,6 +108,7 @@ func TestAPlainAgentGetsNoContextHintAndNoReminder(t *testing.T) {
 }
 
 func TestAResumedPlainAgentIsNotCompacted(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	_, plain, _ := w.plainRoot(t)
@@ -121,6 +125,7 @@ func TestAResumedPlainAgentIsNotCompacted(t *testing.T) {
 }
 
 func TestAPlainAgentsFirstDoorbellNamesTheMessagingRulesNotTheRootCard(t *testing.T) {
+	t.Parallel()
 	share := t.TempDir()
 	w, log := boxWorld(t, map[string]string{}, func(c *daemon.AgentConfig) { c.Share = share })
 	run := startRun(t, w.device.Mesh, "")
@@ -140,6 +145,7 @@ func TestAPlainAgentsFirstDoorbellNamesTheMessagingRulesNotTheRootCard(t *testin
 // Each plain agent is a run of its own, so the run's own check of a name would let two of one CLI in a repo share a
 // name, and a tab: a second takes -2, a third -3, and a name an agent that was stopped had is free again.
 func TestTwoPlainAgentsOfOneRepoAreNamedApart(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	repo := gitRepo(t)
@@ -181,6 +187,7 @@ func TestTwoPlainAgentsOfOneRepoAreNamedApart(t *testing.T) {
 // Stopping a plain agent removes its worktree when it is clean and its branch when what it holds is in the default
 // branch; a branch the default has not got stays, as does a worker's branch with commits of its own.
 func TestStoppingAPlainAgentDeletesItsMergedBranch(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	branches := func(repo string) string { return runGit(t, repo, "branch", "--list", "mesh/*") }
@@ -217,6 +224,7 @@ func TestStoppingAPlainAgentDeletesItsMergedBranch(t *testing.T) {
 // A branch squash- or rebase-merged has none of its commits in the default branch, but merging it would change nothing:
 // stopping the run deletes it too, and a branch whose change is not in the default branch stays.
 func TestStoppingAPlainAgentDeletesABranchTheDefaultHasSquashMerged(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -253,6 +261,7 @@ func TestStoppingAPlainAgentDeletesABranchTheDefaultHasSquashMerged(t *testing.T
 
 // Two "New agent" clicks at once must not both take the first free name.
 func TestPlainAgentsSpawnedAtOnceAreNamedApart(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	repo := gitRepo(t)

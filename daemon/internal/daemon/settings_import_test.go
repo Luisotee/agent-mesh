@@ -41,6 +41,7 @@ func withPolicy(path string) func(*daemon.Config) {
 func raw(s *v1.Setting) string { return s.Value.String() }
 
 func TestMeshdImportsThePolicyFileOnItsFirstStartOnly(t *testing.T) {
+	t.Parallel()
 	file := writePolicy(t, ownerPolicy)
 	state := shortdir.State(t)
 	h := startWith(t, state, withPolicy(file))
@@ -83,6 +84,7 @@ func TestMeshdImportsThePolicyFileOnItsFirstStartOnly(t *testing.T) {
 }
 
 func TestMeshdWithNoPolicyFileOrABrokenOneStartsAnyway(t *testing.T) {
+	t.Parallel()
 	h := startWith(t, "", withPolicy(filepath.Join(t.TempDir(), "absent.json")))
 	if setting(t, h, "compact.claude").IsSet {
 		t.Error("set from nothing")
@@ -94,6 +96,7 @@ func TestMeshdWithNoPolicyFileOrABrokenOneStartsAnyway(t *testing.T) {
 }
 
 func TestMeshdLogsAChangedPolicyFile(t *testing.T) {
+	t.Parallel()
 	file := writePolicy(t, `{"compact": {"agy": 5}}`)
 	state := shortdir.State(t)
 	startWith(t, state, withPolicy(file)).stop()
@@ -123,6 +126,7 @@ func TestMeshdLogsAChangedPolicyFile(t *testing.T) {
 }
 
 func TestImportSettingsAppliesOnDemandAndKeepsWhatIsSet(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	call := func(mid string, req *v1.ImportSettingsRequest) *v1.ImportSettingsResponse {
@@ -182,6 +186,7 @@ func TestImportSettingsAppliesOnDemandAndKeepsWhatIsSet(t *testing.T) {
 }
 
 func TestImportSettingsMapsCopilotModelAndTheRenamedLeaves(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	file := writePolicy(t, `{"copilot_model": "gpt-5", "peers_dir": "~/r"}`)
 	res, err := h.device.Mesh.ImportSettings(context.Background(), connect.NewRequest(&v1.ImportSettingsRequest{Meta: meta("c"), From: file}))
@@ -199,6 +204,7 @@ func TestImportSettingsMapsCopilotModelAndTheRenamedLeaves(t *testing.T) {
 // A file cannot do what its caller could not: a paired device importing a file that names a host-only setting leaves it alone
 // and says so; the host's own device sets it.
 func TestImportSettingsLeavesHostOnlySettingsToTheHostsOwnDevice(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	file := writePolicy(t, `{"editor": {"command": "sh"}, "compact": {"claude": 7}}`)

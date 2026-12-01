@@ -16,6 +16,7 @@ import (
 // Approving a planner onto a tier with no effort runs it at the tier's execution effort: Opus executes a plan at
 // medium though it planned at high; --effort still wins, and a tier whose execution effort is its own keeps it.
 func TestApprovingOntoATierExecutesAtTheTiersExecutionEffort(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, tier, effort, wantModel, wantEffort string
 	}{
@@ -58,6 +59,7 @@ func TestApprovingOntoATierExecutesAtTheTiersExecutionEffort(t *testing.T) {
 // A fresh reviewer runs at its CLI's and tier's review effort, not one effort for all: a Claude reviewer on strong at
 // medium, one on mid at high, agy's at medium; a named effort wins over every one of them.
 func TestAReviewerRunsAtItsCLIsAndTiersReviewEffort(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	w.set(t, "review.reviewers.small", []any{[]any{"claude"}, []any{"agy"}})
@@ -90,6 +92,7 @@ func TestAReviewerRunsAtItsCLIsAndTiersReviewEffort(t *testing.T) {
 // A slot that lists agy falls through to the next kind when every model of the tier is held: agy's plan is small, so
 // the slot does not name a reviewer the reserve guard would refuse at its start.
 func TestAReviewerSlotFallsThroughWhenAgyIsHeld(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	w.set(t, "review.reviewers.large", []any{[]any{"agy", "claude"}})
@@ -133,6 +136,7 @@ func TestAReviewerSlotFallsThroughWhenAgyIsHeld(t *testing.T) {
 // A reviewer runs at agy's review effort (medium), not the tier's effort the usage cache used to be warmed at: a
 // plan at its reserve must still make the slot fall through, though no model name was resolved at medium before.
 func TestAReviewerSlotFallsThroughWhenAgyIsAtItsReserveAtTheReviewEffort(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{
 			DisableClaudeNetwork: true,
@@ -160,6 +164,7 @@ func TestAReviewerSlotFallsThroughWhenAgyIsAtItsReserveAtTheReviewEffort(t *test
 // The shipped large-PR slot: one free reviewer first, another family when OpenCode is held, and the author's CLI in a
 // fresh session when that family is held too. A large routine PR gets one outside reviewer, not two.
 func TestALargePRsDefaultSlotTakesOneFreeModelThenAnotherFamilyAndFallsBackWhenHeld(t *testing.T) {
+	t.Parallel()
 	kindsOf := func(res *v1.AskResponse) []string {
 		var out []string
 		for _, a := range res.Agents {

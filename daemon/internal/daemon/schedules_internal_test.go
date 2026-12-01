@@ -16,6 +16,7 @@ func cronSchedule(spec, tz string) *v1.Schedule {
 }
 
 func TestScheduleNextCron(t *testing.T) {
+	t.Parallel()
 	ny, err := time.LoadLocation("America/New_York")
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +64,7 @@ func TestScheduleNextCron(t *testing.T) {
 }
 
 func TestScheduleSlug(t *testing.T) {
+	t.Parallel()
 	for name, want := range map[string]string{
 		"Nightly shop-api fixes!": "nightly-shop-api-fixes",
 		"  ":                      "schedule",
@@ -75,6 +77,7 @@ func TestScheduleSlug(t *testing.T) {
 }
 
 func TestScheduleFireError(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		err  error
 		want v1.ScheduleRunStatus

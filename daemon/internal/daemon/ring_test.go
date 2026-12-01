@@ -13,6 +13,7 @@ import (
 )
 
 func TestRingAgentRingsUnreadRespectsDraftGuardAndHandlesEmptyInbox(t *testing.T) {
+	t.Parallel()
 	w, log := boxWorld(t, nil, func(c *daemon.AgentConfig) {
 		c.DeliveryDelay = 10 * time.Millisecond
 	})

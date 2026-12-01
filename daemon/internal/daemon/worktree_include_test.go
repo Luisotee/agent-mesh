@@ -23,6 +23,7 @@ func writeFile(t *testing.T, path, text string, mode os.FileMode) {
 // A new worktree gets a copy of the git-ignored files .worktreeinclude lists, and nothing else: not a file git does not
 // ignore, not a symlink, not what would leave the repo, not past the cap.
 func TestWorktreeIncludeCopiesOnlyIgnoredRegularFilesInsideTheRepo(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	outside := filepath.Join(t.TempDir(), "outside.txt")
 	writeFile(t, outside, "not yours", 0o644)
@@ -79,6 +80,7 @@ func TestWorktreeIncludeCopiesOnlyIgnoredRegularFilesInsideTheRepo(t *testing.T)
 }
 
 func TestWorktreeIncludeStopsAtTheByteCapAndNeverOverwrites(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	writeFile(t, filepath.Join(repo, ".gitignore"), "data/\n", 0o644)
 	writeFile(t, filepath.Join(repo, ".worktreeinclude"), "data/\n", 0o644)
@@ -109,6 +111,7 @@ func TestWorktreeIncludeStopsAtTheByteCapAndNeverOverwrites(t *testing.T) {
 }
 
 func TestWorktreeIncludeIsNothingWithoutTheListOrWithAnUnusableOne(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitIn(t, repo, "worktree", "add", "-q", "-b", "feature", wt)
@@ -127,6 +130,7 @@ func TestWorktreeIncludeIsNothingWithoutTheListOrWithAnUnusableOne(t *testing.T)
 
 // A checked-out branch may hold a symlink where the repo has a directory: the copy never writes through it.
 func TestWorktreeIncludeNeverWritesThroughASymlinkOfTheWorktree(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	writeFile(t, filepath.Join(repo, ".gitignore"), "secrets/\n", 0o644)
 	writeFile(t, filepath.Join(repo, ".worktreeinclude"), "secrets/\n", 0o644)
@@ -151,6 +155,7 @@ func TestWorktreeIncludeNeverWritesThroughASymlinkOfTheWorktree(t *testing.T) {
 // A symlink that stays inside the worktree is not followed either: `secrets -> public` would put the ignored key in a directory
 // git does not ignore, where a commit could take it.
 func TestWorktreeIncludeNeverWritesThroughASymlinkToAnotherDirectoryOfTheWorktree(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	writeFile(t, filepath.Join(repo, ".gitignore"), "secrets/\n", 0o644)
 	writeFile(t, filepath.Join(repo, ".worktreeinclude"), "secrets/\n", 0o644)
@@ -176,6 +181,7 @@ func TestWorktreeIncludeNeverWritesThroughASymlinkToAnotherDirectoryOfTheWorktre
 
 // A cap of 0 copies nothing, not even an empty file.
 func TestWorktreeIncludeWithACapOfZeroCopiesNothing(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	writeFile(t, filepath.Join(repo, ".gitignore"), ".env\n", 0o644)
 	writeFile(t, filepath.Join(repo, ".worktreeinclude"), ".env\n", 0o644)
@@ -194,6 +200,7 @@ func TestWorktreeIncludeWithACapOfZeroCopiesNothing(t *testing.T) {
 
 // A directory the list names whole, of which the repo ignores only a file, gives that file and no other.
 func TestWorktreeIncludeTakesTheIgnoredFilesOfAPartlyIgnoredDirectory(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	writeFile(t, filepath.Join(repo, ".gitignore"), "config/.env\n", 0o644)
 	writeFile(t, filepath.Join(repo, ".worktreeinclude"), "config/\n", 0o644)

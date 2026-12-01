@@ -40,6 +40,7 @@ func writeGoMeter(t *testing.T, stateDir string, rolling float64) {
 // A Go usage-window lockout on one agent holds every Go model at once, moves the agent to the free model, and a
 // second agent started while the hold stands starts on the free model too.
 func TestOpenCodeGoLockoutHoldsEveryGoModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -75,6 +76,7 @@ func TestOpenCodeGoLockoutHoldsEveryGoModel(t *testing.T) {
 
 // A Go model at its plan's reserve is skipped for the next model (the free one); it is picked again under the line.
 func TestGoReserveSkipsGoForAFreeModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -105,6 +107,7 @@ func TestGoReserveSkipsGoForAFreeModel(t *testing.T) {
 
 // A Go agent whose reply looks stalled while Go's meter reads locked goes LIMITED instead of getting a stall alert.
 func TestGoStallWithALockedMeterGoesLimited(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, fastPass)
 	ctx := context.Background()
 	w.set(t, "opencode.stall_after", 1)
@@ -141,6 +144,7 @@ func TestGoStallWithALockedMeterGoesLimited(t *testing.T) {
 // A bare `quota_stop` (a host's line for Claude) does not reserve OpenCode Go: Go's own default is 100. Its own key
 // still does.
 func TestGoReserveIgnoresABareQuotaStop(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

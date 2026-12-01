@@ -152,6 +152,7 @@ func (w *reopenWorld) delivered(t *testing.T, agentID, messageID string) bool {
 }
 
 func TestApproveReopensThePlannersConversationOnItsExecutionTier(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -247,6 +248,7 @@ func TestApproveReopensThePlannersConversationOnItsExecutionTier(t *testing.T) {
 }
 
 func TestASwitchMidTurnWaitsForIdleEvenAcrossARestart(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -304,6 +306,7 @@ func TestASwitchMidTurnWaitsForIdleEvenAcrossARestart(t *testing.T) {
 }
 
 func TestSwitchNextWalksTheTiersChainAndStopsAtItsEnd(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	if _, err := w.device.Mesh.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Key: "tiers.claude.mid.model",
@@ -338,6 +341,7 @@ func TestSwitchNextWalksTheTiersChainAndStopsAtItsEnd(t *testing.T) {
 }
 
 func TestResumeReopensAStoppedAgentForATaskItPlans(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -369,6 +373,7 @@ func TestResumeReopensAStoppedAgentForATaskItPlans(t *testing.T) {
 }
 
 func TestAPlanFromAnAgentWithNoPhaseEntersOneButNotForANamedModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -423,6 +428,7 @@ func TestAPlanFromAnAgentWithNoPhaseEntersOneButNotForANamedModel(t *testing.T) 
 }
 
 func TestStoppingAnAgentDropsItsPendingReopen(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -459,6 +465,7 @@ func TestStoppingAnAgentDropsItsPendingReopen(t *testing.T) {
 // A daemon that died after starting a reopen's terminal but before recording it finds the terminal at boot by
 // its reopen label and records it, instead of launching the conversation a second time.
 func TestAReopenInterruptedByADaemonCrashIsAdoptedNotRelaunched(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -519,6 +526,7 @@ func TestAReopenInterruptedByADaemonCrashIsAdoptedNotRelaunched(t *testing.T) {
 }
 
 func TestASpawnNeedsATierOrANamedModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -543,6 +551,7 @@ func TestASpawnNeedsATierOrANamedModel(t *testing.T) {
 
 // A planner switched before it is approved is still approved on its plan; a stopped one is resumed first.
 func TestAPlannerSwitchedBeforeApprovalIsStillApprovedAndAStoppedOneIsNot(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -591,6 +600,7 @@ func TestAPlannerSwitchedBeforeApprovalIsStillApprovedAndAStoppedOneIsNot(t *tes
 }
 
 func TestASwitchToANamedModelLeavesNoChainForNext(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

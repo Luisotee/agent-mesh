@@ -12,6 +12,7 @@ import (
 )
 
 func TestAgentProgressNamesTheWaitAndWhereTheDaemonActsOnTheContext(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	progress := func(id string) *v1.GetAgentProgressResponse {

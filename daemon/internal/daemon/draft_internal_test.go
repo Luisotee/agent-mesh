@@ -8,6 +8,7 @@ import (
 // A draft is told to the app whole or not at all: the user confirms to discard what they were shown, and a draft cut for
 // the dialog would let text past the cut be cleared unseen (SendPromptAnyway compares the whole squeezed text).
 func TestADraftIsToldWholeOrNotAtAll(t *testing.T) {
+	t.Parallel()
 	if got := shownDraft("  half   a\n thou "); got != "half a thou" {
 		t.Errorf("a short draft: %q", got)
 	}

@@ -96,6 +96,7 @@ func kindEntry(res *v1.CheckModelsResponse, kind string) *v1.KindModels {
 }
 
 func TestModelsFlagsNewAndRetiredFamiliesAndPersistsAck(t *testing.T) {
+	t.Parallel()
 	listing := agyListingNew
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	h := startModelsHarness(t, &listing, nil, &now)
@@ -188,6 +189,7 @@ func TestModelsFlagsNewAndRetiredFamiliesAndPersistsAck(t *testing.T) {
 }
 
 func TestModelsTracksOpenCodeNewAndRetiredFreeModelsAndChecksAuth(t *testing.T) {
+	t.Parallel()
 	oc := opencodeListingBase
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	h := startModelsHarness(t, nil, &oc, &now)
@@ -226,6 +228,7 @@ func TestModelsTracksOpenCodeNewAndRetiredFreeModelsAndChecksAuth(t *testing.T) 
 }
 
 func TestModelsAPartialListingKeepsTheFailedKindsBaseline(t *testing.T) {
+	t.Parallel()
 	agyList := agyListingBase
 	oc := opencodeListingBase
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
@@ -255,6 +258,7 @@ func TestModelsAPartialListingKeepsTheFailedKindsBaseline(t *testing.T) {
 }
 
 func TestModelsAckDuringAFailedListingClearsTheCarriedNotice(t *testing.T) {
+	t.Parallel()
 	agyList := agyListingBase
 	oc := opencodeListingBase
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
@@ -285,6 +289,7 @@ func TestModelsAckDuringAFailedListingClearsTheCarriedNotice(t *testing.T) {
 }
 
 func TestModelsAKindWhoseCLIIsGoneIsDroppedAndTheCacheApplies(t *testing.T) {
+	t.Parallel()
 	agyList := agyListingBase
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	script := filepath.Join(t.TempDir(), "opencode")
@@ -335,6 +340,7 @@ func TestModelsAKindWhoseCLIIsGoneIsDroppedAndTheCacheApplies(t *testing.T) {
 // `mesh models --check` flags a tier effort a model of the chain doesn't offer: agy with no id of that family at
 // that level, OpenCode with no variant of that name; a model that offers it, or none at all, is left alone.
 func TestModelsFlagsATierEffortAModelDoesNotOffer(t *testing.T) {
+	t.Parallel()
 	// hydrogen has only high; the shipped agy light and mid tiers name medium (and high).
 	listing := strings.Replace(agyListingBase, "gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n", "", 1)
 	oc := opencodeListingBase +

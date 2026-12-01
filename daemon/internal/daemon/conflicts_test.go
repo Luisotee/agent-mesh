@@ -78,6 +78,7 @@ func pairKey(a, b string) string {
 }
 
 func TestConflictsFindsOverlappingBranchesAndSkipsStackedOnes(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	repo := gitRepo(t)
 	commitFileIn(t, repo, "a.txt", "1\n", "base")
@@ -124,6 +125,7 @@ func TestConflictsFindsOverlappingBranchesAndSkipsStackedOnes(t *testing.T) {
 }
 
 func TestConflictsWarnsAboutUncommittedUntrackedAndStagedRenameOverlaps(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	repo := gitRepo(t)
 	commitFileIn(t, repo, "a.txt", "1\n", "base")
@@ -185,6 +187,7 @@ func TestConflictsWarnsAboutUncommittedUntrackedAndStagedRenameOverlaps(t *testi
 }
 
 func TestConflictsCountsOnlyWorkersOwnCommitsAndRebasesAndRenames(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	repo := gitRepo(t)
 	var lines strings.Builder
@@ -250,6 +253,7 @@ func TestConflictsCountsOnlyWorkersOwnCommitsAndRebasesAndRenames(t *testing.T) 
 }
 
 func TestConflictsReadsWorktreeWithoutWritingIndexAndRespectsScoping(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	repo := gitRepo(t)
 	commitFileIn(t, repo, "a.txt", "1\n", "base")
@@ -310,6 +314,7 @@ func TestConflictsReadsWorktreeWithoutWritingIndexAndRespectsScoping(t *testing.
 }
 
 func TestConflictsNamesANonASCIIConflictedFileUnquoted(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	repo := gitRepo(t)
 	commitFileIn(t, repo, "docs/café ü.md", "1\n", "base")

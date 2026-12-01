@@ -69,6 +69,7 @@ func (a *acct) alertBody(head string) string {
 }
 
 func TestASilentWorkersAlertCarriesItsWorkAndTheWaitThatEnded(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.onRepo()
 	a.setting("accountability.nudge_after", 1.0)
@@ -107,6 +108,7 @@ func TestASilentWorkersAlertCarriesItsWorkAndTheWaitThatEnded(t *testing.T) {
 }
 
 func TestAWaitHoldsWhileTheWorkerIsNotWokenAndAgainstQuietReadings(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -124,6 +126,7 @@ func TestAWaitHoldsWhileTheWorkerIsNotWokenAndAgainstQuietReadings(t *testing.T)
 }
 
 func TestAPromptNobodyAnswersIsToldToTheParentOncePerPrompt(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.input_after", 1.0)
 	a.stateDetail(v1.AgentState_AGENT_STATE_NEEDS_INPUT, "Bash: rm -rf build", time.Now().Add(-5*time.Second))
@@ -155,6 +158,7 @@ func TestAPromptNobodyAnswersIsToldToTheParentOncePerPrompt(t *testing.T) {
 }
 
 func TestAFailedTurnIsToldAtOnceAndADeadLoginIsNotNudged(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -198,6 +202,7 @@ func TestAFailedTurnIsToldAtOnceAndADeadLoginIsNotNudged(t *testing.T) {
 }
 
 func TestTheLimitAlertSaysWhatMeshdDoesNext(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	for auto, want := range map[string]string{
 		"off":      "`limits.auto` is off",
@@ -224,6 +229,7 @@ func TestTheLimitAlertSaysWhatMeshdDoesNext(t *testing.T) {
 
 // The exit alert says what the dead worker left: its commits, whether they are pushed, its PRs, a dirty worktree.
 func TestTheExitAlertCarriesWhatTheWorkerLeft(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -243,6 +249,7 @@ func TestTheExitAlertCarriesWhatTheWorkerLeft(t *testing.T) {
 
 // What meshd did about a usage limit is told to the agent's parent, as an info that settles nothing.
 func TestTheParentIsToldWhenMeshdMovesAWorkerOffItsLimit(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	w.set(t, "tiers.claude.mid.model", []any{"sonnet", "haiku"})
 	run := startRun(t, w.device.Mesh, "")

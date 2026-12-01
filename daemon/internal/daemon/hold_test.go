@@ -21,6 +21,7 @@ func holdPR(t *testing.T, w *prWorld, url string, release bool) (*v1.HoldPullReq
 }
 
 func TestTheUserCanHoldAPullRequestsMergeAndReleaseIt(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false))
 	url := "https://github.com/acme/demo/pull/12"
@@ -67,6 +68,7 @@ func TestTheUserCanHoldAPullRequestsMergeAndReleaseIt(t *testing.T) {
 }
 
 func TestHoldingAPullRequestTheHostDoesNotListIsRefused(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	if _, err := holdPR(t, w, "https://github.com/acme/demo/pull/99", false); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("got %v, want not found", err)
@@ -77,6 +79,7 @@ func TestHoldingAPullRequestTheHostDoesNotListIsRefused(t *testing.T) {
 }
 
 func TestOnlyTheUserOrTheRootMayHold(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false))
 	w.prs("", false)
@@ -90,6 +93,7 @@ func TestOnlyTheUserOrTheRootMayHold(t *testing.T) {
 }
 
 func TestAHoldOutlivesTheRecordsOfItsPullRequest(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false))
 	url := "https://github.com/acme/demo/pull/12"
@@ -129,6 +133,7 @@ func TestAHoldOutlivesTheRecordsOfItsPullRequest(t *testing.T) {
 }
 
 func TestARootHoldsButNeverReleases(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false))
 	w.prs("", false)
@@ -150,6 +155,7 @@ func TestARootHoldsButNeverReleases(t *testing.T) {
 }
 
 func TestAHoldFindsThePullRequestByItsNormalizedURL(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false))
 	w.prs("", false)

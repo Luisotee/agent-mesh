@@ -218,6 +218,7 @@ func run(status, conclusion string) map[string]any {
 }
 
 func TestAWorkersBranchAndReportedPRsAreListedWithStateAndChecks(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	// PR 12 is the branch's (failing check, draft); PR 3 was opened from the same branch name before the base
 	// moved, so its head is on the base: not this worker's.
@@ -266,6 +267,7 @@ func TestAWorkersBranchAndReportedPRsAreListedWithStateAndChecks(t *testing.T) {
 }
 
 func TestReadsAreCachedRefreshedOnRequestAndAFailedReadKeepsTheLastState(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false, run("IN_PROGRESS", "")))
 	if rows := w.prs("", false); rows[0].PullRequests[0].Checks != "pending" {
@@ -316,6 +318,7 @@ func TestReadsAreCachedRefreshedOnRequestAndAFailedReadKeepsTheLastState(t *test
 }
 
 func TestOnlyChangeWorkersOwnPRs(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	asker := w.seedAgent(w.run.Id, "a-ask", "demo-ask", "a-root", v1.AgentRole_AGENT_ROLE_ASKER)
 	_ = asker
@@ -328,6 +331,7 @@ func TestOnlyChangeWorkersOwnPRs(t *testing.T) {
 }
 
 func TestAWorkerWithNoPRShowsItsWorkEvidence(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList() // no PR
 	rows := w.prs("", false)
@@ -338,6 +342,7 @@ func TestAWorkerWithNoPRShowsItsWorkEvidence(t *testing.T) {
 }
 
 func TestChecksFoldToOneWord(t *testing.T) {
+	t.Parallel()
 	timed := func(conclusion, start, end string) map[string]any {
 		return map[string]any{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": conclusion,
 			"startedAt": "2026-11-27T" + start, "completedAt": "2026-11-27T" + end}
@@ -372,6 +377,7 @@ func TestChecksFoldToOneWord(t *testing.T) {
 }
 
 func TestTheBriefListsEachWorkersPRWithItsStateAndChecks(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	asWorker, asRoot := w.as(w.workTok), w.as(w.rootTok)
 	send := func(c interface {
@@ -414,6 +420,7 @@ func TestTheBriefListsEachWorkersPRWithItsStateAndChecks(t *testing.T) {
 }
 
 func TestAPRStillInReviewNamesItsPendingReviewers(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false))
 	err := w.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
@@ -434,6 +441,7 @@ func TestAPRStillInReviewNamesItsPendingReviewers(t *testing.T) {
 // A clean read is the whole truth about an agent's PRs: one that is no longer returned is forgotten, while a
 // failed read forgets nothing.
 func TestAPRTheBranchNoLongerHasIsForgottenAfterACleanRead(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false), ghPR(13, "OPEN", w.branchTip, false))
 	if rows := w.prs("", false); len(rows[0].PullRequests) != 2 {
@@ -447,6 +455,7 @@ func TestAPRTheBranchNoLongerHasIsForgottenAfterACleanRead(t *testing.T) {
 }
 
 func TestEvidenceNeverCallsAnUnreadPRNoPR(t *testing.T) {
+	t.Parallel()
 	ev := &v1.WorkEvidence{Commits: 3, HasCommits: true, Pushed: true, HasPushed: true}
 	if got := daemon.EvidenceText(ev, nil, false); !strings.Contains(got, "PRs not read") || strings.Contains(got, "no PR") {
 		t.Errorf("PRs never read: %q", got)
@@ -463,6 +472,7 @@ func TestEvidenceNeverCallsAnUnreadPRNoPR(t *testing.T) {
 // The agent of `mesh prs --run-id R --agent X` is one of run R's: a name that two open runs share is not
 // ambiguous, and an id of another run is not found.
 func TestListPullRequestsFindsTheAgentInTheNamedRunOnly(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	other := startRun(t, w.device.Mesh, "")
 	w.seedAgent(other.Id, "b-root", "repo-lead", "", v1.AgentRole_AGENT_ROLE_ROOT)
@@ -544,6 +554,7 @@ func TestASlowGitHubKeepsTheBriefsLocalEvidenceAndMarksCachedPRsOld(t *testing.T
 // A PR whose head is on the checkout's HEAD but not on the worker's branch is not the worker's once its worktree
 // is gone and gh runs in the main checkout.
 func TestAPRIsNotMatchedToAWorkerByTheMainCheckoutsHead(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	runGit(t, w.repo, "checkout", "--detach", w.base)
 	runGit(t, w.repo, "commit", "--allow-empty", "-m", "someone else's work")
@@ -558,6 +569,7 @@ func TestAPRIsNotMatchedToAWorkerByTheMainCheckoutsHead(t *testing.T) {
 
 // While the first read of GitHub is under way, a second reader hears "not read", never "no PR".
 func TestAReadUnderWayIsNotNoPR(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	gate := make(chan struct{})
 	w.mu.Lock()
@@ -583,6 +595,7 @@ func TestAReadUnderWayIsNotNoPR(t *testing.T) {
 
 // A newer task to the worker ends the reach of its earlier report: the PR it named then is not this task's.
 func TestAReportBeforeANewTaskNamesNoPRsOfThisOne(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	asWorker, asRoot := w.as(w.workTok), w.as(w.rootTok)
 	w.views["https://github.com/other/lib/pull/9"] = map[string]any{"number": 9, "url": "https://github.com/other/lib/pull/9",
@@ -608,6 +621,7 @@ func TestAReportBeforeANewTaskNamesNoPRsOfThisOne(t *testing.T) {
 }
 
 func TestAnUnknownPRIsNotAStateAndEvidenceCallsItUnread(t *testing.T) {
+	t.Parallel()
 	ev := &v1.WorkEvidence{Commits: 2, HasCommits: true, Pushed: true, HasPushed: true}
 	prs := []*v1.PullRequest{{Number: 9, State: "unknown", Stale: true}}
 	if got := daemon.EvidenceText(ev, prs, false); !strings.Contains(got, "PRs not read") {
@@ -619,6 +633,7 @@ func TestAnUnknownPRIsNotAStateAndEvidenceCallsItUnread(t *testing.T) {
 }
 
 func TestMeshLogShowsAPRChange(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	w.setList(ghPR(12, "OPEN", w.branchTip, false, run("IN_PROGRESS", "")))
 	w.prs("", false)
@@ -644,6 +659,7 @@ func TestMeshLogShowsAPRChange(t *testing.T) {
 }
 
 func TestAWorkersStackOfBranchesHasItsPRsFoundNotOnlyTheRecordedBranchs(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	stem := "mesh/" + w.run.Id + "/fix"
 	// The worker moved on to -2 and -3 itself; the daemon recorded the first. Another agent of the run is `fix-4`: a
@@ -688,6 +704,7 @@ func TestAWorkersStackOfBranchesHasItsPRsFoundNotOnlyTheRecordedBranchs(t *testi
 // The daemon names a worker's moves from the recorded slug: `fix`, `fix-2`, `fix-2-2`. Recorded on the third, the first
 // PR is still the worker's.
 func TestAStackTheDaemonNamedFromTheRecordedSlugIsFoundWhole(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	stem := "mesh/" + w.run.Id + "/fix"
 	tips := map[string]string{stem: w.branchTip}
@@ -716,6 +733,7 @@ func TestAStackTheDaemonNamedFromTheRecordedSlugIsFoundWhole(t *testing.T) {
 
 // `fix` moved on to `fix-3` and so records no `fix` any more; `fix-2`'s agent must not take the first PR of `fix`.
 func TestAnAgentDoesNotTakeThePRsAnotherAgentOwnsOnceItMovedOn(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	stem := "mesh/" + w.run.Id + "/fix"
 	runGit(t, w.repo, "branch", stem+"-2", w.base)
@@ -744,6 +762,7 @@ func TestAnAgentDoesNotTakeThePRsAnotherAgentOwnsOnceItMovedOn(t *testing.T) {
 
 // Slugs `fix` and `fix-2` in one run: the agent recorded on `fix-2` cannot tell `fix`'s later branch `fix-3` from its own.
 func TestAnAgentRecordedOnASuffixedBranchLeavesTheBaseAgentsStackAlone(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	stem := "mesh/" + w.run.Id + "/fix"
 	runGit(t, w.repo, "branch", stem+"-2", w.base)
@@ -769,6 +788,7 @@ func TestAnAgentRecordedOnASuffixedBranchLeavesTheBaseAgentsStackAlone(t *testin
 // What another agent only reported, or an agent of another repo with the same slug, is no branch of that agent's own:
 // neither makes this agent's branches foreign.
 func TestAReportedPRAndAnotherReposAgentDoNotTakeABranchFromAStack(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	stem := "mesh/" + w.run.Id + "/fix"
 	runGit(t, w.repo, "branch", stem+"-2", w.base)
@@ -801,6 +821,7 @@ func TestAReportedPRAndAnotherReposAgentDoNotTakeABranchFromAStack(t *testing.T)
 }
 
 func TestAStackOfBranchesAsksAboutTheNewestEightAtMost(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	stem := "mesh/" + w.run.Id + "/fix"
 	for i := 2; i <= 11; i++ {
@@ -825,6 +846,7 @@ func TestAStackOfBranchesAsksAboutTheNewestEightAtMost(t *testing.T) {
 
 // A failed check run that ran no job is not named among the failing checks a worker is told (as checksWord).
 func TestFailingChecksLeaveOutARunThatRanNoJob(t *testing.T) {
+	t.Parallel()
 	timed := func(name, start, end string) map[string]any {
 		return map[string]any{"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": "FAILURE",
 			"startedAt": "2026-11-27T" + start, "completedAt": "2026-11-27T" + end}
@@ -838,6 +860,7 @@ func TestFailingChecksLeaveOutARunThatRanNoJob(t *testing.T) {
 // A stack's branches are asked about at once: the brief waits a few seconds for GitHub in all, so a slow answer for one must
 // not be followed by a wait for each of the rest.
 func TestAStacksBranchesAreAskedAboutAtOnce(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	stem := "mesh/" + w.run.Id + "/fix"
 	tips := map[string]string{stem: w.branchTip}
@@ -874,6 +897,7 @@ func TestAStacksBranchesAreAskedAboutAtOnce(t *testing.T) {
 // A check that fails in under five seconds is a real check when GitHub's check-runs read shows it ran a job step; only
 // a run with no steps (GitHub refusing to start Actions) is the one left out.
 func TestAShortFailedCheckIsJudgedByItsStepsNotItsDuration(t *testing.T) {
+	t.Parallel()
 	short := map[string]any{"__typename": "CheckRun", "name": "lint", "status": "COMPLETED", "conclusion": "FAILURE",
 		"startedAt": "2026-11-27T09:17:19Z", "completedAt": "2026-11-27T09:17:20Z"}
 	billing := map[string]any{"__typename": "CheckRun", "name": "billing", "status": "COMPLETED", "conclusion": "FAILURE",
@@ -895,6 +919,7 @@ func TestAShortFailedCheckIsJudgedByItsStepsNotItsDuration(t *testing.T) {
 // The feedback watch reads the check runs' steps for a short failure: the real one (steps) is told, the one GitHub never
 // started (no steps) is not.
 func TestFeedbackTellsAShortFailedCheckThatRanStepsAndNotOneThatRanNothing(t *testing.T) {
+	t.Parallel()
 	w := startFB(t)
 	w.pass() // first look: passing, so the cursor is set and the next failure is news
 	fail := func(name, start, end string) map[string]any {

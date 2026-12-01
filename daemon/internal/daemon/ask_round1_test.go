@@ -31,6 +31,7 @@ func reviewers(t *testing.T, w *reviewWorld) int {
 // A round interrupted after some of its reviewers started leaves its ask open and starting; the same request
 // retried finds that ask (its id comes from the mutation id), keeps the reviewers started and opens no second one.
 func TestARetriedRoundFindsTheAskItLeftAndStartsNobodyTwice(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "the feature")
@@ -70,6 +71,7 @@ func TestARetriedRoundFindsTheAskItLeftAndStartsNobodyTwice(t *testing.T) {
 // A reviewer that asked a question instead of answering round 1 never saw the earlier commits: the new head's
 // round starts a fresh one of its kind on the whole PR, and asks again only the one that answered.
 func TestAReReviewStartsFreshAReviewerThatNeverAnsweredAndAsksTheOneThatDidAgain(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	round1 := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "large", Tier: "mid", Reviewers: "claude,agy"})
@@ -108,6 +110,7 @@ func TestAReReviewStartsFreshAReviewerThatNeverAnsweredAndAsksTheOneThatDidAgain
 
 // Every kind of the last round skipped in a re-review: the slots fill again without them, as bin/mesh does.
 func TestAReReviewWhoseEarlierKindsAreAllSkippedFillsTheSlotsAgain(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.re_review.skip", []any{"claude"})
 	w.pr.push(t, "the feature")
@@ -129,6 +132,7 @@ func TestAReReviewWhoseEarlierKindsAreAllSkippedFillsTheSlotsAgain(t *testing.T)
 
 // A PR given as a URL is found whatever its case, trailing slash or fragment, as bin/mesh's pr_key does.
 func TestAVerdictFindsAPRGivenAsAnyFormOfItsURL(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	round := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"})
@@ -141,6 +145,7 @@ func TestAVerdictFindsAPRGivenAsAnyFormOfItsURL(t *testing.T) {
 
 // An ask of a fresh asker retried with the same mutation id replays its spawn: one asker, the same one.
 func TestAFreshQuestionRetriedWithTheSameMutationIdStartsOneAsker(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	req := func() *v1.AskRequest {
 		return &v1.AskRequest{Meta: meta("ask-q"), Repo: w.pr.repo, Tier: "mid", Body: "Where is the retry logic?"}
@@ -158,6 +163,7 @@ func TestAFreshQuestionRetriedWithTheSameMutationIdStartsOneAsker(t *testing.T) 
 // A round that crashed right after a reviewer's spawn went through finds that spawn on retry and takes the agent,
 // though the quota reserve filled meanwhile: the guards are for a launch, and nothing launches.
 func TestARetriedRoundReplaysAReviewerSpawnedBeforeItCrashedWhateverTheReserveSays(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, func(c *daemon.AgentConfig) { c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true} })
 	ctx := context.Background()
 	head := w.pr.push(t, "the feature")
@@ -184,6 +190,7 @@ func TestARetriedRoundReplaysAReviewerSpawnedBeforeItCrashedWhateverTheReserveSa
 
 // A kind in review.re_review.keep stays asked when every earlier kind is gone and the slots fill again.
 func TestAReReviewKeepsAKeptKindWhenTheSlotsFillAgain(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.reviewers.large", []any{[]any{"opencode", "claude", "agy"}, []any{"claude", "agy"}})
 	w.set(t, "review.re_review.skip", []any{"claude"})

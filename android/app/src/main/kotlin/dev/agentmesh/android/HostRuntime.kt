@@ -248,10 +248,11 @@ class HostRuntime(
      * A prompt from the chat, shown at once as the user's bubble and sent in order with the others: now when connected, else when
      * the connection is back (it can be taken back meanwhile). The host's copy (its queue, or the record) takes its place.
      */
-    fun say(agentId: String, text: String): String {
+    fun say(agentId: String, text: String, sendNow: Boolean = false): String {
         val id = "out-${now()}-${outSeq.incrementAndGet()}"
         val ready = _state.value.conn is ConnState.Ready
-        changeOutbox { it + dev.agentmesh.android.chat.Outgoing(id, agentId, text, now(), if (ready) dev.agentmesh.android.chat.OutState.Sending else dev.agentmesh.android.chat.OutState.Waiting) }
+        // "Now" is for now: with no connection it waits as a plain prompt (queued when it goes), not an interruption of a turn that may be over.
+        changeOutbox { it + dev.agentmesh.android.chat.Outgoing(id, agentId, text, now(), if (ready) dev.agentmesh.android.chat.OutState.Sending else dev.agentmesh.android.chat.OutState.Waiting, sendNow = sendNow && ready) }
         deliver(id)
         return id
     }
@@ -269,14 +270,15 @@ class HostRuntime(
                         // Nothing for a connection to wait for in a refused prompt.
                         if (o.state == dev.agentmesh.android.chat.OutState.Failed || o.state == dev.agentmesh.android.chat.OutState.Sent) return@withLock
                         if (_state.value.conn !is ConnState.Ready) {
-                            changeOne(id) { it.with(state = dev.agentmesh.android.chat.OutState.Waiting) }
+                            // A prompt that waits for the connection is no longer "now": it is queued when it goes.
+                            changeOne(id) { it.with(state = dev.agentmesh.android.chat.OutState.Waiting, sendNow = false) }
                             _state.first { it.conn is ConnState.Ready }
                             continue
                         }
                         changeOne(id) { it.with(state = dev.agentmesh.android.chat.OutState.Sending) }
                         try {
                             val api = connectedApi()
-                            val call = scope.async(SupervisorJob(scope.coroutineContext[Job])) { api.promptAgent(o.agentId, o.text) }
+                            val call = scope.async(SupervisorJob(scope.coroutineContext[Job])) { api.promptAgent(o.agentId, o.text, o.sendNow) }
                             // A call with no answer must not hold every later prompt behind it: the host may or may not have this one.
                             val answered = kotlinx.coroutines.withTimeoutOrNull(dev.agentmesh.android.chat.SEND_TIMEOUT_MS) { call.await() to true }
                             if (answered == null) {

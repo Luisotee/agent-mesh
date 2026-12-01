@@ -123,7 +123,7 @@ func ensureWorktree(ctx context.Context, repo, worktree, branch, baseCommit stri
 	_, _ = git(ctx, repo, "worktree", "prune")
 	if branch != "" {
 		if _, berr := git(ctx, repo, "show-ref", "--verify", "--quiet", "refs/heads/"+branch); berr == nil {
-			if _, aerr := git(ctx, repo, "worktree", "add", worktree, branch); aerr != nil {
+			if _, aerr := addWorktree(ctx, repo, worktree, branch); aerr != nil {
 				return false, "", aerr
 			}
 			return true, "", nil
@@ -134,12 +134,12 @@ func ensureWorktree(ctx context.Context, repo, worktree, branch, baseCommit stri
 		startRef = defaultBase(ctx, repo)
 	}
 	if branch != "" {
-		if _, aerr := git(ctx, repo, "worktree", "add", "-b", branch, worktree, startRef); aerr != nil {
+		if _, aerr := addWorktree(ctx, repo, "-b", branch, worktree, startRef); aerr != nil {
 			return false, "", aerr
 		}
 		return true, branch, nil
 	}
-	if _, aerr := git(ctx, repo, "worktree", "add", "--detach", worktree, startRef); aerr != nil {
+	if _, aerr := addWorktree(ctx, repo, "--detach", worktree, startRef); aerr != nil {
 		return false, "", aerr
 	}
 	return true, "", nil

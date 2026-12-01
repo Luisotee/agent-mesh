@@ -17,6 +17,7 @@ import (
 // `mesh usage` says how far through its window each pool is, warns when use runs ahead of it, keeps each reading
 // for the size estimate, lists OpenCode's held models, and says what is not measured yet.
 func TestUsageShowsPaceKeepsReadingsAndListsOpenCodeHolds(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	reset := time.Now().Add(6 * 24 * time.Hour).UTC().Format(time.RFC3339)
 	w := startReopen(t, func(c *daemon.AgentConfig) {

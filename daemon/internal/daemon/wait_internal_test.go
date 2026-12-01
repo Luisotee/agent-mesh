@@ -11,6 +11,7 @@ import (
 )
 
 func TestEvalLineIsTheCommandTheUserTyped(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"source /h/.claude/shell-snapshots/s.sh && eval 'make test' < /dev/null && pwd -P >| '/tmp/x y-cwd'":   "make test",
 		`source /h/.claude/shell-snapshots/s.sh && eval "echo \"hi\" there" < /dev/null && pwd -P >| "/tmp/c"`: `echo "hi" there`,
@@ -34,6 +35,7 @@ func msg(id string, typ v1.MessageType, from, to *v1.Agent, body string) *v1.Mes
 }
 
 func TestWaitFromNamesWhatAnIdleAgentWaitsOn(t *testing.T) {
+	t.Parallel()
 	lead := &v1.Agent{Id: "L", Name: "lead"}
 	w := &v1.Agent{Id: "W", Name: "worker", ParentId: "L"}
 	until := timestamppb.New(time.Date(2026, 11, 27, 14, 40, 0, 0, time.UTC))
@@ -80,6 +82,7 @@ func TestWaitFromNamesWhatAnIdleAgentWaitsOn(t *testing.T) {
 // A declared wait with no deadline of its own shows until the accountability check would end it: wait_max after it was
 // declared, or when the agent woke from it (reportOwed). One with a deadline ends at the earlier of the two.
 func TestAWaitEndsInTheWaitFromAsTheAccountabilityCheckEndsIt(t *testing.T) {
+	t.Parallel()
 	lead := &v1.Agent{Id: "L", Name: "lead"}
 	w := &v1.Agent{Id: "W", Name: "worker", ParentId: "L"}
 	declared := time.Date(2026, 11, 27, 14, 0, 0, 0, time.UTC)

@@ -24,6 +24,7 @@ func genMetadata(model string, lastStep int) []byte {
 }
 
 func TestCostCountsCopilotAndNamesAnAgyModel(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	h := startCostHarness(t, home)
 	ctx := context.Background()
