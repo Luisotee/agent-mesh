@@ -508,11 +508,12 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 }
 
 func (d *Daemon) runBackground(ctx context.Context) {
-	d.goBG(func() { d.resumeAfterRestart(ctx) }) // the agents a machine restart lost (restart.go)
-	d.goBG(func() { d.scheduleLoop(ctx) })       // schedules: due cron slots and the host's events (schedules.go)
-	d.goBG(func() { d.sizeLoop(ctx) })           // each pool's tokens per percent, from the readings kept (usage_pace.go)
-	d.goBG(func() { d.sweepHeld(ctx) })          // tasks held for a done that came while the daemon was down, and the ones a busy host left
-	d.goBG(func() { d.claudeCanaryPass(ctx) })   // whether this Claude Code version still runs the Go models (canary.go)
+	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
+	d.goBG(func() { d.scheduleLoop(ctx) })        // schedules: due cron slots and the host's events (schedules.go)
+	d.goBG(func() { d.sizeLoop(ctx) })            // each pool's tokens per percent, from the readings kept (usage_pace.go)
+	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left
+	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
+	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -1059,6 +1060,25 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if m.Plain && (role != v1.AgentRole_AGENT_ROLE_ROOT || strings.TrimSpace(m.Task) != "" || m.Plan) {
 		return nil, invalid("a plain agent is a root with no task and no plan: type to it in its chat instead")
 	}
+	if strings.TrimSpace(m.Host) != "" {
+		if m.Plain {
+			return nil, invalid("a plain agent runs on this host: it is the user's own conversation here")
+		}
+		// A worker's read-only asker or reviewer runs here; letting the worker start it on a paired host would let
+		// the worker approve it there into a writer, past its own read-only role.
+		if actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
+			return nil, denied("only a device or a root spawns agents on a paired host")
+		}
+		runID := m.RunId
+		if IsAgent(actor.Class) {
+			if runID == "" {
+				runID = actor.RunId
+			} else if runID != actor.RunId {
+				return nil, denied("an agent starts agents only in its own run")
+			}
+		}
+		return d.spawnRemote(ctx, req, actor, runID)
+	}
 	if d.rt.term == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
 	}
@@ -1527,6 +1547,9 @@ func (d *Daemon) failLaunch(ctx context.Context, actor *v1.Actor, mutationID str
 				return err
 			}
 		}
+		if err := tx.Exec(`DELETE FROM meta WHERE key = ?`, toldKey(a.Id)); err != nil {
+			return err
+		}
 		return tx.DeleteAgent(a.Id)
 	})
 	os.RemoveAll(d.paths.Agent(a.Id))
@@ -1547,6 +1570,11 @@ func (d *Daemon) StopAgent(ctx context.Context, req *connect.Request[v1.StopAgen
 	}
 	if isAdopted(a) {
 		return nil, failedPrecondition("%s is your own Claude Code session (process %d): mesh never stops it; `mesh retire` takes it out of the run", a.Name, a.AdoptedPid)
+	}
+	if a.RemoteId != "" {
+		if err := d.remoteStop(ctx, a, false); err != nil {
+			return nil, err
+		}
 	}
 	// Held against a reopen in progress: a stop must not be undone by the relaunch.
 	mu := d.agentLock(a.Id)

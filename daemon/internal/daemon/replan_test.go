@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 )
 
 // hasPair reports whether argv holds the flag with the value after it.
@@ -332,5 +333,34 @@ func TestAReplanOfAPlannerWithNoDenyListReopensItUnderOne(t *testing.T) {
 	}
 	if a := w.agent(worker.Id); a.PendingReopen == nil || !a.PendingReopen.DenyEdits || a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING || a.PendingReopen.Model != "sonnet" {
 		t.Errorf("the re-plan of a planner with no deny list: %v", a)
+	}
+}
+
+// An executing worker whose resumed session restored Claude's plan mode calls ExitPlanMode: the daemon allows it at once
+// and sets the mode the worker launches with, and no prompt is listed for anyone. Its reopen names that mode itself.
+func TestAnExecutingWorkersExitPlanModeIsAllowedByTheDaemon(t *testing.T) {
+	for _, skip := range []bool{true, false} {
+		want := "default"
+		if skip {
+			want = "bypassPermissions"
+		}
+		w := startReopen(t, func(c *daemon.AgentConfig) { c.SkipPermissions = skip })
+		ctx := context.Background()
+		run := startRun(t, w.device.Mesh, "")
+		_, asLead := w.root(t, run.Id)
+		worker := w.executingWorker(t, asLead)
+		all := w.launches(t, worker.SessionId)
+		if last := all[len(all)-1]; !hasPair(last, "--permission-mode", want) {
+			t.Errorf("skip=%v: the executing reopen's argv has no explicit mode: %v", skip, last)
+		}
+		w.typeInto(w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE), "/exitplan\r")
+		waitFor(t, "allowed with the mode", func() bool { return strings.Contains(w.screen(t, worker), "plan approved: mode="+want+" input=") })
+		if ps, err := w.device.Mesh.ListPermissions(ctx, connect.NewRequest(&v1.ListPermissionsRequest{})); err == nil {
+			for _, p := range ps.Msg.Permissions {
+				if p.AgentId == worker.Id {
+					t.Errorf("skip=%v: the executing worker's ExitPlanMode was held: %v", skip, p)
+				}
+			}
+		}
 	}
 }

@@ -985,16 +985,18 @@ func (t *Tx) PrunePairings(before time.Time) (int64, error) {
 	return res.RowsAffected()
 }
 
-// ListDevices lists device tokens (excluding excludeSubjectID, such as the host's own local device).
+// ListDevices lists device tokens (excluding excludeSubjectID, such as the host's own local device). A paired host
+// is one: its HOST token is how another daemon reaches this one, and it is revoked the same way.
 func (r Reader) ListDevices(includeRevoked bool, excludeSubjectID string) ([]*v1.Device, error) {
 	query := `SELECT subject_id, name, class, created_at, revoked_at FROM tokens
-		WHERE class IN (?, ?) AND subject_id != ?`
+		WHERE class IN (?, ?, ?) AND subject_id != ?`
 	if !includeRevoked {
 		query += ` AND revoked_at IS NULL`
 	}
 	query += ` ORDER BY created_at, subject_id`
 	rows, err := r.q.QueryContext(r.ctx, query,
-		int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE), excludeSubjectID)
+		int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE),
+		int32(v1.ActorClass_ACTOR_CLASS_HOST), excludeSubjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -1013,8 +1015,9 @@ func (r Reader) ListDevices(includeRevoked bool, excludeSubjectID string) ([]*v1
 // GetDevice returns one device by subject_id.
 func (r Reader) GetDevice(id string) (*v1.Device, error) {
 	d, err := scanDevice(r.q.QueryRowContext(r.ctx, `SELECT subject_id, name, class, created_at, revoked_at
-		FROM tokens WHERE subject_id = ? AND class IN (?, ?) ORDER BY created_at DESC LIMIT 1`,
-		id, int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE)))
+		FROM tokens WHERE subject_id = ? AND class IN (?, ?, ?) ORDER BY created_at DESC LIMIT 1`,
+		id, int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE),
+		int32(v1.ActorClass_ACTOR_CLASS_HOST)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

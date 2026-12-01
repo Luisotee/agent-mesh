@@ -159,9 +159,18 @@ func TestSetupRootMayPairButOthersMayNot(t *testing.T) {
 		t.Fatalf("setup root StartRun: %v, want permission denied", err)
 	}
 
+	// It sets the files the user's agents are pointed at (on the user's yes in the chat); an ordinary root may not.
+	files := val(t, []any{map[string]any{"path": "/srv/servers.md", "about": "my servers"}})
+	if _, err := asSetup.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Meta: meta("pf"), Key: "private.files", Value: files})); err != nil {
+		t.Fatalf("setup root SetSetting private.files: %v", err)
+	}
+
 	// An ordinary root, and a worker of the setup run's... of any run, may not.
 	run := startRun(t, h.device.Mesh, "r")
 	rootTok := h.seedAgent(run.Id, "a-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	if _, err := h.as(rootTok).SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Meta: meta("pf2"), Key: "private.files", Value: files})); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("an ordinary root SetSetting private.files: %v, want permission denied", err)
+	}
 	for _, c := range []struct {
 		who string
 		cl  func() error
