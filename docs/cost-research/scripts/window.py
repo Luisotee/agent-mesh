@@ -69,7 +69,7 @@ for rid,(d,rdir) in runs.items():
         if ev in('send','rung','native','collected'):
             s,t=e.get('sender'),e.get('to')
             m=re.search(r'-review-(\d+)(?:-|$|\|)',(s or '')+'|'+(t or ''))
-            # by the reviewer's repo, not its name: names cut the repo short by suffix (city-tour-a-review-112-claude)
+            # by the reviewer's repo, not its name: names cut the repo short by suffix (web-ap-review-112-claude)
             rv=s if '-review-' in (s or '') else t
             if m: pr=(rid,os.path.basename((ag.get(rv,{}).get('repo') or re.sub(r'-review-\d+.*','',rv)).rstrip('/')),m.group(1))
         if ev=='send':
