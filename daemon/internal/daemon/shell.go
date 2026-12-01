@@ -101,25 +101,44 @@ func (d *Daemon) OpenShell(ctx context.Context, req *connect.Request[v1.OpenShel
 	if IsAgent(actor.Class) || !d.reg.Has("terminal.input", actor.Class) {
 		return nil, denied("only a device with the terminal.input right opens a shell")
 	}
-	if strings.TrimSpace(req.Msg.Repo) == "" {
-		return nil, invalid("name the project (--repo: its path, or a folder name under repos.dir)")
+	group := strings.TrimSpace(req.Msg.Group)
+	if group != "" && strings.TrimSpace(req.Msg.Repo) != "" {
+		return nil, invalid("name a project (repo) or a super project (group), not both")
 	}
-	top, err := d.repoTop(ctx, req.Msg.Repo)
-	if err != nil {
-		return nil, err
+	if group == "" && strings.TrimSpace(req.Msg.Repo) == "" {
+		return nil, invalid("name the project (--repo: its path, or a folder name under repos.dir) or a super project (--group)")
 	}
-	paths, _, _, err := d.projectPaths(ctx)
-	if err != nil {
-		return nil, err
+	var top string
+	if group != "" {
+		// A super project's own folder: where its agents run, made now when none has yet.
+		members, err := d.groupMembers(d.store.Read(ctx), group)
+		if err != nil {
+			return nil, err
+		}
+		if len(members) == 0 {
+			return nil, notFound("the super project %q holds no repo", group)
+		}
+		if top, err = d.groupRepo(ctx, group, members); err != nil {
+			return nil, err
+		}
+	} else {
+		var err error
+		if top, err = d.repoTop(ctx, req.Msg.Repo); err != nil {
+			return nil, err
+		}
+		paths, _, _, err := d.projectPaths(ctx)
+		if err != nil {
+			return nil, err
+		}
+		i := slices.IndexFunc(paths, func(p string) bool { return sameDir(p, top) })
+		if i < 0 {
+			return nil, notFound("%s is not a project the host knows (a folder of `repos.dir`, or a repo an agent worked in: `mesh projects`)", req.Msg.Repo)
+		}
+		top = paths[i]
 	}
-	i := slices.IndexFunc(paths, func(p string) bool { return sameDir(p, top) })
-	if i < 0 {
-		return nil, notFound("%s is not a project the host knows (a folder of `repos.dir`, or a repo an agent worked in: `mesh projects`)", req.Msg.Repo)
-	}
-	top = paths[i]
 	out := &v1.OpenShellResponse{}
 	var created string
-	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceOpenShellProcedure, out, func(*store.Tx) error {
+	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceOpenShellProcedure, out, func(*store.Tx) error {
 		// The host is asked with a deadline of its own: this runs under the store's write lock, and a wedged host must not stall every write.
 		ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 		defer cancel()

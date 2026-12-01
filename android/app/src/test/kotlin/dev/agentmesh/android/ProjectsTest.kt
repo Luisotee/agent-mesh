@@ -11,6 +11,7 @@ import dev.agentmesh.android.derive.leadRows
 import dev.agentmesh.android.derive.projectKey
 import dev.agentmesh.android.derive.quotaSections
 import dev.agentmesh.android.derive.quotaTip
+import dev.agentmesh.android.derive.searchHosts
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.tone
 import dev.agentmesh.android.derive.visibleProjects
@@ -379,6 +380,20 @@ class ProjectsTest {
         assertEquals(listOf("shop", "shop-api", "web"), g.projects.map { it.name })
         assertEquals(listOf("r9"), g.projects[0].runs.map { it.run.id })
         assertEquals(emptyList<String>(), sec.projects.map { it.name })
+    }
+
+    @Test fun `a search keeps a super project's matching members under it, all of them when its name matches, and drops what has none`() {
+        val ag = listOf(a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT), a("o", "/home/u/other", role = AgentRole.AGENT_ROLE_ROOT, run = "r3"))
+        val h = host(runs = listOf(run("r1", title = "fix the cart"), run("r3")), agents = ag).copy(groups = mapOf("fleet" to listOf(shop, web)))
+        val all = buildHosts(listOf(h), emptyMap())
+        assertEquals(all, searchHosts(all, "  "))
+        val web = searchHosts(all, "web").single()
+        assertEquals(listOf("fleet" to listOf("web")), web.groups.map { it.name to it.projects.map { p -> p.name } })
+        assertTrue(web.projects.isEmpty())
+        assertEquals(listOf("shop-api", "web"), searchHosts(all, "fleet").single().groups.single().projects.map { it.name })
+        assertEquals(listOf("other"), searchHosts(all, "other").single().projects.map { it.name })
+        assertTrue(searchHosts(all, "zzz").isEmpty())
+        assertEquals(null, searchHosts(all, "other").single().setup)
     }
 
     @Test fun `a repo listed twice, or in two super projects, is one row in the first so no list key repeats`() {

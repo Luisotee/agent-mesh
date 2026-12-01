@@ -104,7 +104,8 @@ export const sendMessage = (c: MeshClient, to: string, type: MessageType, body: 
 export const openTerminal = (c: MeshClient, agent: string, input: boolean) => c.openTerminal({ agent, input })
 
 /** A project shell: a login shell in the project's folder on the host. `repo` must be a project the host lists. */
-export const openShell = (c: MeshClient, repo: string) => c.openShell({ meta: meta(), repo })
+/** A shell in a project's folder, or (`group`) in a super project's own folder. */
+export const openShell = (c: MeshClient, repo: string, group = '') => c.openShell({ meta: meta(), repo, group })
 export const listShells = (c: MeshClient) => c.listShells({})
 /** Ends the shell (the host stops it and forgets it). */
 export const closeShell = (c: MeshClient, id: string) => c.closeShell({ meta: meta(), id })
