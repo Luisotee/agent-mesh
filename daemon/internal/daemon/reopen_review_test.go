@@ -48,6 +48,7 @@ func (w *reopenWorld) approvedOnLight(t *testing.T, lead interface {
 // After a direct task the model is still the execution tier's: `next` walks that chain, never the planning
 // tier's (it once jumped to the planning tier's first model, a costlier one).
 func TestSwitchNextAfterADirectTaskWalksTheTierTheAgentRunsOn(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -75,6 +76,7 @@ func TestSwitchNextAfterADirectTaskWalksTheTierTheAgentRunsOn(t *testing.T) {
 // A task the parent sends (not resume) moves the phase too: an approved worker given a follow-up that then sends a
 // plan can be approved onto a tier again; a planner given a direct task loses its deny list.
 func TestATaskSentByTheParentEndsThePlanPhase(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -147,6 +149,7 @@ func TestATaskSentByTheParentEndsThePlanPhase(t *testing.T) {
 // A model named with a tier leaves no tier to walk (the tier only gives the effort), a misspelled tier is
 // refused whenever it is given, and a root needs neither (its model is the user's).
 func TestANamedModelAlongsideATierAndARootsModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -235,6 +238,7 @@ func TestAReopenWhoseProcessDiesWhileReplacedIsRunAgain(t *testing.T) {
 // A plan from a worker that is executing (no task in between) enters the plan phase again, on the tier it runs
 // on, so its approval can name an execution tier.
 func TestAPlanFromAnExecutingWorkerEntersThePlanPhaseAgain(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -260,6 +264,7 @@ func TestAPlanFromAnExecutingWorkerEntersThePlanPhaseAgain(t *testing.T) {
 // Only a task marked direct ends a plan phase and lifts the deny list: a planned follow-up leaves a planner
 // planning, under its list and with its preset execution tier. A device sending it is handled as the parent is.
 func TestAPlannedFollowUpKeepsAPlannerPlanningAndADevicesDirectTaskLiftsItsList(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -297,6 +302,7 @@ func TestAPlannedFollowUpKeepsAPlannerPlanningAndADevicesDirectTaskLiftsItsList(
 
 // A resume that plans must name its tier; the named one is where it plans, on that tier's model.
 func TestAPlannedResumeNamesItsTier(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

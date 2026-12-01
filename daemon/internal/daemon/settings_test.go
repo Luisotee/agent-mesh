@@ -53,6 +53,7 @@ func settingEvents(t *testing.T, h *harness) []*v1.Event {
 }
 
 func TestSettingsListWithDefaultsAndSchemas(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	res, err := h.device.Mesh.ListSettings(context.Background(), connect.NewRequest(&v1.ListSettingsRequest{Prefix: "tiers.claude.mid."}))
 	if err != nil || len(res.Msg.Settings) != 5 {
@@ -73,6 +74,7 @@ func TestSettingsListWithDefaultsAndSchemas(t *testing.T) {
 }
 
 func TestSettingAValueRecordsWhoAndEmitsAGlobalEvent(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	set := func(mid string, v any) (*v1.Setting, error) {
@@ -129,6 +131,7 @@ func TestSettingAValueRecordsWhoAndEmitsAGlobalEvent(t *testing.T) {
 }
 
 func TestASettingValueMustFitItsSchema(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -178,6 +181,7 @@ func TestASettingValueMustFitItsSchema(t *testing.T) {
 }
 
 func TestOnlyADeviceOrARootWritesSettingsAndEveryoneReadsThem(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -209,6 +213,7 @@ func TestOnlyADeviceOrARootWritesSettingsAndEveryoneReadsThem(t *testing.T) {
 }
 
 func TestASettingChangeReachesARunsSubscribersAndSurvivesARestart(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := start(t, state)
 	ctx := context.Background()
@@ -261,6 +266,7 @@ func TestASettingChangeReachesARunsSubscribersAndSurvivesARestart(t *testing.T) 
 }
 
 func TestASettingThatDidNotChangeEmitsNoEvent(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	reset := func() {

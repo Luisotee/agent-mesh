@@ -20,6 +20,7 @@ import (
 // Code writes it with the first prompt: `--resume` exits 1): it is reopened fresh under the same session id, stays
 // up, and takes the message that was queued meanwhile.
 func TestAnAgentReopenedBeforeItsFirstTurnStartsFreshUnderItsSessionAndTakesTheQueuedMessage(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "in.log")
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_INPUT_LOG": log, "FAKECLAUDE_LAZY_SESSION": "1"})
 	ctx := context.Background()
@@ -57,6 +58,7 @@ func TestAnAgentReopenedBeforeItsFirstTurnStartsFreshUnderItsSessionAndTakesTheQ
 
 // A CLI that exits at once says why on its screen, and the agent's state says it too, not a bare code.
 func TestAnAgentThatExitsAtOnceShowsWhatItPrinted(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	fail := filepath.Join(t.TempDir(), "fail")
 	if err := os.WriteFile(fail, nil, 0o600); err != nil {
@@ -76,6 +78,7 @@ func TestAnAgentThatExitsAtOnceShowsWhatItPrinted(t *testing.T) {
 // is reopened fresh under its id, told it has no memory, and its parent is told; one reopened before its first turn
 // loses nothing and is told nothing.
 func TestAnAgentWhoseConversationWasDeletedIsToldItStartsWithNoMemoryAndSoIsItsParent(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_LAZY_SESSION"] = "1" })
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

@@ -7,6 +7,7 @@ import (
 )
 
 func TestInRepoListTakesAPathAHomePathAndABareName(t *testing.T) {
+	t.Parallel()
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skip("no home")

@@ -11,6 +11,8 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -44,6 +46,17 @@ func inbox(t *testing.T, c agentmeshv1connect.MeshServiceClient) []*v1.Message {
 		t.Fatal(err)
 	}
 	return res.Msg.Messages
+}
+
+// bHas reports whether worker b's inbox holds sub, with b's token read afresh and a refusal counted as "not yet":
+// a re-plan reopens b, which revokes its token and writes a new one, so a client made earlier is refused for a moment.
+func (h *heldWorld) bHas(sub string) bool {
+	tok, err := fsutil.ReadSecret(statedir.Paths{Dir: h.state}.AgentToken(h.b.Id))
+	if err != nil {
+		return false
+	}
+	res, err := h.as(tok).ReadInbox(context.Background(), connect.NewRequest(&v1.ReadInboxRequest{Meta: meta(""), Peek: true, All: true}))
+	return err == nil && hasBody(res.Msg.Messages, sub)
 }
 
 func hasBody(ms []*v1.Message, sub string) bool {
@@ -89,6 +102,7 @@ func (h *heldWorld) held(t *testing.T) []*v1.HeldTask {
 }
 
 func TestATaskHeldForAnotherIsSentWhenThatTaskIsReportedDone(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 
@@ -130,6 +144,7 @@ func TestATaskHeldForAnotherIsSentWhenThatTaskIsReportedDone(t *testing.T) {
 }
 
 func TestAHeldTaskIsDroppedAndTheLeadToldWhenItsTaskFails(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	if _, err := h.hold(t, h.b, t1.Id, "second"); err != nil {
@@ -146,6 +161,7 @@ func TestAHeldTaskIsDroppedAndTheLeadToldWhenItsTaskFails(t *testing.T) {
 }
 
 func TestACancelledHeldTaskIsNeverSent(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	res, err := h.hold(t, h.b, t1.Id, "second")
@@ -170,6 +186,7 @@ func TestACancelledHeldTaskIsNeverSent(t *testing.T) {
 }
 
 func TestAHeldTaskIsRefusedForWhatIsNoTaskOfThisRunOrNoLeadSend(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	ctx := context.Background()
@@ -204,6 +221,7 @@ func TestAHeldTaskIsRefusedForWhatIsNoTaskOfThisRunOrNoLeadSend(t *testing.T) {
 }
 
 func TestAReplayedHeldRequestHoldsOnce(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	req := &v1.SendMessageRequest{Meta: meta("hold-1"), To: h.b.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
@@ -222,6 +240,7 @@ func TestAReplayedHeldRequestHoldsOnce(t *testing.T) {
 }
 
 func TestAHeldTaskWhoseTaskWasDoneWhileTheDaemonWasDownIsSentAtStart(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	if _, err := h.hold(t, h.b, t1.Id, "second"); err != nil {
@@ -240,6 +259,7 @@ func TestAHeldTaskWhoseTaskWasDoneWhileTheDaemonWasDownIsSentAtStart(t *testing.
 }
 
 func TestAHeldTaskOfAClosedRunIsDroppedAtStart(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	if _, err := h.hold(t, h.b, t1.Id, "second"); err != nil {
@@ -259,6 +279,7 @@ func TestAHeldTaskOfAClosedRunIsDroppedAtStart(t *testing.T) {
 // A follow-up sent to the worker before it reported makes its done name the follow-up, and that done answers the task
 // before it too.
 func TestAFollowUpToTheWorkerDoesNotStrandATaskHeldForItsFirstTask(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	if _, err := h.hold(t, h.b, t1.Id, "second"); err != nil {
@@ -270,6 +291,7 @@ func TestAFollowUpToTheWorkerDoesNotStrandATaskHeldForItsFirstTask(t *testing.T)
 }
 
 func TestAHeldTaskIsRefusedForAFailedDependencyOrAHeldIdOrTheRoot(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	held, err := h.hold(t, h.b, t1.Id, "second")
@@ -297,6 +319,7 @@ func TestAHeldTaskIsRefusedForAFailedDependencyOrAHeldIdOrTheRoot(t *testing.T) 
 
 // What a device queued is dropped with its token, not sent in its name afterwards.
 func TestARevokedDevicesHeldTasksAreDropped(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	ph := pairPhone(t, h.harness, "phone", false)
@@ -318,6 +341,7 @@ func TestARevokedDevicesHeldTasksAreDropped(t *testing.T) {
 // A later task from someone else (the daemon's PR feedback, a device) is other work: its done answers nothing held for the
 // first task.
 func TestADoneForAnotherSendersTaskDoesNotReleaseATaskHeldForTheFirst(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	if _, err := h.hold(t, h.b, t1.Id, "second"); err != nil {
@@ -342,6 +366,7 @@ func TestADoneForAnotherSendersTaskDoesNotReleaseATaskHeldForTheFirst(t *testing
 
 // A task held for another carries its --about to the moment it is sent, and --about without a task is refused.
 func TestAHeldTaskKeepsItsAboutAndAboutNeedsATask(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	ctx := context.Background()
 	t1 := h.task(t, h.a, h.asA, "first")
@@ -369,6 +394,7 @@ func TestAHeldTaskKeepsItsAboutAndAboutNeedsATask(t *testing.T) {
 // A re-plan can be held like any other task: its plan phase and the tier it was sent with are kept, and applied when
 // the task it waits for is done.
 func TestARePlanCanBeHeldForAnotherTaskAndEntersPlanningWhenDue(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	res, err := h.asLead.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
@@ -388,7 +414,7 @@ func TestARePlanCanBeHeldForAnotherTaskAndEntersPlanningWhenDue(t *testing.T) {
 		t.Fatal("the held re-plan is in the inbox before its task is done")
 	}
 	h.report(t, h.a, v1.MessageType_MESSAGE_TYPE_DONE)
-	waitFor(t, "the held re-plan sent", func() bool { return hasBody(inbox(t, h.asB), "second feature") })
+	waitFor(t, "the held re-plan sent", func() bool { return h.bHas("second feature") })
 	waitFor(t, "the worker back in planning", func() bool {
 		a := h.agent(h.b.Id)
 		return a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.DenyEdits
@@ -400,6 +426,7 @@ func TestARePlanCanBeHeldForAnotherTaskAndEntersPlanningWhenDue(t *testing.T) {
 
 // A re-plan held for a root is refused when it is sent, not held to fail later: a root has no plan phase.
 func TestAHeldRePlanForARootIsRefusedAtOnce(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	t1 := h.task(t, h.a, h.asA, "first")
 	_, err := h.device.Mesh.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
@@ -414,6 +441,7 @@ func TestAHeldRePlanForARootIsRefusedAtOnce(t *testing.T) {
 
 // A held task older than held.expire is dropped and the run's lead told, instead of waiting forever.
 func TestAHeldTaskExpiresAndTheLeadIsTold(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	h.set(t, "held.expire", 0.05)
 	t1 := h.task(t, h.a, h.asA, "first")
@@ -443,6 +471,7 @@ func TestAHeldTaskExpiresAndTheLeadIsTold(t *testing.T) {
 
 // held.max refuses a task once the run holds that many.
 func TestHeldTasksAreCappedPerRun(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	h.set(t, "held.max", 1)
 	t1 := h.task(t, h.a, h.asA, "first")

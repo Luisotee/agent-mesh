@@ -69,6 +69,7 @@ func mcpFileServers(t *testing.T, path string) []string {
 }
 
 func TestAClaudeAgentLaunchesLeanWithTheKeptAndTheNamedMCPServersAndARootKeepsAskUserQuestion(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright", "sentry")
 	ctx := context.Background()
@@ -132,6 +133,7 @@ func TestAClaudeAgentLaunchesLeanWithTheKeptAndTheNamedMCPServersAndARootKeepsAs
 // out; their global AGENTS.md/CLAUDE.md still reaches it), the title agent off and the worker's skills hidden; with
 // opencode.lean off, no XDG_CONFIG_HOME (the user's full config loads).
 func TestAnOpenCodeAgentUnderLeanGetsItsOwnConfigDir(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc-lean.jsonl")
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
 	userRules := "the user's global rules for every OpenCode session"
@@ -209,6 +211,7 @@ func TestAnOpenCodeAgentUnderLeanGetsItsOwnConfigDir(t *testing.T) {
 // An OpenCode worker gets the same MCP policy as a lean Claude one, inlined into its launch config by its adapter: the
 // kept servers and the ones its spawn names (so the shared-server lease covers both kinds), and the share's skills.
 func TestAnOpenCodeWorkerGetsTheShareSkillsAndTheKeptAndNamedMCPServers(t *testing.T) {
+	t.Parallel()
 	share := fakeShare(t, true)
 	argvLog := filepath.Join(t.TempDir(), "oc-argv.jsonl")
 	w := startReopen(t, func(c *daemon.AgentConfig) {
@@ -266,6 +269,7 @@ func TestAnOpenCodeWorkerGetsTheShareSkillsAndTheKeptAndNamedMCPServers(t *testi
 }
 
 func TestSpawnRefusesMCPServersTheUsersConfigLacksAndOnesAnAgentCannotTake(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7")
 	ctx := context.Background()
@@ -296,6 +300,7 @@ func TestSpawnRefusesMCPServersTheUsersConfigLacksAndOnesAnAgentCannotTake(t *te
 }
 
 func TestWithClaudeLeanOffALaunchIsAsBefore(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7")
 	ctx := context.Background()

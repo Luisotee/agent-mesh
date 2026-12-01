@@ -18,6 +18,7 @@ import (
 // Go's meter is cached, backs off after a failure, holds every Go model when its rolling window is locked, and never
 // fetches (or logs) without a key; the key never reaches the state cache.
 func TestGoUsageCachesBacksOffAndHoldsTheGroup(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	home := filepath.Join(dir, "home")
 	if err := os.MkdirAll(filepath.Join(home, ".local", "share", "opencode"), 0o700); err != nil {
@@ -91,6 +92,7 @@ func TestGoUsageCachesBacksOffAndHoldsTheGroup(t *testing.T) {
 
 // No key: no fetch, no error spam.
 func TestGoUsageWithoutAKeyDoesNotFetch(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	home := filepath.Join(dir, "home")
 	os.MkdirAll(home, 0o700)

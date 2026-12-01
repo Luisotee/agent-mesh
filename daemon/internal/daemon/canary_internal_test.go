@@ -102,6 +102,7 @@ func (r *canaryRig) state(t *testing.T) canaryState {
 // A new Claude Code version runs one turn per allowed Go model a Claude chain names, with the Go key and the bare
 // id, and the same version is not tried again once it passed.
 func TestTheCanaryRunsOncePerClaudeVersion(t *testing.T) {
+	t.Parallel()
 	rig := newCanaryRig(t, false)
 	ctx := context.Background()
 	rig.d.claudeCanaryPass(ctx)
@@ -135,6 +136,7 @@ func TestTheCanaryRunsOncePerClaudeVersion(t *testing.T) {
 
 // A failed model is held on the Claude kind and tried again on the next pass; the lead is told once per version.
 func TestAFailedCanaryHoldsTheModelAndTellsTheLeadOnce(t *testing.T) {
+	t.Parallel()
 	rig := newCanaryRig(t, false)
 	ctx := context.Background()
 	rig.fail["deepseek-v4.1-flash"] = true
@@ -186,6 +188,7 @@ func TestAFailedCanaryHoldsTheModelAndTellsTheLeadOnce(t *testing.T) {
 
 // A new version runs the models again even when the previous one passed them.
 func TestANewVersionRunsTheCanaryAgain(t *testing.T) {
+	t.Parallel()
 	rig := newCanaryRig(t, false)
 	ctx := context.Background()
 	rig.d.claudeCanaryPass(ctx)
@@ -204,6 +207,7 @@ func TestANewVersionRunsTheCanaryAgain(t *testing.T) {
 
 // A locked Go meter or the setting turned off means no turn at all.
 func TestTheCanaryWaitsForAnUnlockedMeterAndItsSetting(t *testing.T) {
+	t.Parallel()
 	rig := newCanaryRig(t, true)
 	rig.d.claudeCanaryPass(context.Background())
 	if rig.model != 0 {

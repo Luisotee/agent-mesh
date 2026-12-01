@@ -9,6 +9,7 @@ import (
 // A deploying command's subcommand is found wherever it stands in its shell segment: after the global flags of
 // kubectl, terraform and helm, behind a wrapper, in a later segment. Reads and builds are not kept.
 func TestNeverForwardFindsADeployingCommandsSubcommandAfterItsFlags(t *testing.T) {
+	t.Parallel()
 	wt := t.TempDir()
 	for _, tc := range []struct {
 		cmd  string

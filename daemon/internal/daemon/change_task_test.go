@@ -65,6 +65,7 @@ func roleEvents(t *testing.T, w *reopenWorld, run, agent string) []*v1.AgentRole
 }
 
 func TestAnAskerOrReviewerGivenAPlannedChangeBecomesAWorkerPlanningThenExecutes(t *testing.T) {
+	t.Parallel()
 	for name, role := range map[string]v1.AgentRole{"asker": v1.AgentRole_AGENT_ROLE_ASKER, "reviewer": v1.AgentRole_AGENT_ROLE_REVIEWER} {
 		t.Run(name, func(t *testing.T) {
 			w := startReopen(t)
@@ -128,6 +129,7 @@ func TestAnAskerOrReviewerGivenAPlannedChangeBecomesAWorkerPlanningThenExecutes(
 }
 
 func TestADirectChangeTaskLiftsAnAskersListByAReopenAndAStoppedOneResumesWithout(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -170,6 +172,7 @@ func TestADirectChangeTaskLiftsAnAskersListByAReopenAndAStoppedOneResumesWithout
 // A refused resume keeps the conversion and the stored task; a direct task has no plan phase and no list, so the
 // worker that next resumes does the task with the means to do it (bin/mesh's unresumed_task).
 func TestARefusedResumeOfADirectChangeTaskLeavesTheWorkerWithoutItsList(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -190,6 +193,7 @@ func TestARefusedResumeOfADirectChangeTaskLeavesTheWorkerWithoutItsList(t *testi
 }
 
 func TestAReadOnlyTaskKeepsTheAskerReadOnlyAndAWorkersAskerNeverChangesRole(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -233,6 +237,7 @@ func TestAReadOnlyTaskKeepsTheAskerReadOnlyAndAWorkersAskerNeverChangesRole(t *t
 // An asker started on a named model is pinned to it; a planned change task gives it a plan phase to approve into
 // a tier, so it is no longer pinned: a plan it sends after that approval enters the phase again.
 func TestAPinnedAskerGivenAPlannedChangeIsNoLongerPinnedAndAFollowUpPlanPlans(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

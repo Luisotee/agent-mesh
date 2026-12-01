@@ -69,6 +69,7 @@ func retireStoppedWorker(t *testing.T, w *reopenWorld, a *v1.Agent) *v1.Agent {
 }
 
 func TestResumeMovesOffMergedPROntoFetchedDefaultBranch(t *testing.T) {
+	t.Parallel()
 	repo, bare := githubBackedRepo(t)
 	var ghResp atomic.Value
 	w := startReopen(t, func(c *daemon.AgentConfig) {
@@ -140,6 +141,7 @@ func TestResumeMovesOffMergedPROntoFetchedDefaultBranch(t *testing.T) {
 }
 
 func TestResumeClosedPROpenPRDirtyMergeAndSkippedCases(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// 1. Closed PR moves onto a new branch from the closed PR's head; open PR stays put; gh error skips cleanly.
@@ -255,6 +257,7 @@ func TestResumeClosedPROpenPRDirtyMergeAndSkippedCases(t *testing.T) {
 }
 
 func TestResumeRecreatesRemovedWorktreeAndSkipsNonGitHub(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := gitRepo(t)
 	var ghCalls atomic.Int32
@@ -307,6 +310,7 @@ func TestResumeRecreatesRemovedWorktreeAndSkipsNonGitHub(t *testing.T) {
 }
 
 func TestFinishedPRMissingRemoteHeadCommitAndOpenPRPrecedence(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo, bare := githubBackedRepo(t)
 	var ghResp atomic.Value
@@ -387,6 +391,7 @@ func TestFinishedPRMissingRemoteHeadCommitAndOpenPRPrecedence(t *testing.T) {
 }
 
 func TestEnsureWorktreePrunesManuallyRemovedDir(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := gitRepo(t)
 	w := startReopen(t, func(c *daemon.AgentConfig) {
@@ -422,6 +427,7 @@ func TestEnsureWorktreePrunesManuallyRemovedDir(t *testing.T) {
 }
 
 func TestSendMessageWorktreePrepErrorsAndFailedReviveBranchNote(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo, _ := githubBackedRepo(t)
 	var ghResp atomic.Value

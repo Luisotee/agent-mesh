@@ -179,6 +179,7 @@ func (g *stallRig) alerts() int {
 // An OpenCode reply open for opencode.stall_after (15 min) with no new part or token is told to the parent once; a
 // part that arrives, or a shorter time, is not a stall.
 func TestAnOpenOpenCodeReplyWithNothingNewForStallAfterIsToldOnce(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.clock = g.clock.Add(14 * time.Minute)
@@ -218,6 +219,7 @@ func TestAnOpenOpenCodeReplyWithNothingNewForStallAfterIsToldOnce(t *testing.T) 
 // The same reply that stalls, recovers and stalls again is told twice: no event moves the agent's activity, so the
 // reply's own update time keys the dedupe. A stretch already told is not read again by the next poll.
 func TestAReplyThatStallsRecoversAndStallsAgainIsToldAgain(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.clock = g.clock.Add(16 * time.Minute)
@@ -249,6 +251,7 @@ func TestAReplyThatStallsRecoversAndStallsAgainIsToldAgain(t *testing.T) {
 // A terminal with nothing new drawn is looked at too, once it has been quiet as long as a stall takes (here a
 // stall_after under the 10 minutes after which the agent shows as UNKNOWN).
 func TestAQuietTerminalsOpenReplyIsCheckedForAStallToo(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	if err := g.st.Write(ctx, nil, "", func(tx *store.Tx) error { return tx.PutSetting("opencode.stall_after", "300") }); err != nil {
@@ -265,6 +268,7 @@ func TestAQuietTerminalsOpenReplyIsCheckedForAStallToo(t *testing.T) {
 // One hang is one alert: an agent the view shows as UNKNOWN (nothing heard for UnknownAfter) is told by that alert,
 // and the stall alert stays quiet.
 func TestAHangTheViewCallsUnknownGetsNoStallAlert(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.d.pollOpenCode(ctx)
@@ -277,6 +281,7 @@ func TestAHangTheViewCallsUnknownGetsNoStallAlert(t *testing.T) {
 
 // A short stall_after is not made to wait a whole minute on a quiet terminal.
 func TestAQuietTerminalIsCheckedAtStallAfterWhenThatIsUnderAMinute(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	if err := g.st.Write(ctx, nil, "", func(tx *store.Tx) error { return tx.PutSetting("opencode.stall_after", "20") }); err != nil {
@@ -292,6 +297,7 @@ func TestAQuietTerminalIsCheckedAtStallAfterWhenThatIsUnderAMinute(t *testing.T)
 
 // A row whose time_updated says 0 says nothing: it is not a stall of fifty years.
 func TestAReplyRowWithZeroUpdatedIsNotAStall(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", "file:"+g.dbPath)
@@ -312,6 +318,7 @@ func TestAReplyRowWithZeroUpdatedIsNotAStall(t *testing.T) {
 
 // A root has no parent: its stall (or any alert) builds no text, reads no screen and opens no write.
 func TestAnAlertForARootBuildsNothing(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	root, err := g.st.Read(ctx).GetAgent("root")
@@ -347,6 +354,7 @@ func TestAnAlertForARootBuildsNothing(t *testing.T) {
 // UnknownAfter meanwhile, and the write then leaves no alert. That must not count as told: when the terminal draws
 // again the stall is told.
 func TestAStallAlertTheWriteLeftOutIsNotRememberedAsTold(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.clock = g.clock.Add(16 * time.Minute)
@@ -387,6 +395,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 // stall_after 0 turns the alert off, however long the reply sits.
 func TestStallAfterZeroNeverTells(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	if err := g.d.store.Write(context.Background(), nil, "", func(tx *store.Tx) error {
 		return tx.PutSetting("opencode.stall_after", "0")
@@ -405,6 +414,7 @@ func TestStallAfterZeroNeverTells(t *testing.T) {
 // A reply whose newest part is a tool call still running gets `opencode.stall_after_tool` (60 min), not the 15 min
 // stream threshold: a long gate is not a stalled model.
 func TestAReplyWithARunningToolGetsTheLongerStallThreshold(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.toolPart(g.clock, "running")
@@ -424,6 +434,7 @@ func TestAReplyWithARunningToolGetsTheLongerStallThreshold(t *testing.T) {
 
 // A declared wait holds the stall alert however long the reply has been open: the agent said it waits on something.
 func TestADeclaredWaitHoldsTheStallAlert(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.wait()
@@ -436,6 +447,7 @@ func TestADeclaredWaitHoldsTheStallAlert(t *testing.T) {
 
 // A tool part that is no longer running falls back to the stream threshold.
 func TestAFinishedToolPartUsesTheStreamThreshold(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.toolPart(g.clock, "completed")
@@ -449,6 +461,7 @@ func TestAFinishedToolPartUsesTheStreamThreshold(t *testing.T) {
 
 // One assistant message can issue parallel tool calls; a finished newer part must not hide an older one still running.
 func TestAnyRunningToolPartHoldsTheLongerThreshold(t *testing.T) {
+	t.Parallel()
 	g := newStallRig(t, nil)
 	ctx := context.Background()
 	g.toolPart(g.clock.Add(-time.Minute), "running")

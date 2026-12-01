@@ -8,6 +8,7 @@ import (
 
 // A launch's shared agents are a copy: the round goes on appending to its own list after the context is made.
 func TestWithCapSharedKeepsACopy(t *testing.T) {
+	t.Parallel()
 	ids := make([]string, 1, 4) // room to append in place
 	ids[0] = "a1"
 	ctx := withCapShared(context.Background(), ids)

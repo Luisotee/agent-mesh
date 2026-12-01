@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,6 +36,57 @@ type harness struct {
 	done   chan error
 }
 
+// newMeshd is daemon.New for a state dir a daemon of the test just left (a restart). The lock is a flock on the
+// file's open description, which a child another test is forking at that moment still holds until its exec: under
+// load that is long enough for the new daemon to find the dir "locked" a moment after the old one released it.
+func newMeshd(cfg daemon.Config) (*daemon.Daemon, error) {
+	seedDB(cfg.StateDir)
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		d, err := daemon.New(cfg)
+		if err == nil || !strings.Contains(err.Error(), "another meshd is running") || time.Now().After(deadline) {
+			return d, err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+var (
+	templateOnce sync.Once
+	templateDB   []byte // a migrated, empty database: what a fresh state dir's first start would build
+)
+
+// seedDB puts a migrated empty database in a fresh state dir, so the daemon found there does not run the schema's
+// migrations (about a seventh of the suite's CPU under -race, once per test). A state dir that has a database (a
+// restart) is left alone; the store tests still migrate from nothing.
+func seedDB(state string) {
+	templateOnce.Do(func() {
+		dir, err := shortdir.Make("tpl-")
+		if err != nil {
+			return
+		}
+		defer os.RemoveAll(dir)
+		path := filepath.Join(dir, "meshd.db")
+		s, err := store.OpenAt(path, time.Now)
+		if err != nil {
+			return
+		}
+		s.Close()
+		if _, err := os.Stat(path + "-wal"); err == nil {
+			return // not checkpointed: the file alone would not be the database
+		}
+		templateDB, _ = os.ReadFile(path)
+	})
+	if templateDB == nil || state == "" {
+		return
+	}
+	db := statedir.Paths{Dir: state}.DB()
+	if _, err := os.Stat(db); err != nil {
+		os.MkdirAll(state, 0o700)
+		os.WriteFile(db, templateDB, 0o600)
+	}
+}
+
 func start(t *testing.T, state string) *harness { return startWith(t, state, nil) }
 
 // startWith is start with a say in the config.
@@ -48,7 +100,7 @@ func startWith(t *testing.T, state string, tweak func(*daemon.Config)) *harness 
 	if tweak != nil {
 		tweak(&cfg)
 	}
-	d, err := daemon.New(cfg)
+	d, err := newMeshd(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +182,7 @@ func startRun(t *testing.T, c agentmeshv1connect.MeshServiceClient, mid string) 
 }
 
 func TestHelloTakesTheActorFromTheToken(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	res, err := h.device.Mesh.Hello(ctx, connect.NewRequest(&v1.HelloRequest{ProtocolVersion: daemon.ProtocolVersion}))
@@ -155,6 +208,7 @@ func TestHelloTakesTheActorFromTheToken(t *testing.T) {
 }
 
 func TestUnauthenticatedAndForbiddenCalls(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	if _, err := h.as("").Hello(ctx, connect.NewRequest(&v1.HelloRequest{})); code(err) != connect.CodeUnauthenticated {
@@ -176,6 +230,7 @@ func TestUnauthenticatedAndForbiddenCalls(t *testing.T) {
 }
 
 func TestBrowserRequestsAreRefusedOnEveryListener(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	info, _ := daemon.ReadInfo(h.state)
 	tok, _ := client.Token(h.state)
@@ -217,6 +272,7 @@ func TestBrowserRequestsAreRefusedOnEveryListener(t *testing.T) {
 }
 
 func TestNonLoopbackTCPIsRefused(t *testing.T) {
+	t.Parallel()
 	d, err := daemon.New(daemon.Config{StateDir: shortdir.New(t), TCP: "0.0.0.0:0",
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -228,6 +284,7 @@ func TestNonLoopbackTCPIsRefused(t *testing.T) {
 }
 
 func TestOneDaemonPerStateDir(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	if _, err := daemon.New(daemon.Config{StateDir: h.state}); err == nil || !strings.Contains(err.Error(), "another meshd") {
 		t.Errorf("second daemon: %v", err)
@@ -235,6 +292,7 @@ func TestOneDaemonPerStateDir(t *testing.T) {
 }
 
 func TestWritesAreIdempotentAndExpire(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	a := startRun(t, h.device.Mesh, "m-1")
@@ -262,6 +320,7 @@ func TestWritesAreIdempotentAndExpire(t *testing.T) {
 }
 
 func TestMessagesGoOnlyToParentOrChildren(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -331,6 +390,7 @@ func recv(t *testing.T, s *connect.ServerStreamForClient[v1.SubscribeEventsRespo
 }
 
 func TestEventStreamSnapshotsResumesAndEnds(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := start(t, state)
 	ctx := context.Background()
@@ -385,6 +445,7 @@ func TestEventStreamSnapshotsResumesAndEnds(t *testing.T) {
 // TestStreamAndReplayAgree is the parity check: following the live stream from a snapshot ends in the same
 // state as a fresh snapshot.
 func TestStreamAndReplayAgree(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	s, _ := h.device.Mesh.SubscribeEvents(ctx, connect.NewRequest(&v1.SubscribeEventsRequest{}))
@@ -412,6 +473,7 @@ func TestStreamAndReplayAgree(t *testing.T) {
 }
 
 func TestUnknownRunIsNotFound(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	s, _ := h.device.Mesh.SubscribeEvents(context.Background(), connect.NewRequest(&v1.SubscribeEventsRequest{RunId: "rnope"}))
 	if s.Receive() || code(s.Err()) != connect.CodeNotFound {
@@ -424,6 +486,7 @@ func TestUnknownRunIsNotFound(t *testing.T) {
 }
 
 func TestARetryOfAnAppliedWriteGetsItsResultEvenPastItsExpiry(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	m := &v1.RequestMeta{MutationId: "m-late", ExpiresAt: timestamppb.New(time.Now().Add(300 * time.Millisecond))}
@@ -439,6 +502,7 @@ func TestARetryOfAnAppliedWriteGetsItsResultEvenPastItsExpiry(t *testing.T) {
 }
 
 func TestAnAgentReadsOnlyItsOwnRun(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	r1, r2 := startRun(t, h.device.Mesh, ""), startRun(t, h.device.Mesh, "")
@@ -468,6 +532,7 @@ func TestAnAgentReadsOnlyItsOwnRun(t *testing.T) {
 }
 
 func TestARevokedDeviceTokenGetsANewOneOnTheNextStart(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	state := h.state
 	old, _ := client.Token(state)
@@ -491,6 +556,7 @@ func TestARevokedDeviceTokenGetsANewOneOnTheNextStart(t *testing.T) {
 }
 
 func TestAnAgentTokenWithoutARunIsRefusedAndReadsNothing(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	err := h.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
 		return tx.PutToken("x", store.TokenRecord{Class: v1.ActorClass_ACTOR_CLASS_WORKER, SubjectID: "a1"})
@@ -509,6 +575,7 @@ func TestAnAgentTokenWithoutARunIsRefusedAndReadsNothing(t *testing.T) {
 }
 
 func TestAReplayedMessageRingsNoSecondDoorbell(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	var rung []string
 	h.d.SetNotify(func(id string) { rung = append(rung, id) })
@@ -526,6 +593,7 @@ func TestAReplayedMessageRingsNoSecondDoorbell(t *testing.T) {
 }
 
 func TestATooLongStateDirIsAClearError(t *testing.T) {
+	t.Parallel()
 	long := filepath.Join(t.TempDir(), strings.Repeat("d", 120))
 	d, err := daemon.New(daemon.Config{StateDir: long, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -552,6 +620,7 @@ func TestADaemonStartsInTheHelpersStateDirWhateverTMPDIRIs(t *testing.T) {
 }
 
 func TestListMessagesPagesAThrough(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -635,6 +704,7 @@ func TestListMessagesPagesAThrough(t *testing.T) {
 
 // A run gets its folders when it starts: where its agents write plans, reports and tasks (`mesh dir`).
 func TestStartRunMakesTheRunsFolders(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	res, err := h.device.Mesh.StartRun(context.Background(), connect.NewRequest(&v1.StartRunRequest{Meta: meta("run-dirs"), Title: "demo"}))
 	if err != nil {

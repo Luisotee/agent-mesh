@@ -14,6 +14,7 @@ import (
 )
 
 func TestAuthorLast(t *testing.T) {
+	t.Parallel()
 	small := []string{"opencode", "agy", "claude"}
 	large := []string{"agy", "claude", "opencode"}
 	cases := []struct {
@@ -48,6 +49,7 @@ func TestAuthorLast(t *testing.T) {
 // The author of a PR is the worker on its head branch, or, when the worker opened it from a branch it moved to, the
 // one whose worktree has that branch checked out.
 func TestPRAuthorKindFindsAWorkerOnAMovedBranch(t *testing.T) {
+	t.Parallel()
 	dir := shortdir.New(t)
 	st, err := store.Open(filepath.Join(dir, "state.db"))
 	if err != nil {

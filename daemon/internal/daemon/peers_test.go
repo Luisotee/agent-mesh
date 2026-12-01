@@ -89,6 +89,7 @@ func (w *peerWorld) peer(t *testing.T, name string) *v1.Peer {
 }
 
 func TestAddingAPeerClonesItDetachesAWorktreeAndRefusesWhatGitMustNotRun(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "orchestrator-with-a-very-long-name")
@@ -174,6 +175,7 @@ func TestAddingAPeerClonesItDetachesAWorktreeAndRefusesWhatGitMustNotRun(t *test
 }
 
 func TestImportingPeersReadsBinMeshsFileWithoutWritingItAndSkipsWhatItCant(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "paseo")
@@ -229,6 +231,7 @@ func TestImportingPeersReadsBinMeshsFileWithoutWritingItAndSkipsWhatItCant(t *te
 }
 
 func TestAskingPeersCollectsOneFileStartsFreshAskersAndContinuesTheirConversationOnlyOnRequest(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	upA, upB := newUpstream(t, "alpha"), newUpstream(t, "beta")
@@ -399,6 +402,7 @@ func TestAskingPeersCollectsOneFileStartsFreshAskersAndContinuesTheirConversatio
 }
 
 func TestAskingPeersNeedsABodyAndAKnownPeer(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -424,6 +428,7 @@ func TestAskingPeersNeedsABodyAndAKnownPeer(t *testing.T) {
 }
 
 func TestAPeerCheckoutThatCantMoveIsToldSoOnEveryAskUntilItDoes(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -499,6 +504,7 @@ func cloneOf(t *testing.T, up *upstream) string {
 // by a second caller of the run reused the agent still parented to the first, and its answer was refused
 // ("an agent sends only to its parent or its children; <peer> is neither"), so the second caller got none.
 func TestAPeerAskedByTwoCallersOfOneRunAnswersTheLastOne(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	up := newUpstream(t, "alpha")
 	pa := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "g", About: "alpha is for queues"})
@@ -545,6 +551,7 @@ func TestAPeerAskedByTwoCallersOfOneRunAnswersTheLastOne(t *testing.T) {
 // An ask that can't go ahead leaves a peer's agent with the caller it had: it is moved to the new caller only
 // when the task is given.
 func TestARefusedAskLeavesAPeersAgentWithItsCaller(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -576,6 +583,7 @@ func TestARefusedAskLeavesAPeersAgentWithItsCaller(t *testing.T) {
 // is a report), so no ask is collecting, but the caller is still the only one that can answer it. A second
 // caller must not take the peer, nor one whose answer the peer has not read yet.
 func TestAPeerWaitingOnItsCallerIsNotTakenByAnother(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -662,6 +670,7 @@ func TestAPeerMovesToItsNewCallerWithTheTaskNotBefore(t *testing.T) {
 // Mail a peer never read holds it only while it can still read it: a retired peer whose first caller's ask was
 // settled without an answer goes to the next caller.
 func TestAStoppedPeerWithUnreadMailIsNotHeldForever(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -725,6 +734,7 @@ func TestAPeerGivenWorkMeanwhileIsNotTaken(t *testing.T) {
 
 // A question nobody can answer anymore does not hold a peer: retiring it frees it for the next caller.
 func TestARetiredPeerThatAskedAQuestionGoesToTheNextCaller(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -754,6 +764,7 @@ func TestARetiredPeerThatAskedAQuestionGoesToTheNextCaller(t *testing.T) {
 // state it is in: here it stopped at a usage limit. Another caller's ask must not take it (its `done` would go
 // to the new caller, and the parent's later sends are refused).
 func TestAPeerThatReadItsCallersTaskAndDidNotReportIsNotTaken(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -860,6 +871,7 @@ func TestAPeerSetWorkingMeanwhileIsNotTaken(t *testing.T) {
 
 // An ask refused when the peer's agent can't be launched puts the checkout back too.
 func TestAPeerAskRefusedAtLaunchLeavesItsCheckoutWhereItWas(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -883,6 +895,7 @@ func TestAPeerAskRefusedAtLaunchLeavesItsCheckoutWhereItWas(t *testing.T) {
 // A peer ask's --model names its CLI the same way a fresh ask's does: an opencode/ prefix starts OpenCode, and a bare
 // model is refused, never handed to Claude.
 func TestAPeerAskModelNamesItsCLIOrIsRefused(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "orchestrator")

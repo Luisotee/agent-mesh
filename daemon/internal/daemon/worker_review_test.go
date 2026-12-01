@@ -79,6 +79,7 @@ func (a *authorWorld) doneBody(t *testing.T) string {
 }
 
 func TestAWorkerAsksItsOwnPRsRoundFromItsWorktreeWithTheSizesTier(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
@@ -102,6 +103,7 @@ func TestAWorkerAsksItsOwnPRsRoundFromItsWorktreeWithTheSizesTier(t *testing.T) 
 }
 
 func TestAWorkerReviewsOnlyItsOwnPRAndNotWhereItsParentRunsTheRounds(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.headRef = "somebody-elses"
 	a.pr.push(t, "the feature")
@@ -148,6 +150,7 @@ func TestAWorkerReviewsOnlyItsOwnPRAndNotWhereItsParentRunsTheRounds(t *testing.
 }
 
 func TestAnApprovalCanMoveAWorkersReviewsToTheRoot(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	worker := w.spawnUnder(t, w.asRoot, "risky", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Plan: true, ExecTier: "mid"})
 	w.say(t, worker.Id, v1.MessageType_MESSAGE_TYPE_PLAN, "the plan")
@@ -163,6 +166,7 @@ func TestAnApprovalCanMoveAWorkersReviewsToTheRoot(t *testing.T) {
 }
 
 func TestAWorkerIsHeldToTheRoundCeilingAndCannotAskAReviewerAgainByName(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
@@ -195,6 +199,7 @@ func TestAWorkerIsHeldToTheRoundCeilingAndCannotAskAReviewerAgainByName(t *testi
 }
 
 func TestAWorkersDoneCarriesItsRoundsAndVerdictsAndTheRootsVerdictStands(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
@@ -275,6 +280,7 @@ func TestAWorkersDoneCarriesItsRoundsAndVerdictsAndTheRootsVerdictStands(t *test
 }
 
 func TestAWorkerWaitingOnItsOwnRoundIsNotNudgedUntilItEnds(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -305,6 +311,7 @@ func TestAWorkerWaitingOnItsOwnRoundIsNotNudgedUntilItEnds(t *testing.T) {
 
 // A round that is still open counts against the ceiling: two asked together must not both pass.
 func TestAWorkerCannotAskAnotherRoundWhileOneIsOpen(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
@@ -335,6 +342,7 @@ func TestAWorkerCannotAskAnotherRoundWhileOneIsOpen(t *testing.T) {
 // A single reviewer's `done` goes to the worker, so the ask can't know it answered: the footer says how it was
 // asked, and still flags the missing verdict.
 func TestTheFooterNamesASingleReviewerAskedAloneAndItsMissingVerdict(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	res, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "small", Kind: "claude"})
@@ -365,6 +373,7 @@ func TestTheFooterNamesASingleReviewerAskedAloneAndItsMissingVerdict(t *testing.
 // The round's own `[mesh answers]` is unread mail from the daemon: it is the worker's next work, so the tick that
 // settles the round (an overdue one here) must not nudge it for a report it has had no time to write.
 func TestAWorkerIsNotNudgedInTheTickItsRoundSettlesIn(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -390,6 +399,7 @@ func TestAWorkerIsNotNudgedInTheTickItsRoundSettlesIn(t *testing.T) {
 
 // A worker that asked one reviewer and ended its turn waits on it: no nudge until that reviewer reports.
 func TestAWorkerWaitingOnItsSingleReviewerIsNotNudged(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -421,6 +431,7 @@ func TestAWorkerWaitingOnItsSingleReviewerIsNotNudged(t *testing.T) {
 
 // Two repos' workers can share a branch name: the PR must be of the worker's own repo too.
 func TestAWorkerReviewsNoPROfAnotherRepoEvenOnItsBranchName(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature") // the head is the worker's branch name, as another repo's worker of the same slug would have
 	other := gitRepo(t)
@@ -436,6 +447,7 @@ func TestAWorkerReviewsNoPROfAnotherRepoEvenOnItsBranchName(t *testing.T) {
 
 // The repo default (its own) is a worker's: a root that leaves out --repo is told to name it.
 func TestARootReviewWithoutARepoIsRefused(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	_, err := a.asRoot.Ask(context.Background(), connect.NewRequest(&v1.AskRequest{Review: "7", Size: "small", Reviewers: "claude", Tier: "mid"}))
@@ -446,6 +458,7 @@ func TestARootReviewWithoutARepoIsRefused(t *testing.T) {
 
 // A worker's hint says "last" when the ceiling would refuse another round, single reviewers it asked included.
 func TestAWorkersHintCountsItsSingleReviewersTowardTheLastRound(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
@@ -477,6 +490,7 @@ func TestAWorkersHintCountsItsSingleReviewersTowardTheLastRound(t *testing.T) {
 
 // The "asked no round" line reads every ask of the PR, and a reused worker's older recorded PRs don't hide it.
 func TestTheFooterNamesWhoAskedTheRoundsOfAPRTheWorkerDidNot(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.commit(t)
@@ -503,6 +517,7 @@ func TestTheFooterNamesWhoAskedTheRoundsOfAPRTheWorkerDidNot(t *testing.T) {
 // The footer's own-PR test reads the recorded head branch: a done that names another branch's PR first still gets
 // the line for the worker's own, and one that names only another's gets none.
 func TestTheFooterTellsTheWorkersOwnPRByItsHeadBranch(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.commit(t)
@@ -540,6 +555,7 @@ func TestTheFooterTellsTheWorkersOwnPRByItsHeadBranch(t *testing.T) {
 // A PR the worker opened from another branch of its run, checked out in a linked worktree of the repo, is its own in the
 // footer too: a done naming it, with no round asked, says so; the same PR on a branch of another run does not.
 func TestTheFooterTellsAPRFromAnotherBranchOfTheRunByItsWorktree(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.commit(t)
 	base := strings.TrimSuffix(a.pr.url(), "7")
@@ -567,6 +583,7 @@ func TestTheFooterTellsAPRFromAnotherBranchOfTheRunByItsWorktree(t *testing.T) {
 }
 
 func TestAVerdictsNotFoundErrorSaysByYouOnlyToAWorker(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	if err := a.verdict(t, a.asRoot, "nobody", 1, 0); code(err) != connect.CodeNotFound || strings.Contains(err.Error(), "by you") {
@@ -579,6 +596,7 @@ func TestAVerdictsNotFoundErrorSaysByYouOnlyToAWorker(t *testing.T) {
 
 // A reviewer that hung without reporting does not hold its asker's nudge past `ask.timeout`.
 func TestAWorkerIsNudgedOnceItsSingleReviewerHasHadAskTimeoutToAnswer(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.setting("ask.timeout", 60.0)
@@ -602,6 +620,7 @@ func TestAWorkerIsNudgedOnceItsSingleReviewerHasHadAskTimeoutToAnswer(t *testing
 
 // Only an answers info of the daemon (newer than the task) is the agent's next work; its other infos hold nothing.
 func TestOnlyARoundsAnswersHoldAWorkersNudge(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -628,6 +647,7 @@ func TestOnlyARoundsAnswersHoldAWorkersNudge(t *testing.T) {
 
 // The round ceiling is checked where the ask is stored: two rounds asked at once can't both pass.
 func TestTwoRoundsAskedAtOnceDoNotBothPassTheCeiling(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
@@ -654,6 +674,7 @@ func TestTwoRoundsAskedAtOnceDoNotBothPassTheCeiling(t *testing.T) {
 
 // A done of a worker with no commits that names a PR names somebody else's: no "asked no round" line.
 func TestTheFooterSaysNothingOfAPRAWorkerWithNoCommitsNamed(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "I read PR "+a.pr.url()+" and found nothing")
 	if got := a.doneBody(t); strings.Contains(got, "[mesh reviews]") {
@@ -668,6 +689,7 @@ func TestTheFooterSaysNothingOfAPRAWorkerWithNoCommitsNamed(t *testing.T) {
 
 // The footer finds a PR's rounds however the done spells its URL.
 func TestTheFooterFindsRoundsByTheNormalizedPRURL(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.commit(t)
@@ -680,6 +702,7 @@ func TestTheFooterFindsRoundsByTheNormalizedPRURL(t *testing.T) {
 }
 
 func TestAReviewTierCannotBeTop(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	for _, k := range []string{"review.tier.small", "review.tier.large"} {
 		_, err := w.device.Mesh.SetSetting(context.Background(), connect.NewRequest(&v1.SetSettingRequest{Meta: meta(""), Key: k, Value: val(t, "top")}))
@@ -691,6 +714,7 @@ func TestAReviewTierCannotBeTop(t *testing.T) {
 
 // A round with a model names a one-reviewer ask's option: the error says so, not that the tier is missing.
 func TestARoundWithAModelIsToldThatModelIsForOneReviewer(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	_, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "small", Reviewers: "auto", Model: "opus"})
@@ -701,6 +725,7 @@ func TestARoundWithAModelIsToldThatModelIsForOneReviewer(t *testing.T) {
 
 // A PR given by URL names its repo: it must be the worker's own, though no --repo says otherwise.
 func TestAWorkerReviewsNoPRByURLOfAnotherGitHubRepo(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.pr.push(t, "the feature")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
@@ -732,6 +757,7 @@ func TestAWorkerReviewsNoPRByURLOfAnotherGitHubRepo(t *testing.T) {
 // A worker registered on mesh/<run>/<slug> that moved its work to another branch (and opened its PR from it) still
 // reviews its own PR: the branch checked out in its own worktree counts. Another PR's head still does not.
 func TestAWorkerThatMovedToAnotherBranchStillReviewsItsPR(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
 	if out, err := exec.Command("git", "-C", a.worker.Worktree, "switch", "-q", "-c", "moved-on").CombinedOutput(); err != nil {
@@ -768,6 +794,7 @@ func TestAWorkerThatMovedToAnotherBranchStillReviewsItsPR(t *testing.T) {
 // the next from a worktree that has moved on. Its series is its own; another run's, a longer slug's and a series
 // another worker is registered on are not.
 func TestAWorkersOwnStackedPRsAreItsOwn(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
 	series := regexp.MustCompile(`-[0-9]+$`).ReplaceAllString(a.worker.Branch, "")
@@ -805,6 +832,7 @@ func (a *authorWorld) movedAskRefused(t *testing.T, why, head string) {
 // the repo's default branch, a branch with no commit of the worker's own, a branch another worker has checked out
 // in its worktree, and a PR another worker owns are all refused.
 func TestAMovedBranchIsTheWorkersOwnOnlyWhenNothingMakesItAnothers(t *testing.T) {
+	t.Parallel()
 	t.Run("the default branch", func(t *testing.T) {
 		a := startAuthor(t, "")
 		gitIn(t, a.worker.Worktree, "checkout", "-q", "--ignore-other-worktrees", "main")
@@ -848,6 +876,7 @@ func TestAMovedBranchIsTheWorkersOwnOnlyWhenNothingMakesItAnothers(t *testing.T)
 // it. A branch of another run, one nothing ties to the worker, the repo's main checkout, and one another agent owns are
 // still the root's.
 func TestAWorkerReviewsAPRFromAnotherBranchOfItsRunThatItMade(t *testing.T) {
+	t.Parallel()
 	newBranch := func(a *authorWorld, branch string, checkout bool) string {
 		t.Helper()
 		gitIn(t, a.pr.repo, "branch", branch, "main")

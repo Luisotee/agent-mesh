@@ -78,6 +78,7 @@ func newPluginDaemon(t *testing.T, state, share string) *Daemon {
 }
 
 func TestPluginsLoadTheBuiltinBundledAndInstalledFolders(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writePlugin(t, filepath.Join(share, "plugins", "make-concise"), "make-concise", []string{"skills"}, true)
@@ -107,6 +108,7 @@ func TestPluginsLoadTheBuiltinBundledAndInstalledFolders(t *testing.T) {
 }
 
 func TestAPluginWithoutTheClaudeManifestIsNotLoadedByACLI(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writePlugin(t, filepath.Join(state, "plugins", "profile-only"), "profile-only", []string{"profiles"}, false)
@@ -120,6 +122,7 @@ func TestAPluginWithoutTheClaudeManifestIsNotLoadedByACLI(t *testing.T) {
 }
 
 func TestASameNamedLaterPluginIsIgnoredAndTheWinnerSaysSo(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writePlugin(t, filepath.Join(state, "plugins", "agent-mesh"), "agent-mesh", []string{"skills"}, true)
@@ -134,6 +137,7 @@ func TestASameNamedLaterPluginIsIgnoredAndTheWinnerSaysSo(t *testing.T) {
 }
 
 func TestABrokenFolderLosingTheNameKeepsItsErrorOnTheWinner(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writeFile(t, filepath.Join(state, "plugins", "agent-mesh", "plugin.json"), `{"name":"agent-mesh"}`)
@@ -148,6 +152,7 @@ func TestABrokenFolderLosingTheNameKeepsItsErrorOnTheWinner(t *testing.T) {
 }
 
 func TestABrokenPluginIsListedWithItsErrorAndNotLoaded(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writeFile(t, filepath.Join(state, "plugins", "broken", "plugin.json"), `{"name":"broken"}`)

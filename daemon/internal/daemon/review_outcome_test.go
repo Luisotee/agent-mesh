@@ -60,6 +60,7 @@ func (a *authorWorld) recordPR(t *testing.T, num int32, url, state, checks, head
 
 // The lead reads one line per PR: SETTLED, or NEEDS YOU with what is open, never the findings.
 func TestAWorkersDoneCarriesOneOutcomeLinePerPR(t *testing.T) {
+	t.Parallel()
 	t.Run("settled", func(t *testing.T) {
 		a := startAuthor(t, "")
 		a.answeredRound(t)
@@ -195,6 +196,7 @@ func TestAWorkersDoneCarriesOneOutcomeLinePerPR(t *testing.T) {
 // A PR on a branch of the worker's series (`<slug>-3`) is its own: the footer knows it (TODO: a worker's PR on a
 // branch outside its registered one).
 func TestTheFooterKnowsAWorkersPROnABranchOfItsSeries(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.commit(t)
 	series := a.worker.Branch + "-3"
@@ -212,6 +214,7 @@ func TestTheFooterKnowsAWorkersPROnABranchOfItsSeries(t *testing.T) {
 
 // A PR the worker asked a round on is its own whatever its recorded head says (the guard let the round through).
 func TestTheFooterKnowsAPRTheWorkerAskedARoundOn(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.answeredRound(t)
 	a.recordPR(t, 7, a.pr.url(), "open", "", "some-other-branch")
@@ -223,6 +226,7 @@ func TestTheFooterKnowsAPRTheWorkerAskedARoundOn(t *testing.T) {
 // A worker whose PR is risky (`--reviews relay`) runs a relay and no plain round; its outcome is settled only once
 // the relay has run.
 func TestAWorkerOnARelayRunsItAndIsSettledOnlyWhenItHas(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "relay")
 	a.pr.push(t, "the feature")
 	a.commit(t)
@@ -264,6 +268,7 @@ func TestAWorkerOnARelayRunsItAndIsSettledOnlyWhenItHas(t *testing.T) {
 
 // The root's brief shows one word of a worker's reviews, so it can run the board without opening a done.
 func TestTheBriefShowsAWorkersReviewOutcomeInOneWord(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	brief := func() string {
 		t.Helper()
@@ -323,6 +328,7 @@ func TestTheBriefShowsAWorkersReviewOutcomeInOneWord(t *testing.T) {
 // A SETTLED line says how many commits the PR has past the head its last round reviewed: the worker pushes its
 // fixes just before the `done`, which is what the lead has no other way to see.
 func TestASettledLineCountsCommitsAfterTheLastReviewedHead(t *testing.T) {
+	t.Parallel()
 	var prJSON atomic.Value // the fake PR's gh answer: its file, gone when GitHub "can't be read"
 	a := startAuthor(t, "", func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true, RunGH: func(_ context.Context, _ string, _ ...string) ([]byte, error) {
@@ -389,6 +395,7 @@ func TestASettledLineCountsCommitsAfterTheLastReviewedHead(t *testing.T) {
 
 // A PR whose GitHub state was never read (or is stale) is not settled: its checks are unknown.
 func TestAnOutcomeIsNotSettledOnUnreadGitHubState(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.answeredRound(t)
 	reviewer := filepath.Base(a.pr.repo) + "-review-7-claude"
@@ -404,6 +411,7 @@ func TestAnOutcomeIsNotSettledOnUnreadGitHubState(t *testing.T) {
 // A relay step nobody answered is run again under the same number: only answered steps count, so a relay can't read
 // as having run three steps because it was tried three times.
 func TestARelayStepsCountOnlyAnsweredOnes(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "relay")
 	a.pr.push(t, "the feature")
 	a.commit(t)
@@ -437,6 +445,7 @@ func TestARelayStepsCountOnlyAnsweredOnes(t *testing.T) {
 
 // A relay step whose findings were only "other" (found useful) still has something to fix.
 func TestARelayStepWithOnlyUsefulOtherFindingsIsNotDone(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "relay")
 	a.pr.push(t, "the feature")
 	a.commit(t)
@@ -460,6 +469,7 @@ func TestARelayStepWithOnlyUsefulOtherFindingsIsNotDone(t *testing.T) {
 // A PR that merged or closed is over: a worker's later `done` that does not name it carries no line for it (a
 // round it asked on it once, and checks GitHub never ran, are no news); one that names it still does.
 func TestADoneLeavesOutTheWorkersMergedPRsItDoesNotName(t *testing.T) {
+	t.Parallel()
 	a := startAuthor(t, "")
 	a.answeredRound(t)
 	reviewer := filepath.Base(a.pr.repo) + "-review-7-claude"
@@ -486,6 +496,7 @@ func TestADoneLeavesOutTheWorkersMergedPRsItDoesNotName(t *testing.T) {
 // A merged PR no row remembers (a clean read forgets what the worker's branch no longer lists) is left out too:
 // GitHub says it is over.
 func TestADoneLeavesOutAMergedPRNoRowRemembers(t *testing.T) {
+	t.Parallel()
 	var prJSON atomic.Value
 	a := startAuthor(t, "", func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true, RunGH: func(_ context.Context, _ string, _ ...string) ([]byte, error) {

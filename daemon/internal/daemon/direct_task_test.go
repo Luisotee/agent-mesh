@@ -4,6 +4,7 @@ import "testing"
 
 // isDirectTask reads the rule bin/mesh's DIRECT_RE does (tests/test_mesh.py has the same table).
 func TestIsDirectTaskReadsTheRuleBinMeshDoes(t *testing.T) {
+	t.Parallel()
 	for body, want := range map[string]bool{
 		"Direct task (no plan): fix it":                     true,
 		"Direct task (no plan)\n\nFix it.":                  true,

@@ -31,6 +31,7 @@ func pairingClient(state, hostURL string) agentmeshv1connect.PairingServiceClien
 }
 
 func TestPairingRedeemListAndRevoke(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	info, _ := daemon.ReadInfo(h.state)
@@ -182,6 +183,7 @@ func TestPairingRedeemListAndRevoke(t *testing.T) {
 
 // A paired device, full-access or read-only, unpairs itself with RevokeSelf; the host's own device can't.
 func TestRevokeSelf(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	pc := pairingClient(h.state, "")
@@ -251,6 +253,7 @@ func TestRevokeSelf(t *testing.T) {
 }
 
 func TestReadOnlyAndExpiredPairing(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	state := shortdir.State(t)
 	d, err := daemon.New(daemon.Config{StateDir: state, Now: func() time.Time { return now }})
@@ -317,6 +320,7 @@ func TestReadOnlyAndExpiredPairing(t *testing.T) {
 }
 
 func TestCreatePairingRelayOverrideAndTTLOverflow(t *testing.T) {
+	t.Parallel()
 	secret := relay.NewSecret()
 	h := startWithConfig(t, daemon.Config{
 		Relay: daemon.RelayConfig{
@@ -381,6 +385,7 @@ func TestCreatePairingRelayOverrideAndTTLOverflow(t *testing.T) {
 }
 
 func TestRevokeDeviceInvalidatesPendingTerminalTicketAndSubscribeRace(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, home)
@@ -442,6 +447,7 @@ func TestRevokeDeviceInvalidatesPendingTerminalTicketAndSubscribeRace(t *testing
 }
 
 func TestDeviceEventsNotSentToRunAgents(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "r-scope")
@@ -545,6 +551,7 @@ func TestDeviceEventsNotSentToRunAgents(t *testing.T) {
 }
 
 func TestDeviceEventsOnlyToHostDevice(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "r-dev-scope")
@@ -601,6 +608,7 @@ func TestDeviceEventsOnlyToHostDevice(t *testing.T) {
 }
 
 func TestSameRelayURL(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		a, b string
 		want bool
@@ -623,6 +631,7 @@ func TestSameRelayURL(t *testing.T) {
 }
 
 func TestTerminalTicketStoreErrorIs503(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, home)

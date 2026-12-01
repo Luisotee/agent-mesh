@@ -53,6 +53,7 @@ func (w *reopenWorld) executingWorker(t *testing.T, asLead agentmeshv1connect.Me
 // A task with `plan` sends a worker that is executing back to planning in its own conversation: the plan tier's model,
 // the planning deny list and Claude's plan mode on a reopen; approve then moves it back to the tier it was executing on.
 func TestATaskWithPlanSendsAnExecutingWorkerBackToPlanning(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -107,6 +108,7 @@ func TestATaskWithPlanSendsAnExecutingWorkerBackToPlanning(t *testing.T) {
 
 // An effort on the tier a re-plan names is a step up on that tier's model.
 func TestAReplanWithATierAndAnEffortPlansOnThatTier(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -124,6 +126,7 @@ func TestAReplanWithATierAndAnEffortPlansOnThatTier(t *testing.T) {
 
 // A stopped worker is revived into planning by the same send, and a named tier is the one it plans on.
 func TestAReplanTaskToAStoppedWorkerResumesItPlanning(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -147,6 +150,7 @@ func TestAReplanTaskToAStoppedWorkerResumesItPlanning(t *testing.T) {
 
 // What a re-plan can't be.
 func TestAReplanIsRefusedWhereItMakesNoSense(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -188,6 +192,7 @@ func TestAReplanIsRefusedWhereItMakesNoSense(t *testing.T) {
 // A planner in Claude's plan mode: its ExitPlanMode is its plan report to the parent (and a file), the hook answers
 // with a refusal that says so, and the plan is then approved as any other.
 func TestAnExitPlanModeFromAPlannerIsItsPlanReport(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -240,6 +245,7 @@ func TestAnExitPlanModeFromAPlannerIsItsPlanReport(t *testing.T) {
 // The setting is read when a planner launches: turned off while it plans in plan mode, its ExitPlanMode still reaches its
 // parent as its plan, not a prompt held for the user.
 func TestAnExitPlanModeStillReachesTheParentAfterTheSettingIsTurnedOff(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -273,6 +279,7 @@ func TestAnExitPlanModeStillReachesTheParentAfterTheSettingIsTurnedOff(t *testin
 // A re-plan names the tier to plan on, even for a worker on a named model (an effort does not stand in for it), and
 // the user is not a worker to send back to planning.
 func TestAReplanNamesItsTierAndIsNotForTheUser(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -305,6 +312,7 @@ func TestAReplanNamesItsTierAndIsNotForTheUser(t *testing.T) {
 // A worker that entered planning by sending a plan from a finished task has no deny list: a re-plan reopens it under one,
 // and a refused re-plan of a stopped worker stores no note that says it is planning.
 func TestAReplanOfAPlannerWithNoDenyListReopensItUnderOne(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

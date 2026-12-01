@@ -12,6 +12,7 @@ import (
 )
 
 func TestModelFamily(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ kind, model, want string }{
 		{"opencode", "opencode-go/deepseek-v4.1-flash", "deepseek"},
 		{"opencode", "opencode/deepseek-v4.1-flash-free", "deepseek"},
@@ -50,6 +51,7 @@ func TestModelFamily(t *testing.T) {
 // A single reviewer stopped at a usage limit has given no review: it uses up none of the worker's rounds, and does
 // once it is working again.
 func TestAReviewerAtALimitUsesNoRound(t *testing.T) {
+	t.Parallel()
 	dir := shortdir.New(t)
 	st, err := store.Open(filepath.Join(dir, "state.db"))
 	if err != nil {
@@ -84,6 +86,7 @@ func TestAReviewerAtALimitUsesNoRound(t *testing.T) {
 // Step 1 of a relay is another CLI than the author's, of another family when one is there; a slot entry that names a
 // model moves by its kind.
 func TestFirstOtherPickAndNamedSlotEntries(t *testing.T) {
+	t.Parallel()
 	all := []reviewerPick{newPick("claude", "sonnet", false), newPick("opencode", "opencode/deepseek-v4.1-flash-free", false), newPick("agy", "", false)}
 	for _, c := range []struct {
 		author reviewerAuthor

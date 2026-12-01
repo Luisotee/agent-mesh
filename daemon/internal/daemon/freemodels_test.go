@@ -19,6 +19,7 @@ import (
 // A repo listed in `repos.no_free_models` never gets a zero-cost OpenCode model (freemodels.go): a spawn on a tier
 // whose chain is all free, or on a free model named, is refused, and every other repo, kind and paid model is as before.
 func TestFreeModelsOffRefusesZeroCostOpenCodeModelsForAListedRepo(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "tiers.opencode.light.model", []any{"opencode/deepseek-v4.1-flash-free"}) // free models never build by default
 	ctx := context.Background()
@@ -86,6 +87,7 @@ func TestFreeModelsOffRefusesZeroCostOpenCodeModelsForAListedRepo(t *testing.T) 
 // A reviewer round leaves OpenCode out for a listed repo (it falls to the next kind of its slot, with a note), and
 // takes it back through a paid model of its tier.
 func TestFreeModelsOffKeepsOpenCodeOutOfAReviewRound(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.reviewers.small", []any{[]any{"opencode", "agy"}})
 	w.pr.push(t, "the feature")
@@ -113,6 +115,7 @@ func TestFreeModelsOffKeepsOpenCodeOutOfAReviewRound(t *testing.T) {
 // A running OpenCode agent in a repo that gets listed afterwards can't be switched onto a free model, by name, by
 // the `free` family or by walking its chain.
 func TestFreeModelsOffRefusesASwitchOntoAFreeModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	w.set(t, "tiers.opencode.mid.model", []any{"openai/gpt-5.2", "free"})
@@ -160,6 +163,7 @@ func TestFreeModelsOffRefusesASwitchOntoAFreeModel(t *testing.T) {
 // "Zero-cost" is what OpenCode itself lists as a model's price (both costs 0), whatever the model's provider, status
 // or tool support, not only what the `free` family expands to; a model with no listed price is refused as unknown.
 func TestFreeModelsOffGoesByTheCostOpenCodeLists(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	repo := gitRepo(t)
@@ -193,6 +197,7 @@ func TestFreeModelsOffGoesByTheCostOpenCodeLists(t *testing.T) {
 // A setup whose OpenCode lists no zero-cost model (only paid ones) works for a listed repo: the family's expansion
 // being empty does not make the paid models unknowable.
 func TestFreeModelsOffAllowsPaidModelsWhenNothingIsFree(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) {
 		c.Env["FAKEOPENCODE_MODELS"] = "openai/gpt-5.2\n{\"id\":\"gpt-5.2\",\"providerID\":\"openai\",\"status\":\"active\",\"cost\":{\"input\":5,\"output\":15},\"capabilities\":{\"toolcall\":true},\"release_date\":\"2026-11-20\"}\n"
 	})
@@ -216,6 +221,7 @@ func TestFreeModelsOffAllowsPaidModelsWhenNothingIsFree(t *testing.T) {
 // An OpenCode root in a listed repo that names no model would run on the CLI's default, which may be a free one: refused;
 // naming a paid model is fine.
 func TestFreeModelsOffRefusesARootOnTheDefaultModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	repo := gitRepo(t)
@@ -239,6 +245,7 @@ func TestFreeModelsOffRefusesARootOnTheDefaultModel(t *testing.T) {
 // An OpenCode agent that stopped on a free model is not brought back onto it once its repo is listed: a resume, or a
 // task sent to it, is refused (the send reports why it stayed stopped), and a resume onto a paid model works.
 func TestFreeModelsOffRefusesResumingAStoppedAgentOnAFreeModel(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	repo := gitRepo(t)
@@ -276,6 +283,7 @@ func TestFreeModelsOffRefusesResumingAStoppedAgentOnAFreeModel(t *testing.T) {
 // A round-2 review does not send the new head to an OpenCode reviewer of round 1 that ran on a zero-cost model: the
 // repo was listed in between, and a fresh reviewer starts on the tier's paid model.
 func TestFreeModelsOffDoesNotReuseAFreeOpenCodeReviewer(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.reviewers.small", []any{[]any{"opencode", "agy"}})
 	w.pr.push(t, "the feature")
@@ -308,6 +316,7 @@ func TestFreeModelsOffDoesNotReuseAFreeOpenCodeReviewer(t *testing.T) {
 // A worker's own worktree is the repo of its main checkout: a repo is listed by the main checkout's folder, and a
 // spawn or an ask `--repo .` from a linked worktree is held to the same setting.
 func TestFreeModelsOffCoversALinkedWorktree(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	repo := gitRepo(t)
@@ -326,6 +335,7 @@ func TestFreeModelsOffCoversALinkedWorktree(t *testing.T) {
 // A message that resumes a stopped OpenCode agent reads the model costs first, whatever its type: after a restart
 // (a cold cache) an answer to a stopped agent on a paid model in a listed repo still resumes it.
 func TestFreeModelsOffResumesAPaidAgentAfterARestartOnAnAnswer(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -357,6 +367,7 @@ func TestFreeModelsOffResumesAPaidAgentAfterARestartOnAnAnswer(t *testing.T) {
 // A refused resume writes nothing: a stopped planner on a free model, its repo listed since, gets a direct task and
 // stays in its plan phase with no phase event; a running planner's deny list is not lifted onto the free model either.
 func TestFreeModelsOffRefusalsLeaveAPlannerAsItWas(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "tiers.opencode.mid.model", []any{"opencode/deepseek-v4.1-flash-free"})
 	ctx := context.Background()
@@ -407,6 +418,7 @@ func TestFreeModelsOffRefusalsLeaveAPlannerAsItWas(t *testing.T) {
 
 // A switch of effort alone keeps the model, so it is held to the setting as a resume on that model is.
 func TestFreeModelsOffRefusesAnEffortOnlySwitchOnAFreeModel(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -427,6 +439,7 @@ func TestFreeModelsOffRefusesAnEffortOnlySwitchOnAFreeModel(t *testing.T) {
 // An OpenCode agent at its limit whose repo was listed while it waited is not reopened on its free model when the hold
 // ends; its parent is told once what to do.
 func TestFreeModelsOffTellsTheParentWhenALimitedAgentIsNotReopened(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, fastPass)
 	ctx := context.Background()
 	repo := gitRepo(t)

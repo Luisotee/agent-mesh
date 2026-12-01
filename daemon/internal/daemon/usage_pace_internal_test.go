@@ -14,6 +14,7 @@ import (
 )
 
 func TestPaceWarnsWhenUseRunsAheadOfTheWindow(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
 		name     string
@@ -44,6 +45,7 @@ func TestPaceWarnsWhenUseRunsAheadOfTheWindow(t *testing.T) {
 }
 
 func TestPeriodsSplitWhereTheWindowResetsTheUseFallsOrTheGapIsLong(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 	reset1, reset2 := t0.Add(48*time.Hour), t0.Add(48*time.Hour+7*24*time.Hour)
 	s := func(h int, used float64, resets time.Time) store.UsageSample {
@@ -57,6 +59,7 @@ func TestPeriodsSplitWhereTheWindowResetsTheUseFallsOrTheGapIsLong(t *testing.T)
 }
 
 func TestWorthSaysHowMuchAPoolIsInAClaudeWeek(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "mesh.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +97,7 @@ func formatFloat(f float64) string { return strconv.FormatFloat(f, 'f', 2, 64) }
 // A pool's size is the tokens counted over the percent its readings moved, in the periods that moved at least five
 // points; it is stored for `mesh usage` and read back by worth.
 func TestEstimateSizesDividesTheTokensByThePercentMoved(t *testing.T) {
+	t.Parallel()
 	st, err := store.Open(filepath.Join(t.TempDir(), "mesh.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -131,6 +135,7 @@ func TestEstimateSizesDividesTheTokensByThePercentMoved(t *testing.T) {
 }
 
 func TestTheReadingGapFollowsTheLengthOfTheWindow(t *testing.T) {
+	t.Parallel()
 	for pool, want := range map[string]time.Duration{
 		"claude:five_hour": shortReadingGap, "claude:seven_day": weeklyReadingGap,
 		"agy:Gemini 4 Neon:Weekly Limit Remaining": weeklyReadingGap, "agy:Gemini 4 Neon:Neon": shortReadingGap,
@@ -142,6 +147,7 @@ func TestTheReadingGapFollowsTheLengthOfTheWindow(t *testing.T) {
 }
 
 func TestOfferedEffortsKeepTheLastListingOfACLIThatFailedThisTime(t *testing.T) {
+	t.Parallel()
 	prev := map[string]map[string][]string{"agy": {"hydrogen": {"high"}}, "opencode": {"m": {"high"}}}
 	got := mergeOffered(prev, map[string]map[string][]string{"opencode": {"m": {"high", "max"}}})
 	if len(got["agy"]["hydrogen"]) != 1 || len(got["opencode"]["m"]) != 2 {

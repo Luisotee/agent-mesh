@@ -10,6 +10,7 @@ import (
 )
 
 func TestLimitUntil(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	hold := 30 * time.Minute
 	reset := at.Add(5 * time.Hour)

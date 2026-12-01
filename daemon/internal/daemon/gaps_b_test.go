@@ -32,6 +32,7 @@ func (w *reopenWorld) changes(t *testing.T, agent string) *v1.GetAgentChangesRes
 // What an agent's worktree holds that no remote has: the files changed since its branch started (uncommitted ones too), how
 // many are uncommitted, and the commits no remote branch has.
 func TestAgentChangesListsFilesUncommittedWorkAndUnpushedCommits(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -73,6 +74,7 @@ func TestAgentChangesListsFilesUncommittedWorkAndUnpushedCommits(t *testing.T) {
 // What archiving would delete that git ignores is listed on request: a folder whole (with its size), a stray file, largest first, none
 // that `.worktreeinclude` brings back, a cap with a count of the rest, and nothing unless asked (the side panel polls without it).
 func TestAgentChangesListsTheIgnoredFilesArchivingWouldDelete(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -129,6 +131,7 @@ func TestAgentChangesListsTheIgnoredFilesArchivingWouldDelete(t *testing.T) {
 // The sizing of an ignored folder stops when the budget is over (a cancelled context stops the walk at once, saying it is partial), and
 // a folder it can't read says so too, instead of a size that looks complete.
 func TestSizingAnIgnoredFolderStopsWithItsBudgetAndSaysWhatItCouldNotRead(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for i := 0; i < 30; i++ {
 		writeFile(t, filepath.Join(root, "dir", fmt.Sprintf("d%02d", i), "f"), "12345", 0o644)
@@ -156,6 +159,7 @@ func TestSizingAnIgnoredFolderStopsWithItsBudgetAndSaysWhatItCouldNotRead(t *tes
 // A tracked file a commit added and the working tree lost is uncommitted and deleted, not untracked; and when git can't count the
 // commits the answer is unavailable, not "nothing".
 func TestAgentChangesNamesADeletedTrackedFileAndAnUnreadableBranch(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -198,6 +202,7 @@ func TestAgentChangesNamesADeletedTrackedFileAndAnUnreadableBranch(t *testing.T)
 // Archive removes the worktree and keeps the branch, never discards uncommitted work, asks to be forced past unpushed
 // commits, and a message brings the agent back with its worktree made again from the branch.
 func TestArchiveRemovesTheWorktreeKeepsTheBranchAndResumeBringsItBack(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -272,6 +277,7 @@ func TestArchiveRemovesTheWorktreeKeepsTheBranchAndResumeBringsItBack(t *testing
 
 // Only a worker's worktree is archived (a root's, asker's or reviewer's is not made again when it is resumed).
 func TestArchiveIsForWorkersOnly(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -302,6 +308,7 @@ func TestArchiveIsForWorkersOnly(t *testing.T) {
 
 // A worktree another agent shares (a follow-up run resumed the agent in it) stays while that agent is alive or its run is open.
 func TestArchiveKeepsAWorktreeAnotherAgentShares(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -332,6 +339,7 @@ func TestArchiveKeepsAWorktreeAnotherAgentShares(t *testing.T) {
 // A retry of a call that finished gets its first answer; one that failed half way is not recorded, and its retry carries on;
 // two calls at once archive once.
 func TestArchiveRetriesAndRacesRecordOneArchive(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -405,6 +413,7 @@ func TestArchiveRetriesAndRacesRecordOneArchive(t *testing.T) {
 // A call past its expiry changes nothing: the agent is not retired and its worktree stays. Two calls at once with one mutation id
 // both get the one answer, and the archive happens once.
 func TestArchiveRefusesAnExpiredCallBeforeItRemovesAnythingAndTwoRetriesAtOnceShareOneAnswer(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -450,6 +459,7 @@ func TestArchiveRefusesAnExpiredCallBeforeItRemovesAnythingAndTwoRetriesAtOnceSh
 }
 
 func TestArchiveRefusesWhatIsNotTheDaemonsWorktree(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -474,6 +484,7 @@ func TestArchiveRefusesWhatIsNotTheDaemonsWorktree(t *testing.T) {
 // OpenInEditor runs the host's editor with the path, with no shell, for the host's own device only, and only on a path inside the
 // agent's worktree (symlinks resolved).
 func TestOpenInEditorRunsTheEditorOnAPathInsideTheWorktree(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -529,6 +540,7 @@ func TestOpenInEditorRunsTheEditorOnAPathInsideTheWorktree(t *testing.T) {
 }
 
 func TestSetTailnetWritesTheMarkerAndRestartsOnlyUnderAServiceManager(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	restarts := make(chan struct{}, 4)
 	h := startWithConfig(t, daemon.Config{Restart: func() { restarts <- struct{}{} }})
@@ -576,6 +588,7 @@ func TestSetTailnetWritesTheMarkerAndRestartsOnlyUnderAServiceManager(t *testing
 
 // A retry of an applied request (the same mutation id) gets the first answer and restarts nothing again.
 func TestARetriedSetTailnetRestartsOnce(t *testing.T) {
+	t.Parallel()
 	restarts := make(chan struct{}, 4)
 	h := startWithConfig(t, daemon.Config{Restart: func() { restarts <- struct{}{} }})
 	for i := 0; i < 2; i++ {
@@ -593,6 +606,7 @@ func TestARetriedSetTailnetRestartsOnce(t *testing.T) {
 }
 
 func TestSetTailnetWithoutAServiceManagerSaysARestartIsNeeded(t *testing.T) {
+	t.Parallel()
 	h := startWithConfig(t, daemon.Config{})
 	res, err := h.device.Mesh.SetTailnet(context.Background(), connect.NewRequest(&v1.SetTailnetRequest{Meta: meta(""), Enabled: true}))
 	if err != nil || !res.Msg.Enabled || res.Msg.Restarting || !res.Msg.RestartNeeded {
@@ -601,6 +615,7 @@ func TestSetTailnetWithoutAServiceManagerSaysARestartIsNeeded(t *testing.T) {
 }
 
 func TestSetTailnetCannotTurnOffANodeStartedWithTheFlag(t *testing.T) {
+	t.Parallel()
 	tn := &fakeTailnet{closed: make(chan struct{}), status: &v1.TailnetStatusResponse{State: "Running"}}
 	restarts := make(chan struct{}, 1)
 	h := startWithConfig(t, daemon.Config{Tailnet: tn, TailnetFromFlag: true, Restart: func() { restarts <- struct{}{} }})
@@ -617,6 +632,7 @@ func TestSetTailnetCannotTurnOffANodeStartedWithTheFlag(t *testing.T) {
 
 // A node the marker started goes off when asked: the answer says it is off, and the marker is gone.
 func TestSetTailnetOffReportsOffForANodeTheMarkerStarted(t *testing.T) {
+	t.Parallel()
 	tn := &fakeTailnet{closed: make(chan struct{}), status: &v1.TailnetStatusResponse{State: "Running"}}
 	restarts := make(chan struct{}, 1)
 	h := startWithConfig(t, daemon.Config{Tailnet: tn, Restart: func() { restarts <- struct{}{} }})
@@ -634,6 +650,7 @@ func TestSetTailnetOffReportsOffForANodeTheMarkerStarted(t *testing.T) {
 
 // A binary that can't run the node is told so before the marker is written: it would exit at every start.
 func TestSetTailnetOnRefusesABinaryThatCannotRunTheNode(t *testing.T) {
+	t.Parallel()
 	restarts := make(chan struct{}, 1)
 	h := startWithConfig(t, daemon.Config{Restart: func() { restarts <- struct{}{} }, TailnetCheck: func() error { return fmt.Errorf("built without the tags") }})
 	_, err := h.device.Mesh.SetTailnet(context.Background(), connect.NewRequest(&v1.SetTailnetRequest{Meta: meta(""), Enabled: true}))
@@ -652,6 +669,7 @@ func TestSetTailnetOnRefusesABinaryThatCannotRunTheNode(t *testing.T) {
 
 // A marker left from before the flag would keep the node on once the flag is removed: turning off clears it.
 func TestSetTailnetOffClearsAMarkerLeftBesideTheFlag(t *testing.T) {
+	t.Parallel()
 	tn := &fakeTailnet{closed: make(chan struct{}), status: &v1.TailnetStatusResponse{State: "Running"}}
 	h := startWithConfig(t, daemon.Config{Tailnet: tn, TailnetFromFlag: true})
 	marker := daemon.TailnetMarker(h.state)
@@ -665,6 +683,7 @@ func TestSetTailnetOffClearsAMarkerLeftBesideTheFlag(t *testing.T) {
 }
 
 func TestSetTailnetIsForTheHostsOwnDeviceOnly(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ro := readOnlyDevice(t, w)
 	if _, err := ro.SetTailnet(context.Background(), connect.NewRequest(&v1.SetTailnetRequest{Meta: meta(""), Enabled: true})); code(err) != connect.CodePermissionDenied {
@@ -676,6 +695,7 @@ func TestSetTailnetIsForTheHostsOwnDeviceOnly(t *testing.T) {
 }
 
 func TestCreatePairingRefusesWithTheCauseWhenTheHostHasNoRoute(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := startWithConfig(t, daemon.Config{})
 	_, err := h.device.Mesh.CreatePairing(ctx, connect.NewRequest(&v1.CreatePairingRequest{Meta: meta("p1"), Name: "phone"}))

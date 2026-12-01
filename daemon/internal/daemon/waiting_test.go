@@ -32,6 +32,7 @@ func (h *harness) setState(id string, s v1.AgentState, detail string) {
 }
 
 func TestListWaitingIsWhatNobodyHasAnsweredYet(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")

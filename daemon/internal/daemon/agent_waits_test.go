@@ -12,6 +12,7 @@ import (
 // ListAgentWaits words every idle agent in one call: a declared wait, an answer owed, a report, nothing; an agent that is
 // not idle is left out.
 func TestListAgentWaitsSaysWhatEachIdleAgentWaitsOn(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

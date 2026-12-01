@@ -15,6 +15,7 @@ import (
 // head, then A's own agent the fix commits only; the daemon fills in the note and --since, counts at most three
 // steps, refuses a step with nothing new to read, and keeps the steps out of the PR's rounds.
 func TestARelayRunsABAOnTheFixRangeAndCountsThreeSteps(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	relay := func() (*v1.AskResponse, error) {
@@ -106,6 +107,7 @@ func TestARelayRunsABAOnTheFixRangeAndCountsThreeSteps(t *testing.T) {
 // Two relay calls at once start one step, not two: the check for an open step is repeated in the write that
 // stores the ask.
 func TestTwoRelayCallsAtOnceStartOneStep(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "the feature")

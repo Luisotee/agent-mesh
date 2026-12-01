@@ -77,6 +77,7 @@ func waiting(t *testing.T, h *harness) []*v1.Waiting {
 // A worker's plan is the user's only where the user approves plans; elsewhere the lead decides it and the plan is
 // in Activity alone.
 func TestAWorkersPlanIsTheUsersOnlyWhereTheUserApprovesPlans(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -116,6 +117,7 @@ func TestAWorkersPlanIsTheUsersOnlyWhereTheUserApprovesPlans(t *testing.T) {
 // A lead puts something to the user with `send user`: stored in the run, for the user, answered from the app (an
 // answer to the lead closes it). A worker may not.
 func TestALeadAsksTheUserAndTheAnswerClosesIt(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -160,6 +162,7 @@ func TestALeadAsksTheUserAndTheAnswerClosesIt(t *testing.T) {
 
 // A run is finished when its lead is idle and every worker is exited or reported: once, until it has work again.
 func TestARunFinishedIsToldOnceAndAgainAfterNewWork(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -212,6 +215,7 @@ func TestARunFinishedIsToldOnceAndAgainAfterNewWork(t *testing.T) {
 // A reviewer a worker started reports to that worker, so it counts as done once it told it; and a question the lead
 // put to the user keeps the run from being finished until the user answers.
 func TestARunWithAReviewerUnderAWorkerAndAnOpenQuestionFinishesWhenBothAreSettled(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -261,6 +265,7 @@ func TestARunWithAReviewerUnderAWorkerAndAnOpenQuestionFinishesWhenBothAreSettle
 // A worker re-tasked after its `done` is not done until it reports again; a question left by a worker that exited
 // is not open (ListWaiting drops it), so it does not hold the finish back.
 func TestAReTaskedWorkerIsNotDoneAndAnExitedWorkersQuestionDoesNotHoldTheFinish(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -307,6 +312,7 @@ func TestAReTaskedWorkerIsNotDoneAndAnExitedWorkersQuestionDoesNotHoldTheFinish(
 
 // A plain agent (no parent) that ends a turn is "finished"; a worker's turn end is its lead's business.
 func TestAPlainAgentEndingATurnIsFinished(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	run := startRun(t, h.device.Mesh, "")
 	h.seedAgent(run.Id, "p-plain", "scratch", "", v1.AgentRole_AGENT_ROLE_WORKER)
@@ -338,6 +344,7 @@ func TestAPlainAgentEndingATurnIsFinished(t *testing.T) {
 
 // A PR is ready when its checks first pass, and the user's when they merge it.
 func TestAPRReadyToMergeIsTheUsersWhereTheyMerge(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	mine := startUserRun(t, h.device.Mesh)
 	h.seedAgent(mine.Id, "r-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)

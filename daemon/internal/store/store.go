@@ -35,8 +35,9 @@ var ErrNotFound = errors.New("not found")
 // Store is the open database.
 type Store struct {
 	path       string
-	w          *sql.DB // one connection, BEGIN IMMEDIATE: the only writer
-	r          *sql.DB // readers, which WAL lets run beside the writer
+	w          *sql.DB    // one connection, BEGIN IMMEDIATE: the only writer
+	r          *sql.DB    // readers, which WAL lets run beside the writer
+	rc         *stmtCache // prepared statements of r
 	wmu        sync.Mutex
 	generation string
 	now        func() time.Time
@@ -74,7 +75,7 @@ func OpenAt(path string, now func() time.Time) (*Store, error) {
 		return nil, err
 	}
 	r.SetMaxOpenConns(4)
-	s := &Store{path: path, w: w, r: r, now: now}
+	s := &Store{path: path, w: w, r: r, rc: newStmtCache(r), now: now}
 	if err := s.loadGeneration(); err != nil {
 		s.Close()
 		return nil, err
@@ -92,6 +93,7 @@ func OpenAt(path string, now func() time.Time) (*Store, error) {
 
 // Close closes the database.
 func (s *Store) Close() error {
+	s.rc.close()
 	return errors.Join(s.r.Close(), s.w.Close())
 }
 
@@ -229,7 +231,7 @@ func (r Reader) WithMessageCache() Reader {
 }
 
 // Read returns a Reader over the reader pool.
-func (s *Store) Read(ctx context.Context) Reader { return Reader{q: s.r, ctx: ctx} }
+func (s *Store) Read(ctx context.Context) Reader { return Reader{q: poolQ{s.rc}, ctx: ctx} }
 
 // Snapshot runs fn in one read transaction, so everything it reads is from the same moment.
 func (s *Store) Snapshot(ctx context.Context, fn func(Reader) error) error {
@@ -238,7 +240,7 @@ func (s *Store) Snapshot(ctx context.Context, fn func(Reader) error) error {
 		return err
 	}
 	defer tx.Rollback()
-	return fn(Reader{q: tx, ctx: ctx})
+	return fn(Reader{q: txQ{tx, s.rc}, ctx: ctx})
 }
 
 // Tx is a write transaction.

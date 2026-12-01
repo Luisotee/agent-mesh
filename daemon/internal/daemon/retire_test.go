@@ -74,6 +74,7 @@ func (w *reopenWorld) terminals(t *testing.T) []*termv1.Terminal {
 }
 
 func TestRetireStopsTheProcessKeepsTheConversationAndAMessageResumesIt(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -158,6 +159,7 @@ func TestRetireStopsTheProcessKeepsTheConversationAndAMessageResumesIt(t *testin
 }
 
 func TestAnAnswerBringsARetiredPlannerBackPlanningAndOnlyADirectTaskEndsThePhase(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -205,6 +207,7 @@ func TestAnAnswerBringsARetiredPlannerBackPlanningAndOnlyADirectTaskEndsThePhase
 }
 
 func TestAnIdleAgentIsRetiredAfterItsReportUnlessSomethingHoldsItOpen(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.RetireEvery = 100 * time.Millisecond })
 	ctx := context.Background()
 	w.set(t, "idle_retire", 1)
@@ -277,6 +280,7 @@ func TestAnIdleAgentIsRetiredAfterItsReportUnlessSomethingHoldsItOpen(t *testing
 }
 
 func TestAMessageArrivingJustBeforeAnIdleRetireKeepsTheAgentOpen(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.RetireEvery = 50 * time.Millisecond })
 	ctx := context.Background()
 	w.set(t, "idle_retire", 1)
@@ -306,6 +310,7 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 }
 
 func TestStopRunRetiresEveryAgentClosesTheRunAndKeepsWhatHoldsWork(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -421,6 +426,7 @@ func TestStopRunRetiresEveryAgentClosesTheRunAndKeepsWhatHoldsWork(t *testing.T)
 }
 
 func TestTheAgentCapRefusesWhatWouldPassIt(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	w.set(t, "caps.agents", 2)
@@ -502,6 +508,7 @@ func TestTheAgentCapRefusesWhatWouldPassIt(t *testing.T) {
 }
 
 func TestSpawnsInABurstCannotAllPassTheCap(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	w.set(t, "caps.agents", 2)
@@ -551,6 +558,7 @@ func meminfoText(availMB, swapFreeMB, totalMB, swapTotalMB int) string {
 }
 
 func TestTheMemoryGuardRefusesALaunchUnderTheFloorOrUnderPressure(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mem := writeProc(t, dir, "meminfo", meminfoText(1500, 0, 16000, 4000))
 	psi := writeProc(t, dir, "pressure", "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
@@ -640,6 +648,7 @@ func TestTheMemoryGuardRefusesALaunchUnderTheFloorOrUnderPressure(t *testing.T) 
 // A resume that fails after the guard passed must not keep its 400 MB reservation, or a few bad requests would
 // make real launches read the machine as full.
 func TestAFailedResumeGivesItsMemoryReservationBack(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mem := writeProc(t, dir, "meminfo", meminfoText(2000, 0, 16000, 4000))
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.MeminfoPath = mem })
@@ -671,6 +680,7 @@ func TestAFailedResumeGivesItsMemoryReservationBack(t *testing.T) {
 
 // A spawn with no base starts from the remote's default branch, not from the branch the user's checkout is on.
 func TestASpawnWithNoBaseStartsFromTheRemotesDefaultBranch(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -709,6 +719,7 @@ func TestASpawnWithNoBaseStartsFromTheRemotesDefaultBranch(t *testing.T) {
 // A reviewer or an asker has nothing left to do after its report (a re-review or a follow-up ask resumes the same
 // conversation), so `idle_retire.review` retires it sooner than a worker, which a PR's feedback may still reach.
 func TestAReviewerOrAskerIsRetiredSoonerThanAWorkerAfterItsReport(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.RetireEvery = 100 * time.Millisecond })
 	ctx := context.Background()
 	w.set(t, "idle_retire", 3600)
