@@ -199,3 +199,59 @@ func TestGuestRunActsAsBridgeRootUnderItsScope(t *testing.T) {
 		t.Fatalf("guest run agents = %+v, %v", agents, err)
 	}
 }
+
+// Revoking a paired host must also revoke the guest-run ROOT tokens it minted: otherwise the host keeps root
+// rights on this machine after the user revoked it.
+func TestRevokingAHostRevokesItsGuestRunTokens(t *testing.T) {
+	a, b, host, _ := pairedHosts(t)
+	info, err := daemon.ReadInfo(b.state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var link struct {
+		Token string `json:"token"`
+	}
+	raw, err := os.ReadFile(filepath.Join(a.state, "hosts", host.HostId+".json"))
+	if err != nil || json.Unmarshal(raw, &link) != nil {
+		t.Fatalf("read link: %v", err)
+	}
+	hc, err := relay.NewDirectHTTPClient(info.CertFingerprint, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "https://" + info.Listen
+	asHost := agentmeshv1connect.NewMeshServiceClient(hc, base,
+		connect.WithInterceptors(auth.ClientToken(link.Token)))
+	guest, err := asHost.CreateGuestRun(context.Background(), connect.NewRequest(&v1.CreateGuestRunRequest{
+		Meta: meta("guest-before-revoke"), Title: "remote work", Name: "bridge",
+	}))
+	if err != nil {
+		t.Fatalf("CreateGuestRun: %v", err)
+	}
+	asBridge := agentmeshv1connect.NewMeshServiceClient(hc, base,
+		connect.WithInterceptors(auth.ClientToken(guest.Msg.Token)))
+	if _, err := asBridge.Hello(context.Background(), connect.NewRequest(&v1.HelloRequest{})); err != nil {
+		t.Fatalf("bridge before revoke: %v", err)
+	}
+	devices, err := b.device.Mesh.ListDevices(context.Background(), connect.NewRequest(&v1.ListDevicesRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostDevice := ""
+	for _, dev := range devices.Msg.Devices {
+		if dev.Class == v1.ActorClass_ACTOR_CLASS_HOST && dev.RevokedAt == nil {
+			hostDevice = dev.Id
+		}
+	}
+	if hostDevice == "" {
+		t.Fatalf("no HOST device on B: %+v", devices.Msg.Devices)
+	}
+	if _, err := b.device.Mesh.RevokeDevice(context.Background(), connect.NewRequest(&v1.RevokeDeviceRequest{
+		Meta: meta("revoke-host"), DeviceId: hostDevice,
+	})); err != nil {
+		t.Fatalf("RevokeDevice host: %v", err)
+	}
+	if _, err := asBridge.Hello(context.Background(), connect.NewRequest(&v1.HelloRequest{})); code(err) != connect.CodeUnauthenticated {
+		t.Fatalf("bridge Hello after revoking its host = %v, want Unauthenticated", err)
+	}
+}

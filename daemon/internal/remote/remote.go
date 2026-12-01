@@ -144,6 +144,13 @@ func routeFailure(ctx context.Context, err error) bool {
 	return transportFailure(err)
 }
 
+// unavailable reports a route that refused or could not be reached. A deadline after the request went out is not
+// one: the other daemon may have applied it, so a retry over the relay would fail on its already-used token.
+func unavailable(err error) bool {
+	var ce *connect.Error
+	return errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable
+}
+
 // Redeem exchanges a pairing link's one-time token for the other host's device token, over the route the link
 // carried (no token is needed for it).
 func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
@@ -157,7 +164,9 @@ func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
 			return &Agent{Client: c, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
 				CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
 		}
-		if !routeFailure(ctx, rerr) {
+		if !unavailable(rerr) {
+			// Not retried: the request may have reached the host even with no reply, and a second redeem would
+			// burn the one-time token on a HOST token this client never received.
 			return nil, rerr
 		}
 		err = rerr
@@ -169,7 +178,9 @@ func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
 	if rerr != nil {
 		return nil, rerr
 	}
-	resp, rerr := rc.Pairing.RedeemPairing(ctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+	hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	resp, rerr := rc.Pairing.RedeemPairing(hctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+	cancel()
 	rc.HTTP.CloseIdleConnections()
 	if rerr != nil {
 		return nil, rerr
@@ -199,8 +210,8 @@ func bearer(token string) connect.Interceptor {
 	})
 }
 
-// Hello dials the host and returns what it says about itself, refusing a daemon whose protocol this client cannot
-// speak. It is the cheapest way to check a route and a token.
+// Hello dials the host and returns what it says about itself. It is the cheapest way to check a route and a token;
+// it does not compare protocol versions (the request carries ProtocolVersion 0 and the reply is not checked).
 func Hello(ctx context.Context, r Route, token string) (*v1.HelloResponse, error) {
 	c, err := Dial(ctx, r, token)
 	if err != nil {

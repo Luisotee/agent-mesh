@@ -375,11 +375,14 @@ func (d *Daemon) RevokeSelf(ctx context.Context, req *connect.Request[v1.RevokeS
 }
 
 // revokeDevice revokes device id's tokens, records DeviceRevoked, tells the relay and closes the device's streams.
+// A paired host also lands its guests: the bridge ROOT tokens it minted are revoked with it, or the host would keep
+// root rights on this machine after the user revoked it.
 // out is the response the write records for a retry; set puts the revoked device into it, inside the write.
 func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedure, id string, out proto.Message, set func(*v1.Device)) error {
 	if id == localDeviceID {
 		return invalid("cannot revoke the host's local device")
 	}
+	var guests []string
 	_, err := d.write(ctx, meta, procedure, out, func(tx *store.Tx) error {
 		dev, err := tx.GetDevice(id)
 		if errors.Is(err, store.ErrNotFound) {
@@ -391,6 +394,32 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 		if dev.RevokedAt == nil {
 			if err := tx.RevokeTokens(id); err != nil {
 				return err
+			}
+			if dev.Class == v1.ActorClass_ACTOR_CLASS_HOST {
+				// A guest run's CreatedBy is the host actor, and its bridge ROOT token's subject is the bridge
+				// agent: revoking the host alone would leave those tokens live.
+				runs, err := tx.Reader.ListRuns(true)
+				if err != nil {
+					return err
+				}
+				for _, run := range runs {
+					if run.CreatedBy.GetId() != id {
+						continue
+					}
+					agents, err := tx.Reader.ListAgents(run.Id)
+					if err != nil {
+						return err
+					}
+					for _, a := range agents {
+						if !a.Bridge {
+							continue
+						}
+						if err := tx.RevokeTokens(a.Id); err != nil {
+							return err
+						}
+						guests = append(guests, a.Id)
+					}
+				}
 			}
 			if _, err := tx.DeletePush(id, ""); err != nil {
 				return err
@@ -422,6 +451,9 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 	}
 	d.relayTokensChanged()
 	d.disconnectActor(id)
+	for _, g := range guests {
+		d.disconnectActor(g)
+	}
 	d.push.stop(id, "")
 	return nil
 }
