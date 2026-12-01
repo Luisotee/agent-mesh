@@ -24,6 +24,7 @@ import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } fro
 import { closeShell as callCloseShell, listShells, openShell, promptAgent, setSetting, spawnAgent, startRun, stopRun } from './actions'
 import { draftProject, draftTabId, isDraftTab, slugOf, titleOf, type Draft, type DraftRole, type DraftSend } from './drafts'
 import { groupsOf } from './sidebar'
+import { refusal } from './models'
 import { jsonOf } from './prefs'
 import type { JsonValue } from '@bufbuild/protobuf'
 import type { Shell } from './gen/agentmesh/v1/mesh_pb'
@@ -641,6 +642,7 @@ export function createAppModel(api: DesktopApi): AppModel {
       const run = d.role === 'worker' ? undefined : await startRun(h.client, titleOf(text), undefined, true)
       const runId = d.role === 'worker' ? d.runId : run?.run?.id
       if (!runId) throw new Error('the host started no run')
+      let started = false
       try {
         const role = plain ? AgentRole.ROOT : d.role === 'lead' ? AgentRole.ROOT : AgentRole.WORKER
         const res = await spawnAgent(h.client, {
@@ -661,11 +663,14 @@ export function createAppModel(api: DesktopApi): AppModel {
         if (!res.agent) throw new Error('the host started no agent')
         // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
         if (run?.run && res.agent.runId && res.agent.runId !== run.run.id) await stopRun(h.client, run.run.id).catch(() => {})
-        // A plain agent has no task: its first message is a prompt, which the host queues until the CLI is up.
-        if (plain) await promptAgent(h.client, res.agent.id, text)
+        started = true
         model.selectAgent(d.hostId, res.agent.id, 'chat')
         model.closeTab({ hostId: d.hostId, agentId: draftId }, true)
+        // A plain agent has no task: its first message is a prompt, which the host queues until the CLI is up. The agent is
+        // running by now, so a refusal is told, not undone (stopping its run would kill it, and a retry would start a second).
+        if (plain) await promptAgent(h.client, res.agent.id, text).catch((e: unknown) => model.notify(`The agent started, but its first message was not sent: ${refusal(e)}`, 'error'))
       } catch (e) {
+        if (started) throw e
         // A run with no agent is nothing to keep: a refused spawn (a cap, a missing terminal host) must not leave one behind per try.
         if (run?.run) await stopRun(h.client, run.run.id).catch(() => {})
         throw e
