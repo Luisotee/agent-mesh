@@ -19,6 +19,7 @@ class PushPayloadTest {
         assertEquals(NoticeKind.Plan, n.kind); assertEquals("shop-fix sent a plan", n.title); assertEquals("Plan do x", n.body)
         assertEquals("w1", n.agentId); assertEquals(Tab.Chat, n.tab); assertEquals(42L, n.seq)
         assertEquals(Tab.Terminal, parse("""{"v":1,"kind":"input","agent":"w1","tab":"terminal"}""")!!.toNotice()!!.tab)
+        assertEquals(Tab.Details, parse("""{"v":1,"kind":"ready","agent":"w1"}""")!!.toNotice()!!.tab)
         assertFalse(p.isTest)
     }
 

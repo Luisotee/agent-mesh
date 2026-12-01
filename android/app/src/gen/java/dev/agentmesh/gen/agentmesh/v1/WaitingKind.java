@@ -39,6 +39,14 @@ public enum WaitingKind
    * <code>WAITING_KIND_INPUT = 3;</code>
    */
   WAITING_KIND_INPUT(3),
+  /**
+   * <pre>
+   * A pull request ready to merge that the user merges (held by them, or in a repo where they merge): `pr_url` is its link.
+   * </pre>
+   *
+   * <code>WAITING_KIND_PR = 4;</code>
+   */
+  WAITING_KIND_PR(4),
   UNRECOGNIZED(-1),
   ;
 
@@ -70,6 +78,14 @@ public enum WaitingKind
    * <code>WAITING_KIND_INPUT = 3;</code>
    */
   public static final int WAITING_KIND_INPUT_VALUE = 3;
+  /**
+   * <pre>
+   * A pull request ready to merge that the user merges (held by them, or in a repo where they merge): `pr_url` is its link.
+   * </pre>
+   *
+   * <code>WAITING_KIND_PR = 4;</code>
+   */
+  public static final int WAITING_KIND_PR_VALUE = 4;
 
 
   @java.lang.Override
@@ -96,6 +112,7 @@ public enum WaitingKind
       case 1: return WAITING_KIND_PLAN;
       case 2: return WAITING_KIND_QUESTION;
       case 3: return WAITING_KIND_INPUT;
+      case 4: return WAITING_KIND_PR;
       default: return null;
     }
   }

@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
-import { buildTrees, isLead, roleLabel, knownRepos, messagesOf, repoName, sameRepo, statusSentence, joinWaiting } from './derive'
+import { buildTrees, isLead, roleLabel, knownRepos, messagesOf, repoName, sameRepo, statusSentence, joinWaiting, waitingCount, waitingTarget } from './derive'
 import { AgentWaitKind, AgentWaitSchema, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import { AgentRole, AgentSchema, AgentState, MessageSchema, MessageType, RunSchema, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 
@@ -133,6 +133,24 @@ describe('joinWaiting', () => {
 
   it('leaves out a row whose agent has not reached the store, and a kind this app does not know', () => {
     expect(joinWaiting([row(WaitingKind.PLAN, 'ghost'), row(WaitingKind.UNSPECIFIED, 'w1')], runs, team)).toEqual([])
+  })
+
+  it('lists a pull request to merge with its link, and says where each row jumps to', () => {
+    const pr = create(WaitingSchema, { kind: WaitingKind.PR, runId: 'r1', agentId: 'w1', detail: '#12', prUrl: 'https://github.com/o/r/pull/12', forUser: true })
+    const p = msg('p', MessageType.PLAN, 'w1', 'lead', 1000)
+    const out = joinWaiting([pr, row(WaitingKind.PLAN, 'w1', p), row(WaitingKind.INPUT, 'w2')], runs, team)
+    expect(out[0]).toMatchObject({ kind: 'pr', pr: { url: 'https://github.com/o/r/pull/12', detail: '#12' } })
+    expect(out.map((w) => waitingTarget(w))).toEqual([
+      { kind: 'pr', agentId: 'w1' },
+      { kind: 'message', agentId: 'w1', messageId: 'p' },
+      { kind: 'terminal', agentId: 'w2' },
+    ])
+  })
+
+  it('counts a prompt held for the lead for nobody, and one held for the user once, in place of its terminal row', () => {
+    const held = { agentId: 'w1', parentId: 'lead', forUser: false }
+    expect(waitingCount([], [held], runs, team)).toBe(0)
+    expect(waitingCount([row(WaitingKind.INPUT, 'w1')], [{ ...held, forUser: true }], runs, team)).toBe(1)
   })
 
   it('messagesOf gives an agent\'s conversation in order', () => {

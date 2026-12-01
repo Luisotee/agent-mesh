@@ -192,7 +192,7 @@ export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadR
     const all = leadAgents(row)
     // A run of nothing but retired agents is out of the sidebar: resumable from the palette, not a row to scroll past.
     if (o.hideEnded && roots.length > 0 && roots.every((n) => allRetired(n, h.waiting))) continue
-    row.needs = all.filter((a) => a.state === AgentState.NEEDS_INPUT || h.waiting.has(a.id)).length
+    row.needs = all.filter((a) => h.waiting.has(a.id)).length
     row.last = Math.max(ms(t.run.createdAt), ...all.map(activity))
     row.created = ms(t.run.createdAt)
     row.earlier = t.run.status === RunStatus.CLOSED || (all.length > 0 && !all.some(alive))
