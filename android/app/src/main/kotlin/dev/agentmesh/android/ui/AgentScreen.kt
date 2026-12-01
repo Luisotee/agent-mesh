@@ -53,6 +53,7 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.agents
 import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.notify.Tab
@@ -113,7 +114,7 @@ fun AgentScreen(
                     Column {
                         Text(agent.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val busy = screen.row?.workersBusy(screen.waits) ?: 0
+                            val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
                             val status = statusSentence(agent, screen.waits[agent.id], busy)
                             StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp, workers = busy)
                             Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
