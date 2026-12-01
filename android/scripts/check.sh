@@ -41,5 +41,6 @@ step "release-type APK (R8, debug-signed)"
 ./gradlew --no-daemon assembleRelease
 ls -l app/build/outputs/apk/release/app-release.apk
 
+gate_record_complete # every check passed: only now may the done marker and the record say so
 echo
 echo "android/check.sh: all passed"
