@@ -205,8 +205,8 @@ func TestTheFooterKnowsAWorkersPROnABranchOfItsSeries(t *testing.T) {
 	if !strings.Contains(got, "PR #7: NEEDS YOU: "+a.worker.Name+" asked no review round") {
 		t.Errorf("its stacked PR is not its own: %s", got)
 	}
-	// Another branch's is not.
-	a.recordPR(t, 7, a.pr.url(), "merged", "", a.worker.Branch+"x-3")
+	// Another run's branch is not.
+	a.recordPR(t, 7, a.pr.url(), "merged", "", "mesh/other-run/shop-3")
 	if got := a.doneNaming7(t); strings.Contains(got, "PR #7") {
 		t.Errorf("a foreign branch taken for its series: %s", got)
 	}
