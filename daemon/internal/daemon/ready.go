@@ -10,6 +10,7 @@ import (
 	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -71,6 +72,11 @@ func (d *Daemon) settleStartingAgents(ctx context.Context) {
 		if now.Sub(tm.LastOutput.AsTime()) < settle && now.Sub(first) < settleCap*settle {
 			continue
 		}
+		// OpenCode's TUI takes no input while its plugin install runs (opencodedeps.go): ringing then is ringing a
+		// dead input, and four tries later the agent is given up on.
+		if a.Kind == opencode.Kind && d.openCodeInstalling(a) && now.Sub(first) < openCodeInstallCap {
+			continue
+		}
 		// A folder-trust dialog is no prompt: answer it, and wait until it is gone.
 		if a.Kind == copilot.Kind && d.copilotTrustGate(ctx, a) {
 			continue
@@ -100,6 +106,9 @@ func (d *Daemon) settleStartingAgents(ctx context.Context) {
 			d.rt.mu.Unlock()
 		}
 		if err == nil && becameIdle {
+			if a.Kind == opencode.Kind {
+				d.goBG(func() { d.keepOpenCodeDeps(a) })
+			}
 			d.deliverSoon(a.Id)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
@@ -475,6 +476,88 @@ func TestTheKillGuardRefusesAKillByPattern(t *testing.T) {
 	for _, c := range append(passed, "other", "none") {
 		if got[c] {
 			t.Errorf("%q was refused", c)
+		}
+	}
+}
+
+// The edit guard's shell fence, run by Node when it is there: a command that writes the repo's main checkout
+// ($AGENT_MESH_REPO) by git, sed -i, cp, mv, tee, dd and the like is refused; the same tools inside the worktree, reads
+// of the repo, and git's read subcommands pass.
+func TestTheEditGuardRefusesAShellCommandThatWritesTheRepo(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node to run the guard with")
+	}
+	file, err := filepath.Abs("../../../share/opencode/edit-guard.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const repo, wt, run = "/home/u/proj/repo", "/home/u/.local/state/meshd/worktrees/r1/w", "/home/u/.local/state/meshd/runs/r1"
+	refused := []string{
+		`git -C ` + repo + ` checkout -- .`, `git -C ` + repo + ` reset --hard origin/main`, `cd ` + repo + ` && git checkout main`,
+		`cd ` + repo + `; git stash`, `git --work-tree=` + repo + ` clean -fd`, `git -C ` + repo + `/sub restore x`,
+		`cd .. && cd ` + repo + ` && git add -A && git commit -m x`, `git -c core.x=1 -C ` + repo + ` merge topic`,
+		`sed -i 's/a/b/' ` + repo + `/f.go`, `sed -i.bak s/a/b/ ` + repo + `/f.go`, `sed --in-place -e s/a/b/ ` + repo + `/f.go`,
+		`cd ` + repo + ` && sed -i s/a/b/ f.go`, `cp x ` + repo + `/f`, `cp -r a b ` + repo + `/dir/`, `cp -t ` + repo + ` a b`,
+		`mv ` + repo + `/a ` + wt + `/a`, `mv a ` + repo + `/b`, `rm -rf ` + repo + `/build`, `touch ` + repo + `/x`,
+		`echo hi | tee ` + repo + `/f`, `dd if=x of=` + repo + `/f`, `ls && rm ` + repo + `/f`, `install -m 644 a ` + repo + `/b`,
+		`ln -s a ` + repo + `/l`, `sudo rm ` + repo + `/f`, `FOO=1 git -C ` + repo + ` checkout .`, `mkdir ` + repo + `/new`,
+		`cd ` + repo + ` && rm f`, `truncate -s 0 ` + repo + `/f`, `cd ` + repo + `/sub && cp a b`,
+	}
+	passed := []string{
+		`git -C ` + repo + ` diff`, `git -C ` + repo + ` log --oneline`, `git -C ` + repo + ` status`, `git -C ` + repo + ` show HEAD`,
+		`git -C ` + repo + ` stash list`, `git -C ` + repo + ` fetch origin`, `git -C ` + repo + ` rev-parse HEAD`,
+		`cd ` + repo + ` && git diff`, `git checkout -- .`, `git reset --hard`, `git -C ` + wt + ` checkout main`,
+		`cd ` + wt + ` && git clean -fd`, `sed -i s/a/b/ f.go`, `sed -i s/a/b/ ` + wt + `/f.go`, `sed -n 1,5p ` + repo + `/f.go`,
+		`cp ` + repo + `/f ` + wt + `/f`, `cp ` + repo + `/f .`, `cp -r ` + repo + `/dir ` + wt + `/`, `mv a b`, `rm -rf build`,
+		`tee ` + run + `/plan.md`, `echo x | tee /tmp/x`, `cat ` + repo + `/f.go`, `ls ` + repo, `grep -rn x ` + repo + `/`,
+		`touch ` + wt + `/x`, `dd if=` + repo + `/f of=/tmp/x`, `echo "git -C ` + repo + ` checkout ."`, `echo "rm ` + repo + `/f"`,
+		`cp a $DEST`, `cd $SOMEWHERE && git checkout .`, `cp ` + repo + `/a ` + run + `/a`, `cd ` + repo + ` && cd ` + wt + ` && git reset --hard`,
+		`git status && git log -1`, `cd ` + repo + ` && cat f.go | grep x`, `cd ` + repo + ` && cp f ` + wt + `/f`,
+		`git -C ` + repo + `-other checkout .`, `ls ` + repo + ` > /tmp/ls`, `go test ./... 2>&1 | tail`,
+	}
+	script := `import(process.argv[1]).then(async (m) => {
+  const hook = (await m.EditGuard({ directory: process.argv[3] }))["tool.execute.before"]
+  const refused = async (command) => { try { await hook({ tool: "bash" }, { args: { command } }); return false } catch { return true } }
+  const out = {}
+  for (const c of JSON.parse(process.argv[2])) out[c] = await refused(c)
+  console.log(JSON.stringify(out))
+})`
+	all, _ := json.Marshal(append(append([]string{}, refused...), passed...))
+	cmd := exec.Command(node, "--input-type=module", "-e", script, "file://"+file, string(all), wt)
+	cmd.Env = append(os.Environ(), "AGENT_MESH_REPO="+repo, "AGENT_MESH_RUN_DIR="+run, "HOME=/home/u", "TMPDIR=")
+	res, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v: %s", err, res)
+	}
+	var got map[string]bool
+	if err := json.Unmarshal(res, &got); err != nil {
+		t.Fatalf("%s: %v", res, err)
+	}
+	for _, c := range refused {
+		if !got[c] {
+			t.Errorf("passed, want refused: %s", c)
+		}
+	}
+	for _, c := range passed {
+		if got[c] {
+			t.Errorf("refused, want passed: %s", c)
+		}
+	}
+	// With no repo in the environment (a standalone session, the checkout itself) nothing new is refused.
+	cmd = exec.Command(node, "--input-type=module", "-e", script, "file://"+file, string(all), wt)
+	cmd.Env = append(os.Environ(), "AGENT_MESH_RUN_DIR="+run, "HOME=/home/u", "TMPDIR=", "AGENT_MESH_REPO=")
+	res, err = cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v: %s", err, res)
+	}
+	got = map[string]bool{}
+	if err := json.Unmarshal(res, &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []string{`git -C ` + repo + ` checkout -- .`, `sed -i s/a/b/ ` + repo + `/f.go`} {
+		if got[c] {
+			t.Errorf("with no AGENT_MESH_REPO: refused %s", c)
 		}
 	}
 }

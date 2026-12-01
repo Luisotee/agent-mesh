@@ -9,7 +9,7 @@
 // resolved against the last `cd` of the same command; a `cd` whose target can't be read (a variable, a substitution,
 // `cd -`) leaves the base unknown, and a relative redirect after it is refused rather than assumed to be in the
 // worktree. A path a variable spells in the target itself is left alone, and a command that writes through a tool the
-// guard does not read (`tee`, `cp`, `mv`, `dd of=`, `sed -i`) is not caught: a guard against a mistake, not a
+// guard does not read (a script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a
 // determined agent (as the kill guard is). A read-only or planning agent loads readonly-guard.js instead, which
 // refuses every redirect.
 const under = (p, dir) => {
@@ -118,6 +118,159 @@ const scratch = () => {
   return dirs.concat(["/tmp", "/var/tmp"])
 }
 const devices = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/stdin", "/dev/tty", "/dev/fd"]
+
+// words splits one simple command into its shell words, quotes removed; `dyn` marks a word a variable or a command
+// substitution spells, which can't be resolved here. A redirect and its target are dropped (`redirects` reads them).
+const words = (s) => {
+  const out = []
+  let i = 0
+  const readWord = () => {
+    let text = ""
+    let dyn = false
+    while (i < s.length && !/[\s<>]/.test(s[i])) {
+      const c = s[i]
+      if (c === "'") {
+        const end = s.indexOf("'", i + 1)
+        const stop = end < 0 ? s.length : end
+        text += s.slice(i + 1, stop)
+        i = stop + 1
+      } else if (c === '"') {
+        i++
+        while (i < s.length && s[i] !== '"') {
+          if (s[i] === "\\" && i + 1 < s.length) i++
+          else if (s[i] === "$" || s[i] === "`") dyn = true
+          text += s[i++]
+        }
+        i++
+      } else if (c === "\\" && i + 1 < s.length) {
+        text += s[i + 1]
+        i += 2
+      } else {
+        if (c === "$" || c === "`") dyn = true
+        text += c
+        i++
+      }
+    }
+    return { text, dyn }
+  }
+  while (i < s.length) {
+    if (/\s/.test(s[i])) {
+      i++
+      continue
+    }
+    if (s[i] === ">" || s[i] === "<") {
+      while (i < s.length && /[<>&|]/.test(s[i])) i++
+      while (i < s.length && /\s/.test(s[i])) i++
+      readWord()
+      continue
+    }
+    const w = readWord()
+    // A file descriptor glued to a redirect (`2>f`) is no word of the command.
+    if (/^[0-9]+$/.test(w.text) && (s[i] === ">" || s[i] === "<")) continue
+    out.push(w)
+  }
+  return out
+}
+// simples cuts a command into its simple commands at `;`, `&&`, `||`, `|`, `&`, a newline and a subshell's parentheses
+// (a quoted operator is text), keeping the order.
+const simples = (command) => {
+  const masked = maskQuotes(command)
+  const out = []
+  let from = 0
+  for (const m of masked.matchAll(/&&|\|\||[;|\n()]|(?<![>&])&(?![>&])/g)) {
+    out.push(command.slice(from, m.index))
+    from = m.index + m[0].length
+  }
+  out.push(command.slice(from))
+  return out
+}
+const WRAPPERS = new Set(["sudo", "command", "env", "time", "nice", "nohup", "exec", "builtin", "xargs"])
+// Every git subcommand that changes the working tree, the index or the branch the checkout is on.
+const GIT_WRITES = new Set([
+  "checkout", "switch", "restore", "reset", "clean", "stash", "apply", "am", "merge", "rebase", "cherry-pick",
+  "revert", "commit", "pull", "rm", "mv", "add",
+])
+// GIT_VALUE_OPTIONS take the next word as their value.
+const GIT_VALUE_OPTIONS = new Set(["-c", "--exec-path", "--namespace", "--super-prefix", "--config-env"])
+// ALL_ARGS_WRITTEN: every path argument of these is written, moved away or removed.
+const ALL_ARGS_WRITTEN = new Set(["tee", "mv", "rm", "rmdir", "unlink", "touch", "mkdir", "truncate", "chmod", "chown", "shred"])
+// LAST_ARG_WRITTEN: the last argument (or `-t DIR`) is where the copy goes.
+const LAST_ARG_WRITTEN = new Set(["cp", "install", "ln", "rsync"])
+const expand = (t) => (t === "~" || t.startsWith("~/") ? (process.env.HOME || "") + t.slice(1) : t)
+
+// repoWrite finds a path in the repo's main checkout (`repo`) that a command in the segments writes, "" when none.
+// `allow` (the worktree, the run's folder, the scratch dirs) wins over the repo, as a worktree may sit inside it.
+// `dir` follows the `cd`s in order; a path or a directory the guard can't resolve (a variable, `cd -`) is not judged.
+const repoWrite = (command, cwd, repo, allow) => {
+  let dir = cwd
+  let known = true
+  const resolve = (w, base, baseKnown) => {
+    if (w.dyn || !w.text) return ""
+    const t = expand(w.text)
+    if (t.startsWith("/")) return norm(t)
+    return baseKnown ? norm(base + "/" + t) : ""
+  }
+  const inRepo = (path) => path && under(path, repo) && !allow.some((d) => under(path, d))
+  for (const seg of simples(command)) {
+    let w = words(seg)
+    while (w.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0].text) || WRAPPERS.has(w[0].text.split("/").pop()))) w = w.slice(1)
+    if (!w.length) continue
+    const cmd = w[0].text.split("/").pop()
+    const args = w.slice(1)
+    if (cmd === "cd") {
+      const t = args.find((a) => !a.text.startsWith("-"))
+      const next = t ? resolve(t, dir, known) : ""
+      if (next) {
+        dir = next
+        known = true
+      } else if (t) known = false
+      continue
+    }
+    const plain = []
+    let rest = false
+    for (const a of args) {
+      if (!rest && a.text === "--") rest = true
+      else if (rest || !a.text.startsWith("-")) plain.push(a)
+    }
+    let hit = ""
+    if (cmd === "git") {
+      let base = dir
+      let baseKnown = known
+      let sub = ""
+      let j = 0
+      for (; j < args.length; j++) {
+        const t = args[j].text
+        if (t === "-C" && j + 1 < args.length) {
+          base = resolve(args[++j], base, baseKnown) || base
+          baseKnown = baseKnown && !args[j].dyn
+        } else if (t.startsWith("--work-tree=")) {
+          base = resolve({ text: t.slice(12), dyn: args[j].dyn }, base, baseKnown) || base
+        } else if (t === "--work-tree" && j + 1 < args.length) {
+          base = resolve(args[++j], base, baseKnown) || base
+        } else if (GIT_VALUE_OPTIONS.has(t)) j++
+        else if (!t.startsWith("-")) {
+          sub = t
+          break
+        }
+      }
+      const after = args[j + 1]?.text
+      if (GIT_WRITES.has(sub) && !(sub === "stash" && (after === "list" || after === "show")) && baseKnown && inRepo(base)) hit = base
+    } else if (cmd === "sed" && args.some((a) => /^-[A-Za-z]*i[^ ]*$/.test(a.text) || a.text === "--in-place" || a.text.startsWith("--in-place="))) {
+      hit = plain.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+    } else if (cmd === "dd") {
+      const of = args.find((a) => a.text.startsWith("of="))
+      hit = of ? [resolve({ text: of.text.slice(3), dyn: of.dyn }, dir, known)].find(inRepo) || "" : ""
+    } else if (LAST_ARG_WRITTEN.has(cmd)) {
+      const t = args.findIndex((a) => a.text === "-t" || a.text.startsWith("--target-directory"))
+      const dest = t >= 0 ? (args[t].text.includes("=") ? { text: args[t].text.split("=")[1], dyn: args[t].dyn } : args[t + 1]) : plain[plain.length - 1]
+      hit = dest ? [resolve(dest, dir, known)].find(inRepo) || "" : ""
+    } else if (ALL_ARGS_WRITTEN.has(cmd)) {
+      hit = plain.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+    }
+    if (hit) return cmd + " " + hit
+  }
+  return ""
+}
 const refuse = (target) =>
   new Error(
     "agent-mesh: refused, this command redirects into " +
@@ -132,6 +285,19 @@ export const EditGuard = async (ctx) => ({
     const command = String(output.args?.command ?? "")
     const cwd = ctx?.directory || process.cwd()
     const allow = [cwd, process.env.AGENT_MESH_RUN_DIR, ...scratch()].filter(Boolean)
+    const repo = process.env.AGENT_MESH_REPO
+    if (repo?.startsWith("/") && norm(repo) !== "/") {
+      const hit = repoWrite(command, cwd, norm(repo), allow)
+      if (hit) {
+        throw new Error(
+          "agent-mesh: refused, this command writes the repo's main checkout (" +
+            hit +
+            "). Work in your worktree (" +
+            cwd +
+            "); reading the repo is fine (`git -C <repo> diff|log|status`, `cat`, `cp <repo>/file .`).",
+        )
+      }
+    }
     const { dir, ok } = cdBase(command, cwd)
     for (const target of redirects(command)) {
       // A descriptor, a discarded path, or one a variable or a command substitution spells: not resolvable here.
