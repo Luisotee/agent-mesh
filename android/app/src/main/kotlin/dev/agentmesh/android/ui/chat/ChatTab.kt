@@ -25,14 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import dev.agentmesh.android.chat.Entry
-import dev.agentmesh.android.chat.ago
-import dev.agentmesh.android.chat.entryTime
+import dev.agentmesh.android.chat.messageDateTime
+import dev.agentmesh.android.chat.messageTime
 import dev.agentmesh.android.chat.indexOfEntry
 import dev.agentmesh.android.chat.reanchor
 import dev.agentmesh.android.chat.unseenCount
 import dev.agentmesh.android.chat.mergeTimeline
 import dev.agentmesh.android.chat.quoteReply
-import dev.agentmesh.android.chat.stamped
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.messages.MessageCard
 import dev.agentmesh.android.ui.messages.PromptCards
@@ -264,7 +263,6 @@ fun ChatTab(
     val outgoing = remember(outbox, agentId) { outbox.filter { it.agentId == agentId } }
     val sentCount = outgoing.count { it.state == OutState.Sent }
     val sendingCount = outgoing.count { it.state == OutState.Sending }
-    val stamps = remember(entries) { stamped(entries) }
     // A prompt the host typed is shown until the record has it (read again shortly after it was sent), and for 30 s at most.
     LaunchedEffect(blocks, chat.loaded, sentCount, sendingCount) { runtime.settleOutbox(agentId, blocks, chat.loaded) }
     LaunchedEffect(sentCount) { if (sentCount > 0) { sync.afterSend(); delay(SENT_SHOWN_MS + 500); runtime.settleOutbox(agentId, blocks, chat.loaded) } }
@@ -370,9 +368,8 @@ fun ChatTab(
             items(entries, key = { it.id }, contentType = { if (it is Entry.Card) "card" else "chat" }) { e ->
                 Box(motionItem(glide = false)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (e.id in stamps) Text(ago(entryTime(e) - screen.clockSkewMs, now), Modifier.fillMaxWidth().testTag("chat-time"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         when (e) {
-                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools)
+                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, now = now)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
@@ -934,11 +931,15 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
     }
 }
 
-/** What a held-down message offers: copy it, quote it into the reply, or select part of it (a long press would otherwise be taken by the menu). */
+/**
+ * What a held-down message offers: when it was said in full, then copy it, quote it into the reply, or select part of it (a long
+ * press would otherwise be taken by the menu).
+ */
 @Composable
-private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, onSelect: () -> Unit) {
+private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onSelect: () -> Unit) {
     val context = LocalContext.current
     DropdownMenu(open, onDismiss) {
+        if (whenSaid != null) Text(whenSaid, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("msg-when"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenuItem(text = { Text("Copy") }, onClick = { onDismiss(); copyToClipboard(context, text, "message") }, modifier = Modifier.testTag("msg-copy"))
         if (quote != null) DropdownMenuItem(text = { Text("Quote in reply") }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))
         DropdownMenuItem(text = { Text("Select text") }, onClick = { onDismiss(); onSelect() }, modifier = Modifier.testTag("msg-select"))
@@ -947,24 +948,34 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quot
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>) {
+private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, now: Long) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
+    // When it was said, by this device's clock (the host's differs by `skewMs`); a long press shows it in full. Nothing for a block with no time.
+    val said = block.at.takeIf { it > 0 }?.let { it - skewMs }
+    val whenShort = said?.let { messageTime(it, now) }
+    val whenFull = said?.let { messageDateTime(it) }
+    val whenStyle = MaterialTheme.typography.labelSmall
+    val whenColor = MaterialTheme.colorScheme.onSurfaceVariant
     when (block) {
         // The user's words: a bubble on the right in the project's colour, its corner toward the reader squared off.
+        // Its time stands to the left of the bubble's foot, in the room the bubble leaves, so it takes no line of its own.
         is Block.User -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             val (paths, rest) = remember(block.entry.text) { splitRefs(block.entry.text) }
-            Box {
-                Column(Modifier.padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (paths.isNotEmpty()) RefChips(paths)
-                    if (rest.isNotEmpty()) Surface(
-                        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp), color = bubble,
-                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
-                    ) {
-                        Maybe(select) { Text(rest, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
+            Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (whenShort != null) Text(whenShort, Modifier.padding(bottom = 6.dp).testTag("chat-time"), style = whenStyle, color = whenColor, maxLines = 1)
+                Box(Modifier.weight(1f, fill = false)) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (paths.isNotEmpty()) RefChips(paths)
+                        if (rest.isNotEmpty()) Surface(
+                            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp), color = bubble,
+                            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
+                        ) {
+                            Maybe(select) { Text(rest, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
+                        }
                     }
+                    MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
                 }
-                MessageMenu(menu, { menu = false }, block.entry.text, quote) { select = true }
             }
         }
         // Only when the run's messages are not known yet: a line saying a message came, in place of its card.
@@ -979,13 +990,16 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
             Modifier.fillMaxWidth().testTag("chat-event"), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
-        // The reply: full-width prose, no bubble and no avatar.
+        // The reply: prose, no bubble and no avatar; its time stands at the top right, beside the first line.
         is Block.Assistant -> Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-assistant")) {
-                Maybe(select) { MarkdownText(block.entry.text) }
-                if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-assistant")) {
+                    Maybe(select) { MarkdownText(block.entry.text) }
+                    if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (whenShort != null) Text(whenShort, Modifier.padding(top = 4.dp).testTag("chat-time"), style = whenStyle, color = whenColor, maxLines = 1)
             }
-            MessageMenu(menu, { menu = false }, block.entry.text, quote) { select = true }
+            MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
         }
         is Block.Asked -> AskedRow(block.call, waiting = block.call.result == null && block.call.toolUseId in waitingTools)
         // What a command the user typed printed (`/context`, `/usage`): the CLI's own words, not the model's.

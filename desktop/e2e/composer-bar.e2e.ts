@@ -55,9 +55,10 @@ test('the composer: one box with the model picker and the context meter, images 
   await tools.getByRole('button', { name: /^Model: / }).waitFor()
   await page.screenshot({ path: path.join(outDir, `${mode}-1-composer.png`) })
 
-  // The model picker: the models of the provider, then the efforts; a pick is one SwitchAgent.
+  // The model picker is a cascading menu: the models of the provider, then Effort, which opens on hover; a pick is one SwitchAgent.
   await tools.getByRole('button', { name: /^Model: / }).click()
-  const low = page.getByRole('group', { name: 'Effort' }).getByRole('button', { name: 'low', exact: true })
+  await page.getByRole('menuitem', { name: /^Effort/ }).hover()
+  const low = page.getByRole('menuitemradio', { name: 'low', exact: true })
   await low.waitFor()
   await page.screenshot({ path: path.join(outDir, `${mode}-2-model-picker.png`) })
   await low.click()
