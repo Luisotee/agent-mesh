@@ -1303,9 +1303,9 @@ const bannerStart = "(?im)^[ \\t]*(?:\u2503|[\u25a0\u2b1d]{2,})[ \\t]+"
 
 var (
 	// FreeUsage/GoUsage/Model unavailable/429 retry lines on the pane (no named RE2 capture needed beyond simple groups).
-	paneFreeLimitRE   = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free limit reached[^\n]*|(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|Upstream request failed: Model is unavailable[^\n]*)`)
+	paneFreeLimitRE   = regexp.MustCompile(bannerStart + `(?:Free usage exceeded[^\n]*|Free limit reached[^\n]*|(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit reached\. It will reset in [^\n]*|(?:(?:[\w./-]+(?::[\w./-]+)?|\(\w[\w ]*\))\s+){0,4}usage limit (?:reached|exceeded)[^\n\[]*\[retrying in[^\n]*|Upstream request failed: Model is unavailable[^\n]*)`)
 	paneRateRetryRE   = regexp.MustCompile(bannerStart + `(?:(?:\w+ ?)?Error:?\s+)?(?:429(?:\s+Too Many Requests)?\s*|(?:Too Many Requests|Rate limit (?:reached|exceeded))[^\n\[]{0,160}?)\[retrying[^\]]*attempt #(?:[3-9]|[1-9]\d+)\]`)
-	opencodeResetRE   = regexp.MustCompile(`(?i)(?:reset in|Free (?:usage exceeded|limit reached)[^\n]*retrying in) ((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
+	opencodeResetRE   = regexp.MustCompile(`(?i)(?:reset in|(?:Free (?:usage exceeded|limit reached)|usage limit (?:reached|exceeded)\s*\[)[^\n]*?retrying in) ((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
 	durationPartRE    = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*(d|h|m|s)[a-z]*`)
 	modelUnavailRE    = regexp.MustCompile(`(?i)model is unavailable`)
 	squeezeSpaceRE    = regexp.MustCompile(`\s+`)
