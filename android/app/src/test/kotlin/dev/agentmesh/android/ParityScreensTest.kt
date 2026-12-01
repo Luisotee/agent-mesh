@@ -3,6 +3,9 @@ package dev.agentmesh.android
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -420,7 +423,8 @@ class ParityScreensTest {
         show { UsageScreen(rt, onBack = {}) }
         waitForTag("cost-tokens")
         compose.onNodeWithTag("span-run").performClick()
-        compose.onNodeWithText("Fix the typo").performClick()
+        // The run's title is also on its quota reserve row: the menu item is the clickable one.
+        compose.onNode(hasText("Fix the typo") and hasClickAction()).performClick()
         compose.waitUntil(5_000) { api.costCalls.snapshot().any { it.first == "r1" } }
     }
 
