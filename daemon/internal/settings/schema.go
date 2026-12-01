@@ -481,7 +481,7 @@ func DefaultLeaves() []Leaf {
 				Summary: who + "the effort of a fresh reviewer on this tier, unless the review names one (a relay step takes `review.effort.relay`)"},
 			Leaf{Key: p + "note", Label: name + "when to pick it", Group: GroupAgents, Advanced: true, Type: String, Default: noteOf(t.tier, t.note), Summary: who + "when the root should pick it"})
 	}
-	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Type: JSON, Default: map[string]any{},
+	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
 	ls = append(ls, planLeaves()...)

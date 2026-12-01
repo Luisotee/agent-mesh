@@ -606,6 +606,11 @@ func TestCostModelsAndConflictsRenderers(t *testing.T) {
 		ByModel: []*v1.ModelPhaseCost{
 			{Model: "opus", Phase: "plan", Calls: 1, Usd: 0.02, OutPerCall: 1000},
 		},
+		Plans: []*v1.PlanCost{
+			{Plan: "claude", Label: "Claude", Tokens: 1_240_000, Percent: 4.256, PercentBasis: "estimated",
+				Roles: []*v1.RoleCost{{Role: "worker", Tokens: 900_000}, {Role: "root", Tokens: 340_000}}},
+			{Plan: "opencode-go", Label: "OpenCode Go", Tokens: 6000, Roles: []*v1.RoleCost{{Role: "reviewer", Tokens: 6000}}},
+		},
 		Verdicts: []*v1.VerdictCostSummary{
 			{Kind: "opencode", Model: "opencode/big-pickle", Tier: "mid", Reviews: 2, ByAuthor: 1, Findings: 8, AgreedPct: 38, HasAgreedPct: true, Blocking: 1},
 		},
@@ -614,7 +619,7 @@ func TestCostModelsAndConflictsRenderers(t *testing.T) {
 			ByCli: map[string]float64{"opencode": 1.0},
 		},
 	}, &out)
-	for _, want := range []string{"run r1: 1.2M tokens", "cache reads 9.0M apart", "≈ $0.18 at API prices", "total = input + cache write + output", "agy: an estimate", "cache write", "904k", "repo-fix", "by model, effort and phase:", "review findings, by the judge's verdict", "38%", "reviews: 1 PRs, 1.0 reviewers per PR (opencode 1.0)", "root resets: 0"} {
+	for _, want := range []string{"run r1: 1.2M tokens", "cache reads 9.0M apart", "≈ $0.18 at API prices", "total = input + cache write + output", "agy: an estimate", "cache write", "904k", "repo-fix", "by model, effort and phase:", "review findings, by the judge's verdict", "38%", "by subscription and role", "≈ 4.26%", "worker 900k, root 340k", "OpenCode Go", "reviews: 1 PRs, 1.0 reviewers per PR (opencode 1.0)", "root resets: 0"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("renderCost missing %q in:\n%s", want, out.String())
 		}

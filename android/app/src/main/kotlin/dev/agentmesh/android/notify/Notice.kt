@@ -10,7 +10,7 @@ enum class NoticeKind(val key: String) {
 }
 
 /** The screen a notification opens. */
-enum class Tab { Overview, Chat, Messages, Terminal }
+enum class Tab { Chat, Messages, Terminal }
 
 class Notice(
     val kind: NoticeKind,

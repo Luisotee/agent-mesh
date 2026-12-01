@@ -147,7 +147,8 @@ type Daemon struct {
 	streams    map[string]map[uint64]context.CancelFunc
 	nextStream uint64
 	bgWG       sync.WaitGroup
-	bgMu       sync.Mutex // guards bgClosed: no goBG once close() waits
+	sizeEst    sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
+	bgMu       sync.Mutex    // guards bgClosed: no goBG once close() waits
 	bgClosed   bool
 
 	// tailnetErr is why meshd isn't serving on the tailnet (Listen or Serve failed), for TailnetStatus.

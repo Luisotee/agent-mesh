@@ -1,0 +1,98 @@
+import type { RunOverview } from './gen/agentmesh/v1/mesh_pb'
+import type { PlanCost } from './gen/agentmesh/v1/report_pb'
+import { countsLine, overviewCounts, sinceText, staleText } from './overview'
+import { tokens } from './usage'
+
+/**
+ * What the run's side panel says in a few lines, pure over the host's `RunOverview`, `SetMode` and `GetCost` answers:
+ * what the run is doing now, which mode it follows and where it comes from, and what it cost each subscription.
+ */
+
+export interface NowLine {
+  agentId: string
+  name: string
+  now: string
+}
+
+export interface RunSummary {
+  /** The lead's headline, else the counts, else that nothing runs. */
+  headline: string
+  /** How stale the headline is ("3 events since the headline"), empty when it is current or there is none. */
+  stale: string
+  /** The counts line when the headline is shown (so both show); empty when it is the headline itself. */
+  counts: string
+  /** Up to `MAX_NOW` working agents and what each does. */
+  working: NowLine[]
+  /** Working agents not listed. */
+  more: number
+  needs: number
+  since: string
+}
+
+export const MAX_NOW = 3
+
+export function runSummary(o: RunOverview, since: RunOverview['since'], sinceAt: number | undefined): RunSummary {
+  const counts = countsLine(overviewCounts(o))
+  const working = o.working.slice(0, MAX_NOW).map((a) => ({ agentId: a.agentId, name: a.name, now: firstLine(a.now || a.about) }))
+  return {
+    headline: o.headline.trim() || counts || 'Nothing is running.',
+    stale: o.headline.trim() ? staleText(o.eventsSinceHeadline) : '',
+    counts: o.headline.trim() ? counts : '',
+    working,
+    more: Math.max(0, o.working.length - MAX_NOW),
+    needs: o.needsYou.length,
+    since: sinceText(since, sinceAt),
+  }
+}
+
+const firstLine = (s: string) => s.split('\n').find((l) => l.trim())?.trim() ?? ''
+
+export type Mode = 'budget' | 'balanced' | 'quality'
+export const MODES: Array<{ id: Mode; label: string; hint: string }> = [
+  { id: 'budget', label: 'Budget', hint: 'The cheapest models that can do the job' },
+  { id: 'balanced', label: 'Balanced', hint: 'Cheap models for routine work, strong ones where it matters' },
+  { id: 'quality', label: 'Quality', hint: 'The strongest models' },
+]
+
+export const isMode = (m: string): m is Mode => m === 'budget' || m === 'balanced' || m === 'quality'
+
+/** Where the effective mode comes from, in words: the host's `source` is `run`, `project <repo>` or `host`. */
+export function modeSourceText(source: string): string {
+  if (source === 'run') return 'Set for this run'
+  if (source.startsWith('project')) return 'From the project'
+  return 'From the host default'
+}
+
+/** A project's own mode as the select's value (`inherit` for none). */
+export const projectModeValue = (m: string) => (isMode(m) ? m : 'inherit')
+
+export interface PlanLine {
+  plan: string
+  label: string
+  /** "≈ 4%" (estimated), "4%" (measured) or the tokens when there is no size to take a share of. */
+  amount: string
+  /** Whether the amount is a share of the plan's week, and whether that share is an estimate. */
+  basis: 'measured' | 'estimated' | 'tokens'
+  tokens: bigint
+  roles: Array<{ role: string; tokens: bigint; share: number }>
+}
+
+const percentText = (p: number) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`)
+
+/** One row per subscription the run used, the biggest first (the host sorts them); a role's share is of the plan's tokens. */
+export function planLines(plans: PlanCost[]): PlanLine[] {
+  return plans.map((p) => {
+    const basis: PlanLine['basis'] = p.percentBasis === 'measured' ? 'measured' : p.percentBasis === 'estimated' ? 'estimated' : 'tokens'
+    const total = Number(p.tokens)
+    return {
+      plan: p.plan,
+      label: p.label,
+      amount: basis === 'tokens' ? `${tokens(p.tokens)} tokens` : `${basis === 'estimated' ? '≈ ' : ''}${percentText(p.percent)}`,
+      basis,
+      tokens: p.tokens,
+      roles: p.roles.filter((r) => r.tokens > 0n).map((r) => ({ role: r.role, tokens: r.tokens, share: total > 0 ? Number(r.tokens) / total : 0 })),
+    }
+  })
+}
+
+export const ROLE_NAME: Record<string, string> = { root: 'Lead', worker: 'Workers', reviewer: 'Reviewers', asker: 'Askers', peer: 'Peers', other: 'Other' }

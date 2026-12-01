@@ -282,12 +282,7 @@ func (d *Daemon) costTokens(ctx context.Context, kind string, from, to time.Time
 	if err != nil {
 		return 0, false
 	}
-	for _, k := range res.Msg.Kinds {
-		if k.Kind == kind {
-			return k.Total, true
-		}
-	}
-	return 0, false
+	return costTokensOf(res.Msg, kind)
 }
 
 func (d *Daemon) estimateSizesWith(ctx context.Context, tokensBetween func(ctx context.Context, kind string, from, to time.Time) (int64, bool)) {

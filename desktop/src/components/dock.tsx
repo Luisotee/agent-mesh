@@ -14,7 +14,7 @@ import { hueStyle } from '@/hue'
 import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { helpersLabel } from '@/sidebar'
 import { StateIcon } from './state-icon'
-import { VendorIcon } from './vendor-icon'
+import { ModelBadge } from './model-badge'
 import { Tip } from '@/components/ui/tooltip'
 
 /**
@@ -115,10 +115,10 @@ const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: 
         <span className="flex items-center gap-1.5 pr-5">
           <StateIcon agent={a} />
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
-          <VendorIcon kind={a.kind} model={a.model} />
           {tile.isNew && <Badge className="border-primary text-primary">new</Badge>}
         </span>
         {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
+        <ModelBadge kind={a.kind} model={a.model} effort={a.effort} />
         <Chips>
           <Chip>{ROLE_LABEL[a.role]}</Chip>
           <Chip>{repoName(a.repo)}</Chip>

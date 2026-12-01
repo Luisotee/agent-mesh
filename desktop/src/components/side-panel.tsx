@@ -2,15 +2,15 @@ import { CircleCheck, CircleX, Copy, ExternalLink, Hand, LoaderCircle, MessageSq
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { memo, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { getAgent, getCost, holdPullRequest, sendMessage } from '@/actions'
+import { getAgent, holdPullRequest, sendMessage } from '@/actions'
 import { RUN_LEVEL_LABEL, runLevelOf } from '@/autonomy'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Fold } from '@/components/ui/collapsible'
-import { SkeletonLines } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
 import { ModelControl } from './model-control'
+import { RunPanel } from './run-panel'
 import { Changes, Progress, WorktreeActions } from './agent-work'
 import { StateIcon } from './state-icon'
 import { MessageType, type Agent } from '@/gen/agentmesh/v1/types_pb'
@@ -22,13 +22,14 @@ import { usePolled } from '@/polled'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { leadRows, type WorkerRow } from '@/sidebar'
-import { costOf, costRows, dollars, historyRows, isLead, prRows, type PrRow } from '@/side-panel'
+import { historyRows, isLead, prRows, type PrRow } from '@/side-panel'
 
 /**
  * Beside the open agent: its whole tree first (the lead, its workers and their reviewers and askers; a click opens
- * one), then the pull requests of the run (for a lead) or of the agent, what it is doing, the cost folded to one
- * line, its model history and its details. What the host derives is read from the host (`GetCost`, `ListPullRequests`).
- * Autonomy is in the project's settings, the quota in the sidebar's footer.
+ * one), then the pull requests of the run (for a lead) or of the agent, what it is doing, its model history and its details.
+ * On top, the run's part (`RunPanel`): what it does now, its mode and what it used of each subscription. What the host
+ * derives is read from the host (`GetCost`, `ListPullRequests`). Autonomy is in the project's settings, the quota in the
+ * sidebar's footer.
  */
 export function SidePanel({ host, agentId }: { host: HostRuntime; agentId?: string }) {
   const app = useApp()
@@ -62,47 +63,23 @@ function Section({ title, children, count }: { title: string; children: React.Re
   )
 }
 
+/** The project the run works in: its lead's repo (the run has one), else the open agent's own. */
+const repoOf = (agents: Record<string, Agent>, agent: Agent): string => Object.values(agents).find((a) => a.runId === agent.runId && isLead(a))?.repo || agent.repo
+
 function ForAgent({ host, agentId }: { host: HostRuntime; agentId: string }) {
   const agent = useHostState(host, (s) => s.agents[agentId])!
   const agents = useHostState(host, (s) => s.agents)
   const pullRequests = useHostState(host, (s) => s.pullRequests)
   const lead = isLead(agent)
-  const cost = usePolled(() => getCost(host.client, { runId: agent.runId }, true), `${host.info.id}/${agent.runId}`, 30_000)
   const prs = useMemo(() => prRows(pullRequests, agents, lead ? (a) => a.runId === agent.runId : (a) => a.id === agent.id), [pullRequests, agents, lead, agent.runId, agent.id])
-  const table = cost.value ? costRows(cost.value) : undefined
-  const mine = lead ? undefined : costOf(cost.value, agent)
-  const total = table ? dollars(lead ? table.total : (mine ?? 0)) : undefined
   return (
     <>
+      <RunPanel host={host} runId={agent.runId} repo={repoOf(agents, agent)} />
       <AgentTree host={host} agent={agent} />
       <PullRequests prs={prs} lead={lead} host={host} />
       <Progress host={host} agent={agent} />
       <Changes host={host} agent={agent} />
       <div className="border-b px-3 pb-2.5 empty:hidden"><WorktreeActions key={agent.id} host={host} agent={agent} /></div>
-      <Fold title={lead ? 'Run total' : 'Cost'} summary={total ?? (cost.error ? 'unread' : undefined)}>
-        {cost.error && !cost.value && <p className="text-xs text-destructive">Couldn't read the cost: {cost.error}</p>}
-        {cost.loading && !cost.value && <SkeletonLines label="Reading the cost" lines={2} />}
-        {table && (
-          <>
-            <p className="flex items-baseline justify-between text-xs">
-              <span className="text-muted-foreground">{lead ? 'Run total' : 'This agent'}</span>
-              <span className="text-sm font-semibold tabular-nums" data-testid="cost-total">{total}</span>
-            </p>
-            {!lead && <p className="text-xs text-muted-foreground">of {dollars(table.total)} for the run</p>}
-            {lead && (
-              <ul className="mt-1.5 space-y-0.5 text-xs" aria-label="Cost per agent">
-                {table.rows.map((r) => (
-                  <li key={r.name} className="flex justify-between gap-2">
-                    <span className="truncate">{r.name}</span>
-                    <span className="tabular-nums text-muted-foreground">{dollars(r.usd)}</span>
-                  </li>
-                ))}
-                {table.rows.length === 0 && <li className="text-muted-foreground">Nothing spent yet.</li>}
-              </ul>
-            )}
-          </>
-        )}
-      </Fold>
       <ModelHistory host={host} agent={agent} />
       <Details host={host} agent={agent} />
     </>

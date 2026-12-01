@@ -71,7 +71,7 @@ class SidebarTest {
 
     private val opened = mutableListOf<Triple<String, String, Tab>>()
     private val actions = SidebarActions(
-        openAgent = { h, ag, t -> opened += Triple(h, ag, t) }, home = {}, settings = {}, live = {}, usage = { opened += Triple("usage", it, Tab.Overview) },
+        openAgent = { h, ag, t -> opened += Triple(h, ag, t) }, home = {}, settings = {}, live = {}, usage = { opened += Triple("usage", it, Tab.Chat) },
         newLead = { _, _ -> }, addAgent = { _, _ -> }, addProject = {}, newAgent = { h, r, k -> newAgents += Triple(h, r, k) },
         openShell = { h, s -> shellsOpened += h to s }, newShell = { h, r -> shellsStarted += h to r },
     )
@@ -241,27 +241,30 @@ class SidebarTest {
         drawer()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("quota-footer").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("quota-section-Claude", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("5h", useUnmergedTree = true).assertIsDisplayed()
+        // One row per provider, its tightest window: 7d (92%) stands for Claude, so the 5h one is not listed.
+        compose.onNodeWithText("7d", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithText("5h", useUnmergedTree = true).fetchSemanticsNodes().size)
         compose.onNodeWithText("92%", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("quota-section-agy", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Pro", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("quota-wsl").performClick()
-        assertEquals(listOf(Triple("usage", rt.hostId, Tab.Overview)), opened)
+        assertEquals(listOf(Triple("usage", rt.hostId, Tab.Chat)), opened)
     }
 
     @Test fun `home shows each live run as its lead with its workers counted, and what waits`() {
         api = RecordingApi(); NotificationsTest.api = api
         host("wsl", runs, team)
         compose.setContent {
-            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { HomeScreen(rememberSidebar(), null, { h, ag, t -> opened += Triple(h, ag, t) }, {}, {}, {}, {}, onRun = { h, r -> opened += Triple(h, r, Tab.Overview) }) } }
+            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { HomeScreen(rememberSidebar(), null, { h, ag, t -> opened += Triple(h, ag, t) }, {}, {}, {}, {}) } }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("run-card").fetchSemanticsNodes().size == 2 }
         // The title heads the run's card and sits under its waiting row.
         compose.onAllNodesWithText("Fix the typo").assertCountEquals(2)
-        compose.onNodeWithText("1 worker · 2 reviews").assertIsDisplayed()
+        compose.onNodeWithText("1 worker · 2 reviews", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Waiting on you (1)").assertIsDisplayed()
         compose.onAllNodesWithTag("run-card")[0].performClick()
-        assertEquals("r1", opened.single().second)
+        // The card opens the lead's chat.
+        assertEquals("lead", opened.single().second)
     }
 
     @Test fun `home asks for a host when there is none`() {
