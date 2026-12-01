@@ -46,7 +46,8 @@ func renderOverview(m proto.Message, w io.Writer) {
 	}
 
 	if len(o.NeedsYou) > 0 {
-		section("NEEDS YOU")
+		// What the lead can do itself is listed too, marked: only the user's own ("you") is an alert.
+		section("WAITING")
 		for _, n := range o.NeedsYou {
 			who := "the lead"
 			if n.ForUser {
@@ -55,6 +56,9 @@ func renderOverview(m proto.Message, w io.Writer) {
 			fmt.Fprintf(w, "  %s: %s waits on %s", enumLower(n.Kind, "WAITING_KIND_"), n.AgentId, who)
 			if n.Detail != "" {
 				fmt.Fprintf(w, " (%s)", n.Detail)
+			}
+			if n.PrUrl != "" {
+				fmt.Fprintf(w, " %s", n.PrUrl)
 			}
 			fmt.Fprintln(w)
 		}

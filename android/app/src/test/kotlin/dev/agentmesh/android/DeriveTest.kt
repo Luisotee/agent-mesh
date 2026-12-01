@@ -88,8 +88,10 @@ class DeriveTest {
         val gone = w1.toBuilder().setState(AgentState.AGENT_STATE_EXITED).build()
         val msgs = listOf(plan, question).associateBy { it.id }
         val asking = w2.toBuilder().setState(AgentState.AGENT_STATE_NEEDS_INPUT).build()
-        val items = waitingOnYou(mapOf("r1" to run("r1")), byId(lead, gone, asking), msgs)
-        assertEquals(listOf(WaitingKind.Question to "w2", WaitingKind.Input to "w2"), items.map { it.kind to it.agent.id })
+        val leadAsking = lead.toBuilder().setState(AgentState.AGENT_STATE_NEEDS_INPUT).build()
+        val items = waitingOnYou(mapOf("r1" to run("r1")), byId(leadAsking, gone, asking), msgs)
+        // A worker's prompt is its lead's to answer first, so only the lead's is the user's.
+        assertEquals(listOf(WaitingKind.Question to "w2", WaitingKind.Input to "lead"), items.map { it.kind to it.agent.id })
         assertTrue(waitingOnYou(mapOf("r1" to run("r1", status = RunStatus.RUN_STATUS_CLOSED)), byId(lead, w1, w2), msgs).isEmpty())
     }
 

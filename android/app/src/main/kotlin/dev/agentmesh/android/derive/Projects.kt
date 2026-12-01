@@ -157,8 +157,8 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
         val all = base.agents()
         out.add(
             base.copy(
-                waiting = all.filter { it.state == AgentState.AGENT_STATE_NEEDS_INPUT || it.id in h.waiting }.mapTo(LinkedHashSet()) { it.id },
-                needs = all.count { it.state == AgentState.AGENT_STATE_NEEDS_INPUT || it.id in h.waiting },
+                waiting = all.filter { it.id in h.waiting }.mapTo(LinkedHashSet()) { it.id },
+                needs = all.count { it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
                 earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none(::alive)),
                 working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING },

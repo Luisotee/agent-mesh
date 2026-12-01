@@ -77,7 +77,7 @@ fun AgentScreen(
     val agent = screen.agent
     val run = screen.run
     var terminal by rememberSaveable { mutableStateOf(initialTab == Tab.Terminal) }
-    var details by rememberSaveable { mutableStateOf(false) }
+    var details by rememberSaveable { mutableStateOf(initialTab == Tab.Details) }
     var send by rememberSaveable { mutableStateOf(false) }
     // The draft lives here, so switching to the terminal and back keeps it (the chat leaves composition), and in the
     // device's prefs, so leaving the screen or the app does too: a moment after typing stops, and cleared when it is sent.
