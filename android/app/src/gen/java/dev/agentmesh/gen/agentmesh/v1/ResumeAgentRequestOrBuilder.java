@@ -239,4 +239,23 @@ public interface ResumeAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutBytes();
+
+  /**
+   * <pre>
+   * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+   * @return Whether the launch field is set.
+   */
+  boolean hasLaunch();
+  /**
+   * <pre>
+   * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+   * @return The launch.
+   */
+  dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch();
 }
