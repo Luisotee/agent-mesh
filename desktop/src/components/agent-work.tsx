@@ -2,7 +2,7 @@ import { Archive, ArchiveRestore, FileCode2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { archiveAgent, getAgentChanges, getAgentProgress, openInEditor, resumeAgent } from '@/actions'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
-import { archiveAdvice, canArchive, changeSummary, contextMeter, contextTone, ignoredLines, markPct, planSummary, sizeText, STATUS_MARK } from '@/agent-work'
+import { archiveAdvice, canArchive, changeSummary, contextMeter, contextTone, ignoredLines, markPct, planSummary, sizeText } from '@/agent-work'
 import { Button } from '@/components/ui/button'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
@@ -101,38 +101,6 @@ export function ContextMeter({ host, agent, active }: { host: HostRuntime; agent
         <span className="tabular-nums">{sizeText(tokens)} / {sizeText(window)}</span>
       </span>
     </Tip>
-  )
-}
-
-/** The files the agent changed since its branch started, and what is uncommitted or on no remote: read from its worktree (`GetAgentChanges`). */
-export function Changes({ host, agent }: { host: HostRuntime; agent: Agent }) {
-  const got = usePolled(async () => getAgentChanges(host.client, agent.id), `${host.info.id}/${agent.id}/${agent.archived}`, 20_000, !!agent.worktree, String(agent.state))
-  const c = got.value
-  if (!agent.worktree) return null
-  const shown = c?.files.slice(0, 8) ?? []
-  return (
-    <Section title="Files changed" count={c?.available ? String(c.files.length) + (c.truncated ? '+' : '') : undefined}>
-      {got.error && !c && <p className="text-xs text-destructive">Couldn't read the changes: {got.error}</p>}
-      {got.loading && !c && <SkeletonLines label="Reading the worktree" lines={2} />}
-      {c && (
-        <>
-          <p className="text-xs text-muted-foreground" data-testid="change-summary">{changeSummary(c)}</p>
-          {c.available && c.reason && <p className="text-xs text-muted-foreground">{c.reason}</p>}
-          {shown.length > 0 && (
-            <ul aria-label="Changed files" className="mt-1.5 space-y-0.5 text-xs">
-              {shown.map((f) => (
-                <li key={f.path} className="flex items-baseline gap-1.5">
-                  <span aria-label={f.status} title={f.status} className={cn('w-3 shrink-0 text-center font-mono', f.uncommitted && 'text-state-needs')}>{STATUS_MARK[f.status] ?? '·'}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>{f.path}</span>
-                  {(f.additions > 0 || f.deletions > 0) && <span className="shrink-0 tabular-nums text-muted-foreground">+{f.additions} −{f.deletions}</span>}
-                </li>
-              ))}
-              {c.files.length > shown.length && <li className="text-muted-foreground">and {c.files.length - shown.length}{c.truncated ? '+' : ''} more</li>}
-            </ul>
-          )}
-        </>
-      )}
-    </Section>
   )
 }
 

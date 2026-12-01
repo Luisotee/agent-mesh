@@ -1291,7 +1291,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err := d.checkMCP(ctx, kind, top, mcpNames); err != nil {
 		return nil, err
 	}
-	if err := d.checkMCPLease(r, mcpNames, "", auth.ActorFrom(ctx)); err != nil {
+	mcpServers, mcpAll := d.splitMCP(top, mcpNames)
+	leaseServers, err := d.leaseNames(r, mcpServers, mcpAll)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.checkMCPLease(r, leaseServers, "", auth.ActorFrom(ctx)); err != nil {
 		return nil, err
 	}
 	launchArgs, err := d.effectiveLaunch(r, kind, top, m.Launch)
@@ -1357,7 +1362,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		Profile: profileField, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
-		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpNames, LaunchArgs: launchArgs, ReviewBy: m.Reviews,
+		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, LaunchArgs: launchArgs, ReviewBy: m.Reviews,
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
 	if m.Plan {
@@ -1396,7 +1401,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err := d.mayLaunch(tx.Reader, "agent "+name, agent.Id, capShared(ctx)...); err != nil {
 			return err
 		}
-		if err := d.checkMCPLease(tx.Reader, agent.Mcp, agent.Id, tx.Actor); err != nil {
+		leaseServers, err := d.leaseNames(tx.Reader, agent.Mcp, agent.McpAll)
+		if err != nil {
+			return err
+		}
+		if err := d.checkMCPLease(tx.Reader, leaseServers, agent.Id, tx.Actor); err != nil {
 			return err
 		}
 		if err := tx.PutAgent(agent); err != nil {
