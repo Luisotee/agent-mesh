@@ -36,6 +36,8 @@ import dev.agentmesh.android.ui.LocalContainer
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
+import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
+import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse
 import dev.agentmesh.gen.agentmesh.v1.TranscriptEntry
@@ -225,6 +227,47 @@ class ShotsTest {
             compose.onNodeWithTag("prompt").performTextInput("Also:\n- the retry docs")
             compose.onNodeWithTag("prompt").performTextInput("\n")
             compose.waitForIdle()
+        })
+    }
+
+    /** An idle Claude root's chat for the composer's shots: a prompt with files, a `/context` and its output, a queued prompt with files, Claude's suggestion and the host's commands. */
+    private fun composerApi(): MeshApi = RecordingApi().apply {
+        fun e(id: String, kind: TranscriptKind, text: String) = TranscriptEntry.newBuilder().setId(id).setKind(kind).setText(text).setToolUseId(id).build()
+        transcript = { _, _, _ ->
+            ReadTranscriptResponse.newBuilder().setSupported(true).setSessionId("s2").setStartOffset(0).setEndOffset(100).setAtStart(true).addAllEntries(listOf(
+                e("1", TranscriptKind.TRANSCRIPT_KIND_USER, "[image: /home/u/.agent-mesh/attachments/billing-error-screenshot-2026-12-01.png]\n[file: C:\\notes\\retry-spec.md]\n[file: /home/u/.agent-mesh/attachments/trace.log]\nWhy does the retry fail here?"),
+                e("2", TranscriptKind.TRANSCRIPT_KIND_ASSISTANT, "The backoff has no jitter, so the clients retry together. I'll fix it."),
+                e("3", TranscriptKind.TRANSCRIPT_KIND_USER, "/context"),
+                e("4", TranscriptKind.TRANSCRIPT_KIND_COMMAND_OUTPUT, "Context: 84k / 200k tokens (42%)\n  messages 61k\n  tools 14k\n  memory 9k"),
+            )).build()
+        }
+        suggestion = "run the tests"
+        agentCommands = ListAgentCommandsResponse.newBuilder().setSupported(true)
+            .addCommands(AgentCommand.newBuilder().setName("compact").setDescription("Free up context").setArgumentHint("<focus>"))
+            .addCommands(AgentCommand.newBuilder().setName("context").setDescription("Show the context"))
+            .addCommands(AgentCommand.newBuilder().setName("cost").setDescription("Show the cost of this session"))
+            .addCommands(AgentCommand.newBuilder().setName("config").setDescription("Open the settings")).build()
+        queued["lead2"] = listOf(queuedPrompt("p1", "lead2", "[file: /home/u/.agent-mesh/attachments/spec.md]\n[image: /home/u/.agent-mesh/attachments/mockup.png]\nThen compare it with the mockup.", held = "working"))
+    }
+
+    /** Files as chips in a sent prompt and in a queued one, a command's output as its own block, and the suggestion under them. */
+    @Test fun agentChipsOutputSuggestion() {
+        val rt = runtime(composerApi())
+        both("agent-chips-output", { AgentScreen(rt, "lead2", {}, Tab.Chat) }, ready = {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("chat-output")).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("queued-p1")).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("use-suggestion")).fetchSemanticsNodes().isNotEmpty() }
+        })
+    }
+
+    /** The `/` popup: the host's commands for what is typed after it. */
+    @Test fun agentCommandPopup() {
+        val rt = runtime(composerApi())
+        both("agent-command-popup", { AgentScreen(rt, "lead2", {}, Tab.Chat) }, ready = {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("chat-output")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("prompt").performClick()
+            compose.onNodeWithTag("prompt").performTextInput("/co")
+            compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("command-popup")).fetchSemanticsNodes().isNotEmpty() }
         })
     }
 

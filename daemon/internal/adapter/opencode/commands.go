@@ -124,6 +124,7 @@ func commandsEnv(m *adapterv1.ListCommandsRequest) map[string]string {
 	}
 	if m.ReadOnly {
 		env["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1"
+		env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] = "1"
 	}
 	return env
 }

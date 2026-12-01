@@ -785,7 +785,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		// lock itself, so it is let go before.
 		mu := d.worktreeLock(reuse.Worktree)
 		mu.Lock()
-		if why := moveWorktree(ctx, reuse, reviewedAt, j.pr.Head); why != "" {
+		if why := d.moveFencedWorktree(ctx, reuse, reviewedAt, j.pr.Head); why != "" {
 			spec.stayAt, spec.stayWhy = reviewedAt, why
 			if cur, err := git(ctx, reuse.Worktree, "rev-parse", "HEAD"); err == nil {
 				spec.stayAt = cur
