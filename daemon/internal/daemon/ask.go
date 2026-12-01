@@ -70,6 +70,14 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Continue && m.Peers == "" {
 		return nil, invalid("continue is for peers: `mesh ask --peers <names> --continue` goes back to each peer's last conversation (to follow up an asker of this run, `mesh ask <asker> --body …`)")
 	}
+	switch m.Question {
+	case "", "lookup", "understand":
+	default:
+		return nil, invalid("question %q: lookup (where something is, what it does) or understand (how or why code works)", m.Question)
+	}
+	if m.Question != "" && (m.Review != "" || m.Agent != "" || m.Continue || m.Tier != "" || m.Model != "" || m.Profile != "") {
+		return nil, invalid("question picks the role of a fresh asker that names no tier, model or profile: it is not for a review, an existing agent, --continue or a named tier, model or profile")
+	}
 	if m.Relay && (m.Review == "" || m.Agent != "" || m.Peers != "") {
 		return nil, invalid("a relay reviews a pull request of a repo: give --repo and --review, and no agent or peers")
 	}
@@ -194,7 +202,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 			if only == "" && len(mcpNames) > 0 {
 				only = "claude"
 			}
-			if kind, model, effort, err = d.askerChoice(ctx, r, actor.RunId, top, only, m.Effort, "an asker in "+top, nil); err != nil {
+			if kind, model, effort, err = d.askerChoice(ctx, r, askerRole(m.Question), actor.RunId, top, only, m.Effort, "an asker in "+top, nil); err != nil {
 				return nil, err
 			}
 		}
@@ -459,19 +467,27 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	} else if since == "" && last != nil && last.Head != pr.Head {
 		since = last.Head
 	}
-	var earlierKinds []string
+	var earlier []reviewerPick
 	if relay == nil && last != nil && last.Head != pr.Head {
 		for _, mem := range last.Members {
 			if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
-				earlierKinds = append(earlierKinds, mem.Kind)
+				earlier = append(earlier, newPick(mem.Kind, mem.Model, false))
 			}
 		}
 	}
 	d.warmOpenCodeModels(ctx, "opencode")
 	d.warmUsage(ctx, r, "agy") // a slot that lists agy falls through when its plan is at the reserve (agyAvailable)
-	kinds, notes, err := d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, d.reviewAuthorKind(ctx, r, actor, top, pr.HeadRef), earlierKinds, top)
-	if err != nil {
+	var picks []reviewerPick
+	var notes []string
+	if relay != nil && relay.pick != nil {
+		picks = []reviewerPick{*relay.pick} // the relay chose its reviewer and its model itself (relayStep)
+	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, d.reviewAuthor(ctx, r, actor, top, pr.HeadRef), earlier, top); err != nil {
 		return nil, err
+	}
+	tags := pickTags(picks)
+	keys := make([]string, len(picks))
+	for i, p := range picks {
+		keys[i] = p.key()
 	}
 	level, err := d.settingString(r, "review.level."+m.Size)
 	if err != nil {
@@ -490,9 +506,9 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	// its place in the cap from the start, so the order of the kinds never decides who the cap refuses.
 	runningNow := func() []string {
 		r := d.store.Read(ctx)
-		running := make([]string, len(kinds)) // by slot: "" for one with no running reviewer to reuse
-		for i, k := range kinds {
-			if a, _, _ := reusableReviewer(r, actor, reuseFrom, k); a != nil && hasProcess(a) {
+		running := make([]string, len(picks)) // by slot: "" for one with no running reviewer to reuse
+		for i, p := range picks {
+			if a, _, _ := reusableReviewer(r, actor, reuseFrom, p.Kind, p.Family); a != nil && hasProcess(a) {
 				running[i] = a.Id
 			}
 		}
@@ -528,8 +544,8 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		out.Notes = append(out.Notes, waitNote)
 	}
 	narrow := narrowSince(ctx, top, since, pr.Head)
-	return d.collectRound(ctx, actor, m.Meta, ask, out, kinds, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
-		return d.startReviewer(ctx, actor, reviewJob{kind: kinds[i], pr: pr, top: top, level: level, effort: m.Effort, relay: relay != nil,
+	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
+		return d.startReviewer(ctx, actor, reviewJob{kind: picks[i].Kind, model: picks[i].Model, family: picks[i].Family, pin: picks[i].pinned, tag: tags[i], pr: pr, top: top, level: level, effort: m.Effort, relay: relay != nil,
 			tier: m.Tier, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta})
 	}, func(r store.Reader, a *v1.Ask) string { return d.roundsHint(r, a, false) },
 		func(r store.Reader) error {
@@ -546,7 +562,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 // collectRound starts the members of a collected ask one after another and returns once they have started
 // (the answers come later, collect.go). The ask is stored before its first member starts and can't finish until
 // the last has (starting), so an answer that comes while the others are still starting is collected. keys name
-// the members (a reviewer's kind, a peer's name) and start(ctx, i) brings member i in: a member that can't be
+// the members (a reviewer's kind and family, a peer's name) and start(ctx, i) brings member i in: a member that can't be
 // reached is one with a line saying why, not an error. With oneSlot the members of the round share one place in
 // `caps.agents` (a review round: its first reviewer must fit the cap, the others then join it, so the round is
 // never cut short by it, and the agents of `running` (by key: one already running for that slot, "" for none) already hold it, until their slot fails); without, each counts as the agent it is (a
@@ -566,7 +582,7 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 			if prev.Kind == v1.AskKind_ASK_KIND_PEERS {
 				have[mem.Name] = mem
 			} else {
-				have[mem.Kind] = mem
+				have[reviewKey(mem.Kind, mem.Model)] = mem
 			}
 		}
 	} else if errors.Is(err, store.ErrNotFound) {
@@ -683,22 +699,31 @@ func (d *Daemon) noReviewer(a *v1.Ask) error {
 // reviewJob is what starting or re-asking one reviewer of a round needs. effort is the caller's own, "" for the
 // reviewer's by its CLI and tier (reviewEffort); relay marks a step of a relay.
 type reviewJob struct {
-	kind, top, level, effort, tier, body, since string
-	pr                                          *prInfo
-	narrow, relay                               bool
-	last                                        *v1.Ask
-	meta                                        *v1.RequestMeta
+	kind, model, family, tag, top, level, effort, tier, body, since string
+	pin                                                             bool // the model is passed to the spawn
+	pr                                                              *prInfo
+	narrow, relay                                                   bool
+	last                                                            *v1.Ask
+	meta                                                            *v1.RequestMeta
 }
 
-// reusableReviewer is the earlier round's own reviewer of a kind that a re-review asks again: the agent, the head
+// pinnedModel is the model a fresh reviewer is spawned on when the pick named one, "" for the tier's own walk.
+func (j reviewJob) pinnedModel() string {
+	if j.pin {
+		return j.model
+	}
+	return ""
+}
+
+// reusableReviewer is the earlier round's own reviewer of a kind (and of a family, when one is given) that a re-review asks again: the agent, the head
 // it reviewed, and whether a reviewer of the kind was in that round without answering it (it has not seen the
 // earlier commits, so a fresh one reviews the whole PR).
-func reusableReviewer(r store.Reader, actor *v1.Actor, last *v1.Ask, kind string) (reuse *v1.Agent, reviewedAt string, unanswered bool) {
+func reusableReviewer(r store.Reader, actor *v1.Actor, last *v1.Ask, kind, family string) (reuse *v1.Agent, reviewedAt string, unanswered bool) {
 	if last == nil || last.RunId != actor.RunId {
 		return nil, "", false
 	}
 	for _, mem := range last.Members {
-		if mem.Kind != kind || mem.AgentId == "" || mem.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
+		if mem.Kind != kind || (family != "" && modelFamily(mem.Kind, mem.Model) != family) || mem.AgentId == "" || mem.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
 			continue
 		}
 		if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
@@ -716,14 +741,14 @@ func reusableReviewer(r store.Reader, actor *v1.Actor, last *v1.Ask, kind string
 // (given a new task, resumed if retired, its worktree moved to the new head when that is safe), else a fresh
 // agent at the head. A reviewer that can't be reached is a member with a line saying why, not an error.
 func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob) (*v1.AskMember, *v1.Agent, string) {
-	member := &v1.AskMember{Kind: j.kind, Tier: j.tier, Head: j.pr.Head, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING}
+	member := &v1.AskMember{Kind: j.kind, Model: j.model, Tier: j.tier, Head: j.pr.Head, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING}
 	fail := func(name, line string) (*v1.AskMember, *v1.Agent, string) {
 		member.Name = name
 		member.Status, member.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED, line
 		return member, nil, fmt.Sprintf("%s (%s): not asked: %s", name, j.kind, line)
 	}
 	r := d.store.Read(ctx)
-	reuse, reviewedAt, unanswered := reusableReviewer(r, actor, j.last, j.kind)
+	reuse, reviewedAt, unanswered := reusableReviewer(r, actor, j.last, j.kind, j.family)
 	// An OpenCode reviewer that ran on a zero-cost model before the repo was set against them (freemodels.go), or on
 	// a Go model the host no longer allows, is not sent the new head: a fresh one starts on a model it may run, or is
 	// refused.
@@ -764,7 +789,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 			note = fmt.Sprintf("%s's worktree stays at %s: %s", reuse.Name, short(spec.stayAt), why)
 		}
 		mu.Unlock()
-		res, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: subMeta(j.meta, "send-"+j.kind), To: reuse.Id,
+		res, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: subMeta(j.meta, "send-"+j.tag), To: reuse.Id,
 			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: reviewTask(spec)}))
 		if err != nil {
 			return fail(reuse.Name, err.Error())
@@ -798,15 +823,15 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		}
 	}
 	// A retry whose spawn went through replays it: the slug and the reserve are not looked at again.
-	spawnMeta := subMeta(j.meta, "spawn-"+j.kind)
-	slug := fmt.Sprintf("review-%d-%s", j.pr.Number, j.kind)
+	spawnMeta := subMeta(j.meta, "spawn-"+j.tag)
+	slug := fmt.Sprintf("review-%d-%s", j.pr.Number, j.tag)
 	if !d.spawnReplays(ctx, actor, spawnMeta) {
 		var err error
 		if slug, err = d.freeSlug(r, actor.RunId, j.top, slug); err != nil {
 			return fail(j.kind, err.Error())
 		}
 		member.Name = filepath.Base(j.top) + "-" + slug
-		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, j.kind, "", effort, "a "+j.kind+" reviewer in "+j.top, true); err != nil {
+		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, j.kind, j.pinnedModel(), effort, "a "+j.kind+" reviewer in "+j.top, true); err != nil {
 			return fail(member.Name, err.Error())
 		}
 	} else {
@@ -819,7 +844,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	spec.material = d.reviewMaterial(ctx, j.top, j.pr, spec.last)
 	task := reviewTask(spec)
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Effort: effort, Tier: j.tier, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last)}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: effort, Tier: j.tier, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last)}))
 	if err != nil {
 		var ce *connect.Error
 		msg := err.Error()
@@ -834,7 +859,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 	member.AgentId, member.Name, member.How, member.Model, member.Effort = res.Msg.Agent.Id, res.Msg.Agent.Name, "fresh", res.Msg.Agent.Model, res.Msg.Agent.Effort
 	if notReused != nil {
 		// The earlier reviewer, on a model its repo no longer allows, is not left running beside its replacement.
-		if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Meta: subMeta(j.meta, "retire-"+j.kind), Agent: notReused.Id})); err != nil {
+		if _, err := d.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Meta: subMeta(j.meta, "retire-"+j.tag), Agent: notReused.Id})); err != nil {
 			d.log.Warn("retiring a reviewer that was not reused", "agent", notReused.Name, "err", err)
 		}
 	}

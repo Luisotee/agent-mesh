@@ -978,7 +978,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 			skip["agy"] = why
 		}
 		tierKey := routeKey(storedTier, profRef)
-		if kind, model, effort, err = d.askerFor(ctx, r, actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
+		if kind, model, effort, err = d.askerFor(ctx, r, askerRole(m.Question), actor.RunId, p.Repo, kind, tierKey, m.Model, m.Effort, "asking "+p.Name, skip); err != nil {
 			var ce *connect.Error
 			msg := err.Error()
 			if errors.As(err, &ce) {

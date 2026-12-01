@@ -7,7 +7,7 @@ package daemon
 // (`roundsOf` leaves it out).
 //
 //	step 1: A, a CLI that isn't the author's, reviews the whole PR.
-//	step 2: B, the other family (the author's own CLI, fresh, with no other installed), reviews the whole PR at
+//	step 2: B, another model family (on any CLI; the author's own CLI, fresh, with none other installed), reviews the whole PR at
 //	        the new head, told which commits fixed an earlier review.
 //	step 3: A again, the same agent, on the fix commits only.
 
@@ -34,6 +34,7 @@ type relayJob struct {
 	of    string
 	since string
 	reuse *v1.Ask
+	pick  *reviewerPick // the reviewer and model the step chose (relayStep)
 }
 
 // relayStepsOf are a relay's asks on a PR in this run, oldest first.
@@ -72,16 +73,6 @@ func (d *Daemon) relayOpenStep(r store.Reader, runID, pr string) error {
 		return err
 	}
 	return openRelayStep(steps)
-}
-
-// answeringKind is the kind of the first member of an ask that answered.
-func answeringKind(a *v1.Ask) string {
-	for _, m := range a.Members {
-		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
-			return m.Kind
-		}
-	}
-	return ""
 }
 
 // relayStep runs the next step of a PR's relay.
@@ -136,41 +127,36 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if n > 0 {
 		job.of = done[0].Id
 	}
-	author := d.reviewAuthorKind(ctx, r, actor, top, pr.HeadRef)
+	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
+	off := d.freeModelsOff(r, top)
 	all, _, err := d.pickReviewers(r, "all", cm.Size, cm.Tier, author, nil, top)
 	if err != nil {
 		return nil, err
 	}
-	var kind string
+	var pick reviewerPick
 	note := ""
 	switch job.step {
 	case 1:
-		kind = firstOther(all, author)
+		pick = firstOtherPick(all, author)
 	case 2:
-		first := answeringKind(done[0])
-		switch others := otherThan(all, first); {
-		case len(others) > 0:
-			kind = firstOther(others, author)
-		case author != "":
-			kind = author // no other family installed: the author's own CLI, in a fresh session
-		default:
-			kind = first
-		}
+		first := answeringPick(done[0])
+		pick = d.otherFamilyPick(r, all, first, author, cm.Tier, top, off)
 		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
 	default:
-		kind = answeringKind(done[0])
-		if !slices.Contains(all, kind) {
+		pick = answeringPick(done[0])
+		if !slices.ContainsFunc(all, func(p reviewerPick) bool { return p.Kind == pick.Kind }) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 				"step 3 asks %s again, and it is not installed and free now (`mesh models`): wait for it, or review the fix commits yourself (`git diff %s..%s`)",
-				kind, short(done[0].Head), short(pr.Head)))
+				pick.Kind, short(done[0].Head), short(pr.Head)))
 		}
 		job.reuse, job.since = done[0], done[0].Head
 		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
 	}
-	if kind == "" {
+	if pick.Kind == "" {
 		return nil, invalid("no CLI to review with: none is installed and free (`mesh models`)")
 	}
-	cm.Reviewers = kind
+	job.pick = &pick
+	cm.Reviewers = pick.Kind
 	if note != "" {
 		if body != "" {
 			body = note + "\n\n" + body
@@ -182,27 +168,73 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	return d.reviewRoundOf(ctx, actor, cm, body, job)
 }
 
-// firstOther is the first kind of kinds that isn't `not`, else the first (an empty `not` takes the first).
-func firstOther(kinds []string, not string) string {
-	for _, k := range kinds {
-		if k != not {
-			return k
+// answeringPick is the reviewer of an ask's first member that answered: its CLI and the model it ran on.
+func answeringPick(a *v1.Ask) reviewerPick {
+	for _, m := range a.Members {
+		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
+			return newPick(m.Kind, m.Model, false)
 		}
 	}
-	if len(kinds) > 0 {
-		return kinds[0]
-	}
-	return ""
+	return reviewerPick{}
 }
 
-func otherThan(kinds []string, not string) []string {
-	var out []string
-	for _, k := range kinds {
-		if k != not {
-			out = append(out, k)
+// firstOtherPick is step 1's reviewer: the first pick of another CLI than the author's, and of another family when
+// one is there, else the first of another CLI, else the first.
+func firstOtherPick(all []reviewerPick, author reviewerAuthor) reviewerPick {
+	af := author.family()
+	for _, p := range all {
+		if p.Kind != author.Kind && p.Family != af {
+			return p
 		}
 	}
-	return out
+	for _, p := range all {
+		if p.Kind != author.Kind {
+			return p
+		}
+	}
+	if len(all) > 0 {
+		return all[0]
+	}
+	return reviewerPick{}
+}
+
+// otherFamilyPick is step 2's reviewer: a model of another family than the one that reviewed in step 1, on any CLI
+// (OpenCode's Hy4 after its DeepSeek is one) but another CLI first, the author's family last, Claude after the CLIs that cost nothing
+// against its plan. With none left, the author's own CLI in a fresh session, else step 1's again.
+func (d *Daemon) otherFamilyPick(r store.Reader, all []reviewerPick, first reviewerPick, author reviewerAuthor, tier, top, off string) reviewerPick {
+	kinds := make([]string, 0, len(all))
+	for _, p := range all {
+		kinds = append(kinds, p.Kind)
+	}
+	rank := func(k string) int {
+		r := 1
+		switch {
+		case k == "claude":
+			r = 2
+		case k == author.Kind:
+			r = 3
+		}
+		if k == first.Kind {
+			r += 10 // another CLI is another harness: the same CLI on another family only when no other CLI has one
+		}
+		return r
+	}
+	sort.SliceStable(kinds, func(i, j int) bool { return rank(kinds[i]) < rank(kinds[j]) })
+	taken := map[string]bool{first.Family: true}
+	for _, k := range kinds {
+		if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok && p.Family != first.Family && p.Family != author.family() {
+			return p
+		}
+	}
+	for _, k := range kinds { // only the author's family is left
+		if p, ok := d.resolvePick(r, k, tier, top, off, taken, reviewerAuthor{}); ok && p.Family != first.Family {
+			return p
+		}
+	}
+	if author.Kind != "" {
+		return newPick(author.Kind, "", false) // no other family installed: the author's own CLI, in a fresh session
+	}
+	return first
 }
 
 // relayHint is the line under a relay step's result: what the root does next.
