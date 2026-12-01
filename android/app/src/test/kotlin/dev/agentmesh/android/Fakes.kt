@@ -22,8 +22,7 @@ import dev.agentmesh.gen.agentmesh.v1.ListMessagesResponse
 import dev.agentmesh.gen.agentmesh.v1.Message
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.Setting
-import dev.agentmesh.gen.agentmesh.v1.Schedule
-import dev.agentmesh.gen.agentmesh.v1.ScheduleRun
+import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import dev.agentmesh.gen.agentmesh.v1.SubscribeEventsResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -61,35 +60,22 @@ class RecordingApi : MeshApi {
     var revokedSelf = 0
     var failRevokeSelf: Exception? = null
 
-    /** The host's schedules, and the toggles the screen asked for. */
-    var schedules: List<Schedule> = emptyList()
-    var scheduleRuns: Map<String, List<ScheduleRun>> = emptyMap()
-    val scheduleToggles = mutableListOf<Pair<String, Boolean>>()
-    var schedulesError: Exception? = null
+    /** What `SetMode` was asked ((mode, runId, repo)), and what the host answers; [modeError] makes it fail. */
+    val modeCalls = mutableListOf<Triple<String, String, String>>()
+    var modeAnswer: SetModeResponse = SetModeResponse.newBuilder().setMode("balanced").setSource("host").build()
+    var modeError: Exception? = null
 
     override suspend fun revokeSelf() {
         failRevokeSelf?.let { throw it }
         revokedSelf++
     }
 
-    override suspend fun listSchedules(): List<Schedule> {
-        schedulesError?.let { throw it }
-        return schedules
-    }
-
-    override suspend fun listScheduleRuns(scheduleId: String, limit: Int): List<ScheduleRun> =
-        scheduleRuns[scheduleId].orEmpty().take(limit)
-
-    override suspend fun enableSchedule(id: String): Schedule {
-        schedulesError?.let { throw it }
-        scheduleToggles += id to true
-        return schedules.first { it.id == id }
-    }
-
-    override suspend fun disableSchedule(id: String): Schedule {
-        schedulesError?.let { throw it }
-        scheduleToggles += id to false
-        return schedules.first { it.id == id }
+    override suspend fun setMode(mode: String, runId: String, repo: String): SetModeResponse {
+        modeError?.let { throw it }
+        modeCalls += Triple(mode, runId, repo)
+        // A write is remembered, as the host does: the next read of the run's mode says it is the run's own.
+        if (mode.isNotEmpty() && repo.isEmpty()) modeAnswer = if (mode == "inherit") SetModeResponse.newBuilder().setMode("balanced").setSource("host").build() else modeAnswer.toBuilder().setMode(mode).setSource("run").build()
+        return if (mode.isNotEmpty() && mode != "inherit" && repo.isNotEmpty()) modeAnswer.toBuilder().setMode(mode).setSource("project $repo").build() else modeAnswer
     }
 
     override suspend fun hello(): HelloResponse = CompletableDeferred<HelloResponse>().await()
@@ -439,6 +425,10 @@ class RecordingApi : MeshApi {
     val runsStarted = java.util.Collections.synchronizedList(mutableListOf<String>())
     @Volatile var failStartRun: Exception? = null
 
+    /** Whether each StartRun asked for a title of the host's own making. */
+    val autoTitles = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+    override suspend fun startRun(title: String, autoTitle: Boolean): dev.agentmesh.gen.agentmesh.v1.Run { autoTitles += autoTitle; return startRun(title) }
+
     override suspend fun startRun(title: String): dev.agentmesh.gen.agentmesh.v1.Run {
         failStartRun?.let { throw it }
         runsStarted += title
@@ -450,6 +440,15 @@ class RecordingApi : MeshApi {
     val spawnProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
     val switchProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
     @Volatile var failSpawn: Exception? = null
+    /** Each SpawnAgent whole, with the effort, base, launch and group `spawns` leaves out. */
+    val specs = java.util.Collections.synchronizedList(mutableListOf<dev.agentmesh.android.net.SpawnSpec>())
+    override suspend fun spawn(s: dev.agentmesh.android.net.SpawnSpec): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse { specs += s; return super.spawn(s) }
+
+    /** Each restart with new launch arguments: "<agent> <args…>". */
+    val restarts = java.util.Collections.synchronizedList(mutableListOf<String>())
+    override suspend fun restartWith(agent: String, launch: List<String>): dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse {
+        restarts += (listOf(agent) + launch).joinToString(" "); return dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse.getDefaultInstance()
+    }
 
     @Volatile var profiles: List<dev.agentmesh.gen.agentmesh.v1.Profile> = emptyList()
     override suspend fun listProfiles(): List<dev.agentmesh.gen.agentmesh.v1.Profile> = profiles

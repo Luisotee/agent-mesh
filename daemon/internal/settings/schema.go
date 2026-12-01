@@ -543,7 +543,7 @@ func DefaultLeaves() []Leaf {
 				return CheckLaunchArgs(kind, args)
 			}})
 	}
-	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Type: JSON, Default: map[string]any{},
+	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
 	ls = append(ls, planLeaves()...)

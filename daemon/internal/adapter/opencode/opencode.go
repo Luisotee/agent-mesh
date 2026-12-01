@@ -964,6 +964,8 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		// of the project's config under this variable (`opencode debug config`: plugin, mcp, command, formatter and
 		// permission come back empty); the mesh's own config comes by OPENCODE_CONFIG_CONTENT, which stays.
 		env["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1"
+		// Skills of the project's `.claude/` and `.agents/` load whatever that says (checked live on 1.19.6).
+		env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] = "1"
 	}
 	if adapter.ReadOnly(m.Role) || m.DenyEdits {
 		perm, err := PermissionJSON(m.Cwd, m.Repo, env["AGENT_MESH_RUN_DIR"], !adapter.ReadOnly(m.Role))
@@ -989,9 +991,27 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{
-		Argv: argv,
-		Env:  env,
+		Argv:          argv,
+		Env:           env,
+		WorktreeFiles: readOnlyFiles(m),
 	}), nil
+}
+
+// readOnlyFiles blanks the `opencode.json` and `opencode.jsonc` of a PR head in a read-only agent's own worktree.
+// OPENCODE_DISABLE_PROJECT_CONFIG only reaches 1.19.6's legacy config loader (`opencode debug config`): the runtime's
+// `@opencode/v2/Config` still imports the plugins of those files and of `.opencode/` (checked live, also with
+// OPENCODE_PURE=1). The daemon quarantines `.opencode/` itself (`applyReadOnlyFences`), as a directory is no file.
+func readOnlyFiles(m *adapterv1.PlanLaunchRequest) []*adapterv1.WorktreeFile {
+	if !adapter.ReadOnly(m.Role) || !adapter.FencedWorktree(m.Cwd, m.Repo, m.Env) {
+		return nil
+	}
+	var files []*adapterv1.WorktreeFile
+	for _, rel := range []string{"opencode.json", "opencode.jsonc"} {
+		if nf := adapter.NeutralFile(m.Cwd, rel, "{}\n"); nf != nil {
+			files = append(files, nf)
+		}
+	}
+	return files
 }
 
 // ── session lookup and db inspection ──

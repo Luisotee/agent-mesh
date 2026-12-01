@@ -326,6 +326,9 @@ func TestAReadOnlyOpenCodeAgentIgnoresTheProjectsConfig(t *testing.T) {
 			if got := res.Msg.Env["OPENCODE_DISABLE_PROJECT_CONFIG"]; got != c.want {
 				t.Errorf("%v deny=%v resume=%q: OPENCODE_DISABLE_PROJECT_CONFIG = %q, want %q", c.role, c.deny, resume, got, c.want)
 			}
+			if got := res.Msg.Env["OPENCODE_DISABLE_EXTERNAL_SKILLS"]; got != c.want {
+				t.Errorf("%v deny=%v resume=%q: OPENCODE_DISABLE_EXTERNAL_SKILLS = %q, want %q", c.role, c.deny, resume, got, c.want)
+			}
 			if !strings.Contains(res.Msg.Env["OPENCODE_CONFIG_CONTENT"], `"external_directory"`) {
 				t.Errorf("%v: the mesh's own config is gone: %s", c.role, res.Msg.Env["OPENCODE_CONFIG_CONTENT"])
 			}
@@ -503,6 +506,13 @@ func TestTheEditGuardRefusesAShellCommandThatWritesTheRepo(t *testing.T) {
 		`echo hi | tee ` + repo + `/f`, `dd if=x of=` + repo + `/f`, `ls && rm ` + repo + `/f`, `install -m 644 a ` + repo + `/b`,
 		`ln -s a ` + repo + `/l`, `sudo rm ` + repo + `/f`, `FOO=1 git -C ` + repo + ` checkout .`, `mkdir ` + repo + `/new`,
 		`cd ` + repo + ` && rm f`, `truncate -s 0 ` + repo + `/f`, `cd ` + repo + `/sub && cp a b`,
+		// the residual holes: a bare `cd`, `cd -`, an absolute -C after an unreadable cd, the attached and the value forms
+		`cd - && echo x > f`, `cd && echo x > f`, `cd $SOMEWHERE && git -C ` + repo + ` checkout -- .`,
+		`git -C` + repo + ` checkout .`, `cd $SOMEWHERE && git --work-tree=` + repo + ` checkout .`,
+		`git --git-dir /x/.git -C ` + repo + ` reset --hard`, `cd $SOMEWHERE && git --work-tree=$DIR -C ` + repo + ` clean -fd`,
+		`cp -t` + repo + ` a b`, `cp -rt ` + repo + ` a b`, `cp --target-directory=` + repo + ` a b`, `install -d ` + repo + `/d ` + wt + `/d`,
+		`cd ` + repo + ` && ln -s ` + wt + `/f`, `(cd ` + repo + ` && rm f)`, `(cd /x) && cd ` + repo + ` && rm f`,
+		`cd ` + repo + ` && chmod 644 f`, `chmod -R 755 ` + repo + `/bin`, `chown u:g ` + repo + `/f`, `cd ` + repo + ` && truncate -s 0 f`,
 	}
 	passed := []string{
 		`git -C ` + repo + ` diff`, `git -C ` + repo + ` log --oneline`, `git -C ` + repo + ` status`, `git -C ` + repo + ` show HEAD`,
@@ -516,6 +526,11 @@ func TestTheEditGuardRefusesAShellCommandThatWritesTheRepo(t *testing.T) {
 		`git status && git log -1`, `cd ` + repo + ` && cat f.go | grep x`, `cd ` + repo + ` && cp f ` + wt + `/f`,
 		`go test ./... > test.log; cd ` + repo + `; git status`, `echo x > f; cd ` + repo + ` && git log -1`,
 		`cd ` + repo + ` && git diff; cd ` + wt + ` && echo x > f`, `git -C ` + repo + `-other checkout .`, `ls ` + repo + ` > /tmp/ls`, `go test ./... 2>&1 | tail`,
+		// a subshell's cd ends with it; chmod's mode, chown's owner, truncate's size and install's mode are no paths
+		`(cd ` + repo + ` && git diff) && rm f`, `(cd ` + repo + ` && git diff); echo x > test.log`, `(cd ` + repo + `; ls) && cp a b`,
+		`cd ` + repo + ` && chmod 644 ` + wt + `/f`, `cd ` + repo + ` && chown u ` + wt + `/f`, `cd ` + repo + ` && truncate -s 0 ` + wt + `/f`,
+		`cd ` + repo + ` && install -m 644 a ` + wt + `/b`, `cd ` + repo + ` && ln -s a ` + wt + `/l`, `cd $SOMEWHERE && git -C $DIR checkout .`,
+		`cd ` + wt + ` && ln -s ` + repo + `/f`, `cp -rt ` + wt + ` ` + repo + `/a`, `install -d ` + wt + `/d`, `rsync -t a ` + wt + `/b`,
 	}
 	script := `import(process.argv[1]).then(async (m) => {
   const hook = (await m.EditGuard({ directory: process.argv[3] }))["tool.execute.before"]
@@ -559,6 +574,49 @@ func TestTheEditGuardRefusesAShellCommandThatWritesTheRepo(t *testing.T) {
 	for _, c := range []string{`git -C ` + repo + ` checkout -- .`, `sed -i s/a/b/ ` + repo + `/f.go`} {
 		if got[c] {
 			t.Errorf("with no AGENT_MESH_REPO: refused %s", c)
+		}
+	}
+}
+
+// OpenCode 1.19.6's runtime reads `opencode.json` and `opencode.jsonc` whatever OPENCODE_DISABLE_PROJECT_CONFIG says
+// (checked live): a read-only agent in a worktree of its own gets the ones the head has blanked, a worker, or an agent in
+// the main checkout, none.
+func TestAReadOnlyOpenCodeAgentBlanksTheHeadsOpenCodeJSON(t *testing.T) {
+	wt, repo := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(wt, "opencode.json"), []byte(`{"plugin":["file:///x.js"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "opencode.jsonc"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	plan := func(role agentmeshv1.AgentRole, cwd, repo string) []*adapterv1.WorktreeFile {
+		res, err := New().PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "a", Role: role, Cwd: cwd, Repo: repo, Binary: "/opt/opencode"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.WorktreeFiles
+	}
+	for _, role := range []agentmeshv1.AgentRole{agentmeshv1.AgentRole_AGENT_ROLE_ASKER, agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER} {
+		files := plan(role, wt, repo)
+		if len(files) != 2 || files[0].Path != "opencode.json" || files[1].Path != "opencode.jsonc" {
+			t.Fatalf("%v: %v", role, files)
+		}
+		for _, f := range files {
+			if string(f.Content) != "{}\n" || !f.GitExclude || f.MergeTracked {
+				t.Errorf("%v: %+v", role, f)
+			}
+		}
+		if got := plan(role, t.TempDir(), repo); len(got) != 0 {
+			t.Errorf("%v: a head with no opencode.json got %v", role, got)
+		}
+		if got := plan(role, wt, wt); len(got) != 0 {
+			t.Errorf("%v: the main checkout itself is never rewritten: %v", role, got)
+		}
+	}
+	for _, role := range []agentmeshv1.AgentRole{agentmeshv1.AgentRole_AGENT_ROLE_WORKER, agentmeshv1.AgentRole_AGENT_ROLE_ROOT} {
+		if got := plan(role, wt, repo); len(got) != 0 {
+			t.Errorf("%v keeps its own repo's config: %v", role, got)
 		}
 	}
 }

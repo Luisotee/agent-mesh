@@ -57,7 +57,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.GroupRow
+import dev.agentmesh.android.derive.HostSection
+import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.LeadRow
+import dev.agentmesh.android.derive.buildHosts
+import dev.agentmesh.android.derive.groupsOf
+import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.net.toJson
 import dev.agentmesh.android.derive.ProjectRow
 import dev.agentmesh.android.derive.QuotaTone
 import dev.agentmesh.android.derive.ShellRow
@@ -115,12 +122,14 @@ data class SidebarModel(
     val hosts: List<HostStatus>, val projects: List<ProjectRow>, val waiting: List<WaitingItem>, val unread: Int = 0,
     /** What each idle agent waits on, by host: the row's words, and which idle ones are live. */
     val agentWaits: Map<String, Map<String, AgentWait>> = emptyMap(),
+    /** The same projects by host: its Setup chat, its super projects, then the projects no group holds (what the drawer draws when not searching). */
+    val sections: List<HostSection> = emptyList(),
 ) {
     /** More than one host is paired: rows carry a host badge. */
     val many: Boolean get() = hosts.size > 1
     /** Hosts are paired but none has said anything yet. */
     val loading: Boolean get() = hosts.isNotEmpty() && hosts.all { it.loading }
-    val runs: List<LeadRow> get() = projects.flatMap { it.runs }.distinctBy { it.hostId to it.run.id }.sortedWith(compareByDescending<LeadRow> { it.needs > 0 }.thenByDescending { it.last })
+    val runs: List<LeadRow> get() = projects.flatMap { it.runs }.distinctBy { it.hostId to it.run.id }.sortedWith(compareByDescending<LeadRow> { it.created }.thenBy { it.run.id })
 }
 
 private fun noteOf(c: ConnState): String = when (c) {
@@ -153,7 +162,7 @@ fun rememberSidebar(): SidebarModel {
                 val w = waitingFor(s)
                 val name = rt.host?.name ?: rt.hostId
                 val up = s.conn is ConnState.Ready
-                side.add(SidebarHost(rt.hostId, name, up, !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting, s.runs, s.agents, w.mapTo(HashSet()) { it.agent.id }, s.agentWaits, s.shells.orEmpty().map { ShellRow(it.id, it.repo, if (it.hasStartedAt()) it.startedAt.seconds * 1000 else 0L, it.exited) }, s.pullRequests))
+                side.add(SidebarHost(rt.hostId, name, up, !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting, s.runs, s.agents, w.mapTo(HashSet()) { it.agent.id }, s.agentWaits, s.shells.orEmpty().map { ShellRow(it.id, it.repo, if (it.hasStartedAt()) it.startedAt.seconds * 1000 else 0L, it.exited) }, s.pullRequests, groupsOf(s.settings["projects.groups"]?.takeIf { it.isSet }?.value?.toJson())))
                 status.add(
                     HostStatus(
                         rt.hostId, name, up, !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting, isReadOnlyDevice(s), noteOf(s.conn),
@@ -165,7 +174,7 @@ fun rememberSidebar(): SidebarModel {
                 unread += s.activity.count { it.notice.forUser && it.seq > (seen[rt.hostId] ?: 0L) }
             }
             rts.forEachIndexed { i, rt -> waitsByHost[rt.hostId] = states[i].agentWaits }
-            SidebarModel(status, buildProjects(side, pins), waiting, unread, waitsByHost)
+            SidebarModel(status, buildProjects(side, pins), waiting, unread, waitsByHost, buildHosts(side, pins))
         }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }
     // Until the first model is built, the paired hosts are loading (not "no hosts").
@@ -182,6 +191,10 @@ class SidebarActions(
     val newLead: (hostId: String, repo: String) -> Unit,
     val addAgent: (hostId: String, runId: String) -> Unit,
     val addProject: (hostId: String) -> Unit,
+    /** A draft in a super project: a lead when [kind] is empty, else a plain agent on that CLI. */
+    val newInGroup: (hostId: String, group: String, kind: String) -> Unit = { _, _, _ -> },
+    /** The Setup row: starts the first-run assistant, or finds the one that runs, and opens its chat. */
+    val startSetup: (hostId: String) -> Unit = {},
     /** A plain agent on [kind] in the project at [repo]: a CLI like in a terminal, no task and no mesh. */
     val newAgent: (hostId: String, repo: String, kind: String) -> Unit = { _, _, _ -> },
     /** The Activity list: what the hosts decided to tell the user. */
@@ -243,10 +256,11 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
                 item(key = "waiting-divider") { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             }
             if (model.loading) item(key = "loading") { SkeletonRows("Loading the projects", Modifier.padding(horizontal = 16.dp), rows = 4) }
-            else if (shown.isEmpty() && hiddenRows.isEmpty() && model.hosts.isNotEmpty()) item(key = "none") {
+            else if (shown.isEmpty() && hiddenRows.isEmpty() && model.hosts.isNotEmpty() && (searching || model.sections.all { it.groups.isEmpty() && it.projects.isEmpty() })) item(key = "none") {
                 Text(if (searching) "Nothing matches." else "No projects yet. Start a lead with +.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            shown.forEach { p -> projectItems(p, model, current, a, searching, flipped, { k -> flipped = if (k in flipped) flipped - k else flipped + k }, endedOpen, { k -> endedOpen = if (k in endedOpen) endedOpen - k else endedOpen + k }) }
+            if (!searching) model.sections.forEach { sec -> sectionItems(sec, model, current, a, hidden, flipped, { k -> flipped = if (k in flipped) flipped - k else flipped + k }, endedOpen, { k -> endedOpen = if (k in endedOpen) endedOpen - k else endedOpen + k }) }
+            else shown.forEach { p -> projectItems(p, model, current, a, searching, flipped, { k -> flipped = if (k in flipped) flipped - k else flipped + k }, endedOpen, { k -> endedOpen = if (k in endedOpen) endedOpen - k else endedOpen + k }) }
             if (hiddenRows.isNotEmpty()) {
                 item(key = "hidden") {
                     TextButton(onClick = { showHidden = !showHidden }, Modifier.padding(horizontal = 8.dp).testTag("hidden-fold")) { Text("${if (showHidden) "▾" else "▸"} Hidden projects (${hiddenRows.size})") }
@@ -272,12 +286,7 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
                 IconButton(onClick = { menu = true }, Modifier.testTag("sidebar-new")) { Icon(Icons.Default.Add, "New") }
                 DropdownMenu(menu, { menu = false }) {
                     val writable = model.hosts.filter { !it.readOnly }
-                    writable.forEach { h ->
-                        DropdownMenuItem(text = { Text(if (model.many) "New lead on ${h.name}" else "New lead") }, onClick = { menu = false; a.newLead(h.hostId, "") })
-                    }
-                    writable.forEach { h ->
-                        DropdownMenuItem(text = { Text(if (model.many) "Add a project on ${h.name}…" else "Add a project…") }, onClick = { menu = false; a.addProject(h.hostId) })
-                    }
+                    writable.forEach { h -> NewMenuItems(h, model.many, a) { menu = false } }
                     if (writable.isEmpty()) DropdownMenuItem(text = { Text(if (model.hosts.isEmpty()) "Pair a host in Settings first" else "This device is read-only") }, enabled = false, onClick = {})
                 }
             }
@@ -286,14 +295,102 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
     }
 }
 
+/** A host's "new" entries: a lead, a plain agent per CLI it has (each opens a draft chat, nothing starts before the first message), a project. */
+@Composable
+private fun NewMenuItems(h: HostStatus, many: Boolean, a: SidebarActions, dismiss: () -> Unit) {
+    val on = if (many) " on ${h.name}" else ""
+    DropdownMenuItem(text = { Text("New lead$on") }, onClick = { dismiss(); a.newLead(h.hostId, "") }, modifier = Modifier.testTag("new-lead-${h.hostId}"))
+    h.clis.forEach { kind ->
+        DropdownMenuItem(text = { Text("New ${cliName(kind)} agent$on") }, onClick = { dismiss(); a.newAgent(h.hostId, "", kind) }, modifier = Modifier.testTag("new-agent-${h.hostId}-$kind"))
+    }
+    DropdownMenuItem(text = { Text(if (many) "Add a project on ${h.name}…" else "Add a project…") }, onClick = { dismiss(); a.addProject(h.hostId) })
+}
+
+/** One host in the drawer: its name (always), an offline chip and its + menu, the Setup chat, its super projects as trees, then its other projects. */
+private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
+    sec: HostSection, model: SidebarModel, current: Pair<String, String>?, a: SidebarActions, hidden: Set<String>,
+    flipped: Set<String>, flip: (String) -> Unit, endedOpen: Set<String>, flipEnded: (String) -> Unit,
+) {
+    val host = model.hosts.firstOrNull { it.hostId == sec.hostId }
+    val readOnly = host?.readOnly == true
+    item(key = "host:${sec.hostId}", contentType = "host") { HostHeader(sec, host, model.many, readOnly, a) }
+    item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a) }
+    sec.groups.forEach { g ->
+        val open = g.projects.any { it.runs.isNotEmpty() || it.shells.isNotEmpty() } != (g.key in flipped)
+        item(key = "g:${g.key}", contentType = "group") { GroupHeader(g, host, open, readOnly, a) { flip(g.key) } }
+        if (open) g.projects.forEach { p -> projectItems(p, model, current, a, false, flipped, flip, endedOpen, flipEnded, inset = 12) }
+    }
+    sec.projects.filter { it.needs > 0 || it.key !in hidden }.forEach { p -> projectItems(p, model, current, a, false, flipped, flip, endedOpen, flipEnded) }
+}
+
+@Composable
+private fun HostHeader(sec: HostSection, host: HostStatus?, many: Boolean, readOnly: Boolean, a: SidebarActions) {
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp).testTag("host-${sec.hostName}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(sec.hostName.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!sec.up && !sec.loading) Chip("offline", stateColors.needs)
+        Box(Modifier.weight(1f))
+        if (!readOnly && host != null) Box {
+            IconButton(onClick = { menu = true }, Modifier.size(36.dp).testTag("host-new-${sec.hostName}")) { Icon(Icons.Default.Add, "New on ${sec.hostName}", Modifier.size(18.dp)) }
+            DropdownMenu(menu, { menu = false }) { NewMenuItems(host, false, a) { menu = false } }
+        }
+    }
+}
+
+/** The first-run assistant, above the projects: a chat of its own. Tapping starts it (or finds the one that runs) and opens it. */
+@Composable
+private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, String>?, readOnly: Boolean, a: SidebarActions) {
+    val lead = sec.setup?.lead
+    val here = lead != null && current == (sec.hostId to lead.id)
+    Row(
+        Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+            .clickable(enabled = lead != null || (!readOnly && sec.up)) { if (lead != null) a.openAgent(sec.hostId, lead.id, Tab.Chat) else a.startSetup(sec.hostId) }
+            .padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 8.dp).testTag("setup-${sec.hostName}"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, null), size = 18.dp)
+        else Text("✦", Modifier.width(18.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+        Text(if (many) "Setup · ${sec.hostName}" else "Setup", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A super project: the folders it holds as one tree, with a lead or an agent at the group. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GroupHeader(g: GroupRow, host: HostStatus?, open: Boolean, readOnly: Boolean, a: SidebarActions, onToggle: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).testTag("group-${g.name}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (open) "▾" else "▸", Modifier.width(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(g.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "Super project · ${g.projects.size} folders" + if (g.needs > 0) ", ${g.needs} need you" else "",
+                style = MaterialTheme.typography.bodySmall, color = if (g.needs > 0) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (!readOnly && host != null) Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu of ${g.name}") }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem(text = { Text("New lead here") }, onClick = { menu = false; a.newInGroup(g.hostId, g.name, "") }, modifier = Modifier.testTag("group-new-lead-${g.name}"))
+                host.clis.forEach { kind ->
+                    DropdownMenuItem(text = { Text("New ${cliName(kind)} agent here") }, onClick = { menu = false; a.newInGroup(g.hostId, g.name, kind) }, modifier = Modifier.testTag("group-new-agent-${g.name}-$kind"))
+                }
+            }
+        }
+    }
+}
+
 private fun androidx.compose.foundation.lazy.LazyListScope.projectItems(
     p: ProjectRow, model: SidebarModel, current: Pair<String, String>?, a: SidebarActions,
     searching: Boolean, flipped: Set<String>, flip: (String) -> Unit,
-    endedOpen: Set<String>, flipEnded: (String) -> Unit,
+    endedOpen: Set<String>, flipEnded: (String) -> Unit, inset: Int = 0,
 ) {
     // Open by default while something in it lives; a search shows what it found.
     val open = searching || ((p.runs.isNotEmpty() || p.shells.isNotEmpty()) != (p.key in flipped))
-    item(key = "p:${p.key}", contentType = "project") { ProjectHeader(p, model, open, a) { flip(p.key) } }
+    item(key = "p:${p.key}", contentType = "project") { ProjectHeader(p, model, open, a, inset) { flip(p.key) } }
     if (!open) return
     p.shells.forEachIndexed { i, sh -> item(key = "s:${p.key}:${sh.id}", contentType = "shell") { ShellItem(p.hostId, sh, shellLabel(sh, p.shells.size > 1, i), current, a, canAct = model.hosts.none { it.hostId == p.hostId && it.readOnly }) } }
     p.runs.forEach { r -> leadItems(r, p, current, a, model, endedOpen, flipEnded) }
@@ -345,7 +442,7 @@ private fun flatWorkers(rows: List<WorkerRow>, depth: Int): List<Pair<WorkerRow,
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProjectHeader(p: ProjectRow, model: SidebarModel, open: Boolean, a: SidebarActions, onToggle: () -> Unit) {
+private fun ProjectHeader(p: ProjectRow, model: SidebarModel, open: Boolean, a: SidebarActions, inset: Int, onToggle: () -> Unit) {
     val container = LocalContainer.current
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -354,7 +451,7 @@ private fun ProjectHeader(p: ProjectRow, model: SidebarModel, open: Boolean, a: 
     val live = p.runs.size
     val readOnly = model.hosts.any { it.hostId == p.hostId && it.readOnly }
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+        Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(start = (16 + inset).dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
             .testTag("project-${p.name}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -447,8 +544,8 @@ fun shellScreenId(shellId: String) = "shell:$shellId"
 @Composable
 private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
     val lead = r.lead
-    // The lead's row is marked when its chat is open and when the run's overview is.
-    val here = (lead != null && current == (r.hostId to lead.id)) || current == (r.hostId to "run:${r.run.id}")
+    // The lead's row is marked when its chat is open.
+    val here = (lead != null && current == (r.hostId to lead.id))
     var menu by remember { mutableStateOf(false) }
     val canAdd = canAct && r.run.status == RunStatus.RUN_STATUS_OPEN
     // The host counts a reopen that is on its way as a process: it refuses to delete the run.
@@ -463,7 +560,11 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
         ) {
             if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id]), size = 18.dp) else Box(Modifier.size(18.dp))
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(r.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Only a run's lead is one: a plain agent is the user's own conversation.
+                    if (lead != null && isLead(lead)) Chip("lead")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         lead?.let { statusSentence(it, waits[it.id]) } ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
@@ -471,6 +572,8 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
                     )
                     HelperChip(r.helpers)
                 }
+                // The lead's model and effort, short ("Opus 5.5 · high"), so the run says what it runs on.
+                if (lead != null) Text(modelLine(lead), Modifier.testTag("lead-model-${r.run.id}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (lead != null) VendorIcon(lead.kind, lead.model, size = 16.dp)
         }
@@ -565,13 +668,19 @@ private fun HelperChip(helpers: List<Agent>) {
 
 private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 
-/** One meter per quota line of each host, read every minute while the host is up: green, amber from the reserve, red when used up. A tap opens Usage and cost. */
+/**
+ * One row per provider of each host, read every minute while the host is up: the provider's mark and its tightest window as
+ * a meter (green, amber from the reserve, red when used up). A host that is up shows a skeleton row until its first reading,
+ * so the list above never jumps when it lands; the rest of the windows are on Usage and cost, which a tap opens.
+ */
 @Composable
 private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) -> Unit) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val container = LocalContainer.current
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
     val quotas = remember { mutableStateMapOf<String, List<QuotaSection>>() }
+    // A host whose reading failed shows nothing, not a skeleton that never ends.
+    val failed = remember { mutableStateMapOf<String, Boolean>() }
     model.hosts.forEach { h ->
         val rt = runtimes[h.hostId]
         androidx.compose.runtime.key(h.hostId) {
@@ -579,44 +688,42 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
                 // A host that is down has no reading to show: a frozen figure would pass for the current one.
                 if (!h.up || rt == null) { quotas.remove(h.hostId); return@LaunchedEffect }
                 // Out of view the reading goes: a reopened drawer shows nothing until a new one lands, not a stale figure.
-                if (!active) { quotas.remove(h.hostId); return@LaunchedEffect }
+                if (!active) { quotas.remove(h.hostId); failed.remove(h.hostId); return@LaunchedEffect }
                 // Read while the drawer is in view and the app started, not for a drawer nobody can see.
                 lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                   while (true) {
-                    try { quotas[h.hostId] = quotaSections(rt.awaitApi().getUsage(refresh = false)) } catch (e: CancellationException) { throw e } catch (e: Exception) { quotas.remove(h.hostId) }
+                    try { quotas[h.hostId] = quotaSections(rt.awaitApi().getUsage(refresh = false)); failed.remove(h.hostId) } catch (e: CancellationException) { throw e } catch (e: Exception) { quotas.remove(h.hostId); failed[h.hostId] = true }
                     delay(60_000)
                   }
                 }
             }
         }
     }
-    val shown = model.hosts.filter { quotas[it.hostId].orEmpty().isNotEmpty() }
+    // A host that is up and has not answered yet holds its place with a skeleton; one that failed or has nothing to show leaves none.
+    val shown = model.hosts.filter { it.up && failed[it.hostId] != true && (quotas[it.hostId] == null || quotas[it.hostId].orEmpty().isNotEmpty()) }
     if (shown.isEmpty()) return
     HorizontalDivider()
-    Column(Modifier.padding(vertical = 6.dp).testTag("quota-footer")) {
+    Column(Modifier.padding(vertical = 4.dp).testTag("quota-footer")) {
         shown.forEach { h ->
-            val sections = quotas.getValue(h.hostId)
-            Column(Modifier.fillMaxWidth().clickable { onUsage(h.hostId) }.padding(horizontal = 20.dp, vertical = 4.dp).testTag("quota-${h.name}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (model.many) Text(h.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                sections.forEach { section ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("quota-section-${section.name}")) {
+            val sections = quotas[h.hostId]
+            Column(Modifier.fillMaxWidth().clickable { onUsage(h.hostId) }.padding(horizontal = 20.dp, vertical = 2.dp).testTag("quota-${h.name}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (model.many) Text(h.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (sections == null) SkeletonLines("Reading the quotas", Modifier.testTag("quota-skeleton"), lines = 1)
+                else sections.forEach { section ->
+                    val r = section.lines.maxByOrNull { it.used } ?: return@forEach
+                    val color = when (r.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.testTag("quota-section-${section.name}").semantics { contentDescription = "${section.name}: " + quotaTip(r, System.currentTimeMillis()) { quotaDayAndTime.format(Date(it)) } },
+                    ) {
                         VendorIcon(kind = section.vendor, size = 14.dp)
-                        Text(section.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    section.lines.forEach { r ->
-                        val color = when (r.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.testTag("quota-line").semantics { contentDescription = quotaTip(r, System.currentTimeMillis()) { quotaDayAndTime.format(Date(it)) } },
-                        ) {
-                            Text(r.label, Modifier.width(72.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                                Box(Modifier.fillMaxHeight().fillMaxWidth((r.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
-                                // The reserve: where the host starts nothing new.
-                                if (r.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (r.reserve / 100f)).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)))
-                            }
-                            Text("${Math.round(r.used)}%", Modifier.width(36.dp), style = MaterialTheme.typography.labelSmall, color = if (r.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (r.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
+                        Text(r.label, Modifier.width(56.dp).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth((r.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
+                            // The reserve: where the host starts nothing new.
+                            if (r.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (r.reserve / 100f)).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)))
                         }
+                        Text("${Math.round(r.used)}%", Modifier.width(36.dp), style = MaterialTheme.typography.labelSmall, color = if (r.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (r.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
                     }
                 }
             }
