@@ -775,7 +775,10 @@ type Agent struct {
 	// plugin's as `<plugin>:<name>`. Empty for a built-in profile (the tiers, `<kind>-<tier>`) and a named model.
 	Profile string `protobuf:"bytes,49,opt,name=profile,proto3" json:"profile,omitempty"`
 	// The execution phase's profile: preset at spawn, or named at approval.
-	ExecProfile   string `protobuf:"bytes,50,opt,name=exec_profile,json=execProfile,proto3" json:"exec_profile,omitempty"`
+	ExecProfile string `protobuf:"bytes,50,opt,name=exec_profile,json=execProfile,proto3" json:"exec_profile,omitempty"`
+	// A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+	// no lifecycle pass starts, resumes, retires, compacts or counts it.
+	Bridge        bool `protobuf:"varint,51,opt,name=bridge,proto3" json:"bridge,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1158,6 +1161,13 @@ func (x *Agent) GetExecProfile() string {
 		return x.ExecProfile
 	}
 	return ""
+}
+
+func (x *Agent) GetBridge() bool {
+	if x != nil {
+		return x.Bridge
+	}
+	return false
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -4931,6 +4941,234 @@ func (x *DeviceRevoked) GetName() string {
 	return ""
 }
 
+// A host paired to this one (`mesh host add`): the other daemon's id, the route this host reaches it by, and the
+// last ping's result.
+type Host struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// This daemon's record id.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The other daemon's daemon_id.
+	HostId          string                 `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	Name            string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	CertFingerprint string                 `protobuf:"bytes,4,opt,name=cert_fingerprint,json=certFingerprint,proto3" json:"cert_fingerprint,omitempty"`
+	DirectUrl       string                 `protobuf:"bytes,5,opt,name=direct_url,json=directUrl,proto3" json:"direct_url,omitempty"`
+	RelayUrl        string                 `protobuf:"bytes,6,opt,name=relay_url,json=relayUrl,proto3" json:"relay_url,omitempty"`
+	RelayTcp        string                 `protobuf:"bytes,7,opt,name=relay_tcp,json=relayTcp,proto3" json:"relay_tcp,omitempty"`
+	AddedAt         *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	LastSeenAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	// The other daemon's version at the last ping, empty before one.
+	Version string `protobuf:"bytes,10,opt,name=version,proto3" json:"version,omitempty"`
+	// The last ping failed: the host did not answer.
+	Unreachable   bool   `protobuf:"varint,11,opt,name=unreachable,proto3" json:"unreachable,omitempty"`
+	LastError     string `protobuf:"bytes,12,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Host) Reset() {
+	*x = Host{}
+	mi := &file_agentmesh_v1_types_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Host) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Host) ProtoMessage() {}
+
+func (x *Host) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_types_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Host.ProtoReflect.Descriptor instead.
+func (*Host) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *Host) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Host) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *Host) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Host) GetCertFingerprint() string {
+	if x != nil {
+		return x.CertFingerprint
+	}
+	return ""
+}
+
+func (x *Host) GetDirectUrl() string {
+	if x != nil {
+		return x.DirectUrl
+	}
+	return ""
+}
+
+func (x *Host) GetRelayUrl() string {
+	if x != nil {
+		return x.RelayUrl
+	}
+	return ""
+}
+
+func (x *Host) GetRelayTcp() string {
+	if x != nil {
+		return x.RelayTcp
+	}
+	return ""
+}
+
+func (x *Host) GetAddedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AddedAt
+	}
+	return nil
+}
+
+func (x *Host) GetLastSeenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return nil
+}
+
+func (x *Host) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *Host) GetUnreachable() bool {
+	if x != nil {
+		return x.Unreachable
+	}
+	return false
+}
+
+func (x *Host) GetLastError() string {
+	if x != nil {
+		return x.LastError
+	}
+	return ""
+}
+
+// A run on a paired host that this one leads: the guest run the other host created for the bridge root, and the
+// run here it answers for. The bridge root's token is kept beside this daemon's state, not in the database.
+type RemoteRun struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// This daemon's host record id.
+	HostId string `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	// The run id on the other host (the guest run).
+	RunId string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// The run here that leads it; empty when the guest run has no local run yet.
+	LocalRunId string `protobuf:"bytes,4,opt,name=local_run_id,json=localRunId,proto3" json:"local_run_id,omitempty"`
+	// The bridge root's id on the other host.
+	BridgeAgentId string                 `protobuf:"bytes,5,opt,name=bridge_agent_id,json=bridgeAgentId,proto3" json:"bridge_agent_id,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoteRun) Reset() {
+	*x = RemoteRun{}
+	mi := &file_agentmesh_v1_types_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoteRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoteRun) ProtoMessage() {}
+
+func (x *RemoteRun) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_types_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoteRun.ProtoReflect.Descriptor instead.
+func (*RemoteRun) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_types_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *RemoteRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RemoteRun) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *RemoteRun) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RemoteRun) GetLocalRunId() string {
+	if x != nil {
+		return x.LocalRunId
+	}
+	return ""
+}
+
+func (x *RemoteRun) GetBridgeAgentId() string {
+	if x != nil {
+		return x.BridgeAgentId
+	}
+	return ""
+}
+
+func (x *RemoteRun) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
 var File_agentmesh_v1_types_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_types_proto_rawDesc = "" +
@@ -4969,7 +5207,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xe6\r\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xfe\r\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -5033,7 +5271,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vexecutor_id\x180 \x01(\tR\n" +
 	"executorId\x12\x18\n" +
 	"\aprofile\x181 \x01(\tR\aprofile\x12!\n" +
-	"\fexec_profile\x182 \x01(\tR\vexecProfile\"\xa8\x03\n" +
+	"\fexec_profile\x182 \x01(\tR\vexecProfile\x12\x16\n" +
+	"\x06bridge\x183 \x01(\bR\x06bridge\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +
@@ -5331,7 +5570,33 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"pairing_id\x18\x02 \x01(\tR\tpairingId\"@\n" +
 	"\rDeviceRevoked\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name*S\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x97\x03\n" +
+	"\x04Host\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12)\n" +
+	"\x10cert_fingerprint\x18\x04 \x01(\tR\x0fcertFingerprint\x12\x1d\n" +
+	"\n" +
+	"direct_url\x18\x05 \x01(\tR\tdirectUrl\x12\x1b\n" +
+	"\trelay_url\x18\x06 \x01(\tR\brelayUrl\x12\x1b\n" +
+	"\trelay_tcp\x18\a \x01(\tR\brelayTcp\x125\n" +
+	"\badded_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x12<\n" +
+	"\flast_seen_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSeenAt\x12\x18\n" +
+	"\aversion\x18\n" +
+	" \x01(\tR\aversion\x12 \n" +
+	"\vunreachable\x18\v \x01(\bR\vunreachable\x12\x1d\n" +
+	"\n" +
+	"last_error\x18\f \x01(\tR\tlastError\"\xd0\x01\n" +
+	"\tRemoteRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\x12\x15\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12 \n" +
+	"\flocal_run_id\x18\x04 \x01(\tR\n" +
+	"localRunId\x12&\n" +
+	"\x0fbridge_agent_id\x18\x05 \x01(\tR\rbridgeAgentId\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt*S\n" +
 	"\tRunStatus\x12\x1a\n" +
 	"\x16RUN_STATUS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fRUN_STATUS_OPEN\x10\x01\x12\x15\n" +
@@ -5385,7 +5650,7 @@ func file_agentmesh_v1_types_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_types_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_agentmesh_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_agentmesh_v1_types_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_agentmesh_v1_types_proto_goTypes = []any{
 	(RunStatus)(0),                // 0: agentmesh.v1.RunStatus
 	(AgentRole)(0),                // 1: agentmesh.v1.AgentRole
@@ -5443,47 +5708,49 @@ var file_agentmesh_v1_types_proto_goTypes = []any{
 	(*PushRegistration)(nil),      // 53: agentmesh.v1.PushRegistration
 	(*DevicePaired)(nil),          // 54: agentmesh.v1.DevicePaired
 	(*DeviceRevoked)(nil),         // 55: agentmesh.v1.DeviceRevoked
-	(*timestamppb.Timestamp)(nil), // 56: google.protobuf.Timestamp
-	(*Actor)(nil),                 // 57: agentmesh.v1.Actor
-	(*PendingCompaction)(nil),     // 58: agentmesh.v1.PendingCompaction
-	(*RootReset)(nil),             // 59: agentmesh.v1.RootReset
-	(*AgentCompacted)(nil),        // 60: agentmesh.v1.AgentCompacted
-	(*RootResetRequested)(nil),    // 61: agentmesh.v1.RootResetRequested
-	(*RootResetFinished)(nil),     // 62: agentmesh.v1.RootResetFinished
-	(*PullRequestChanged)(nil),    // 63: agentmesh.v1.PullRequestChanged
-	(*structpb.Value)(nil),        // 64: google.protobuf.Value
-	(ActorClass)(0),               // 65: agentmesh.v1.ActorClass
+	(*Host)(nil),                  // 56: agentmesh.v1.Host
+	(*RemoteRun)(nil),             // 57: agentmesh.v1.RemoteRun
+	(*timestamppb.Timestamp)(nil), // 58: google.protobuf.Timestamp
+	(*Actor)(nil),                 // 59: agentmesh.v1.Actor
+	(*PendingCompaction)(nil),     // 60: agentmesh.v1.PendingCompaction
+	(*RootReset)(nil),             // 61: agentmesh.v1.RootReset
+	(*AgentCompacted)(nil),        // 62: agentmesh.v1.AgentCompacted
+	(*RootResetRequested)(nil),    // 63: agentmesh.v1.RootResetRequested
+	(*RootResetFinished)(nil),     // 64: agentmesh.v1.RootResetFinished
+	(*PullRequestChanged)(nil),    // 65: agentmesh.v1.PullRequestChanged
+	(*structpb.Value)(nil),        // 66: google.protobuf.Value
+	(ActorClass)(0),               // 67: agentmesh.v1.ActorClass
 }
 var file_agentmesh_v1_types_proto_depIdxs = []int32{
-	56,  // 0: agentmesh.v1.RequestMeta.expires_at:type_name -> google.protobuf.Timestamp
+	58,  // 0: agentmesh.v1.RequestMeta.expires_at:type_name -> google.protobuf.Timestamp
 	0,   // 1: agentmesh.v1.Run.status:type_name -> agentmesh.v1.RunStatus
-	56,  // 2: agentmesh.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	57,  // 3: agentmesh.v1.Run.created_by:type_name -> agentmesh.v1.Actor
+	58,  // 2: agentmesh.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	59,  // 3: agentmesh.v1.Run.created_by:type_name -> agentmesh.v1.Actor
 	8,   // 4: agentmesh.v1.Run.autonomy:type_name -> agentmesh.v1.RunAutonomy
-	56,  // 5: agentmesh.v1.Run.headline_at:type_name -> google.protobuf.Timestamp
-	56,  // 6: agentmesh.v1.RunDecision.at:type_name -> google.protobuf.Timestamp
-	57,  // 7: agentmesh.v1.RunDecision.by:type_name -> agentmesh.v1.Actor
+	58,  // 5: agentmesh.v1.Run.headline_at:type_name -> google.protobuf.Timestamp
+	58,  // 6: agentmesh.v1.RunDecision.at:type_name -> google.protobuf.Timestamp
+	59,  // 7: agentmesh.v1.RunDecision.by:type_name -> agentmesh.v1.Actor
 	1,   // 8: agentmesh.v1.Agent.role:type_name -> agentmesh.v1.AgentRole
 	2,   // 9: agentmesh.v1.Agent.state:type_name -> agentmesh.v1.AgentState
-	56,  // 10: agentmesh.v1.Agent.last_activity:type_name -> google.protobuf.Timestamp
-	56,  // 11: agentmesh.v1.Agent.created_at:type_name -> google.protobuf.Timestamp
+	58,  // 10: agentmesh.v1.Agent.last_activity:type_name -> google.protobuf.Timestamp
+	58,  // 11: agentmesh.v1.Agent.created_at:type_name -> google.protobuf.Timestamp
 	2,   // 12: agentmesh.v1.Agent.state_before_compact:type_name -> agentmesh.v1.AgentState
 	3,   // 13: agentmesh.v1.Agent.phase:type_name -> agentmesh.v1.AgentPhase
 	12,  // 14: agentmesh.v1.Agent.pending_reopen:type_name -> agentmesh.v1.Reopen
-	58,  // 15: agentmesh.v1.Agent.pending_compaction:type_name -> agentmesh.v1.PendingCompaction
-	59,  // 16: agentmesh.v1.Agent.pending_reset:type_name -> agentmesh.v1.RootReset
-	59,  // 17: agentmesh.v1.Agent.last_reset:type_name -> agentmesh.v1.RootReset
+	60,  // 15: agentmesh.v1.Agent.pending_compaction:type_name -> agentmesh.v1.PendingCompaction
+	61,  // 16: agentmesh.v1.Agent.pending_reset:type_name -> agentmesh.v1.RootReset
+	61,  // 17: agentmesh.v1.Agent.last_reset:type_name -> agentmesh.v1.RootReset
 	11,  // 18: agentmesh.v1.Profile.stats:type_name -> agentmesh.v1.ProfileStats
-	56,  // 19: agentmesh.v1.Reopen.requested_at:type_name -> google.protobuf.Timestamp
-	57,  // 20: agentmesh.v1.Reopen.requested_by:type_name -> agentmesh.v1.Actor
-	57,  // 21: agentmesh.v1.Message.from:type_name -> agentmesh.v1.Actor
+	58,  // 19: agentmesh.v1.Reopen.requested_at:type_name -> google.protobuf.Timestamp
+	59,  // 20: agentmesh.v1.Reopen.requested_by:type_name -> agentmesh.v1.Actor
+	59,  // 21: agentmesh.v1.Message.from:type_name -> agentmesh.v1.Actor
 	4,   // 22: agentmesh.v1.Message.type:type_name -> agentmesh.v1.MessageType
-	56,  // 23: agentmesh.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	56,  // 24: agentmesh.v1.Message.delivered_at:type_name -> google.protobuf.Timestamp
-	56,  // 25: agentmesh.v1.Message.read_at:type_name -> google.protobuf.Timestamp
-	56,  // 26: agentmesh.v1.Message.wait_until:type_name -> google.protobuf.Timestamp
-	56,  // 27: agentmesh.v1.Event.time:type_name -> google.protobuf.Timestamp
-	57,  // 28: agentmesh.v1.Event.actor:type_name -> agentmesh.v1.Actor
+	58,  // 23: agentmesh.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	58,  // 24: agentmesh.v1.Message.delivered_at:type_name -> google.protobuf.Timestamp
+	58,  // 25: agentmesh.v1.Message.read_at:type_name -> google.protobuf.Timestamp
+	58,  // 26: agentmesh.v1.Message.wait_until:type_name -> google.protobuf.Timestamp
+	58,  // 27: agentmesh.v1.Event.time:type_name -> google.protobuf.Timestamp
+	59,  // 28: agentmesh.v1.Event.actor:type_name -> agentmesh.v1.Actor
 	30,  // 29: agentmesh.v1.Event.run_started:type_name -> agentmesh.v1.RunStarted
 	31,  // 30: agentmesh.v1.Event.agent_spawned:type_name -> agentmesh.v1.AgentSpawned
 	32,  // 31: agentmesh.v1.Event.agent_state_changed:type_name -> agentmesh.v1.AgentStateChanged
@@ -5503,13 +5770,13 @@ var file_agentmesh_v1_types_proto_depIdxs = []int32{
 	43,  // 45: agentmesh.v1.Event.run_stopped:type_name -> agentmesh.v1.RunStopped
 	45,  // 46: agentmesh.v1.Event.reserve_changed:type_name -> agentmesh.v1.ReserveChanged
 	47,  // 47: agentmesh.v1.Event.agent_role_changed:type_name -> agentmesh.v1.AgentRoleChanged
-	60,  // 48: agentmesh.v1.Event.agent_compacted:type_name -> agentmesh.v1.AgentCompacted
-	61,  // 49: agentmesh.v1.Event.root_reset_requested:type_name -> agentmesh.v1.RootResetRequested
-	62,  // 50: agentmesh.v1.Event.root_reset_finished:type_name -> agentmesh.v1.RootResetFinished
+	62,  // 48: agentmesh.v1.Event.agent_compacted:type_name -> agentmesh.v1.AgentCompacted
+	63,  // 49: agentmesh.v1.Event.root_reset_requested:type_name -> agentmesh.v1.RootResetRequested
+	64,  // 50: agentmesh.v1.Event.root_reset_finished:type_name -> agentmesh.v1.RootResetFinished
 	35,  // 51: agentmesh.v1.Event.doorbell_failed:type_name -> agentmesh.v1.DoorbellFailed
 	36,  // 52: agentmesh.v1.Event.doorbell_held:type_name -> agentmesh.v1.DoorbellHeld
 	21,  // 53: agentmesh.v1.Event.worktree_created:type_name -> agentmesh.v1.WorktreeCreated
-	63,  // 54: agentmesh.v1.Event.pull_request_changed:type_name -> agentmesh.v1.PullRequestChanged
+	65,  // 54: agentmesh.v1.Event.pull_request_changed:type_name -> agentmesh.v1.PullRequestChanged
 	17,  // 55: agentmesh.v1.Event.prompt_queued:type_name -> agentmesh.v1.PromptQueued
 	18,  // 56: agentmesh.v1.Event.prompt_typed:type_name -> agentmesh.v1.PromptTyped
 	19,  // 57: agentmesh.v1.Event.prompt_withdrawn:type_name -> agentmesh.v1.PromptWithdrawn
@@ -5522,10 +5789,10 @@ var file_agentmesh_v1_types_proto_depIdxs = []int32{
 	23,  // 64: agentmesh.v1.Event.agent_about_changed:type_name -> agentmesh.v1.AgentAboutChanged
 	24,  // 65: agentmesh.v1.Event.decision_recorded:type_name -> agentmesh.v1.DecisionRecorded
 	25,  // 66: agentmesh.v1.Event.mode_changed:type_name -> agentmesh.v1.ModeChanged
-	56,  // 67: agentmesh.v1.QueuedPrompt.created_at:type_name -> google.protobuf.Timestamp
-	57,  // 68: agentmesh.v1.QueuedPrompt.from:type_name -> agentmesh.v1.Actor
+	58,  // 67: agentmesh.v1.QueuedPrompt.created_at:type_name -> google.protobuf.Timestamp
+	59,  // 68: agentmesh.v1.QueuedPrompt.from:type_name -> agentmesh.v1.Actor
 	16,  // 69: agentmesh.v1.PromptQueued.prompt:type_name -> agentmesh.v1.QueuedPrompt
-	56,  // 70: agentmesh.v1.Worktree.created_at:type_name -> google.protobuf.Timestamp
+	58,  // 70: agentmesh.v1.Worktree.created_at:type_name -> google.protobuf.Timestamp
 	20,  // 71: agentmesh.v1.WorktreeCreated.worktree:type_name -> agentmesh.v1.Worktree
 	7,   // 72: agentmesh.v1.DecisionRecorded.decision:type_name -> agentmesh.v1.RunDecision
 	6,   // 73: agentmesh.v1.RunStarted.run:type_name -> agentmesh.v1.Run
@@ -5540,26 +5807,29 @@ var file_agentmesh_v1_types_proto_depIdxs = []int32{
 	3,   // 82: agentmesh.v1.AgentPhaseChanged.to:type_name -> agentmesh.v1.AgentPhase
 	1,   // 83: agentmesh.v1.AgentRoleChanged.from:type_name -> agentmesh.v1.AgentRole
 	1,   // 84: agentmesh.v1.AgentRoleChanged.to:type_name -> agentmesh.v1.AgentRole
-	64,  // 85: agentmesh.v1.SettingChanged.value:type_name -> google.protobuf.Value
-	64,  // 86: agentmesh.v1.SettingChanged.previous:type_name -> google.protobuf.Value
-	64,  // 87: agentmesh.v1.Setting.value:type_name -> google.protobuf.Value
-	64,  // 88: agentmesh.v1.Setting.default:type_name -> google.protobuf.Value
+	66,  // 85: agentmesh.v1.SettingChanged.value:type_name -> google.protobuf.Value
+	66,  // 86: agentmesh.v1.SettingChanged.previous:type_name -> google.protobuf.Value
+	66,  // 87: agentmesh.v1.Setting.value:type_name -> google.protobuf.Value
+	66,  // 88: agentmesh.v1.Setting.default:type_name -> google.protobuf.Value
 	50,  // 89: agentmesh.v1.Setting.schema:type_name -> agentmesh.v1.SettingSchema
-	56,  // 90: agentmesh.v1.Setting.updated_at:type_name -> google.protobuf.Timestamp
-	57,  // 91: agentmesh.v1.Setting.updated_by:type_name -> agentmesh.v1.Actor
-	65,  // 92: agentmesh.v1.Device.class:type_name -> agentmesh.v1.ActorClass
-	56,  // 93: agentmesh.v1.Device.created_at:type_name -> google.protobuf.Timestamp
-	56,  // 94: agentmesh.v1.Device.revoked_at:type_name -> google.protobuf.Timestamp
+	58,  // 90: agentmesh.v1.Setting.updated_at:type_name -> google.protobuf.Timestamp
+	59,  // 91: agentmesh.v1.Setting.updated_by:type_name -> agentmesh.v1.Actor
+	67,  // 92: agentmesh.v1.Device.class:type_name -> agentmesh.v1.ActorClass
+	58,  // 93: agentmesh.v1.Device.created_at:type_name -> google.protobuf.Timestamp
+	58,  // 94: agentmesh.v1.Device.revoked_at:type_name -> google.protobuf.Timestamp
 	53,  // 95: agentmesh.v1.Device.push:type_name -> agentmesh.v1.PushRegistration
-	56,  // 96: agentmesh.v1.PushRegistration.registered_at:type_name -> google.protobuf.Timestamp
-	56,  // 97: agentmesh.v1.PushRegistration.last_ok_at:type_name -> google.protobuf.Timestamp
-	56,  // 98: agentmesh.v1.PushRegistration.failing_since:type_name -> google.protobuf.Timestamp
+	58,  // 96: agentmesh.v1.PushRegistration.registered_at:type_name -> google.protobuf.Timestamp
+	58,  // 97: agentmesh.v1.PushRegistration.last_ok_at:type_name -> google.protobuf.Timestamp
+	58,  // 98: agentmesh.v1.PushRegistration.failing_since:type_name -> google.protobuf.Timestamp
 	52,  // 99: agentmesh.v1.DevicePaired.device:type_name -> agentmesh.v1.Device
-	100, // [100:100] is the sub-list for method output_type
-	100, // [100:100] is the sub-list for method input_type
-	100, // [100:100] is the sub-list for extension type_name
-	100, // [100:100] is the sub-list for extension extendee
-	0,   // [0:100] is the sub-list for field type_name
+	58,  // 100: agentmesh.v1.Host.added_at:type_name -> google.protobuf.Timestamp
+	58,  // 101: agentmesh.v1.Host.last_seen_at:type_name -> google.protobuf.Timestamp
+	58,  // 102: agentmesh.v1.RemoteRun.created_at:type_name -> google.protobuf.Timestamp
+	103, // [103:103] is the sub-list for method output_type
+	103, // [103:103] is the sub-list for method input_type
+	103, // [103:103] is the sub-list for extension type_name
+	103, // [103:103] is the sub-list for extension extendee
+	0,   // [0:103] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_types_proto_init() }
@@ -5616,7 +5886,7 @@ func file_agentmesh_v1_types_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_types_proto_rawDesc), len(file_agentmesh_v1_types_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   51,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

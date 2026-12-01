@@ -828,4 +828,15 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getExecProfileBytes();
+
+  /**
+   * <pre>
+   * A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+   * no lifecycle pass starts, resumes, retires, compacts or counts it.
+   * </pre>
+   *
+   * <code>bool bridge = 51 [json_name = "bridge"];</code>
+   * @return The bridge.
+   */
+  boolean getBridge();
 }
