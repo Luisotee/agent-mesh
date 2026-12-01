@@ -90,4 +90,48 @@ public interface ResetRootRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getFocusBytes();
+
+  /**
+   * <pre>
+   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+   * per model. Empty keeps the current model. Not with `compact`.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The model.
+   */
+  java.lang.String getModel();
+  /**
+   * <pre>
+   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+   * per model. Empty keeps the current model. Not with `compact`.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The bytes for model.
+   */
+  com.google.protobuf.ByteString
+      getModelBytes();
+
+  /**
+   * <pre>
+   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * </pre>
+   *
+   * <code>string why = 7 [json_name = "why"];</code>
+   * @return The why.
+   */
+  java.lang.String getWhy();
+  /**
+   * <pre>
+   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * </pre>
+   *
+   * <code>string why = 7 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  com.google.protobuf.ByteString
+      getWhyBytes();
 }

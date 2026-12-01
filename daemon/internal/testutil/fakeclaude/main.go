@@ -571,6 +571,10 @@ func run(line string, next func() string) {
 		prompt()
 		return
 	}
+	if strings.HasPrefix(line, "/model ") { // switches the model with no turn, as Claude Code's does
+		prompt()
+		return
+	}
 	if strings.HasPrefix(line, "/compact ") {
 		compact(strings.TrimPrefix(line, "/compact "))
 		prompt()

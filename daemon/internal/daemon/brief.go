@@ -348,6 +348,13 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			via = ", via " + lr.Via
 		}
 		out = append(out, "", fmt.Sprintf("## last reset (%s, %s%s)", when.AsTime().UTC().Format(time.RFC3339), orDash(lr.Outcome), via))
+		if lr.Model != "" {
+			line := fmt.Sprintf("root on %s since %s", lr.Model, when.AsTime().UTC().Format(time.RFC3339))
+			if lr.Why != "" {
+				line += ", because " + lr.Why
+			}
+			out = append(out, line)
+		}
 		if lr.Next != "" {
 			out = append(out, "next, as you said then: "+lr.Next)
 		}
