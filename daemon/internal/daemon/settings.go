@@ -223,8 +223,8 @@ var userOnlySettings = map[string]bool{
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 	if userOnlySettings[key] {
 		a := auth.ActorFrom(ctx)
-		if a == nil || (IsAgent(a.Class) && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId))) {
-			return denied("%s may be changed only by the user (an app or the CLI as a device) or by the setup agent", key)
+		if a == nil || (IsAgent(a.Class) && !d.setupMaySeePrivate(ctx, a)) {
+			return denied("%s may be changed only by the user (an app or the CLI as a device) or by the setup agent on a paid model", key)
 		}
 	}
 	if agentBarredSettings[key] {

@@ -84,6 +84,11 @@ func TestPrivateFilesReachOnlyAgentsAllowedToSeeThem(t *testing.T) {
 	if strings.Contains(brief(agents["cl"]), servers) {
 		t.Error("the brief still names the file after it was taken off the list")
 	}
+	// The agent that was told stays off free models though the list is empty now: what it read is in its conversation.
+	_, err = w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: agents["paid"].Id, Model: "opencode/beam-free"}))
+	if err == nil || !strings.Contains(err.Error(), "private.files") {
+		t.Errorf("a told agent moved onto a free model after the list was emptied: %v", err)
+	}
 }
 
 // An agent never changes what the others are pointed at: a worker's `mesh set private.files` is refused, and the

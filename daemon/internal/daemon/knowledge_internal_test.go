@@ -70,6 +70,12 @@ func TestTheFreeRefusalNamesTheListingOrThePrivateFiles(t *testing.T) {
 	}
 }
 
+func TestTheFreeRefusalOfAnAgentWithNoRepoReadsAsASentence(t *testing.T) {
+	if got := freeCause("", privateHolderListed); !strings.HasPrefix(got, "this agent was told") {
+		t.Errorf("%q", got)
+	}
+}
+
 func TestAPrivateFilesChangeEventLosesItsValuesForAnAgentAndOtherEventsPass(t *testing.T) {
 	v := structpb.NewStringValue("/srv/servers.md")
 	ev := &v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: "private.files", Value: v, Previous: v}}}

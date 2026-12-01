@@ -136,6 +136,31 @@ func (d *Daemon) modelIsPaid(model string) bool {
 	return known && costs[model] == opencode.CostPaid
 }
 
+// toldKey is the meta key that records an agent was given the private files' pointer. It outlives the setting and the
+// cost listing: an agent that read a private file keeps off free models even after the user empties `private.files`,
+// or while a restarted daemon has not read `opencode models` yet.
+func toldKey(agentID string) string { return "told_private:" + agentID }
+
+// markTold records that the agent was told of the private files (once). Best effort: a failure is logged.
+func (d *Daemon) markTold(r store.Reader, a *v1.Agent) {
+	if d.store == nil || a == nil {
+		return
+	}
+	if v, err := r.Meta(toldKey(a.Id)); err == nil && v != "" {
+		return
+	}
+	err := d.store.Write(context.Background(), nil, "", func(t *store.Tx) error { return t.PutMeta(toldKey(a.Id), "1") })
+	if err != nil {
+		d.log.Warn("recording that an agent was told of the private files", "agent", a.Name, "err", err)
+	}
+}
+
+// wasTold reports whether the agent was ever given the private files' pointer.
+func (d *Daemon) wasTold(r store.Reader, a *v1.Agent) bool {
+	v, err := r.Meta(toldKey(a.Id))
+	return err == nil && v != ""
+}
+
 // privateHolderListed stands for the reason in place of a `repos.no_free_models` entry: a paid-model agent that was
 // told of the private files keeps off free models.
 const privateHolderListed = "private.files"
@@ -146,7 +171,7 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		return off
 	}
-	if a.Kind == opencode.Kind && d.privateHolder(r, a) {
+	if a.Kind == opencode.Kind && (d.wasTold(r, a) || d.privateHolder(r, a)) {
 		return privateHolderListed
 	}
 	return ""
@@ -155,6 +180,9 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 // freeCause words why an agent may not run on a free model, for the refusals of freemodels.go: the repo listing, or
 // the private files it was told of.
 func freeCause(repo, listed string) string {
+	if repo == "" {
+		repo = "this agent"
+	}
 	if listed == privateHolderListed {
 		return repo + " was told where the user's private files are (`private.files`), and what a paid model read must not reach a free model, which may keep or train on prompts"
 	}
@@ -202,6 +230,7 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 	}
 	files := d.privateFor(r, a)
 	if len(files) > 0 {
+		d.markTold(r, a)
 		out += " Where the user's servers or credentials are described:"
 		for i, f := range files {
 			if i > 0 {
@@ -224,7 +253,11 @@ func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
 	if p := d.preferencesFile(r); p != "" {
 		out = append(out, "user's preferences (`preferences.file`): "+p+": read it, and add a lasting preference the user states to it in their words (or to the setting that holds it)")
 	}
-	for _, f := range d.privateFor(r, root) {
+	files := d.privateFor(r, root)
+	if len(files) > 0 {
+		d.markTold(r, root)
+	}
+	for _, f := range files {
 		line := "private file (`private.files`): " + d.path(f.Path)
 		if f.About != "" {
 			line += ", " + f.About
@@ -345,6 +378,10 @@ func (d *Daemon) withoutPrivate(text string, files []privateFile, keepNames bool
 	var needles []string
 	for _, f := range files {
 		needles = append(needles, f.Path, d.path(f.Path))
+		// An absolute path under the home is also written ~/…, and a rules file may use either.
+		if h := d.userHome(); h != "" && strings.HasPrefix(f.Path, h+"/") {
+			needles = append(needles, "~/"+strings.TrimPrefix(f.Path, h+"/"))
+		}
 	}
 	lines := strings.Split(text, "\n")
 	out := lines[:0:0]
@@ -375,7 +412,21 @@ func (d *Daemon) seesPrivateFiles(ctx context.Context) bool {
 	if !IsAgent(a.Class) {
 		return true
 	}
-	return a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)
+	return d.setupMaySeePrivate(ctx, a)
+}
+
+// setupMaySeePrivate reports whether the actor is the setup run's root on a model that may see the user's private
+// files: on OpenCode (or Claude on a Go model) only a model listed with a price, as for any agent told of them.
+func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
+	r := d.store.Read(ctx)
+	if a.Class != v1.ActorClass_ACTOR_CLASS_ROOT || !d.isSetupRun(r, a.RunId) {
+		return false
+	}
+	me, err := r.GetAgent(a.Id)
+	if err != nil || me == nil {
+		return false
+	}
+	return !((me.Kind == opencode.Kind || goModel(me.Kind, me.Model)) && !d.modelIsPaid(me.Model))
 }
 
 // redactPrivateEvent is ev without the values of a `private.files` change when the subscriber may not read them; any
