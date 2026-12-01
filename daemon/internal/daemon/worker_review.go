@@ -308,6 +308,9 @@ func workerRoundsUsed(r store.Reader, callerID, pr, except string) (int, error) 
 // no review, so it uses up none of the worker's rounds (the worker asks again, or the root moves it with `switch`).
 func stuckAtLimit(r store.Reader, a *v1.Ask) bool {
 	for _, m := range a.Members {
+		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
+			continue
+		}
 		if ag, err := r.GetAgent(m.AgentId); err == nil && ag.State == v1.AgentState_AGENT_STATE_LIMITED {
 			return true
 		}
