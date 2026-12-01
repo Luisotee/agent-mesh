@@ -1,30 +1,32 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { CircleAlert, ClipboardList, MessageCircleQuestion, ShieldQuestion } from 'lucide-react'
+import { CircleAlert, ClipboardList, GitPullRequest, MessageCircleQuestion, ShieldQuestion } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { decidePermission } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useApp, useHostState } from '@/context'
-import { joinWaiting, waitingCount, type Waiting } from '@/derive'
+import { heldForLead, joinWaiting, waitingCount, waitingTarget, type Waiting } from '@/derive'
 import { PermissionKind, type PendingPermission } from '@/gen/agentmesh/v1/mesh_pb'
-import type { HostRuntime } from '@/model'
+import { jumpTo, type HostRuntime } from '@/model'
 
 const LABEL: Record<Waiting['kind'], string> = {
   plan: 'sent a plan',
   question: 'asked a question',
   input: 'needs you in its terminal',
+  pr: 'has a pull request to merge',
 }
 
 const ICON = {
   plan: <ClipboardList className="size-4 text-primary" />,
   question: <MessageCircleQuestion className="size-4 text-state-needs" />,
   input: <CircleAlert className="size-4 text-state-needs" />,
+  pr: <GitPullRequest className="size-4 text-primary" />,
 }
 
 /**
  * What waits on the user, across the host's open runs (`label`: the host's name, with several hosts): the plans and questions to answer, the prompts to deal with.
- * An agent stopped at a permission prompt the host holds for its parent has Allow and Deny here (the parent may answer
- * first); any other prompt is for its terminal.
+ * A tool prompt held for a lead is the lead's, not listed; one held for the user has Allow and Deny here (and a lead's, once
+ * the hold ended, is for its terminal). Each row jumps to its thing: the question's card, the terminal, the pull request.
  */
 export function WaitingList({ host, label }: { host: HostRuntime; label?: string }) {
   const app = useApp()
@@ -35,7 +37,7 @@ export function WaitingList({ host, label }: { host: HostRuntime; label?: string
   // A held prompt replaces the "needs you in its terminal" row of its agent: the same wait, with something to press.
   const held = useMemo(() => new Set(permissions.map((p) => p.agentId)), [permissions])
   const items = useMemo(() => joinWaiting(rows, runs, agents).filter((w) => !(w.kind === 'input' && held.has(w.agent.id))), [rows, runs, agents, held])
-  const prompts = useMemo(() => permissions.filter((p) => agents[p.agentId]), [permissions, agents])
+  const prompts = useMemo(() => permissions.filter((p) => agents[p.agentId] && !heldForLead(p)), [permissions, agents])
   const count = waitingCount(rows, permissions, runs, agents)
   if (count === 0) return null
   return (
@@ -51,10 +53,10 @@ export function WaitingList({ host, label }: { host: HostRuntime; label?: string
           </li>
         ))}
         {items.map((w) => (
-          <li key={`${w.kind}:${w.message?.id ?? w.agent.id}`}>
+          <li key={`${w.kind}:${w.message?.id ?? w.pr?.url ?? w.agent.id}`}>
             <button
               type="button"
-              onClick={() => app.selectAgent(host.info.id, w.agent.id, w.kind === 'input' ? 'terminal' : 'chat')}
+              onClick={() => jumpTo(app, host.info.id, waitingTarget(w))}
               className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
             >
               <span className="mt-0.5">{ICON[w.kind]}</span>
@@ -62,6 +64,7 @@ export function WaitingList({ host, label }: { host: HostRuntime; label?: string
                 <span className="block truncate">
                   <span className="font-medium">{w.agent.name}</span> {LABEL[w.kind]}
                 </span>
+                {w.pr && <span className="block truncate text-xs text-muted-foreground">{w.pr.detail}</span>}
                 {w.run && <span className="block truncate text-xs text-muted-foreground">{w.run.title || w.run.id}</span>}
               </span>
             </button>

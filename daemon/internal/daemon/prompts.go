@@ -48,6 +48,12 @@ func (d *Daemon) queuePrompt(ctx context.Context, actor *v1.Actor, meta *v1.Requ
 		if err := tx.QueuePrompt(p); err != nil {
 			return err
 		}
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			// The user spoke to the lead: what it asked them is answered, in this chat or not (ListWaiting).
+			if err := tx.ClearAskedUser(a.Id); err != nil {
+				return err
+			}
+		}
 		_, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_PromptQueued{
 			PromptQueued: &v1.PromptQueued{Prompt: logged}}})
 		return err
@@ -138,6 +144,9 @@ func (d *Daemon) requeuePrompt(ctx context.Context, a *v1.Agent, p *v1.QueuedPro
 const promptSettle = 20 * time.Second
 
 func (d *Daemon) notePromptTyped(agentID string, at time.Time) {
+	if d.push != nil {
+		d.push.noteUserPrompt(agentID) // a device typed it (only a device may prompt): its turn's end is an answer
+	}
 	d.rt.mu.Lock()
 	defer d.rt.mu.Unlock()
 	d.rt.promptTyped[agentID] = at
