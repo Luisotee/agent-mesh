@@ -1713,6 +1713,10 @@ message OverviewAgent {
   string report = 9;
   MessageType report_type = 10;
   google.protobuf.Timestamp last_activity = 11;
+  // Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+  AgentStage stage = 12;
+  // A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+  string stage_detail = 13;
 }
 
 message OverviewPR {
