@@ -37,7 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.derive.LeadRow
-import dev.agentmesh.android.derive.WaitingKind
+import dev.agentmesh.android.derive.tab
 import dev.agentmesh.android.derive.allWorkers
 import dev.agentmesh.android.derive.countsLine
 import dev.agentmesh.android.derive.helpersLabel
@@ -98,7 +98,7 @@ fun HomeScreen(
                 items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.message?.id ?: it.w.agent.id}" } }) { i ->
                     val w = model.waiting[i]
                     WaitingRow(w.runtime, w.w, canAct = model.hosts.none { it.hostId == w.runtime.hostId && it.readOnly }) {
-                        onAgent(w.runtime.hostId, w.w.agent.id, if (w.w.kind == WaitingKind.Input) Tab.Terminal else Tab.Messages)
+                        onAgent(w.runtime.hostId, w.w.agent.id, w.w.tab())
                     }
                 }
             }

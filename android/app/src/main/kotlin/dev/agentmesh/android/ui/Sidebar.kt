@@ -63,7 +63,7 @@ import dev.agentmesh.android.derive.QuotaTone
 import dev.agentmesh.android.derive.ShellRow
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.Waiting
-import dev.agentmesh.android.derive.WaitingKind
+import dev.agentmesh.android.derive.tab
 import dev.agentmesh.android.derive.WorkerRow
 import dev.agentmesh.android.derive.anyWorking
 import dev.agentmesh.android.derive.buildProjects
@@ -237,7 +237,7 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
                 items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.message?.id ?: it.w.agent.id}" } }) { i ->
                     val w = model.waiting[i]
                     WaitingRow(w.runtime, w.w, canAct = model.hosts.none { it.hostId == w.runtime.hostId && it.readOnly }) {
-                        a.openAgent(w.runtime.hostId, w.w.agent.id, if (w.w.kind == WaitingKind.Input) Tab.Terminal else Tab.Messages)
+                        a.openAgent(w.runtime.hostId, w.w.agent.id, w.w.tab())
                     }
                 }
                 item(key = "waiting-divider") { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }

@@ -1,5 +1,6 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.store.MessageOrder
 import dev.agentmesh.android.store.createdMillis
@@ -171,18 +172,26 @@ fun statusSentence(a: Agent, wait: AgentWait? = null): String = when (a.state) {
 /** The last folder of a repository path. */
 fun repoName(repo: String): String = repo.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifEmpty { repo }
 
-enum class WaitingKind { Plan, Question, Input }
+enum class WaitingKind { Plan, Question, Input, Pr }
 
 /**
  * Something that waits on the user: [agent] wrote the plan or asked the question ([message]), or is stopped at a
- * prompt in its terminal (no message).
+ * prompt in its terminal (no message), or owns a pull request the user merges ([prUrl], [detail] "#12"; no message).
  */
-data class Waiting(val kind: WaitingKind, val agent: Agent, val run: Run?, val message: Message?)
+data class Waiting(val kind: WaitingKind, val agent: Agent, val run: Run?, val message: Message?, val prUrl: String = "", val detail: String = "")
+
+/** Where a row of the waiting list opens: a pull request in its owner's Details (where the pull requests are), a prompt in the terminal, the rest in the messages. */
+fun Waiting.tab(): Tab = when (kind) {
+    WaitingKind.Pr -> Tab.Details
+    WaitingKind.Input -> Tab.Terminal
+    else -> Tab.Messages
+}
 
 /**
  * What waits on the user (what `mesh status` calls waiting rows, for the person): a plan or a question sent to the
  * run's lead that nobody has answered since, from an agent that is still there to hear the answer, and every
- * agent stopped at a prompt in its terminal. The user may answer in the lead's place, and the lead answering
+ * lead or plain agent stopped at a prompt in its terminal (a worker's prompt is its lead's to answer first: only the host's
+ * list knows when that hold has ended). The user may answer in the lead's place, and the lead answering
  * first closes the item. Plans and questions come oldest first, then the prompts.
  */
 fun waitingOnYou(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<String, Message>): List<Waiting> {
@@ -207,7 +216,7 @@ fun waitingOnYou(runs: Map<String, Run>, agents: Map<String, Agent>, messages: M
     }
     items.sortWith { a, b -> MessageOrder.compare(a.message!!, b.message!!) }
     val prompts = agents.values
-        .filter { it.state == AgentState.AGENT_STATE_NEEDS_INPUT && runs[it.runId]?.status == RunStatus.RUN_STATUS_OPEN }
+        .filter { it.state == AgentState.AGENT_STATE_NEEDS_INPUT && it.parentId.isEmpty() && runs[it.runId]?.status == RunStatus.RUN_STATUS_OPEN }
         .sortedWith(AgentOrder)
         .map { Waiting(WaitingKind.Input, it, runs[it.runId], null) }
     return items + prompts
@@ -222,9 +231,10 @@ fun waitingFrom(list: List<dev.agentmesh.gen.agentmesh.v1.Waiting>, runs: Map<St
         dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_PLAN -> WaitingKind.Plan
         dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_QUESTION -> WaitingKind.Question
         dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_INPUT -> WaitingKind.Input
+        dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_PR -> WaitingKind.Pr
         else -> return@mapNotNull null
     }
-    Waiting(kind, agent, runs[w.runId.ifEmpty { agent.runId }], if (w.hasMessage()) w.message else null)
+    Waiting(kind, agent, runs[w.runId.ifEmpty { agent.runId }], if (w.hasMessage()) w.message else null, w.prUrl, w.detail)
 }
 
 /**

@@ -98,6 +98,8 @@ const (
 	WaitingKind_WAITING_KIND_QUESTION WaitingKind = 2
 	// An agent stopped at a prompt in its terminal (a permission, say).
 	WaitingKind_WAITING_KIND_INPUT WaitingKind = 3
+	// A pull request ready to merge that the user merges (held by them, or in a repo where they merge): `pr_url` is its link.
+	WaitingKind_WAITING_KIND_PR WaitingKind = 4
 )
 
 // Enum value maps for WaitingKind.
@@ -107,12 +109,14 @@ var (
 		1: "WAITING_KIND_PLAN",
 		2: "WAITING_KIND_QUESTION",
 		3: "WAITING_KIND_INPUT",
+		4: "WAITING_KIND_PR",
 	}
 	WaitingKind_value = map[string]int32{
 		"WAITING_KIND_UNSPECIFIED": 0,
 		"WAITING_KIND_PLAN":        1,
 		"WAITING_KIND_QUESTION":    2,
 		"WAITING_KIND_INPUT":       3,
+		"WAITING_KIND_PR":          4,
 	}
 )
 
@@ -5226,16 +5230,19 @@ type Waiting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  WaitingKind            `protobuf:"varint,1,opt,name=kind,proto3,enum=agentmesh.v1.WaitingKind" json:"kind,omitempty"`
 	RunId string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// The agent that wrote the plan or question, or is stopped at a prompt.
+	// The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
 	AgentId string `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
 	// The plan or question; unset for a prompt.
 	Message *Message `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
-	// For a prompt, why the agent is stopped (its state detail).
+	// For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
 	Detail string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
 	// The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-	// the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-	// view and Activity still show it.
-	ForUser       bool `protobuf:"varint,6,opt,name=for_user,json=forUser,proto3" json:"for_user,omitempty"`
+	// the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+	// plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+	// still show it.
+	ForUser bool `protobuf:"varint,6,opt,name=for_user,json=forUser,proto3" json:"for_user,omitempty"`
+	// The pull request's link, for `WAITING_KIND_PR`.
+	PrUrl         string `protobuf:"bytes,7,opt,name=pr_url,json=prUrl,proto3" json:"pr_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5310,6 +5317,13 @@ func (x *Waiting) GetForUser() bool {
 		return x.ForUser
 	}
 	return false
+}
+
+func (x *Waiting) GetPrUrl() string {
+	if x != nil {
+		return x.PrUrl
+	}
+	return ""
 }
 
 type SubscribeEventsRequest struct {
@@ -11956,14 +11970,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x12ListWaitingRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"F\n" +
 	"\x13ListWaitingResponse\x12/\n" +
-	"\awaiting\x18\x01 \x03(\v2\x15.agentmesh.v1.WaitingR\awaiting\"\xce\x01\n" +
+	"\awaiting\x18\x01 \x03(\v2\x15.agentmesh.v1.WaitingR\awaiting\"\xe5\x01\n" +
 	"\aWaiting\x12-\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x19.agentmesh.v1.WaitingKindR\x04kind\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x19\n" +
 	"\bagent_id\x18\x03 \x01(\tR\aagentId\x12/\n" +
 	"\amessage\x18\x04 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12\x16\n" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x19\n" +
-	"\bfor_user\x18\x06 \x01(\bR\aforUser\"y\n" +
+	"\bfor_user\x18\x06 \x01(\bR\aforUser\x12\x15\n" +
+	"\x06pr_url\x18\a \x01(\tR\x05prUrl\"y\n" +
 	"\x16SubscribeEventsRequest\x12,\n" +
 	"\x06cursor\x18\x01 \x01(\v2\x14.agentmesh.v1.CursorR\x06cursor\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1a\n" +
@@ -12428,12 +12443,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x18AGENT_WAIT_KIND_DECLARED\x10\x02\x12\x1a\n" +
 	"\x16AGENT_WAIT_KIND_ANSWER\x10\x03\x12\x1c\n" +
 	"\x18AGENT_WAIT_KIND_REPORTED\x10\x04\x12\x1b\n" +
-	"\x17AGENT_WAIT_KIND_MESSAGE\x10\x05*u\n" +
+	"\x17AGENT_WAIT_KIND_MESSAGE\x10\x05*\x8a\x01\n" +
 	"\vWaitingKind\x12\x1c\n" +
 	"\x18WAITING_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11WAITING_KIND_PLAN\x10\x01\x12\x19\n" +
 	"\x15WAITING_KIND_QUESTION\x10\x02\x12\x16\n" +
-	"\x12WAITING_KIND_INPUT\x10\x03*\x83\x01\n" +
+	"\x12WAITING_KIND_INPUT\x10\x03\x12\x13\n" +
+	"\x0fWAITING_KIND_PR\x10\x04*\x83\x01\n" +
 	"\x0ePermissionKind\x12\x1f\n" +
 	"\x1bPERMISSION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +

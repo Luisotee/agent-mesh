@@ -21,9 +21,10 @@ import (
 // event into notices, each is stored as a UserNotice event, and the phones' pushes and the apps' notifications and
 // Activity list all follow that event. A notice with ForUser false is for the Activity list only.
 
-// permNoticeAfter is how long a permission prompt held for a lead waits for an answer before the user is told
-// (a variable for tests).
-var permNoticeAfter = time.Minute
+// needsInputGrace is how long a worker's "needs input" waits before the user is told: Claude may report the prompt
+// before the daemon lists it as held for the worker's lead (a variable for tests). A prompt the lead holds is the
+// lead's to answer; the user is told when the hold ends unanswered (`announcePermissionExpired`).
+var needsInputGrace = 3 * time.Second
 
 // runState is what decide remembers of a run: the lead's finish, told once until the run gets work again.
 type runState struct{ finished bool }
@@ -41,19 +42,49 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			return nil
 		}
 		body := notice.Brief(ch.Detail)
-		at := func(kind, title, def string) []*notice.Notice {
-			if body == "" {
-				body = def
+		// Only a lead's or a plain agent's stop is the user's: a worker's goes to its lead, which handles it (the daemon
+		// tells it of an error or a limit), so the user's list gets it as Activity.
+		mine := !owesParent(a)
+		at := func(kind, title, def string) *notice.Notice {
+			b := body
+			if b == "" {
+				b = def
 			}
-			return []*notice.Notice{{Kind: kind, Title: title, Body: body, AgentID: a.Id, Tab: notice.TabTerminal, ForUser: true, Tag: a.Id}}
+			return &notice.Notice{Kind: kind, Title: title, Body: b, AgentID: a.Id, Tab: notice.TabTerminal, ForUser: mine, Tag: a.Id}
 		}
 		switch ch.To {
 		case v1.AgentState_AGENT_STATE_NEEDS_INPUT:
-			return at(notice.Input, a.Name+" needs you", "It is stopped at a prompt in its terminal.")
+			n := at(notice.Input, a.Name+" needs you", "It is stopped at a prompt in its terminal.")
+			if !mine {
+				// A worker's tool prompt is held for its lead for `permission.wait`: the lead's to answer. What is still
+				// at a prompt after that, or one the daemon never held, is the user's.
+				n.ForUser = false
+				if d.perms.heldForParent(a.Id) {
+					return []*notice.Notice{n}
+				}
+				id := a.Id
+				d.goBG(func() {
+					ctx, cancel := d.stopCtx()
+					defer cancel()
+					select {
+					case <-time.After(needsInputGrace):
+					case <-ctx.Done():
+						return
+					}
+					cur := d.getAgentOrNil(id)
+					if cur == nil || cur.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT || d.perms.heldForParent(id) {
+						return
+					}
+					n.ForUser = true
+					p.announce(ctx, e, n)
+				})
+				return nil
+			}
+			return []*notice.Notice{n}
 		case v1.AgentState_AGENT_STATE_LIMITED:
-			return at(notice.Limited, a.Name+" hit its usage limit", "Its terminal says more.")
+			return []*notice.Notice{at(notice.Limited, a.Name+" hit its usage limit", "Its terminal says more.")}
 		case v1.AgentState_AGENT_STATE_ERROR:
-			return at(notice.Error, a.Name+" is in error", "Its terminal says more.")
+			return []*notice.Notice{at(notice.Error, a.Name+" is in error", "Its terminal says more.")}
 		case v1.AgentState_AGENT_STATE_WORKING:
 			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 				p.runOf(a.RunId).finished = false // the lead has work again: its next finish is news
@@ -63,10 +94,18 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			if ch.From != v1.AgentState_AGENT_STATE_WORKING {
 				return nil
 			}
+			if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+				p.takeAnswerDue(a.Id)
+			}
 			switch {
 			case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
+				answered := p.takeAnswerDue(a.Id)
 				if n := d.runFinished(r, p.runOf(a.RunId), a); n != nil {
 					return []*notice.Notice{n}
+				}
+				if answered {
+					// The user typed to the lead and its turn ended without a word to them in the app: this is the answer.
+					return []*notice.Notice{{Kind: notice.Report, Title: a.Name + " answered you", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id}}
 				}
 			case a.ParentId == "":
 				// A plain agent (nobody to report to) ended a turn.
@@ -81,6 +120,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		from := lookup(m.GetFrom().GetId())
 		if from == nil {
 			return nil
+		}
+		if m.ToId == userRecipient {
+			p.takeAnswerDue(from.Id) // it told the user in the app: that is its answer
 		}
 		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
 			p.runOf(e.RunId).finished = false
@@ -135,36 +177,16 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		case x.ExitCode == 0 && x.Reason != "lost":
 			n.Kind, n.Title = notice.Exited, a.Name+" finished"
 		case x.Reason == "lost":
+			// A machine restart loses the agents; the daemon resumes the lead and the workers (restart.go). It is news
+			// only if the resume fails (`lostAfterRestart`).
+			if d.bootHeld(a.Id) || !stopped(a) {
+				return nil
+			}
 			n.Kind, n.Title = notice.Failed, a.Name+" was lost"
 		default:
 			n.Kind, n.Title = notice.Failed, a.Name+" exited with code "+strconv.Itoa(int(x.ExitCode))
 		}
 		return []*notice.Notice{n}
-	case *v1.Event_PermissionChanged:
-		pc := pl.PermissionChanged
-		if pc.State != "asked" {
-			return nil
-		}
-		// A prompt held for a lead that nobody answers in a minute is the user's.
-		id, agentID := pc.Id, e.AgentId
-		d.goBG(func() {
-			ctx, cancel := d.stopCtx()
-			defer cancel()
-			select {
-			case <-time.After(permNoticeAfter):
-			case <-ctx.Done():
-				return
-			}
-			held, ok := d.perms.get(id)
-			if !ok {
-				return
-			}
-			if parent := d.getAgentOrNil(held.ParentId); parent == nil || parent.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-				return
-			}
-			p.announce(ctx, e, &notice.Notice{Kind: notice.Input, Title: held.AgentName + " waits for your permission", Body: notice.Brief(held.Tool + " " + held.Summary),
-				AgentID: agentID, Tab: notice.TabTerminal, ForUser: true, Tag: "perm:" + id})
-		})
 	case *v1.Event_PullRequestChanged:
 		pr := pl.PullRequestChanged.GetPullRequest()
 		if pr == nil {
@@ -173,7 +195,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		was := pl.PullRequestChanged
 		// Ready now (open, not a draft, its checks pass, read fresh) and not before: the event's `from` fields say what
 		// it was. A draft taken out of draft with passing checks is missed (the event has no earlier draft flag).
-		if pr.State != "open" || pr.Draft || pr.Checks != "pass" || pr.Stale || (was.FromState == "open" && was.FromChecks == "pass") {
+		if !readyToMerge(pr) || (was.FromState == "open" && was.FromChecks == "pass") {
 			return nil
 		}
 		author := lookup(pr.AgentId)
@@ -187,6 +209,25 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		return []*notice.Notice{{Kind: notice.Ready, Title: "PR #" + strconv.Itoa(int(pr.Number)) + " is ready to merge", Body: author.Name + "'s pull request: " + pr.Url, AgentID: author.Id, Tab: notice.TabChat, ForUser: true, Tag: "pr:" + pr.Url}}
 	}
 	return nil
+}
+
+// noteUserPrompt remembers that the user typed to an agent: if it is a lead, its next finished turn is an answer to tell.
+func (p *pusher) noteUserPrompt(agentID string) {
+	p.answerMu.Lock()
+	defer p.answerMu.Unlock()
+	if p.answerDue == nil {
+		p.answerDue = map[string]bool{}
+	}
+	p.answerDue[agentID] = true
+}
+
+// takeAnswerDue says whether the user typed to the agent since it last finished a turn, and forgets it.
+func (p *pusher) takeAnswerDue(agentID string) bool {
+	p.answerMu.Lock()
+	defer p.answerMu.Unlock()
+	due := p.answerDue[agentID]
+	delete(p.answerDue, agentID)
+	return due
 }
 
 // userRecipient is the recipient `user`: a message to the person, kept in the run, never delivered to an agent.

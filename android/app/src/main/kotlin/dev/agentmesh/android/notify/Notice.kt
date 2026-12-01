@@ -10,7 +10,8 @@ enum class NoticeKind(val key: String) {
 }
 
 /** The screen a notification opens. */
-enum class Tab { Overview, Chat, Messages, Terminal }
+/** Where an agent opens: its chat, its terminal, its messages, or its Details sheet (where its pull requests are). */
+enum class Tab { Overview, Chat, Messages, Terminal, Details }
 
 class Notice(
     val kind: NoticeKind,

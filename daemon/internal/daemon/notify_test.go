@@ -385,10 +385,11 @@ func TestAPRReadyToMergeIsTheUsersWhereTheyMerge(t *testing.T) {
 	}
 }
 
-// A permission prompt held for a lead that nobody answers in a while is the user's.
+// A permission prompt held for a lead that nobody answers before `permission.wait` ends is the user's from then on,
+// and told then (not after a minute, while the lead can still answer).
 func TestAPermissionPromptNobodyAnswersIsToldToTheUser(t *testing.T) {
-	defer daemon.SetPermNoticeAfter(300 * time.Millisecond)()
 	w := startReviews(t)
+	w.set(t, "permission.wait", 1)
 	wk := w.worker(t, "wk")
 	w.typeInto(wk, "/perm Bash rm -rf build\r")
 	p := w.pendingFor(t, wk.Id)
@@ -407,5 +408,169 @@ func TestAPermissionPromptNobodyAnswersIsToldToTheUser(t *testing.T) {
 	})
 	if !got.ForUser || got.Kind != "input" || got.AgentId != wk.Id || !strings.Contains(got.Body, "rm -rf build") {
 		t.Fatalf("notice %+v", got)
+	}
+}
+
+// A worker's stop is its lead's to handle (an error, a limit: the lead is told), so the user gets it in Activity; a lead's
+// or a plain agent's stop is the user's.
+func TestAWorkersErrorAndLimitAreActivityNotAlerts(t *testing.T) {
+	h := start(t, "")
+	run := startRun(t, h.device.Mesh, "")
+	h.seedAgent(run.Id, "e-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	h.seedAgent(run.Id, "e-w", "fix", "e-root", v1.AgentRole_AGENT_ROLE_WORKER)
+	setState(t, h, "e-w", v1.AgentState_AGENT_STATE_LIMITED)
+	setState(t, h, "e-w", v1.AgentState_AGENT_STATE_ERROR)
+	setState(t, h, "e-root", v1.AgentState_AGENT_STATE_ERROR)
+	for kind, agent := range map[string]string{"limited": "e-w", "error": "e-w"} {
+		if n := noticeOf(t, h, run.Id, kind, agent); n.ForUser {
+			t.Errorf("a worker's %s is the user's: %+v", kind, n)
+		}
+	}
+	if n := noticeOf(t, h, run.Id, "error", "e-root"); !n.ForUser {
+		t.Errorf("the lead's error is not the user's: %+v", n)
+	}
+}
+
+// A worker at a prompt its lead holds is not the user's; at one nobody holds (a dialog the daemon never saw) it is,
+// once the grace for the hold to be listed is over.
+func TestAWorkerAtAPromptIsTheUsersOnlyWhenTheLeadDoesNotHoldIt(t *testing.T) {
+	defer daemon.SetNeedsInputGrace(50 * time.Millisecond)()
+	w := startReviews(t)
+	w.set(t, "permission.wait", 30)
+	held := w.worker(t, "held")
+	free := w.worker(t, "free")
+	w.typeInto(held, "/perm Bash ls\r")
+	w.pendingFor(t, held.Id)
+	setState(t, w.harness, held.Id, v1.AgentState_AGENT_STATE_NEEDS_INPUT)
+	setState(t, w.harness, free.Id, v1.AgentState_AGENT_STATE_NEEDS_INPUT)
+	if n := noticeOf(t, w.harness, w.run.Id, "input", free.Id); !n.ForUser {
+		t.Fatalf("a prompt nobody holds: %+v", n)
+	}
+	time.Sleep(300 * time.Millisecond)
+	for _, n := range userNotices(t, w.harness, w.run.Id) {
+		if n.Kind == "input" && n.AgentId == held.Id && n.ForUser {
+			t.Fatalf("a prompt the lead holds notified the user: %+v", n)
+		}
+	}
+	for _, x := range waiting(t, w.harness) {
+		if x.Kind != v1.WaitingKind_WAITING_KIND_INPUT {
+			continue
+		}
+		if want := x.AgentId == free.Id; x.ForUser != want {
+			t.Errorf("the prompt of %s: for_user = %v, want %v", x.AgentId, x.ForUser, want)
+		}
+	}
+}
+
+// A lead lost in a machine restart that is not stopped any more (it was resumed) is no news.
+func TestALostLeadThatIsBackIsNoNotice(t *testing.T) {
+	h := start(t, "")
+	run := startRun(t, h.device.Mesh, "")
+	h.seedAgent(run.Id, "l-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	h.seedAgent(run.Id, "l-gone", "gone", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	exit := func(id string) {
+		t.Helper()
+		if err := h.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+			_, err := tx.AppendEvent(&v1.Event{RunId: run.Id, AgentId: id, Payload: &v1.Event_AgentExited{AgentExited: &v1.AgentExited{ExitCode: -1, Reason: "lost"}}})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setState(t, h, "l-gone", v1.AgentState_AGENT_STATE_EXITED)
+	exit("l-gone")
+	if n := noticeOf(t, h, run.Id, "failed", "l-gone"); !n.ForUser {
+		t.Fatalf("a lead lost for good: %+v", n)
+	}
+	setState(t, h, "l-root", v1.AgentState_AGENT_STATE_IDLE) // back already
+	exit("l-root")
+	time.Sleep(300 * time.Millisecond)
+	for _, n := range userNotices(t, h, run.Id) {
+		if n.AgentId == "l-root" && n.Kind == "failed" {
+			t.Fatalf("a resumed lead's loss notified: %+v", n)
+		}
+	}
+}
+
+// The user typing to the lead is answered when its turn ends: a notice, unless it already told them in the app.
+func TestTheLeadAnsweringTheUserIsTold(t *testing.T) {
+	w := startReviews(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_BOX"] = "1" }) // a prompt goes only into a box that reads empty
+	w.worker(t, "busy")                                                                 // a worker that has not reported: the run is not over when the lead's turn ends
+	if _, err := w.device.Mesh.PromptAgent(context.Background(), connect.NewRequest(&v1.PromptAgentRequest{Meta: meta("ans-1"), Agent: w.lead.Id, Text: "hello lead"})); err != nil {
+		t.Fatal(err)
+	}
+	n := noticeOf(t, w.harness, w.run.Id, "report", w.lead.Id)
+	if !n.ForUser || !strings.Contains(n.Title, "answered you") {
+		t.Fatalf("notice %+v", n)
+	}
+}
+
+// What the lead put to the user is closed by the user's next word to it, in the chat or not.
+func TestTheUsersPromptClosesWhatTheLeadAsked(t *testing.T) {
+	w := startReviews(t)
+	w.worker(t, "busy")
+	ctx := context.Background()
+	if _, err := w.asRoot.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "user", Type: v1.MessageType_MESSAGE_TYPE_QUESTION, Body: "which one?"})); err != nil {
+		t.Fatal(err)
+	}
+	asked := func() int {
+		n := 0
+		for _, x := range waiting(t, w.harness) {
+			if x.Kind == v1.WaitingKind_WAITING_KIND_QUESTION && x.ForUser {
+				n++
+			}
+		}
+		return n
+	}
+	if asked() != 1 {
+		t.Fatalf("the question waits: %d", asked())
+	}
+	if _, err := w.device.Mesh.PromptAgent(ctx, connect.NewRequest(&v1.PromptAgentRequest{Meta: meta("ans-2"), Agent: w.lead.Id, Text: "the first"})); err != nil {
+		t.Fatal(err)
+	}
+	if asked() != 0 {
+		t.Fatalf("the user's prompt closed nothing: %d", asked())
+	}
+}
+
+// A pull request ready to merge that the user merges waits on them, with its link, until it is merged.
+func TestAPRTheUserMergesWaitsOnThem(t *testing.T) {
+	h := start(t, "")
+	mine := startUserRun(t, h.device.Mesh)
+	h.seedAgent(mine.Id, "m-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	h.seedAgent(mine.Id, "m-w", "fix", "m-root", v1.AgentRole_AGENT_ROLE_WORKER)
+	theirs := startRun(t, h.device.Mesh, "")
+	h.seedAgent(theirs.Id, "n-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	h.seedAgent(theirs.Id, "n-w", "fix", "n-root", v1.AgentRole_AGENT_ROLE_WORKER)
+	put := func(agent, state, checks string) {
+		t.Helper()
+		if err := h.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+			return tx.PutAgentPR(&v1.PullRequest{AgentId: agent, Url: "https://github.com/o/r/pull/" + agent, Number: 7, State: state, Checks: checks})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prRows := func() map[string]*v1.Waiting {
+		out := map[string]*v1.Waiting{}
+		for _, x := range waiting(t, h) {
+			if x.Kind == v1.WaitingKind_WAITING_KIND_PR {
+				out[x.AgentId] = x
+			}
+		}
+		return out
+	}
+	put("m-w", "open", "pending")
+	put("n-w", "open", "pass") // the lead merges this run's
+	if len(prRows()) != 0 {
+		t.Fatalf("not ready or not the user's: %v", prRows())
+	}
+	put("m-w", "open", "pass")
+	rows := prRows()
+	if len(rows) != 1 || rows["m-w"] == nil || !rows["m-w"].ForUser || rows["m-w"].PrUrl != "https://github.com/o/r/pull/m-w" || rows["m-w"].Detail != "#7" {
+		t.Fatalf("rows %v", rows)
+	}
+	put("m-w", "merged", "pass")
+	if len(prRows()) != 0 {
+		t.Fatalf("a merged PR waits: %v", prRows())
 	}
 }
