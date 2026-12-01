@@ -10,6 +10,7 @@ import { AgentPanel } from './agent-panel'
 import { StateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
 import { ViewSwitch } from './view-switch'
+import { isDraftTab } from '@/drafts'
 import { isShellTab } from '@/shells'
 
 /**
@@ -50,12 +51,13 @@ export function Panes({ host, agentId }: { host: HostRuntime; agentId?: string }
 function PaneTitle({ host, agentId, tab, setTab, onMain, onClose }: { host: HostRuntime; agentId: string; tab: AgentTab; setTab: (t: AgentTab) => void; onMain: () => void; onClose: () => void }) {
   const agent = useHostState(host, (s) => s.agents[agentId])
   const shell = isShellTab(agentId)
+  const draft = isDraftTab(agentId)
   return (
     <header className="flex min-w-0 items-center gap-1.5 border-b px-2 py-0.5">
       {agent && <StateIcon agent={agent} className="size-3.5 shrink-0" />}
-      <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium">{shell ? 'Terminal' : (agent?.name ?? agentId)}</h2>
-      {agent && !shell && <ModelBadge kind={agent.kind} model={agent.model} effort={agent.effort} className="max-w-[45%] shrink" />}
-      {!shell && <ViewSwitch host={host} agentId={agentId} tab={tab} setTab={setTab} />}
+      <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium">{shell ? 'Terminal' : draft ? 'New chat' : (agent?.name ?? agentId)}</h2>
+      {agent && !shell && !draft && <ModelBadge kind={agent.kind} model={agent.model} effort={agent.effort} className="max-w-[45%] shrink" />}
+      {!shell && !draft && <ViewSwitch host={host} agentId={agentId} tab={tab} setTab={setTab} />}
       <Tip label="Make this the main pane">
         <Button size="icon" variant="ghost" className="size-6" aria-label="Make this the main pane" onClick={onMain}>
           <Maximize2 className="size-3.5" />

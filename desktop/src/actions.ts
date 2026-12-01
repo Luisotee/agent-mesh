@@ -26,8 +26,8 @@ export function meta(now = Date.now()) {
 }
 
 /** Starts a run; `autonomy` is what the user lets its root do without asking, for this run alone (unset: the host's settings apply). */
-export const startRun = (c: MeshClient, title: string, autonomy?: Pick<RunAutonomy, 'userApprovesPlans' | 'userMerges' | 'askBefore' | 'keepRepoLists'>) =>
-  c.startRun({ meta: meta(), title, autonomy: autonomy ? { userApprovesPlans: autonomy.userApprovesPlans, userMerges: autonomy.userMerges, askBefore: autonomy.askBefore, keepRepoLists: autonomy.keepRepoLists } : undefined })
+export const startRun = (c: MeshClient, title: string, autonomy?: Pick<RunAutonomy, 'userApprovesPlans' | 'userMerges' | 'askBefore' | 'keepRepoLists'>, autoTitle = false) =>
+  c.startRun({ meta: meta(), title, autoTitle, autonomy: autonomy ? { userApprovesPlans: autonomy.userApprovesPlans, userMerges: autonomy.userMerges, askBefore: autonomy.askBefore, keepRepoLists: autonomy.keepRepoLists } : undefined })
 
 /** Changes a run's title. */
 export const renameRun = (c: MeshClient, runId: string, title: string) => c.renameRun({ meta: meta(), runId, title })
@@ -50,8 +50,12 @@ export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' 
   base?: string
   /** A plain agent: the user's own conversation with the CLI, a root with no task that the mesh never resets or briefs. */
   plain?: boolean
+  /** Extra CLI arguments (`mesh spawn --launch`); unset takes the project's or the host's, empty means none. */
+  launch?: string[]
+  /** A super project's name: the agent runs at the group, not in `repo`. */
+  group?: string
 }
-export const spawnAgent = (c: MeshClient, input: SpawnInput) => c.spawnAgent({ meta: meta(), ...input, profile: input.profile ?? '' })
+export const spawnAgent = (c: MeshClient, { launch, ...input }: SpawnInput) => c.spawnAgent({ meta: meta(), ...input, profile: input.profile ?? '', launch: launch ? { args: launch } : undefined })
 
 /**
  * Starts the setup agent, or lands on the one that runs: a lead agent in a run of its own that helps connect repos,
@@ -83,8 +87,8 @@ export const approveAgent = (c: MeshClient, agent: string) => c.approveAgent({ m
  * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). The host
  * refuses what it can't do and says why (already on it, at the quota reserve, a free model of a repo that wants none).
  */
-export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string }) =>
-  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', next: false, why: '' })
+export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[] }) =>
+  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined })
 
 /** The model families each CLI lists (the host reuses a check up to a day old). */
 export const checkModels = (c: MeshClient) => c.checkModels({ meta: meta(), check: false, ack: [] })
@@ -165,7 +169,8 @@ export const getAgentProgress = (c: MeshClient, agent: string) => c.getAgentProg
 export const archiveAgent = (c: MeshClient, agent: string, force = false) => c.archiveAgent({ meta: meta(), agent, force })
 
 /** Brings a stopped, retired or archived agent back as it was: an archived agent's worktree is made again from its branch. */
-export const resumeAgent = (c: MeshClient, agent: string) => c.resumeAgent({ meta: meta(), agent })
+/** Brings a stopped agent back as it was; `launch` replaces its extra CLI arguments (an empty list clears them), unset keeps them. */
+export const resumeAgent = (c: MeshClient, agent: string, launch?: string[]) => c.resumeAgent({ meta: meta(), agent, launch: launch ? { args: launch } : undefined })
 
 /** Opens a path of an agent's worktree (empty: the worktree) in the host's editor. Only the host's own device may: it runs a program on the host. */
 export const openInEditor = (c: MeshClient, agent: string, path = '') => c.openInEditor({ meta: meta(), agent, path })

@@ -1,4 +1,5 @@
 import { compareMessages } from './order'
+import { isLead } from './derive'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import type { AgentWait, Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import { NEW_FOR_MS, tabKey, type WorkspaceState } from './workspace'
@@ -38,12 +39,13 @@ export interface Tile {
 }
 
 const alive = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
-const attention = (a: Agent) => a.state === AgentState.NEEDS_INPUT || a.state === AgentState.ERROR || a.state === AgentState.LIMITED
 const at = (a: Agent) => Number(a.lastActivity?.seconds ?? 0n) * 1000 + Math.floor((a.lastActivity?.nanos ?? 0) / 1e6)
+const born = (a: Agent) => Number(a.createdAt?.seconds ?? 0n) * 1000 + Math.floor((a.createdAt?.nanos ?? 0) / 1e6)
 
 /**
- * A tile per live agent of the open runs on every host: those that need the user first, then new ones, then the
- * rest by latest activity. A tile the user dismissed stays away until the agent's state changes.
+ * A tile per live agent of the open runs on every host, newest agent first. The order never changes with what an agent does
+ * (a tile that moved under the cursor was the complaint): what needs the user glows, and a new tile is marked. A tile the user
+ * dismissed stays away until the agent's state changes.
  */
 export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles' | 'dismissed'>, now: number): Tile[] {
   const tiles: Tile[] = []
@@ -76,8 +78,7 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
       })
     }
   }
-  const rank = (t: Tile) => (attention(t.agent) ? 0 : t.isNew ? 1 : 2)
-  return tiles.sort((x, y) => rank(x) - rank(y) || at(y.agent) - at(x.agent) || x.agent.name.localeCompare(y.agent.name))
+  return tiles.sort((x, y) => born(y.agent) - born(x.agent) || x.agent.name.localeCompare(y.agent.name))
 }
 
 /**
@@ -113,7 +114,7 @@ const helper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRo
  * folded into the agent it works for). With no agent open it shows the live leads of every host. Watch all is for everything.
  */
 export function treeTiles(tiles: Tile[], focus?: { hostId: string; runId: string }): TreeTile[] {
-  const mine = focus ? tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId) : tiles.filter((t) => t.agent.role === AgentRole.ROOT)
+  const mine = focus ? tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId) : tiles.filter((t) => isLead(t.agent))
   const shown = new Set(mine.filter((t) => !helper(t.agent)).map((t) => t.agent.id))
   const out = new Map<string, TreeTile>()
   for (const t of mine) if (!helper(t.agent) || !shown.has(t.agent.parentId)) out.set(t.agent.id, { tile: t, helpers: [] })

@@ -14,7 +14,7 @@ import (
 	termv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/term/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -270,6 +270,8 @@ const (
 	interruptWait  = 6 * time.Second
 	interruptQuiet = 1500 * time.Millisecond
 	interruptPoll  = 150 * time.Millisecond
+	// escPairGap is the pause between the two Escs of a CLI that arms its interrupt with the first (OpenCode).
+	escPairGap = 100 * time.Millisecond
 	// escCooldown is how long after an Esc no second one is sent unless the agent showed activity since.
 	escCooldown = 10 * time.Second
 	// escGrace is how long after an Esc the interrupted turn's own last hooks may still come in: activity in it doesn't
@@ -323,7 +325,7 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 	precondition := func(format string, args ...any) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(format, args...))
 	}
-	if !d.rt.adapters.HasCapability(found.Kind, claude.CapInterruptEsc) {
+	if !d.canInterrupt(found.Kind) {
 		return nil, precondition("%s runs %s, whose interrupt key the daemon doesn't know: stop it in its terminal", found.Name, found.Kind)
 	}
 	mid := req.Msg.Meta.GetMutationId()
@@ -379,14 +381,9 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 			}
 			break
 		}
-		if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
-			Data: []byte("\x1b")})); err != nil {
-			if !writeDidNotHappen(err) {
-				d.noteEsc(a.Id) // it may have gone in: no second one for a while
-			}
-			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("sending Esc to %s's terminal: %w", a.Name, err))
+		if err := d.sendInterruptKey(ctx, a); err != nil {
+			return nil, err
 		}
-		d.noteEsc(a.Id)
 		out.Stopped = d.waitForPrompt(ctx, a)
 		if out.Stopped {
 			d.clearEsc(a.Id) // seen stopped: a later Esc is for a new turn
@@ -409,6 +406,44 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 	// Its queued prompts and doorbells are due now, as Claude Code sends its own queue after an Esc.
 	defer d.deliverSoon(a.Id)
 	return connect.NewResponse(out), nil
+}
+
+// canInterrupt reports whether a CLI's adapter names an interrupt key (one Esc, or two for OpenCode).
+func (d *Daemon) canInterrupt(kind string) bool {
+	return d.rt.adapters.HasCapability(kind, adapter.CapInterruptEsc) || d.rt.adapters.HasCapability(kind, adapter.CapInterruptEscEsc)
+}
+
+// sendInterruptKey types an agent's interrupt key into its terminal: one Esc, or for a CLI that arms its interrupt
+// with the first (OpenCode) a second after escPairGap. It notes the Esc so a second request doesn't send another
+// while the first may still be stopping the turn. An error means the key may not have gone in (unavailable).
+func (d *Daemon) sendInterruptKey(ctx context.Context, a *v1.Agent) error {
+	write := func() error {
+		_, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
+			Data: []byte("\x1b")}))
+		return err
+	}
+	fail := func(err error) error {
+		if !writeDidNotHappen(err) {
+			d.noteEsc(a.Id) // it may have gone in: no second one for a while
+		}
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("sending Esc to %s's terminal: %w", a.Name, err))
+	}
+	if err := write(); err != nil {
+		return fail(err)
+	}
+	if d.rt.adapters.HasCapability(a.Kind, adapter.CapInterruptEscEsc) {
+		select {
+		case <-ctx.Done():
+			d.noteEsc(a.Id)
+			return connect.NewError(connect.CodeUnavailable, ctx.Err())
+		case <-time.After(escPairGap):
+		}
+		if err := write(); err != nil {
+			return fail(err)
+		}
+	}
+	d.noteEsc(a.Id)
+	return nil
 }
 
 // waitForPrompt watches an agent's screen after its interrupt key: true once its box reads empty and the screen has

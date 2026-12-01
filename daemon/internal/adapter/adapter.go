@@ -17,6 +17,18 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
 )
 
+const (
+	// CapInterruptEsc is the capability of a CLI whose turn one Esc interrupts, leaving it at its prompt
+	// (InterruptAgent).
+	CapInterruptEsc = "interrupt-esc"
+	// CapInterruptEscEsc is the capability of a CLI whose turn two Escs in a row interrupt (OpenCode: the first
+	// only arms it).
+	CapInterruptEscEsc = "interrupt-esc-esc"
+	// CapSendNow is the capability of a CLI with a chord that sends the typed prompt at once, ahead of the running
+	// turn (Claude Code's chat:sendNow, Ctrl+X Ctrl+S).
+	CapSendNow = "send-now"
+)
+
 // ReadOnly reports whether a role may not change code: an asker or a reviewer.
 func ReadOnly(role agentmeshv1.AgentRole) bool {
 	return role == agentmeshv1.AgentRole_AGENT_ROLE_ASKER || role == agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER
