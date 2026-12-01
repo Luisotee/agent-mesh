@@ -190,8 +190,8 @@ export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadR
     const parts = split([...(lead?.children ?? []), ...rest], leadRepo, shown, o.hideEnded ? (a) => retired(a) && !h.waiting.has(a.id) : () => false)
     const row: LeadRow = { hostId: h.hostId, run: t.run, lead: lead?.agent, helpers: parts.helpers, workers: parts.workers, ended: parts.ended, needs: 0, last: 0, created: 0, earlier: false }
     const all = leadAgents(row)
-    // A run of nothing but retired agents is out of the sidebar: resumable from the palette, not a row to scroll past.
-    if (o.hideEnded && roots.length > 0 && roots.every((n) => allRetired(n, h.waiting))) continue
+    // An open run of nothing but retired agents is out of the sidebar: resumable from the palette, not a row to scroll past. A stopped run stays under Earlier (stopping retires its agents): that row is where it is deleted.
+    if (o.hideEnded && t.run.status !== RunStatus.CLOSED && roots.length > 0 && roots.every((n) => allRetired(n, h.waiting))) continue
     row.needs = all.filter((a) => h.waiting.has(a.id)).length
     row.last = Math.max(ms(t.run.createdAt), ...all.map(activity))
     row.created = ms(t.run.createdAt)

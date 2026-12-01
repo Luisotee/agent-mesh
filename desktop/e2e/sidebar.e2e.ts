@@ -85,26 +85,27 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   await expect.poll(() => fix.getAttribute('aria-current')).toBe('true')
 })
 
-test('a new workspace starts a lead in a worktree of a project from the dialog, and holding a PR needs a PR the host lists', async () => {
+test('a new lead is a draft chat that starts a lead in a worktree on its first message, from a branch given in the launch options, and holding a PR needs a PR the host lists', async () => {
   const { page } = app
   await page.getByRole('button', { name: /^New in / }).click()
-  await page.getByRole('menuitem', { name: 'New lead…' }).click()
-  const dialog = page.getByRole('dialog')
-  // The host lists the repos it has seen (the throwaway repo, used by the earlier test's agents), with its branches.
-  await dialog.getByLabel('Project').fill(host.repo)
-  await dialog.getByLabel('Project').blur()
-  await dialog.getByText(/Default branch: main|Default branch: the repo's HEAD/).waitFor({ timeout: 20_000 })
-  await dialog.getByLabel('Start from', { exact: true }).selectOption('branch')
-  await dialog.getByLabel('Branch').selectOption('main')
-  await dialog.getByLabel('Run title').fill('from the dialog')
-  await dialog.getByLabel('Name').fill('dialog-lead')
+  await page.getByRole('menuitem', { name: 'New lead', exact: true }).click()
+  const draft = page.getByRole('article', { name: 'New lead' })
+  await draft.waitFor()
+  const before = (await host.client().listRuns({})).runs.length
+  const known = new Set((await host.client().listAgents({})).agents.map((a) => a.id))
+  // The launch options hold where the worktree starts from.
+  await draft.getByRole('button', { name: 'Launch options' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Launch options' })
+  await dialog.getByLabel('Start from').fill('main')
   await page.screenshot({ path: path.join(shots, 'workspace-dialog.png') })
-  await dialog.getByRole('button', { name: 'Start workspace' }).click()
-  // The dialog closes and the new agent's terminal opens.
+  await dialog.getByRole('button', { name: 'Done' }).click()
   await dialog.waitFor({ state: 'detached' })
-  await page.getByRole('article', { name: 'repo-dialog-lead' }).waitFor({ timeout: 20_000 })
-  const created = (await host.client().listAgents({})).agents.find((a) => a.name === 'repo-dialog-lead')!
-  expect(created.branch).toContain('dialog-lead')
+  // Opening and choosing started nothing; the first message does.
+  expect((await host.client().listRuns({})).runs).toHaveLength(before)
+  await draft.getByRole('textbox', { name: 'Prompt' }).fill('from the draft')
+  await draft.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect.poll(async () => (await host.client().listRuns({})).runs.length, { timeout: 20_000 }).toBe(before + 1)
+  await until('the new lead in a worktree', async () => (await host.client().listAgents({})).agents.some((a) => !known.has(a.id) && a.role === AgentRole.ROOT && !!a.branch))
 
   // A host with no such PR refuses a hold (nothing would carry it to the root).
   await expect(host.client().holdPullRequest({ url: 'https://github.com/o/r/pull/1' })).rejects.toThrow(/no pull request/)
