@@ -77,20 +77,22 @@ func decide(h store.ModelLimit, spent []bool, resets []time.Time, now time.Time)
 		return holdVerdict{}, false
 	}
 	var latest time.Time
-	any := false
+	any, unknown := false, false
 	for i, sp := range spent {
 		if !sp {
 			continue
 		}
 		any = true
-		if rt := resets[i]; rt.After(now) && rt.After(latest) {
+		if rt := resets[i]; !rt.After(now) {
+			unknown = true // a spent window with no reset to read: the hold may still be right
+		} else if rt.After(latest) {
 			latest = rt
 		}
 	}
 	switch {
 	case !any:
 		return holdVerdict{model: h.Model, lift: true}, true
-	case !latest.IsZero() && latest.Before(h.Until):
+	case !unknown && !latest.IsZero() && latest.Before(h.Until):
 		return holdVerdict{model: h.Model, shorten: latest}, true
 	}
 	return holdVerdict{}, false
