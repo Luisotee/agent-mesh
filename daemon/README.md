@@ -347,7 +347,7 @@ A **declarative plugin** is a folder with a `plugin.json` manifest at its root a
 
 **OpenCode Go's meter by hand** (never echo the key):
 ```
-KEY=$(python3 -c 'import json;print(json.load(open("/home/ubuntu/.local/share/opencode/auth.json"))["opencode-go"]["key"])')
+KEY=$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.local/share/opencode/auth.json")))["opencode-go"]["key"])')
 curl -s --config - https://opencode.ai/inference/go/v1/usage <<EOF
 header = "Authorization: Bearer $KEY"
 EOF
