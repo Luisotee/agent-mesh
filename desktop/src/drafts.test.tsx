@@ -12,6 +12,7 @@ import { ListProjectsResponseSchema, ProjectSchema } from './gen/agentmesh/v1/me
 import { AgentRole, AgentSchema, AgentState, RunSchema, RunStatus, SettingSchema$ } from './gen/agentmesh/v1/types_pb'
 import { createAppModel, type HostRuntime } from './model'
 import { createHostStore } from './store'
+import { draftProject, saveChoice } from './drafts'
 
 afterEach(() => {
   cleanup()
@@ -117,6 +118,42 @@ describe('DraftView', () => {
     // Nothing was kept for the project unless asked.
     expect(client.setSetting).not.toHaveBeenCalled()
     expect(JSON.parse(localStorage.getItem('agent-mesh.draft-choice.v1') ?? '{}')).not.toEqual({})
+  })
+
+  it('does not start a plain agent of one CLI on the model another CLI was last chosen with in the project', async () => {
+    const { model, client, host, wrap } = setup()
+    act(() => model.openDraft('h1', { role: 'agent', kind: 'agy', repo: '/p/app' }))
+    const [draft] = Object.keys(model.store.getState().drafts)
+    saveChoice(draftProject(model.store.getState().drafts[draft!]!), { kind: 'claude', model: 'opus', effort: 'high' })
+    render(wrap(<DraftView host={host} draftId={draft!} />))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Prompt' }), 'hi')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
+    expect(client.spawnAgent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'agy', model: '', effort: '' }))
+  })
+
+  it('puts the started agent and its run in the host\'s state before it opens the tab', async () => {
+    const { model, host } = setup()
+    act(() => model.openDraft('h1', { role: 'lead', repo: '/p/app' }))
+    const [draft] = Object.keys(model.store.getState().drafts)
+    await act(() => model.sendDraft(draft!, { text: 'go', kind: 'claude' }))
+    expect(host.store.getState().agents.a9).toBeDefined()
+    expect(host.store.getState().runs.r9).toBeDefined()
+  })
+
+  it('keeps the project\'s list only when Apply is pressed, not when the dialog is cancelled', async () => {
+    const { model, client, host, wrap } = setup()
+    act(() => model.openDraft('h1', { role: 'lead', repo: '/p/app' }))
+    const [draft] = Object.keys(model.store.getState().drafts)
+    render(wrap(<DraftView host={host} draftId={draft!} />))
+    await userEvent.click(screen.getByRole('button', { name: 'Launch options' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /--chrome/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /every claude agent in this project/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Prompt' }), 'go')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
+    expect(client.setSetting).not.toHaveBeenCalled()
   })
 
   it('shows the host\'s refusal and keeps the draft with its text when the start fails', async () => {

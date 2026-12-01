@@ -664,6 +664,9 @@ export function createAppModel(api: DesktopApi): AppModel {
         // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
         if (run?.run && res.agent.runId && res.agent.runId !== run.run.id) await stopRun(h.client, run.run.id).catch(() => {})
         started = true
+        // Put them in the host's state now, so the tab doesn't say "not on this host" until the event arrives.
+        const agent = res.agent
+        h.store.setState((st) => ({ agents: { ...st.agents, [agent.id]: agent }, runs: run?.run ? { ...st.runs, [run.run.id]: run.run } : st.runs }))
         model.selectAgent(d.hostId, res.agent.id, 'chat')
         model.closeTab({ hostId: d.hostId, agentId: draftId }, true)
         // A plain agent has no task: its first message is a prompt, which the host queues until the CLI is up. The agent is
