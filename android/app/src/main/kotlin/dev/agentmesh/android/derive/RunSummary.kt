@@ -83,13 +83,24 @@ fun projectModeValue(m: String): String = if (isModeValue(m)) m else "inherit"
 data class PlanLine(
     val plan: String,
     val label: String,
-    /** "≈ 4%" (estimated), "4%" (measured) or the tokens when there is no size to take a share of. */
-    val amount: String,
+    /** The plan's tokens in this run: "4.2M tokens", "≈ 4.2M tokens" when the CLI records no exact count (agy). */
+    val tokensText: String,
+    /** How the tokens are known, and what the CLI records of them. */
+    val tokensNote: String,
+    /** The plan's share of its week: "91%", "≈ 4%" (estimated), or "n/a" when the plan has no window to take a share of. */
+    val percentText: String,
+    /** How the share was worked out, or why there is none. */
+    val percentNote: String,
     val basis: Basis,
     val tokens: Long,
     val roles: List<RoleShare>,
 ) {
-    enum class Basis { Measured, Estimated, Tokens }
+    enum class Basis { Measured, Estimated, None }
+    /** The notes worth reading on a screen with no hover: of an estimate, or of a share that isn't there. A measured figure needs none. */
+    val notes: List<String> get() = listOfNotNull(
+        percentNote.takeIf { basis != Basis.Measured && it.isNotEmpty() },
+        tokensNote.takeIf { tokensText.startsWith("≈") && it.isNotEmpty() },
+    )
 }
 
 data class RoleShare(val role: String, val name: String, val tokens: Long, val share: Float)
@@ -98,12 +109,14 @@ val ROLE_NAME = mapOf("root" to "Lead", "worker" to "Workers", "reviewer" to "Re
 
 private fun percentText(p: Double): String = if (p > 0 && p < 1) "<1%" else "${Math.round(p)}%"
 
-/** One row per subscription the run used, the biggest first (the host sorts them); a role's share is of the plan's tokens. */
+/** One row per subscription the run used, the biggest first (the host sorts them); a role's share is of the plan's tokens. Both metrics on every row; an estimate carries "≈". */
 fun planLines(plans: List<PlanCost>): List<PlanLine> = plans.map { p ->
-    val basis = when (p.percentBasis) { "measured" -> PlanLine.Basis.Measured; "estimated" -> PlanLine.Basis.Estimated; else -> PlanLine.Basis.Tokens }
+    val basis = when (p.percentBasis) { "measured" -> PlanLine.Basis.Measured; "estimated" -> PlanLine.Basis.Estimated; else -> PlanLine.Basis.None }
     PlanLine(
         plan = p.plan, label = p.label,
-        amount = if (basis == PlanLine.Basis.Tokens) "${tokens(p.tokens)} tokens" else "${if (basis == PlanLine.Basis.Estimated) "≈ " else ""}${percentText(p.percent)}",
+        tokensText = "${if (p.tokensBasis == "estimated") "≈ " else ""}${tokens(p.tokens)} tokens", tokensNote = p.tokensNote,
+        percentText = if (basis == PlanLine.Basis.None) "n/a" else "${if (basis == PlanLine.Basis.Estimated) "≈ " else ""}${percentText(p.percent)}",
+        percentNote = p.percentNote,
         basis = basis, tokens = p.tokens,
         roles = p.rolesList.filter { it.tokens > 0 }.map { RoleShare(it.role, ROLE_NAME[it.role] ?: it.role, it.tokens, if (p.tokens > 0) it.tokens.toFloat() / p.tokens else 0f) },
     )

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
@@ -275,7 +276,8 @@ private fun PlanRow(l: PlanLine) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             VendorIcon(kind = if (l.plan.startsWith("opencode")) "opencode" else l.plan, size = 16.dp)
             Text(l.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(l.amount, style = MaterialTheme.typography.bodyMedium)
+            Text(l.tokensText, Modifier.testTag("plan-tokens-${l.plan}"), style = MaterialTheme.typography.bodyMedium)
+            Text(l.percentText, Modifier.width(52.dp).testTag("plan-percent-${l.plan}"), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, color = if (l.basis == PlanLine.Basis.None) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
         }
         if (l.roles.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant).semantics { contentDescription = "Where it went: $where" }) {
@@ -290,11 +292,7 @@ private fun PlanRow(l: PlanLine) {
                 }
             }
         }
-        val note = when (l.basis) {
-            PlanLine.Basis.Estimated -> "An estimate: the run's tokens against the share of the week the subscription says is used. It also counts your own use outside the mesh, so it reads high."
-            PlanLine.Basis.Tokens -> "This subscription's size isn't known, so the run's tokens are shown."
-            PlanLine.Basis.Measured -> ""
-        }
-        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // No hover on a phone: an estimate says how it was made, and a missing share says why, under the row.
+        l.notes.forEach { Text(it, Modifier.testTag("plan-note-${l.plan}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
