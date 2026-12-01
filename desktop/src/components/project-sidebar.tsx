@@ -19,15 +19,14 @@ import { useAgentWait, useKeys, useSidebarHosts } from '@/hooks'
 import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
 import { cn } from '@/lib/utils'
-import type { AgentTab, HostRuntime } from '@/model'
+import type { HostRuntime } from '@/model'
 import { buildProjects, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
-import { vendorOfKind } from '@/vendor'
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
 import { SidebarFooter } from './sidebar-footer'
 import { cliKinds, cliName, hostClis } from '@/cli'
 import { StateIcon } from './state-icon'
-import { VendorIcon } from './vendor-icon'
+import { ModelBadge } from './model-badge'
 import { WaitingList } from './waiting-list'
 
 const NO_HIDDEN: Record<string, string[]> = {}
@@ -426,7 +425,7 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
   const entries: MenuEntry[] = [
     ...(lead
       ? ([
-          { label: 'Run overview', onSelect: () => app.selectAgent(row.hostId, lead.id, 'run') },
+          { label: 'Run summary', onSelect: () => { app.selectAgent(row.hostId, lead.id); app.setPanel(true) } },
           { label: 'Open the lead', onSelect: () => app.selectAgent(row.hostId, lead.id) },
         ] as MenuEntry[])
       : []),
@@ -455,7 +454,7 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
           {renaming ? (
             <RunTitleEditor host={host} run={row.run} onDone={() => app.renameRun(undefined)} />
           ) : lead ? (
-            <AgentButton hostId={row.hostId} agent={lead} title={title} headline={row.run.headline} openTab="run" helpers={row.helpers} onKeyDown={menuKey} />
+            <AgentButton hostId={row.hostId} agent={lead} title={title} headline={row.run.headline} helpers={row.helpers} onKeyDown={menuKey} />
           ) : (
             <span className="min-w-0 flex-1 truncate px-2 py-1.5 text-[13px] text-muted-foreground">{title}: no agents yet</span>
           )}
@@ -536,12 +535,11 @@ function WorkerItemView({ hostId, row }: { hostId: string; row: WorkerRow }) {
 
 /**
  * An agent's row: its state, what it is for (its about; the name is in the tooltip and the header), what it is doing
- * (a lead's headline, else its status), and chips for its helpers, repo and model. `openTab` is the view the row opens
- * (a run's row opens the run's overview).
+ * (a lead's headline, else its status), and chips for its helpers, repo and model.
  */
-const AgentButton = memo(AgentButtonView, (a, b) => a.hostId === b.hostId && a.agent === b.agent && a.title === b.title && a.headline === b.headline && a.openTab === b.openTab && a.tag === b.tag && a.onKeyDown === b.onKeyDown && sameAgents(a.helpers, b.helpers))
+const AgentButton = memo(AgentButtonView, (a, b) => a.hostId === b.hostId && a.agent === b.agent && a.title === b.title && a.headline === b.headline && a.tag === b.tag && a.onKeyDown === b.onKeyDown && sameAgents(a.helpers, b.helpers))
 
-function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, openTab, onKeyDown }: { hostId: string; agent: Agent; title?: string; headline?: string; helpers: Agent[]; tag?: string; openTab?: AgentTab; onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
+function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKeyDown }: { hostId: string; agent: Agent; title?: string; headline?: string; helpers: Agent[]; tag?: string; onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
   const app = useApp()
   const selected = useAppState((s) => s.hostId === hostId && s.agentId === a.id)
   const wait = useAgentWait(useAppState((s) => s.hosts), hostId, a.id)
@@ -557,7 +555,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, open
       aria-current={selected ? 'true' : undefined}
       aria-label={title ? `${title}, ${ROLE_LABEL[a.role]} ${a.name}` : a.name}
       title={about && about !== a.name ? `${a.name} — ${about}` : a.name}
-      onClick={() => app.selectAgent(hostId, a.id, openTab)}
+      onClick={() => app.selectAgent(hostId, a.id)}
       onKeyDown={onKeyDown}
       className={cn(
         'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-identity',
@@ -570,10 +568,9 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, open
         <span className="block truncate font-medium">{about || title || a.name}</span>
         <span className="block truncate text-xs text-muted-foreground">{headline || statusSentence(a, wait)}</span>
         <Chips className="mt-0.5 flex-wrap">
-          <VendorIcon kind={a.kind} model={a.model} className="size-3" />
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}
-          {[vendorOfKind(a.kind) === 'other' || !a.model ? a.kind : '', a.model, a.effort].filter(Boolean).map((x, i) => <Chip key={i}>{x}</Chip>)}
+          <ModelBadge kind={a.kind} model={a.model} effort={a.effort} iconClassName="size-3" />
         </Chips>
       </span>
     </button>

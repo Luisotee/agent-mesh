@@ -72,3 +72,17 @@ func TestOpenCodesExitHasTheAliasesItIsTypedWith(t *testing.T) {
 	}
 	t.Error("no exit")
 }
+
+func TestSessionOnlyCommandsAreBuiltInsAndSaidOnlyOnce(t *testing.T) {
+	builtin := map[string]bool{}
+	for _, c := range builtinCommands {
+		builtin[c.Name] = true
+	}
+	seen := map[string]bool{}
+	for _, n := range SessionOnlyCommands {
+		if !builtin[n] || seen[n] {
+			t.Errorf("session-only command %q is not a built-in, or repeated", n)
+		}
+		seen[n] = true
+	}
+}
