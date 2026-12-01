@@ -15,6 +15,7 @@ import (
 // A peer resumed into another run by ResumeAgent is still a peer: read-only whatever the task says, and its
 // worktree is kept when that run stops.
 func TestAPeerResumedIntoAnotherRunStaysAPeerAndKeepsItsWorktree(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -58,6 +59,7 @@ func TestAPeerResumedIntoAnotherRunStaysAPeerAndKeepsItsWorktree(t *testing.T) {
 // A peer's model is picked at its launch, so the reserve of that model is checked after the pick: five-hour and
 // seven-day windows under the stop do not let an Opus peer past a full Opus window.
 func TestAPeerLaunchChecksTheReserveOfTheModelItPicked(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -79,6 +81,7 @@ func TestAPeerLaunchChecksTheReserveOfTheModelItPicked(t *testing.T) {
 
 // Something at the peer's worktree path that is not an empty folder is the user's: a file is not removed.
 func TestAddingAPeerOverAFileAtItsWorktreePathLeavesTheFile(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	up := newUpstream(t, "alpha")
 	first := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "g"})

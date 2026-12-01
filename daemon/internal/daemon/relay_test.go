@@ -64,6 +64,7 @@ func startWithConfig(t *testing.T, cfg daemon.Config) *harness {
 }
 
 func TestDirectTLSListenerWithPinnedCert(t *testing.T) {
+	t.Parallel()
 	h := startWithConfig(t, daemon.Config{
 		TCP:    "127.0.0.1:0",
 		Listen: "127.0.0.1:0",
@@ -129,6 +130,7 @@ func TestDirectTLSListenerWithPinnedCert(t *testing.T) {
 }
 
 func TestDaemonThroughRelayPairingAndRevocation(t *testing.T) {
+	t.Parallel()
 	secret := relay.NewSecret()
 	rsrv, err := relay.NewServer(relay.ServerConfig{Secret: secret})
 	if err != nil {
@@ -345,6 +347,7 @@ func (f *fakeTailnet) Close() error {
 // Shutting down while Listen still starts the node: meshd waits for Listen before it closes the node, and a Listen
 // cut short by the shutdown isn't reported as a failure.
 func TestTailnetCloseWaitsForListen(t *testing.T) {
+	t.Parallel()
 	tn := &fakeTailnet{closed: make(chan struct{}), listenGate: make(chan struct{}),
 		listenErr: errors.New("tsnet: server closed")}
 	h := startWithConfig(t, daemon.Config{Tailnet: tn})
@@ -377,6 +380,7 @@ func TestTailnetCloseWaitsForListen(t *testing.T) {
 }
 
 func TestTailnetURLPrefersIPv4(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		addrs []string
 		port  uint16
@@ -395,6 +399,7 @@ func TestTailnetURLPrefersIPv4(t *testing.T) {
 }
 
 func TestTailnetServesPinnedTLSAndPairsOverIt(t *testing.T) {
+	t.Parallel()
 	tn := &fakeTailnet{closed: make(chan struct{}), status: &v1.TailnetStatusResponse{
 		State: "Running", Hostname: "mesh-box", DnsName: "mesh-box.tail-scale.ts.net.",
 		Addresses: []string{"fd7a:115c:a1e0::1", "100.64.0.7"},
@@ -477,6 +482,7 @@ func TestTailnetServesPinnedTLSAndPairsOverIt(t *testing.T) {
 
 // A node meshd can't serve on says why, and links don't send devices to it.
 func TestTailnetListenFailureIsReported(t *testing.T) {
+	t.Parallel()
 	tn := &fakeTailnet{closed: make(chan struct{}), listenErr: errors.New("port in use"),
 		status: &v1.TailnetStatusResponse{State: "Running", Addresses: []string{"100.64.0.9"}}}
 	h := startWithConfig(t, daemon.Config{Tailnet: tn})
@@ -504,6 +510,7 @@ func TestTailnetListenFailureIsReported(t *testing.T) {
 }
 
 func TestTailnetStatusWithoutTailnet(t *testing.T) {
+	t.Parallel()
 	h := startWithConfig(t, daemon.Config{})
 	st, err := h.device.Mesh.TailnetStatus(context.Background(), connect.NewRequest(&v1.TailnetStatusRequest{}))
 	if err != nil {

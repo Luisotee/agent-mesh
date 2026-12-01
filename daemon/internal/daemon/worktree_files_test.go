@@ -11,6 +11,7 @@ import (
 )
 
 func TestMergeTrackedReplacesAgentMeshAndDeepMergesOtherKeys(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	git := func(args ...string) {
 		t.Helper()

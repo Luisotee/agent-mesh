@@ -91,6 +91,7 @@ func (a *acct) pass() { a.d.Accountability(context.Background()) }
 // A worker that ends a turn with no report is nudged once; ending another turn the same way tells its parent,
 // once. Reporting, or a declared wait, stops both.
 func TestAnIdleWorkerWithNoReportIsNudgedOnceThenItsParentIsTold(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -129,6 +130,7 @@ func TestAnIdleWorkerWithNoReportIsNudgedOnceThenItsParentIsTold(t *testing.T) {
 }
 
 func TestAReportAnUnreadMessageOrADeclaredWaitHoldsTheNudge(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -179,6 +181,7 @@ func (a *acct) sendUntil(typ v1.MessageType, until string) (*v1.Message, error) 
 // A wait with a deadline of its own holds the nudge until then, not for wait_max; after it the agent is nudged
 // as any silent one. The deadline is moved in the store, not waited for, so no wall-clock margin matters.
 func TestAWaitWithItsOwnDeadlineHoldsTheNudgeUntilThen(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -208,6 +211,7 @@ func TestAWaitWithItsOwnDeadlineHoldsTheNudgeUntilThen(t *testing.T) {
 
 // `until` is capped at wait_max, and refused when it is not a future time, not understood, or not on a wait.
 func TestAWaitsUntilIsCappedAndBadOnesAreRefused(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.wait_max", 60.0)
 	a.taskRead()
@@ -238,6 +242,7 @@ func TestAWaitsUntilIsCappedAndBadOnesAreRefused(t *testing.T) {
 
 // A deadline on a wait the nudge never reads (to a sibling, or from a root) is refused, not stored to hold nothing.
 func TestUntilIsRefusedOnAWaitThatIsNotToTheSendersParent(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.taskRead()
 	// From the root: it has no parent.
@@ -254,6 +259,7 @@ func TestUntilIsRefusedOnAWaitThatIsNotToTheSendersParent(t *testing.T) {
 }
 
 func TestAReportEndsWhatIsOwed(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -278,6 +284,7 @@ func TestAReportEndsWhatIsOwed(t *testing.T) {
 
 // A usage limit and a silent worker are told to the parent once per stretch; the pass doesn't touch the worker.
 func TestALimitedOrQuietWorkerTellsItsParentOnceAndIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.state(v1.AgentState_AGENT_STATE_WORKING, time.Now().Add(-30*time.Minute))
 	a.pass()
@@ -310,6 +317,7 @@ func TestALimitedOrQuietWorkerTellsItsParentOnceAndIsLeftAlone(t *testing.T) {
 }
 
 func TestAReportIsRefusedWhileATaskOrAnswerIsUnread(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	if err := a.send(a.rootTok, "repo-one", v1.MessageType_MESSAGE_TYPE_TASK, "do it"); err != nil {
 		t.Fatal(err)
@@ -347,6 +355,7 @@ func TestAReportIsRefusedWhileATaskOrAnswerIsUnread(t *testing.T) {
 
 // A worker whose process ends without a report tells its parent how, once; one that reported first doesn't.
 func TestAWorkerThatExitsWithoutReportingTellsItsParent(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -371,6 +380,7 @@ func TestAWorkerThatExitsWithoutReportingTellsItsParent(t *testing.T) {
 // The exit alert quotes what the agent last said, read before the exit event rewrites it: after a plain exit
 // (which clears it) and after a kill (which sets "killed by signal").
 func TestTheExitAlertQuotesWhatTheAgentLastSaid(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -415,6 +425,7 @@ func TestTheExitAlertQuotesWhatTheAgentLastSaid(t *testing.T) {
 // a status line ("running the tests"), the reply says what it was doing and why it stopped. A reply on several lines is
 // one line, and a long one is cut.
 func TestTheExitAlertQuotesTheAgentsLastReplyFromItsTranscript(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_TRANSCRIPT"] = "1" })
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -456,6 +467,7 @@ func TestTheExitAlertQuotesTheAgentsLastReplyFromItsTranscript(t *testing.T) {
 // An alert for a parent that is stopped (a retired root) is stored, rings nothing, and is delivered when the parent is
 // resumed: its doorbell rings at its first prompt, so it hears of the worker that crashed while it was away.
 func TestAnAlertForARetiredParentIsRungWhenItIsResumed(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -495,6 +507,7 @@ func TestAnAlertForARetiredParentIsRungWhenItIsResumed(t *testing.T) {
 // A message to its own child is no report to its parent: it neither stops the nudge nor is refused for unread
 // instructions.
 func TestAQuestionToAChildIsNotAReportToTheParent(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	midTok := a.seedAgent(a.run.Id, "a-mid", "repo-mid", "a-root", v1.AgentRole_AGENT_ROLE_WORKER)
 	a.seedAgent(a.run.Id, "a-kid", "repo-kid", "a-mid", v1.AgentRole_AGENT_ROLE_WORKER)
@@ -533,6 +546,7 @@ func TestAQuestionToAChildIsNotAReportToTheParent(t *testing.T) {
 
 // A reopen whose relaunch fails leaves the agent exited, and its parent is told like for any exit.
 func TestAFailedReopenTellsTheParent(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -591,6 +605,7 @@ func (w *reopenWorld) alertText(t *testing.T, agentID, prefix string) string {
 
 // Live: the nudge is a message like any other, so it rings the worker's doorbell and starts a turn.
 func TestTheNudgeRingsTheWorkersDoorbell(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.AccountEvery = 100 * time.Millisecond })
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -629,6 +644,7 @@ func taskIDTo(t *testing.T, w *reopenWorld, agent string) string {
 // A worker that asked for its own tools is idle on purpose until it is reopened, for a wait's length at most; any
 // other pending reopen (a switch, an approval) leaves the agent watched, so a hang mid-turn is still nudged.
 func TestOnlyAToolsAddedReopenHoldsTheNudge(t *testing.T) {
+	t.Parallel()
 	pending := func(a *acct, why string, at time.Time) {
 		a.t.Helper()
 		err := a.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
@@ -671,6 +687,7 @@ func TestOnlyAToolsAddedReopenHoldsTheNudge(t *testing.T) {
 // ends a turn with no report and no fresh wait, after a nudge, is told to its parent (the run's three
 // `[mesh alert silent]` on workers that were working).
 func TestAWaitDeclaredAfterANudgeAnswersIt(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.state(v1.AgentState_AGENT_STATE_IDLE, time.Now())
@@ -733,6 +750,7 @@ func (a *acct) ageWait(msg *v1.Message, by time.Duration) {
 // with `nohup … &` sends no notification), holds the nudge for `accountability.wait_unseen`, not wait_max: root-and-cli
 // slept 2 h 51 min on its finished gates. It is nudged once, with a text that says why.
 func TestAWaitNothingCanWakeFromIsNudgedAfterWaitUnseenNotWaitMax(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		until string
@@ -777,6 +795,7 @@ func TestAWaitNothingCanWakeFromIsNudgedAfterWaitUnseenNotWaitMax(t *testing.T) 
 // Only a nudge that comes of the wait_unseen hold says nothing could have woken the agent: one for an agent that was
 // woken (activity after its wait) and ended a turn with no report gets the ordinary text.
 func TestAWokenAgentsNudgeIsTheOrdinaryOne(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	a.setting("accountability.nudge_after", 1.0)
 	a.setting("accountability.wait_unseen", 600.0)

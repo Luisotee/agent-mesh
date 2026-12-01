@@ -170,7 +170,7 @@ func TestAPromptWithNoDaemonToAskIsLeftOnTheScreen(t *testing.T) {
 	for _, tc := range []struct{ kind, event, in string }{{"agy", "AskQuestion", agyAsk}, {"opencode", "question-request", ocQuestion}, {"opencode", "permission-request", ocPermission}} {
 		_, o := setup(t)
 		var out bytes.Buffer
-		o.Kind, o.Event, o.Stdout, o.Stdin = tc.kind, tc.event, &out, strings.NewReader(tc.in)
+		o.Kind, o.Event, o.Stdout, o.Stdin, o.PermissionRedial = tc.kind, tc.event, &out, strings.NewReader(tc.in), -1 // no redial: the daemon is not coming back
 		if err := Run(o); err == nil || out.Len() != 0 {
 			t.Errorf("%s %s: err %v, printed %q", tc.kind, tc.event, err, out.String())
 		}

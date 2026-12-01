@@ -6,6 +6,7 @@ import (
 )
 
 func TestModeTier(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ mode, tier, want string }{
 		{"budget", "strong", "mid"}, {"budget", "mid", "mid"}, {"budget", "light", "light"},
 		{"quality", "light", "mid"}, {"quality", "mid", "strong"}, {"quality", "strong", "strong"},
@@ -18,6 +19,7 @@ func TestModeTier(t *testing.T) {
 }
 
 func TestModeSlot(t *testing.T) {
+	t.Parallel()
 	in := []string{"claude", "agy", "opencode:deepseek-v4-flash"}
 	for mode, want := range map[string][]string{
 		"budget":   {"agy", "opencode:deepseek-v4-flash", "claude"},
@@ -38,6 +40,7 @@ func TestModeSlot(t *testing.T) {
 }
 
 func TestBudgetKinds(t *testing.T) {
+	t.Parallel()
 	all := []string{"claude", "agy", "opencode", "copilot"}
 	if got := budgetKinds("asker", all); !reflect.DeepEqual(got, []string{"opencode"}) {
 		t.Errorf("asker: %v", got)
@@ -48,6 +51,7 @@ func TestBudgetKinds(t *testing.T) {
 }
 
 func TestPaceLean(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		used, elapsed float64
 		want          string

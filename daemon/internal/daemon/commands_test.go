@@ -13,6 +13,7 @@ import (
 )
 
 func TestListAgentCommandsAnswersWithTheCLIsOwnListAndItsTerminalOnes(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "argv")
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_ARGV_LOG": argvLog})
 	res, err := h.device.Mesh.ListAgentCommands(context.Background(), connect.NewRequest(&v1.ListAgentCommandsRequest{Agent: a.Name}))
@@ -58,6 +59,7 @@ func TestListAgentCommandsAnswersWithTheCLIsOwnListAndItsTerminalOnes(t *testing
 }
 
 func TestListAgentCommandsOfAnUnknownAgentIsAnError(t *testing.T) {
+	t.Parallel()
 	h, _ := chatDaemon(t, nil)
 	_, err := h.device.Mesh.ListAgentCommands(context.Background(), connect.NewRequest(&v1.ListAgentCommandsRequest{Agent: "nobody"}))
 	if connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -66,6 +68,7 @@ func TestListAgentCommandsOfAnUnknownAgentIsAnError(t *testing.T) {
 }
 
 func TestACommandTheUserTypedShowsItsOutputInTheChat(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	if err := h.promptWhenReady(a.Id, "/context"); err != nil {
 		t.Fatal(err)
@@ -80,6 +83,7 @@ func TestACommandTheUserTypedShowsItsOutputInTheChat(t *testing.T) {
 }
 
 func TestGetPromptSuggestionReadsTheGhostTextOfAnIdleBoxAfterATurn(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_SUGGESTION": "run the tests again"})
 	get := func() string {
 		res, err := h.device.Mesh.GetPromptSuggestion(context.Background(), connect.NewRequest(&v1.GetPromptSuggestionRequest{Agent: a.Name}))

@@ -98,7 +98,7 @@ func (d *Daemon) ensurePeerWorktree(ctx context.Context, p *v1.Peer) error {
 	if at == "" {
 		at = "HEAD"
 	}
-	if _, err := git(ctx, p.Repo, "worktree", "add", "--detach", "--force", p.Worktree, at); err != nil {
+	if _, err := addWorktree(ctx, p.Repo, "--detach", "--force", p.Worktree, at); err != nil {
 		if emptied != 0 {
 			os.Mkdir(p.Worktree, emptied)
 		}

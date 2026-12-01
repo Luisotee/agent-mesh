@@ -17,6 +17,7 @@ import (
 )
 
 func TestDeleteRunRefusesARunWithAProcessAndForgetsAnEndedOne(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run, a, _ := w.plainRoot(t)
@@ -84,6 +85,7 @@ func TestDeleteRunRefusesARunWithAProcessAndForgetsAnEndedOne(t *testing.T) {
 }
 
 func TestDeleteRunKeepsAWorktreeThatHoldsWork(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run, a, _ := w.plainRoot(t)
@@ -113,6 +115,7 @@ func TestDeleteRunKeepsAWorktreeThatHoldsWork(t *testing.T) {
 }
 
 func TestDeleteRunOfTheSetupRunLetsStartSetupMakeAnother(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	h := startWithAgents(t, shortdir.State(t), t.TempDir(), func(c *daemon.AgentConfig) { c.Share = share })
 	ctx := context.Background()
@@ -135,6 +138,7 @@ func TestDeleteRunOfTheSetupRunLetsStartSetupMakeAnother(t *testing.T) {
 // A client that was away when a run was deleted resumes from its old cursor: the run's own events are gone, so it must
 // still be told, by the RunDeleted event, to drop the run (and a snapshot is not what it gets: the log is the same one).
 func TestAClientResumingAfterARunWasDeletedGetsTheRunDeletedEvent(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	run := startRun(t, h.device.Mesh, "")
@@ -178,6 +182,7 @@ func TestAClientResumingAfterARunWasDeletedGetsTheRunDeletedEvent(t *testing.T) 
 
 // A mutation id the caller used for another call is refused before any worktree is touched.
 func TestDeleteRunWithAMutationIdOfAnotherCallTouchesNothing(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run, _, _ := w.plainRoot(t)

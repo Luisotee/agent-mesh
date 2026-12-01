@@ -14,6 +14,7 @@ import (
 
 // mesh usage carries OpenCode Go's windows and the free models' recent hits.
 func TestUsageShowsGoWindowsAndFreeHits(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	writeGoMeter(t, w.state, 37)

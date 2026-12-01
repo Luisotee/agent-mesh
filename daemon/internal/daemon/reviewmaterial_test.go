@@ -51,6 +51,7 @@ func reviewMaterialRepo(t *testing.T) (dir, base, head string) {
 }
 
 func TestReviewMaterialCarriesTheHandWrittenChangeAndLeavesGeneratedCodeOut(t *testing.T) {
+	t.Parallel()
 	dir, base, head := reviewMaterialRepo(t)
 	d := &Daemon{}
 	pr := &prInfo{Head: head, Base: base, Title: "The fix", Body: "It fixes things."}
@@ -86,6 +87,7 @@ func TestReviewMaterialCarriesTheHandWrittenChangeAndLeavesGeneratedCodeOut(t *t
 }
 
 func TestLastDiffFileNamesTheFileTheCutStoppedIn(t *testing.T) {
+	t.Parallel()
 	for diff, want := range map[string]string{
 		"diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n":           "a.go",
 		"diff --git a/x/a.go b/x/a.go\ndiff --git a/y/b.go b/y/b.go\n": "y/b.go",
@@ -98,6 +100,7 @@ func TestLastDiffFileNamesTheFileTheCutStoppedIn(t *testing.T) {
 }
 
 func TestCutUTF8CutsAtANewlineOrARuneBoundary(t *testing.T) {
+	t.Parallel()
 	if got, cut := cutUTF8("short", 40); cut || got != "short" {
 		t.Errorf("short: %q %v", got, cut)
 	}

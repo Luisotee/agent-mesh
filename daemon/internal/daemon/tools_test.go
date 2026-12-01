@@ -15,6 +15,7 @@ import (
 )
 
 func TestToolsListAndAddReopensSameConversationWithToolsSkillsPluginsMCPAndSnapshotOff(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright", "sentry")
 	claudeDir := filepath.Join(w.home, ".claude")
@@ -134,6 +135,7 @@ func flagArg(argv []string, flag string) string {
 }
 
 func TestExclusiveMCPLeaseAcrossSpawnAddToolsResumeSendAndRetire(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright", "sentry")
 	ctx := context.Background()
@@ -245,6 +247,7 @@ func TestExclusiveMCPLeaseAcrossSpawnAddToolsResumeSendAndRetire(t *testing.T) {
 
 // One exclusive server, three claimants at once (two spawns, one AddTools): the single writer lets exactly one win.
 func TestExclusiveMCPLeaseConcurrentClaimantsExactlyOneWins(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright", "sentry")
 	ctx := context.Background()
@@ -292,6 +295,7 @@ func TestExclusiveMCPLeaseConcurrentClaimantsExactlyOneWins(t *testing.T) {
 // A server a worker's launch loads without being named (its repo's own, under `claude.mcp` `repo`) is held too:
 // another agent may not take the shared one.
 func TestAnExclusiveServerALaunchLoadsUnnamedIsHeld(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright")
 	ctx := context.Background()
@@ -327,6 +331,7 @@ func TestAnExclusiveServerALaunchLoadsUnnamedIsHeld(t *testing.T) {
 // A second agent in a repo whose own server another agent holds does not load it: the server stays out of its MCP
 // file, and it is told so.
 func TestAnAgentWhoseRepoLoadsAHeldExclusiveServerLeavesItOut(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright")
 	run := startRun(t, w.device.Mesh, "")
@@ -355,6 +360,7 @@ func TestAnAgentWhoseRepoLoadsAHeldExclusiveServerLeavesItOut(t *testing.T) {
 
 // A worker adding its own tools tells its parent it is waiting (PROTOCOL.md rule 10): a `wait`, not a report.
 func TestAWorkersToolsAddTellsItsParentItIsWaiting(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "sentry")
 	ctx := context.Background()
@@ -394,6 +400,7 @@ func TestAWorkersToolsAddTellsItsParentItIsWaiting(t *testing.T) {
 
 // The holder of an exclusive server is named only within the asker's run; another run's agent is "another run".
 func TestTheHolderOfAnExclusiveServerIsNamedOnlyWithinTheCallersRun(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.userMCPServers(t, "context7", "playwright")
 	ctx := context.Background()
