@@ -481,7 +481,7 @@ func (d *Daemon) opencodeConfigDir(a *v1.Agent, env map[string]string) (string, 
 		// The user's private files (knowledge.go) reach only an agent allowed to see them, and through its doorbell:
 		// the daemon's block is cut from every copy, and an agent that may not see them loses each line naming one.
 		r := d.store.Read(context.Background())
-		holder := d.privateHolder(r, a)
+		holder := d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r)
 		if holder {
 			d.markTold(r, a) // the copy keeps the user's own lines that name a private file
 		}
