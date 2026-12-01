@@ -234,9 +234,32 @@ func TestASuperProjectAgentRunsInItsOwnFolderWithEachMemberAdded(t *testing.T) {
 	if _, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: ag.Id, Model: "opus"})); err != nil {
 		t.Fatal(err)
 	}
-	w.waitReopened(t, ag.Id, ag.TerminalId)
+	re := w.waitReopened(t, ag.Id, ag.TerminalId)
 	if got := w.lastLaunch(t, ag.SessionId); !slices.Contains(got, b) {
 		t.Errorf("a reopen lost the members: %v", got)
+	}
+	// New launch arguments replace the user's, never the member folders the group gave the agent.
+	if _, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: ag.Id, Launch: &v1.LaunchArgs{Args: []string{"--chrome"}}})); err != nil {
+		t.Fatal(err)
+	}
+	re = w.waitReopened(t, ag.Id, re.TerminalId)
+	if want := []string{"--chrome", "--add-dir", a, "--add-dir", b}; !slices.Equal(re.LaunchArgs, want) {
+		t.Errorf("after a launch switch %v, want %v", re.LaunchArgs, want)
+	}
+	if got := w.lastLaunch(t, ag.SessionId); !slices.Contains(got, b) || !slices.Contains(got, "--chrome") {
+		t.Errorf("the launch switch's argv lost the members: %v", got)
+	}
+	if got := envOf(t, envLog, ag.Id)["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"]; got != "1" {
+		t.Errorf("member rules are not loaded after the launch switch: %q", got)
+	}
+
+	// A spawn that is refused (a run that is not there) makes no scratch repo.
+	w.set(t, "projects.groups", map[string]any{"shop": []any{a, b}, "other": []any{a, b}})
+	if _, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker", RunId: "nope", Group: "other", Slug: "x", Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: "claude", Plain: true})); err == nil {
+		t.Error("a spawn into a run that is not there was taken")
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(ag.Repo), "other")); err == nil {
+		t.Error("a refused spawn left a scratch repo behind")
 	}
 
 	// Refusals: a repo with a group, an unknown group.

@@ -870,8 +870,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if err := d.checkLaunch(a.Kind, m.Launch.Args); err != nil {
 				return err
 			}
-			launchChanged = !slices.Equal(a.LaunchArgs, m.Launch.Args)
-			a.LaunchArgs = slices.Clone(m.Launch.Args)
+			next := d.keepGroupDirs(a, m.Launch.Args)
+			launchChanged = !slices.Equal(a.LaunchArgs, next)
+			a.LaunchArgs = next
 		}
 		if model == was && effort == wasEffort && nowProfile == wasProfile && !launchChanged {
 			if m.Launch != nil {
@@ -1215,7 +1216,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					}
 				}
 				if m.Launch != nil {
-					a.LaunchArgs = slices.Clone(m.Launch.Args) // an empty list clears them
+					a.LaunchArgs = d.keepGroupDirs(a, m.Launch.Args) // an empty list clears them, but a super project's folders stay
 				}
 				if hasMCPFlag {
 					if clearMCP {
@@ -1305,7 +1306,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				created.Role = v1.AgentRole_AGENT_ROLE_WORKER
 			}
 			if m.Launch != nil {
-				created.LaunchArgs = slices.Clone(m.Launch.Args)
+				created.LaunchArgs = d.keepGroupDirs(a, m.Launch.Args)
 			}
 			if hasMCPFlag {
 				if clearMCP {

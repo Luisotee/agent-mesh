@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -114,34 +115,54 @@ func groupRules(name string, members []string) string {
 	return b.String()
 }
 
-// groupLaunch resolves a spawn into a super project: the scratch repo it runs in, and the folders its CLI gets. It
-// sets the request's repo.
-func (d *Daemon) groupLaunch(ctx context.Context, r store.Reader, m *v1.SpawnAgentRequest, kind string) ([]string, error) {
+// groupLaunch resolves a spawn into a super project: the folders its CLI gets, and the members. It sets the request's
+// repo to the scratch repo's path and makes nothing on disk: the spawn calls `groupRepo` once it is authorised.
+func (d *Daemon) groupLaunch(r store.Reader, m *v1.SpawnAgentRequest, kind string) (args, members []string, err error) {
 	if m.Group == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if strings.TrimSpace(m.Repo) != "" {
-		return nil, invalid("an agent of a super project runs in the group's own folder: give --group or --repo, not both")
+		return nil, nil, invalid("an agent of a super project runs in the group's own folder: give --group or --repo, not both")
 	}
 	if strings.ContainsAny(m.Group, "/\\") || m.Group == "." || m.Group == ".." {
-		return nil, invalid("%q is not a super project's name", m.Group)
+		return nil, nil, invalid("%q is not a super project's name", m.Group)
 	}
-	members, err := d.groupMembers(r, m.Group)
+	members, err = d.groupMembers(r, m.Group)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	repo, err := d.groupRepo(ctx, m.Group, members)
-	if err != nil {
-		return nil, err
-	}
-	m.Repo = repo
+	m.Repo = d.groupDir(m.Group)
 	switch kind {
 	case "claude", "agy", "copilot":
-		var args []string
 		for _, mem := range members {
 			args = append(args, "--add-dir", mem)
 		}
-		return args, nil
 	}
-	return nil, nil
+	return args, members, nil
+}
+
+// keepGroupDirs is a launch list for an agent that runs in a super project's folder, with the member folders the agent
+// already had put back: a new `--launch` replaces the user's arguments, never the folders the group gave it.
+func (d *Daemon) keepGroupDirs(old *v1.Agent, args []string) []string {
+	out := slices.Clone(args)
+	if !d.isGroupFolder(old.Repo) {
+		return out
+	}
+	for i := 0; i+1 < len(old.LaunchArgs); i++ {
+		if old.LaunchArgs[i] != "--add-dir" {
+			continue
+		}
+		dir := old.LaunchArgs[i+1]
+		has := false
+		for j := 0; j+1 < len(out); j++ {
+			if out[j] == "--add-dir" && out[j+1] == dir {
+				has = true
+			}
+		}
+		if !has {
+			out = append(out, "--add-dir", dir)
+		}
+		i++
+	}
+	return out
 }

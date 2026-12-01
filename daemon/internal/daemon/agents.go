@@ -1104,7 +1104,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if !slugRE.MatchString(m.Slug) {
 		return nil, invalid("slug %q: lowercase letters, digits and dashes", m.Slug)
 	}
-	groupDirs, err := d.groupLaunch(ctx, d.store.Read(ctx), m, kind)
+	groupDirs, groupMembers, err := d.groupLaunch(d.store.Read(ctx), m, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -1211,6 +1211,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	if strings.TrimSpace(m.Repo) == "" {
 		return nil, invalid("no repo given")
+	}
+	if m.Group != "" {
+		// The group's scratch repo is made only now that the run, the caller, the cap and the memory have passed.
+		if _, err := d.groupRepo(ctx, m.Group, groupMembers); err != nil {
+			return nil, err
+		}
 	}
 	top, err := d.repoTop(ctx, m.Repo)
 	if err != nil {

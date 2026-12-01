@@ -49,7 +49,8 @@ func CheckLaunchArgs(kind string, args []string) error {
 			name = a[:i]
 		}
 		for _, o := range owned {
-			if name == o {
+			// A short flag takes its value joined to it (`-mfoo`, as yargs reads it): it names the owned flag too.
+			if name == o || (len(o) == 2 && o[0] == '-' && o[1] != '-' && len(name) > 2 && strings.HasPrefix(name, o) && name[1] != '-') {
 				return fmt.Errorf("launch arguments: %s is set by the mesh for %s agents, so it can't be added", o, kind)
 			}
 		}

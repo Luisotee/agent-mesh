@@ -33,6 +33,13 @@ func TestCheckLaunchArgsRefusesTheFlagsTheMeshOwns(t *testing.T) {
 			t.Errorf("%s %v: %v", c.kind, c.args, err)
 		}
 	}
+	// A short flag with its value joined to it is the owned flag too.
+	if err := CheckLaunchArgs("opencode", []string{"-mfoo"}); err == nil {
+		t.Error("-mfoo was taken")
+	}
+	if err := CheckLaunchArgs("claude", []string{"-pfoo"}); err == nil {
+		t.Error("-pfoo was taken")
+	}
 	for name, args := range map[string][]string{"empty": {" "}, "control": {"a\nb"}, "long": {strings.Repeat("x", 1025)}, "many": make([]string, 33)} {
 		if name == "many" {
 			for i := range args {
