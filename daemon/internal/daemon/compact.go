@@ -561,6 +561,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 		if lean != nil {
 			req.DenyTools = append(req.DenyTools, lean.DenyTools...)
 		}
+		req.DenyTools = append(req.DenyTools, claude.SecretReadRules(env)...)
 	}
 	plan, err := ad.PlanCompact(ctx, connect.NewRequest(req))
 	if err != nil {
