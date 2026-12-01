@@ -1,0 +1,155 @@
+package daemon
+
+import (
+	"context"
+	"regexp"
+	"strings"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// reviewerPick is one reviewer of a round: its CLI, the model it runs on and that model's family (family.go). A
+// round has at most one reviewer of a family, so two reviewers are two independent opinions. Model is the model
+// the pick resolved to at the round's tier ("" when none could be told); pinned says it is passed to the spawn (a
+// slot named it, or the first model of the chain was the author's family or one already in the round) instead of
+// the spawn walking the tier's chain itself.
+type reviewerPick struct {
+	Kind, Model, Family string
+	pinned              bool
+}
+
+func newPick(kind, model string, pinned bool) reviewerPick {
+	return reviewerPick{Kind: kind, Model: model, Family: modelFamily(kind, model), pinned: pinned}
+}
+
+// reviewKey names a reviewer of a round for a retry of the round: its CLI and its family.
+func reviewKey(kind, model string) string { return kind + "|" + modelFamily(kind, model) }
+
+func (p reviewerPick) key() string { return p.Kind + "|" + p.Family }
+
+// splitSlot splits a slot's entry: `kind`, or `kind:model` to name the model (`opencode:opencode/hy4-flash-free`).
+func splitSlot(entry string) (kind, model string) {
+	kind, model, _ = strings.Cut(entry, ":")
+	return kind, model
+}
+
+var slugUnsafe = regexp.MustCompile(`[^a-z0-9-]+`)
+
+// pickTags names each pick of a round in the slug and the mutation ids of its reviewer: the kind, and the family
+// too when the round has two of a kind, so a single OpenCode reviewer keeps the name it always had.
+func pickTags(picks []reviewerPick) []string {
+	n := map[string]int{}
+	for _, p := range picks {
+		n[p.Kind]++
+	}
+	out := make([]string, len(picks))
+	for i, p := range picks {
+		out[i] = p.Kind
+		if n[p.Kind] > 1 {
+			out[i] += "-" + strings.Trim(slugUnsafe.ReplaceAllString(p.Family, "-"), "-")
+		}
+	}
+	return out
+}
+
+// reviewerAuthor is the CLI and model that wrote a PR ("" kind: unknown).
+type reviewerAuthor struct{ Kind, Model string }
+
+func (a reviewerAuthor) family() string {
+	if a.Kind == "" {
+		return ""
+	}
+	return modelFamily(a.Kind, a.Model)
+}
+
+// reviewAuthor is who wrote the PR (prAuthorAgent), or the asking worker itself when no worker's branch says whose
+// the PR is: a worker is let ask rounds only on its own PR (`workerGuard`), including one from a branch of its run
+// it made a worktree for, which no agent's branch names.
+func (d *Daemon) reviewAuthor(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) reviewerAuthor {
+	a := prAuthorAgent(ctx, r, top, headRef)
+	if a == nil {
+		a = d.selfWorker(r, actor)
+	}
+	if a == nil {
+		return reviewerAuthor{}
+	}
+	model, _, _ := target(a) // what it runs on once a pending reopen is done
+	return reviewerAuthor{Kind: a.Kind, Model: orDefault(model, a.Model)}
+}
+
+// reviewerModel is the model a reviewer of the kind starts on at the tier: the spawn's own walk of the tier's chain
+// (pickChain, then holds and reserves, firstFree), without the models `skip` names. "" when none can be told (no
+// tier, a tier the kind lacks, or every model skipped).
+func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff string, skip func(model string) bool) string {
+	if tier == "" {
+		return ""
+	}
+	chain, effort, err := d.pickChain(r, top, freeOff, kind, tier, true)
+	if err != nil {
+		return ""
+	}
+	if e, err := d.reviewEffort(r, kind, tier, false); err == nil && e != "" {
+		effort = e
+	}
+	if skip != nil {
+		kept := make([]string, 0, len(chain))
+		for _, m := range chain {
+			if !skip(m) {
+				kept = append(kept, m)
+			}
+		}
+		chain = kept
+	}
+	if len(chain) == 0 {
+		return ""
+	}
+	return d.firstFree(r, kind, effort, chain, true)
+}
+
+// resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
+// spawn's own pick when its family is new and not the author's, else the first model of the chain that is. When only
+// the author's family is left it is still the pick (a fresh session; the slot order already put the author's CLI
+// last), on a model other than the author's own when the chain has one. false: nothing of this CLI adds a family.
+func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
+	af := author.family()
+	m0 := d.reviewerModel(r, kind, tier, top, off, nil)
+	f0 := modelFamily(kind, m0)
+	if m0 == "" {
+		return newPick(kind, "", false), !taken[f0]
+	}
+	if !taken[f0] && f0 != af {
+		return newPick(kind, m0, false), true
+	}
+	other := func(m string) bool { f := modelFamily(kind, m); return taken[f] || f == af }
+	if m1 := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return other(m) }); m1 != "" {
+		return newPick(kind, m1, true), true
+	}
+	if taken[f0] {
+		return reviewerPick{}, false
+	}
+	if kind != author.Kind || m0 != author.Model {
+		return newPick(kind, m0, false), true
+	}
+	if m2 := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return m == author.Model }); m2 != "" {
+		return newPick(kind, m2, true), true
+	}
+	return newPick(kind, m0, false), true
+}
+
+// pinnedPick is a slot's `kind:model`: the named model, if the host allows it, the repo may use it and it is not held.
+// The second result is why not, "" when it is fine.
+func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (reviewerPick, string) {
+	if !d.goAllowed(r, model) {
+		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
+	}
+	if freeOff != "" && kind == "opencode" {
+		if err := d.checkNotFree(top, freeOff, model); err != nil {
+			return reviewerPick{}, model + " is a free model its repo keeps code from (repos.no_free_models)"
+		}
+	}
+	if until, _, err := r.ModelHold(kind, model, d.now()); err == nil && !until.IsZero() {
+		return reviewerPick{}, model + " is held until " + until.UTC().Format("2006-01-02T15:04:05Z")
+	}
+	return newPick(kind, model, true), ""
+}

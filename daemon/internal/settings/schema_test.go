@@ -110,7 +110,7 @@ func TestACheckNamesItsRule(t *testing.T) {
 		{Effort, []any{"low", "max"}, []any{"ultra", "", 1.0}, "one of low, medium, high, xhigh, max"},
 		{Chain, []any{list("sonnet"), list("a", "b")}, []any{list(), "sonnet", list("a", 2.0)}, "a non-empty list of model names"},
 		{Kinds, []any{list(), list("claude", "agy")}, []any{list("gpt"), "claude"}, "a list of claude, agy, copilot, opencode"},
-		{Slots, []any{list(list("claude")), list()}, []any{list(list()), list("claude"), list(list("nope"))}, "a list of slots"},
+		{Slots, []any{list(list("claude")), list(), list(list("opencode:opencode/hy4-flash-free", "claude"))}, []any{list(list()), list("claude"), list(list("nope")), list(list("opencode:")), list(list("nope:x")), list(list("opencode: x"))}, "a list of slots"},
 		{MBOrAuto, []any{"auto", 0.0, 2048.0}, []any{"fast", -5.0, 1.5, true}, `"auto" or a whole number of MB`},
 		{IntOrAuto, []any{"auto", 0.0, 16.0}, []any{"fast", -5.0, 1.5, true}, `"auto" or a whole number, 0 or more`},
 		{JSON, []any{nil, 1.0, "x", list(1.0), map[string]any{"a": 1.0}}, nil, ""},

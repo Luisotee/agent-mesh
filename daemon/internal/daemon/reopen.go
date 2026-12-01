@@ -161,18 +161,9 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", invalid("give a tier for %s (light, mid, strong, …: `mesh settings --prefix tiers.%s.` shows "+
 			"what each is for), or a model if the user named one: there is no default model", what, kind)
 	}
-	chain, e, err := d.tierChain(r, kind, tier)
+	chain, e, err := d.pickChain(r, repo, freeOff, kind, tier, reviewer)
 	if err != nil {
 		return "", "", err
-	}
-	chain = d.expandChain(kind, chain)
-	if reviewer && kind == opencode.Kind {
-		chain = d.reviewChain(kind, chain)
-	}
-	if freeOff != "" && kind == opencode.Kind {
-		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {
-			return "", "", err
-		}
 	}
 	if effort == "" {
 		effort = e
@@ -182,6 +173,26 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", invalid("%s", d.openCodeNoFreeError())
 	}
 	return chosen, effort, nil
+}
+
+// pickChain is the chain a pick of a tier walks (and the tier's effort): the tier's models expanded, for a reviewer on
+// OpenCode in the review order (reviewChain), without the free ones a repo keeps its code from. A reviewer's pick
+// (reviewerModel) and the spawn's own share it.
+func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, reviewer bool) ([]string, string, error) {
+	chain, e, err := d.tierChain(r, kind, tier)
+	if err != nil {
+		return nil, "", err
+	}
+	chain = d.expandChain(kind, chain)
+	if reviewer && kind == opencode.Kind {
+		chain = d.reviewChain(kind, chain)
+	}
+	if freeOff != "" && kind == opencode.Kind {
+		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {
+			return nil, "", err
+		}
+	}
+	return chain, e, nil
 }
 
 func validEffort(e string) bool {

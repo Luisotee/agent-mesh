@@ -170,7 +170,7 @@ func (l Leaf) rule() string {
 	case Chain:
 		return "a non-empty list of model names"
 	case Slots:
-		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ")
+		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ") + ", or kind:model to name a model (opencode:opencode/hy4-flash-free)"
 	case Kinds:
 		return "a list of " + strings.Join(l.kinds(), ", ")
 	case MBOrAuto:
@@ -271,7 +271,7 @@ func Check(l Leaf, v any) (any, error) {
 		}
 	case Slots:
 		slot := func(x any) bool {
-			return list(x, func(k any) bool { return oneOf(k, l.kinds()) }) && len(x.([]any)) > 0
+			return list(x, func(k any) bool { return slotEntry(k, l.kinds()) }) && len(x.([]any)) > 0
 		}
 		if !list(v, slot) {
 			return bad()
@@ -479,7 +479,7 @@ func DefaultLeaves() []Leaf {
 	}
 	ls = append(ls,
 		Leaf{Key: "review.reviewers.small", Label: "Reviewers of a small PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")}, Choices: AgentKinds,
-			Summary: "reviewer slots of a small PR (up to about 10 hand-written files, never judged by lines): each takes its first available kind not picked yet (one slot: a free model first, then Claude, then agy, whose plan is small)"},
+			Summary: "reviewer slots of a small PR (up to about 10 hand-written files, never judged by lines): each takes its first available entry whose model family is not in the round yet: a kind, or `kind:model` to name a model (one slot: a free model first, then Claude, then agy, whose plan is small)"},
 		Leaf{Key: "review.reviewers.large", Label: "Reviewers of a large PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")},
 			Choices: AgentKinds,
 			Summary: "reviewer slots of a large PR (more than about 10 hand-written files): one slot like a small PR, because risk, not size, buys a second family (one slot: a free model first, then Claude, then agy, whose plan is small); a risky PR gets a relay instead, which is where a second family comes in"},
@@ -837,4 +837,17 @@ func Default() *Schema {
 		panic(err)
 	}
 	return s
+}
+
+// slotEntry is a reviewer slot's entry: a kind, or `kind:model` naming the model it runs on.
+func slotEntry(v any, kinds []string) bool {
+	s, ok := v.(string)
+	if !ok {
+		return false
+	}
+	kind, model, named := strings.Cut(s, ":")
+	if !named {
+		return slices.Contains(kinds, kind)
+	}
+	return slices.Contains(kinds, kind) && strings.TrimSpace(model) == model && model != ""
 }

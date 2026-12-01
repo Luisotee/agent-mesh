@@ -9,17 +9,18 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// The asker role (`roles.asker.*`): what a fresh asker runs on when its ask names no tier and no model. A plain
+// The asker roles (`roles.asker.*` for a lookup, `roles.understand.*` for a question that needs the code understood,
+// `mesh ask --question`): what a fresh asker runs on when its ask names no tier and no model. A plain
 // `mesh ask --repo` and each asker of `mesh ask --peers` take it, so a question costs free models first and Claude
 // only when they are out. Naming a tier or a model keeps the tier path (`pickIn`).
 
-// askerChoice is the first CLI of `roles.asker.kinds` (or the one named) that is installed, allowed for the repo
+// askerChoice is the first CLI of `roles.<role>.kinds` (or the one named) that is installed, allowed for the repo
 // and has a model of its list with quota left, at the role's effort (an effort the ask names wins). A CLI that can't
 // take it is skipped and the reason kept, so the error says why none could.
-func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff string, err error) {
+func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff string, err error) {
 	kinds := []string{only}
 	if only == "" {
-		if kinds, err = d.settingStrings(r, "roles.asker.kinds"); err != nil {
+		if kinds, err = d.settingStrings(r, "roles."+role+".kinds"); err != nil {
 			return "", "", "", err
 		}
 	}
@@ -45,7 +46,7 @@ func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, runID, repo, o
 			why = append(why, k+": "+note)
 			continue
 		}
-		models, serr := d.settingStrings(r, "roles.asker."+k+".model")
+		models, serr := d.settingStrings(r, "roles."+role+"."+k+".model")
 		if serr != nil {
 			why = append(why, k+": "+serr.Error())
 			continue
@@ -59,14 +60,14 @@ func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, runID, repo, o
 		}
 		e := effort
 		if e == "" {
-			if e, serr = d.settingString(r, "roles.asker."+k+".effort"); serr != nil {
+			if e, serr = d.settingString(r, "roles."+role+"."+k+".effort"); serr != nil {
 				why = append(why, k+": "+serr.Error())
 				continue
 			}
 		}
 		cands := d.modelsWithQuota(r, k, e, models)
 		if len(cands) == 0 {
-			why = append(why, k+": every model of its asker list is at its limit")
+			why = append(why, k+": every model of its "+role+" list is at its limit")
 			continue
 		}
 		var rerr error
@@ -78,9 +79,9 @@ func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, runID, repo, o
 		why = append(why, k+": "+lineOf(rerr.Error()))
 	}
 	if only != "" {
-		return "", "", "", invalid("no %s asker can start now (%s): `mesh settings --prefix roles.asker.%s.` has its models; --tier or --model names others", only, strings.Join(why, "; "), only)
+		return "", "", "", invalid("no %s asker can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, strings.Join(why, "; "), role, only)
 	}
-	return "", "", "", invalid("no CLI of `roles.asker.kinds` can take an asker now (%s): name --tier or --model (or --kind) to choose another", strings.Join(why, "; "))
+	return "", "", "", invalid("no CLI of `roles.%s.kinds` can take an asker now (%s): name --tier or --model (or --kind) to choose another", role, strings.Join(why, "; "))
 }
 
 // modelsWithQuota are the models of the chain, in order, with no hold on them and, for agy, under its quota reserve:
@@ -107,13 +108,21 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	return out
 }
 
-// askerFor is what a fresh asker of an ask runs on: the asker role when the ask names no tier and no model (its
+// askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
+func askerRole(question string) string {
+	if question == "understand" {
+		return "understand"
+	}
+	return "asker"
+}
+
+// askerFor is what a fresh asker of an ask runs on: the role of the question when the ask names no tier and no model (its
 // kind, when named, narrows the role to that CLI), else the tier path of `pick` on the kind named (Claude by
 // default). A model with no kind names its CLI by an `opencode/` or `opencode-go/` prefix, or is refused, as in
 // `askKind`.
-func (d *Daemon) askerFor(ctx context.Context, r store.Reader, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e string, err error) {
+func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e string, err error) {
 	if tier == "" && model == "" {
-		return d.askerChoice(ctx, r, runID, repo, kind, effort, what, skip)
+		return d.askerChoice(ctx, r, role, runID, repo, kind, effort, what, skip)
 	}
 	if k, err = askKind(kind, model); err != nil {
 		return "", "", "", err

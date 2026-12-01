@@ -30,6 +30,7 @@ public  final class AskRequest extends
     peers_ = "";
     mcp_ = emptyProtobufList();
     profile_ = "";
+    question_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1314,6 +1315,83 @@ public  final class AskRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     profile_ = value.toStringUtf8();
+
+  }
+
+  public static final int QUESTION_FIELD_NUMBER = 21;
+  private java.lang.String question_;
+  /**
+   * <pre>
+   * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * </pre>
+   *
+   * <code>string question = 21 [json_name = "question"];</code>
+   * @return The question.
+   */
+  @java.lang.Override
+  public java.lang.String getQuestion() {
+    return question_;
+  }
+  /**
+   * <pre>
+   * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * </pre>
+   *
+   * <code>string question = 21 [json_name = "question"];</code>
+   * @return The bytes for question.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getQuestionBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(question_);
+  }
+  /**
+   * <pre>
+   * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * </pre>
+   *
+   * <code>string question = 21 [json_name = "question"];</code>
+   * @param value The question to set.
+   */
+  private void setQuestion(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    question_ = value;
+  }
+  /**
+   * <pre>
+   * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * </pre>
+   *
+   * <code>string question = 21 [json_name = "question"];</code>
+   */
+  private void clearQuestion() {
+
+    question_ = getDefaultInstance().getQuestion();
+  }
+  /**
+   * <pre>
+   * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * </pre>
+   *
+   * <code>string question = 21 [json_name = "question"];</code>
+   * @param value The bytes for question to set.
+   */
+  private void setQuestionBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    question_ = value.toStringUtf8();
 
   }
 
@@ -2734,6 +2812,85 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * </pre>
+     *
+     * <code>string question = 21 [json_name = "question"];</code>
+     * @return The question.
+     */
+    @java.lang.Override
+    public java.lang.String getQuestion() {
+      return instance.getQuestion();
+    }
+    /**
+     * <pre>
+     * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * </pre>
+     *
+     * <code>string question = 21 [json_name = "question"];</code>
+     * @return The bytes for question.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getQuestionBytes() {
+      return instance.getQuestionBytes();
+    }
+    /**
+     * <pre>
+     * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * </pre>
+     *
+     * <code>string question = 21 [json_name = "question"];</code>
+     * @param value The question to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQuestion(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setQuestion(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * </pre>
+     *
+     * <code>string question = 21 [json_name = "question"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQuestion() {
+      copyOnWrite();
+      instance.clearQuestion();
+      return this;
+    }
+    /**
+     * <pre>
+     * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+     * </pre>
+     *
+     * <code>string question = 21 [json_name = "question"];</code>
+     * @param value The bytes for question to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQuestionBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setQuestionBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -2771,12 +2928,13 @@ public  final class AskRequest extends
             "relay_",
             "continue_",
             "profile_",
+            "question_",
           };
           java.lang.String info =
-              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
-              "\u0012\u0007\u0013\u0007\u0014\u0208";
+              "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
