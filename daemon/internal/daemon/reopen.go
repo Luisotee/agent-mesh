@@ -684,6 +684,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if m.Reviews != "" {
 			a.ReviewBy = m.Reviews
 		}
+		if m.Security {
+			a.Security = true
+		}
 		out.Agent = a
 		return tx.PutAgent(a)
 	})

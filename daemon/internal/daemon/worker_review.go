@@ -280,7 +280,7 @@ func workerRoundsUsed(r store.Reader, callerID, pr, except string) (int, error) 
 	}
 	n := 0
 	for _, a := range all {
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except {
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except || a.Security { // a security review is no round
 			continue
 		}
 		if a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 || !a.Collected && a.CallerId == callerID && !gaveNoReview(r, a) {
@@ -667,6 +667,13 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	if p != nil && p.Checks != "" {
 		checks = "checks " + p.Checks
 	}
+	rounds, sec := securitySplit(rounds)
+	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
+	secWhy, secSettled := securityOutcome(self, url, sec, d.securityRequired(r, self, sec))
+	secNote := ""
+	if len(secWhy) > 0 {
+		secNote = "; " + strings.Join(secWhy, "; ")
+	}
 	if len(rounds) == 0 {
 		others, err := prAsksByKey(r, url)
 		var by []string
@@ -678,9 +685,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			}
 		}
 		if len(by) == 0 {
-			return head + "NEEDS YOU: " + self.Name + " asked no review round: ask it why, or start one yourself.", "needs you"
+			return head + "NEEDS YOU: " + self.Name + " asked no review round: ask it why, or start one yourself." + secNote, "needs you"
 		}
-		return head + "NEEDS YOU: " + self.Name + " asked no review round itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`).", "needs you"
+		return head + "NEEDS YOU: " + self.Name + " asked no review round itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`)." + secNote, "needs you"
 	}
 	sort.SliceStable(rounds, func(i, j int) bool { return rounds[i].CreatedAt.AsTime().Before(rounds[j].CreatedAt.AsTime()) })
 	last := rounds[len(rounds)-1]
@@ -688,7 +695,8 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	collecting := false
 	var findings, agreed, other, disagreed, declinedBlocking int32
 	steps := 0
-	for _, a := range rounds {
+	why = append(why, secWhy...)
+	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
 		if a.Status == v1.AskStatus_ASK_STATUS_OPEN && !collecting {
 			why = append(why, "a round is still collecting its answers")
 			collecting = true
@@ -698,10 +706,12 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			steps = int(a.RelayStep)
 		}
 		for _, v := range a.Verdicts {
-			findings += v.Agree + v.Other + v.Disagree
-			agreed += v.Agree
-			other += v.Other
-			disagreed += v.Disagree
+			if !a.Security { // a security review's findings are counted in its own fragment
+				findings += v.Agree + v.Other + v.Disagree
+				agreed += v.Agree
+				other += v.Other
+				disagreed += v.Disagree
+			}
 			// The author's own count stands until the root judges the reviewer's findings (its verdict replaces it).
 			if v.Judge == judgeAuthor && v.DeclinedBlocking > 0 {
 				declinedBlocking += v.DeclinedBlocking
@@ -771,6 +781,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		late = fmt.Sprintf("; %d commit(s) after the last reviewed head", after)
 	case after < 0:
 		late = "; the PR's head is not the last reviewed head (commits after it, count unknown)"
+	}
+	if secSettled != "" {
+		checks += "; " + secSettled
 	}
 	return head + fmt.Sprintf("SETTLED: %s (%s); %d finding(s): %d agreed, %d other, %d disagreed (%d blocking declined); %s%s",
 		what, strings.Join(kinds, ", "), findings, agreed, other, disagreed, declinedBlocking, checks, late), "settled"

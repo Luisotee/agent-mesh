@@ -1946,6 +1946,10 @@ message SpawnAgentRequest {
   // Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
   // its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
   string group = 22;
+  // The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+  // `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+  // until that is judged. A worker only.
+  bool security = 23;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -2686,6 +2690,8 @@ message ApproveAgentRequest {
   // The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
   // and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
   string profile = 11;
+  // Mark the worker's PR security-sensitive from now on (see SpawnAgentRequest.security); false leaves it as it is.
+  bool security = 12;
 }
 
 message ApproveAgentResponse {
