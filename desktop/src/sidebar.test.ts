@@ -214,4 +214,11 @@ describe('retired agents', () => {
     expect(leadRows(host(a, [run('r1')], { waiting: new Set(['w']) }), { hideEnded: true })).toHaveLength(1)
     expect(leadRows(host(a))).toHaveLength(1)
   })
+
+  it('keep a stopped run under Earlier, the row it is deleted from (stopping a run retires its agents)', () => {
+    const a = [agent('l', { role: AgentRole.ROOT, state: AgentState.RETIRED })]
+    const rows = leadRows(host(a, [run('r1', { status: RunStatus.CLOSED })]), { hideEnded: true })
+    expect(rows.map((r) => r.run.id)).toEqual(['r1'])
+    expect(rows[0]!.earlier).toBe(true)
+  })
 })
