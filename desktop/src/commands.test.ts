@@ -41,6 +41,17 @@ function fixture(hostIds = ['h1']) {
 }
 
 describe('buildCommands', () => {
+  it('finds a retired agent, which the sidebar hides, and brings it back as it was (an exited one is only found)', async () => {
+    const { model, rec, hosts } = fixture()
+    hosts[0]!.store.setState((s) => ({ agents: { ...s.agents, old: agent('old', { state: AgentState.RETIRED }) } }))
+    const cmds = buildCommands(model)
+    expect(cmds.map((c) => c.title)).toEqual(expect.arrayContaining(['Go to app-old', 'Resume app-old']))
+    expect(cmds.map((c) => c.title)).not.toContain('Resume app-gone')
+    await cmds.find((c) => c.title === 'Resume app-old')!.run()
+    expect(rec.calls.at(-1)).toMatchObject({ method: 'resumeAgent', req: { agent: 'old' } })
+    expect(model.store.getState().agentId).toBe('old')
+  })
+
   it('lists agents, runs, waiting items and the actions an agent can take, and only the ones that make sense', () => {
     const { model } = fixture()
     const cmds = buildCommands(model)

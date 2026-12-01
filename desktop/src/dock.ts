@@ -39,12 +39,13 @@ export interface Tile {
 }
 
 const alive = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
-const attention = (a: Agent) => a.state === AgentState.NEEDS_INPUT || a.state === AgentState.ERROR || a.state === AgentState.LIMITED
 const at = (a: Agent) => Number(a.lastActivity?.seconds ?? 0n) * 1000 + Math.floor((a.lastActivity?.nanos ?? 0) / 1e6)
+const born = (a: Agent) => Number(a.createdAt?.seconds ?? 0n) * 1000 + Math.floor((a.createdAt?.nanos ?? 0) / 1e6)
 
 /**
- * A tile per live agent of the open runs on every host: those that need the user first, then new ones, then the
- * rest by latest activity. A tile the user dismissed stays away until the agent's state changes.
+ * A tile per live agent of the open runs on every host, newest agent first. The order never changes with what an agent does
+ * (a tile that moved under the cursor was the complaint): what needs the user glows, and a new tile is marked. A tile the user
+ * dismissed stays away until the agent's state changes.
  */
 export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles' | 'dismissed'>, now: number): Tile[] {
   const tiles: Tile[] = []
@@ -77,8 +78,7 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
       })
     }
   }
-  const rank = (t: Tile) => (attention(t.agent) ? 0 : t.isNew ? 1 : 2)
-  return tiles.sort((x, y) => rank(x) - rank(y) || at(y.agent) - at(x.agent) || x.agent.name.localeCompare(y.agent.name))
+  return tiles.sort((x, y) => born(y.agent) - born(x.agent) || x.agent.name.localeCompare(y.agent.name))
 }
 
 /**

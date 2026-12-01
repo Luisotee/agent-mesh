@@ -1,5 +1,5 @@
 import { isShellTab, shellTabId } from './shells'
-import { approveAgent, renameRun, retireAgent, ringAgent, startRun, stopAgent, switchToNextModel } from './actions'
+import { approveAgent, renameRun, resumeAgent, retireAgent, ringAgent, startRun, stopAgent, switchToNextModel } from './actions'
 import { canPair } from './components/pair-panel'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
@@ -278,6 +278,10 @@ function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, r
   const st = app.store.getState()
   const shown = (st.hostId === h.info.id && st.agentId === a.id) || st.side.some((p) => p.hostId === h.info.id && p.agentId === a.id)
   if (st.agentId && !shown && st.side.length < MAX_SIDE_PANES) cmds.push({ id: `split:${h.info.id}/${a.id}`, title: `Show ${a.name} beside the open agent`, group: 'Actions', detail, run: () => app.pinSplit(h.info.id, a.id) })
+  // A retired agent is off the sidebar and the dock, so the palette is where it is found and brought back, as it was.
+  if (a.state === AgentState.RETIRED) {
+    cmds.push({ id: `resume:${h.info.id}/${a.id}`, title: `Resume ${a.name}${many ? ` (${h.info.name})` : ''}`, group: 'Actions', detail, run: async () => { await resumeAgent(h.client, a.id); app.selectAgent(h.info.id, a.id) } })
+  }
   if (!alive(a)) return cmds
   const on = many ? ` (${h.info.name})` : ''
   const act = (verb: string, run: (c: HostRuntime['client'], id: string) => Promise<unknown>, extra: Partial<Command> = {}): Command => ({

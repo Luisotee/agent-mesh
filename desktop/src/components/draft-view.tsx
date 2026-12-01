@@ -44,6 +44,8 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
   // Undefined: the project's or the host's list applies; set, it is what the first message starts with.
   const [launch, setLaunch] = useState<string[]>()
   const [remember, setRemember] = useState(false)
+  // Where in the repo the worktree starts: empty is its default branch.
+  const [base, setBase] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => field.current?.focus(), [])
   if (!draft) return <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">That chat is gone.</div>
@@ -59,7 +61,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
     setError('')
     try {
       if (remember && launch && draft.repo) await setSetting(host.client, 'launch.projects', withProjectLaunch(projectSetting, draft.repo, kind, launch))
-      await app.sendDraft(draftId, { text, kind, model, effort, launch })
+      await app.sendDraft(draftId, { text, kind, model, effort, launch, base: base.trim() || undefined })
       saveChoice(project, { kind, model, effort })
     } catch (e) {
       setError(refusal(e))
@@ -104,6 +106,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
               value={inForce}
               disabled={busy}
               remember={draft.repo ? { on: remember, set: setRemember } : undefined}
+              base={draft.repo && !draft.group ? { value: base, set: setBase } : undefined}
               note="They apply to this agent when it starts."
               onApply={(args) => setLaunch(args)}
             />
