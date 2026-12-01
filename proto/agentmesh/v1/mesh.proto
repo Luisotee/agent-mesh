@@ -1606,6 +1606,9 @@ message StartRunRequest {
   string title = 2;
   // What the user lets this run's root do without asking: replaces the host's repo autonomy lists for this run.
   RunAutonomy autonomy = 3;
+  // Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+  // keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+  bool auto_title = 4;
 }
 
 message RenameRunRequest {
@@ -1842,6 +1845,19 @@ message SpawnAgentRequest {
   // a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
   // leads, and the plan, tier, role, kind, model and effort are unchanged.
   string host = 20;
+  // Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+  // agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+  // `launch.args.<cli>`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+  // permission, plugin and MCP flags).
+  LaunchArgs launch = 21;
+  // Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+  // its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+  string group = 22;
+}
+
+// LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
+message LaunchArgs {
+  repeated string args = 1;
 }
 
 message SpawnAgentResponse {
@@ -2599,6 +2615,9 @@ message SwitchAgentRequest {
   // A profile of the agent's kind to move it to (`mesh profiles`): it sets the phase's tier class and profile. An
   // `effort` may go with it; `tier`, `model` and `next` may not. `tier` clears the phase's profile, `model` too.
   string profile = 8;
+  // Replace the agent's launch arguments (see `SpawnAgentRequest.launch`): the agent restarts in its own
+  // conversation with them. Alone (no tier, model, effort or profile) it changes nothing else.
+  LaunchArgs launch = 9;
 }
 
 message SwitchAgentResponse {
@@ -2630,6 +2649,8 @@ message ResumeAgentRequest {
   repeated string mcp = 12;
   // With a task: what the agent is for from now on (see `SendMessageRequest.about`).
   string about = 13;
+  // Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+  LaunchArgs launch = 14;
 }
 
 message ResumeAgentResponse {
