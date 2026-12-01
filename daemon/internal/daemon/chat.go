@@ -385,7 +385,7 @@ func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string)
 			continue // the screen can't say yet (a redraw): wait and read again
 		case box.GetBox() == adapterv1.InputBox_INPUT_BOX_EMPTY:
 			return nil
-		case box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || squeezed(box.GetText()) != want:
+		case box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || !sameLine(squeezed(box.GetText()), want):
 			return nil
 		}
 		stuck = true
@@ -400,6 +400,16 @@ func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string)
 		return errNotSubmitted
 	}
 	return nil
+}
+
+// sameLine reports whether the box text read from the screen is the line that was typed: equal, or for a long line
+// (which a box may wrap or cut when it is drawn) the box starts with its first 60 characters.
+func sameLine(box, want string) bool {
+	if box == want {
+		return true
+	}
+	r := []rune(want)
+	return len(r) > 60 && strings.HasPrefix(box, string(r[:60]))
 }
 
 // clearInputBox empties an agent's input box with Ctrl-U (which clears the line the cursor is on: a draft of several

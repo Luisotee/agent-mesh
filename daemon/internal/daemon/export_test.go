@@ -289,3 +289,6 @@ func (d *Daemon) ImportRemoteMessageForTest(ctx context.Context, runID, hostID, 
 	}
 	return d.importRemoteMessage(ctx, r, h, runID, mirror, msg)
 }
+
+// SameLine is sameLine for the tests.
+func SameLine(box, want string) bool { return sameLine(box, want) }

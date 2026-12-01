@@ -58,3 +58,21 @@ func TestAResetFailsWhenTheLineStaysInTheInputBox(t *testing.T) {
 		t.Errorf("the bootstrap was typed after a /clear that never went: %q", w.typed())
 	}
 }
+
+func TestSameLineToleratesALongLineThatWasCutWhereItIsDrawn(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("word ", 40)
+	for _, tc := range []struct {
+		box, want string
+		same      bool
+	}{
+		{"/clear", "/clear", true},
+		{"/clear", "/model x", false},
+		{strings.TrimSpace(long)[:120], strings.TrimSpace(long), true},
+		{"a draft someone is writing", strings.TrimSpace(long), false},
+	} {
+		if got := daemon.SameLine(tc.box, tc.want); got != tc.same {
+			t.Errorf("SameLine(%q, %q) = %v", tc.box, tc.want, got)
+		}
+	}
+}
