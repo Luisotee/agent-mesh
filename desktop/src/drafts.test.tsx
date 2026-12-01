@@ -77,6 +77,17 @@ describe('sendDraft', () => {
     expect(client.spawnAgent).toHaveBeenCalledWith(expect.objectContaining({ group: 'shop', repo: '' }))
   })
 
+  it('keeps a plain agent that started when only its first prompt is refused: told, not undone (its run is not stopped)', async () => {
+    const { model, client } = setup()
+    client.promptAgent.mockRejectedValueOnce(new Error('[failed_precondition] the agent is gone'))
+    act(() => model.openDraft('h1', { role: 'agent', kind: 'claude', repo: '/p/app' }))
+    const [draft] = Object.keys(model.store.getState().drafts)
+    await act(() => model.sendDraft(draft!, { text: 'hi', kind: 'claude' }))
+    expect(client.stopRun).not.toHaveBeenCalled()
+    expect(model.store.getState()).toMatchObject({ agentId: 'a9', drafts: {} })
+    expect(model.store.getState().notices.at(-1)?.text).toContain('first message was not sent: the agent is gone')
+  })
+
   it('refuses a draft that is gone and ignores an empty message', async () => {
     const { model, client } = setup()
     await expect(model.sendDraft('draft:99', { text: 'x', kind: 'claude' })).rejects.toThrow('That chat is gone')
