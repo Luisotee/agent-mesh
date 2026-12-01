@@ -509,5 +509,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.DecisionRecorded getDecisionRecorded();
 
+  /**
+   * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+   * @return Whether the modeChanged field is set.
+   */
+  boolean hasModeChanged();
+  /**
+   * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+   * @return The modeChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ModeChanged getModeChanged();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

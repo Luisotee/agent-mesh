@@ -19,9 +19,14 @@ import (
 // take it is skipped and the reason kept, so the error says why none could.
 func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff string, err error) {
 	kinds := []string{only}
+	lean := ""
 	if only == "" {
 		if kinds, err = d.settingStrings(r, "roles."+role+".kinds"); err != nil {
 			return "", "", "", err
+		}
+		// The mode (mode.go) shapes the role's default pick only: a named --kind is its own.
+		if lean = leanOf(d.modeFor(r, runID, repo)); lean == modeBudget {
+			kinds = budgetKinds(role, kinds)
 		}
 	}
 	if effort != "" && !validEffort(effort) {
@@ -52,6 +57,9 @@ func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, r
 			continue
 		}
 		models = d.expandChain(k, models)
+		if lean == modeBudget && role == "asker" && k == opencode.Kind {
+			models = d.keepFree(models)
+		}
 		if freeOff != "" && k == opencode.Kind {
 			if models, serr = d.dropFree(repo, freeOff, models); serr != nil {
 				why = append(why, k+": "+lineOf(serr.Error()))
@@ -81,7 +89,11 @@ func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, r
 	if only != "" {
 		return "", "", "", invalid("no %s asker can start now (%s): `mesh settings --prefix roles.%s.%s.` has its models; --tier or --model names others", only, strings.Join(why, "; "), role, only)
 	}
-	return "", "", "", invalid("no CLI of `roles.%s.kinds` can take an asker now (%s): name --tier or --model (or --kind) to choose another", role, strings.Join(why, "; "))
+	budget := ""
+	if lean == modeBudget {
+		budget = " in budget mode (`mesh mode`)"
+	}
+	return "", "", "", invalid("no CLI of `roles.%s.kinds` can take an asker now%s (%s): name --tier or --model (or --kind) to choose another", role, budget, strings.Join(why, "; "))
 }
 
 // modelsWithQuota are the models of the chain, in order, with no hold on them and, for agy, under its quota reserve:

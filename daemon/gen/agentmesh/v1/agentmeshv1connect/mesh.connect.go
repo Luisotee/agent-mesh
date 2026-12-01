@@ -207,6 +207,8 @@ const (
 	MeshServiceGetUsageProcedure = "/agentmesh.v1.MeshService/GetUsage"
 	// MeshServiceSetReserveProcedure is the fully-qualified name of the MeshService's SetReserve RPC.
 	MeshServiceSetReserveProcedure = "/agentmesh.v1.MeshService/SetReserve"
+	// MeshServiceSetModeProcedure is the fully-qualified name of the MeshService's SetMode RPC.
+	MeshServiceSetModeProcedure = "/agentmesh.v1.MeshService/SetMode"
 	// MeshServiceAskProcedure is the fully-qualified name of the MeshService's Ask RPC.
 	MeshServiceAskProcedure = "/agentmesh.v1.MeshService/Ask"
 	// MeshServiceRecordVerdictProcedure is the fully-qualified name of the MeshService's RecordVerdict
@@ -516,6 +518,8 @@ type MeshServiceClient interface {
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	// Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
 	SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error)
+	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
 	// again; a round of reviewers is collected into one answers file and one message to you.
 	Ask(context.Context, *connect.Request[v1.AskRequest]) (*connect.Response[v1.AskResponse], error)
@@ -1052,6 +1056,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("SetReserve")),
 			connect.WithClientOptions(opts...),
 		),
+		setMode: connect.NewClient[v1.SetModeRequest, v1.SetModeResponse](
+			httpClient,
+			baseURL+MeshServiceSetModeProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetMode")),
+			connect.WithClientOptions(opts...),
+		),
 		ask: connect.NewClient[v1.AskRequest, v1.AskResponse](
 			httpClient,
 			baseURL+MeshServiceAskProcedure,
@@ -1361,6 +1371,7 @@ type meshServiceClient struct {
 	tailnetStatus       *connect.Client[v1.TailnetStatusRequest, v1.TailnetStatusResponse]
 	getUsage            *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
 	setReserve          *connect.Client[v1.SetReserveRequest, v1.SetReserveResponse]
+	setMode             *connect.Client[v1.SetModeRequest, v1.SetModeResponse]
 	ask                 *connect.Client[v1.AskRequest, v1.AskResponse]
 	recordVerdict       *connect.Client[v1.RecordVerdictRequest, v1.RecordVerdictResponse]
 	listAsks            *connect.Client[v1.ListAsksRequest, v1.ListAsksResponse]
@@ -1750,6 +1761,11 @@ func (c *meshServiceClient) GetUsage(ctx context.Context, req *connect.Request[v
 // SetReserve calls agentmesh.v1.MeshService.SetReserve.
 func (c *meshServiceClient) SetReserve(ctx context.Context, req *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error) {
 	return c.setReserve.CallUnary(ctx, req)
+}
+
+// SetMode calls agentmesh.v1.MeshService.SetMode.
+func (c *meshServiceClient) SetMode(ctx context.Context, req *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {
+	return c.setMode.CallUnary(ctx, req)
 }
 
 // Ask calls agentmesh.v1.MeshService.Ask.
@@ -2154,6 +2170,8 @@ type MeshServiceHandler interface {
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 	// Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
 	SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error)
+	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
 	// again; a round of reviewers is collected into one answers file and one message to you.
 	Ask(context.Context, *connect.Request[v1.AskRequest]) (*connect.Response[v1.AskResponse], error)
@@ -2686,6 +2704,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("SetReserve")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceSetModeHandler := connect.NewUnaryHandler(
+		MeshServiceSetModeProcedure,
+		svc.SetMode,
+		connect.WithSchema(meshServiceMethods.ByName("SetMode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceAskHandler := connect.NewUnaryHandler(
 		MeshServiceAskProcedure,
 		svc.Ask,
@@ -3062,6 +3086,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceGetUsageHandler.ServeHTTP(w, r)
 		case MeshServiceSetReserveProcedure:
 			meshServiceSetReserveHandler.ServeHTTP(w, r)
+		case MeshServiceSetModeProcedure:
+			meshServiceSetModeHandler.ServeHTTP(w, r)
 		case MeshServiceAskProcedure:
 			meshServiceAskHandler.ServeHTTP(w, r)
 		case MeshServiceRecordVerdictProcedure:
@@ -3427,6 +3453,10 @@ func (UnimplementedMeshServiceHandler) GetUsage(context.Context, *connect.Reques
 
 func (UnimplementedMeshServiceHandler) SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetReserve is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetMode is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) Ask(context.Context, *connect.Request[v1.AskRequest]) (*connect.Response[v1.AskResponse], error) {

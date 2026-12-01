@@ -151,7 +151,7 @@ Every worker and reviewer is a full Claude Code or agy session drawing on your o
 
 ## Make it yours
 
-Every default (what each tier runs per CLI, reviewers per PR size, review rounds, the quota reserve, the lean-session lists) is a setting in the daemon's table: `mesh settings` prints each value and where it came from, `mesh set --key <key> --value <value>` changes it, and the apps' settings screen is generated from the same table.
+One **mode** (`budget`, `balanced`, `quality`: `mesh mode`, per run, per repo or as the host default) steers the default picks of askers, review tiers and reviewer slots toward saving or toward quality. Every default (what each tier runs per CLI, reviewers per PR size, review rounds, the quota reserve, the lean-session lists) is a setting in the daemon's table: `mesh settings` prints each value and where it came from, `mesh set --key <key> --value <value>` changes it, and the apps' settings screen is generated from the same table.
 
 ## Docs
 
