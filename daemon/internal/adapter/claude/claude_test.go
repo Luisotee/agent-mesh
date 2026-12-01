@@ -54,11 +54,17 @@ func TestReadOnlyRolesLaunchWithADenyListEvenUnderSkipPermissions(t *testing.T) 
 		if last := "Bash(" + publishCommands[len(publishCommands)-1] + ":*)"; !strings.Contains(argv, last+"\x00--setting-sources\x00user\x00--settings") {
 			t.Errorf("%v: the deny list is not followed by --setting-sources user and --settings: %q", role, argv)
 		}
+		// And a CLAUDE.md of the head's folders (and of the main checkout) is excluded by glob, symlinks resolved.
+		for _, dir := range []string{cwd, repo} {
+			if want := `"` + filepath.Join(resolve(dir), "**") + `"`; !strings.Contains(argv, `"claudeMdExcludes":[`) || !strings.Contains(argv, want) {
+				t.Errorf("%v: no claudeMdExcludes with %s in %q", role, want, argv)
+			}
+		}
 	}
 	for _, role := range []agentmeshv1.AgentRole{agentmeshv1.AgentRole_AGENT_ROLE_WORKER, agentmeshv1.AgentRole_AGENT_ROLE_ROOT} {
 		if argv := strings.Join(plan(role), " "); strings.Contains(argv, "--disallowedTools") {
 			t.Errorf("%v got a deny list: %s", role, argv)
-		} else if strings.Contains(argv, "--setting-sources") {
+		} else if strings.Contains(argv, "--setting-sources") || strings.Contains(argv, "claudeMdExcludes") {
 			t.Errorf("%v does not read an untrusted head: its own repo's settings are part of its job: %s", role, argv)
 		}
 	}

@@ -149,17 +149,19 @@ const words = (s) => {
   }
   return out
 }
-// simples cuts a command into its simple commands at `;`, `&&`, `||`, `|`, `&`, a newline and a subshell's parentheses
-// (a quoted operator is text), keeping the order.
-const simples = (command) => {
+// tokens cuts a command into its simple commands at `;`, `&&`, `||`, `|`, `&` and a newline (a quoted operator is text),
+// keeping the order, with a `push` before a subshell's `(` and a `pop` at its `)`: a `cd` inside a subshell ends with it.
+const tokens = (command) => {
   const masked = maskQuotes(command)
   const out = []
   let from = 0
   for (const m of masked.matchAll(/&&|\|\||[;|\n()]|(?<![>&])&(?![>&])/g)) {
-    out.push(command.slice(from, m.index))
+    out.push({ kind: "seg", text: command.slice(from, m.index) })
+    if (m[0] === "(") out.push({ kind: "push" })
+    else if (m[0] === ")") out.push({ kind: "pop" })
     from = m.index + m[0].length
   }
-  out.push(command.slice(from))
+  out.push({ kind: "seg", text: command.slice(from) })
   return out
 }
 const WRAPPERS = new Set(["sudo", "command", "env", "time", "nice", "nohup", "exec", "builtin", "xargs"])
@@ -168,15 +170,48 @@ const stripWrappers = (w) => {
   while (w.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0].text) || WRAPPERS.has(w[0].text.split("/").pop()))) w = w.slice(1)
   return w
 }
+// CD_FLAGS are the flags of `cd` (`-` is its target, the previous directory, not a flag).
+const CD_FLAGS = /^-[LPe@]+$/
 // stepDir is the directory after a simple command, which only a `cd` changes: its target resolved against the
 // directory before it, and whether that is known (a variable, a substitution, `cd -` and `~user` leave it unknown, and a
-// relative path is then not judged).
+// relative path is then not judged). A bare `cd` goes to HOME.
 const stepDir = (w, dir, known) => {
   if (!w.length || w[0].text !== "cd") return { dir, known }
-  const t = w.slice(1).find((a) => !a.text.startsWith("-"))
-  if (!t) return { dir, known }
+  let t
+  let ddash = false
+  for (const a of w.slice(1)) {
+    if (!ddash && a.text === "--") ddash = true
+    else if (ddash || !CD_FLAGS.test(a.text)) {
+      t = a
+      break
+    }
+  }
+  if (!t) {
+    const home = process.env.HOME || ""
+    return home.startsWith("/") ? { dir: norm(home), known: true } : { dir, known: false }
+  }
   const next = resolveIn(t, dir, known)
   return next ? { dir: next, known: true } : { dir, known: false }
+}
+// walk visits the simple commands of a command in order with the directory in effect where each stands (`known` false
+// when a `cd` before it can't be read), and returns the first non-empty result of `visit`. A subshell's `cd` is undone at
+// its `)`.
+const walk = (command, cwd, visit) => {
+  let dir = cwd
+  let known = true
+  const stack = []
+  for (const tok of tokens(command)) {
+    if (tok.kind === "push") stack.push({ dir, known })
+    else if (tok.kind === "pop") {
+      if (stack.length) ({ dir, known } = stack.pop())
+    } else {
+      const w = stripWrappers(words(tok.text))
+      const r = visit(tok.text, w, dir, known)
+      if (r) return r
+      ;({ dir, known } = stepDir(w, dir, known))
+    }
+  }
+  return ""
 }
 // resolveIn is a word as an absolute path, "" when it can't be resolved (dynamic, `~user`, or relative to an unknown dir).
 const resolveIn = (w, base, baseKnown) => {
@@ -191,52 +226,76 @@ const GIT_WRITES = new Set([
   "revert", "commit", "pull", "rm", "mv", "add",
 ])
 // GIT_VALUE_OPTIONS take the next word as their value.
-const GIT_VALUE_OPTIONS = new Set(["-c", "--exec-path", "--namespace", "--super-prefix", "--config-env"])
+const GIT_VALUE_OPTIONS = new Set(["-c", "--exec-path", "--namespace", "--super-prefix", "--config-env", "--git-dir"])
 // ALL_ARGS_WRITTEN: every path argument of these is written, moved away or removed.
 const ALL_ARGS_WRITTEN = new Set(["tee", "mv", "rm", "rmdir", "unlink", "touch", "mkdir", "truncate", "chmod", "chown", "shred"])
 // LAST_ARG_WRITTEN: the last argument (or `-t DIR`) is where the copy goes.
 const LAST_ARG_WRITTEN = new Set(["cp", "install", "ln", "rsync"])
 const expand = (t) => (t === "~" || t.startsWith("~/") ? (process.env.HOME || "") + t.slice(1) : t)
 
+// INSTALL_VALUE_OPTIONS take the next word as their value (`install -m 644 a b`: 644 is no path).
+const INSTALL_VALUE_OPTIONS = new Set(["-m", "-o", "-g", "-S"])
+// targetDir reads the `-t DIR`, `-tDIR`, `-rtDIR` (a cluster whose `t` takes the rest or the next word) and
+// `--target-directory[=]DIR` of cp, install, ln and mv: the word naming the directory the files go to, or undefined.
+const targetDir = (args) => {
+  for (let k = 0; k < args.length; k++) {
+    const t = args[k].text
+    if (t === "--target-directory") return args[k + 1]
+    if (t.startsWith("--target-directory=")) return { text: t.slice(19), dyn: args[k].dyn }
+    if (t.startsWith("-") && !t.startsWith("--")) {
+      // A cluster of short flags: `S` takes the rest as its value, `t` takes the rest, or the next word, as the directory.
+      for (let c = 1; c < t.length; c++) {
+        if (t[c] === "S") break
+        if (t[c] === "t") return c + 1 < t.length ? { text: t.slice(c + 1), dyn: args[k].dyn } : args[k + 1]
+      }
+    }
+  }
+  return undefined
+}
+
 // repoWrite finds a path in the repo's main checkout (`repo`) that a command in the segments writes, "" when none.
 // `allow` (the worktree, the run's folder, the scratch dirs) wins over the repo, as a worktree may sit inside it.
-// `dir` follows the `cd`s in order; a path or a directory the guard can't resolve (a variable, `cd -`) is not judged.
+// `dir` follows the `cd`s in order (a subshell's end undoes its own); a path or a directory the guard can't resolve (a
+// variable, `cd -`) is not judged.
 const repoWrite = (command, cwd, repo, allow) => {
-  let dir = cwd
-  let known = true
   const resolve = resolveIn
   const inRepo = (path) => path && under(path, repo) && !allow.some((d) => under(path, d))
-  for (const seg of simples(command)) {
-    const w = stripWrappers(words(seg))
-    if (!w.length) continue
+  return walk(command, cwd, (_seg, w, dir, known) => {
+    if (!w.length) return ""
     const cmd = w[0].text.split("/").pop()
+    if (cmd === "cd") return ""
     const args = w.slice(1)
-    if (cmd === "cd") {
-      ;({ dir, known } = stepDir(w, dir, known))
-      continue
-    }
     const plain = []
     let rest = false
-    for (const a of args) {
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k]
       if (!rest && a.text === "--") rest = true
       else if (rest || !a.text.startsWith("-")) plain.push(a)
+      else if (cmd === "install" && INSTALL_VALUE_OPTIONS.has(a.text)) k++
+      else if (cmd === "truncate" && (a.text === "-s" || a.text === "--size" || a.text === "-r" || a.text === "--reference")) k++
     }
+    const flag = (re) => args.some((a) => re.test(a.text))
     let hit = ""
     if (cmd === "git") {
       let base = dir
       let baseKnown = known
+      // A directory option: the base is what it spells when that can be read (an absolute path needs no known base), else unknown.
+      const setBase = (word) => {
+        const next = resolve(word, base, baseKnown)
+        if (next) {
+          base = next
+          baseKnown = true
+        } else baseKnown = false
+      }
       let sub = ""
       let j = 0
       for (; j < args.length; j++) {
         const t = args[j].text
-        if (t === "-C" && j + 1 < args.length) {
-          base = resolve(args[++j], base, baseKnown) || base
-          baseKnown = baseKnown && !args[j].dyn
-        } else if (t.startsWith("--work-tree=")) {
-          base = resolve({ text: t.slice(12), dyn: args[j].dyn }, base, baseKnown) || base
-        } else if (t === "--work-tree" && j + 1 < args.length) {
-          base = resolve(args[++j], base, baseKnown) || base
-        } else if (GIT_VALUE_OPTIONS.has(t)) j++
+        if (t === "-C" && j + 1 < args.length) setBase(args[++j])
+        else if (t.startsWith("-C") && t.length > 2) setBase({ text: t.slice(2), dyn: args[j].dyn })
+        else if (t.startsWith("--work-tree=")) setBase({ text: t.slice(12), dyn: args[j].dyn })
+        else if (t === "--work-tree" && j + 1 < args.length) setBase(args[++j])
+        else if (GIT_VALUE_OPTIONS.has(t)) j++
         else if (!t.startsWith("-")) {
           sub = t
           break
@@ -249,16 +308,28 @@ const repoWrite = (command, cwd, repo, allow) => {
     } else if (cmd === "dd") {
       const of = args.find((a) => a.text.startsWith("of="))
       hit = of ? [resolve({ text: of.text.slice(3), dyn: of.dyn }, dir, known)].find(inRepo) || "" : ""
-    } else if (LAST_ARG_WRITTEN.has(cmd)) {
-      const t = args.findIndex((a) => a.text === "-t" || a.text.startsWith("--target-directory"))
-      const dest = t >= 0 ? (args[t].text.includes("=") ? { text: args[t].text.split("=")[1], dyn: args[t].dyn } : args[t + 1]) : plain[plain.length - 1]
-      hit = dest ? [resolve(dest, dir, known)].find(inRepo) || "" : ""
-    } else if (ALL_ARGS_WRITTEN.has(cmd)) {
+    } else if (cmd === "install" && (flag(/^-[A-Za-z]*d[A-Za-z]*$/) || args.some((a) => a.text === "--directory"))) {
+      // `install -d` makes every path argument.
       hit = plain.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+    } else if (LAST_ARG_WRITTEN.has(cmd)) {
+      const t = cmd === "rsync" ? undefined : targetDir(args)
+      if (cmd === "ln" && !t && plain.length === 1) {
+        // `ln -s target` makes the link in the current directory.
+        hit = known && inRepo(dir) ? dir : ""
+      } else {
+        const dest = t || plain[plain.length - 1]
+        hit = dest ? [resolve(dest, dir, known)].find(inRepo) || "" : ""
+      }
+    } else if (ALL_ARGS_WRITTEN.has(cmd)) {
+      // `chmod MODE path…` and `chown OWNER path…` name their first word no path (unless a `--reference` stands for it).
+      const paths = (cmd === "chmod" || cmd === "chown") && plain.length >= 2 && !flag(/^--reference(=|$)/) ? plain.slice(1) : plain
+      hit = paths.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+      // `mv -t DIR a b` moves into DIR, which the words after the flags never name.
+      const t = cmd === "mv" ? targetDir(args) : undefined
+      if (!hit && t) hit = [resolve(t, dir, known)].find(inRepo) || ""
     }
-    if (hit) return cmd + " " + hit
-  }
-  return ""
+    return hit ? cmd + " " + hit : ""
+  })
 }
 const refuse = (target) =>
   new Error(
@@ -288,9 +359,7 @@ export const EditGuard = async (ctx) => ({
       }
     }
     // Each redirect is resolved against the directory in effect where it stands: the `cd`s before it in the line.
-    let dir = cwd
-    let ok = true
-    for (const seg of simples(command)) {
+    walk(command, cwd, (seg, _w, dir, ok) => {
       for (const target of redirects(seg)) {
         // A descriptor, a discarded path, or one a variable or a command substitution spells: not resolvable here.
         if (!target || target === "-" || target.startsWith("&") || target.includes("$") || target.includes("`")) continue
@@ -312,7 +381,7 @@ export const EditGuard = async (ctx) => ({
         if (allow.some((d) => under(path, d))) continue
         throw refuse(target)
       }
-      ;({ dir, known: ok } = stepDir(stripWrappers(words(seg)), dir, ok))
-    }
+      return ""
+    })
   },
 })
