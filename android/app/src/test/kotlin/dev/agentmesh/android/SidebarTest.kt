@@ -410,6 +410,21 @@ class SidebarTest {
         compose.onNodeWithTag("project-web").assertExists()
     }
 
+    @Test fun `a super project's own run hangs off its header, with no project row for its scratch folder`() {
+        api = RecordingApi().apply {
+            settings = listOf(dev.agentmesh.gen.agentmesh.v1.Setting.newBuilder().setKey("projects.groups").setIsSet(true)
+                .setValue(kotlinx.serialization.json.Json.parseToJsonElement("""{"fleet":["$shop"]}""").toValue()).build())
+        }
+        NotificationsTest.api = api
+        host("wsl", listOf(run("g1", "plan the fleet")), listOf(a("g", "fleet-lead", "/state/groups/fleet", run = "g1", role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_WORKING)))
+        drawer()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("lead-g1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("group-fleet").assertExists()
+        // The scratch folder is not a project row: only the member repo has one.
+        compose.onAllNodesWithTag("project-fleet").assertCountEquals(0)
+        compose.onNodeWithTag("project-shop-api").assertExists()
+    }
+
     @Test fun `ending a terminal from the drawer asks first, then ends it on the host`() {
         api = RecordingApi(); NotificationsTest.api = api
         api.shells = listOf(shell("sh1", shop))
