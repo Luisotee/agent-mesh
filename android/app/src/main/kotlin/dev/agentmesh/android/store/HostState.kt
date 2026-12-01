@@ -106,6 +106,8 @@ data class HostState(
     val snapshots: Int = 0,
     /** How many events each run saw (by run id): a screen showing its overview reads it again (debounced) when this moves. */
     val runEpoch: Map<String, Int> = emptyMap(),
+    /** How many project-mode changes (`ModeChanged` with a repo) were seen: a screen showing a project's mode reads it again. */
+    val modeEpoch: Int = 0,
     val cursor: Cursor? = null,
     val log: List<LogLine> = emptyList(),
 )
@@ -262,6 +264,11 @@ private fun applyEvent(s: HostState, e: Event): HostState {
             if (e.hasTime()) b.setHeadlineAt(e.time)
             next.copy(runs = s.runs + (r.id to b.build()))
         } ?: next
+        // A mode changed (`SetMode`): a run's own is on its record (the event names the run); a project's has no run, so a
+        // screen showing it reads again when the count moves.
+        Event.PayloadCase.MODE_CHANGED -> if (e.modeChanged.repo.isEmpty()) s.runs[e.runId]?.let { r ->
+            next.copy(runs = s.runs + (r.id to r.toBuilder().setMode(e.modeChanged.mode).build()))
+        } ?: next else next.copy(modeEpoch = s.modeEpoch + 1)
         // What an agent is for (`mesh about`, or derived from its plan or task): its row in the tree and its header show it.
         Event.PayloadCase.AGENT_ABOUT_CHANGED -> next.withAgent(e.agentId) {
             it.setAbout(e.agentAboutChanged.about).setAboutSource(e.agentAboutChanged.source)

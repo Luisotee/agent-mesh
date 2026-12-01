@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopApi } from '../shared/api'
 import { ProjectSidebar } from './components/project-sidebar'
 import { NewRunDialog } from './components/spawn-dialogs'
-import { NewWorkspaceDialog } from './components/workspace-dialog'
 import { SidePanel } from './components/side-panel'
 import { DropEdges } from './components/panes'
 import { TabBar } from './components/tab-bar'
@@ -252,47 +251,6 @@ describe('a new run with autonomy of its own', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start run' }))
     await waitFor(() => expect(client.startRun).toHaveBeenCalledTimes(2))
     expect(lastReq(client.startRun)).toMatchObject({ autonomy: { userApprovesPlans: true, userMerges: true, askBefore: ['deploys', 'migrations'], keepRepoLists: false } })
-  })
-})
-
-describe('the New workspace dialog\'s project list', () => {
-  const projects = [create(ProjectSchema, { path: '/p/shop', name: 'shop', inReposDir: true }), create(ProjectSchema, { path: '/p/api', name: 'api', inReposDir: true }), create(ProjectSchema, { path: '/p/web', name: 'web', inReposDir: true })]
-  function open() {
-    const f = fixture()
-    f.client.listProjects.mockImplementation(async () => create(ListProjectsResponseSchema, { projects }))
-    f.model.store.setState({ workspaceOpen: true })
-    render(f.wrap(<NewWorkspaceDialog host={f.host} trigger={<button>open</button>} />))
-    return f
-  }
-
-  it('narrows to what is typed, and a click fills the path in', async () => {
-    const { model } = open()
-    const list = await screen.findByRole('list', { name: 'Repos on this host' })
-    // The host's three, and the repo an agent already works in.
-    expect(within(list).getAllByRole('listitem')).toHaveLength(4)
-    await userEvent.type(screen.getByLabelText('Project'), 'SHO')
-    expect(within(screen.getByRole('list', { name: 'Repos on this host' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('shop')])
-    await userEvent.click(within(screen.getByRole('list', { name: 'Repos on this host' })).getByRole('button', { name: 'shop /p/shop' }))
-    expect(screen.getByLabelText('Project')).toHaveValue('/p/shop')
-    expect(model.store.getState().pins).toEqual({})
-  })
-
-  it('pins a project, lists it first, and keeps the pin for the host', async () => {
-    const { model } = open()
-    await screen.findByRole('list', { name: 'Repos on this host' })
-    await userEvent.click(screen.getByRole('button', { name: 'Pin web' }))
-    expect(model.store.getState().pins).toEqual({ h1: ['/p/web'] })
-    expect(within(screen.getByRole('list', { name: 'Repos on this host' })).getAllByRole('listitem')[0]).toHaveTextContent('web')
-    expect(screen.getByRole('button', { name: 'Unpin web' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'Unpin web' }))
-    expect(model.store.getState().pins).toEqual({})
-  })
-
-  it('opens on the run the palette named', async () => {
-    const f = fixture()
-    f.model.openWorkspace(true, 'r1')
-    render(f.wrap(<NewWorkspaceDialog host={f.host} trigger={<button>open</button>} />))
-    expect(await screen.findByLabelText('Run')).toHaveValue('r1')
   })
 })
 

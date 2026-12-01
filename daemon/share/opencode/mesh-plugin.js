@@ -11,6 +11,13 @@
 // legacy `session.idle` of one turn are reported once, tracked by the turn rather than a clock; and a child session's
 // turn (the `task` tool's subagent) is never reported for the agent.
 //
+// A permission prompt (`permission.asked`) and a question (`question.asked`) are forwarded too: each is handed to
+// `mesh hook opencode permission-request|question-request`, which the daemon holds until the agent's parent or the user
+// answers, and prints the answer, which this plugin replies with through OpenCode's own API (`/permission/{id}/reply`,
+// `/question/{id}/reply`, `/question/{id}/reject`). A prompt answered at the terminal first (`permission.replied`,
+// `question.replied`, `question.rejected`) ends that hook and says so to the daemon (`permission-ended`); a hook that
+// prints nothing (nobody answered in time, no daemon) leaves the prompt on the screen.
+//
 // Everything is best-effort and asynchronous: the hook is a child process this plugin never waits on (a synchronous
 // spawn would stall the TUI's event loop), and every failure is swallowed — a plugin must never take the session down.
 import { spawn } from "node:child_process"
@@ -44,10 +51,113 @@ const report = (event, sessionID, extra) => {
   } catch {}
 }
 
-export const MeshPlugin = async () => ({
+// The hook of a prompt is held as long as the daemon holds the prompt (adapter/opencode `PermissionTimeout`, a little
+// over its longest wait).
+const ASK_TIMEOUT_MS = 3700 * 1000
+
+const pending = new Map() // requestID → the held `mesh hook` child of a prompt still open
+const mine = new Set() // requestIDs this plugin replied to: their `replied` event is not a terminal answer
+
+// post replies to OpenCode's own API: the in-process client the plugin is given, or the server's URL.
+const post = async (input, path, body) => {
+  const init = { headers: { "Content-Type": "application/json" } }
+  const client = input?.client?._client
+  if (client && typeof client.post === "function") {
+    const res = await client.post({ url: path, body, ...init })
+    if (res?.error) throw new Error("reply refused")
+    return
+  }
+  if (!input?.serverUrl) throw new Error("no way to reply")
+  const res = await fetch(new URL(path, input.serverUrl), { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), ...init })
+  if (!res.ok) throw new Error("reply refused: " + res.status)
+}
+
+// answer replies to a prompt with what the hook printed: `{decision, reason, answers}`. Nothing readable is no answer.
+const answer = async (input, kind, id, out) => {
+  let r
+  try {
+    r = JSON.parse(out.trim().split("\n").pop())
+  } catch {
+    return
+  }
+  if (r?.decision !== "allow" && r?.decision !== "deny") return
+  let path, body
+  if (kind === "permission") {
+    path = "/permission/" + id + "/reply"
+    body = r.decision === "allow" ? { reply: "once" } : { reply: "reject", message: r.reason || undefined }
+  } else if (r.decision === "allow" && Array.isArray(r.answers)) {
+    path = "/question/" + id + "/reply"
+    body = { answers: r.answers }
+  } else {
+    path = "/question/" + id + "/reject"
+  }
+  mine.add(id)
+  try {
+    await post(input, path, body)
+  } catch {
+    mine.delete(id) // the prompt is still open: a terminal answer to it is a terminal answer
+  }
+}
+
+// ask holds a prompt for the daemon: the hook runs until it is decided, and its answer is replied.
+const ask = (input, kind, props) => {
+  const meshState = process.env.AGENT_MESH_STATE
+  const agent = process.env.AGENT_MESH_AGENT
+  const id = props?.id
+  if (!meshState || !agent || !id || pending.has(id)) return
+  try {
+    const child = spawn("mesh", ["hook", "opencode", "--state", meshState, "--agent", agent, kind + "-request"], {
+      stdio: ["pipe", "pipe", "ignore"],
+    })
+    pending.set(id, child)
+    let out = ""
+    child.stdout.on("data", (d) => (out += d))
+    child.stdout.on("error", () => {})
+    child.stdin.on("error", () => {})
+    const timer = setTimeout(() => {
+      try {
+        child.kill()
+      } catch {}
+    }, ASK_TIMEOUT_MS)
+    if (timer.unref) timer.unref()
+    child.on("error", () => {
+      clearTimeout(timer)
+      if (pending.get(id) === child) pending.delete(id)
+    })
+    child.on("close", () => {
+      clearTimeout(timer)
+      if (pending.get(id) !== child) return // ended at the terminal: nothing to reply to
+      pending.delete(id)
+      answer(input, kind, id, out).catch(() => {})
+    })
+    child.stdin.end(JSON.stringify({ event: kind + "-request", sessionID: props.sessionID ?? "", requestID: id, properties: props }))
+  } catch {}
+}
+
+// asked is a prompt answered at the terminal (or one this plugin replied to, which is nothing more to say).
+const answeredAtTerminal = (id, sessionID) => {
+  if (!id) return
+  if (mine.delete(id)) return
+  const child = pending.get(id)
+  if (child) {
+    pending.delete(id)
+    try {
+      child.kill()
+    } catch {}
+  }
+  report("permission-ended", sessionID ?? "", { requestID: id })
+}
+
+export const MeshPlugin = async (input) => ({
   event: async ({ event }) => {
     const type = event?.type ?? ""
     const props = event?.properties ?? {}
+    // A prompt is the agent's whichever session raised it: a subagent's waits for an answer too.
+    if (type === "permission.asked") return ask(input, "permission", props)
+    if (type === "question.asked") return ask(input, "question", props)
+    if (type === "permission.replied" || type === "question.replied" || type === "question.rejected") {
+      return answeredAtTerminal(props.requestID, props.sessionID)
+    }
     const sessionID = props.sessionID ?? props.info?.id ?? ""
     if (!sessionID) return
     if (type === "session.created") {

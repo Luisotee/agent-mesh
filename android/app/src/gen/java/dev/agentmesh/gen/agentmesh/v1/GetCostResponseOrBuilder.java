@@ -213,4 +213,30 @@ public interface GetCostResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.ProfileCost profiles = 15 [json_name = "profiles"];</code>
    */
   int getProfilesCount();
+
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.PlanCost> 
+      getPlansList();
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.PlanCost getPlans(int index);
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  int getPlansCount();
 }

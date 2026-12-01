@@ -239,7 +239,11 @@ func stepEntries(s chatStep) []*agentmeshv1.TranscriptEntry {
 		if id == "" {
 			id = fmt.Sprintf("step-%d", s.idx)
 		}
-		add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: name, ToolInput: transcript.SummarizeKeys(args, toolSummaryKeys...), ToolUseId: id})
+		e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: name, ToolInput: transcript.SummarizeKeys(args, toolSummaryKeys...), ToolUseId: id}
+		if name == ToolAskQuestion {
+			e.Questions = ParseQuestions(args)
+		}
+		add(0, e)
 		if finished(s.status) {
 			text := string(bytesAt(s.payload, 140, 2, 1))
 			failed := s.status != statusDone

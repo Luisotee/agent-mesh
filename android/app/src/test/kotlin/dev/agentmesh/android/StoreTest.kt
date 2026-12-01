@@ -257,4 +257,16 @@ class StoreTest {
         assertEquals("set", s.agents["a1"]!!.aboutSource)
         assertTrue((s.runEpoch["r1"] ?: 0) >= 2)
     }
+
+    @Test fun `a run's mode lands on its record, a project's moves the mode epoch`() {
+        var s = applyFrame(HostState(), snapshot(listOf(run("r1")), listOf(a1)))
+        s = applyFrame(s, modeChanged(10, "r1", "quality"))
+        assertEquals("quality", s.runs["r1"]!!.mode)
+        assertEquals(0, s.modeEpoch)
+        s = applyFrame(s, modeChanged(11, "", "budget", repo = "/shop-api"))
+        assertEquals("quality", s.runs["r1"]!!.mode)
+        assertEquals(1, s.modeEpoch)
+        // A change to a run this host doesn't list changes nothing but the cursor.
+        assertEquals(s.runs, applyFrame(s, modeChanged(12, "r9", "budget")).runs)
+    }
 }

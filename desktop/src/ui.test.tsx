@@ -22,7 +22,6 @@ import { ModelControl } from './components/model-control'
 import { ModelPicker } from './components/model-picker'
 import { VendorIcon } from './components/vendor-icon'
 import { modelVendor } from './vendor'
-import { NewWorkspaceDialog } from './components/workspace-dialog'
 import { ShortcutField } from './components/shortcut-field'
 import { useShortcuts } from './shortcuts'
 import { TabBar } from './components/tab-bar'
@@ -49,7 +48,8 @@ import { PromptOptionSchema, PromptQuestionSchema, ReadTranscriptResponseSchema,
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { createHostStore } from './store'
 import { AgentPullRequestsSchema, PullRequestSchema } from './gen/agentmesh/v1/pr_pb'
-import { AgentCostSchema, GetCostResponseSchema } from './gen/agentmesh/v1/report_pb'
+import { AgentCostSchema, GetCostResponseSchema, PlanCostSchema, RoleCostSchema } from './gen/agentmesh/v1/report_pb'
+import { GetRunOverviewResponseSchema, RunOverviewSchema, SetModeResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { CheckModelsResponseSchema, KindModelsSchema, ModelFamilyEntrySchema } from './gen/agentmesh/v1/report_pb'
 import { ShellSchema, ListShellsResponseSchema, OpenShellResponseSchema, CloseShellResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { type ListProjectsResponse, ClaudeUsageSchema, ClaudeUsageWindowSchema, GetUsageResponseSchema, ListProjectsResponseSchema, ProjectPullRequestSchema, ProjectSchema } from './gen/agentmesh/v1/mesh_pb'
@@ -119,7 +119,7 @@ describe('ProjectSidebar', () => {
     await userEvent.click(within(project).getByRole('button', { name: 'Show the workers of ship it' }))
     const fix = within(project).getByRole('button', { name: 'app-fix' })
     expect(fix).toHaveTextContent('Needs you: Bash')
-    expect(within(fix).getByText('sonnet')).toBeInTheDocument()
+    expect(within(fix).getByText('Sonnet')).toBeInTheDocument()
     await userEvent.click(fix)
     expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1' })
   })
@@ -136,7 +136,7 @@ describe('ProjectSidebar', () => {
     expect(lead).toHaveTextContent(/Waiting: for the build, until /)
   })
 
-  it("puts an agent's about on its row and a lead's headline under it, the name in the tooltip, and opens the run's overview", async () => {
+  it("puts an agent's about on its row and a lead's headline under it, the name in the tooltip, and opens its chat", async () => {
     const { host, wrap, model } = fixture()
     host.store.setState({
       runs: { r1: create(RunSchema, { id: 'r1', title: 'ship it', status: RunStatus.OPEN, headline: 'Waiting on the review' }) },
@@ -151,28 +151,29 @@ describe('ProjectSidebar', () => {
     expect(lead).toHaveTextContent('Waiting on the review')
     expect(lead).toHaveAttribute('title', 'app-lead — Ship the app')
     await userEvent.click(lead)
-    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'lead', tab: 'run' })
+    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'lead', tab: 'chat' })
   })
 
-  it('keeps ended agents out of a run\'s tree, in one quiet "Ended" fold that still reaches them', async () => {
+  it('keeps exited agents out of a run\'s tree, in one quiet "Ended" fold that still reaches them, and lists a retired one nowhere', async () => {
     const { host, wrap, model } = fixture()
     host.store.setState((s) => ({ agents: { ...s.agents, old: agent('old', { name: 'app-old', role: AgentRole.WORKER, parentId: 'lead', state: AgentState.RETIRED }), lost: agent('lost', { name: 'app-lost', role: AgentRole.WORKER, parentId: 'lead', state: AgentState.EXITED }) } }))
     render(wrap(<ProjectSidebar />))
     const project = screen.getByRole('listitem', { name: 'app' })
     await userEvent.click(within(project).getByRole('button', { name: 'Show the workers of ship it' }))
     expect(within(project).getByRole('button', { name: 'app-fix' })).toBeInTheDocument()
-    expect(within(project).queryByRole('button', { name: 'app-old' })).toBeNull()
-    const fold = within(project).getByRole('button', { name: /Ended\s*2/ })
+    expect(within(project).queryByRole('button', { name: 'app-lost' })).toBeNull()
+    const fold = within(project).getByRole('button', { name: /Ended\s*1/ })
     expect(fold).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(fold)
-    const old = within(project).getByRole('button', { name: 'app-old' })
-    expect(old).toHaveTextContent('Retired')
-    await userEvent.click(old)
-    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'old' })
+    // A retired agent is hidden (the palette resumes it), not even in the fold.
+    expect(within(project).queryByRole('button', { name: 'app-old' })).toBeNull()
+    const lost = within(project).getByRole('button', { name: 'app-lost' })
+    await userEvent.click(lost)
+    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'lost' })
     // The open agent is in the fold: it stays open for it, and a click on the header still folds it.
-    expect(within(project).getByRole('button', { name: /Ended\s*2/ })).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.click(within(project).getByRole('button', { name: /Ended\s*2/ }))
-    expect(within(project).getByRole('button', { name: /Ended\s*2/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(project).getByRole('button', { name: /Ended\s*1/ })).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(within(project).getByRole('button', { name: /Ended\s*1/ }))
+    expect(within(project).getByRole('button', { name: /Ended\s*1/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('folds reviewers and askers into a chip on their worker, and tags a worker in another repo', async () => {
@@ -204,7 +205,7 @@ describe('ProjectSidebar', () => {
     render(wrap(<ProjectSidebar />))
     expect(screen.queryByRole('button', { name: 'old work, lead old-lead' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /Earlier/ }))
-    expect(within(screen.getByRole('button', { name: 'old work, lead old-lead' })).getByText('zed')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: 'old work, lead old-lead' })).getByText('zed default')).toBeInTheDocument()
   })
 
   it('offers the project menu by right click: pin, remove from the sidebar and back', async () => {
@@ -306,7 +307,7 @@ describe('ProjectSidebar', () => {
       runs: { r1: create(RunSchema, { id: 'r1', title: 'ship it', status: RunStatus.CLOSED }), r2: create(RunSchema, { id: 'r2', title: 'old', status: RunStatus.OPEN }) },
       agents: {
         lead: agent('lead', { role: AgentRole.ROOT, name: 'app-lead', state: AgentState.EXITED }),
-        old: agent('old', { role: AgentRole.ROOT, name: 'app-old', runId: 'r2', state: AgentState.RETIRED }),
+        old: agent('old', { role: AgentRole.ROOT, name: 'app-old', runId: 'r2', state: AgentState.EXITED }),
       },
     })
     render(wrap(<ProjectSidebar />))
@@ -382,11 +383,9 @@ describe('ProjectSidebar', () => {
     expect(model.store.getState().agentId).toBe('w1')
   })
 
-  it('opens a project\'s dialogs on its host without moving the open agent to another host', () => {
+  it('opens a project\'s settings on its host without moving the open agent to another host', () => {
     const { model } = fixture()
     model.selectAgent('h1', 'w1')
-    model.openWorkspace(true, undefined, { hostId: 'h2', repo: '/p/web' })
-    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1', workspaceHost: 'h2', workspaceRepo: '/p/web' })
     model.openProjectSettings({ hostId: 'h2', repo: '/p/web' })
     expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1' })
   })
@@ -680,92 +679,13 @@ describe('App', () => {
   })
 })
 
-describe('SpawnDialog', () => {
-  it('defaults to a lead for a run without one and a worker after, and sends what was typed', async () => {
-    const { host, wrap, client } = fixture()
-    host.store.setState({ agents: {} })
-    const { SpawnDialog } = await import('./components/spawn-dialogs')
-    const trigger = <button type="button">add</button>
-    render(wrap(<SpawnDialog host={host} runId="r1" trigger={trigger} />))
-    await userEvent.click(screen.getByRole('button', { name: 'add' }))
-    expect(screen.getByLabelText('Role')).toHaveValue(String(AgentRole.ROOT))
-    await userEvent.type(screen.getByLabelText('Repository'), '/p/app')
-    await userEvent.type(screen.getByLabelText('Slug'), 'lead')
-    await userEvent.click(screen.getByRole('button', { name: 'Start agent' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
-    // A lead may take the CLI's default: no tier, no model.
-    expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ runId: 'r1', repo: '/p/app', slug: 'lead', role: AgentRole.ROOT, kind: 'claude', tier: '', model: '' })
-    // The lead now exists: reopening offers a worker, which the host only starts on a tier or a model.
-    host.store.setState({ agents: { lead: agent('lead', { role: AgentRole.ROOT }) } })
-    await userEvent.click(await screen.findByRole('button', { name: 'add' }))
-    expect(screen.getByLabelText('Role')).toHaveValue(String(AgentRole.WORKER))
-    expect(screen.getByLabelText('Tier')).toHaveValue('mid')
-    expect(within(screen.getByLabelText('Tier')).queryByRole('option', { name: "The CLI's default" })).toBeNull()
-    await userEvent.type(screen.getByLabelText('Repository'), '/p/app')
-    await userEvent.type(screen.getByLabelText('Slug'), 'fix')
-    await userEvent.selectOptions(screen.getByLabelText('Tier'), 'strong')
-    await userEvent.click(screen.getByRole('button', { name: 'Start agent' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(2))
-    expect(client.spawnAgent.mock.calls[1]![0]).toMatchObject({ role: AgentRole.WORKER, tier: 'strong' })
-  })
-
-  it('sends a profile, not a tier, when one is chosen', async () => {
-    const { host, wrap, client } = fixture()
-    host.store.setState({
-      agents: {},
-      profiles: [create(ProfileSchema, { name: 'quick', kind: 'claude', tier: 'strong', note: 'quick work', source: 'user' })],
-    })
-    const { SpawnDialog } = await import('./components/spawn-dialogs')
-    render(wrap(<SpawnDialog host={host} runId="r1" trigger={<button type="button">add</button>} />))
-    await userEvent.click(screen.getByRole('button', { name: 'add' }))
-    await userEvent.type(screen.getByLabelText('Repository'), '/p/app')
-    await userEvent.type(screen.getByLabelText('Slug'), 'fix')
-    await userEvent.selectOptions(screen.getByLabelText('Profile'), 'quick')
-    // The profile sets the tier class; the tier select shows it and cannot be changed.
-    expect(screen.getByLabelText('Tier')).toHaveValue('strong')
-    expect(screen.getByLabelText('Tier')).toBeDisabled()
-    await userEvent.click(screen.getByRole('button', { name: 'Start agent' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
-    expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ profile: 'quick', tier: '' })
-  })
-
-  it('offers each single profile, qualifying a plugin one, and sends that ref', async () => {
-    const { host, wrap, client } = fixture()
-    const list = [
-      create(ProfileSchema, { name: 'quick', kind: 'claude', tier: 'mid', note: 'mine', source: 'user' }),
-      create(ProfileSchema, { name: 'quick', kind: 'claude', tier: 'strong', note: 'shadowed', source: 'plugin:agent-mesh', shadowedBy: 'user' }),
-      create(ProfileSchema, { name: 'gem', kind: 'claude', tier: 'strong', note: 'plugin only', source: 'plugin:agent-mesh' }),
-    ]
-    host.store.setState({ agents: {}, profiles: list })
-    const { SpawnDialog, profilesOf, profileRefOf } = await import('./components/spawn-dialogs')
-    // The shadowed plugin row is not offered; the unique plugin one is qualified for the host.
-    expect(profilesOf(list, 'claude').map(profileRefOf)).toEqual(['quick', 'agent-mesh:gem'])
-    render(wrap(<SpawnDialog host={host} runId="r1" trigger={<button type="button">add</button>} />))
-    await userEvent.click(screen.getByRole('button', { name: 'add' }))
-    await userEvent.type(screen.getByLabelText('Repository'), '/p/app')
-    await userEvent.type(screen.getByLabelText('Slug'), 'fix')
-    const select = screen.getByLabelText('Profile')
-    expect(within(select).queryAllByRole('option', { name: /quick/ })).toHaveLength(1)
-    await userEvent.selectOptions(select, 'agent-mesh:gem')
-    await userEvent.click(screen.getByRole('button', { name: 'Start agent' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
-    expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ profile: 'agent-mesh:gem', tier: '' })
-  })
-
-  it('offers the tiers the host defines for the CLI, and never leaves a worker with none', async () => {
-    const { host, wrap } = fixture()
-    host.store.setState({ agents: {}, settings: Object.fromEntries(['tiers.claude.light.model', 'tiers.claude.deep.effort', 'tiers.agy.fast.model'].map((k) => [k, {} as never])) })
-    const { SpawnDialog, tiersOf } = await import('./components/spawn-dialogs')
+describe('tiersOf', () => {
+  it('lists the tiers a host defines for a CLI, and the usual four before they are loaded', async () => {
+    const { host } = fixture()
+    host.store.setState({ settings: Object.fromEntries(['tiers.claude.light.model', 'tiers.claude.deep.effort', 'tiers.agy.fast.model'].map((k) => [k, {} as never])) })
+    const { tiersOf } = await import('./components/spawn-dialogs')
     expect(tiersOf(host.store.getState().settings, 'claude')).toEqual(['light', 'deep'])
     expect(tiersOf({}, 'claude')).toEqual(['light', 'mid', 'strong', 'top'])
-    render(wrap(<SpawnDialog host={host} runId="r1" trigger={<button type="button">add</button>} />))
-    await userEvent.click(screen.getByRole('button', { name: 'add' }))
-    expect(screen.getByLabelText('Tier')).toHaveValue('')
-    // Switching the lead to a worker picks a tier (this host has no mid, so its first); back to a lead, the default.
-    await userEvent.selectOptions(screen.getByLabelText('Role'), String(AgentRole.WORKER))
-    expect(screen.getByLabelText('Tier')).toHaveValue('light')
-    await userEvent.selectOptions(screen.getByLabelText('Role'), String(AgentRole.ROOT))
-    expect(screen.getByLabelText('Tier')).toHaveValue('')
   })
 })
 
@@ -996,8 +916,8 @@ describe('Dock and TabBar', () => {
     act(() => model.selectAgent('h1', 'o1'))
     expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['web-lead'])
     await userEvent.click(screen.getByRole('button', { name: 'New in web' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'New lead…' }))
-    expect(model.store.getState()).toMatchObject({ workspaceOpen: true, workspaceRepo: '/p/web', workspaceHost: 'h1' })
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'New lead' }))
+    expect(Object.values(model.store.getState().drafts)).toEqual([expect.objectContaining({ hostId: 'h1', role: 'lead', repo: '/p/web' })])
   })
 
   it('shows the live leads with what they do until an agent is open, then that agent\'s tree; opens one as a tab and closes tabs', async () => {
@@ -1238,12 +1158,12 @@ describe('WatchAll tiles follow the host\'s store', () => {
 })
 
 describe('SidePanel', () => {
-  const costResp = create(GetCostResponseSchema, { usd: 7.5, agents: [create(AgentCostSchema, { name: 'app-fix', usd: 2 }), create(AgentCostSchema, { name: 'app-lead', usd: 5.5 })] })
+  const costResp = create(GetCostResponseSchema, { usd: 7.5, plans: [create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, percent: 4, percentBasis: 'estimated', roles: [create(RoleCostSchema, { role: 'root', tokens: 600n }), create(RoleCostSchema, { role: 'worker', tokens: 400n })] })], agents: [create(AgentCostSchema, { name: 'app-fix', usd: 2 }), create(AgentCostSchema, { name: 'app-lead', usd: 5.5 })] })
   const usageResp = create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, claude: create(ClaudeUsageSchema, { windows: [create(ClaudeUsageWindowSchema, { label: 'weekly window', used: 95 })], atReserve: ['weekly window'] }) })
 
   function panelFixture() {
     const f = fixture()
-    Object.assign(f.client, { getCost: vi.fn(async () => costResp), getUsage: vi.fn(async () => usageResp) })
+    Object.assign(f.client, { getCost: vi.fn(async () => costResp), getUsage: vi.fn(async () => usageResp), getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser' }) })), setMode: vi.fn(async () => create(SetModeResponseSchema, { mode: 'balanced', source: 'host' })) })
     f.host.store.setState((s) => ({
       waiting: [create(WaitingSchema, { kind: WaitingKind.PLAN, runId: 'r1', agentId: 'w1', message: create(MessageSchema, { id: 'm1', type: MessageType.PLAN, runId: 'r1', toId: 'lead' }) })],
       pullRequests: { w1: create(AgentPullRequestsSchema, { agentId: 'w1', pullRequests: [create(PullRequestSchema, { agentId: 'w1', number: 12, url: 'https://github.com/o/r/pull/12', state: 'open', checks: 'failing' })] }) },
@@ -1275,7 +1195,7 @@ describe('SidePanel', () => {
     await waitFor(() => expect(within(tree).getAllByRole('button').map((b) => b.textContent)).toEqual(['app-leadlead', 'app-fixworker']))
   })
 
-  it('shows a lead\'s tree first, then its run\'s PRs, and the run total folded to one line', async () => {
+  it('shows a lead\'s tree first, then its run\'s PRs, and the run\'s summary on top', async () => {
     const { host, client, wrap, model } = panelFixture()
     host.store.setState((s) => ({ agents: { ...s.agents, rv: agent('rv', { role: AgentRole.REVIEWER, name: 'rev', parentId: 'w1' }) } }))
     render(wrap(<SidePanel host={host} agentId="lead" />))
@@ -1290,12 +1210,9 @@ describe('SidePanel', () => {
     expect(prs).toHaveTextContent('#12')
     expect(within(prs).getByRole('img', { name: 'Checks failing' })).toBeInTheDocument()
     expect(prs).toHaveTextContent('app-fix')
-    const cost = screen.getByRole('region', { name: 'Run total' })
-    await waitFor(() => expect(cost).toHaveTextContent('$7.50'))
-    expect(client.getCost).toHaveBeenCalledWith({ agents: true, runId: 'r1', since: '' })
-    await userEvent.click(within(cost).getByRole('button', { name: /Run total/ }))
-    const per = screen.getByRole('list', { name: 'Cost per agent' })
-    expect(within(per).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['app-lead$5.50', 'app-fix$2.00'])
+    expect(await screen.findByTestId('run-headline')).toHaveTextContent('Fixing the parser')
+    expect(await screen.findByTestId('plan-claude')).toHaveTextContent('≈ 4%')
+    expect(client.getCost).toHaveBeenCalledWith({ agents: false, runId: 'r1', since: '' })
     // The quota is in the sidebar's footer, the autonomy in the project's settings.
     expect(screen.queryByRole('region', { name: 'Quota' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Autonomy' })).toBeNull()
@@ -1303,16 +1220,13 @@ describe('SidePanel', () => {
     expect(model.store.getState()).toMatchObject({ agentId: 'w1' })
   })
 
-  it('shows another agent\'s share of the cost, its own PRs, and its details folded', async () => {
+  it('shows another agent\'s run summary, its own PRs, and its details folded', async () => {
     const { host, wrap, model } = panelFixture()
     host.store.setState((s) => ({ agents: { ...s.agents, w1: { ...s.agents.w1!, branch: 'mesh/r1/fix', sessionId: 'sess-1' } } }))
     const open = vi.fn()
     ;(window as unknown as { desktop: unknown }).desktop = { openExternal: open }
     render(wrap(<SidePanel host={host} agentId="w1" />))
-    const cost = screen.getByRole('region', { name: 'Cost' })
-    await waitFor(() => expect(cost).toHaveTextContent('$2.00'))
-    await userEvent.click(within(cost).getByRole('button', { name: /Cost/ }))
-    expect(cost).toHaveTextContent('of $7.50 for the run')
+    expect(await screen.findByTestId('plan-claude')).toBeInTheDocument()
     const details = screen.getByRole('region', { name: 'Details' })
     await userEvent.click(within(details).getByRole('button', { name: /Details/ }))
     for (const t of ['app', 'home', 'mesh/r1/fix', 'sess-1', 'w1']) expect(details).toHaveTextContent(t)
@@ -1351,14 +1265,11 @@ describe('SidePanel', () => {
     expect(client.holdPullRequest.mock.calls[1]![0]).toMatchObject({ release: true })
   })
 
-  it('says so when the cost can\'t be read, and when no agent is open', async () => {
+  it('says so when the usage can\'t be read, and when no agent is open', async () => {
     const { host, client, wrap } = panelFixture()
     client.getCost.mockRejectedValue(new Error('no cost data'))
     const { unmount } = render(wrap(<SidePanel host={host} agentId="lead" />))
-    const cost = screen.getByRole('region', { name: 'Run total' })
-    await waitFor(() => expect(cost).toHaveTextContent('unread'))
-    await userEvent.click(within(cost).getByRole('button', { name: /Run total/ }))
-    expect(await screen.findByText(/Couldn't read the cost: no cost data/)).toBeInTheDocument()
+    expect(await screen.findByText(/Couldn't read the usage: no cost data/)).toBeInTheDocument()
     unmount()
     render(wrap(<SidePanel host={host} />))
     expect(screen.getByText(/Open an agent to see/)).toBeInTheDocument()
@@ -1434,6 +1345,12 @@ describe('ProjectSettingsDialog', () => {
     expect(calls[2]!.value.kind.value.values.map((v) => v.kind.value)).toEqual(['/p/shop'])
   })
 })
+
+/** The host's + menu, then its Add a project entry. */
+async function addProject() {
+  await userEvent.click(screen.getByRole('button', { name: 'New' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Add a project…' }))
+}
 
 describe('SidebarFooter', () => {
   it('has a bell with an Activity list: unread counted on this device, an entry opens its agent', async () => {
@@ -1519,7 +1436,7 @@ describe('SidebarFooter', () => {
     client.listProjects.mockResolvedValue(create(ListProjectsResponseSchema, { projects: [create(ProjectSchema, { path: '/p/apple', name: 'apple' }), create(ProjectSchema, { path: '/p/app', name: 'app' })] }))
     model.togglePin('h1', '/p/app')
     render(wrap(<ProjectSidebar />))
-    await userEvent.click(screen.getByRole('button', { name: 'Add a project' }))
+    await addProject()
     await userEvent.type(await screen.findByRole('textbox'), '  /p/app {Enter}')
     expect(model.store.getState().pins).toEqual({ h1: ['/p/app'] })
   })
@@ -1529,7 +1446,7 @@ describe('SidebarFooter', () => {
     client.listProjects.mockResolvedValue(create(ListProjectsResponseSchema, { projects: [create(ProjectSchema, { path: '/p/app', name: 'app' })] }))
     model.togglePin('h1', '/p/app')
     render(wrap(<ProjectSidebar />))
-    await userEvent.click(screen.getByRole('button', { name: 'Add a project' }))
+    await addProject()
     await userEvent.type(await screen.findByRole('textbox'), 'app{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent('app is in the sidebar already')
     await userEvent.clear(screen.getByRole('textbox'))
@@ -1540,7 +1457,7 @@ describe('SidebarFooter', () => {
   it('says so when a typed name matches no project', async () => {
     const { wrap, model } = fixture()
     render(wrap(<ProjectSidebar />))
-    await userEvent.click(screen.getByRole('button', { name: 'Add a project' }))
+    await addProject()
     await userEvent.type(await screen.findByRole('textbox'), 'nothing-like-it{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent('matches "nothing-like-it"')
     expect(model.store.getState().pins).toEqual({})
@@ -1551,7 +1468,7 @@ describe('SidebarFooter', () => {
     let land: (r: ListProjectsResponse) => void = () => {}
     client.listProjects.mockImplementation(() => new Promise<ListProjectsResponse>((r) => { land = r }))
     render(wrap(<ProjectSidebar />))
-    await userEvent.click(screen.getByRole('button', { name: 'Add a project' }))
+    await addProject()
     expect(await screen.findByRole('status', { name: "Loading the host's projects" })).toBeInTheDocument()
     land(create(ListProjectsResponseSchema, { projects: [create(ProjectSchema, { path: '/p/apple', name: 'apple' })] }))
     expect(await screen.findByText('/p/apple')).toBeInTheDocument()
@@ -1566,7 +1483,7 @@ describe('SidebarFooter', () => {
       return create(ListProjectsResponseSchema)
     })
     render(wrap(<ProjectSidebar />))
-    await userEvent.click(screen.getByRole('button', { name: 'Add a project' }))
+    await addProject()
     await userEvent.type(await screen.findByRole('textbox'), '/tmp/plain{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent('/tmp/plain is not a git repository')
     // The quick check: the host fetches nothing and reads no pull requests for it.
@@ -1629,159 +1546,6 @@ describe('WatchAll', () => {
   })
 })
 
-describe('NewWorkspaceDialog', () => {
-  const projects = [create(ProjectSchema, { path: '/p/shop', name: 'shop', defaultBranch: 'main' }), create(ProjectSchema, { path: '/p/api', name: 'api' })]
-  const detail = create(ProjectSchema, {
-    path: '/p/shop',
-    name: 'shop',
-    defaultBranch: 'main',
-    branches: ['main', 'origin/main', 'feature-x'],
-    pullRequests: [create(ProjectPullRequestSchema, { number: 7, title: 'Fix the cart', headRef: 'mesh/r/fix-cart', url: 'u7' })],
-  })
-
-  function dialog() {
-    const f = fixture()
-    f.client.listProjects.mockImplementation(async (req: unknown) => create(ListProjectsResponseSchema, { projects: (req as { repo: string }).repo ? [detail] : projects }))
-    f.client.startRun.mockImplementation(async () => ({ run: { id: 'r9' } }))
-    f.client.spawnAgent.mockImplementation(async () => ({ agent: { id: 'new1' } }))
-    f.model.store.setState({ workspaceOpen: true })
-    return f
-  }
-
-  it('starts a new run with a lead in a worktree of the project, from a pull request\'s branch, and opens its terminal', async () => {
-    const { host, client, wrap, model } = dialog()
-    render(wrap(<NewWorkspaceDialog host={host} trigger={<button>New workspace</button>} />))
-    const project = await screen.findByLabelText('Project')
-    await userEvent.type(project, '/p/shop')
-    await userEvent.tab()
-    expect(client.listProjects).toHaveBeenLastCalledWith({ repo: '/p/shop' })
-    expect(await screen.findByText('Default branch: main')).toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('Start from', { selector: 'select' }), 'pr')
-    await userEvent.selectOptions(screen.getByLabelText('Pull request'), 'mesh/r/fix-cart')
-    await userEvent.type(screen.getByLabelText('Name'), 'fix-cart')
-    await userEvent.type(screen.getByLabelText('First message'), 'start with the cart')
-    await userEvent.click(screen.getByRole('button', { name: 'Start workspace' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
-    expect(client.startRun.mock.calls[0]![0]).toMatchObject({ title: 'fix-cart' })
-    expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ runId: 'r9', repo: '/p/shop', slug: 'fix-cart', role: AgentRole.ROOT, kind: 'claude', base: 'origin/mesh/r/fix-cart', task: 'start with the cart' })
-    await waitFor(() => expect(model.store.getState()).toMatchObject({ workspaceOpen: false, agentId: 'new1', tab: 'chat' }))
-  })
-
-  it('starts from a branch, joins an open run as a worker, and needs a choice before it starts', async () => {
-    const { host, client, wrap } = dialog()
-    render(wrap(<NewWorkspaceDialog host={host} trigger={<button>New workspace</button>} />))
-    await userEvent.type(await screen.findByLabelText('Project'), '/p/shop')
-    await userEvent.tab()
-    await screen.findByText('Default branch: main')
-    await userEvent.selectOptions(screen.getByLabelText('Start from', { selector: 'select' }), 'branch')
-    await userEvent.type(screen.getByLabelText('Name'), 'try-it')
-    expect(screen.getByRole('button', { name: 'Start workspace' })).toBeDisabled()
-    await userEvent.selectOptions(screen.getByLabelText('Branch'), 'feature-x')
-    await userEvent.selectOptions(screen.getByLabelText('Run'), 'r1')
-    await userEvent.click(screen.getByRole('button', { name: 'Start workspace' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
-    expect(client.startRun).not.toHaveBeenCalled()
-    expect(client.spawnAgent.mock.calls[0]![0]).toMatchObject({ runId: 'r1', role: AgentRole.WORKER, base: 'feature-x' })
-  })
-
-  it('joins the run it started when a retry follows a failed start, and ignores a start choice made for another project', async () => {
-    const { host, client, wrap } = dialog()
-    client.spawnAgent.mockRejectedValueOnce(new Error('[failed_precondition] no such ref')).mockResolvedValue({ agent: { id: 'new1' } })
-    render(wrap(<NewWorkspaceDialog host={host} trigger={<button>New workspace</button>} />))
-    await userEvent.type(await screen.findByLabelText('Project'), '/p/shop')
-    await userEvent.tab()
-    await screen.findByText('Default branch: main')
-    await userEvent.selectOptions(screen.getByLabelText('Start from', { selector: 'select' }), 'branch')
-    await userEvent.selectOptions(screen.getByLabelText('Branch'), 'feature-x')
-    await userEvent.type(screen.getByLabelText('Name'), 'a')
-    await userEvent.click(screen.getByRole('button', { name: 'Start workspace' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('no such ref')
-    // Another project typed over it and sent: the old branch is not carried over, and the run is not started twice.
-    await userEvent.clear(screen.getByLabelText('Project'))
-    await userEvent.type(screen.getByLabelText('Project'), '/p/api')
-    await userEvent.click(screen.getByRole('button', { name: 'Start workspace' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(2))
-    expect(client.startRun).toHaveBeenCalledTimes(1)
-    expect(client.spawnAgent.mock.calls[1]![0]).toMatchObject({ runId: 'r9', repo: '/p/api', base: '' })
-  })
-
-  it('reads a project again after a failed read of the same path, and offers a fork\'s pull request only as unavailable, one option for each branch', async () => {
-    const { host, client, wrap } = dialog()
-    const withForks = create(ProjectSchema, {
-      path: '/p/shop',
-      name: 'shop',
-      defaultBranch: 'main',
-      branches: ['main'],
-      pullRequests: [
-        create(ProjectPullRequestSchema, { number: 7, title: 'Fix', headRef: 'mesh/r/fix', url: 'u7' }),
-        create(ProjectPullRequestSchema, { number: 8, title: 'Fix again', headRef: 'mesh/r/fix', url: 'u8' }),
-        create(ProjectPullRequestSchema, { number: 9, title: 'From a fork', headRef: 'main', url: 'u9', crossRepository: true }),
-      ],
-    })
-    let reads = 0
-    client.listProjects.mockImplementation(async (req: unknown) => {
-      if (!(req as { repo: string }).repo) return create(ListProjectsResponseSchema, { projects })
-      if (++reads === 1) throw new Error('[unavailable] fetch timed out')
-      return create(ListProjectsResponseSchema, { projects: [withForks] })
-    })
-    render(wrap(<NewWorkspaceDialog host={host} trigger={<button>New workspace</button>} />))
-    const project = await screen.findByLabelText('Project')
-    await userEvent.type(project, '/p/new') // not listed: only leaving the field reads it
-    await userEvent.tab()
-    expect(await screen.findByText('fetch timed out')).toBeInTheDocument()
-    expect(screen.getByLabelText('Start from', { selector: 'select' })).toBeDisabled()
-    // Leaving the field again asks again.
-    await userEvent.click(project)
-    await userEvent.tab()
-    expect(await screen.findByText('Default branch: main')).toBeInTheDocument()
-    expect(reads).toBe(2)
-    await userEvent.selectOptions(screen.getByLabelText('Start from', { selector: 'select' }), 'pr')
-    const options = within(screen.getByLabelText('Pull request')).getAllByRole('option').slice(1)
-    expect(options.map((o) => [o.textContent, (o as HTMLOptionElement).value, (o as HTMLOptionElement).disabled])).toEqual([
-      ['#7 Fix', 'mesh/r/fix', false],
-      ['#9 From a fork (from a fork: not available)', '', true],
-    ])
-  })
-
-  it('does not invite a choice when every open pull request is from a fork', async () => {
-    const { host, client, wrap } = dialog()
-    const forks = create(ProjectSchema, { path: '/p/shop', name: 'shop', defaultBranch: 'main', pullRequests: [create(ProjectPullRequestSchema, { number: 9, title: 'From a fork', headRef: 'main', url: 'u9', crossRepository: true })] })
-    client.listProjects.mockImplementation(async (req: unknown) => create(ListProjectsResponseSchema, { projects: (req as { repo: string }).repo ? [forks] : projects }))
-    render(wrap(<NewWorkspaceDialog host={host} trigger={<button>New workspace</button>} />))
-    await userEvent.type(await screen.findByLabelText('Project'), '/p/shop')
-    await userEvent.tab()
-    await screen.findByText('Default branch: main')
-    await userEvent.selectOptions(screen.getByLabelText('Start from', { selector: 'select' }), 'pr')
-    expect(within(screen.getByLabelText('Pull request')).getAllByRole('option')[0]).toHaveTextContent('No open pull requests')
-  })
-
-  it('does not start a worker on no tier when the host lists none for the CLI', async () => {
-    const { host, client, wrap } = dialog()
-    noTiers.on = true
-    try {
-      render(wrap(<NewWorkspaceDialog host={host} trigger={<button>New workspace</button>} />))
-      await userEvent.type(await screen.findByLabelText('Name'), 'w')
-      await userEvent.type(screen.getByLabelText('Project'), '/p/shop')
-      await userEvent.selectOptions(screen.getByLabelText('Run'), 'r1') // r1 has a lead: this one is a worker
-      expect(screen.getByRole('button', { name: 'Start workspace' })).toBeDisabled()
-      expect(client.spawnAgent).not.toHaveBeenCalled()
-    } finally {
-      noTiers.on = false
-    }
-  })
-
-  it('offers a path to type when the host lists no projects, and shows why a start failed', async () => {
-    const { host, client, wrap } = dialog()
-    client.listProjects.mockRejectedValue(new Error('[unimplemented] no such action'))
-    client.spawnAgent.mockRejectedValue(new Error('[invalid_argument] /nope is not a git repository'))
-    render(wrap(<NewWorkspaceDialog host={host} trigger={<button>New workspace</button>} />))
-    expect(await screen.findByText(/project list isn't available \(no such action\)/)).toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText('Project'), '/nope')
-    await userEvent.type(screen.getByLabelText('Name'), 'x')
-    await userEvent.click(screen.getByRole('button', { name: 'Start workspace' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('/nope is not a git repository')
-  })
-})
 
 describe('ModelControl and vendor icons', () => {
   const kinds = create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'claude', listed: [create(ModelFamilyEntrySchema, { family: 'opus' }), create(ModelFamilyEntrySchema, { family: 'sonnet' })] })] })
@@ -1815,7 +1579,7 @@ describe('ModelControl and vendor icons', () => {
     const { host, a, wrap } = control()
     const { unmount } = render(wrap(<ModelPicker host={host} agent={a} />))
     const chip = screen.getByTestId('model-chip')
-    expect(within(chip).getByText('sonnet')).toBeInTheDocument()
+    expect(within(chip).getByText('Sonnet')).toBeInTheDocument()
     expect(within(chip).getByText('high')).toBeInTheDocument()
     // The old "model · effort" string is gone: two chips, no separator text between them.
     expect(chip).not.toHaveTextContent(' · ')
@@ -1824,35 +1588,50 @@ describe('ModelControl and vendor icons', () => {
     expect(screen.getByTestId('model-chip')).toHaveTextContent('→ opus')
   })
 
-  it('switches from the picker: to a tier, to a model of the host\'s list, or the effort alone, each one call', async () => {
+  it('says "CLI default" for an agent on the CLI\'s own model, with the CLI\'s name', () => {
+    const { host, a, wrap } = control({ model: '', effort: '' })
+    render(wrap(<ModelPicker host={host} agent={a} />))
+    expect(screen.getByTestId('model-chip')).toHaveTextContent('claude default')
+  })
+  it('switches from the picker: to a model of the list, or the effort alone, each one call', async () => {
     const { host, a, wrap, client } = control()
     render(wrap(<ModelPicker host={host} agent={a} />))
-    const open = () => userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    await open()
-    // The tiers, the models of the host's list for the CLI, and the efforts; the current ones are marked.
-    expect(await screen.findByRole('menuitemradio', { name: 'mid' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('menuitemradio', { name: 'high' })).toHaveAttribute('aria-checked', 'true')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'strong' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
+    // The provider's models and the efforts; the current ones are marked. One provider, so no provider row.
+    expect(await screen.findByRole('radio', { name: 'Sonnet' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('button', { name: 'high' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('group', { name: 'Provider' })).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Opus' }))
     await waitFor(() => expect(client.switchAgent).toHaveBeenCalledTimes(1))
-    expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ agent: 'c1', tier: 'strong', model: '', effort: '', next: false })
+    expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ agent: 'c1', tier: '', model: 'opus', effort: '', next: false })
 
-    await open()
-    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'opus' }))
+    await userEvent.click(screen.getByRole('button', { name: 'low' }))
     await waitFor(() => expect(client.switchAgent).toHaveBeenCalledTimes(2))
-    expect(client.switchAgent.mock.calls[1]![0]).toMatchObject({ tier: '', model: 'opus', effort: '' })
-
-    await open()
-    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'low' }))
-    await waitFor(() => expect(client.switchAgent).toHaveBeenCalledTimes(3))
-    expect(client.switchAgent.mock.calls[2]![0]).toMatchObject({ tier: '', model: '', effort: 'low' })
+    expect(client.switchAgent.mock.calls[1]![0]).toMatchObject({ tier: '', model: '', effort: 'low' })
+    // The effort already chosen is not sent again.
+    await userEvent.click(screen.getByRole('button', { name: 'high' }))
+    expect(client.switchAgent).toHaveBeenCalledTimes(2)
   })
 
+  it('offers a provider row when the models come from more than one, and lists that provider\'s models', async () => {
+    const { host, a, wrap, client } = control({ kind: 'agy', model: 'neon', effort: '' })
+    client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: ['neon', 'hydrogen', 'opus'].map((family) => create(ModelFamilyEntrySchema, { family })) })] }))
+    render(wrap(<ModelPicker host={host} agent={a} />))
+    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
+    const providers = await screen.findByRole('group', { name: 'Provider' })
+    expect(within(providers).getByRole('button', { name: 'Google Gemini' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByRole('radiogroup', { name: 'Model' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Neon', 'Hydrogen'])
+    await userEvent.click(within(providers).getByRole('button', { name: 'Anthropic Claude' }))
+    expect(within(screen.getByRole('radiogroup', { name: 'Model' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Opus'])
+    await userEvent.click(screen.getByRole('radio', { name: 'Opus' }))
+    await waitFor(() => expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ model: 'opus' }))
+  })
   it('"Other model…" asks for a model id the host does not list and switches to it', async () => {
     const { host, a, wrap, client } = control()
     client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [] }))
     render(wrap(<ModelPicker host={host} agent={a} />))
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Other model…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Other model…' }))
     const send = await screen.findByRole('button', { name: 'Switch' })
     expect(send).toBeDisabled()
     await userEvent.type(screen.getByRole('textbox', { name: 'Model' }), ' claude-opus-5-5 ')
@@ -1882,25 +1661,14 @@ describe('ModelControl and vendor icons', () => {
     box.remove()
   })
 
-  it('marks the tier an executing worker runs on, not the one it planned on', async () => {
-    const { host, a, wrap } = control({ tier: 'strong', execTier: 'mid', phase: AgentPhase.EXECUTING })
-    render(wrap(<ModelPicker host={host} agent={a} />))
-    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    expect(await screen.findByRole('menuitemradio', { name: 'mid' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('menuitemradio', { name: 'strong' })).toHaveAttribute('aria-checked', 'false')
-  })
-
-  it('marks the one family the agent runs on, the longest match, as a radio of its group', async () => {
+  it('marks the one family the agent runs on, the longest match', async () => {
     const { host, a, wrap, client } = control({ model: 'gpt-5-codex' })
     client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'claude', listed: [create(ModelFamilyEntrySchema, { family: 'gpt-5' }), create(ModelFamilyEntrySchema, { family: 'gpt-5-codex' })] })] }))
     render(wrap(<ModelPicker host={host} agent={a} />))
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    expect(await screen.findByRole('menuitemradio', { name: 'gpt-5-codex' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('menuitemradio', { name: 'gpt-5' })).toHaveAttribute('aria-checked', 'false')
-    // Each heading labels its own group of entries.
-    expect(within(screen.getByRole('group', { name: 'Model' })).getAllByRole('menuitemradio')).toHaveLength(2)
+    expect(await screen.findByRole('radio', { name: 'GPT 5 Codex' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: 'GPT 5' })).toHaveAttribute('aria-checked', 'false')
   })
-
   it('reads the host\'s models when the chip is used, not before, and shows the host\'s refusal as a toast', async () => {
     const { host, a, wrap, client, model } = control()
     client.switchAgent.mockRejectedValue(new Error('[failed_precondition] app-c already runs on sonnet at high effort'))
@@ -1908,23 +1676,23 @@ describe('ModelControl and vendor icons', () => {
     expect(client.checkModels).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
     await waitFor(() => expect(client.checkModels).toHaveBeenCalledTimes(1))
-    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'opus' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Opus' }))
     await waitFor(() => expect(model.store.getState().notices.map((n) => n.text)).toEqual(['app-c already runs on sonnet at high effort']))
   })
 
-  it('reads the host\'s models when the menu opens from the keyboard, with a reading row while they are on their way', async () => {
+  it('reads the host\'s models when the popover opens from the keyboard, with a skeleton while they are on their way', async () => {
     const { host, a, wrap, client } = control()
     let resolve!: (v: typeof kinds) => void
     client.checkModels.mockImplementation(() => new Promise((r) => { resolve = r }))
     render(wrap(<ModelPicker host={host} agent={a} />))
     // No pointer, no click: only `onOpenChange` can start the read.
     screen.getByRole('button', { name: /^Model: / }).focus()
-    await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard('{Enter}')
     expect(client.checkModels).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
+    expect(await screen.findByRole('status', { name: 'Reading the models' })).toBeInTheDocument()
     resolve(kinds)
-    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull())
-    expect(await screen.findByRole('menuitemradio', { name: 'opus' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Reading the models' })).toBeNull())
+    expect(await screen.findByRole('radio', { name: 'Opus' })).toBeInTheDocument()
   })
 
   it('ignores a models read whose key another read replaced before its answer came', async () => {
@@ -1934,9 +1702,9 @@ describe('ModelControl and vendor icons', () => {
     client.checkModels.mockImplementationOnce(() => new Promise((r) => { resolveOld = r })).mockImplementationOnce(() => new Promise((r) => { resolveNew = r }))
     const { rerender } = render(wrap(<ModelPicker host={host} agent={a} />))
     screen.getByRole('button', { name: /^Model: / }).focus()
-    await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard('{Enter}')
     expect(client.checkModels).toHaveBeenCalledTimes(1)
-    // The key changes (another kind) and its read starts: only that answer may fill the menu.
+    // The key changes (another kind) and its read starts: only that answer may fill the list.
     rerender(wrap(<ModelPicker host={host} agent={{ ...a, kind: 'agy' }} />))
     await userEvent.hover(screen.getByRole('button', { name: /^Model: / }))
     expect(client.checkModels).toHaveBeenCalledTimes(2)
@@ -1945,15 +1713,15 @@ describe('ModelControl and vendor icons', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(screen.getByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
-    resolveNew(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: [create(ModelFamilyEntrySchema, { family: 'new-gemini' })] })] }))
+    expect(screen.getByRole('status', { name: 'Reading the models' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Old Opus' })).toBeNull()
+    resolveNew(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: [create(ModelFamilyEntrySchema, { family: 'new-sonnet' })] })] }))
     await act(async () => {
       await Promise.resolve()
     })
-    expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull()
-    expect(screen.getByRole('menuitemradio', { name: 'new-gemini' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitemradio', { name: 'old-opus' })).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Reading the models' })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'New Sonnet' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Old Opus' })).toBeNull()
   })
 
   it('asks the host for its models again when the first answer failed', async () => {
@@ -1962,8 +1730,18 @@ describe('ModelControl and vendor icons', () => {
     render(wrap(<ModelPicker host={host} agent={a} />))
     const chip = screen.getByRole('button', { name: /^Model: / })
     await userEvent.click(chip) // the hover's read fails; the click asks again
-    expect(await screen.findByRole('menuitemradio', { name: 'opus' })).toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: 'Opus' })).toBeInTheDocument()
     expect(client.checkModels.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('lists the models the host\'s tiers try, with no read of the host\'s list needed (Claude\'s CLI lists none)', async () => {
+    const { host, a, wrap, client } = control()
+    client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [] }))
+    host.store.setState({ settings: { 'tiers.claude.strong.model': create(SettingDescriptor, { key: 'tiers.claude.strong.model', value: fromJson(ValueSchema, ['opus', 'sonnet']) }) } })
+    render(wrap(<ModelPicker host={host} agent={a} />))
+    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
+    expect(await screen.findByRole('radio', { name: 'Opus' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Sonnet' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('has no picker to use for a read-only device or a stopped agent', () => {
@@ -2435,7 +2213,7 @@ describe('ChatView', () => {
     render(ui)
     await userEvent.type(await screen.findByRole('textbox', { name: 'Prompt' }), 'a draft')
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Other model…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Other model…' }))
     await userEvent.type(await screen.findByRole('textbox', { name: 'Model' }), 'claude-opus-5-5{Enter}')
     await waitFor(() => expect(switchAgent).toHaveBeenCalledTimes(1))
     expect(promptAgent).not.toHaveBeenCalled()
@@ -2981,14 +2759,14 @@ describe('Project shells', () => {
     host.store.setState({ daemon: { capabilities: ['clis'], clis: ['claude'] } as never })
     render(wrap(<TabBar />))
     await userEvent.click(screen.getByRole('button', { name: 'New in app' }))
-    expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['New Claude agent', 'New lead…', 'New terminal'])
+    expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['New Claude agent', 'New lead', 'New terminal'])
   })
 
   it('offers New terminal from the +, starts a shell in the project, opens its tab, and keeps its tab across a restore', async () => {
     const { client, wrap, model } = shells()
     render(wrap(<TabBar />))
     await userEvent.click(screen.getByRole('button', { name: 'New in app' }))
-    expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['New Claude agent', 'New agy agent', 'New lead…', 'New terminal'])
+    expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['New Claude agent', 'New agy agent', 'New lead', 'New terminal'])
     await userEvent.click(screen.getByRole('menuitem', { name: 'New terminal' }))
     await waitFor(() => expect(model.store.getState().agentId).toBe('shell:t1'))
     expect(client.openShell).toHaveBeenCalledWith(expect.objectContaining({ repo: '/p/app' }))
@@ -2998,38 +2776,45 @@ describe('Project shells', () => {
     expect(model.store.getState().tabs).toContainEqual({ hostId: 'h1', agentId: 'shell:t1' })
   })
 
-  it('starts a plain agent from the +: a run of its own and a root with no task, flagged plain, whose chat opens; a refusal is a toast', async () => {
+  it('opens a plain agent\'s draft from the +, and starts it on the first message: a run of its own and a root with no task, flagged plain, then the prompt; a refusal stops the run and keeps the draft', async () => {
     const { client, wrap, model } = shells()
     client.startRun.mockResolvedValue({ run: { id: 'r9' } })
-    client.spawnAgent.mockResolvedValue({ agent: { id: 'a9' } })
+    client.spawnAgent.mockResolvedValue({ agent: { id: 'a9', runId: 'r9', repo: '/p/app', name: 'agy', kind: 'agy', role: AgentRole.ROOT } })
     const stopRun = vi.fn(async () => ({}))
-    Object.assign(client, { stopRun })
-    render(wrap(<><TabBar /><Notices /></>))
+    const promptAgent = vi.fn(async () => ({}))
+    Object.assign(client, { stopRun, promptAgent })
+    render(wrap(<TabBar />))
     await userEvent.click(screen.getByRole('button', { name: 'New in app' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'New agy agent' }))
-    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
-    expect(client.startRun).toHaveBeenCalledWith(expect.objectContaining({ title: 'agy in app' }))
+    // Opening it creates nothing on the host.
+    expect(client.startRun).not.toHaveBeenCalled()
+    const [draft] = Object.keys(model.store.getState().drafts)
+    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: draft, tab: 'chat' })
+    await act(() => model.sendDraft(draft!, { text: 'fix the cart\nplease', kind: 'agy' }))
+    expect(client.startRun).toHaveBeenCalledWith(expect.objectContaining({ title: 'fix the cart', autoTitle: true }))
     expect(client.spawnAgent).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r9', repo: '/p/app', role: AgentRole.ROOT, kind: 'agy', task: '', plain: true }))
-    await waitFor(() => expect(model.store.getState()).toMatchObject({ agentId: 'a9', tab: 'chat' }))
-    act(() => model.selectAgent('h1', 'lead'))
+    expect(promptAgent).toHaveBeenCalledWith(expect.objectContaining({ agent: 'a9', text: 'fix the cart\nplease' }))
+    expect(model.store.getState()).toMatchObject({ agentId: 'a9', tab: 'chat', drafts: {} })
+    // A refused spawn stops the run it made, and the draft stays for another try.
+    act(() => model.openDraft('h1', { role: 'agent', kind: 'claude', repo: '/p/app' }))
+    const [again] = Object.keys(model.store.getState().drafts)
     client.spawnAgent.mockRejectedValueOnce(new ConnectError('the host is at its agent cap', Code.FailedPrecondition))
-    await userEvent.click(screen.getByRole('button', { name: 'New in app' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'New Claude agent' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('the host is at its agent cap')
-    // The run it started for the refused agent is stopped, not left empty in the sidebar.
+    await expect(model.sendDraft(again!, { text: 'hi', kind: 'claude' })).rejects.toThrow('the host is at its agent cap')
     expect(stopRun).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r9' }))
+    expect(model.store.getState().drafts[again!]).toBeDefined()
   })
 
   it('stops the run it made when the host answers a chat in the setup project with the setup agent, which has a run of its own', async () => {
-    const { client, wrap, model } = shells()
+    const { client, model } = shells()
     client.startRun.mockResolvedValue({ run: { id: 'r9' } })
-    client.spawnAgent.mockResolvedValue({ agent: { id: 'setup-agent', runId: 'rsetup' } })
+    client.spawnAgent.mockResolvedValue({ agent: { id: 'setup-agent', runId: 'rsetup', repo: '/s/setup', name: 'setup', kind: 'claude', role: AgentRole.ROOT } })
     const stopRun = vi.fn(async () => ({}))
-    Object.assign(client, { stopRun })
-    render(wrap(<TabBar />))
-    await userEvent.click(screen.getByRole('button', { name: 'New in app' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'New Claude agent' }))
-    await waitFor(() => expect(model.store.getState()).toMatchObject({ agentId: 'setup-agent', tab: 'chat' }))
+    const promptAgent = vi.fn(async () => ({}))
+    Object.assign(client, { stopRun, promptAgent })
+    act(() => model.openDraft('h1', { role: 'agent', kind: 'claude', repo: '/p/app' }))
+    const [draft] = Object.keys(model.store.getState().drafts)
+    await act(() => model.sendDraft(draft!, { text: 'hi', kind: 'claude' }))
+    expect(model.store.getState()).toMatchObject({ agentId: 'setup-agent', tab: 'chat' })
     expect(stopRun).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r9' }))
   })
 
@@ -3097,7 +2882,7 @@ describe('Project shells', () => {
     model.reopenTab()
     expect(model.store.getState().agentId).toBe('shell:t1')
     keyedCommands(model).tab_new()
-    expect(model.store.getState()).toMatchObject({ workspaceOpen: true, workspaceRepo: '/p/app', workspaceHost: 'h1' })
+    expect(Object.values(model.store.getState().drafts)).toEqual([expect.objectContaining({ hostId: 'h1', role: 'lead', repo: '/p/app' })])
     await act(() => model.removeHost('h1'))
     expect(model.store.getState().shells.h1).toBeUndefined()
   })

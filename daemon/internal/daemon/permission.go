@@ -15,7 +15,9 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
+	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -79,6 +81,18 @@ func (t *permTable) get(id string) (*pendingPermission, bool) {
 	return p, ok
 }
 
+// hasFor says whether a prompt of the agent is held.
+func (t *permTable) hasFor(agentID string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.pending {
+		if p.AgentId == agentID {
+			return true
+		}
+	}
+	return false
+}
+
 // heldForParent reports whether an agent has a prompt held for its parent: the parent's to answer, not yet the user's.
 func (t *permTable) heldForParent(agentID string) bool {
 	t.mu.Lock()
@@ -127,6 +141,25 @@ func (t *permTable) endFor(agentID, tool, summary, toolUseID string) []*pendingP
 	}
 	if oldest != nil {
 		ended = append(ended, oldest)
+	}
+	for _, p := range ended {
+		delete(t.pending, p.Id)
+	}
+	t.mu.Unlock()
+	for _, p := range ended {
+		p.ch <- permDecision{}
+	}
+	return ended
+}
+
+// endCall ends the prompt of an agent for the CLI's call of that id (an OpenCode request id, an agy tool call id).
+func (t *permTable) endCall(agentID, toolUseID string) []*pendingPermission {
+	t.mu.Lock()
+	var ended []*pendingPermission
+	for _, p := range t.pending {
+		if p.AgentId == agentID && toolUseID != "" && p.ToolUseId == toolUseID {
+			ended = append(ended, p)
+		}
 	}
 	for _, p := range ended {
 		delete(t.pending, p.Id)
@@ -234,10 +267,11 @@ var deploySubcommands = map[string]map[string]bool{
 // neverForward says why a prompt is never passed to the root, or "": the outward actions PROTOCOL's rule 11
 // keeps for the user (a push, a merge or another write to the remote, a deploy or a publish) and a file write
 // outside the agent's worktree (its run's own dir, where its reports, plans and notes go, is not outside). Those prompts stay on the agent's screen for the person there, whatever the
-// root might answer.
+// root might answer. The tool is Claude's (`Bash`, `Edit`) or OpenCode's permission name (`bash`, `edit`, `write`,
+// `patch`, `external_directory`); an OpenCode path permission's summary is its paths, one to a line, and each is checked.
 func neverForward(worktree, runDir, tool, summary string) string {
 	switch tool {
-	case "Bash":
+	case "Bash", "bash":
 		if pub := shellmatch.MatchPublishCommand(summary); pub != "" {
 			return pub
 		}
@@ -260,7 +294,7 @@ func neverForward(worktree, runDir, tool, summary string) string {
 				}
 			}
 		}
-	case "Edit", "MultiEdit", "Write", "NotebookEdit":
+	case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "external_directory":
 		// Fails closed: a write whose path or worktree is not known, or whose path can't be placed, stays with the person.
 		if worktree == "" {
 			return "a write whose worktree is unknown"
@@ -268,26 +302,41 @@ func neverForward(worktree, runDir, tool, summary string) string {
 		if strings.TrimSpace(summary) == "" {
 			return "a write whose path can't be read"
 		}
-		path := summary
-		if path == "~" || strings.HasPrefix(path, "~/") {
-			home, err := os.UserHomeDir()
-			if err != nil || home == "" {
-				return "a write under ~ whose home is unknown"
+		for _, path := range strings.Split(summary, "\n") {
+			if tool == "external_directory" {
+				path = strings.TrimRight(strings.TrimSuffix(strings.TrimSpace(path), "*"), "/") // its pattern is a glob of a folder
 			}
-			path = filepath.Join(home, strings.TrimPrefix(path, "~"))
-		} else if strings.HasPrefix(path, "~") {
-			return "a write under another user's home"
+			if why := outsideWorktree(worktree, runDir, path); why != "" {
+				return why
+			}
 		}
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(worktree, path)
+	}
+	return ""
+}
+
+// outsideWorktree says why a path is not the worktree's or the run dir's to write, or "".
+func outsideWorktree(worktree, runDir, path string) string {
+	if strings.TrimSpace(path) == "" {
+		return "a write whose path can't be read"
+	}
+	if path == "~" || strings.HasPrefix(path, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil || home == "" {
+			return "a write under ~ whose home is unknown"
 		}
-		inside := func(dir string) bool {
-			rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
-			return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-		}
-		if !inside(worktree) && (runDir == "" || !inside(runDir)) {
-			return "a write outside its worktree"
-		}
+		path = filepath.Join(home, strings.TrimPrefix(path, "~"))
+	} else if strings.HasPrefix(path, "~") {
+		return "a write under another user's home"
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(worktree, path)
+	}
+	inside := func(dir string) bool {
+		rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	if !inside(worktree) && (runDir == "" || !inside(runDir)) {
+		return "a write outside its worktree"
 	}
 	return ""
 }
@@ -303,7 +352,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	}
 	none := connect.NewResponse(&v1.RequestPermissionResponse{})
 	tool := cutLine(req.Msg.Tool, 80)
-	kind := promptKind(tool)
+	kind := promptKind(a.Kind, tool)
 	summary := cutLine(req.Msg.Summary, maxPermissionSummary)
 	p := &pendingPermission{ch: make(chan permDecision, 1)}
 	p.Id, p.RunId, p.AgentId, p.AgentName, p.Tool, p.Summary = ids.New("p", 8), a.RunId, a.Id, a.Name, tool, summary
@@ -314,13 +363,13 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	if kind == v1.PermissionKind_PERMISSION_KIND_PLAN && a.Kind == claude.Kind && a.Role == v1.AgentRole_AGENT_ROLE_WORKER &&
 		a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && !a.Plain && owesParent(a) {
 		mode := "default"
-		if d.rt.cfg.SkipPermissions {
+		if d.skipPermissions(r) {
 			mode = "bypassPermissions"
 		}
 		d.log.Info("an executing worker's ExitPlanMode is allowed by the daemon", "agent", a.Name, "mode", mode)
 		return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "allow", Mode: mode}), nil
 	}
-	if kind != v1.PermissionKind_PERMISSION_KIND_TOOL && !readForm(&p.PendingPermission, req.Msg.Input) {
+	if kind != v1.PermissionKind_PERMISSION_KIND_TOOL && !readForm(a.Kind, &p.PendingPermission, req.Msg.Input) {
 		d.log.Info("permission form not read: it stays with the person", "agent", a.Name, "tool", tool)
 		return none, nil
 	}
@@ -386,6 +435,9 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 			if told, err = tellTx(tx, cur, text); err != nil {
 				return err
 			}
+		}
+		if err := d.holdInput(tx, a.Id, tool); err != nil {
+			return err
 		}
 		d.perms.add(p)
 		listed = true
@@ -497,6 +549,7 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 		state = "denied"
 	}
 	d.permissionEvent(ctx, &p.PendingPermission, state)
+	d.releaseInput(ctx, p.AgentId)
 	out := proto.Clone(&p.PendingPermission).(*v1.PendingPermission)
 	return connect.NewResponse(&v1.DecidePermissionResponse{Permission: out}), nil
 }
@@ -517,6 +570,39 @@ func (d *Daemon) ListPermissions(ctx context.Context, req *connect.Request[v1.Li
 	return connect.NewResponse(out), nil
 }
 
+// waitingDetail heads the state detail of an agent that waits on a prompt the daemon holds.
+const waitingDetail = "waiting for an answer: "
+
+// holdInput says an agent of a CLI with no hook for it waits on a prompt (OpenCode's permission or question, agy's
+// ask_question): NEEDS_INPUT, as Claude's Notification hook does for its own. It runs in the write that lists the
+// prompt, so a decision (which can come only once that write commits) always finds it. Only a WORKING agent moves:
+// a turn that ended meanwhile, or an agent already needing input, stays as it is.
+func (d *Daemon) holdInput(tx *store.Tx, agentID, tool string) error {
+	cur, err := tx.GetAgent(agentID)
+	if err != nil || cur.Kind == claude.Kind || cur.State != v1.AgentState_AGENT_STATE_WORKING {
+		return err
+	}
+	return d.applyEvents(tx, cur, []*adapterv1.AgentEvent{{Time: timestamppb.New(d.now()),
+		Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: waitingDetail + tool}}}})
+}
+
+// releaseInput is holdInput undone, once the last prompt of an agent that was waiting on one is answered: the CLI goes
+// on, and its next hook or poll would say so, but the agent is WORKING from the answer on.
+func (d *Daemon) releaseInput(ctx context.Context, agentID string) {
+	err := d.store.Write(context.WithoutCancel(ctx), meshdActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(agentID)
+		if err != nil || cur.Kind == claude.Kind || cur.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT ||
+			!strings.HasPrefix(cur.StateDetail, waitingDetail) || d.perms.hasFor(agentID) {
+			return err
+		}
+		return d.applyEvents(tx, cur, []*adapterv1.AgentEvent{{Time: timestamppb.New(d.now()),
+			Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "answered"}}}})
+	})
+	if err != nil {
+		d.log.Warn("releasing an agent that waited on a prompt", "agent", agentID, "err", err)
+	}
+}
+
 func (d *Daemon) endedPermissions(ended []*pendingPermission) {
 	for _, p := range ended {
 		d.permissionEvent(context.Background(), &p.PendingPermission, "ended")
@@ -524,18 +610,37 @@ func (d *Daemon) endedPermissions(ended []*pendingPermission) {
 }
 
 // permissionEnded ends the prompts of an agent that a hook shows went on: its turn ended or began again, its
-// session ended, or the tool call a prompt was for ran (a PostToolUse of that tool with that command or path).
+// session ended, or the tool call a prompt was for ran (a PostToolUse of that tool with that command or path). For
+// OpenCode (its plugin's events) a turn's `idle` or `error` ends them, and `permission-ended` the one of its
+// `requestID`: a prompt answered at the terminal. For agy a PostToolUse names the call (`toolCall.id`).
 func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
 	switch event {
-	case "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd":
+	case "Stop", "StopFailure", "UserPromptSubmit", "SessionEnd", "idle", "error":
 		d.endedPermissions(d.perms.endFor(agentID, "", "", ""))
+	case "permission-ended":
+		var p struct {
+			RequestID string `json:"requestID"`
+		}
+		if json.Unmarshal(payload, &p) == nil {
+			d.endedPermissions(d.perms.endCall(agentID, cutLine(p.RequestID, 120)))
+		}
 	case "PostToolUse":
 		var p struct {
 			Tool      string          `json:"tool_name"`
 			Input     json.RawMessage `json:"tool_input"`
 			ToolUseID string          `json:"tool_use_id"`
+			ToolCall  struct {
+				Name string `json:"name"`
+				ID   string `json:"id"`
+			} `json:"toolCall"` // agy's
 		}
-		if json.Unmarshal(payload, &p) == nil && p.Tool != "" {
+		if json.Unmarshal(payload, &p) != nil {
+			return
+		}
+		if p.Tool == "" && p.ToolCall.Name != "" {
+			// agy names the call by id: its prompt (an ask_question) is the call's.
+			d.endedPermissions(d.perms.endCall(agentID, cutLine(p.ToolCall.ID, 120)))
+		} else if p.Tool != "" {
 			// The prompt's summary is made of the same input, the same way (PermissionSummary, then cutLine); a call the
 			// CLI names is matched by its id.
 			d.endedPermissions(d.perms.endFor(agentID, cutLine(p.Tool, 80), cutLine(claude.PermissionSummary(p.Input), maxPermissionSummary), cutLine(p.ToolUseID, 120)))

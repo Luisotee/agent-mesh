@@ -1,6 +1,6 @@
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { Columns2, MoreHorizontal, PanelRight, Plus, Rows2, SquareTerminal, X } from 'lucide-react'
+import { Columns2, MessageSquarePlus, MoreHorizontal, PanelRight, Plus, Rows2, SquareTerminal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { displayChord } from '@/keys'
 import { useApp, useAppState, useHostState } from '@/context'
@@ -23,6 +23,7 @@ import { cliKinds, cliName, hostClis } from '@/cli'
 import { rewindUnsupported } from '@/attachments'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import { ViewSwitch } from './view-switch'
+import { draftProject, draftTitle, isDraftTab } from '@/drafts'
 import { closedShells, isShellTab, shellIdOf, shellProject, shellTabId } from '@/shells'
 
 /** The repo the run of `a` is led from (its root agent's), else its own. */
@@ -62,7 +63,9 @@ export function TabBar() {
   const open = hostId && agentId ? { hostId, agentId } : undefined
   const allShells = useAppState((s) => s.shells)
   const shellOf = (t: TabRef) => (isShellTab(t.agentId) ? allShells[t.hostId]?.find((x) => x.id === shellIdOf(t.agentId)) : undefined)
+  const drafts = useAppState((s) => s.drafts)
   const projectOf = (t: TabRef) => {
+    if (isDraftTab(t.agentId)) return drafts[t.agentId] ? draftProject(drafts[t.agentId]!) : undefined
     if (!isShellTab(t.agentId)) return agentProject(t.hostId, views.find((v) => v.hostId === t.hostId)?.agents, t.agentId)
     const sh = shellOf(t)
     return sh ? shellProject(t.hostId, sh) : undefined
@@ -75,7 +78,10 @@ export function TabBar() {
   const project = open && openAgent ? { hostId: open.hostId, repo: leadRepo(runs, openAgent) } : open && openShellRow ? { hostId: open.hostId, repo: openShellRow.repo } : undefined
   // The agent to stop with the host of its tab, which is not always the open one's.
   const [stopping, setStopping] = useState<{ hostId: string; agent: Agent }>()
-  const newLead = () => app.store.getState().hosts.length > 0 && app.openWorkspace(true, undefined, project)
+  const newLead = () => {
+    const at = project?.hostId ?? hostId ?? app.store.getState().hosts[0]?.info.id
+    if (at) app.openDraft(at, { role: 'lead', repo: project?.repo })
+  }
   // A tab whose agent finished a turn while another tab was shown carries a quiet dot until it is opened.
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set())
   // Whether a tab's agent has been at work since it was last idle: a quiet long turn reads as unknown, which is still work.
@@ -86,7 +92,7 @@ export function TabBar() {
     for (const k of [...worked.current]) if (!keys.has(k)) worked.current.delete(k)
     const next = new Set([...finished].filter((k) => keys.has(k)))
     for (const t of all) {
-      const a = isShellTab(t.agentId) ? undefined : views.find((v) => v.hostId === t.hostId)?.agents[t.agentId]
+      const a = isShellTab(t.agentId) || isDraftTab(t.agentId) ? undefined : views.find((v) => v.hostId === t.hostId)?.agents[t.agentId]
       if (!a) continue
       const key = tabKey(t)
       // On screen: the main pane or a split beside it.
@@ -150,12 +156,13 @@ export function TabBar() {
           const shellTab = isShellTab(t.agentId)
           const shells = allShells[t.hostId]
           const shell = shellTab ? shells?.find((x) => x.id === shellIdOf(t.agentId)) : undefined
-          const agent = shellTab ? undefined : view?.agents[t.agentId]
+          const draft = isDraftTab(t.agentId) ? drafts[t.agentId] : undefined
+          const agent = shellTab || draft ? undefined : view?.agents[t.agentId]
           const active = t.hostId === hostId && t.agentId === agentId
           const beside = side.some((p) => p.hostId === t.hostId && p.agentId === t.agentId)
           // A shell's tab: "Terminal", numbered when the project has several.
           const nth = shell && shells ? shells.filter((x) => x.repo === shell.repo).findIndex((x) => x.id === shell.id) + 1 : 0
-          const label = shellTab ? (nth > 1 ? `Terminal ${nth}` : 'Terminal') : (agent?.name ?? t.agentId)
+          const label = shellTab ? (nth > 1 ? `Terminal ${nth}` : 'Terminal') : draft ? draftTitle(draft) : (agent?.name ?? t.agentId)
           return (
             <m.div
               key={tabKey(t)}
@@ -212,7 +219,7 @@ export function TabBar() {
                   onClick={() => app.selectAgent(t.hostId, t.agentId)}
                   className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 pl-2.5 outline-none focus-visible:ring-2 focus-visible:ring-identity"
                 >
-                  {agent ? <StateIcon agent={agent} className="size-3.5 shrink-0" /> : shellTab ? <SquareTerminal className="size-3.5 shrink-0" /> : null}
+                  {agent ? <StateIcon agent={agent} className="size-3.5 shrink-0" /> : shellTab ? <SquareTerminal className="size-3.5 shrink-0" /> : draft ? <MessageSquarePlus className="size-3.5 shrink-0" /> : null}
                   {agent && <VendorIcon decorative kind={agent.kind} model={agent.model} className="size-3 shrink-0 opacity-80" />}
                   <span className="truncate">{label}</span>
                   {finished.has(tabKey(t)) && <span role="img" aria-label="Finished a turn while you were away" title="Finished a turn while you were away" className="size-1.5 shrink-0 rounded-full bg-primary" />}
@@ -323,9 +330,9 @@ function ProjectPlus({ project, host, shells, tabs, newLead, label, trigger }: {
   const hidden = closedShells(shells, tabs, project.hostId, project.repo)
   const fail = (e: unknown) => app.notify(reason(e), 'error')
   const entries: MenuEntry[] = [
-    ...cliKinds(settings, installed).map((kind) => ({ label: `New ${cliName(kind)} agent`, onSelect: () => void app.newAgent(project.hostId, project.repo, kind).catch(fail) })),
+    ...cliKinds(settings, installed).map((kind) => ({ label: `New ${cliName(kind)} agent`, onSelect: () => app.openDraft(project.hostId, { role: 'agent', kind, repo: project.repo }) })),
     'separator',
-    { label: 'New lead…', onSelect: newLead },
+    { label: 'New lead', onSelect: newLead },
     { label: 'New terminal', onSelect: () => void app.newShell(project.hostId, project.repo).catch(fail) },
     ...(hidden.length > 0 ? (['separator', ...hidden.map((s, i) => ({ label: hidden.length > 1 ? `Open terminal ${i + 1}` : 'Open the running terminal', onSelect: () => app.selectAgent(project.hostId, shellTabId(s.id)) }))] as MenuEntry[]) : []),
   ]

@@ -52,11 +52,11 @@ func TestADescriptionCutFromALongTemplateIsCutOnACharacter(t *testing.T) {
 func TestTheConfigProbeOfAReadOnlyAgentLoadsNoProjectConfigAndCarriesNoIdentity(t *testing.T) {
 	m := &adapterv1.ListCommandsRequest{ReadOnly: true, Env: map[string]string{"HOME": "/h", "AGENT_MESH_TOKEN": "x", "AGENT_MESH_AGENT": "a"}}
 	env := commandsEnv(m)
-	if env["OPENCODE_DISABLE_PROJECT_CONFIG"] != "1" || env["HOME"] != "/h" || env["AGENT_MESH_TOKEN"] != "" || env["AGENT_MESH_AGENT"] != "" {
+	if env["OPENCODE_DISABLE_PROJECT_CONFIG"] != "1" || env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] != "1" || env["HOME"] != "/h" || env["AGENT_MESH_TOKEN"] != "" || env["AGENT_MESH_AGENT"] != "" {
 		t.Errorf("%v", env)
 	}
 	m.ReadOnly = false
-	if env := commandsEnv(m); env["OPENCODE_DISABLE_PROJECT_CONFIG"] != "" {
+	if env := commandsEnv(m); env["OPENCODE_DISABLE_PROJECT_CONFIG"] != "" || env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] != "" {
 		t.Errorf("a worker's own project config is its own: %v", env)
 	}
 }
@@ -71,4 +71,18 @@ func TestOpenCodesExitHasTheAliasesItIsTypedWith(t *testing.T) {
 		}
 	}
 	t.Error("no exit")
+}
+
+func TestSessionOnlyCommandsAreBuiltInsAndSaidOnlyOnce(t *testing.T) {
+	builtin := map[string]bool{}
+	for _, c := range builtinCommands {
+		builtin[c.Name] = true
+	}
+	seen := map[string]bool{}
+	for _, n := range SessionOnlyCommands {
+		if !builtin[n] || seen[n] {
+			t.Errorf("session-only command %q is not a built-in, or repeated", n)
+		}
+		seen[n] = true
+	}
 }

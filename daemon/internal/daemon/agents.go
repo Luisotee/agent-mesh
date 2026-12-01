@@ -66,7 +66,8 @@ type AgentConfig struct {
 	Adapters []adapter.Adapter
 	// Worktrees is where agents' worktrees go; empty means <state>/worktrees.
 	Worktrees string
-	// SkipPermissions starts agents with their CLI's permission prompts off.
+	// SkipPermissions starts agents with their CLI's permission prompts off whatever the `skip_permissions` setting says
+	// (meshd's --skip-permissions); with it false the setting decides.
 	SkipPermissions bool
 	// UnknownAfter shows a working agent nothing was heard from for this long as unknown (default 10 min).
 	UnknownAfter time.Duration
@@ -833,6 +834,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 		return nil, err
 	}
 	out := &v1.ReportHookResponse{}
+	// An agent that went on has no prompt waiting: ended first, so the hook that shows it (an OpenCode `permission-ended`,
+	// an agy tool call that ran) is not held back as activity of an agent still waiting on one.
+	d.permissionEnded(a.Id, req.EventName, req.Payload)
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {
@@ -843,6 +847,22 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			return nil
 		}
 		events := dec.Msg.Events
+		if a.Kind != claude.Kind && a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && d.perms.hasFor(a.Id) {
+			// The agent waits on a prompt the daemon holds (agy's tool-call hooks and OpenCode's events say it works on):
+			// only the end of the turn, a failure or a limit moves it off NEEDS_INPUT; the prompt's answer does the rest.
+			kept := make([]*adapterv1.AgentEvent, 0, len(events))
+			for _, ev := range events {
+				if ev.GetActivity() != nil || ev.GetTurnStarted() != nil {
+					continue
+				}
+				kept = append(kept, ev)
+			}
+			events = kept
+		}
+		if a.Kind == opencode.Kind && req.EventName == "permission-ended" && a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT && a.State != v1.AgentState_AGENT_STATE_WORKING {
+			// A prompt answered at the terminal, reported after its turn already ended (an abort): the agent is not working.
+			events = nil
+		}
 		if a.Kind == opencode.Kind && (a.State == v1.AgentState_AGENT_STATE_ERROR || a.State == v1.AgentState_AGENT_STATE_LIMITED) {
 			// A hook's turn end that arrives after its own terminal event (an error, a limit) is the same turn: the
 			// plugin suppresses it and this is the belt for an older one or a raced pair — a late idle never turns a
@@ -871,7 +891,6 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			out.Context = hookText(d.reminderText(ctx, cur, src))
 		}
 	}
-	d.permissionEnded(a.Id, req.EventName, req.Payload) // an agent that went on has no prompt waiting
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
 			// A worker that made its next branch itself: read with git, so after the reply, not before it.
@@ -1443,6 +1462,9 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	if a.Peer {
+		env[adapter.TrustedCheckoutEnv] = "1" // a peer's checkout is shared by its askers: no fences (adapter.FencedWorktree)
+	}
 	// Claude's own auto-compaction caps a long conversation where the CLI runs rather than at a resume; workers and
 	// the run's root carry one, reviewers and askers read a snapshot, and a plain agent is the user's own chat.
 	if a.Kind == claude.Kind && !a.Plain && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
@@ -1473,7 +1495,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: a.LaunchArgs, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
-		Env:      env, SkipPermissions: d.rt.cfg.SkipPermissions,
+		Env:      env, SkipPermissions: d.skipPermissions(d.store.Read(ctx)),
 		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
 		CompactAt: d.openCodeCompactAt(ctx, d.store.Read(ctx))}))
 	if err != nil {
@@ -1498,6 +1520,22 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	}
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {
 		return "", err
+	}
+	// A read-only agent's worktree has the PR head's config that runs code set aside before the files are written, a
+	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own, nor in a
+	// peer's checkout, which its askers share (their fence state is per agent).
+	if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) && !a.Peer {
+		var err error
+		if adapter.ReadOnly(a.Role) {
+			err = applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
+		} else {
+			err = restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree)
+		}
+		if err != nil && adapter.ReadOnly(a.Role) { // a read-only agent never starts unfenced
+			return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
+		} else if err != nil { // a worker starts anyway: the original stays in the quarantine, as `mesh open` leaves it
+			d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
+		}
 	}
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, plan.WorktreeFiles); err != nil {
 		return "", err

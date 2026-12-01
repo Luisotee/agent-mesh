@@ -7,7 +7,10 @@
 //	any text      SessionStart (first fresh turn only), PreInvocation, PreToolUse (read_file), PostToolUse, PostInvocation, Stop
 //	/edit         PreInvocation, PreToolUse (write_file on blocked.txt; creates file only if allowed), PostInvocation, Stop
 //	/push         PreInvocation, PreToolUse (run_command "git push origin HEAD"), PostInvocation, Stop
-//	/hold         PreInvocation, PreToolUse (read_file), waits for a line, then PostToolUse, PostInvocation, Stop
+//	/hold         PreInvocation, PreToolUse (read_file), waits for a line, then PostToolUse, PostInvocation, Stop.
+//	              With $FAKEAGY_ESC set, a lone Esc instead ends the turn with no Stop hook ("Interrupted"), as
+//	              interrupting agy 1.5.20 does; an Esc at the empty prompt only warns "press esc again to rewind".
+//	              $FAKEAGY_ESC also draws the rules box around the prompt, so its box reads empty
 //	/limit        PreInvocation, prints RESOURCE_EXHAUSTED (code 429), Stop (terminationReason: "ERROR")
 //	/error        PreInvocation, Stop (terminationReason: "ERROR", error: "internal error")
 //	/exit         exits 0
@@ -28,6 +31,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 type hookCmd struct {
@@ -133,6 +138,13 @@ func main() {
 			return
 		}
 	}
+	// next is the next line typed (a lone "\x1b" for an Esc with $FAKEAGY_ESC set).
+	next := func() (string, bool) { ok := in.Scan(); return in.Text(), ok }
+	if os.Getenv("FAKEAGY_ESC") != "" {
+		keys := make(chan string)
+		go readKeys(keys)
+		next = func() (string, bool) { l, ok := <-keys; return l, ok }
+	}
 
 	if d, err := time.ParseDuration(os.Getenv("FAKEAGY_START_DELAY")); err == nil && d > 0 {
 		time.Sleep(d)
@@ -147,8 +159,17 @@ func main() {
 	prompt()
 
 	firstTurn := true
-	for in.Scan() {
-		line := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(in.Text()))
+	for {
+		text, ok := next()
+		if !ok {
+			return
+		}
+		line := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(text))
+		if line == "\x1b" {
+			fmt.Print("press esc again to rewind\r\n")
+			prompt()
+			continue
+		}
 		if line == "" {
 			prompt()
 			continue
@@ -171,7 +192,12 @@ func main() {
 		case "/hold":
 			if allowTool("read_file", map[string]any{"Path": filepath.Join(cwd, "README.md")}, line) {
 				fmt.Print("holding\r\n")
-				in.Scan()
+				if held, _ := next(); held == "\x1b" {
+					// Interrupted: agy fires no Stop hook for a turn the user interrupts.
+					fmt.Print("Interrupted · What should Antigravity CLI do instead?\r\n")
+					prompt()
+					continue
+				}
 				runHooks("PostToolUse", map[string]any{"toolCall": map[string]any{"name": "read_file"}, "lastUserInput": line})
 			}
 			runHooks("PostInvocation", map[string]any{"invocationNum": invNum, "lastUserInput": line})
@@ -215,6 +241,12 @@ func main() {
 }
 
 func prompt() {
+	if os.Getenv("FAKEAGY_ESC") != "" {
+		// agy's rules box (what the daemon reads an empty box from): rule, prompt line, rule, the cursor on the prompt.
+		rule := strings.Repeat("─", 40)
+		fmt.Printf("\r\n%s\r\n> \r\n%s\x1b[A\r\x1b[2C", rule, rule)
+		return
+	}
 	fmt.Print("\r\n> ")
 	if os.Getenv("FAKEAGY_PLACEHOLDER") != "" {
 		const hint = `Auto mode: edits & safe commands auto-approved (shift+tab to cycle)`
@@ -367,4 +399,45 @@ func newUUID() string {
 	b[6] = (b[6] & 0x0f) | 0x40
 	b[8] = (b[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// readKeys feeds lines typed into the terminal to lines, one per Enter, and a lone Esc as "\x1b" at once: the
+// terminal leaves canonical mode, so an Esc reaches the program as a key, as it does a real TUI (FAKE*_ESC).
+func readKeys(lines chan<- string) {
+	fd := int(os.Stdin.Fd())
+	if t, err := unix.IoctlGetTermios(fd, unix.TCGETS); err == nil {
+		t.Lflag &^= unix.ICANON
+		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
+		unix.IoctlSetTermios(fd, unix.TCSETS, t)
+	}
+	buf := make([]byte, 4096)
+	var line []byte
+	for {
+		n, err := os.Stdin.Read(buf)
+		if err != nil || n == 0 {
+			close(lines)
+			return
+		}
+		if len(line) == 0 && n == 1 && buf[0] == 0x1b {
+			lines <- "\x1b"
+			continue
+		}
+		for _, b := range buf[:n] {
+			switch {
+			case (b == '\r' || b == '\n') && bytes.Contains(line, []byte("\x1b[200~")) && !bytes.Contains(line, []byte("\x1b[201~")):
+				line = append(line, '\n')
+			case b == '\r' || b == '\n':
+				lines <- string(line)
+				line = line[:0]
+			case b == 0x15:
+				line = line[:0]
+			case b == 0x7f:
+				if len(line) > 0 {
+					line = line[:len(line)-1]
+				}
+			default:
+				line = append(line, b)
+			}
+		}
+	}
 }

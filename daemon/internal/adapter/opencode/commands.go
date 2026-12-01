@@ -14,7 +14,9 @@ import (
 )
 
 // CommandsVersion is the OpenCode version the table below was read from (the `/` popup of 1.19.6, with and
-// without a session). The TUI lists its built-ins only in a terminal, so they are a table; the commands a repo or
+// without a session; the dialog column was run live on it: an action command runs on one Enter, `/export` and
+// `/rename` open their dialog even with an argument, `/fork` opens a modal, `/init` expands its prompt and starts a
+// turn). The TUI lists its built-ins only in a terminal, so they are a table; the commands a repo or
 // the user defines are read from `opencode debug config` (its `command` map, which includes the `command`
 // folders' markdown files). A command a newer OpenCode has and this lacks is simply not offered.
 const CommandsVersion = "1.19.6"
@@ -28,16 +30,16 @@ var builtinCommands = []adapter.Cmd{
 	{Name: "diff", Desc: "Open diff viewer", Dialog: adapter.DialogAlways},
 	{Name: "editor", Desc: "Open editor", Dialog: adapter.DialogAlways},
 	{Name: "exit", Aliases: []string{"quit", "q"}, Desc: "Exit the app", Danger: true},
-	{Name: "export", Desc: "Export session transcript", Dialog: adapter.DialogBare},
-	{Name: "fork", Desc: "Fork session"},
+	{Name: "export", Desc: "Export session transcript", Dialog: adapter.DialogAlways},
+	{Name: "fork", Desc: "Fork session", Dialog: adapter.DialogAlways},
 	{Name: "help", Desc: "Help", Dialog: adapter.DialogAlways},
-	{Name: "init", Desc: "Guided AGENTS.md setup", Dialog: adapter.DialogBare},
+	{Name: "init", Desc: "Guided AGENTS.md setup"},
 	{Name: "mcps", Desc: "Toggle MCPs", Dialog: adapter.DialogAlways},
 	{Name: "models", Desc: "Switch model", Dialog: adapter.DialogAlways},
 	{Name: "move", Desc: "Move to another project dir", Dialog: adapter.DialogAlways},
 	{Name: "new", Desc: "New session"},
 	{Name: "redo", Desc: "Redo"},
-	{Name: "rename", Desc: "Rename session", Dialog: adapter.DialogBare},
+	{Name: "rename", Desc: "Rename session", Dialog: adapter.DialogAlways},
 	{Name: "review", Desc: "Review changes [commit|branch|pr], defaults to uncommitted", Hint: "[commit|branch|pr]"},
 	{Name: "sessions", Desc: "Switch session", Dialog: adapter.DialogAlways},
 	{Name: "skills", Desc: "Skills", Dialog: adapter.DialogAlways},
@@ -48,6 +50,11 @@ var builtinCommands = []adapter.Cmd{
 	{Name: "timestamps", Aliases: []string{"toggle-timestamps"}, Desc: "Toggle timestamps"},
 	{Name: "undo", Desc: "Undo previous message"},
 }
+
+// SessionOnlyCommands are the built-ins that need a session: before the first prompt OpenCode answers
+// `No matching items` to them (and `/rename` fuzzy-matches `/review`), so the daemon leaves them out of an agent's
+// list until it has a session.
+var SessionOnlyCommands = []string{"timestamps", "thinking", "copy", "export", "rename", "fork", "undo", "redo", "compact", "timeline"}
 
 // ListCommands lists the built-ins and the custom commands of the agent's worktree and the user's config.
 func (a *Adapter) ListCommands(ctx context.Context, req *connect.Request[adapterv1.ListCommandsRequest]) (*connect.Response[adapterv1.ListCommandsResponse], error) {
@@ -117,6 +124,7 @@ func commandsEnv(m *adapterv1.ListCommandsRequest) map[string]string {
 	}
 	if m.ReadOnly {
 		env["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1"
+		env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] = "1"
 	}
 	return env
 }

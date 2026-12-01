@@ -23,11 +23,10 @@ import { ProjectSidebar } from '@/components/project-sidebar'
 import { FindBar } from '@/components/find-bar'
 import { ProjectSettingsDialog } from '@/components/project-settings'
 import { ShellCloseDialog } from '@/components/shell-panel'
-import { NewWorkspaceDialog } from '@/components/workspace-dialog'
+import { SuperProjectDialog } from '@/components/super-project-dialog'
 import { PairPanel } from '@/components/pair-panel'
 import { SettingsPanel } from '@/components/settings-panel'
 import { UsagePanel } from '@/components/usage-panel'
-import { SchedulesPanel } from '@/components/schedules-panel'
 import { useShortcuts } from '@/shortcuts'
 import { appPrefs } from '@/prefs'
 import { applyTheme, themeByName } from '@/theme'
@@ -97,7 +96,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
           <CommandPalette />
           <ViewToasts />
           <Notices />
-          <WorkspaceSlot host={host} />
+          <SuperProjectSlot />
           <ProjectSettingsDialog />
           <ShellCloseDialog />
           <SendMessageDialog />
@@ -122,10 +121,11 @@ function ShellSkeleton() {
   )
 }
 
-/** The New workspace dialog, on the host it was opened for (a project's host), else the selected one. */
-function WorkspaceSlot({ host }: { host: HostRuntime }) {
-  const on = useAppState((s) => s.hosts.find((h) => h.info.id === s.workspaceHost)) ?? host
-  return <NewWorkspaceDialog key={on.info.id} host={on} />
+/** The New super project dialog, on the host of the project it was opened from. */
+function SuperProjectSlot() {
+  const at = useAppState((s) => s.superFor)
+  const host = useAppState((s) => s.hosts.find((h) => h.info.id === s.superFor?.hostId))
+  return at && host ? <SuperProjectDialog key={`${at.hostId}/${at.repo}`} host={host} repo={at.repo} /> : null
 }
 
 /** The side panel beside the open agent, when it is shown. */
@@ -201,14 +201,12 @@ function MainPane({ host }: { host: HostRuntime }) {
   const settingsOpen = useAppState((s) => s.settingsOpen)
   const pairOpen = useAppState((s) => s.pairOpen)
   const usageOpen = useAppState((s) => s.usageOpen)
-  const schedulesOpen = useAppState((s) => s.schedulesOpen)
   const agentId = useAppState((s) => (s.hostId === host.info.id ? s.agentId : undefined))
   const side = useAppState((s) => s.side)
   const watchOpen = useAppState((s) => s.watchOpen)
   if (settingsOpen) return <SettingsPanel host={host} />
   if (pairOpen) return <PairPanel key={host.info.id} host={host} />
   if (usageOpen) return <UsagePanel host={host} />
-  if (schedulesOpen) return <SchedulesPanel host={host} />
   if (watchOpen) return <WatchAll />
   if (side.length > 0) return <Panes host={host} agentId={agentId} />
   if (!agentId) return <EmptyPane host={host} />

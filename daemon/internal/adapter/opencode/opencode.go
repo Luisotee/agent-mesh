@@ -95,7 +95,7 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 		Kind:             Kind,
 		DisplayName:      "OpenCode",
 		VerifiedVersions: VerifiedVersions,
-		Capabilities:     []string{"session-lookup", capTranscript},
+		Capabilities:     []string{"session-lookup", capTranscript, adapter.CapInterruptEscEsc},
 	}), nil
 }
 
@@ -151,6 +151,9 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	switch p.Event {
 	case "idle":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+	case "permission-ended":
+		// A prompt was answered at the terminal (or the model went on): the turn goes on, which clears NEEDS_INPUT.
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "opencode"}}})
 	case "error":
 		e := p.Error
 		if e == nil {
@@ -961,6 +964,8 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		// of the project's config under this variable (`opencode debug config`: plugin, mcp, command, formatter and
 		// permission come back empty); the mesh's own config comes by OPENCODE_CONFIG_CONTENT, which stays.
 		env["OPENCODE_DISABLE_PROJECT_CONFIG"] = "1"
+		// Skills of the project's `.claude/` and `.agents/` load whatever that says (checked live on 1.19.6).
+		env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] = "1"
 	}
 	if adapter.ReadOnly(m.Role) || m.DenyEdits {
 		perm, err := PermissionJSON(m.Cwd, m.Repo, env["AGENT_MESH_RUN_DIR"], !adapter.ReadOnly(m.Role))
@@ -977,17 +982,36 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.ResumeSessionId != "" {
 		argv = append(argv, "-s", m.ResumeSessionId)
 	}
-	// Always: OpenCode's permission dialogs are never answered in a mesh (nothing sits at its screen), so a prompt
-	// would hang the agent where an ask would. The mesh's own fences hold under it: the explicit denies (publish
-	// commands, a read-only role's edit and bash rules, a planner's edits) are enforced whatever this says, as
-	// Claude's deny list holds under `--dangerously-skip-permissions`. Whatever meshd's skip_permissions says, a
-	// worker must not stop at a prompt nobody answers.
-	argv = append(argv, "--auto")
+	// With skip_permissions (the default) OpenCode takes every permission unasked: the mesh's own fences hold under it,
+	// as the explicit denies (publish commands, a read-only role's edit and bash rules, a planner's edits) are enforced
+	// whatever `--auto` says, like Claude's deny list under `--dangerously-skip-permissions`. Without it the mesh plugin
+	// forwards each `permission.asked` to the agent's parent or the user (`mesh hook opencode permission-request`).
+	if m.SkipPermissions {
+		argv = append(argv, "--auto")
+	}
 	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{
-		Argv: argv,
-		Env:  env,
+		Argv:          argv,
+		Env:           env,
+		WorktreeFiles: readOnlyFiles(m),
 	}), nil
+}
+
+// readOnlyFiles blanks the `opencode.json` and `opencode.jsonc` of a PR head in a read-only agent's own worktree.
+// OPENCODE_DISABLE_PROJECT_CONFIG only reaches 1.19.6's legacy config loader (`opencode debug config`): the runtime's
+// `@opencode/v2/Config` still imports the plugins of those files and of `.opencode/` (checked live, also with
+// OPENCODE_PURE=1). The daemon quarantines `.opencode/` itself (`applyReadOnlyFences`), as a directory is no file.
+func readOnlyFiles(m *adapterv1.PlanLaunchRequest) []*adapterv1.WorktreeFile {
+	if !adapter.ReadOnly(m.Role) || !adapter.FencedWorktree(m.Cwd, m.Repo, m.Env) {
+		return nil
+	}
+	var files []*adapterv1.WorktreeFile
+	for _, rel := range []string{"opencode.json", "opencode.jsonc"} {
+		if nf := adapter.NeutralFile(m.Cwd, rel, "{}\n"); nf != nil {
+			files = append(files, nf)
+		}
+	}
+	return files
 }
 
 // ── session lookup and db inspection ──
