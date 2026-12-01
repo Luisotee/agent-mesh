@@ -178,3 +178,25 @@ func TestTheFirstDoorbellNamesTheCutServersAndConnectors(t *testing.T) {
 		t.Errorf("the doorbell leaks a server's config: %q", d)
 	}
 }
+
+// A resume with a connector's name keeps the servers apart from it, turns on every connector, and says so.
+func TestResumeWithAConnectorNameTurnsOnAllConnectorsAndSaysSo(t *testing.T) {
+	t.Parallel()
+	w := startReopen(t)
+	w.userConnectors(t, []string{"sentry"}, testConnectors)
+	w.set(t, "claude.mcp_exclusive", []any{})
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	a := w.spawnUnder(t, asLead, "ui", &v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Tier: "mid", Task: "inspect"})
+	if _, err := asLead.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Agent: a.Id})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := asLead.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id, Task: "read my mail", Mcp: []string{"sentry", "gmail"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Msg.Agent.McpAll || !slices.Equal(res.Msg.Agent.Mcp, []string{"sentry"}) || !strings.Contains(strings.Join(res.Msg.Notes, " "), "load together") {
+		t.Errorf("resume --mcp sentry,gmail: McpAll=%v Mcp=%v notes=%v", res.Msg.Agent.McpAll, res.Msg.Agent.Mcp, res.Msg.Notes)
+	}
+}
