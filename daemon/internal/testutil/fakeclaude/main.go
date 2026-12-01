@@ -81,6 +81,8 @@
 //	                          left in the box
 //	$FAKECLAUDE_STUCK=n       the first n doorbells typed stay in the box, as if Enter was not taken; an empty line
 //	                          (Enter alone) then submits what is there
+//	$FAKECLAUDE_STUCK_ANY=n   the same for the first n lines typed of any kind (a /clear, a prompt); with
+//	                          $FAKECLAUDE_STUCK_FOREVER set an empty line never submits what is there
 //	$FAKECLAUDE_DIALOG=1      a dropped line leaves a dialog on the screen instead of the box, and every line
 //	                          after it is dropped (there is no box to type into)
 //	$FAKECLAUDE_LINES_LOG     appends each line typed, as JSON, to this file
@@ -341,7 +343,7 @@ func main() {
 			}
 		}()
 	}
-	dropped, stuck := 0, 0
+	dropped, stuck, stuckAny := 0, 0, 0
 	for {
 		var raw string
 		select {
@@ -389,6 +391,16 @@ func main() {
 			case stuck < envInt("FAKECLAUDE_STUCK") && strings.HasPrefix(line, "📬"):
 				stuck++
 				pending = line
+				prompt()
+				turnMu.Unlock()
+				continue
+			case stuckAny < envInt("FAKECLAUDE_STUCK_ANY") && line != "":
+				stuckAny++
+				pending = line
+				prompt()
+				turnMu.Unlock()
+				continue
+			case line == "" && pending != "" && os.Getenv("FAKECLAUDE_STUCK_FOREVER") != "":
 				prompt()
 				turnMu.Unlock()
 				continue
