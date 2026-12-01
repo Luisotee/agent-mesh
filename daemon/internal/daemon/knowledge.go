@@ -224,11 +224,50 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 	if p := d.preferencesFile(r); p != "" {
 		out += " The user's own preferences are in " + p + ": read it once."
 	}
+	out += d.toolsPointer(r, a)
 	if d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r) {
 		d.markTold(r, a)
 		out += " " + knowledgeHint
 	}
 	return out
+}
+
+// toolsPointerMax is how many connectors the first doorbell names; a longer list ends with `mesh tools`.
+const toolsPointerMax = 12
+
+// toolsPointer is the line that tells a lean Claude agent which MCP servers and claude.ai connectors it runs
+// without, by name, and that it adds what its task needs without asking: they are cut for cost, not security, and
+// an agent told to read the user's email has to know a Gmail connector exists. Empty for another CLI, a launch that
+// isn't lean, or when none is cut (names only: never a config value).
+func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
+	if a.Kind != claude.Kind {
+		return ""
+	}
+	ctx := context.Background()
+	cut, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
+	if err != nil || !cut.Lean {
+		return ""
+	}
+	var parts []string
+	if len(cut.McpCut) > 0 {
+		parts = append(parts, "MCP servers cut: "+strings.Join(cut.McpCut, ", ")+".")
+	}
+	if len(cut.Connectors) > 0 {
+		var short []string
+		for _, c := range cut.Connectors {
+			short = append(short, claude.ConnectorShort(c.Name))
+		}
+		more := ""
+		if len(short) > toolsPointerMax {
+			short, more = short[:toolsPointerMax], ", and more"
+		}
+		parts = append(parts, "claude.ai connectors cut (naming one adds them all): "+strings.Join(short, ", ")+more+".")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " Tools are cut from your session to save cost, not for security: add what your task needs without asking" +
+		" (`mesh tools add <name> --next \"<what to do after>\"`, then end your turn; `mesh tools` lists everything cut). " + strings.Join(parts, " ")
 }
 
 // knowledgeHint tells an agent where the user's servers and notes are.
