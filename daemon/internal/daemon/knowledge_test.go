@@ -17,6 +17,7 @@ import (
 // roots on Claude, agy and a paid OpenCode model get the path in their brief, a free or unknown-cost model never does,
 // and an agent that was told is not moved onto a free model. Everything is under the test's own HOME.
 func TestPrivateFilesReachOnlyAgentsAllowedToSeeThem(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	servers := filepath.Join(w.home, "projects", "CLAUDE.md")
@@ -94,6 +95,7 @@ func TestPrivateFilesReachOnlyAgentsAllowedToSeeThem(t *testing.T) {
 // An agent never changes what the others are pointed at: a worker's `mesh set private.files` is refused, and the
 // settings that decide it are the user's (or the setup agent's).
 func TestAnAgentCannotSetPrivateFilesOrThePreferencesFile(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	for _, key := range []string{"private.files", "preferences.file"} {
 		var v any = []any{map[string]any{"path": "/etc/passwd"}}
@@ -116,6 +118,7 @@ func TestAnAgentCannotSetPrivateFilesOrThePreferencesFile(t *testing.T) {
 // setting and removed when it empties; the rest of the file is untouched, and a CLI that isn't installed (no folder)
 // gets none.
 func TestThePrivateFilesBlockFollowsTheSettingInTheUsersRulesFiles(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	claudeMD := filepath.Join(w.home, ".claude", "CLAUDE.md")
 	if err := os.MkdirAll(filepath.Dir(claudeMD), 0o700); err != nil {
@@ -154,6 +157,7 @@ func TestThePrivateFilesBlockFollowsTheSettingInTheUsersRulesFiles(t *testing.T)
 // them, the private files; a free OpenCode agent's copy of the user's rules never carries the block or a line naming
 // a private file.
 func TestTheFirstDoorbellAndTheOpenCodeCopyFollowThePointers(t *testing.T) {
+	t.Parallel()
 	share := t.TempDir()
 	w, log := boxWorld(t, map[string]string{}, func(c *daemon.AgentConfig) { c.Share = share })
 	prefs := filepath.Join(w.home, ".config", "agent-mesh-user", "PREFERENCES.md")
@@ -182,6 +186,7 @@ func TestTheFirstDoorbellAndTheOpenCodeCopyFollowThePointers(t *testing.T) {
 }
 
 func TestAFreeOpenCodeAgentsCopyOfTheUsersRulesLosesThePrivateFileLines(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc.jsonl")
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
 	servers := filepath.Join(w.home, "projects", "CLAUDE.md")
@@ -223,6 +228,7 @@ func TestAFreeOpenCodeAgentsCopyOfTheUsersRulesLosesThePrivateFileLines(t *testi
 // The paths in `private.files` are shown to the user (and the setup agent) only: an agent that lists the settings gets
 // the default, so a model that was never told a file's path can't read it there.
 func TestAnAgentListsPrivateFilesAsTheDefault(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.set(t, "private.files", []any{map[string]any{"path": "/srv/servers.md", "about": "my servers"}})
