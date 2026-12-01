@@ -111,7 +111,7 @@ class ProjectsTest {
             a("c", "/p/needs", run = "r3", role = AgentRole.AGENT_ROLE_ROOT, at = 2_000, state = AgentState.AGENT_STATE_NEEDS_INPUT),
         )
         val runs = listOf(run("r1", at = 1_000), run("r2", at = 9_000), run("r3", at = 2_000))
-        val h = host(runs = runs, agents = ag)
+        val h = host(runs = runs, agents = ag, waiting = setOf("c"))
         assertEquals(listOf("needs", "new", "old"), buildProjects(listOf(h), emptyMap()).map { it.name })
         // A pin comes first, in the order it was pinned, and a pinned folder with no run is a row.
         assertEquals(listOf("old", "empty", "needs", "new"), buildProjects(listOf(h), mapOf("h1" to listOf("/p/old", "/p/empty"))).map { it.name })
@@ -120,10 +120,15 @@ class ProjectsTest {
 
     @Test fun `a hidden project comes back while something in it waits on the user`() {
         val ag = listOf(a("a", shop, role = AgentRole.AGENT_ROLE_ROOT), a("b", web, run = "r2", role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_NEEDS_INPUT))
-        val rows = buildProjects(listOf(host(runs = listOf(run("r1"), run("r2")), agents = ag)), emptyMap())
+        val rows = buildProjects(listOf(host(runs = listOf(run("r1"), run("r2")), agents = ag, waiting = setOf("b"))), emptyMap())
         val (shown, hidden) = visibleProjects(rows, setOf(projectKey("h1", shop), projectKey("h1", web)))
         assertEquals(listOf("web"), shown.map { it.name })
         assertEquals(listOf("shop-api"), hidden.map { it.name })
+    }
+
+    @Test fun `an agent at a prompt its lead answers is no need of the user's`() {
+        val ag = listOf(a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT), a("w", shop, parent = "lead", state = AgentState.AGENT_STATE_NEEDS_INPUT))
+        assertEquals(0, leadRows(host(runs = listOf(run("r1")), agents = ag)).single().needs)
     }
 
     @Test fun `what the host says waits counts for the run`() {

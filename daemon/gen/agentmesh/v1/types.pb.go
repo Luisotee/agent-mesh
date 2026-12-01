@@ -408,7 +408,10 @@ type Run struct {
 	HeadlineSeq int64                  `protobuf:"varint,11,opt,name=headline_seq,json=headlineSeq,proto3" json:"headline_seq,omitempty"`
 	// The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
 	// repo's own mode, else the host's `mode` setting.
-	Mode          string `protobuf:"bytes,12,opt,name=mode,proto3" json:"mode,omitempty"`
+	Mode string `protobuf:"bytes,12,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+	// "ai" (a small model wrote it) or "user" (a rename: never replaced).
+	TitleSource   string `protobuf:"bytes,13,opt,name=title_source,json=titleSource,proto3" json:"title_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -523,6 +526,13 @@ func (x *Run) GetHeadlineSeq() int64 {
 func (x *Run) GetMode() string {
 	if x != nil {
 		return x.Mode
+	}
+	return ""
+}
+
+func (x *Run) GetTitleSource() string {
+	if x != nil {
+		return x.TitleSource
 	}
 	return ""
 }
@@ -783,7 +793,10 @@ type Agent struct {
 	// local agent.
 	HostId string `protobuf:"bytes,52,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
 	// The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
-	RemoteId      string `protobuf:"bytes,53,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
+	RemoteId string `protobuf:"bytes,53,opt,name=remote_id,json=remoteId,proto3" json:"remote_id,omitempty"`
+	// Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+	// restart keep them. 51 to 53 are taken by the open host-link PRs.
+	LaunchArgs    []string `protobuf:"bytes,54,rep,name=launch_args,json=launchArgs,proto3" json:"launch_args,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1187,6 +1200,13 @@ func (x *Agent) GetRemoteId() string {
 		return x.RemoteId
 	}
 	return ""
+}
+
+func (x *Agent) GetLaunchArgs() []string {
+	if x != nil {
+		return x.LaunchArgs
+	}
+	return nil
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -5207,7 +5227,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vmutation_id\x18\x01 \x01(\tR\n" +
 	"mutationId\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xcb\x03\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xee\x03\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12/\n" +
@@ -5224,7 +5244,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"headlineAt\x12!\n" +
 	"\fheadline_seq\x18\v \x01(\x03R\vheadlineSeq\x12\x12\n" +
-	"\x04mode\x18\f \x01(\tR\x04mode\"\x82\x01\n" +
+	"\x04mode\x18\f \x01(\tR\x04mode\x12!\n" +
+	"\ftitle_source\x18\r \x01(\tR\vtitleSource\"\x82\x01\n" +
 	"\vRunDecision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12#\n" +
@@ -5236,7 +5257,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xb4\x0e\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xd5\x0e\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -5303,7 +5324,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\fexec_profile\x182 \x01(\tR\vexecProfile\x12\x16\n" +
 	"\x06bridge\x183 \x01(\bR\x06bridge\x12\x17\n" +
 	"\ahost_id\x184 \x01(\tR\x06hostId\x12\x1b\n" +
-	"\tremote_id\x185 \x01(\tR\bremoteId\"\xa8\x03\n" +
+	"\tremote_id\x185 \x01(\tR\bremoteId\x12\x1f\n" +
+	"\vlaunch_args\x186 \x03(\tR\n" +
+	"launchArgs\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +

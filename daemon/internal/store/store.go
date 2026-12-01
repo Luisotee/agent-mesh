@@ -600,6 +600,13 @@ func (t *Tx) trackWaiting(m *v1.Message) error {
 	return nil
 }
 
+// ClearAskedUser closes what a lead put to the user (`mesh send user`) before now: the user spoke to the lead after it, so
+// the lead has what it asked for, whatever form the reply took. The lead's mail to its own lead, or from others, stays.
+func (t *Tx) ClearAskedUser(leadID string) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM waiting WHERE to_id = 'user' AND from_id = ? AND created_at <= ?`, leadID, t.Now().UnixNano())
+	return err
+}
+
 // Waiting returns the plans and questions sent to an agent that no answer to their author has followed, oldest
 // first.
 func (r Reader) Waiting(toID string) ([]*v1.Message, error) {

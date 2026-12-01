@@ -88,8 +88,10 @@ class DeriveTest {
         val gone = w1.toBuilder().setState(AgentState.AGENT_STATE_EXITED).build()
         val msgs = listOf(plan, question).associateBy { it.id }
         val asking = w2.toBuilder().setState(AgentState.AGENT_STATE_NEEDS_INPUT).build()
-        val items = waitingOnYou(mapOf("r1" to run("r1")), byId(lead, gone, asking), msgs)
-        assertEquals(listOf(WaitingKind.Question to "w2", WaitingKind.Input to "w2"), items.map { it.kind to it.agent.id })
+        val leadAsking = lead.toBuilder().setState(AgentState.AGENT_STATE_NEEDS_INPUT).build()
+        val items = waitingOnYou(mapOf("r1" to run("r1")), byId(leadAsking, gone, asking), msgs)
+        // A worker's prompt is its lead's to answer first, so only the lead's is the user's.
+        assertEquals(listOf(WaitingKind.Question to "w2", WaitingKind.Input to "lead"), items.map { it.kind to it.agent.id })
         assertTrue(waitingOnYou(mapOf("r1" to run("r1", status = RunStatus.RUN_STATUS_CLOSED)), byId(lead, w1, w2), msgs).isEmpty())
     }
 
@@ -157,18 +159,5 @@ class DeriveTest {
         assertTrue(isActive(idle, waiting = false, wait = null, keep = true))
         assertFalse(isActive(agent("w1", state = AgentState.AGENT_STATE_EXITED), waiting = true, wait = null, keep = false))
         assertTrue(isActive(agent("w1", state = AgentState.AGENT_STATE_WORKING), waiting = false, wait = null, keep = false))
-    }
-
-    @Test fun `profiles for a CLI are its own and the plugins', not the built-in tiers`() {
-        val quick = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("quick").setKind("claude").setTier("mid").setSource("user").build()
-        val builtin = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("claude-mid").setKind("claude").setTier("mid").setSource("tier").build()
-        val broken = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("odd").setKind("claude").setTier("mid").setSource("plugin:agent-mesh").setError("bad").build()
-        val other = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("gem").setKind("agy").setTier("mid").setSource("user").build()
-        val shadowed = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("quick").setKind("claude").setTier("strong").setSource("plugin:agent-mesh").setShadowedBy("user").build()
-        val plugin = dev.agentmesh.gen.agentmesh.v1.Profile.newBuilder().setName("gem").setKind("claude").setTier("mid").setSource("plugin:agent-mesh").build()
-        assertEquals(listOf("quick"), dev.agentmesh.android.derive.profilesOf(listOf(quick, builtin, broken, other, shadowed), "claude").map { it.name })
-        // A plugin profile is sent qualified, a user's by its name.
-        assertEquals("agent-mesh:gem", dev.agentmesh.android.derive.profileRefOf(plugin))
-        assertEquals("quick", dev.agentmesh.android.derive.profileRefOf(quick))
     }
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.waitingAllFor
@@ -77,7 +78,7 @@ fun AgentScreen(
     val agent = screen.agent
     val run = screen.run
     var terminal by rememberSaveable { mutableStateOf(initialTab == Tab.Terminal) }
-    var details by rememberSaveable { mutableStateOf(false) }
+    var details by rememberSaveable { mutableStateOf(initialTab == Tab.Details) }
     var send by rememberSaveable { mutableStateOf(false) }
     // The draft lives here, so switching to the terminal and back keeps it (the chat leaves composition), and in the
     // device's prefs, so leaving the screen or the app does too: a moment after typing stops, and cleared when it is sent.
@@ -115,6 +116,8 @@ fun AgentScreen(
                             StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp)
                             Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        // The model and effort it runs on, short ("Opus 5.5 · high"); an agent on the CLI's default says so.
+                        Text(modelLine(agent), Modifier.testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // What it is for (the parent's line, or the daemon's derived one), under its state.
                         if (agent.about.isNotEmpty()) {
                             Text(agent.about, Modifier.testTag("agent-about"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

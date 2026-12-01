@@ -187,7 +187,6 @@ export function buildCommands(app: AppModel): Command[] {
     out.push({ id: 'split-close', title: 'Close the splits', group: 'View', detail: 'panes beside', run: () => s.side.forEach((p) => app.unsplit(p)) })
   }
   if (selected) out.push({ id: 'usage', title: s.usageOpen ? 'Close Usage and cost' : 'Usage and cost', group: 'View', detail: 'quota spend tokens', run: () => app.openUsage(!s.usageOpen) })
-  if (selected) out.push({ id: 'schedules', title: s.schedulesOpen ? 'Close Schedules' : 'Schedules', group: 'View', detail: 'cron events runs workers', run: () => app.openSchedules(!s.schedulesOpen) })
   if (selected && canPair(selected.store)) out.push({ id: 'pair', title: 'Pair a device', group: 'View', run: () => app.openPairing(true) })
   out.push({ id: 'shortcuts', title: 'Keyboard shortcuts…', group: 'View', detail: 'rebind keys', run: () => app.openSettings(true, 'app.keys') })
   if (selected) {
@@ -256,13 +255,6 @@ export function buildCommands(app: AppModel): Command[] {
         group: 'Runs',
         detail: [run.id, many ? h.info.name : '', run.status === RunStatus.CLOSED ? 'closed' : ''].join(' '),
         run: () => (lead ? app.selectAgent(h.info.id, lead.id) : app.selectHost(h.info.id)),
-      })
-      out.push({
-        id: `overview:${h.info.id}/${run.id}`,
-        title: `Run overview of ${run.title || run.id}`,
-        group: 'Runs',
-        detail: [run.id, run.headline, many ? h.info.name : '', 'headline decisions working done next'].filter(Boolean).join(' '),
-        run: () => (lead ? app.selectAgent(h.info.id, lead.id, 'run') : app.selectHost(h.info.id)),
       })
     }
     for (const a of Object.values(hs.agents).sort((x, y) => x.name.localeCompare(y.name))) {

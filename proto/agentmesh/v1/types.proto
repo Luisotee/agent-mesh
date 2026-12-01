@@ -48,6 +48,9 @@ message Run {
   // The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
   // repo's own mode, else the host's `mode` setting.
   string mode = 12;
+  // Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+  // "ai" (a small model wrote it) or "user" (a rename: never replaced).
+  string title_source = 13;
 }
 
 // A choice the lead made that the user may want to revisit (`RecordDecision`), newest first in the run's overview.
@@ -217,6 +220,9 @@ message Agent {
   string host_id = 52;
   // The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
   string remote_id = 53;
+  // Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+  // restart keep them. 51 to 53 are taken by the open host-link PRs.
+  repeated string launch_args = 54;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and

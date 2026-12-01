@@ -179,4 +179,26 @@ public interface RunOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModeBytes();
+
+  /**
+   * <pre>
+   * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * </pre>
+   *
+   * <code>string title_source = 13 [json_name = "titleSource"];</code>
+   * @return The titleSource.
+   */
+  java.lang.String getTitleSource();
+  /**
+   * <pre>
+   * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * </pre>
+   *
+   * <code>string title_source = 13 [json_name = "titleSource"];</code>
+   * @return The bytes for titleSource.
+   */
+  com.google.protobuf.ByteString
+      getTitleSourceBytes();
 }

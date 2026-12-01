@@ -36,8 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.LeadRow
-import dev.agentmesh.android.derive.WaitingKind
+import dev.agentmesh.android.derive.tab
 import dev.agentmesh.android.derive.allWorkers
 import dev.agentmesh.android.derive.countsLine
 import dev.agentmesh.android.derive.helpersLabel
@@ -56,7 +57,6 @@ import dev.agentmesh.gen.agentmesh.v1.AgentWait
 fun HomeScreen(
     model: SidebarModel, onMenu: (() -> Unit)?, onAgent: (hostId: String, agentId: String, Tab) -> Unit, onLive: () -> Unit,
     onNewLead: (hostId: String) -> Unit, onPair: () -> Unit, onAdd: () -> Unit, onAddAgent: (hostId: String, runId: String) -> Unit = { _, _ -> },
-    onRun: (hostId: String, runId: String) -> Unit = { _, _ -> },
 ) {
     val container = LocalContainer.current
     val writable = model.hosts.filter { !it.readOnly }
@@ -95,10 +95,10 @@ fun HomeScreen(
             if (model.loading) item(key = "loading") { SkeletonRows("Loading the runs", Modifier.padding(16.dp), rows = 4) }
             if (model.waiting.isNotEmpty()) {
                 item(key = "waiting-header") { SectionHeader("Waiting on you (${model.waiting.size})") }
-                items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.message?.id ?: it.w.agent.id}" } }) { i ->
+                items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.key}" } }) { i ->
                     val w = model.waiting[i]
                     WaitingRow(w.runtime, w.w, canAct = model.hosts.none { it.hostId == w.runtime.hostId && it.readOnly }) {
-                        onAgent(w.runtime.hostId, w.w.agent.id, if (w.w.kind == WaitingKind.Input) Tab.Terminal else Tab.Messages)
+                        onAgent(w.runtime.hostId, w.w.agent.id, w.w.tab())
                     }
                 }
             }
@@ -106,8 +106,8 @@ fun HomeScreen(
             items(live, key = { "run:${it.hostId}:${it.run.id}" }) { r ->
                 val canAdd = r.run.status == dev.agentmesh.gen.agentmesh.v1.RunStatus.RUN_STATUS_OPEN && model.hosts.none { h -> h.hostId == r.hostId && h.readOnly }
                 LeadCard(r, model.many, model.hosts.firstOrNull { it.hostId == r.hostId }?.name.orEmpty(), canAdd, model.agentWaits[r.hostId].orEmpty()) {
-                    // The card is the run: a tap opens its overview (where its agents are). A run with no agent yet offers to start one.
-                    if (r.lead != null) onRun(r.hostId, r.run.id)
+                    // The card is the run: a tap opens its lead's chat (its Details has the run's agents). A run with no agent yet offers to start one.
+                    if (r.lead != null) onAgent(r.hostId, r.lead.id, Tab.Chat)
                     else if (canAdd) onAddAgent(r.hostId, r.run.id)
                 }
             }
@@ -144,6 +144,7 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
                 if (counts.isNotEmpty()) Text(counts, Modifier.testTag("run-counts"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 val workers = allWorkers(r.workers).size
                 val extras = listOfNotNull(
+                    lead?.let { modelLine(it) },
                     if (workers > 0) "$workers ${if (workers == 1) "worker" else "workers"}" else null,
                     helpersLabel(r.helpers + allWorkers(r.workers).flatMap { it.helpers }).ifEmpty { null },
                 )

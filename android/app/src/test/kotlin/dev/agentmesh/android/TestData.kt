@@ -96,8 +96,9 @@ fun agentPrs(agentId: String, vararg prs: dev.agentmesh.gen.agentmesh.v1.PullReq
 fun prChanged(seq: Long, p: dev.agentmesh.gen.agentmesh.v1.PullRequest) =
     ev(seq, agentId = p.agentId) { setPullRequestChanged(dev.agentmesh.gen.agentmesh.v1.PullRequestChanged.newBuilder().setPullRequest(p)) }
 
-fun waiting(kind: dev.agentmesh.gen.agentmesh.v1.WaitingKind, agentId: String, runId: String = "r1", message: Message? = null, detail: String = "", forUser: Boolean = true): dev.agentmesh.gen.agentmesh.v1.Waiting =
-    dev.agentmesh.gen.agentmesh.v1.Waiting.newBuilder().setKind(kind).setRunId(runId).setAgentId(agentId).setDetail(detail).setForUser(forUser).apply { if (message != null) setMessage(message) }.build()
+fun waiting(kind: dev.agentmesh.gen.agentmesh.v1.WaitingKind, agentId: String, runId: String = "r1", message: Message? = null, detail: String = "", forUser: Boolean = true, prUrl: String = ""): dev.agentmesh.gen.agentmesh.v1.Waiting =
+    dev.agentmesh.gen.agentmesh.v1.Waiting.newBuilder().setKind(kind).setRunId(runId).setAgentId(agentId)
+        .setDetail(detail).setForUser(forUser).setPrUrl(prUrl).apply { if (message != null) setMessage(message) }.build()
 
 fun queuedPrompt(id: String, agentId: String, text: String = id, at: Long = 1_000, held: String = "", heldText: String = ""): dev.agentmesh.gen.agentmesh.v1.QueuedPrompt =
     dev.agentmesh.gen.agentmesh.v1.QueuedPrompt.newBuilder().setId(id).setAgentId(agentId).setText(text).setCreatedAt(ts(at)).setHeld(held).setHeldText(heldText).build()
@@ -111,6 +112,9 @@ fun promptWithdrawn(seq: Long, agentId: String, id: String) =
 
 fun headlineChanged(seq: Long, runId: String, headline: String, at: Long = 5_000) =
     ev(seq, at, runId = runId) { setRunHeadlineChanged(dev.agentmesh.gen.agentmesh.v1.RunHeadlineChanged.newBuilder().setHeadline(headline)) }
+
+fun modeChanged(seq: Long, runId: String, mode: String, repo: String = "") =
+    ev(seq, runId = runId) { setModeChanged(dev.agentmesh.gen.agentmesh.v1.ModeChanged.newBuilder().setMode(mode).setRepo(repo)) }
 
 fun aboutChanged(seq: Long, agentId: String, about: String, source: String = "set", runId: String = "") =
     ev(seq, agentId = agentId, runId = runId) { setAgentAboutChanged(dev.agentmesh.gen.agentmesh.v1.AgentAboutChanged.newBuilder().setAbout(about).setSource(source)) }

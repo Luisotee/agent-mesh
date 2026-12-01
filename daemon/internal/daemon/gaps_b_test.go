@@ -717,3 +717,47 @@ func TestCreatePairingRefusesWithTheCauseWhenTheHostHasNoRoute(t *testing.T) {
 		t.Errorf("a running node: %v", err)
 	}
 }
+
+// A retired worker's worktree goes after `retired.archive_after_hours`, never forced: one with uncommitted work, a
+// recent one, a root and a TTL of 0 keep theirs; the rows and the branch stay and the agent can be resumed.
+func TestRetiredWorkersAreArchivedAfterTheirTTLButNeverWithWorkAtStake(t *testing.T) {
+	w := startReopen(t)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	retire := func(slug string) *v1.Agent {
+		a := w.spawnUnder(t, asLead, slug, &v1.SpawnAgentRequest{About: "test worker"})
+		if _, err := w.device.Mesh.RetireAgent(ctx, connect.NewRequest(&v1.RetireAgentRequest{Meta: meta(""), Agent: a.Id})); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, slug+" retired", func() bool { return w.agent(a.Id).State == v1.AgentState_AGENT_STATE_RETIRED })
+		return a
+	}
+	clean, dirty := retire("clean"), retire("dirty")
+	writeFile(t, filepath.Join(dirty.Worktree, "wip.txt"), "half", 0o644)
+
+	w.set(t, "retired.archive_after_hours", 72)
+	w.d.ArchiveRetiredAt(ctx, time.Now().Add(71*time.Hour))
+	if w.agent(clean.Id).Archived {
+		t.Errorf("archived before its TTL")
+	}
+	w.set(t, "retired.archive_after_hours", 0)
+	w.d.ArchiveRetiredAt(ctx, time.Now().Add(100*time.Hour))
+	if w.agent(clean.Id).Archived {
+		t.Errorf("archived with the TTL off")
+	}
+	w.set(t, "retired.archive_after_hours", 72)
+	w.d.ArchiveRetiredAt(ctx, time.Now().Add(73*time.Hour))
+	if got := w.agent(clean.Id); !got.Archived || got.State != v1.AgentState_AGENT_STATE_RETIRED {
+		t.Errorf("a clean retired worker after its TTL: %v", got)
+	}
+	if _, err := os.Stat(clean.Worktree); !os.IsNotExist(err) {
+		t.Errorf("its worktree is still there: %v", err)
+	}
+	if got := w.agent(dirty.Id); got.Archived {
+		t.Errorf("a worker with uncommitted work was archived")
+	}
+	if b, err := os.ReadFile(filepath.Join(dirty.Worktree, "wip.txt")); err != nil || string(b) != "half" {
+		t.Errorf("its uncommitted work: %q %v", b, err)
+	}
+}
