@@ -9,6 +9,9 @@ import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.isActive
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.waitSentence
+import dev.agentmesh.android.derive.workersBusy
+import dev.agentmesh.android.ui.StateShape
+import dev.agentmesh.android.ui.shapeOf
 import dev.agentmesh.android.derive.waitingOnYou
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
@@ -116,12 +119,46 @@ class DeriveTest {
         assertEquals("Retired: stopped on purpose, a message wakes it", statusSentence(retired))
     }
 
-    @Test fun `a retired agent has an icon of its own`() {
-        val st = AgentState.AGENT_STATE_RETIRED
-        assertEquals(dev.agentmesh.android.ui.StateShape.Pause, dev.agentmesh.android.ui.shapeOf(st))
-        for (other in listOf(AgentState.AGENT_STATE_STARTING, AgentState.AGENT_STATE_UNKNOWN, AgentState.AGENT_STATE_IDLE)) {
-            assertTrue(dev.agentmesh.android.ui.shapeOf(other) != dev.agentmesh.android.ui.shapeOf(st))
-        }
+    @Test fun `idle is a pause, retired a moon, and an idle lead whose workers work an hourglass, each its own shape`() {
+        assertEquals(StateShape.Pause, shapeOf(AgentState.AGENT_STATE_IDLE))
+        assertEquals(StateShape.Moon, shapeOf(AgentState.AGENT_STATE_RETIRED))
+        assertEquals(StateShape.Hourglass, shapeOf(AgentState.AGENT_STATE_IDLE, workers = 2))
+        // Workers change only an idle agent's icon.
+        assertEquals(StateShape.Pause, shapeOf(AgentState.AGENT_STATE_IDLE, workers = 0))
+        assertEquals(StateShape.Spinner, shapeOf(AgentState.AGENT_STATE_WORKING, workers = 2))
+        assertEquals(StateShape.Moon, shapeOf(AgentState.AGENT_STATE_RETIRED, workers = 2))
+        val shapes = listOf(AgentState.AGENT_STATE_STARTING, AgentState.AGENT_STATE_UNKNOWN, AgentState.AGENT_STATE_IDLE, AgentState.AGENT_STATE_RETIRED).map { shapeOf(it) }
+        assertEquals(shapes.size, shapes.toSet().size)
+        assertTrue(shapeOf(AgentState.AGENT_STATE_IDLE, workers = 1) !in shapes)
+    }
+
+    @Test fun `a lead waits on the agents of its run that work, start, or hold on a gate or a declared wait`() {
+        val idleLead = lead.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build()
+        fun busy(l: dev.agentmesh.gen.agentmesh.v1.Agent, vararg others: dev.agentmesh.gen.agentmesh.v1.Agent, waits: Map<String, AgentWait> = emptyMap()) =
+            workersBusy(l, others.toList(), waits)
+        fun worker(id: String, state: AgentState) = agent(id, parent = "lead", state = state)
+        assertEquals(2, busy(idleLead, worker("a", AgentState.AGENT_STATE_WORKING), worker("b", AgentState.AGENT_STATE_STARTING), worker("c", AgentState.AGENT_STATE_NEEDS_INPUT)))
+        val idle = AgentState.AGENT_STATE_IDLE
+        val waits = mapOf(
+            "g" to wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND), "d" to wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED), "m" to wait(AgentWaitKind.AGENT_WAIT_KIND_MESSAGE),
+            "r" to wait(AgentWaitKind.AGENT_WAIT_KIND_REPORTED), "q" to wait(AgentWaitKind.AGENT_WAIT_KIND_ANSWER),
+        )
+        assertEquals(2, busy(idleLead, worker("g", idle), worker("d", idle), worker("m", idle), worker("r", idle), worker("q", idle), waits = waits))
+        // Nothing to wait on: the lead itself works, it is no lead, another run's agent works, the rest ended.
+        val working = worker("w", AgentState.AGENT_STATE_WORKING)
+        assertEquals(0, busy(lead.toBuilder().setState(AgentState.AGENT_STATE_WORKING).build(), working))
+        assertEquals(0, busy(idleLead.toBuilder().setPlain(true).build(), working))
+        assertEquals(0, busy(agent("w0", parent = "lead", state = idle), working))
+        assertEquals(0, busy(idleLead, agent("o", runId = "r2", state = AgentState.AGENT_STATE_WORKING), worker("x", AgentState.AGENT_STATE_EXITED), worker("t", AgentState.AGENT_STATE_RETIRED), worker("l", AgentState.AGENT_STATE_LIMITED)))
+        assertEquals(0, busy(idleLead))
+    }
+
+    @Test fun `the status line of a lead says it waits on N workers`() {
+        val idleLead = lead.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build()
+        assertEquals("Waiting on 1 worker", statusSentence(idleLead, null, 1))
+        assertEquals("Waiting on 3 workers", statusSentence(idleLead, null, 3))
+        assertEquals("Idle, waiting for a message", statusSentence(idleLead, null, 0))
+        assertEquals("Working", statusSentence(lead.toBuilder().setState(AgentState.AGENT_STATE_WORKING).build(), null, 3))
     }
 
     private fun wait(kind: AgentWaitKind, detail: String = "", from: String = "") =

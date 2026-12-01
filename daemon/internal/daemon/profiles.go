@@ -721,10 +721,18 @@ func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent,
 		if err := d.checkMCP(ctx, a.Kind, a.Repo, merged); err != nil {
 			return err
 		}
-		if err := d.checkMCPLease(tx.Reader, merged, a.Id, tx.Actor); err != nil {
+		servers, all := d.splitMCP(a.Repo, merged)
+		leaseServers, err := d.leaseNames(tx.Reader, servers, all)
+		if err != nil {
 			return err
 		}
-		a.Mcp = merged
+		if err := d.checkMCPLease(tx.Reader, leaseServers, a.Id, tx.Actor); err != nil {
+			return err
+		}
+		a.Mcp = servers
+		if all {
+			a.McpAll = true
+		}
 	}
 	if len(row.Tools) > 0 {
 		if err := d.checkProfileTools(ctx, tx.Reader, a.Kind, a.Role, row.Tools); err != nil {

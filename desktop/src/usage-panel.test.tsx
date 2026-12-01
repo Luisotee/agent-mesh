@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { UsagePanel } from './components/usage-panel'
 import { AppContext } from './context'
-import { GetUsageResponseSchema } from './gen/agentmesh/v1/mesh_pb'
+import { ActorClass } from './gen/agentmesh/v1/actor_pb'
+import { GetUsageResponseSchema, SetReserveResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { GetCostResponseSchema } from './gen/agentmesh/v1/report_pb'
-import { RunSchema } from './gen/agentmesh/v1/types_pb'
+import { RunSchema, RunStatus } from './gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from './model'
 import { createAppModel } from './model'
 import { createHostStore } from './store'
@@ -21,10 +22,16 @@ function modelOf() {
   return createAppModel({ hosts: { list: async () => [], fixed: false }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as never)
 }
 
-function fixture(o: { usage?: () => Promise<unknown>; cost?: () => Promise<unknown> } = {}) {
+function fixture(o: { usage?: () => Promise<unknown>; cost?: () => Promise<unknown>; readOnly?: boolean } = {}) {
   const store = createHostStore()
-  store.setState({ runs: { r1: create(RunSchema, { id: 'r1', title: 'e2e run' }) } })
+  const reserve = { over: false }
+  if (o.readOnly) store.setState({ daemon: { actor: { class: ActorClass.READ_ONLY_DEVICE } } as never })
+  store.setState({ runs: { r1: create(RunSchema, { id: 'r1', title: 'e2e run', status: RunStatus.OPEN }), r0: create(RunSchema, { id: 'r0', title: 'old run', status: RunStatus.CLOSED }) } })
   const client = {
+    setReserve: vi.fn(async (req: { mode: string }) => {
+      if (req.mode) reserve.over = req.mode === 'off'
+      return create(SetReserveResponseSchema, { overReserve: reserve.over, summary: reserve.over ? 'reserve off: new tasks allowed past the plan reserves' : 'reserve on: new tasks stop at claude 80%/90%' })
+    }),
     getUsage: vi.fn(o.usage ?? (async () => create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, claude: { source: 'live', atReserve: ['weekly window'], windows: [{ key: 'seven_day', label: 'weekly window', used: 95 }, { key: 'five_hour', label: 'five-hour window', used: 20 }] } }))),
     getCost: vi.fn(o.cost ?? (async () => create(GetCostResponseSchema, { scope: 'since 7d', usd: 4.5, totalTokens: 12_300_000n, totalRead: 90_000_000n, clis: [{ cli: 'claude', calls: 2n, input: 10_000_000n, w1: 1_000_000n, output: 1_300_000n, total: 12_300_000n, read: 90_000_000n, basis: 'exact: the API usage' }], kinds: [{ kind: 'claude', sessions: 1n, calls: 2n, usd: 4.5, share: 100, total: 12_300_000n }] }))),
   }
@@ -34,6 +41,28 @@ function fixture(o: { usage?: () => Promise<unknown>; cost?: () => Promise<unkno
 }
 
 describe('UsagePanel', () => {
+  it('says where each open run stands on the quota reserve and flips it with one SetReserve call', async () => {
+    const { ui, client } = fixture()
+    render(ui)
+    const row = await screen.findByRole('listitem', { name: 'e2e run' })
+    expect(await within(row).findByText(/reserve on: new tasks stop/)).toBeInTheDocument()
+    // An ended run has no row.
+    expect(screen.queryByRole('listitem', { name: 'old run' })).toBeNull()
+    await userEvent.click(within(row).getByRole('button', { name: 'Let past the reserve' }))
+    expect(client.setReserve).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'off' }))
+    expect(await within(row).findByText(/reserve off: new tasks allowed/)).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Hold to the reserve' }))
+    expect(client.setReserve).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'on' }))
+  })
+
+  it('hides the reserve from a read-only device, which the host refuses', async () => {
+    const { ui, client } = fixture({ readOnly: true })
+    render(ui)
+    await screen.findByTestId('cost-total')
+    expect(screen.queryByText('Quota reserve')).toBeNull()
+    expect(client.setReserve).not.toHaveBeenCalled()
+  })
+
   it('shows the quota windows with the reserve warning, and the cost of the last 7 days', async () => {
     const { ui, client } = fixture()
     render(ui)

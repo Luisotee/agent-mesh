@@ -639,6 +639,16 @@ func renderTools(m proto.Message, w io.Writer) {
 	fmt.Fprintln(w)
 	if t.ClaudeaiConnectors != "" {
 		fmt.Fprintf(w, "connectors cut: %s\n", t.ClaudeaiConnectors)
+		if len(t.Connectors) > 0 {
+			fmt.Fprintln(w, "  `mesh tools add <name>` for one of them loads all of them (Claude Code has no per-connector switch here); only connectors this machine has connected before are listed")
+		}
+		for _, c := range t.Connectors {
+			line := "  " + c.Name
+			if c.About != "" {
+				line += ": " + c.About
+			}
+			fmt.Fprintln(w, line)
+		}
 	}
 	line("added back", t.Added)
 }

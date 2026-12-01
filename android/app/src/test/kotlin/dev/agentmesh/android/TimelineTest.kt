@@ -2,9 +2,9 @@ package dev.agentmesh.android
 
 import dev.agentmesh.android.chat.Block
 import dev.agentmesh.android.chat.Entry
-import dev.agentmesh.android.chat.ago
 import dev.agentmesh.android.chat.mergeTimeline
-import dev.agentmesh.android.chat.stamped
+import dev.agentmesh.android.chat.messageDateTime
+import dev.agentmesh.android.chat.messageTime
 import dev.agentmesh.android.chat.toBlocks
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.TranscriptEntry
@@ -63,36 +63,16 @@ class TimelineTest {
         assertEquals(listOf("u1", "msg:a", "msg:n", "u2", "msg:c", "u3"), ids(mergeTimeline(blocks, listOf(plan("a", 10_000), noTime, plan("c", 20_000)), cards = true)))
     }
 
-    @Test fun `a time label opens the timeline and each group after a pause of five minutes`() {
-        val m = 60_000L
-        val blocks = toBlocks(listOf(user("u1", 0 + m), reply("a1", 2 * m), user("u2", 10 * m), reply("a2", 11 * m), user("u3", 30 * m)))
-        val out = mergeTimeline(blocks, emptyList(), cards = true)
-        assertEquals(setOf("u1", "u2", "u3"), stamped(out))
-        assertTrue(stamped(emptyList()).isEmpty())
-    }
-
-    @Test fun `an entry with no time never takes a label`() {
-        val out = mergeTimeline(toBlocks(listOf(user("u1", null), reply("a1", 60_000))), emptyList(), cards = true)
-        assertEquals(setOf("a1"), stamped(out))
-    }
-
-    @Test fun `says how long ago, by the calendar day`() {
+    @Test fun `a message's time is the time of day today, the day and time before, with the year in another year`() {
         val utc = TimeZone.getTimeZone("UTC")
-        val now = 1_800_000_000_000L // a fixed noon-ish instant
-        fun at(d: Long) = ago(now - d, now, utc, Locale.US)
-        assertEquals("just now", at(30_000))
-        assertEquals("12 min ago", at(12 * 60_000))
-        assertEquals("3 h ago", at(3 * 3_600_000))
-        assertTrue(at(26 * 3_600_000), at(26 * 3_600_000).startsWith("Yesterday"))
-        assertTrue(at(3 * 86_400_000L).matches(Regex("[A-Z][a-z]{2} .*")))
-        assertTrue(at(30 * 86_400_000L).contains(","))
-    }
-
-    @Test fun `yesterday across New Year's Eve is yesterday`() {
-        val utc = TimeZone.getTimeZone("UTC")
-        fun ms(y: Int, m: Int, d: Int, h: Int) = java.time.ZonedDateTime.of(y, m, d, h, 0, 0, 0, java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-        assertTrue(ago(ms(2026, 12, 31, 22), ms(2027, 1, 1, 10), utc, Locale.US).startsWith("Yesterday"))
-        assertTrue(ago(ms(2026, 12, 26, 22), ms(2027, 1, 1, 10), utc, Locale.US).matches(Regex("[A-Z][a-z]{2} .*")))
+        fun ms(y: Int, m: Int, d: Int, h: Int, min: Int) = java.time.ZonedDateTime.of(y, m, d, h, min, 0, 0, java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val now = ms(2026, 12, 1, 18, 0)
+        assertEquals("2:32 PM", messageTime(ms(2026, 12, 1, 14, 32), now, utc, Locale.US).replace('\u202f', ' '))
+        assertEquals("Nov 30, 9:05 AM", messageTime(ms(2026, 11, 30, 9, 5), now, utc, Locale.US).replace('\u202f', ' '))
+        assertEquals("Dec 31, 2025, 11:59 PM", messageTime(ms(2025, 12, 31, 23, 59), now, utc, Locale.US).replace('\u202f', ' '))
+        // Another day by the calendar, not by 24 hours.
+        assertEquals("Nov 30, 11:59 PM", messageTime(ms(2026, 11, 30, 23, 59), ms(2026, 12, 1, 0, 1), utc, Locale.US).replace('\u202f', ' '))
+        assertTrue(messageDateTime(ms(2026, 12, 1, 14, 32), utc, Locale.US).contains("2026"))
     }
 
     @Test fun `while earlier lines are still to load, older messages wait for them, except one that waits on the user`() {

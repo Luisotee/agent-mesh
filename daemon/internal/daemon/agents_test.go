@@ -38,6 +38,10 @@ import (
 // bins holds mesh-term, mesh and the fake claude, built once for the package's tests.
 var bins string
 
+// gitTemplate is a repo on main with one empty commit, made once by TestMain: gitRepo copies it, because the two git
+// processes that made one per test were a tenth of the package's CPU (about 1200 repos in a run).
+var gitTemplate string
+
 func TestMain(m *testing.M) {
 	cleanenv.Agent()
 	os.Setenv("SHELL", "/bin/bash") // the shell tests type bash syntax, whatever shell the developer uses; set once here, since t.Setenv blocks t.Parallel
@@ -57,6 +61,10 @@ func TestMain(m *testing.M) {
 		}
 	}
 	bins = dir
+	if gitTemplate, err = makeGitTemplate(dir); err != nil {
+		fmt.Fprintf(os.Stderr, "git template: %v\n", err)
+		os.Exit(1)
+	}
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -214,16 +222,55 @@ func waitForWithinSaying(t *testing.T, limit time.Duration, what string, cond fu
 func gitRepo(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "shop-api")
-	os.MkdirAll(dir, 0o755)
-	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.name=t", "-c", "user.email=t@t",
-		"commit", "-q", "--allow-empty", "-m", "init"}} {
-		cmd := exec.Command("git", args...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
+	if err := copyTree(gitTemplate, dir); err != nil {
+		t.Fatal(err)
 	}
 	return dir
+}
+
+// makeGitTemplate builds gitTemplate under parent. Its .git holds no sample hooks (an empty --template), so a copy is a
+// handful of files.
+func makeGitTemplate(parent string) (string, error) {
+	empty := filepath.Join(parent, "git-empty-template")
+	repo := filepath.Join(parent, "git-template")
+	if err := os.MkdirAll(empty, 0o755); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		return "", err
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main", "--template=" + empty}, {"-c", "user.name=t", "-c", "user.email=t@t",
+		"commit", "-q", "--allow-empty", "-m", "init"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("git %v: %v %s", args, err, out)
+		}
+	}
+	return repo, nil
+}
+
+// copyTree copies the directory src to dst (new), keeping file modes.
+func copyTree(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, e os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		to := filepath.Join(dst, rel)
+		info, err := e.Info()
+		if err != nil {
+			return err
+		}
+		if e.IsDir() {
+			return os.MkdirAll(to, info.Mode().Perm()|0o700)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(to, b, info.Mode().Perm())
+	})
 }
 
 func (h *agentsHarness) agent(id string) *v1.Agent {

@@ -61,8 +61,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The run's part of the Details sheet, in a few lines: what it is doing now, which mode it runs in (and its project's), and
- * what it cost each subscription by role, the work the lead holds for later, whether the run may pass the quota reserve and what
- * the lead decided (read-only). Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`, `ListBacklog`, `SetReserve`), read
+ * what it cost each subscription by role, the work the lead holds for later and what the lead decided (read-only). (Whether
+ * the run may pass the quota reserve is on Usage and cost.) Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`, `ListBacklog`), read
  * again (debounced) when the run's events move it, never on a timer. A read-only device sees the mode but cannot change it.
  */
 @Composable
@@ -75,7 +75,6 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
         UsageSection(runtime, runId)
-        if (canAct) ReserveSection(runtime, runId, canAct)
         DecisionsSection(overview?.decisionsList.orEmpty(), skew)
     }
 }
@@ -191,6 +190,7 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             return@Column
         }
         val current = modeOf(r.mode)
+        Text("This run: the lead and its workers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             Mode.entries.forEachIndexed { i, m ->
                 SegmentedButton(
@@ -201,7 +201,7 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(modeSourceText(r.source), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(modeSourceText(r.source, r.mode, repoName(repo)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (canAct && r.source == "run") TextButton(onClick = { pick("inherit") }, Modifier.testTag("mode-inherit")) { Text("Follow the project") }
         }
         if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectModeValue(project?.projectMode.orEmpty()), canAct) { pick(it, repoScope = repo) }
@@ -215,7 +215,10 @@ private fun ProjectMode(name: String, value: String, canAct: Boolean, onPick: (S
     var open by remember { mutableStateOf(false) }
     val options = listOf("inherit" to "Host default") + Mode.entries.map { it.id to it.label }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("New runs of $name", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text("$name project's default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("All its runs without their own mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Box {
             TextButton(onClick = { open = true }, enabled = canAct, modifier = Modifier.testTag("project-mode")) { Text(options.first { it.first == value }.second) }
             DropdownMenu(open, onDismissRequest = { open = false }) {

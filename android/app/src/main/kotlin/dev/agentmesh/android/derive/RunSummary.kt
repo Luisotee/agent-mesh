@@ -70,11 +70,15 @@ fun modeOf(id: String): Mode? = Mode.entries.firstOrNull { it.id == id }
 
 fun isModeValue(id: String): Boolean = modeOf(id) != null
 
-/** Where the effective mode comes from, in words: the host's `source` is `run`, `project <repo>` or `host`. */
-fun modeSourceText(source: String): String = when {
-    source == "run" -> "Set for this run"
-    source.startsWith("project") -> "From the project"
-    else -> "From the host default"
+/**
+ * Where the effective mode comes from, in words: the host's `source` is `run`, `project <repo>` or `host`. A run without a mode of
+ * its own says the value it follows and whose it is (`project` is the project's name).
+ */
+fun modeSourceText(source: String, mode: String = "", project: String = ""): String {
+    if (source == "run") return "Set for this run"
+    val from = if (source.startsWith("project")) (if (project.isEmpty()) "the project's default" else "the $project project's default") else "the host default"
+    val value = modeOf(mode)?.label
+    return if (value != null) "$value, from $from" else "From $from"
 }
 
 /** A project's own mode as the select's value (`inherit` for none). */

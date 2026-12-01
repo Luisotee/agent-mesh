@@ -78,6 +78,8 @@ export interface GroupRow {
   key: string
   hostId: string
   name: string
+  /** Its own agents' runs (they run in its scratch folder), named for the group: they hang off its header like a project's runs. */
+  own?: ProjectRow
   /** Its repos' projects, in the order the group lists them. */
   projects: ProjectRow[]
   needs: number
@@ -274,10 +276,11 @@ export function buildHosts(hosts: SidebarHost[], pins: Record<string, string[]>)
       .map(([name, repos]) => {
         // The group's own agents run in its scratch folder (`<state>/groups/<name>`): they head its tree, named for it.
         const own = mine.find((p) => p.repo.endsWith(`/groups/${name}`))
-        const projects = [...(own ? [{ ...own, name }] : []), ...repos.map((repo) => mine.find((p) => p.repo === repo) ?? emptyProject(h, repo, pins))]
+        const projects = repos.map((repo) => mine.find((p) => p.repo === repo) ?? emptyProject(h, repo, pins))
+        const all = own ? [own, ...projects] : projects
         for (const r of repos) held.add(r)
         if (own) held.add(own.repo)
-        return { key: `${h.hostId}\ngroup:${name}`, hostId: h.hostId, name, projects, needs: projects.reduce((n, p) => n + p.needs, 0), newest: Math.max(0, ...projects.map((p) => p.newest)) }
+        return { key: `${h.hostId}\ngroup:${name}`, hostId: h.hostId, name, own: own && { ...own, name }, projects, needs: all.reduce((n, p) => n + p.needs, 0), newest: Math.max(0, ...all.map((p) => p.newest)) }
       })
       .sort((a, b) => b.newest - a.newest || a.name.localeCompare(b.name))
     const setup = leadRows(h, { hideEnded: true }).find((r) => r.run.setup)
@@ -313,7 +316,10 @@ export function filterSections(sections: HostSection[], query: string): HostSect
       const groups = h.groups.flatMap((g): GroupRow[] => {
         if (hit(g.name)) return [g]
         const projects = g.projects.flatMap((p) => project(p) ?? [])
-        return projects.length === 0 ? [] : [{ ...g, projects }]
+        // The group's own runs match by their own words (its name did not): the scratch folder's path is no reason to keep them.
+        const mine = g.own && { ...g.own, runs: g.own.runs.filter(hitRow), earlier: g.own.earlier.filter(hitRow), also: g.own.also.filter(hitRow) }
+        const own = mine && mine.runs.length + mine.earlier.length + mine.also.length > 0 ? mine : undefined
+        return projects.length === 0 && !own ? [] : [{ ...g, own, projects }]
       })
       return { ...h, setup: h.setup && hit('setup') ? h.setup : undefined, groups, projects: h.projects.flatMap((p) => project(p) ?? []) }
     })
