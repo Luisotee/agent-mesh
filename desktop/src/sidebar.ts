@@ -157,7 +157,7 @@ export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadR
     const parts = split([...(lead?.children ?? []), ...rest], leadRepo, shown)
     const row: LeadRow = { hostId: h.hostId, run: t.run, lead: lead?.agent, helpers: parts.helpers, workers: parts.workers, ended: parts.ended, needs: 0, last: 0, earlier: false }
     const all = leadAgents(row)
-    row.needs = all.filter((a) => a.state === AgentState.NEEDS_INPUT || h.waiting.has(a.id)).length
+    row.needs = all.filter((a) => h.waiting.has(a.id)).length
     row.last = Math.max(ms(t.run.createdAt), ...all.map(activity))
     row.earlier = t.run.status === RunStatus.CLOSED || (all.length > 0 && !all.some(alive))
     out.push(row)

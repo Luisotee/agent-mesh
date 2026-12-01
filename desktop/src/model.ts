@@ -19,7 +19,7 @@ import { AgentRole } from './gen/agentmesh/v1/types_pb'
 import { activate, cycleTab, closeTab, projectTabs, emptyWorkspace, focusPane, forgetHost, noteSpawned, pinSplit, pruneDismissed, setPaneTab, splitAtEdge, tabKey, unsplit, type Edge, type SplitDir, type TabRef, type WorkspaceState } from './workspace'
 import { LAYOUT_KEY, layoutOf, parseLayout, pruneHost, restoreOf } from './layout'
 import { agentProject } from './sidebar'
-import { repoName } from './derive'
+import { repoName, type JumpTarget } from './derive'
 import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } from './shells'
 import { closeShell as callCloseShell, listShells, openShell, spawnAgent, startRun, stopRun } from './actions'
 import type { Shell } from './gen/agentmesh/v1/mesh_pb'
@@ -364,6 +364,13 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       app.selectHost(hostId)
       app.openSettings(true, v.target)
   }
+}
+
+/** Goes to where something waits for the user: a message's card in its agent's chat, an agent's chat or terminal, or a pull request (its owner, with the side panel). */
+export function jumpTo(app: AppModel, hostId: string, t: JumpTarget): void {
+  if (t.kind === 'message') app.focusOnMessage({ hostId, id: t.messageId })
+  app.selectAgent(hostId, t.agentId, t.kind === 'terminal' ? 'terminal' : t.kind === 'pr' ? undefined : 'chat')
+  if (t.kind === 'pr') app.setPanel(true)
 }
 
 /** What went wrong opening the setup agent, in words the user can act on. */
