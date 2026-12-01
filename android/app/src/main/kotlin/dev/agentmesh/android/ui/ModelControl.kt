@@ -1,5 +1,23 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,32 +98,31 @@ fun ModelChip(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: 
     if (open) ChangeModelSheet(runtime, agent) { open = false }
 }
 
+/** The chip of a draft: the vendor's mark and the CLI or model it starts on (with its effort); a tap opens the same two-page sheet. */
+@Composable
+fun DraftModelChip(kind: String, model: String, effort: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            VendorIcon(kind, model, size = 14.dp)
+            Text(listOf(if (model.isEmpty()) cliName(kind) else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp))
+        }
+    }
+}
+
 /**
- * The choices, top to bottom: the provider (when the CLI offers more than one), that provider's models (the host's own
- * list and what its tiers try; any other id can be typed), and the effort. A tap is one `SwitchAgent` and closes the
- * sheet; the host's refusal (already on it, at the quota reserve) stays in the sheet. A named model leaves the tiers'
- * quota fallbacks: the mode chooses the class of model.
+ * A live agent's choices, as the two-page [ModelSheet]: its CLI's providers (when more than one) each opening its models, the
+ * effort and any other model id. A tap is one `SwitchAgent` and closes the sheet; the host's refusal (already on it, at the
+ * quota reserve) stays in the sheet. A named model leaves the tiers' quota fallbacks: the mode chooses the class of model.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
-    var families by remember { mutableStateOf(emptyList<String>()) }
-    var other by remember { mutableStateOf("") }
-    var typing by remember { mutableStateOf(false) }
+    val listed = rememberModelsRead(runtime)
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var provider by remember(agent.id) { mutableStateOf<Vendor?>(null) }
     val scope = rememberCoroutineScope()
-    // The host's list for this CLI, read when the sheet opens; without it a model is typed.
-    LaunchedEffect(agent.kind) {
-        try { families = familiesOf(runtime.awaitApi().checkModels(), agent.kind) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
-    }
-    val models = remember(state.settings, agent.kind, families) { modelChoices(state.settings, agent.kind, families) }
-    val providers = remember(agent.kind, agent.model, models) { providersOf(agent.kind, agent.model, models) }
-    val shown = provider ?: providers.first()
-    val ofProvider = models.filter { vendorOfModel(it) == shown || (vendorOfModel(it) == Vendor.Other && shown == vendorOfKind(agent.kind)) }
-    val current = currentModel(agent.model, models)
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
     fun pick(model: String = "", effort: String = "") {
         if (busy) return
@@ -125,61 +142,174 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
             }
         }
     }
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
+    ModelSheet(
+        title = "Change ${agent.name}'s model",
+        note = "Each pick reopens the same conversation: nothing is briefed again. Now: ${modelLine(agent)}",
+        kinds = listOf(agent.kind), kind = agent.kind, model = agent.model, effort = agent.effort, draft = false,
+        modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
+        enabled = connected && !busy, error = error, offline = !connected,
+        onModel = { _, m -> pick(model = m) },
+        onEffort = { e -> if (agent.effort != e) pick(effort = e) },
+        onOther = { m -> pick(model = m) },
+        onDismiss = { if (!busy) onDismiss() },
+    )
+}
+
+/** The host's model lists for every CLI, read once when the sheet opens (null until then, or when the host won't say: a model is then typed). */
+@Composable
+internal fun rememberModelsRead(runtime: HostRuntime): CheckModelsResponse? {
+    var listed by remember { mutableStateOf<CheckModelsResponse?>(null) }
+    LaunchedEffect(runtime) {
+        try { listed = runtime.awaitApi().checkModels() } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+    }
+    return listed
+}
+
+/** A row of the sheet's first page that opens a second page: a CLI (a draft) or a provider (a live agent) and its models. */
+private class ModelGroup(val key: String, val title: String, val kind: String, val vendor: Vendor?, val models: List<String>, val hint: String)
+
+/**
+ * The model choices in two steps, as a bottom sheet of two pages (the desktop's cascading menu): the first lists the CLIs (a
+ * draft) or the providers of the agent's CLI (when more than one) with what each is on now, and the effort; a tap on one slides
+ * to the second, its models (with the vendor's name over each vendor's, when several), a back arrow above. A CLI with one
+ * provider has its models on the first page. [draft] adds "Default" (the CLI's own model, an empty one) to each CLI's models and
+ * to the effort; a live agent's CLI can't change, and it may be given a model id by name ([onOther]).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ModelSheet(
+    title: String, note: String, kinds: List<String>, kind: String, model: String, effort: String, draft: Boolean,
+    modelsOf: (String) -> List<String>, enabled: Boolean, error: String, offline: Boolean,
+    onModel: (kind: String, model: String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)? = null, onDismiss: () -> Unit,
+) {
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(false) }
+    var other by remember { mutableStateOf("") }
+    val reduced = LocalReducedMotion.current
+    val groups: List<ModelGroup> = if (kinds.size > 1) {
+        kinds.map { k -> ModelGroup("kind-$k", cliName(k), k, null, modelsOf(k), if (k == kind) modelLabel(model).takeIf { model.isNotEmpty() } ?: "default" else "") }
+    } else {
+        val models = modelsOf(kind)
+        val providers = providersOf(kind, model, models)
+        if (providers.size > 1) providers.map { v ->
+            ModelGroup("provider-${v.name}", v.label, kind, v, models.filter { vendorOfModel(it) == v || (vendorOfModel(it) == Vendor.Other && v == vendorOfKind(kind)) }, if (model.isNotEmpty() && vendorOfModel(model) == v) modelLabel(model) else "")
+        } else emptyList()
+    }
+    val open = groups.firstOrNull { it.key == page }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Change ${agent.name}'s model", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Each pick reopens the same conversation: nothing is briefed again. Now: ${modelLine(agent)}",
-                Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (providers.size > 1) {
-                    item { GroupLabel("Provider") }
-                    item {
-                        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            providers.forEach { v ->
-                                FilterChip(
-                                    selected = v == shown, onClick = { provider = v }, label = { Text(v.label) },
-                                    leadingIcon = { VendorIcon(agent.kind, vendor = v, size = 14.dp) }, modifier = Modifier.testTag("provider-${v.name}"),
-                                )
-                            }
-                        }
+            AnimatedContent(
+                targetState = open?.key, label = "model-pages",
+                transitionSpec = {
+                    // A page slides in from its side (the second from the right, the first back from the left); under reduced motion it just changes.
+                    if (reduced) EnterTransition.None togetherWith ExitTransition.None
+                    else {
+                        val forward = targetState != null
+                        (slideInHorizontally { w -> if (forward) w / 3 else -w / 3 } + fadeIn()) togetherWith (slideOutHorizontally { w -> if (forward) -w / 3 else w / 3 } + fadeOut())
+                    }
+                },
+            ) { key ->
+                val g = groups.firstOrNull { it.key == key }
+                if (g == null) FirstPage(title, note, groups, kinds, kind, model, effort, draft, modelsOf, enabled, onModel, onEffort, onOther, typing, { typing = it }, other, { other = it }) { page = it.key }
+                else SecondPage(g, kind, model, draft, enabled, onModel, onBack = { page = null })
+            }
+            if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (offline) Text("Not connected to the host: reconnect to switch.", Modifier.padding(horizontal = 16.dp).testTag("offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FirstPage(
+    title: String, note: String, groups: List<ModelGroup>, kinds: List<String>, kind: String, model: String, effort: String, draft: Boolean,
+    modelsOf: (String) -> List<String>, enabled: Boolean, onModel: (String, String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)?,
+    typing: Boolean, setTyping: (Boolean) -> Unit, other: String, setOther: (String) -> Unit, openGroup: (ModelGroup) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+        if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (groups.isNotEmpty()) {
+                item { GroupLabel(if (kinds.size > 1) "CLI" else "Provider") }
+                items(groups, key = { it.key }) { g ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = { openGroup(g) }).padding(horizontal = 20.dp, vertical = 12.dp).testTag(g.key),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        VendorIcon(g.kind, vendor = g.vendor ?: vendorOfKind(g.kind), size = 16.dp)
+                        Text(g.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (g.hint.isNotEmpty()) Text(g.hint, Modifier.widthIn(max = 140.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            } else {
                 item { GroupLabel("Model") }
-                items(ofProvider) { m ->
-                    ChoiceRow(modelLabel(m), checked = m == current, enabled = connected && !busy, tag = "model-$m") { pick(model = m) }
-                }
+                modelRows(modelsOf(kind), kind, kind, model, draft, enabled, onModel)
+            }
+            if (onOther != null) {
                 item {
-                    Row(Modifier.fillMaxWidth().clickable(enabled = connected && !busy) { typing = !typing }.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { setTyping(!typing) }.padding(horizontal = 20.dp, vertical = 10.dp)) {
                         Text(if (typing) "▾ Another model…" else "▸ Another model…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (typing) item {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            other, { other = it }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Model") }, singleLine = true,
-                            placeholder = { Text("a model id of ${agent.kind}") },
-                            supportingText = { Text(if (models.isNotEmpty()) "The models the host lists for ${agent.kind}, or any model id." else "A model name or family.") },
+                            other, setOther, Modifier.fillMaxWidth().testTag("model"), label = { Text("Model") }, singleLine = true,
+                            placeholder = { Text("a model id of $kind") },
+                            supportingText = { Text(if (modelsOf(kind).isNotEmpty()) "The models the host lists for $kind, or any model id." else "A model name or family.") },
                         )
-                        Button(onClick = { pick(model = other.trim()) }, enabled = connected && !busy && other.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("model-other")) { Text("Switch to it") }
-                    }
-                }
-                item { GroupLabel("Effort") }
-                item {
-                    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EFFORTS.forEach { e ->
-                            FilterChip(selected = agent.effort == e, onClick = { pick(effort = e) }, enabled = connected && !busy && agent.effort != e, label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
-                        }
+                        Button(onClick = { onOther(other.trim()) }, enabled = enabled && other.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("model-other")) { Text("Switch to it") }
                     }
                 }
             }
-            if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (!connected) Text("Not connected to the host: reconnect to switch.", Modifier.padding(horizontal = 16.dp).testTag("offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, enabled = !busy) { Text("Close") }
+            item { GroupLabel("Effort") }
+            item {
+                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (draft) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text("Default") }, modifier = Modifier.testTag("effort-default"))
+                    EFFORTS.forEach { e ->
+                        FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (draft || effort != e), label = { Text(e) }, modifier = Modifier.testTag("effort-$e"))
+                    }
+                }
             }
         }
+    }
+}
+
+/** A group's models, behind a back arrow: "Default" first for a draft, a vendor's name over each vendor's models when there are several. */
+@Composable
+private fun SecondPage(g: ModelGroup, kind: String, model: String, draft: Boolean, enabled: Boolean, onModel: (String, String) -> Unit, onBack: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, Modifier.testTag("model-back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            VendorIcon(g.kind, vendor = g.vendor ?: vendorOfKind(g.kind), size = 16.dp)
+            Text(g.title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+        }
+        LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            modelRows(g.models, g.kind, kind, model, draft, enabled, onModel)
+        }
+    }
+}
+
+/** The rows of [models] of CLI [rowKind]: the checked one is [model] when [rowKind] is the CLI on now; with [withDefault] a "Default" row first. */
+private fun androidx.compose.foundation.lazy.LazyListScope.modelRows(models: List<String>, rowKind: String, kind: String, model: String, withDefault: Boolean, enabled: Boolean, onModel: (String, String) -> Unit) {
+    val here = rowKind == kind
+    val current = if (here) currentModel(model, models) else null
+    if (withDefault) item("default") { ChoiceRow("Default (the CLI's own)", checked = here && model.isEmpty(), enabled = enabled, tag = "model-default") { onModel(rowKind, "") } }
+    val vendors = models.map { vendorOfModel(it) }.filter { it != Vendor.Other }.distinct()
+    if (vendors.size > 1) {
+        // Each vendor's models under its name, in the order the vendors first appear; an unmarked model with the first.
+        val byVendor = models.groupBy { vendorOfModel(it).let { v -> if (v == Vendor.Other) vendors.first() else v } }
+        vendors.forEach { v ->
+            item("h-${v.name}") { GroupLabel(v.label) }
+            items(byVendor[v].orEmpty(), key = { "$rowKind/$it" }) { m -> ChoiceRow(modelLabel(m), checked = m == current, enabled = enabled, tag = "model-$m") { onModel(rowKind, m) } }
+        }
+    } else {
+        items(models, key = { "$rowKind/$it" }) { m -> ChoiceRow(modelLabel(m), checked = m == current, enabled = enabled, tag = "model-$m") { onModel(rowKind, m) } }
     }
 }
 

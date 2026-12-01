@@ -1,19 +1,23 @@
 import { ContextMenu } from '@base-ui/react/context-menu'
 import { Menu as Base } from '@base-ui/react/menu'
-import { Check, MoreHorizontal } from 'lucide-react'
+import { Check, ChevronRight, MoreHorizontal } from 'lucide-react'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { SkeletonLines } from './skeleton'
 
-/** One entry of a menu: an action, a line between groups, or a row of skeleton bars while what it lists is read. */
+/**
+ * One entry of a menu: an action, one that opens a second menu beside it (`submenu`: on hover, or with the right arrow, Enter
+ * or a click; the left arrow and Esc close it), a line between groups, or a row of skeleton bars while what it lists is read.
+ */
 export type MenuEntry =
-  | { label: string; onSelect: () => void; destructive?: boolean; disabled?: boolean; hint?: string; /** Marks the entry that is current (a radio in a picker). */ checked?: boolean }
+  | { label: string; onSelect: () => void; destructive?: boolean; disabled?: boolean; hint?: string; /** A mark before the label (a vendor's). */ icon?: React.ReactNode; /** Marks the entry that is current (a radio in a picker). */ checked?: boolean }
+  | { label: string; submenu: MenuEntry[]; hint?: string; icon?: React.ReactNode; disabled?: boolean }
   | { heading: string }
   | { loading: string }
   | 'separator'
 
 const POPUP =
-  'z-50 min-w-48 origin-(--transform-origin) rounded-md border bg-popover p-1 text-[13px] text-foreground shadow-lg outline-none transition-[scale,opacity] duration-100 ease-out motion-reduce:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
+  'z-50 min-w-48 max-h-(--available-height) overflow-y-auto origin-(--transform-origin) rounded-md border bg-popover p-1 text-[13px] text-foreground shadow-lg outline-none transition-[scale,opacity] duration-100 ease-out motion-reduce:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
 const ITEM =
   'flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 outline-none select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground'
 
@@ -44,10 +48,31 @@ function Items({ entries }: { entries: MenuEntry[] }) {
       )
       if (group) group.push(row)
       else out.push(row)
+    } else if ('submenu' in e) {
+      const item = (
+        <Base.SubmenuRoot key={i}>
+          <Base.SubmenuTrigger disabled={e.disabled} label={e.label} className={cn(ITEM, 'data-popup-open:bg-accent')}>
+            {e.icon}
+            <span className="flex-1">{e.label}</span>
+            {e.hint && <span className="max-w-40 truncate text-xs text-muted-foreground">{e.hint}</span>}
+            <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
+          </Base.SubmenuTrigger>
+          <Base.Portal>
+            <Base.Positioner side="right" align="start" sideOffset={-2} alignOffset={-5} className="z-50">
+              <Base.Popup className={POPUP}>
+                <Items entries={e.submenu} />
+              </Base.Popup>
+            </Base.Positioner>
+          </Base.Portal>
+        </Base.SubmenuRoot>
+      )
+      if (group) group.push(item)
+      else out.push(item)
     } else {
       const radio = e.checked !== undefined
       const item = (
         <Base.Item key={i} disabled={e.disabled} onClick={e.onSelect} {...(radio ? { role: 'menuitemradio', 'aria-checked': e.checked } : {})} className={cn(ITEM, e.destructive && 'text-destructive')}>
+          {e.icon}
           <span className="flex-1">{e.label}</span>
           {e.hint && <span className="text-xs text-muted-foreground">{e.hint}</span>}
           {e.checked && <Check aria-hidden className="size-3.5" />}

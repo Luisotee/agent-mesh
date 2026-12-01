@@ -50,7 +50,9 @@ class RunSummaryTest {
 
     @Test fun `names where the mode comes from, and reads a project's mode for the select`() {
         assertEquals("Set for this run", modeSourceText("run"))
-        assertEquals("From the project", modeSourceText("project /w/app"))
+        assertEquals("Balanced, from the app project's default", modeSourceText("project /w/app", "balanced", "app"))
+        assertEquals("Balanced, from the project's default", modeSourceText("project", "balanced")) // no name known: not "the project project's"
+        assertEquals("Balanced, from the host default", modeSourceText("host", "balanced"))
         assertEquals("From the host default", modeSourceText("host"))
         assertEquals("budget", projectModeValue("budget")); assertEquals("inherit", projectModeValue(""))
         assertTrue(isModeValue("quality")); assertFalse(isModeValue("inherit"))
