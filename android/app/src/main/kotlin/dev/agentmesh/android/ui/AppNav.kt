@@ -162,10 +162,10 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         activity = { closeDrawer { nav.navigate(Routes.ACTIVITY) { launchSingleTop = true } } },
         openShell = { h, s -> closeDrawer { openShell(h, s) } },
         // A terminal in the project's folder: started on the host, then its screen. A refusal (an unknown folder, a device that may not) is said.
-        newShell = { h, repo ->
+        newShell = { h, repo, group ->
             scope.launch {
                 try {
-                    val sh = runtimes[h]?.openShell(repo) ?: return@launch
+                    val sh = runtimes[h]?.openShell(repo, group) ?: return@launch
                     container.prefs.markPhoneShell(h, sh.id)
                     closeDrawer { openShell(h, sh.id) }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { shellProblem = dev.agentmesh.android.chat.say(e) }
