@@ -52,7 +52,7 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   await expect.poll(() => fix.innerText()).toContain('repo')
   await page.screenshot({ path: path.join(shots, 'sidebar-projects.png') })
 
-  // The side panel shows the open lead's tree and its run total (nothing spent by a fake CLI).
+  // The side panel shows the open lead's tree and its summary.
   await lead.click()
   const side = page.getByRole('complementary', { name: 'Side panel' })
   const tree = side.getByRole('list', { name: 'Agent tree' })
@@ -61,7 +61,9 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   await resting.or(tree.getByRole('button', { name: /repo-fix/ })).first().waitFor()
   if (await resting.isVisible()) await resting.click()
   await tree.getByRole('button', { name: /repo-fix/ }).waitFor()
-  await expect.poll(() => side.getByRole('region', { name: 'Run total' }).innerText(), { timeout: 20_000 }).toContain('$0.00')
+  // The run's part on top: what it does now, its mode, and what it used of each subscription (a fake CLI may use none).
+  await expect.poll(() => side.getByRole('region', { name: 'Usage' }).innerText(), { timeout: 20_000 }).toMatch(/Nothing used yet|tokens|%/)
+  await side.getByRole('group', { name: 'Mode of this run' }).waitFor()
   expect(await side.getByRole('region', { name: 'Pull requests' }).innerText()).toContain('None yet')
   // The dock shows this run only.
   await expect.poll(() => page.getByRole('region', { name: 'Live dock' }).innerText()).toContain('in this run')

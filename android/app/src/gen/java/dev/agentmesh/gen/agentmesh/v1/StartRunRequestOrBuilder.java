@@ -51,4 +51,15 @@ public interface StartRunRequestOrBuilder extends
    * @return The autonomy.
    */
   dev.agentmesh.gen.agentmesh.v1.RunAutonomy getAutonomy();
+
+  /**
+   * <pre>
+   * Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+   * keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+   * </pre>
+   *
+   * <code>bool auto_title = 4 [json_name = "autoTitle"];</code>
+   * @return The autoTitle.
+   */
+  boolean getAutoTitle();
 }

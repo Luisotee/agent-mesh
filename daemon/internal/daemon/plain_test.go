@@ -295,3 +295,69 @@ func TestPlainAgentsSpawnedAtOnceAreNamedApart(t *testing.T) {
 		}
 	}
 }
+
+// A model switch of a plain agent stores no message: it would be the agent's first doorbell, which sends it to the
+// protocol's root parts, and it would then lead the run (`mesh brief` prints the root card).
+func TestSwitchingAPlainAgentSendsItNoMessage(t *testing.T) {
+	w := startReopen(t)
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	res, err := w.device.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
+		RunId: run.Id, Repo: gitRepo(t), Slug: "chat", Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: "claude", Plain: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	sw, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: before.Id, Model: "opus"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sw.Msg.Message != nil {
+		t.Errorf("the switch stored a message: %v", sw.Msg.Message)
+	}
+	after := w.waitReopened(t, before.Id, before.TerminalId)
+	if !after.Plain || after.Role != v1.AgentRole_AGENT_ROLE_ROOT || after.Model != "opus" {
+		t.Errorf("after the switch: %v", after)
+	}
+	msgs, err := w.d.Store().Read(ctx).Inbox(before.Id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 0 {
+		t.Errorf("the plain agent has mail: %v", msgs)
+	}
+
+	// A worker still hears who moved it.
+	lead, asLead := w.root(t, run.Id)
+	_ = lead
+	wres, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Slug: "w", Tier: "mid", Task: "work"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(wres.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	sw, err = w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: wres.Msg.Agent.Id, Model: "opus"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sw.Msg.Message == nil {
+		t.Errorf("a worker's switch stored no message")
+	}
+}
+
+func TestAPlainAgentsBriefIsNotTheRootCard(t *testing.T) {
+	w := startReset(t, daemon.ResetTimings{})
+	_, _, asPlain := w.plainRoot(t)
+	res, err := asPlain.GetBrief(context.Background(), connect.NewRequest(&v1.GetBriefRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := res.Msg.Text
+	if !strings.Contains(text, "you are a plain agent") {
+		t.Errorf("the brief does not say it: %s", text)
+	}
+	for _, not := range []string{"you are the run's root", "Root card", "mesh protocol"} {
+		if strings.Contains(text, not) {
+			t.Errorf("a plain agent's brief holds %q:\n%s", not, text)
+		}
+	}
+}

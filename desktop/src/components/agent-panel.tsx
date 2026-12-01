@@ -8,7 +8,6 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { AgentRole, MessageType } from '@/gen/agentmesh/v1/types_pb'
 import type { AgentTab, HostRuntime } from '@/model'
 import { ChatView } from './chat-view'
-import { RunOverview } from './run-overview'
 import { tiersOf } from './spawn-dialogs'
 import { TerminalView } from './terminal-view'
 import { ShellPanel } from './shell-panel'
@@ -18,7 +17,7 @@ import { isShellTab } from '@/shells'
 /**
  * One agent: its chat, or its own CLI in its place (the Chat | CLI switch of the tab bar, or of a split pane's title row,
  * kept for the prompts and dialogs only the CLI shows). It has no header of its own: its name and state are on its tab,
- * its status under the conversation, its menu on the tab; what the overview listed is the side panel's Details.
+ * its status under the conversation, its menu on the tab; the run's summary is the side panel's.
  */
 export function AgentPanel(props: { host: HostRuntime; agentId: string; view?: { tab: AgentTab; setTab(t: AgentTab): void } }) {
   // A project shell's tab is shown by the same panes as an agent's.
@@ -44,18 +43,9 @@ function AgentBody({ host, agentId, view }: { host: HostRuntime; agentId: string
   // A restored tab shows before the host's first snapshot: its agent is not missing, only not here yet.
   if (!agent) return <Empty>{synced ? "That agent isn't on this host any more." : 'Connecting to the host…'}</Empty>
   const hasTerminal = canTerminal && !!agent.terminalId
-  // Only a lead has its run's overview; any other agent falls back to its chat.
-  const isLead = agent.role === AgentRole.ROOT
-  const wanted = viewShown(tab, hasTerminal)
-  const shown = !isLead && wanted === 'run' ? 'chat' : wanted
+  const shown = viewShown(tab, hasTerminal)
   return (
     <article aria-label={agent.name} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
-      {isLead && shown === 'run' && (
-        <section className="flex min-h-0 flex-1 flex-col">
-          {/* Mounted only while it is the view: a hidden one would read (and advance the device's "since" cursor) for every run event. */}
-          <RunOverview host={host} runId={agent.runId} />
-        </section>
-      )}
       <ChatView host={host} agentId={agent.id} active={shown === 'chat'} onTerminal={() => setTab('terminal')} />
       {hasTerminal && hadTerminal && <TerminalView host={host} agentId={agent.id} active={shown === 'terminal'} />}
     </article>

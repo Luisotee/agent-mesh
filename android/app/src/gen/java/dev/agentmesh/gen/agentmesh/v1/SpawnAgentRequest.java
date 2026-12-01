@@ -31,6 +31,7 @@ public  final class SpawnAgentRequest extends
     profile_ = "";
     execProfile_ = "";
     host_ = "";
+    group_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1399,6 +1400,160 @@ public  final class SpawnAgentRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     host_ = value.toStringUtf8();
+
+  }
+
+  public static final int LAUNCH_FIELD_NUMBER = 21;
+  private dev.agentmesh.gen.agentmesh.v1.LaunchArgs launch_;
+  /**
+   * <pre>
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+   * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+   * permission, plugin and MCP flags).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+   */
+  @java.lang.Override
+  public boolean hasLaunch() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+   * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+   * permission, plugin and MCP flags).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch() {
+    return launch_ == null ? dev.agentmesh.gen.agentmesh.v1.LaunchArgs.getDefaultInstance() : launch_;
+  }
+  /**
+   * <pre>
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+   * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+   * permission, plugin and MCP flags).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+   */
+  private void setLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+    java.util.Objects.requireNonNull(value);
+    launch_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+   * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+   * permission, plugin and MCP flags).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+    java.util.Objects.requireNonNull(value);
+    if (launch_ != null &&
+        launch_ != dev.agentmesh.gen.agentmesh.v1.LaunchArgs.getDefaultInstance()) {
+      launch_ =
+        dev.agentmesh.gen.agentmesh.v1.LaunchArgs.newBuilder(launch_).mergeFrom(value).buildPartial();
+    } else {
+      launch_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+   * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+   * permission, plugin and MCP flags).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+   */
+  private void clearLaunch() {
+    launch_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int GROUP_FIELD_NUMBER = 22;
+  private java.lang.String group_;
+  /**
+   * <pre>
+   * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+   * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+   * </pre>
+   *
+   * <code>string group = 22 [json_name = "group"];</code>
+   * @return The group.
+   */
+  @java.lang.Override
+  public java.lang.String getGroup() {
+    return group_;
+  }
+  /**
+   * <pre>
+   * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+   * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+   * </pre>
+   *
+   * <code>string group = 22 [json_name = "group"];</code>
+   * @return The bytes for group.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGroupBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(group_);
+  }
+  /**
+   * <pre>
+   * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+   * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+   * </pre>
+   *
+   * <code>string group = 22 [json_name = "group"];</code>
+   * @param value The group to set.
+   */
+  private void setGroup(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    group_ = value;
+  }
+  /**
+   * <pre>
+   * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+   * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+   * </pre>
+   *
+   * <code>string group = 22 [json_name = "group"];</code>
+   */
+  private void clearGroup() {
+
+    group_ = getDefaultInstance().getGroup();
+  }
+  /**
+   * <pre>
+   * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+   * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+   * </pre>
+   *
+   * <code>string group = 22 [json_name = "group"];</code>
+   * @param value The bytes for group to set.
+   */
+  private void setGroupBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    group_ = value.toStringUtf8();
 
   }
 
@@ -2905,6 +3060,169 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+     * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+     * permission, plugin and MCP flags).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+     */
+    @java.lang.Override
+    public boolean hasLaunch() {
+      return instance.hasLaunch();
+    }
+    /**
+     * <pre>
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+     * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+     * permission, plugin and MCP flags).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch() {
+      return instance.getLaunch();
+    }
+    /**
+     * <pre>
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+     * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+     * permission, plugin and MCP flags).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+     */
+    public Builder setLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+      copyOnWrite();
+      instance.setLaunch(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+     * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+     * permission, plugin and MCP flags).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+     */
+    public Builder setLaunch(
+        dev.agentmesh.gen.agentmesh.v1.LaunchArgs.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLaunch(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+     * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+     * permission, plugin and MCP flags).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+     */
+    public Builder mergeLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+      copyOnWrite();
+      instance.mergeLaunch(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+     * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+     * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+     * permission, plugin and MCP flags).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+     */
+    public Builder clearLaunch() {  copyOnWrite();
+      instance.clearLaunch();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+     * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+     * </pre>
+     *
+     * <code>string group = 22 [json_name = "group"];</code>
+     * @return The group.
+     */
+    @java.lang.Override
+    public java.lang.String getGroup() {
+      return instance.getGroup();
+    }
+    /**
+     * <pre>
+     * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+     * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+     * </pre>
+     *
+     * <code>string group = 22 [json_name = "group"];</code>
+     * @return The bytes for group.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGroupBytes() {
+      return instance.getGroupBytes();
+    }
+    /**
+     * <pre>
+     * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+     * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+     * </pre>
+     *
+     * <code>string group = 22 [json_name = "group"];</code>
+     * @param value The group to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGroup(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGroup(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+     * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+     * </pre>
+     *
+     * <code>string group = 22 [json_name = "group"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGroup() {
+      copyOnWrite();
+      instance.clearGroup();
+      return this;
+    }
+    /**
+     * <pre>
+     * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+     * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+     * </pre>
+     *
+     * <code>string group = 22 [json_name = "group"];</code>
+     * @param value The bytes for group to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGroupBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGroupBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -2942,12 +3260,14 @@ public  final class SpawnAgentRequest extends
             "profile_",
             "execProfile_",
             "host_",
+            "launch_",
+            "group_",
           };
           java.lang.String info =
-              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
-              "\u0012\u0208\u0013\u0208\u0014\u0208";
+              "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

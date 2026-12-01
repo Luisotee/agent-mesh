@@ -708,8 +708,8 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if picks > 1 {
 		return nil, invalid("give one of a tier, a model, a profile or next")
 	}
-	if picks == 0 && m.Effort == "" {
-		return nil, invalid("give a tier, a model, an effort, or next (the next model of its chain)")
+	if picks == 0 && m.Effort == "" && m.Launch == nil {
+		return nil, invalid("give a tier, a model, an effort, launch arguments, or next (the next model of its chain)")
 	}
 	if m.Effort != "" && !validEffort(m.Effort) {
 		return nil, invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
@@ -870,7 +870,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					was, a.Kind, phaseTier, strings.Join(chain, ", "), a.Name)
 			}
 		default:
-			effort = m.Effort
+			if m.Effort != "" || m.Launch == nil {
+				effort = m.Effort
+			} // else: launch arguments alone keep the model and its effort
 			// The same model, so a free one its repo now refuses stays refused.
 			if err := d.checkKept(tx.Reader, a, model); err != nil {
 				return err
@@ -880,19 +882,43 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if executing {
 			nowProfile = a.ExecProfile
 		}
-		if model == was && effort == wasEffort && nowProfile == wasProfile {
+		launchChanged := false
+		if m.Launch != nil {
+			if err := d.checkLaunch(a.Kind, m.Launch.Args); err != nil {
+				return err
+			}
+			next := d.keepGroupDirs(a, m.Launch.Args)
+			launchChanged = !slices.Equal(a.LaunchArgs, next)
+			a.LaunchArgs = next
+		}
+		if model == was && effort == wasEffort && nowProfile == wasProfile && !launchChanged {
+			if m.Launch != nil {
+				return failedPrecondition("%s already starts with these launch arguments", a.Name)
+			}
 			return failedPrecondition("%s already runs on %s at %s effort", a.Name, model, effort)
 		}
-		why, body := "moved", fmt.Sprintf("You are now on %s at %s effort, in the same conversation (your parent "+
-			"moved you). Continue exactly where you stopped.", model, effort)
+		// Who moved it: a device is the user (a root has no parent to be moved by), an agent is its parent.
+		by := "your parent moved you"
+		if !IsAgent(actor.GetClass()) {
+			by = "the user moved you from an app"
+		}
+		why, body := "moved", fmt.Sprintf("You are now on %s at %s effort, in the same conversation (%s). "+
+			"Continue exactly where you stopped.", model, effort, by)
 		if m.Next {
 			why, body = "quota", fmt.Sprintf("Your previous model (%s) hit its quota; you are now on %s, in the same "+
 				"conversation. Continue exactly where you stopped.", was, model)
 		}
+		if launchChanged && model == was && effort == wasEffort {
+			why = "launch"
+			body = "You were restarted with new launch arguments, in the same conversation. Continue exactly where you stopped."
+		}
 		// An info, not a task: it doesn't end a plan phase's wait for approval (a planner switched before it is
-		// approved is still approved on its plan).
-		if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
-			return err
+		// approved is still approved on its plan). A plain agent is the user's own conversation and gets none: the
+		// message would be its first doorbell, and it would read the mesh's protocol and act as a lead (`mesh brief`).
+		if !a.Plain {
+			if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
+				return err
+			}
 		}
 		if out.Reopen, err = requestReopen(tx, a, model, effort, deny, why, m.Why); err != nil {
 			return err
@@ -1069,6 +1095,11 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if !stopped(a0) {
 		return nil, failedPrecondition("%s is running: resume is for a stopped agent (switch moves a running one)", a0.Name)
 	}
+	if m.Launch != nil {
+		if err := d.checkLaunch(a0.Kind, m.Launch.Args); err != nil {
+			return nil, err
+		}
+	}
 	if hasMCPFlag {
 		if !clearMCP {
 			if err := d.checkMCP(ctx, a0.Kind, a0.Repo, reqMCP); err != nil {
@@ -1206,6 +1237,9 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 						return err
 					}
 				}
+				if m.Launch != nil {
+					a.LaunchArgs = d.keepGroupDirs(a, m.Launch.Args) // an empty list clears them, but a super project's folders stay
+				}
 				if hasMCPFlag {
 					if clearMCP {
 						a.Mcp, a.McpAll = nil, false
@@ -1272,6 +1306,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				About:              a.About, // the job it was started for goes on, unless this task says otherwise
 				AboutSource:        a.AboutSource,
 				Mcp:                slices.Clone(a.Mcp), // the servers its spawn named: the new launch loads them too
+				LaunchArgs:         slices.Clone(a.LaunchArgs),
 				AddedTools:         slices.Clone(a.AddedTools),
 				ToolsAdded:         a.ToolsAdded,
 				McpAll:             a.McpAll,
@@ -1291,6 +1326,9 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			// lifts or keeps its list as the task says).
 			if task != "" && d.becomesWorker(tx.Reader, created, task) {
 				created.Role = v1.AgentRole_AGENT_ROLE_WORKER
+			}
+			if m.Launch != nil {
+				created.LaunchArgs = d.keepGroupDirs(a, m.Launch.Args)
 			}
 			if hasMCPFlag {
 				if clearMCP {

@@ -986,3 +986,23 @@ opencode/beam-free
 		}
 	}
 }
+
+func TestPlanLaunchAppendsExtraArgsLast(t *testing.T) {
+	a := New()
+	a.ListModels = func(context.Context, string, map[string]string) (string, error) { return sampleVerboseListing, nil }
+	root := t.TempDir()
+	for _, standalone := range []bool{false, true} {
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "a1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: filepath.Join(root, "wt"), Repo: filepath.Join(root, "proj"),
+			Binary: "/opt/opencode", Model: "opencode/beam-free", Effort: "high", SkipPermissions: true, Standalone: standalone, ResumeSessionId: "conv-9",
+			Env: map[string]string{"HOME": root}, ExtraArgs: []string{"--print-logs"},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		argv := res.Msg.Argv
+		if argv[len(argv)-1] != "--print-logs" {
+			t.Errorf("standalone=%v: argv %v", standalone, argv)
+		}
+	}
+}

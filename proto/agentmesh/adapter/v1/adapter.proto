@@ -82,6 +82,9 @@ message PlanLaunchRequest {
   // Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The
   // adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.
   int32 compact_at = 18;
+  // The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
+  // daemon has already refused the flags the adapter owns.
+  repeated string extra_args = 19;
 }
 
 // LeanLaunch is the policy of a lean Claude session (design §11 of docs/design.md): tools, skills and plugins

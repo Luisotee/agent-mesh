@@ -19,7 +19,7 @@ import { AgentRole } from './gen/agentmesh/v1/types_pb'
 import { activate, cycleTab, closeTab, projectTabs, emptyWorkspace, focusPane, forgetHost, noteSpawned, pinSplit, pruneDismissed, setPaneTab, splitAtEdge, tabKey, unsplit, type Edge, type SplitDir, type TabRef, type WorkspaceState } from './workspace'
 import { LAYOUT_KEY, layoutOf, parseLayout, pruneHost, restoreOf } from './layout'
 import { agentProject } from './sidebar'
-import { repoName } from './derive'
+import { repoName, type JumpTarget } from './derive'
 import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } from './shells'
 import { closeShell as callCloseShell, listShells, openShell, spawnAgent, startRun, stopRun } from './actions'
 import type { Shell } from './gen/agentmesh/v1/mesh_pb'
@@ -173,8 +173,6 @@ export interface AppState extends WorkspaceState {
   composerFill?: { agentId: string; text: string; /** Images to put back in its strip (a rewound prompt's), by host path. */ images?: string[] }
   /** The main pane shows the host's quota usage and spend. */
   usageOpen: boolean
-  /** The main pane shows the host's schedules and their history. */
-  schedulesOpen: boolean
   /** The tab being dragged (not kept: it only shows the edges a tab can be dropped on). */
   dragTab?: TabRef
   /** Views an agent or the CLI asked the app to show, waiting for the user to open or dismiss them (the toasts). */
@@ -193,8 +191,8 @@ export interface AppState extends WorkspaceState {
   closingShell?: TabRef
 }
 
-/** An agent's views: its chat, its own CLI, and (a lead only) its run's overview. */
-export type AgentTab = 'chat' | 'terminal' | 'run'
+/** An agent's views: its chat, and its own CLI. (A run's summary is the side panel's.) */
+export type AgentTab = 'chat' | 'terminal'
 
 export interface AppModel {
   store: StoreApi<AppState>
@@ -268,8 +266,6 @@ export interface AppModel {
   /** Shows or hides the grid of every live agent. */
   openWatch(open: boolean): void
   openUsage(open: boolean): void
-  /** The main pane shows the host's schedules. */
-  openSchedules(open: boolean): void
   /** Shows what a toast names and takes the toast away. */
   openViewRequest(id: number): void
   clearFocusMessage(): void
@@ -355,15 +351,24 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       return
     case 'run': {
       const lead = Object.values(s.agents).find((a) => a.runId === v.target && a.role === AgentRole.ROOT)
-      // The run's overview is a view of its lead (a run with no agent yet has none: the project shows).
-      if (lead) app.selectAgent(hostId, lead.id, 'run')
-      else if (s.runs[v.target]) app.selectHost(hostId)
+      // The run's summary is the side panel of its lead's chat (a run with no agent yet has none: the project shows).
+      if (lead) {
+        app.selectAgent(hostId, lead.id)
+        app.setPanel(true)
+      } else if (s.runs[v.target]) app.selectHost(hostId)
       return
     }
     case 'settings':
       app.selectHost(hostId)
       app.openSettings(true, v.target)
   }
+}
+
+/** Goes to where something waits for the user: a message's card in its agent's chat, an agent's chat or terminal, or a pull request (its owner, with the side panel). */
+export function jumpTo(app: AppModel, hostId: string, t: JumpTarget): void {
+  if (t.kind === 'message') app.focusOnMessage({ hostId, id: t.messageId })
+  app.selectAgent(hostId, t.agentId, t.kind === 'terminal' ? 'terminal' : t.kind === 'pr' ? undefined : 'chat')
+  if (t.kind === 'pr') app.setPanel(true)
 }
 
 /** What went wrong opening the setup agent, in words the user can act on. */
@@ -375,7 +380,7 @@ export function setupMessage(e: unknown): string {
 
 /** The app's own state: which hosts, and what is selected. Everything else lives on a host. */
 export function createAppModel(api: DesktopApi): AppModel {
-  const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, hidden: {}, closedTabs: [], panelOpen: true, workspaceOpen: false, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
+  const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, hidden: {}, closedTabs: [], panelOpen: true, workspaceOpen: false, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
   const set = store.setState
   // What the tray shows: how many things wait on the user across the hosts, and what closing the window does
   // (the first host's `app.tray.close_to_tray`: the tray is the app's, not one host's).
@@ -450,7 +455,7 @@ export function createAppModel(api: DesktopApi): AppModel {
     )
   api.shell.onNotificationClick((c) => {
     // A click on a notification of a host that has since been removed goes nowhere.
-    if (store.getState().hosts.some((h) => h.info.id === c.hostId)) set((s) => ({ ...activate(s, c.hostId, c.agentId, c.tab), settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false }))
+    if (store.getState().hosts.some((h) => h.info.id === c.hostId)) set((s) => ({ ...activate(s, c.hostId, c.agentId, c.tab), settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false }))
   })
   /** Takes a host the main process saved and connects to it; `openSetup`: opens the setup chat. */
   async function adopt(info: HostInfo, openSetup = false) {
@@ -506,7 +511,7 @@ export function createAppModel(api: DesktopApi): AppModel {
         // Put them in the host's state now, so the tab doesn't say "not on this host" until the event arrives.
         host.store.setState((st) => ({ agents: { ...st.agents, [agent.id]: agent }, runs: run ? { ...st.runs, [run.id]: run } : st.runs }))
         set((st) => ({ setupError: st.setupError?.hostId === hostId ? undefined : st.setupError }))
-        set((st) => ({ ...activate(st, hostId, agent.id, 'chat'), hostId, settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false }))
+        set((st) => ({ ...activate(st, hostId, agent.id, 'chat'), hostId, settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false }))
       } catch (e) {
         set({ setupError: { hostId, message: setupMessage(e) } })
       }
@@ -530,10 +535,10 @@ export function createAppModel(api: DesktopApi): AppModel {
       configure()
     },
     selectHost: (id) =>
-      set((s) => ({ hostId: id, agentId: undefined, settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false, views: s.hostId && s.agentId ? { ...s.views, [tabKey({ hostId: s.hostId, agentId: s.agentId })]: s.tab } : s.views })),
+      set((s) => ({ hostId: id, agentId: undefined, settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, views: s.hostId && s.agentId ? { ...s.views, [tabKey({ hostId: s.hostId, agentId: s.agentId })]: s.tab } : s.views })),
     selectAgent: (hostId, agentId, tab) =>
-      set((s) => (agentId ? { ...activate(s, hostId, agentId, tab), settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false } : { hostId, agentId: undefined, tab: tab ?? 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false })),
-    openSettings: (open, query = '') => set({ settingsOpen: open, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false, settingsQuery: open ? query : '' }),
+      set((s) => (agentId ? { ...activate(s, hostId, agentId, tab), settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false } : { hostId, agentId: undefined, tab: tab ?? 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false })),
+    openSettings: (open, query = '') => set({ settingsOpen: open, pairOpen: false, watchOpen: false, usageOpen: false, settingsQuery: open ? query : '' }),
     openPalette: (open) => set({ paletteOpen: open }),
     openFind: (findOpen) => set({ findOpen }),
     setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
@@ -560,10 +565,9 @@ export function createAppModel(api: DesktopApi): AppModel {
     openMessage: (messageTo) => set({ messageTo }),
     openRewind: (rewindFor) => set({ rewindFor }),
     openWorkspace: (workspaceOpen, runId, at) => set({ workspaceOpen, workspaceRun: workspaceOpen ? runId : undefined, workspaceRepo: workspaceOpen ? at?.repo : undefined, workspaceHost: workspaceOpen ? at?.hostId : undefined }),
-    openPairing: (open) => set({ pairOpen: open, settingsOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false }),
-    openWatch: (open) => set({ watchOpen: open, settingsOpen: false, pairOpen: false, usageOpen: false, schedulesOpen: false }),
-    openUsage: (open) => set({ usageOpen: open, settingsOpen: false, pairOpen: false, watchOpen: false, schedulesOpen: false }),
-    openSchedules: (open) => set({ schedulesOpen: open, settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false }),
+    openPairing: (open) => set({ pairOpen: open, settingsOpen: false, watchOpen: false, usageOpen: false }),
+    openWatch: (open) => set({ watchOpen: open, settingsOpen: false, pairOpen: false, usageOpen: false }),
+    openUsage: (open) => set({ usageOpen: open, settingsOpen: false, pairOpen: false, watchOpen: false }),
     setTab: (tab) => set({ tab }),
     loadShells: async (hostId) => {
       const h = store.getState().hosts.find((x) => x.info.id === hostId)
@@ -665,7 +669,7 @@ export function createAppModel(api: DesktopApi): AppModel {
       }),
     cycleTab: (by) => {
       const next = cycleTab(store.getState(), by, shownTabs(store.getState()))
-      if (next) set((s) => ({ ...activate(s, next.hostId, next.agentId), settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, schedulesOpen: false }))
+      if (next) set((s) => ({ ...activate(s, next.hostId, next.agentId), settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false }))
     },
     setDock: (open) => set(open ? { dockOpen: true, dockBadge: 0 } : { dockOpen: false }),
     pinSplit: (hostId, agentId) => set((s) => pinSplit(s, { hostId, agentId })),

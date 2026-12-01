@@ -5,7 +5,7 @@ import type { OverviewSince, RunOverview } from './gen/agentmesh/v1/mesh_pb'
  * (`GetRunOverview`); nothing here asks it for anything.
  */
 export interface OverviewCounts {
-  /** Things that wait on the user or the lead (plans, questions, prompts). */
+  /** Things that wait on the user: what the lead can do itself (its workers' plans, questions and tool prompts) is left out. */
   needs: number
   /** Agents starting or working. */
   working: number
@@ -16,7 +16,7 @@ export interface OverviewCounts {
 }
 
 export function overviewCounts(o: Pick<RunOverview, 'needsYou' | 'working' | 'trouble' | 'donePrs'>): OverviewCounts {
-  return { needs: o.needsYou.length, working: o.working.length, trouble: o.trouble.length, merged: o.donePrs.filter((p) => p.pullRequest?.state === 'merged').length }
+  return { needs: o.needsYou.filter((w) => w.forUser).length, working: o.working.length, trouble: o.trouble.length, merged: o.donePrs.filter((p) => p.pullRequest?.state === 'merged').length }
 }
 
 /** "2 working · 3 merged · 1 needs you", for a card or a header; empty when nothing of it is non-zero. */

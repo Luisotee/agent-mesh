@@ -8,8 +8,13 @@ const list = (n: number) => Array.from({ length: n }, () => ({})) as never[]
 const prs = (n: number, state = 'merged') => Array.from({ length: n }, () => create(OverviewPRSchema, { pullRequest: create(PullRequestSchema, { state }) }))
 
 describe('the overview sentences', () => {
+  it('counts only what waits on the user as needing them, not what the lead handles', () => {
+    const rows = [{ forUser: true }, { forUser: false }, { forUser: false }] as never[]
+    expect(overviewCounts({ needsYou: rows, working: list(0), trouble: list(0), donePrs: [] }).needs).toBe(1)
+  })
+
   it('counts what the user acts on and stays quiet about the rest', () => {
-    expect(overviewCounts({ needsYou: list(2), working: list(3), trouble: list(0), donePrs: [...prs(2), ...prs(1, 'closed')] })).toEqual({ needs: 2, working: 3, trouble: 0, merged: 2 })
+    expect(overviewCounts({ needsYou: list(2).map(() => ({ forUser: true })) as never[], working: list(3), trouble: list(0), donePrs: [...prs(2), ...prs(1, 'closed')] })).toEqual({ needs: 2, working: 3, trouble: 0, merged: 2 })
     expect(countsLine({ needs: 1, working: 2, trouble: 0, merged: 3 })).toBe('2 working · 3 merged · 1 needs you')
     expect(countsLine({ needs: 2, working: 0, trouble: 0, merged: 0 })).toBe('2 need you')
     expect(countsLine({ needs: 0, working: 0, trouble: 0, merged: 0 })).toBe('')

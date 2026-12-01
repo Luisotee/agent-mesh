@@ -30,6 +30,7 @@ class NoticeTest {
         assertEquals(NoticeKind.Plan, n.kind); assertEquals("shop-fix sent a plan", n.title); assertEquals("Change the typo", n.body)
         assertEquals("w1", n.agentId); assertEquals(Tab.Chat, n.tab); assertEquals(1L, n.seq)
         assertEquals(Tab.Terminal, notice(userNotice(2, "input", tab = "terminal", at = now))!!.tab)
+        assertEquals(Tab.Details, notice(userNotice(3, "ready", at = now))!!.tab) // a pull request ready to merge: its owner's Details
     }
 
     @Test fun `a notice that is not for the user, one of a kind this app does not know, and one about no agent are the Activity list's alone`() {
