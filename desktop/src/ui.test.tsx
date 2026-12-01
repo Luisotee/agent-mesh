@@ -2779,7 +2779,7 @@ describe('Project shells', () => {
   it('opens a plain agent\'s draft from the +, and starts it on the first message: a run of its own and a root with no task, flagged plain, then the prompt; a refusal stops the run and keeps the draft', async () => {
     const { client, wrap, model } = shells()
     client.startRun.mockResolvedValue({ run: { id: 'r9' } })
-    client.spawnAgent.mockResolvedValue({ agent: { id: 'a9' } })
+    client.spawnAgent.mockResolvedValue({ agent: { id: 'a9', runId: 'r9', repo: '/p/app', name: 'agy', kind: 'agy', role: AgentRole.ROOT } })
     const stopRun = vi.fn(async () => ({}))
     const promptAgent = vi.fn(async () => ({}))
     Object.assign(client, { stopRun, promptAgent })
@@ -2807,7 +2807,7 @@ describe('Project shells', () => {
   it('stops the run it made when the host answers a chat in the setup project with the setup agent, which has a run of its own', async () => {
     const { client, model } = shells()
     client.startRun.mockResolvedValue({ run: { id: 'r9' } })
-    client.spawnAgent.mockResolvedValue({ agent: { id: 'setup-agent', runId: 'rsetup' } })
+    client.spawnAgent.mockResolvedValue({ agent: { id: 'setup-agent', runId: 'rsetup', repo: '/s/setup', name: 'setup', kind: 'claude', role: AgentRole.ROOT } })
     const stopRun = vi.fn(async () => ({}))
     const promptAgent = vi.fn(async () => ({}))
     Object.assign(client, { stopRun, promptAgent })
