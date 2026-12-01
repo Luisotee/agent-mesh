@@ -1084,7 +1084,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 				gw.ResetsAt = timestamppb.New(w.ResetsAt)
 			}
 			gw.Elapsed = goWindowElapsed(w, nowGo)
-			gw.Pace = goPace(w.Percent, gw.Elapsed)
+			gw.Pace = paceLean(w.Percent, gw.Elapsed)
 			out.Go = append(out.Go, gw)
 		}
 	} else {

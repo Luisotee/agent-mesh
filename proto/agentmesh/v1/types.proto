@@ -45,6 +45,9 @@ message Run {
   string headline = 9;
   google.protobuf.Timestamp headline_at = 10;
   int64 headline_seq = 11;
+  // The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+  // repo's own mode, else the host's `mode` setting.
+  string mode = 12;
 }
 
 // A choice the lead made that the user may want to revisit (`RecordDecision`), newest first in the run's overview.
@@ -370,6 +373,7 @@ message Event {
     RunHeadlineChanged run_headline_changed = 44;
     AgentAboutChanged agent_about_changed = 45;
     DecisionRecorded decision_recorded = 46;
+    ModeChanged mode_changed = 47;
   }
 }
 
@@ -437,6 +441,13 @@ message AgentAboutChanged {
 // The lead recorded a decision (`RecordDecision`).
 message DecisionRecorded {
   RunDecision decision = 1;
+}
+
+// A mode was set (`SetMode`): a run's own (`repo` empty; `mode` empty when it went back to following its repo's and the
+// host's) or a repo's (`repo` its top folder; the event is not tied to a run).
+message ModeChanged {
+  string mode = 1;
+  string repo = 2;
 }
 
 // A run's title changed (`RenameRun`).

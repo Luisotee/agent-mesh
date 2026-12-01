@@ -86,7 +86,8 @@ func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListP
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			pr := &v1.Project{Path: p, Name: filepath.Base(p), InReposDir: inDir[p]}
+			pm, _ := d.projectMode(d.store.Read(ctx), p)
+			pr := &v1.Project{Path: p, Name: filepath.Base(p), InReposDir: inDir[p], Mode: pm}
 			if t, ok := used[p]; ok {
 				pr.LastUsed = timestamppb.New(t)
 			}

@@ -74,6 +74,70 @@ func paceOf(used float64, resets time.Time, window time.Duration, now time.Time)
 		used, elapsed, ago(runsOutIn), ago(left-runsOutIn))
 }
 
+// paceLean says whether a window's use runs ahead of its elapsed time or well under it ("ahead", "under", "").
+func paceLean(used, elapsed float64) string {
+	if used >= 30 && used-elapsed >= 15 {
+		return "ahead"
+	}
+	if elapsed >= 50 && elapsed > 0 && used/elapsed*100 <= 60 {
+		return "under"
+	}
+	return ""
+}
+
+// paceLines are the root's brief lines on the pools running ahead of their window or well under it, from the cached
+// meters only (a brief makes no network call): where to move work (an "ahead" pool) and where there is room (an
+// "under" one). In budget mode only the "ahead" lines are told: a pool with room is not a reason to spend it.
+func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
+	now := d.now()
+	var out []string
+	add := func(name string, used, elapsed float64, ahead, under string) {
+		line := fmt.Sprintf("%s %.0f%% used, %.0f%% of its window gone: ", name, used, elapsed)
+		switch paceLean(used, elapsed) {
+		case "ahead":
+			out = append(out, line+"ahead of its pace; "+ahead)
+		case "under":
+			if mode != modeBudget {
+				out = append(out, line+"well under its pace; "+under)
+			}
+		}
+	}
+	if snap := d.claudeUsage(ctx, false, false); snap != nil {
+		for _, key := range []string{"five_hour", "seven_day"} {
+			w, ok := snap.Windows[key]
+			if !ok || claudeWindowStale(w, now) {
+				continue
+			}
+			if rt, ok := parseClaudeReset(w.Resets); ok {
+				elapsed, _ := paceOf(w.Used, rt, windowOf(key != "five_hour"), now)
+				name := "Claude 5h"
+				if key == "seven_day" {
+					name = "Claude week"
+				}
+				add(name, w.Used, elapsed, "move work to its first non-Claude option", "room to move work up to Claude")
+			}
+		}
+	}
+	if rows, at := d.cachedAgyUsageRows(now); !at.IsZero() {
+		for _, row := range rows {
+			if rt, ok := parseAgyReset(row.Resets, at); ok {
+				used := float64(100 - row.Left)
+				elapsed, _ := paceOf(used, rt, windowOf(row.Weekly()), now)
+				add("agy "+row.Group+" "+row.Label, used, elapsed, "move its work to the next option", "room for more on agy")
+			}
+		}
+	}
+	if m, ok := readGoMeter(d.paths.GoUsage()); ok {
+		for _, w := range m.Windows {
+			if w.Status != "" && w.Status != "ok" {
+				continue
+			}
+			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), "move its work to the free models", "room for more on DeepSeek on Go")
+		}
+	}
+	return out
+}
+
 // claudePool is a Claude window's pool name; only the five-hour and seven-day windows are pools of their own (the
 // Opus and Sonnet weeklies are slices of the seven-day one).
 func claudePool(key string) string {

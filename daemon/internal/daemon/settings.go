@@ -82,6 +82,9 @@ func (d *Daemon) readSetting(r store.Reader, l settings.Leaf) (*v1.Setting, erro
 func (d *Daemon) leaf(key string) (settings.Leaf, error) {
 	l, ok := d.schema.Lookup(key)
 	if !ok {
+		if key == "tier_lean" {
+			return l, notFound("tier_lean is now `mode` (budget, balanced, quality; thrifty is budget): `mesh set mode <mode>`, or `mesh mode` for a run or a repo")
+		}
 		return l, notFound("no setting %q (mesh settings lists them)", key)
 	}
 	return l, nil

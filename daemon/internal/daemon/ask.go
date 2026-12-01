@@ -54,10 +54,13 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 			}
 		}
 		if sz, ok := sizes[m.Size]; ok && m.Tier == "" && m.Model == "" {
-			t, err := d.reviewTier(d.store.Read(ctx), sz)
+			rd := d.store.Read(ctx)
+			t, err := d.reviewTier(rd, sz)
 			if err != nil {
 				return nil, err
 			}
+			top, _ := d.repoTop(ctx, m.Repo) // the repo's own mode; a repo that can't be resolved is the host's
+			t = modeTier(leanOf(d.modeFor(rd, actor.RunId, top)), t)
 			m.Tier = t
 		}
 	}
@@ -481,7 +484,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	var notes []string
 	if relay != nil && relay.pick != nil {
 		picks = []reviewerPick{*relay.pick} // the relay chose its reviewer and its model itself (relayStep)
-	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, d.reviewAuthor(ctx, r, actor, top, pr.HeadRef), earlier, top); err != nil {
+	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, d.reviewAuthor(ctx, r, actor, top, pr.HeadRef), earlier, top, leanOf(d.modeFor(r, actor.RunId, top))); err != nil {
 		return nil, err
 	}
 	tags := pickTags(picks)

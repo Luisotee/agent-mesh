@@ -421,6 +421,11 @@ public interface MeshServiceClientInterface {
   public suspend fun setReserve(request: SetReserveRequest, headers: Headers = emptyMap()): ResponseMessage<SetReserveResponse>
 
   /**
+   *  Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+   */
+  public suspend fun setMode(request: SetModeRequest, headers: Headers = emptyMap()): ResponseMessage<SetModeResponse>
+
+  /**
    *  Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
    *  again; a round of reviewers is collected into one answers file and one message to you.
    */

@@ -1125,6 +1125,21 @@ public class MeshServiceClient(
 
 
   /**
+   *  Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+   */
+  override suspend fun setMode(request: SetModeRequest, headers: Headers): ResponseMessage<SetModeResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetMode",
+      dev.agentmesh.gen.agentmesh.v1.SetModeRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetModeResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
    *  again; a round of reviewers is collected into one answers file and one message to you.
    */
