@@ -11,6 +11,8 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecidePermission
+  /agentmesh.v1.MeshService/DeleteKnowledgeHost
+  /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/DeleteProfile
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/GetAgent
@@ -25,6 +27,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/HoldPullRequest
   /agentmesh.v1.MeshService/ImportPeers
   /agentmesh.v1.MeshService/InterruptAgent
+  /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListAgentCommands
   /agentmesh.v1.MeshService/ListAgentWaits
   /agentmesh.v1.MeshService/ListAgents
@@ -32,6 +35,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
+  /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListPeers
@@ -62,8 +66,11 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/ScanKnowledgeFile
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetKnowledgeHost
+  /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
@@ -87,8 +94,10 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/Hello
+  /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListAsks
+  /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
@@ -180,6 +189,8 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
   /agentmesh.v1.MeshService/DecidePermission
+  /agentmesh.v1.MeshService/DeleteKnowledgeHost
+  /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/DeleteProfile
   /agentmesh.v1.MeshService/DeleteRun
   /agentmesh.v1.MeshService/DeleteSchedule
@@ -201,6 +212,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ImportSettings
   /agentmesh.v1.MeshService/InstallPlugin
   /agentmesh.v1.MeshService/InterruptAgent
+  /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListAgentCommands
   /agentmesh.v1.MeshService/ListAgentWaits
   /agentmesh.v1.MeshService/ListAgents
@@ -209,6 +221,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListHosts
+  /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListPeers
@@ -251,9 +264,13 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RevokeSelf
   /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/ScanKnowledgeFile
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetHostOwned
+  /agentmesh.v1.MeshService/SetKnowledgeHost
+  /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
@@ -286,12 +303,14 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/Hello
+  /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListAgentCommands
   /agentmesh.v1.MeshService/ListAgentWaits
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListAsks
   /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListHeldTasks
+  /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages
   /agentmesh.v1.MeshService/ListPeers
@@ -318,4 +337,10 @@ ACTOR_CLASS_READ_ONLY_DEVICE
 ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/CloseGuestRun
   /agentmesh.v1.MeshService/CreateGuestRun
+  /agentmesh.v1.MeshService/DeleteKnowledgeHost
+  /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/Hello
+  /agentmesh.v1.MeshService/KnowledgeStatus
+  /agentmesh.v1.MeshService/ListKnowledge
+  /agentmesh.v1.MeshService/SetKnowledgeHost
+  /agentmesh.v1.MeshService/SetKnowledgeNote

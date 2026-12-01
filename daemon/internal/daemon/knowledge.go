@@ -19,15 +19,17 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// What the user knows and prefers lives in files the user owns, outside the repo, and agents are pointed at them:
+// What the user knows and prefers:
 //
-//   - `preferences.file`: the user's notes on how they work. Every agent's first doorbell names it (when it exists),
-//     and the root's brief.
-//   - `private.files`: files that say how to reach the user's servers or other credentials. They are pointers, by
-//     path: the daemon never reads one, and nothing here copies what one says into a prompt, an env var or a setting.
-//     Only an agent that may see them is told the path (privateHolder): a model that logs or trains on prompts
-//     (OpenCode's free models) must not learn where the user's servers are, and what a paid model read must not
-//     reach a free one in the same conversation (freeOffAgent keeps such an agent off free models).
+//   - `preferences.file`: the user's notes on how they work, a file they own. Every agent's first doorbell names it
+//     (when it exists), and the root's brief.
+//   - The knowledge store (knowledge_store.go): the user's hosts and notes, kept by agent-mesh on one home host. An
+//     agent that may be told (knowledgeHolder) learns that `mesh knowledge` reads it; the daemon never puts its
+//     contents into a prompt, an env var or a setting. A model that logs or trains on prompts (OpenCode's free
+//     models) must not learn where the user's servers are, and what a paid model read must not reach a free one in
+//     the same conversation (freeOffAgent keeps such an agent off free models).
+//   - `private.files` is the older way (paths to the user's own files) and stays only as an import source for the
+//     setup agent: it no longer tells any agent anything.
 
 // privateFile is one entry of `private.files`.
 type privateFile struct {
@@ -35,10 +37,6 @@ type privateFile struct {
 	About string
 	Kinds []string // empty: privateDefaultKinds
 }
-
-// privateDefaultKinds are the CLIs a private file is shown to when its entry names none: the user's own three.
-// Copilot is told only when an entry names it.
-var privateDefaultKinds = []string{claude.Kind, "agy", opencode.Kind}
 
 // userHome is the home the user's own files are under: the agents' HOME when the daemon was given one (a test's
 // isolated one), else the daemon's own. Empty under test with none, so a test never reaches the real home.
@@ -65,7 +63,7 @@ func (d *Daemon) path(p string) string {
 
 func (p privateFile) allows(kind string) bool {
 	if len(p.Kinds) == 0 {
-		return slices.Contains(privateDefaultKinds, kind)
+		return slices.Contains(knowledgeDefaultKinds, kind)
 	}
 	return slices.Contains(p.Kinds, kind)
 }
@@ -98,33 +96,16 @@ func (d *Daemon) privateFiles(r store.Reader) []privateFile {
 	return out
 }
 
-// privateHolder reports whether an agent is told where the user's private files are: a root, worker or plain agent
-// (never an asker or a reviewer: they read other people's text and have no need of the user's servers), on a CLI an
-// entry allows, and on a model known to be paid. An OpenCode model, or Claude on an OpenCode Go model, counts only
-// when `opencode models` lists a price for it (the cost class that `repos.no_free_models` uses): a free model, one
-// with no listed cost, and the CLI's default ("") are never told.
-func (d *Daemon) privateHolder(r store.Reader, a *v1.Agent) bool {
+// knowledgeHolder reports whether an agent may be told of the user's knowledge and may use it: a root, worker or plain
+// agent (never an asker or a reviewer: they read other people's text and have no need of the user's servers), on a
+// model known to be paid. An OpenCode model, or Claude on an OpenCode Go model, counts only when `opencode models`
+// lists a price for it (the cost class that `repos.no_free_models` uses): a free model, one with no listed cost, and
+// the CLI's default ("") are never told.
+func (d *Daemon) knowledgeHolder(r store.Reader, a *v1.Agent) bool {
 	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
 		return false
 	}
-	return len(d.privateFor(r, a)) > 0
-}
-
-// privateFor is the private files an agent may be told of (privateHolder's rule).
-func (d *Daemon) privateFor(r store.Reader, a *v1.Agent) []privateFile {
-	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
-		return nil
-	}
-	if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model) {
-		return nil
-	}
-	var out []privateFile
-	for _, f := range d.privateFiles(r) {
-		if f.allows(a.Kind) {
-			out = append(out, f)
-		}
-	}
-	return out
+	return !((a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model))
 }
 
 // modelIsPaid reports whether `opencode models` lists a price for the model (an unknown or default model is not).
@@ -136,22 +117,20 @@ func (d *Daemon) modelIsPaid(model string) bool {
 	return known && costs[model] == opencode.CostPaid
 }
 
-// toldKey is the meta key that records an agent was given the private files' pointer. It outlives the setting and the
-// cost listing: an agent that read a private file keeps off free models even after the user empties `private.files`,
-// or while a restarted daemon has not read `opencode models` yet.
-func toldKey(agentID string) string { return "told_private:" + agentID }
+// toldKey is the meta key that records an agent was told of the knowledge store. It outlives the store and the cost
+// listing: an agent that read the user's servers keeps off free models even after the store is emptied, or while a
+// restarted daemon has not read `opencode models` yet. The key of the older private-files pointer still counts.
+func toldKey(agentID string) string       { return "told_knowledge:" + agentID }
+func toldKeyLegacy(agentID string) string { return "told_private:" + agentID }
 
-// markTold records that the agent was told of the private files (once). Best effort: a failure is logged.
+// markTold records that the agent was told of the knowledge (once). Best effort: a failure is logged.
 func (d *Daemon) markTold(r store.Reader, a *v1.Agent) {
-	if d.store == nil || a == nil {
-		return
-	}
-	if v, err := r.Meta(toldKey(a.Id)); err == nil && v != "" {
+	if d.store == nil || a == nil || d.wasTold(r, a) {
 		return
 	}
 	err := d.store.Write(context.Background(), nil, "", func(t *store.Tx) error { return t.PutMeta(toldKey(a.Id), "1") })
 	if err != nil {
-		d.log.Warn("recording that an agent was told of the private files", "agent", a.Name, "err", err)
+		d.log.Warn("recording that an agent was told of the knowledge", "agent", a.Name, "err", err)
 	}
 }
 
@@ -167,36 +146,40 @@ func (d *Daemon) markSetupTold(ctx context.Context) {
 	}
 }
 
-// wasTold reports whether the agent was ever given the private files' pointer.
+// wasTold reports whether the agent was ever told of the knowledge (or of the older private files).
 func (d *Daemon) wasTold(r store.Reader, a *v1.Agent) bool {
-	v, err := r.Meta(toldKey(a.Id))
-	return err == nil && v != ""
+	for _, k := range []string{toldKey(a.Id), toldKeyLegacy(a.Id)} {
+		if v, err := r.Meta(k); err == nil && v != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // privateHolderListed stands for the reason in place of a `repos.no_free_models` entry: a paid-model agent that was
-// told of the private files keeps off free models.
-const privateHolderListed = "private.files"
+// told of the user's knowledge keeps off free models.
+const privateHolderListed = "knowledge"
 
-// freeOffAgent is freeOffFor for an agent that exists: its repo's listing, or, when a paid OpenCode agent holds the
-// private files' pointer, the private.files reason. Only OpenCode has free models.
+// freeOffAgent is freeOffFor for an agent that exists: its repo's listing, or, when a paid OpenCode agent was or would
+// be told of the knowledge store, the knowledge reason. Only OpenCode has free models.
 func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if off := d.freeOffFor(r, a.Kind, a.Repo); off != "" {
 		return off
 	}
-	if a.Kind == opencode.Kind && (d.wasTold(r, a) || d.privateHolder(r, a)) {
+	if a.Kind == opencode.Kind && (d.wasTold(r, a) || (d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r))) {
 		return privateHolderListed
 	}
 	return ""
 }
 
 // freeCause words why an agent may not run on a free model, for the refusals of freemodels.go: the repo listing, or
-// the private files it was told of.
+// the knowledge it was told of.
 func freeCause(repo, listed string) string {
 	if repo == "" {
 		repo = "this agent"
 	}
 	if listed == privateHolderListed {
-		return repo + " was told where the user's private files are (`private.files`), and what a paid model read must not reach a free model, which may keep or train on prompts"
+		return repo + " was told of the user's knowledge (their servers and notes), and what a paid model read must not reach a free model, which may keep or train on prompts"
 	}
 	return repo + " is set to keep its code from free models (`repos.no_free_models` lists " + listed + ")"
 }
@@ -230,7 +213,8 @@ func (d *Daemon) preferencesFile(r store.Reader) string {
 }
 
 // knowledgePointer is what the first doorbell of a process adds beyond the protocol: the user's preferences file
-// (every agent) and, for an agent allowed to see them, the private files with what each is about. Paths only.
+// (every agent) and, for an agent allowed to be told and a host that has a store, how to read the knowledge. Commands
+// only, never contents.
 func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 	if d.store == nil {
 		return ""
@@ -240,52 +224,42 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 	if p := d.preferencesFile(r); p != "" {
 		out += " The user's own preferences are in " + p + ": read it once."
 	}
-	files := d.privateFor(r, a)
-	if len(files) > 0 {
+	if d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r) {
 		d.markTold(r, a)
-		out += " Where the user's servers or credentials are described:"
-		for i, f := range files {
-			if i > 0 {
-				out += ";"
-			}
-			out += " " + d.path(f.Path)
-			if f.About != "" {
-				out += " (" + f.About + ")"
-			}
-		}
-		out += ". Open it only when your task needs it; never copy what it says into a message, a PR, a file of the repo or another agent's prompt."
+		out += " " + knowledgeHint
 	}
 	return out
 }
 
-// knowledgeBriefLines are the root's brief lines for the same: where the preferences and (when it may see them) the
-// private files are, so a root after a reset still knows.
+// knowledgeHint tells an agent where the user's servers and notes are.
+const knowledgeHint = "The user's servers and notes are in agent-mesh's knowledge store: `mesh knowledge` reads them (`mesh knowledge host <name>` one host). Read it when your task touches a server; never copy what it says into a message, a PR, a file of the repo or another agent's prompt."
+
+// knowledgeBriefLines are the root's brief lines for the same, so a root after a reset still knows.
 func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
 	var out []string
 	if p := d.preferencesFile(r); p != "" {
 		out = append(out, "user's preferences (`preferences.file`): "+p+": read it, and add a lasting preference the user states to it in their words (or to the setting that holds it)")
 	}
-	files := d.privateFor(r, root)
-	if len(files) > 0 {
+	if d.knowledgeHolder(r, root) && d.hasKnowledgeStore(r) {
 		d.markTold(r, root)
-	}
-	for _, f := range files {
-		line := "private file (`private.files`): " + d.path(f.Path)
-		if f.About != "" {
-			line += ", " + f.About
-		}
-		out = append(out, line+": open it only when a task needs it, never copy its contents into a message, PR or another agent's prompt")
+		out = append(out, "user's knowledge: "+knowledgeHint)
 	}
 	return out
 }
 
-// The marked block the daemon keeps in the user's own rules files, naming the private files for the CLIs an entry
-// allows. install.sh's block (rules/global-snippet.md) has its own markers; this one is the daemon's, rewritten when
-// `private.files` changes and removed when it is empty (and by install.sh --uninstall).
+// The marked blocks the daemon keeps in the user's own rules files. install.sh's block (rules/global-snippet.md) has
+// its own markers. The knowledge block names the commands for the CLIs that have a rules file, and is written when
+// the host has a store and removed when it has none (and by install.sh --uninstall). The private block is the older
+// one (the private.files setting): it is only ever removed.
 const (
-	privateBegin = "<!-- agent-mesh:private:begin (managed by meshd from the private.files setting) -->"
-	privateEnd   = "<!-- agent-mesh:private:end -->"
+	privateBegin   = "<!-- agent-mesh:private:begin (managed by meshd from the private.files setting) -->"
+	privateEnd     = "<!-- agent-mesh:private:end -->"
+	knowledgeBegin = "<!-- agent-mesh:knowledge:begin (managed by meshd from the knowledge store) -->"
+	knowledgeEnd   = "<!-- agent-mesh:knowledge:end -->"
 )
+
+// knowledgeBlock is the text between the knowledge markers.
+const knowledgeBlock = knowledgeBegin + "\n## The user's servers and notes\n\nagent-mesh keeps what the user wants every agent to know about their servers and how they work. `mesh knowledge` reads it (it works where agent-mesh runs for the user). Read it when a task touches a server; never copy what it says into a message, a PR, a file of a repo or another agent's prompt.\n" + knowledgeEnd + "\n"
 
 // ruleFileOf is each CLI's global rules file the block goes in. OpenCode has none: its user file is read for free
 // and paid models alike, and the daemon tells a paid OpenCode agent through its doorbell instead.
@@ -299,29 +273,24 @@ func ruleFileOf(home, kind string) string {
 	return ""
 }
 
-// syncRulesBlocks makes the user's own Claude and agy rules files match `private.files`. A file whose folder does
-// not exist (the CLI is not installed) is left alone. Best effort: a failure is logged, never fails a setting change.
+// syncRulesBlocks makes the user's own Claude and agy rules files match whether this host has a knowledge store, and
+// removes the older private block. A file whose folder does not exist (the CLI is not installed) is left alone. Best
+// effort: a failure is logged, never fails the change that called it.
 func (d *Daemon) syncRulesBlocks(ctx context.Context) {
 	home := d.userHome()
 	if home == "" {
 		return
 	}
-	files := d.privateFiles(d.store.Read(ctx))
+	r := d.store.Read(ctx)
+	if !d.knowledgeKnown(r) {
+		return // the home has not answered yet: nothing is added or withdrawn on a guess
+	}
+	block := ""
+	if d.hasKnowledgeStore(r) {
+		block = knowledgeBlock
+	}
 	for _, kind := range []string{claude.Kind, "agy"} {
 		path := ruleFileOf(home, kind)
-		var block string
-		for _, f := range files {
-			if f.allows(kind) {
-				block += "- " + d.path(f.Path)
-				if f.About != "" {
-					block += ": " + f.About
-				}
-				block += "\n"
-			}
-		}
-		if block != "" {
-			block = privateBegin + "\n## Private files\n\nThese files say how to reach the user's servers or credentials. Open one only when a task needs it, and never copy what it says into a message, a PR, a file of a repo or another agent's prompt.\n\n" + block + privateEnd + "\n"
-		}
 		old, rerr := os.ReadFile(path)
 		if rerr != nil {
 			if block == "" || !dirExists(filepath.Dir(path)) {
@@ -329,10 +298,12 @@ func (d *Daemon) syncRulesBlocks(ctx context.Context) {
 			}
 			old = nil
 		}
-		next := setPrivateBlock(string(old), block)
+		next := setBlock(setBlock(string(old), privateBegin, privateEnd, ""), knowledgeBegin, knowledgeEnd, block)
 		if next == string(old) {
-			if strings.Contains(string(old), privateBegin) && !strings.Contains(string(old), privateEnd) {
-				d.log.Warn("private files block has no end marker: left as it is", "file", path)
+			for _, m := range [][2]string{{privateBegin, privateEnd}, {knowledgeBegin, knowledgeEnd}} {
+				if strings.Contains(string(old), m[0]) && !strings.Contains(string(old), m[1]) {
+					d.log.Warn("a managed block has no end marker: left as it is", "file", path, "block", m[0])
+				}
 			}
 			continue
 		}
@@ -345,7 +316,7 @@ func (d *Daemon) syncRulesBlocks(ctx context.Context) {
 			mode = st.Mode().Perm()
 		}
 		if err := fsutil.WriteAtomic(target, []byte(next), mode); err != nil {
-			d.log.Warn("private files block", "file", path, "err", err)
+			d.log.Warn("knowledge block", "file", path, "err", err)
 		}
 	}
 }
@@ -355,12 +326,12 @@ func dirExists(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-// setPrivateBlock returns text with the private block replaced by block (appended when there is none; removed when
-// block is empty), leaving everything else byte for byte.
-func setPrivateBlock(text, block string) string {
-	head, rest, found := strings.Cut(text, privateBegin)
+// setBlock returns text with the block between begin and end replaced by block (appended when there is none; removed
+// when block is empty), leaving everything else byte for byte.
+func setBlock(text, begin, end, block string) string {
+	head, rest, found := strings.Cut(text, begin)
 	if found {
-		_, tail, ok := strings.Cut(rest, privateEnd)
+		_, tail, ok := strings.Cut(rest, end)
 		if !ok {
 			return text // an unterminated block (the user cut its end): not ours to guess where it stops
 		}
@@ -378,12 +349,12 @@ func setPrivateBlock(text, block string) string {
 	return text + block
 }
 
-// withoutPrivate is an OpenCode agent's copy of the user's global rules made safe: the daemon's private block is
-// always cut (a paid agent learns the files through its doorbell), and for an agent that may not see the private
-// files every line naming one of them (as `~/...` or absolute) goes too, so a rules file that mentions the user's
-// servers file doesn't hand it to a free model.
+// withoutPrivate is an OpenCode agent's copy of the user's global rules made safe: the daemon's blocks are always
+// cut (a paid agent learns of the knowledge through its doorbell), and for an agent that may not be told every line
+// naming one of the older `private.files` paths (as `~/...` or absolute) goes too, so a rules file that mentions the
+// user's servers file doesn't hand it to a free model.
 func (d *Daemon) withoutPrivate(text string, files []privateFile, keepNames bool) string {
-	text = setPrivateBlock(text, "")
+	text = setBlock(setBlock(text, privateBegin, privateEnd, ""), knowledgeBegin, knowledgeEnd, "")
 	if keepNames || len(files) == 0 {
 		return text
 	}
