@@ -352,6 +352,16 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	case m.SkipPermissions:
 		argv = append(argv, "--dangerously-skip-permissions")
 	}
+	// A resumed session restores the mode it was in (a planner's `plan`) unless one is passed: a worker that executes
+	// names it, so its ExitPlanMode does not open Claude's own dialog. A resumed root, plain agent or reviewer keeps the
+	// mode its user set, and a planner with plan mode off keeps what it had.
+	if !m.PlanMode && m.Role == agentmeshv1.AgentRole_AGENT_ROLE_WORKER && !m.DenyEdits && argv[1] == "--resume" {
+		mode := "default"
+		if m.SkipPermissions {
+			mode = "bypassPermissions"
+		}
+		argv = append(argv, "--permission-mode", mode)
+	}
 	// The agent's own extra arguments (`Agent.launch_args`) go last: the daemon refused every flag above.
 	argv = append(argv, m.ExtraArgs...)
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, ResumeMissing: resumeMissing}), nil

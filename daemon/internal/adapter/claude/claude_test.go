@@ -162,8 +162,41 @@ func TestPlanLaunchInPlanModeKeepsTheDenyListAndAllowsBypass(t *testing.T) {
 	if !has(only, "--permission-mode plan") || has(only, "--allow-dangerously-skip-permissions") || has(only, "--dangerously-skip-permissions") {
 		t.Errorf("plan mode: %v", only)
 	}
-	if off := launch(true, false); has(off, "--permission-mode plan") || !has(off, "--dangerously-skip-permissions") {
+	// A planner with plan mode off keeps what it had: nothing is named.
+	if off := launch(true, false); has(off, "--permission-mode plan") || !has(off, "--dangerously-skip-permissions") || has(off, "--permission-mode bypassPermissions") {
 		t.Errorf("no plan mode: %v", off)
+	}
+}
+
+// A resumed executing worker names its permission mode, so the session does not restore the planner's `plan` (whose
+// ExitPlanMode would open Claude's own dialog); a resumed root, a reviewer and a fresh launch keep Claude's own choice.
+func TestPlanLaunchOfAResumedExecutingWorkerNamesItsMode(t *testing.T) {
+	a := New()
+	launch := func(role agentmeshv1.AgentRole, skip bool, session string) []string {
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			Binary: "claude", Model: "sonnet", ResumeSessionId: session, SkipPermissions: skip, Role: role, Cwd: t.TempDir()}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Argv
+	}
+	has := func(argv []string, s string) bool {
+		return strings.Contains(" "+strings.Join(argv, " ")+" ", " "+s+" ")
+	}
+	worker, root := agentmeshv1.AgentRole_AGENT_ROLE_WORKER, agentmeshv1.AgentRole_AGENT_ROLE_ROOT
+	if argv := launch(worker, true, "sid-7"); !has(argv, "--permission-mode bypassPermissions") || !has(argv, "--dangerously-skip-permissions") {
+		t.Errorf("resumed worker, skip-permissions: %v", argv)
+	}
+	if argv := launch(worker, false, "sid-7"); !has(argv, "--permission-mode default") || has(argv, "--dangerously-skip-permissions") {
+		t.Errorf("resumed worker, prompts on: %v", argv)
+	}
+	for _, skip := range []bool{true, false} {
+		if argv := launch(root, skip, "sid-7"); has(argv, "--permission-mode default") || has(argv, "--permission-mode bypassPermissions") {
+			t.Errorf("resumed root (skip=%v) was given a mode: %v", skip, argv)
+		}
+		if argv := launch(worker, skip, ""); has(argv, "--permission-mode default") || has(argv, "--permission-mode bypassPermissions") {
+			t.Errorf("fresh worker (skip=%v) was given a mode: %v", skip, argv)
+		}
 	}
 }
 
