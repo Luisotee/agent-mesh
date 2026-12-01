@@ -2,6 +2,9 @@ package dev.agentmesh.android
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -260,13 +263,83 @@ class AgentChatScreenTest {
         assertEquals(listOf("w1 --verbose"), api.restarts.toList())
     }
 
-    @Test fun `a stopped agent can't be stopped or retired again`() {
+    @Test fun `a stopped agent offers Resume, not Shut down or Retire, and Resume asks first`() {
         fresh()
         val rt = host(lead, worker.toBuilder().setState(AgentState.AGENT_STATE_RETIRED).build())
         show(rt)
         compose.onNodeWithTag("details-open").performClick()
-        compose.onNodeWithTag("details-stop").assertIsNotEnabled()
-        compose.onNodeWithTag("details-retire").assertIsNotEnabled()
+        compose.onNodeWithTag("details-launch").assertIsNotEnabled()
+        compose.onAllNodesWithTag("details-stop").assertCountEquals(0)
+        compose.onAllNodesWithTag("details-retire").assertCountEquals(0)
+        compose.onNodeWithTag("details-resume").performClick()
+        compose.onNodeWithText("Resume shop-fix?").assertIsDisplayed()
+        compose.onNodeWithTag("action-cancel").performClick()
+        assertEquals(emptyList<String>(), api.lifecycle.toList())
+        compose.onNodeWithTag("details-resume").performClick()
+        compose.onNodeWithTag("action-confirm").performClick()
+        compose.waitUntil(5_000) { api.lifecycle.isNotEmpty() }
+        assertEquals(listOf("resume w1"), api.lifecycle.toList())
+    }
+
+    private fun held(id: String, body: String) = dev.agentmesh.gen.agentmesh.v1.BacklogItem.newBuilder().setId(id).setRunId("r1").setRepo("/w/shop").setArea("api").setBody(body).setWhy("after the release").build()
+
+    @Test fun `the details list the held work, ask the lead to start a piece, and remove one after asking`() {
+        fresh()
+        api.backlog = listOf(held("b1", "Split the parser"))
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("backlog-b1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Split the parser").assertIsDisplayed()
+        compose.onNodeWithTag("backlog-start-b1").performScrollTo().performClick()
+        compose.waitUntil(5_000) { api.lifecycle.isNotEmpty() }
+        assertEquals(listOf("backlog-start b1"), api.lifecycle.toList())
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("backlog-start-b1").assertIsNotEnabled() }.isSuccess }
+        compose.onNodeWithTag("backlog-remove-b1").performScrollTo().performClick()
+        compose.onNodeWithText("Remove held work?").assertIsDisplayed()
+        compose.onNodeWithTag("action-confirm").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("backlog-b1").fetchSemanticsNodes().isEmpty() }
+        assertEquals(listOf("backlog-start b1", "backlog-remove b1"), api.lifecycle.toList())
+    }
+
+    @Test fun `a read-only device sees the held work and cannot act on it`() {
+        fresh()
+        api.backlog = listOf(held("b1", "Split the parser"))
+        val rt = host(lead, worker, actor = ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("backlog-b1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("backlog-start-b1").assertCountEquals(0)
+        compose.onAllNodesWithTag("backlog-remove-b1").assertCountEquals(0)
+        compose.onAllNodesWithTag("run-reserve").assertCountEquals(0)
+    }
+
+    @Test fun `the details show nothing for an empty backlog, and say where the reserve stands and flip it`() {
+        fresh()
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("reserve-summary").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("run-backlog").assertCountEquals(0)
+        compose.onNodeWithText("reserve on: new tasks stop at claude 80%/90%").assertIsDisplayed()
+        compose.onNodeWithTag("reserve-flip").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("reserve off: new tasks allowed past the plan reserves").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("reserve r1 off"), api.lifecycle.toList())
+        compose.onNodeWithText("Hold to the reserve").assertExists()
+    }
+
+    @Test fun `the lead's decisions are listed read-only once opened`() {
+        fresh()
+        api.overview = dev.agentmesh.gen.agentmesh.v1.RunOverview.newBuilder().setRunId("r1")
+            .addDecisions(dev.agentmesh.gen.agentmesh.v1.RunDecision.newBuilder().setId(1).setText("Keep the old parser").setBy(Actor.newBuilder().setName("shop-lead"))).build()
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decisions-toggle").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Keep the old parser").assertCountEquals(0)
+        compose.onNodeWithTag("decisions-toggle").performScrollTo().performClick()
+        compose.onNodeWithText("Keep the old parser").assertIsDisplayed()
+        compose.onNode(hasText("shop-lead") and hasAnyAncestor(hasTestTag("decision-1"))).assertExists()
     }
 
     @Test fun `the terminal toggle swaps the chat for the terminal and back`() {

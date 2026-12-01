@@ -6,8 +6,9 @@ import type { DesktopApi } from '../../shared/api'
 import { AppContext } from '@/context'
 import { createHostStore } from '@/store'
 import { createAppModel, type HostRuntime } from '@/model'
-import { AgentSchema, AgentRole, AgentState, RunSchema, RunStatus } from '@/gen/agentmesh/v1/types_pb'
-import { GetRunOverviewResponseSchema, OverviewAgentSchema, RunOverviewSchema, SetModeResponseSchema } from '@/gen/agentmesh/v1/mesh_pb'
+import { ActorClass, ActorSchema } from '@/gen/agentmesh/v1/actor_pb'
+import { AgentSchema, AgentRole, AgentState, RunDecisionSchema, RunSchema, RunStatus } from '@/gen/agentmesh/v1/types_pb'
+import { BacklogItemSchema, GetRunOverviewResponseSchema, ListBacklogResponseSchema, OverviewAgentSchema, RunOverviewSchema, SetModeResponseSchema, SetReserveResponseSchema } from '@/gen/agentmesh/v1/mesh_pb'
 import { GetCostResponseSchema, PlanCostSchema, RoleCostSchema } from '@/gen/agentmesh/v1/report_pb'
 import { RunPanel } from './run-panel'
 
@@ -19,9 +20,23 @@ function fixture(opts: { setup?: boolean; mode?: string } = {}) {
     agents: { lead: create(AgentSchema, { id: 'lead', runId: 'r1', role: AgentRole.ROOT, name: 'app-lead', repo: '/w/app', state: AgentState.WORKING }) },
   })
   const modes = { run: opts.mode ?? '', project: '' }
+  const held = { items: [] as ReturnType<typeof create<typeof BacklogItemSchema>>[], over: false }
   const client = {
     getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser', working: [create(OverviewAgentSchema, { agentId: 'w1', name: 'app-fix', now: 'Running the tests' })] }) })),
     getCost: vi.fn(async () => create(GetCostResponseSchema, { plans: [create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, percent: 4, percentBasis: 'estimated', roles: [create(RoleCostSchema, { role: 'root', tokens: 600n }), create(RoleCostSchema, { role: 'worker', tokens: 400n })] }), create(PlanCostSchema, { plan: 'opencode-go', label: 'OpenCode Go', tokens: 5000n, roles: [create(RoleCostSchema, { role: 'worker', tokens: 5000n })] })] })),
+    listBacklog: vi.fn(async () => create(ListBacklogResponseSchema, { items: held.items })),
+    removeBacklogItem: vi.fn(async (req: { id: string }) => {
+      held.items = held.items.filter((i) => i.id !== req.id)
+      return {}
+    }),
+    requestBacklogStart: vi.fn(async (req: { id: string }) => {
+      held.items = held.items.map((i) => (i.id === req.id ? { ...i, requestedAt: { seconds: BigInt(Math.floor(Date.now() / 1000)), nanos: 0 } } as typeof i : i))
+      return {}
+    }),
+    setReserve: vi.fn(async (req: { mode: string }) => {
+      if (req.mode) held.over = req.mode === 'off'
+      return create(SetReserveResponseSchema, { overReserve: held.over, summary: held.over ? 'reserve off: new tasks allowed past the plan reserves' : 'reserve on: new tasks stop at claude 80%/90%' })
+    }),
     setMode: vi.fn(async (req: { mode: string; runId: string; repo: string }) => {
       if (req.mode) {
         if (req.repo) modes.project = req.mode === 'inherit' ? '' : req.mode
@@ -35,7 +50,7 @@ function fixture(opts: { setup?: boolean; mode?: string } = {}) {
   const model = createAppModel(api)
   model.store.setState({ loaded: true, hosts: [host], hostId: 'h1' })
   const wrap = (ui: React.ReactNode) => <AppContext.Provider value={model}>{ui}</AppContext.Provider>
-  return { host, client, model, wrap }
+  return { host, client, model, wrap, held }
 }
 
 describe('RunPanel', () => {
@@ -94,5 +109,74 @@ describe('RunPanel', () => {
     client.getCost.mockRejectedValue(new Error('no cost data'))
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
     expect(await screen.findByText(/Couldn't read the usage: no cost data/)).toBeInTheDocument()
+  })
+
+  it('lists the held work, asks the lead to start a piece now, and removes one after a confirmation', async () => {
+    const { host, client, wrap, held } = fixture()
+    held.items.push(create(BacklogItemSchema, { id: 'b1', runId: 'r1', repo: '/w/app', area: 'api', body: 'Split the parser', why: 'after the release', from: create(ActorSchema, { name: 'app-lead' }) }))
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    const row = await screen.findByTestId('backlog-b1')
+    expect(row).toHaveTextContent('Split the parser')
+    expect(row).toHaveTextContent('app · api')
+    await userEvent.click(within(row).getByRole('button', { name: 'Start now' }))
+    expect(client.requestBacklogStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' }))
+    expect(await within(await screen.findByTestId('backlog-b1')).findByText(/Asked to start/)).toBeInTheDocument()
+    expect(within(screen.getByTestId('backlog-b1')).getByRole('button', { name: 'Start now' })).toBeDisabled()
+    await userEvent.click(within(screen.getByTestId('backlog-b1')).getByRole('button', { name: /^Remove/ }))
+    expect(client.removeBacklogItem).not.toHaveBeenCalled()
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.queryByTestId('backlog-b1')).toBeNull())
+    expect(client.removeBacklogItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' }))
+  })
+
+  it('lists the held work to a read-only device with no buttons, and does not ask the host for the reserve', async () => {
+    const { host, client, wrap, held } = fixture()
+    host.store.setState({ daemon: { actor: { class: ActorClass.READ_ONLY_DEVICE } } as never })
+    held.items.push(create(BacklogItemSchema, { id: 'b1', runId: 'r1', repo: '/w/app', body: 'Split the parser' }))
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    expect(await screen.findByTestId('backlog-b1')).toHaveTextContent('Split the parser')
+    expect(within(screen.getByTestId('backlog-b1')).queryByRole('button')).toBeNull()
+    expect(screen.queryByText('Quota reserve')).toBeNull()
+    expect(client.setReserve).not.toHaveBeenCalled()
+  })
+
+  it('says so when a re-read of an empty backlog fails, in place of an empty section', async () => {
+    const { host, client, wrap } = fixture()
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    await waitFor(() => expect(client.listBacklog).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: 'Held work' })).toBeNull()
+    client.listBacklog.mockRejectedValueOnce(new Error('[unavailable] host busy'))
+    act(() => host.store.setState({ runEpoch: { r1: 1 } }))
+    expect(await screen.findByText(/Couldn't read the held work: host busy/)).toBeInTheDocument()
+  })
+
+  it('shows no held-work section while nothing is held', async () => {
+    const { host, wrap } = fixture()
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    await screen.findByTestId('run-headline')
+    await waitFor(() => expect(screen.getByTestId('reserve-summary')).toBeInTheDocument())
+    expect(screen.queryByRole('region', { name: 'Held work' })).toBeNull()
+  })
+
+  it('says where the quota reserve stands and flips it with one SetReserve call', async () => {
+    const { host, client, wrap } = fixture()
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    expect(await screen.findByText(/reserve on: new tasks stop/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Let past the reserve' }))
+    expect(client.setReserve).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'off' }))
+    expect(await screen.findByText(/reserve off: new tasks allowed/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hold to the reserve' }))
+    expect(client.setReserve).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'on' }))
+  })
+
+  it("lists the lead's decisions in a folded, read-only section", async () => {
+    const { host, client, wrap } = fixture()
+    const ov = (await client.getRunOverview()).overview!
+    client.getRunOverview.mockResolvedValue(create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { ...ov, decisions: [create(RunDecisionSchema, { id: 1n, text: 'Keep the old parser', by: create(ActorSchema, { name: 'app-lead' }) })] }) }))
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    const fold = await screen.findByRole('region', { name: 'Decisions' })
+    await userEvent.click(within(fold).getByRole('button', { name: /Decisions/ }))
+    expect(within(fold).getByText('Keep the old parser')).toBeInTheDocument()
+    expect(within(fold).queryByRole('button', { name: /remove|edit|add/i })).toBeNull()
   })
 })

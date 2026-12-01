@@ -13,23 +13,34 @@ import dev.agentmesh.gen.agentmesh.v1.AddAttachmentRequest
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.BacklogItem
 import dev.agentmesh.gen.agentmesh.v1.DecidePermissionRequest
 import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressRequest
 import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse
 import dev.agentmesh.gen.agentmesh.v1.GetPromptSuggestionRequest
+import dev.agentmesh.gen.agentmesh.v1.InstallPluginRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
 import dev.agentmesh.gen.agentmesh.v1.InterruptAgentRequest
+import dev.agentmesh.gen.agentmesh.v1.ListBacklogRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPermissionsRequest
+import dev.agentmesh.gen.agentmesh.v1.ListPluginsRequest
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
+import dev.agentmesh.gen.agentmesh.v1.Plugin
 import dev.agentmesh.gen.agentmesh.v1.PromptAnswer
 import dev.agentmesh.gen.agentmesh.v1.ListProjectsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPromptsRequest
 import dev.agentmesh.gen.agentmesh.v1.Project
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
+import dev.agentmesh.gen.agentmesh.v1.RemoveBacklogItemRequest
+import dev.agentmesh.gen.agentmesh.v1.RemovePluginRequest
 import dev.agentmesh.gen.agentmesh.v1.RenameRunRequest
+import dev.agentmesh.gen.agentmesh.v1.RequestBacklogStartRequest
+import dev.agentmesh.gen.agentmesh.v1.ResumeAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.RetireAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.Run
+import dev.agentmesh.gen.agentmesh.v1.SetReserveRequest
+import dev.agentmesh.gen.agentmesh.v1.SetReserveResponse
 import dev.agentmesh.gen.agentmesh.v1.StopAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteRunRequest
 import dev.agentmesh.gen.agentmesh.v1.StopRunRequest
@@ -127,7 +138,7 @@ val UI_ACTIONS = listOf(
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
-    "setMode",
+    "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "setReserve", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -180,8 +191,8 @@ interface MeshApi {
     /** [openTerminal] for a project shell (`ListShells`): a ticket for the shell's own stream, which a device with the input right may type into. */
     suspend fun openShellTerminal(shell: String, input: Boolean = false): String
 
-    /** Starts a plain login shell in a project's folder on the host (a path it knows, or a folder name of its `repos.dir`); it outlives the app. */
-    suspend fun openShell(repo: String): Shell
+    /** Starts a plain login shell in a project's folder on the host (a path it knows, or a folder name of its `repos.dir`), or with [group] (a name of `projects.groups`, and no repo) in that super project's own folder; it outlives the app. */
+    suspend fun openShell(repo: String, group: String = ""): Shell
 
     /** The host's project shells, oldest first. */
     suspend fun listShells(): List<Shell>
@@ -301,6 +312,29 @@ interface MeshApi {
      */
     suspend fun setMode(mode: String = "", runId: String = "", repo: String = ""): SetModeResponse
 
+    /** The work the run's lead holds for later (a fake that doesn't need it answers none). */
+    suspend fun listBacklog(runId: String): List<BacklogItem> = emptyList()
+
+    /** Drops a held piece of work. */
+    suspend fun removeBacklogItem(id: String) {}
+
+    /** Asks the lead to start a held piece of work now; the item as recorded (with when it was asked). */
+    suspend fun requestBacklogStart(id: String): BacklogItem = BacklogItem.getDefaultInstance()
+
+    /** Whether the run may go past the quota reserve: [mode] `on` holds it to the reserve, `off` lets it past, empty reads where it stands. */
+    suspend fun setReserve(runId: String, mode: String = ""): SetReserveResponse = SetReserveResponse.getDefaultInstance()
+
+    /** The plugins the host loads: built-in and installed. */
+    suspend fun listPlugins(): List<Plugin> = emptyList()
+
+    /** Installs a plugin from a git URL (at [ref] when given) or a folder on the host. */
+    suspend fun installPlugin(source: String, ref: String = ""): Plugin = Plugin.getDefaultInstance()
+
+    suspend fun removePlugin(name: String) {}
+
+    /** Brings an exited, retired or archived agent back as it was (its worktree is made again from its branch when it was archived). */
+    suspend fun resumeAgent(agent: String) {}
+
     /** Opens a run with a title (a device may start one; its lead is spawned into it next). */
     suspend fun startRun(title: String): Run
 
@@ -408,8 +442,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun openShellTerminal(shell: String, input: Boolean): String =
         service.openTerminal(OpenTerminalRequest.newBuilder().setShell(shell).setInput(input).build()).ok().path
 
-    override suspend fun openShell(repo: String): Shell =
-        service.openShell(OpenShellRequest.newBuilder().setMeta(newMeta()).setRepo(repo).build()).ok().shell
+    override suspend fun openShell(repo: String, group: String): Shell =
+        service.openShell(OpenShellRequest.newBuilder().setMeta(newMeta()).setRepo(repo).setGroup(group).build()).ok().shell
 
     override suspend fun listShells(): List<Shell> = service.listShells(ListShellsRequest.getDefaultInstance()).ok().shellsList
 
@@ -546,6 +580,32 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun stopAgent(agent: String) {
         service.stopAgent(StopAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()
+    }
+
+    override suspend fun listBacklog(runId: String): List<BacklogItem> =
+        service.listBacklog(ListBacklogRequest.newBuilder().setRunId(runId).build()).ok().itemsList
+
+    override suspend fun removeBacklogItem(id: String) {
+        service.removeBacklogItem(RemoveBacklogItemRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+    }
+
+    override suspend fun requestBacklogStart(id: String): BacklogItem =
+        service.requestBacklogStart(RequestBacklogStartRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok().item
+
+    override suspend fun setReserve(runId: String, mode: String): SetReserveResponse =
+        service.setReserve(SetReserveRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setMode(mode).build()).ok()
+
+    override suspend fun listPlugins(): List<Plugin> = service.listPlugins(ListPluginsRequest.getDefaultInstance()).ok().pluginsList
+
+    override suspend fun installPlugin(source: String, ref: String): Plugin =
+        service.installPlugin(InstallPluginRequest.newBuilder().setMeta(newMeta()).setSource(source).setRef(ref).build()).ok().plugin
+
+    override suspend fun removePlugin(name: String) {
+        service.removePlugin(RemovePluginRequest.newBuilder().setMeta(newMeta()).setName(name).build()).ok()
+    }
+
+    override suspend fun resumeAgent(agent: String) {
+        service.resumeAgent(ResumeAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()
     }
 
     override suspend fun retireAgent(agent: String) {
