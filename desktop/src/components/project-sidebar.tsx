@@ -52,7 +52,7 @@ export function ProjectSidebar() {
   const filtering = query.trim() !== ''
   const sections = useMemo(() => filterSections(built, query), [built, query])
   // A super project's repos are one tree: they are never taken off the sidebar one by one.
-  const projects = useMemo(() => sections.flatMap((h) => [...h.groups.flatMap((g) => g.projects), ...h.projects]), [sections])
+  const projects = useMemo(() => sections.flatMap((h) => [...h.groups.flatMap((g) => [...(g.own ? [g.own] : []), ...g.projects]), ...h.projects]), [sections])
   // A project taken off the sidebar comes back while something in it waits on the user.
   // A filter finds a project taken off the sidebar too, in its place.
   const isShown = (p: ProjectRow) => filtering || p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo)
@@ -232,8 +232,8 @@ function GroupItem({ group: g, many, filtering }: { group: GroupRow; many: boole
   const [folded, setFolded] = useState(false)
   const open = filtering || !folded
   const up = g.projects.every((p) => p.up)
-  // The group's own agents run in its scratch folder, a row of its own at the head of the tree: with none of them, the group offers to start one.
-  const busy = g.projects.some((p) => p.repo.endsWith(`/groups/${g.name}`) && p.runs.length + p.earlier.length + p.also.length > 0)
+  // The group's own agents run in its scratch folder: their runs hang off its header like a project's, and with none of them the group offers to start one.
+  const busy = !!g.own && g.own.runs.length + g.own.earlier.length + g.own.also.length > 0
   const entries: MenuEntry[] = [
     ...startEntries(app, g.hostId, { group: g.name }, !up),
     'separator',
@@ -256,6 +256,7 @@ function GroupItem({ group: g, many, filtering }: { group: GroupRow; many: boole
       {open && (
         <div className="ml-2.5 border-l pl-0.5">
           {!busy && up && !filtering && <StartActions hostId={g.hostId} scope={{ group: g.name }} />}
+          {g.own && <RunLists project={g.own} filtering={filtering} />}
           <ul>
             {g.projects.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={false} grouped filtering={filtering} />)}
           </ul>
@@ -325,14 +326,18 @@ const ProjectItem = memo(ProjectItemView, (a, b) => a.many === b.many && a.hidde
 
 function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { project: ProjectRow; many: boolean; filtering?: boolean; /** Taken off the sidebar, and back while something in it waits on the user. */ hidden: boolean; /** One of a super project's repos: it leaves the group by the project's menu, not the sidebar. */ grouped?: boolean }) {
   const app = useApp()
-  const [folded, setFolded] = useState(false)
+  // A super project's repo with no run is folded (the group lists its repos, and a folded one is a row, not an empty body) and opens
+  // by itself when a run starts in it; a click flips whatever it would be.
+  const idle = !!grouped && p.runs.length + p.earlier.length + p.also.length === 0
+  const [flipped, setFlipped] = useState(false)
+  const folded = idle !== flipped
   const open = filtering || !folded
   const renaming = useAppState((s) => (s.renaming?.hostId === p.hostId ? s.renaming.runId : undefined))
   const renamingEarlier = !!renaming && p.earlier.some((r) => r.run.id === renaming)
   const host = useAppState((s) => s.hosts.find((h) => h.info.id === p.hostId))
   const [dialog, setDialog] = useState<RowDialog>()
   const ended = p.earlier.filter(rowEnded)
-  if (folded && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setFolded(false)
+  if (folded && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setFlipped(idle)
   const entries: MenuEntry[] = [
     ...startEntries(app, p.hostId, { repo: p.repo }, !p.repo || !p.up),
     { label: 'Project settings…', onSelect: () => app.openProjectSettings({ hostId: p.hostId, repo: p.repo }), disabled: !p.repo },
@@ -361,7 +366,7 @@ function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { pro
             type="button"
             data-sidebar-row="project"
             aria-expanded={open}
-            onClick={() => setFolded(open)}
+            onClick={() => setFlipped(idle !== open)}
             onKeyDown={menuKey}
             title={p.repo || undefined}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-identity"
@@ -377,25 +382,36 @@ function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { pro
       {open && (
         <div className="ml-2.5 border-l border-identity/30 pl-0.5">
           {empty && p.repo && p.up && <StartActions hostId={p.hostId} scope={{ repo: p.repo }} />}
-          <ul>
-            <AnimatePresence initial={false}>
-              {p.runs.map((r) => <LeadItem key={r.run.id} row={r} />)}
-            </AnimatePresence>
-          </ul>
-          {p.also.length > 0 && (
-            <Folded title="Also working here" count={p.also.length} also filtering={filtering}>
-              {p.also.map((r) => <LeadItem key={r.run.id} row={r} elsewhere />)}
-            </Folded>
-          )}
-          {p.earlier.length > 0 && (
-            <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier} filtering={filtering}>
-              {p.earlier.map((r) => <LeadItem key={r.run.id} row={r} />)}
-            </Folded>
-          )}
+          <RunLists project={p} filtering={filtering} />
         </div>
       )}
       <RowDialogs host={host} dialog={dialog} onClose={() => setDialog(undefined)} />
     </li>
+  )
+}
+
+/** A project's runs as their leads, then the folded "Also working here" and "Earlier": a project's body, and a super project's own runs under its header. */
+function RunLists({ project: p, filtering }: { project: ProjectRow; filtering?: boolean }) {
+  const renaming = useAppState((s) => (s.renaming?.hostId === p.hostId ? s.renaming.runId : undefined))
+  const renamingEarlier = !!renaming && p.earlier.some((r) => r.run.id === renaming)
+  return (
+    <>
+      <ul>
+        <AnimatePresence initial={false}>
+          {p.runs.map((r) => <LeadItem key={r.run.id} row={r} />)}
+        </AnimatePresence>
+      </ul>
+      {p.also.length > 0 && (
+        <Folded title="Also working here" count={p.also.length} also filtering={filtering}>
+          {p.also.map((r) => <LeadItem key={r.run.id} row={r} elsewhere />)}
+        </Folded>
+      )}
+      {p.earlier.length > 0 && (
+        <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier} filtering={filtering}>
+          {p.earlier.map((r) => <LeadItem key={r.run.id} row={r} />)}
+        </Folded>
+      )}
+    </>
   )
 }
 

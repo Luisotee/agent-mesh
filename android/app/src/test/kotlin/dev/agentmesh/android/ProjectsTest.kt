@@ -376,9 +376,11 @@ class ProjectsTest {
         val sec = buildHosts(listOf(h), emptyMap()).single()
         val g = sec.groups.single()
         assertEquals("shop", g.name)
-        // The group's own agents head the tree, named for it; then each member, a quiet one as an empty row.
-        assertEquals(listOf("shop", "shop-api", "web"), g.projects.map { it.name })
-        assertEquals(listOf("r9"), g.projects[0].runs.map { it.run.id })
+        // The group's own agents' runs hang off its header, named for it (no project row for the scratch folder); then each member, a quiet one as an empty row.
+        assertEquals(listOf("shop-api", "web"), g.projects.map { it.name })
+        assertEquals("shop", g.own?.name)
+        assertEquals(listOf("r9"), g.own?.runs?.map { it.run.id })
+        assertEquals(9_000L, g.newest)
         assertEquals(emptyList<String>(), sec.projects.map { it.name })
     }
 
@@ -394,6 +396,16 @@ class ProjectsTest {
         assertEquals(listOf("other"), searchHosts(all, "other").single().projects.map { it.name })
         assertTrue(searchHosts(all, "zzz").isEmpty())
         assertEquals(null, searchHosts(all, "other").single().setup)
+    }
+
+    @Test fun `a search keeps a super project's own runs by their own words, not by its scratch folder's path`() {
+        val ag = listOf(a("g", "/state/groups/fleet", role = AgentRole.AGENT_ROLE_ROOT, run = "r9"))
+        val h = host(runs = listOf(run("r9", title = "Plan the rollout", at = 9_000)), agents = ag).copy(groups = mapOf("fleet" to listOf(web)))
+        val all = buildHosts(listOf(h), emptyMap())
+        val found = searchHosts(all, "rollout").single().groups.single()
+        assertEquals(listOf("r9"), found.own?.runs?.map { it.run.id })
+        assertTrue(found.projects.isEmpty())
+        assertTrue(searchHosts(all, "state").isEmpty())
     }
 
     @Test fun `a repo listed twice, or in two super projects, is one row in the first so no list key repeats`() {
