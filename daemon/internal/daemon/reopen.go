@@ -1105,7 +1105,12 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err := d.checkMCP(ctx, a0.Kind, a0.Repo, reqMCP); err != nil {
 				return nil, err
 			}
-			if err := d.checkMCPLease(r0, reqMCP, a0.Id, auth.ActorFrom(ctx)); err != nil {
+			servers, all := d.splitMCP(a0.Repo, reqMCP)
+			leaseServers, err := d.leaseNames(r0, servers, all)
+			if err != nil {
+				return nil, err
+			}
+			if err := d.checkMCPLease(r0, leaseServers, a0.Id, auth.ActorFrom(ctx)); err != nil {
 				return nil, err
 			}
 		} else if a0.Kind != claude.Kind {
@@ -1244,10 +1249,18 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					if clearMCP {
 						a.Mcp, a.McpAll = nil, false
 					} else {
-						if err := d.checkMCPLease(tx.Reader, reqMCP, a.Id, tx.Actor); err != nil {
+						servers, all := d.splitMCP(a.Repo, reqMCP)
+						leaseServers, err := d.leaseNames(tx.Reader, servers, all)
+						if err != nil {
 							return err
 						}
-						a.Mcp, a.McpAll = reqMCP, false
+						if err := d.checkMCPLease(tx.Reader, leaseServers, a.Id, tx.Actor); err != nil {
+							return err
+						}
+						a.Mcp, a.McpAll = servers, all
+						if all {
+							out.Notes = append(out.Notes, connectorsNote)
+						}
 					}
 				} else if dropNote, dropped, err := d.dropHeldExclusiveMCP(tx.Reader, a); err != nil {
 					return err
@@ -1334,10 +1347,18 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				if clearMCP {
 					created.Mcp, created.McpAll = nil, false
 				} else {
-					if err := d.checkMCPLease(tx.Reader, reqMCP, a.Id, tx.Actor); err != nil {
+					servers, all := d.splitMCP(created.Repo, reqMCP)
+					leaseServers, err := d.leaseNames(tx.Reader, servers, all)
+					if err != nil {
 						return err
 					}
-					created.Mcp, created.McpAll = reqMCP, false
+					if err := d.checkMCPLease(tx.Reader, leaseServers, a.Id, tx.Actor); err != nil {
+						return err
+					}
+					created.Mcp, created.McpAll = servers, all
+					if all {
+						out.Notes = append(out.Notes, connectorsNote)
+					}
 				}
 			} else if dropNote, dropped, err := d.dropHeldExclusiveMCP(tx.Reader, created); err != nil {
 				return err
