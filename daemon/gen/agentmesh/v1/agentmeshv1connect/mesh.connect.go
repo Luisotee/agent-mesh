@@ -266,6 +266,9 @@ const (
 	// MeshServiceCreateGuestRunProcedure is the fully-qualified name of the MeshService's
 	// CreateGuestRun RPC.
 	MeshServiceCreateGuestRunProcedure = "/agentmesh.v1.MeshService/CreateGuestRun"
+	// MeshServiceCloseGuestRunProcedure is the fully-qualified name of the MeshService's CloseGuestRun
+	// RPC.
+	MeshServiceCloseGuestRunProcedure = "/agentmesh.v1.MeshService/CloseGuestRun"
 	// MeshServiceGetCostProcedure is the fully-qualified name of the MeshService's GetCost RPC.
 	MeshServiceGetCostProcedure = "/agentmesh.v1.MeshService/GetCost"
 	// MeshServiceCheckModelsProcedure is the fully-qualified name of the MeshService's CheckModels RPC.
@@ -588,6 +591,10 @@ type MeshServiceClient interface {
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
 	CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error)
+	// Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+	// StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+	// stops, so workers there are not left running (a bridge root token may not call StopRun).
+	CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -1220,6 +1227,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("CreateGuestRun")),
 			connect.WithClientOptions(opts...),
 		),
+		closeGuestRun: connect.NewClient[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse](
+			httpClient,
+			baseURL+MeshServiceCloseGuestRunProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CloseGuestRun")),
+			connect.WithClientOptions(opts...),
+		),
 		getCost: connect.NewClient[v1.GetCostRequest, v1.GetCostResponse](
 			httpClient,
 			baseURL+MeshServiceGetCostProcedure,
@@ -1439,6 +1452,7 @@ type meshServiceClient struct {
 	removeHost          *connect.Client[v1.RemoveHostRequest, v1.RemoveHostResponse]
 	pingHost            *connect.Client[v1.PingHostRequest, v1.PingHostResponse]
 	createGuestRun      *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
+	closeGuestRun       *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
 	getCost             *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
 	checkModels         *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel        *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
@@ -1931,6 +1945,11 @@ func (c *meshServiceClient) CreateGuestRun(ctx context.Context, req *connect.Req
 	return c.createGuestRun.CallUnary(ctx, req)
 }
 
+// CloseGuestRun calls agentmesh.v1.MeshService.CloseGuestRun.
+func (c *meshServiceClient) CloseGuestRun(ctx context.Context, req *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
+	return c.closeGuestRun.CallUnary(ctx, req)
+}
+
 // GetCost calls agentmesh.v1.MeshService.GetCost.
 func (c *meshServiceClient) GetCost(ctx context.Context, req *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
 	return c.getCost.CallUnary(ctx, req)
@@ -2299,6 +2318,10 @@ type MeshServiceHandler interface {
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
 	CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error)
+	// Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+	// StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+	// stops, so workers there are not left running (a bridge root token may not call StopRun).
+	CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -2927,6 +2950,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("CreateGuestRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceCloseGuestRunHandler := connect.NewUnaryHandler(
+		MeshServiceCloseGuestRunProcedure,
+		svc.CloseGuestRun,
+		connect.WithSchema(meshServiceMethods.ByName("CloseGuestRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceGetCostHandler := connect.NewUnaryHandler(
 		MeshServiceGetCostProcedure,
 		svc.GetCost,
@@ -3237,6 +3266,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServicePingHostHandler.ServeHTTP(w, r)
 		case MeshServiceCreateGuestRunProcedure:
 			meshServiceCreateGuestRunHandler.ServeHTTP(w, r)
+		case MeshServiceCloseGuestRunProcedure:
+			meshServiceCloseGuestRunHandler.ServeHTTP(w, r)
 		case MeshServiceGetCostProcedure:
 			meshServiceGetCostHandler.ServeHTTP(w, r)
 		case MeshServiceCheckModelsProcedure:
@@ -3660,6 +3691,10 @@ func (UnimplementedMeshServiceHandler) PingHost(context.Context, *connect.Reques
 
 func (UnimplementedMeshServiceHandler) CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CreateGuestRun is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CloseGuestRun is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {

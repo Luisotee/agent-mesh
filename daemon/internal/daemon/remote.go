@@ -55,14 +55,31 @@ func (d *Daemon) remoteRunLinkFile(hostID, runID string) (remoteRunLink, error) 
 }
 
 // remoteRun returns the guest run this local run leads on h, making it (and its bridge root) on first use.
+//
+// One guest run per (host, local run): parallel spawns take this lock, and an existing row whose guest run no
+// longer answers is an error, not a reason to mint another run (a second one splits the mirrors over two bridge
+// roots, so their tasks and stops go to the wrong one).
 func (d *Daemon) remoteRun(ctx context.Context, h *v1.Host, run *v1.Run) (remoteRunLink, *remote.Client, error) {
+	mu := d.agentLock("remote-run:" + h.Id + ":" + run.Id)
+	mu.Lock()
+	defer mu.Unlock()
 	r := d.store.Read(ctx)
-	if rr, err := r.GetRemoteRunByLocalRun(h.Id, run.Id); err == nil {
-		if l, err := d.remoteRunLinkFile(h.HostId, rr.RunId); err == nil {
-			if c, err := d.dialHost(ctx, h, l.Token); err == nil {
-				return l, c, nil
-			}
+	rr, err := r.GetRemoteRunByLocalRun(h.Id, run.Id)
+	switch {
+	case err == nil:
+		l, lerr := d.remoteRunLinkFile(h.HostId, rr.RunId)
+		if lerr != nil {
+			return remoteRunLink{}, nil, failedPrecondition("the guest run %s on %s has no link: stop the run and "+
+				"spawn it again", rr.RunId, h.Name)
 		}
+		c, cerr := d.dialHost(ctx, h, l.Token)
+		if cerr != nil {
+			return remoteRunLink{}, nil, failedPrecondition("the guest run %s on %s is gone: stop the run and spawn "+
+				"it again (%v)", rr.RunId, h.Name, cerr)
+		}
+		return l, c, nil
+	case !errors.Is(err, store.ErrNotFound):
+		return remoteRunLink{}, nil, err
 	}
 	route, token, err := d.hostRoute(h)
 	if err != nil {
@@ -92,10 +109,10 @@ func (d *Daemon) remoteRun(ctx context.Context, h *v1.Host, run *v1.Run) (remote
 	}
 	c.HTTP.CloseIdleConnections()
 	c = bridge
-	rr := &v1.RemoteRun{Id: ids.New("rr", 10), HostId: h.Id, RunId: res.Msg.Run.Id, LocalRunId: run.Id,
+	created := &v1.RemoteRun{Id: ids.New("rr", 10), HostId: h.Id, RunId: res.Msg.Run.Id, LocalRunId: run.Id,
 		BridgeAgentId: res.Msg.Agent.Id, CreatedAt: tsOf(d.now())}
 	if err := d.store.Write(ctx, d.hostActor(h), "", func(tx *store.Tx) error {
-		return tx.PutRemoteRun(rr)
+		return tx.PutRemoteRun(created)
 	}); err != nil {
 		c.HTTP.CloseIdleConnections()
 		return remoteRunLink{}, nil, err
@@ -120,6 +137,80 @@ func (d *Daemon) dialHost(ctx context.Context, h *v1.Host, token string) (*remot
 		return nil, failedPrecondition("cannot reach host %s: %v", h.Name, err)
 	}
 	return c, nil
+}
+
+// clientForMirror opens the guest run a mirror belongs to on its host. It asks each guest run of the local run
+// for the mirror's remote id rather than trusting the local-run lookup: that is the one truth about which bridge
+// token can reach it, even for a database left with duplicate guest-run rows by an older build.
+func (d *Daemon) clientForMirror(ctx context.Context, a *v1.Agent) (remoteRunLink, *remote.Client, error) {
+	r := d.store.Read(ctx)
+	h, err := r.GetHost(a.HostId)
+	if err != nil {
+		return remoteRunLink{}, nil, notFound("no host for agent %s", a.Name)
+	}
+	rrs, err := r.ListRemoteRunsByLocalRun(a.RunId)
+	if err != nil {
+		return remoteRunLink{}, nil, err
+	}
+	var last error
+	for _, rr := range rrs {
+		if rr.HostId != h.Id {
+			continue
+		}
+		l, err := d.remoteRunLinkFile(h.HostId, rr.RunId)
+		if err != nil {
+			last = err
+			continue
+		}
+		c, err := d.dialHost(ctx, h, l.Token)
+		if err != nil {
+			last = err
+			continue
+		}
+		if _, err := c.Mesh.GetAgent(ctx, connect.NewRequest(&v1.GetAgentRequest{Agent: a.RemoteId})); err != nil {
+			c.HTTP.CloseIdleConnections()
+			last = err
+			continue
+		}
+		return l, c, nil
+	}
+	if last == nil {
+		last = store.ErrNotFound
+	}
+	return remoteRunLink{}, nil, failedPrecondition("no guest run on %s answers for %s: stop the run and spawn "+
+		"it again (%v)", h.Name, a.Name, last)
+}
+
+// remoteStopRun closes the guest run this daemon leads on every paired host for a local run. Best effort: a host
+// that is down must not keep a local stop-run from retiring its own agents.
+func (d *Daemon) remoteStopRun(ctx context.Context, localRunID string) {
+	r := d.store.Read(ctx)
+	rrs, err := r.ListRemoteRunsByLocalRun(localRunID)
+	if err != nil {
+		return
+	}
+	for _, rr := range rrs {
+		h, err := r.GetHost(rr.HostId)
+		if err != nil {
+			continue
+		}
+		// The stored HOST token, not the bridge root's (a ROOT token may not stop a run on B).
+		route, token, err := d.hostRoute(h)
+		if err != nil {
+			d.log.Warn("stopping a guest run", "host", h.Name, "run", rr.RunId, "err", err)
+			continue
+		}
+		c, err := remote.Dial(ctx, route, token)
+		if err != nil {
+			d.log.Warn("stopping a guest run", "host", h.Name, "run", rr.RunId, "err", err)
+			continue
+		}
+		_, err = c.Mesh.CloseGuestRun(ctx, connect.NewRequest(&v1.CloseGuestRunRequest{RunId: rr.RunId}))
+		c.HTTP.CloseIdleConnections()
+		if err != nil {
+			d.log.Warn("stopping a guest run", "host", h.Name, "run", rr.RunId, "err", err)
+		}
+	}
 }
 
 func (d *Daemon) hostActor(h *v1.Host) *v1.Actor {
@@ -175,7 +266,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: m.Kind, Model: m.Model, Effort: m.Effort,
 		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews,
-		Profile: m.Profile, ExecProfile: m.ExecProfile, Meta: m.Meta,
+		Profile: m.Profile, ExecProfile: m.ExecProfile, Task: m.Task, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
@@ -196,24 +287,9 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(m.Task) != "" {
-		// The task goes over as the bridge root: the worker sees the root's message, and this host keeps the
-		// mirror of it under the mirror agent.
-		body := m.Task
-		if _, err := d.remoteSend(ctx, c, link, actor, run.Id, out.Agent,
-			&v1.SendMessageRequest{Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: body},
-			taskMutation(m.Meta.GetMutationId()), r); err != nil {
-			return nil, err
-		}
-	}
+	// The task went in B's SpawnAgentRequest, in the same transaction as the worker there: a failed send can no
+	// longer leave a worker that got no task, and a replay with the same mutation id returns that worker with it.
 	return connect.NewResponse(out), nil
-}
-
-func taskMutation(mid string) string {
-	if mid == "" {
-		return ""
-	}
-	return mid + "-task"
 }
 
 // mirrorOf is the local trace of a remote agent: its ids are remote, its worktree is there, and it never runs here.
@@ -261,9 +337,7 @@ func (d *Daemon) remoteSend(ctx context.Context, c *remote.Client, link remoteRu
 			if local.CreatedAt == nil {
 				local.CreatedAt = tsOf(tx.Now())
 			}
-			if re != "" {
-				local.Re = re
-			}
+			local.Re = m.Re
 			if err := tx.PutMessage(local); err != nil {
 				return err
 			}
@@ -307,8 +381,8 @@ func (d *Daemon) mirrorRemote(l remoteRunLink) {
 	defer tick.Stop()
 	for {
 		if err := d.mirrorOnce(ctx, l, &after); err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return // the guest run or its host row is gone: nothing left to mirror
+			if errors.Is(err, store.ErrNotFound) || errors.Is(err, errRemoteRunClosed) {
+				return // the local run closed, or the guest run or its host row is gone
 			}
 			d.log.Debug("mirror remote run", "host", l.HostID, "run", l.RunID, "err", err)
 		}
@@ -332,6 +406,10 @@ func (d *Daemon) resumeRemoteMirrors(ctx context.Context) {
 			continue
 		}
 		seen[rr.Id] = true
+		if run, err := d.store.Read(ctx).GetRun(rr.LocalRunId); err != nil ||
+			run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+			continue // its local run is closed or gone: there is nothing left to follow
+		}
 		h, err := d.store.Read(ctx).GetHost(rr.HostId)
 		if err != nil {
 			continue
@@ -345,6 +423,9 @@ func (d *Daemon) resumeRemoteMirrors(ctx context.Context) {
 	}
 }
 
+// errRemoteRunClosed ends a mirror loop when the run it followed is no longer open.
+var errRemoteRunClosed = errors.New("the local run is closed")
+
 func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string) error {
 	r := d.store.Read(ctx)
 	h, err := r.GetHostByHostID(l.HostID)
@@ -356,6 +437,15 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 	local, err := r.GetRemoteRunByRunID(h.Id, l.RunID)
 	if err != nil {
 		return err
+	}
+	localRun, err := r.GetRun(local.LocalRunId)
+	if errors.Is(err, store.ErrNotFound) {
+		return errRemoteRunClosed
+	} else if err != nil {
+		return err
+	}
+	if localRun.Status != v1.RunStatus_RUN_STATUS_OPEN {
+		return errRemoteRunClosed
 	}
 	c, err := d.dialHost(ctx, h, l.Token)
 	if err != nil {
@@ -373,6 +463,9 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 		}
 	}
 	for remoteID, mirror := range byRemote {
+		if mirror.State == v1.AgentState_AGENT_STATE_RETIRED {
+			continue // retired here: a late answer from B must not bring the mirror back
+		}
 		res, err := c.Mesh.GetAgent(ctx, connect.NewRequest(&v1.GetAgentRequest{Agent: remoteID}))
 		if err != nil {
 			continue
@@ -380,14 +473,23 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 		ra := res.Msg.Agent
 		if ra.State == mirror.State && ra.StateDetail == mirror.StateDetail &&
 			ra.NeedsInput == mirror.NeedsInput && ra.Phase == mirror.Phase && ra.ExitCode == mirror.ExitCode &&
+			ra.Kind == mirror.Kind && ra.Model == mirror.Model && ra.Tier == mirror.Tier &&
 			proto.Equal(ra.LastActivity, mirror.LastActivity) {
 			continue
 		}
+		changed := ra.State != mirror.State || ra.StateDetail != mirror.StateDetail ||
+			ra.NeedsInput != mirror.NeedsInput || ra.Phase != mirror.Phase || ra.ExitCode != mirror.ExitCode ||
+			ra.Kind != mirror.Kind || ra.Model != mirror.Model || ra.Tier != mirror.Tier
 		mirror.State, mirror.StateDetail, mirror.NeedsInput = ra.State, ra.StateDetail, ra.NeedsInput
 		mirror.Phase, mirror.ExitCode, mirror.LastActivity = ra.Phase, ra.ExitCode, ra.LastActivity
+		mirror.Kind, mirror.Model, mirror.Effort = ra.Kind, ra.Model, ra.Effort
+		mirror.Tier, mirror.ExecTier = ra.Tier, ra.ExecTier
 		if err := d.store.Write(ctx, d.hostActor(h), "", func(tx *store.Tx) error {
 			if err := tx.PutAgent(mirror); err != nil {
 				return err
+			}
+			if !changed {
+				return nil // an activity tick is not a state change: keep the event log quiet
 			}
 			_, err := tx.AppendEvent(&v1.Event{RunId: mirror.RunId, AgentId: mirror.Id,
 				Payload: &v1.Event_AgentStateChanged{AgentStateChanged: &v1.AgentStateChanged{
@@ -404,17 +506,31 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			return err
 		}
 		for _, msg := range res.Msg.Messages {
-			if msg.RemoteId != "" || msg.ToId != l.BridgeAgentID {
+			if msg.RemoteId != "" {
 				*after = msg.Id
 				continue
 			}
-			mirror, ok := byRemote[msg.From.GetId()]
-			if !ok {
+			if msg.ToId == l.BridgeAgentID {
+				mirror, ok := byRemote[msg.From.GetId()]
+				if !ok {
+					*after = msg.Id
+					continue
+				}
+				if err := d.importRemoteMessage(ctx, r, h, local.LocalRunId, mirror, msg); err != nil {
+					// Leave the cursor on this message: the next tick retries it (dedupe makes that safe).
+					return err
+				}
 				*after = msg.Id
 				continue
 			}
-			if err := d.importRemoteMessage(ctx, r, h, local.LocalRunId, mirror, msg); err != nil {
-				// Leave the cursor on this message: the next tick retries it (dedupe makes that safe).
+			// An answer or task the root on B sent to a mirrored worker: keep it in this host's trace too (an
+			// approval written by B has no other way to show here). Dedupe skips the copies this host sent.
+			mirror, ok := byRemote[msg.ToId]
+			if !ok || msg.From.GetId() != l.BridgeAgentID {
+				*after = msg.Id
+				continue
+			}
+			if err := d.importRemoteRootMessage(ctx, r, local.LocalRunId, mirror, msg); err != nil {
 				return err
 			}
 			*after = msg.Id
@@ -458,6 +574,47 @@ func (d *Daemon) importRemoteMessage(ctx context.Context, r store.Reader, h *v1.
 			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: local}}})
 		return err
 	})
+	// A local send rings its recipient at once; a report from B must too, or the root waits for the next tick.
+	if d.notify != nil && toID != "" {
+		d.notify(toID)
+	}
+	return nil
+}
+
+// importRemoteRootMessage keeps the host's trace of an answer or task the bridge root on B sent to a mirror.
+func (d *Daemon) importRemoteRootMessage(ctx context.Context, r store.Reader, runID string,
+	mirror *v1.Agent, msg *v1.Message) error {
+	if seen, err := localMessageByRemote(r, runID, msg.Id); err != nil || seen != "" {
+		return err
+	}
+	re := ""
+	if msg.Re != "" {
+		if local, err := localMessageByRemote(r, runID, msg.Re); err == nil {
+			re = local
+		}
+	}
+	from := &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: "root", RunId: runID, Name: "root"}
+	if mirror.ParentId != "" {
+		if p, err := r.GetAgent(mirror.ParentId); err == nil {
+			from.Id, from.Name = p.Id, p.Name
+			if p.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+				from.Class = v1.ActorClass_ACTOR_CLASS_WORKER
+			}
+		}
+	}
+	return d.store.Write(ctx, from, "", func(tx *store.Tx) error {
+		local := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: from, ToId: mirror.Id, ToName: mirror.Name,
+			Type: msg.Type, Body: msg.Body, CreatedAt: msg.CreatedAt, Re: re, RemoteId: msg.Id}
+		if local.CreatedAt == nil {
+			local.CreatedAt = tsOf(tx.Now())
+		}
+		if err := tx.PutMessage(local); err != nil {
+			return err
+		}
+		_, err := tx.AppendEvent(&v1.Event{RunId: runID, AgentId: mirror.Id,
+			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: local}}})
+		return err
+	})
 }
 
 // forwardRemote sends a message for a mirror agent to the host running it, and keeps the local mirror of it.
@@ -474,19 +631,23 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 	if m.After != "" {
 		return nil, true, invalid("a task held with --after is sent on this host only")
 	}
-	h, err := r.GetHost(to.HostId)
-	if err != nil {
-		return nil, true, notFound("no host for agent %s", to.Name)
+	// The checks the local write makes before it stores a message; forwarding used to skip them and let a worker
+	// reach a sibling on B as the guest run's root, or send a sibling back to planning.
+	if IsAgent(actor.Class) {
+		self, err := d.getAgent(r, actor.Id)
+		if err != nil {
+			return nil, true, err
+		}
+		if to.Id != self.ParentId && to.ParentId != self.Id && to.Id != self.PlannerId && to.Id != self.ExecutorId {
+			return nil, true, denied("an agent sends only to its parent, its children, its planner or its executor; %s is none", to.Name)
+		}
+		if m.Plan || m.Tier != "" || m.Effort != "" {
+			if to.ParentId != self.Id {
+				return nil, true, denied("only a worker's parent, or a device, sends it back to planning")
+			}
+		}
 	}
-	rr, err := r.GetRemoteRunByLocalRun(h.Id, to.RunId)
-	if err != nil {
-		return nil, true, failedPrecondition("run %s leads no guest run on %s", to.RunId, h.Name)
-	}
-	l, err := d.remoteRunLinkFile(h.HostId, rr.RunId)
-	if err != nil {
-		return nil, true, err
-	}
-	c, err := d.dialHost(ctx, h, l.Token)
+	l, c, err := d.clientForMirror(ctx, to)
 	if err != nil {
 		return nil, true, err
 	}
@@ -495,23 +656,68 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 	return out, true, err
 }
 
+// approveRemote sends a plan approval to the host that runs the mirror's worker, as the guest run's root: the
+// mirror here has no conversation to reopen, so approving it locally could only fail.
+func (d *Daemon) approveRemote(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRequest) (*connect.Response[v1.ApproveAgentResponse], error) {
+	_, c, err := d.clientForMirror(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	defer c.HTTP.CloseIdleConnections()
+	res, err := c.Mesh.ApproveAgent(ctx, connect.NewRequest(&v1.ApproveAgentRequest{
+		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, KeepModel: m.KeepModel,
+		Kind: m.Kind, Reviews: m.Reviews, Body: m.Body, Why: m.Why, Meta: m.Meta,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ApproveAgentResponse{Agent: a, Reopen: res.Msg.Reopen}
+	if res.Msg.Agent != nil {
+		out.Agent = mirrorView(a, res.Msg.Agent)
+	}
+	return connect.NewResponse(out), nil
+}
+
+// switchRemote sends a tier, model or effort change to the host that runs the mirror's worker.
+func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	_, c, err := d.clientForMirror(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	defer c.HTTP.CloseIdleConnections()
+	res, err := c.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{
+		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, Next: m.Next,
+		Meta: m.Meta,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.SwitchAgentResponse{Agent: a}
+	if res.Msg.Agent != nil {
+		out.Agent = mirrorView(a, res.Msg.Agent)
+	}
+	return connect.NewResponse(out), nil
+}
+
+// mirrorView shows the host's fresh remote agent as this run's mirror keeps it: local ids and worktree, the
+// remote model and phase.
+func mirrorView(mirror, ra *v1.Agent) *v1.Agent {
+	m := proto.Clone(mirror).(*v1.Agent)
+	m.Model, m.Effort, m.Tier, m.ExecTier = ra.Model, ra.Effort, ra.Tier, ra.ExecTier
+	m.Phase, m.State, m.StateDetail, m.NeedsInput = ra.Phase, ra.State, ra.StateDetail, ra.NeedsInput
+	m.LastActivity = ra.LastActivity
+	return m
+}
+
 // remoteStop forwards a stop or retire to the host that runs a mirror agent.
 func (d *Daemon) remoteStop(ctx context.Context, a *v1.Agent, retire bool) error {
-	r := d.store.Read(ctx)
-	h, err := r.GetHost(a.HostId)
-	if err != nil {
+	if _, err := d.store.Read(ctx).GetHost(a.HostId); errors.Is(err, store.ErrNotFound) {
 		return nil // the host is gone; the mirror can still be stopped here
 	}
-	rr, err := r.GetRemoteRunByLocalRun(h.Id, a.RunId)
-	if err != nil {
+	_, c, err := d.clientForMirror(ctx, a)
+	if errors.Is(err, store.ErrNotFound) {
 		return nil
-	}
-	l, err := d.remoteRunLinkFile(h.HostId, rr.RunId)
-	if err != nil {
-		return nil
-	}
-	c, err := d.dialHost(ctx, h, l.Token)
-	if err != nil {
+	} else if err != nil {
 		return err
 	}
 	defer c.HTTP.CloseIdleConnections()

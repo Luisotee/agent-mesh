@@ -312,7 +312,7 @@ func (d *Daemon) accountability(ctx context.Context) {
 	}
 	for _, a := range agents {
 		// A mirror has no process or terminal here: its state and activity come from its host, and a nudge would go
-		// nowhere (the remote loop reports an unreachable host to the lead separately).
+		// nowhere. Telling the lead when a host is unreachable is not implemented yet (TODO.md).
 		if !owesParent(a) || a.RemoteId != "" || a.Bridge || ctx.Err() != nil {
 			continue
 		}

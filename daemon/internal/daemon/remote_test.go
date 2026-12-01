@@ -221,3 +221,157 @@ func stoppedState(s v1.AgentState) bool {
 	return s == v1.AgentState_AGENT_STATE_EXITED || s == v1.AgentState_AGENT_STATE_RETIRED ||
 		s == v1.AgentState_AGENT_STATE_ERROR
 }
+
+// TestRemoteApproveReachesTheHost: a mirror has no conversation here, so approving it must go to B as the guest
+// run's root; a local approval would fail on the empty session id every time.
+func TestRemoteApproveReachesTheHost(t *testing.T) {
+	a := startAgentDaemon(t, t.TempDir())
+	b := startAgentDaemon(t, t.TempDir())
+	host := pairAgents(t, a, b)
+	repo := gitRepo(t)
+	run := startRun(t, a.device.Mesh, "remote-approve")
+
+	res, err := a.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta: meta("remote-approve-spawn"), RunId: run.Id, Repo: repo, Slug: "remote-planner", Task: "plan it",
+		Tier: "mid", Plan: true, Host: host.Id,
+	}))
+	if err != nil {
+		t.Fatalf("A SpawnAgent on B: %v", err)
+	}
+	mirror := res.Msg.Agent
+	waitFor(t, "B worker's conversation id", func() bool {
+		ag, err := b.device.Mesh.GetAgent(context.Background(), connect.NewRequest(&v1.GetAgentRequest{Agent: mirror.RemoteId}))
+		return err == nil && ag.Msg.Agent.SessionId != ""
+	})
+	if _, err := a.device.Mesh.ApproveAgent(context.Background(), connect.NewRequest(&v1.ApproveAgentRequest{
+		Agent: mirror.Id, Tier: "mid",
+	})); err != nil {
+		t.Fatalf("A ApproveAgent on mirror: %v", err)
+	}
+	waitFor(t, "B worker executing", func() bool {
+		ag, err := b.device.Mesh.GetAgent(context.Background(), connect.NewRequest(&v1.GetAgentRequest{Agent: mirror.RemoteId}))
+		return err == nil && ag.Msg.Agent.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING
+	})
+}
+
+// TestRemoteStopRunClosesTheGuestRun: stopping the local run must stop B's workers and close B's guest run, and a
+// later mirror pass must not put a retired mirror back to WORKING.
+func TestRemoteStopRunClosesTheGuestRun(t *testing.T) {
+	a := startAgentDaemon(t, t.TempDir())
+	b := startAgentDaemon(t, t.TempDir())
+	host := pairAgents(t, a, b)
+	repo := gitRepo(t)
+	run := startRun(t, a.device.Mesh, "remote-stop-run")
+	res, err := a.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta: meta("remote-stop-run-spawn"), RunId: run.Id, Repo: repo, Slug: "remote-stop", Task: "say hello",
+		Tier: "mid", Host: host.Id,
+	}))
+	if err != nil {
+		t.Fatalf("A SpawnAgent on B: %v", err)
+	}
+	mirror := res.Msg.Agent
+	if _, err := a.device.Mesh.StopRun(context.Background(), connect.NewRequest(&v1.StopRunRequest{RunId: run.Id})); err != nil {
+		t.Fatalf("A StopRun: %v", err)
+	}
+	waitFor(t, "B guest run closed", func() bool {
+		runs, err := b.device.Mesh.ListRuns(context.Background(), connect.NewRequest(&v1.ListRunsRequest{All: true}))
+		if err != nil {
+			return false
+		}
+		for _, r := range runs.Msg.Runs {
+			if r.Title == "remote: demo" && r.Status == v1.RunStatus_RUN_STATUS_CLOSED {
+				return true
+			}
+		}
+		return false
+	})
+	waitFor(t, "B worker stopped", func() bool {
+		ag, err := b.device.Mesh.GetAgent(context.Background(), connect.NewRequest(&v1.GetAgentRequest{Agent: mirror.RemoteId}))
+		return err == nil && stoppedState(ag.Msg.Agent.State)
+	})
+	got, err := a.device.Mesh.GetAgent(context.Background(), connect.NewRequest(&v1.GetAgentRequest{Agent: mirror.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.Agent.State != v1.AgentState_AGENT_STATE_RETIRED {
+		t.Fatalf("mirror state = %s, want retired", got.Msg.Agent.State)
+	}
+}
+
+// TestRemoteForwardKeepsSenderChecks: a worker cannot reach a sibling on a paired host, nor send it back to
+// planning, even though the sibling is a mirror row here and the local write (which refuses both) is skipped.
+func TestRemoteForwardKeepsSenderChecks(t *testing.T) {
+	a := startAgentDaemon(t, t.TempDir())
+	b := startAgentDaemon(t, t.TempDir())
+	host := pairAgents(t, a, b)
+	repo := gitRepo(t)
+	run := startRun(t, a.device.Mesh, "remote-sender")
+	rootTok := a.seedAgent(run.Id, "a_remote_root", "root", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	res, err := a.as(rootTok).SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta: meta("remote-sender-remote"), RunId: run.Id, Repo: repo, Slug: "remote-sibling", Task: "say hello",
+		Tier: "mid", Host: host.Id, About: "remote sibling",
+	}))
+	if err != nil {
+		t.Fatalf("root SpawnAgent on B: %v", err)
+	}
+	workerTok := a.seedAgent(run.Id, "a_remote_worker", "worker", "a_remote_root", v1.AgentRole_AGENT_ROLE_WORKER)
+	_, err = a.as(workerTok).SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
+		Meta: meta("remote-sender-sibling"), To: res.Msg.Agent.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "go",
+	}))
+	if code(err) != connect.CodePermissionDenied {
+		t.Fatalf("worker to a remote sibling = %v, want permission denied", err)
+	}
+	// The mirror's parent is the root, and only a parent may send a plan or a tier: the root's own send is
+	// allowed and reaches B, so the check is that the worker above was refused, not that the root fails here.
+	if _, err := a.as(rootTok).SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{
+		Meta: meta("remote-sender-plan"), To: res.Msg.Agent.Id, Type: v1.MessageType_MESSAGE_TYPE_TASK,
+		Body: "go", Plan: true, Tier: "mid",
+	})); err != nil {
+		t.Fatalf("parent plan to remote mirror: %v", err)
+	}
+}
+
+// TestRemoteParallelSpawnsShareOneGuestRun: two spawns racing in one local run must not mint two guest runs (their
+// mirrors would split over two bridge roots, so tasks and stops would reach the wrong one).
+func TestRemoteParallelSpawnsShareOneGuestRun(t *testing.T) {
+	a := startAgentDaemon(t, t.TempDir())
+	b := startAgentDaemon(t, t.TempDir())
+	host := pairAgents(t, a, b)
+	repo := gitRepo(t)
+	run := startRun(t, a.device.Mesh, "remote-parallel")
+	done := make(chan error, 2)
+	for _, slug := range []string{"remote-a", "remote-b"} {
+		go func(slug string) {
+			_, err := a.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+				Meta: meta("remote-parallel-" + slug), RunId: run.Id, Repo: repo, Slug: slug, Task: "say hello",
+				Tier: "mid", Host: host.Id,
+			}))
+			done <- err
+		}(slug)
+	}
+	for i := 0; i < 2; i++ {
+		if err := <-done; err != nil {
+			t.Fatalf("parallel SpawnAgent: %v", err)
+		}
+	}
+	rrs, err := a.d.Store().Read(context.Background()).ListRemoteRunsByLocalRun(run.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rrs) != 1 {
+		t.Fatalf("guest runs for one local run = %d, want 1", len(rrs))
+	}
+	runs, err := b.device.Mesh.ListRuns(context.Background(), connect.NewRequest(&v1.ListRunsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guests := 0
+	for _, r := range runs.Msg.Runs {
+		if r.Title == "remote: demo" && r.Status == v1.RunStatus_RUN_STATUS_OPEN {
+			guests++
+		}
+	}
+	if guests != 1 {
+		t.Fatalf("open guest runs on B = %d, want 1", guests)
+	}
+}

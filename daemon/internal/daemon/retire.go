@@ -511,6 +511,9 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 	if err != nil {
 		return nil, nil, err
 	}
+	// Close the guest run on every paired host too: its mirrors are retired here now, and a worker left running
+	// on B would spend that host's quota with no lead. Best effort, like the local stops below.
+	d.remoteStopRun(ctx, req.Msg.RunId)
 	// Outside the transaction: stopping a process waits for it. All at once, so that the locks held meanwhile
 	// are held for one stop (StopWait at most), not one per agent.
 	notStopped := map[string]string{}

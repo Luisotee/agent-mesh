@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -205,8 +206,32 @@ func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHost
 
 // RemoveHost forgets a paired host and its link. The other host keeps this one's device until it is revoked there.
 func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
+	r := d.store.Read(ctx)
+	found, err := hostByRef(r, req.Msg.Host)
+	if err != nil {
+		return nil, err
+	}
+	// Close the guest runs this daemon led there and drop their bridge tokens: a ROOT token left on disk is a
+	// live credential even after the host row is gone. Best effort: the link may already be unreachable.
+	if rrs, err := r.ListRemoteRuns(); err == nil {
+		if route, token, err := d.hostRoute(found); err == nil {
+			if c, err := remote.Dial(ctx, route, token); err == nil {
+				for _, rr := range rrs {
+					if rr.HostId == found.Id {
+						_, _ = c.Mesh.CloseGuestRun(ctx, connect.NewRequest(&v1.CloseGuestRunRequest{RunId: rr.RunId}))
+					}
+				}
+				c.HTTP.CloseIdleConnections()
+			}
+		}
+		for _, rr := range rrs {
+			if rr.HostId == found.Id {
+				_ = os.Remove(d.paths.RemoteRunLink(found.HostId, rr.RunId))
+			}
+		}
+	}
 	out := &v1.RemoveHostResponse{}
-	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
+	_, err = d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
 		h, err := hostByRef(t.Reader, req.Msg.Host)
 		if err != nil {
 			return err
@@ -221,6 +246,11 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 		return nil, err
 	}
 	_ = os.Remove(d.paths.HostLink(out.HostId))
+	if paths, err := filepath.Glob(filepath.Join(d.paths.Hosts(), "remote-"+out.HostId+"-*.json")); err == nil {
+		for _, p := range paths {
+			_ = os.Remove(p)
+		}
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -353,4 +383,28 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 		return nil, err
 	}
 	return connect.NewResponse(out), nil
+}
+
+// CloseGuestRun closes a guest run for the host that created it, with StopRun's worktree removal. The bridge root
+// token a leading host holds is a ROOT token and may not stop runs; this HOST-only call is how it closes its run.
+func (d *Daemon) CloseGuestRun(ctx context.Context, req *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		return nil, denied("only the host that created a guest run may close it")
+	}
+	run, err := d.store.Read(ctx).GetRun(req.Msg.RunId)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, notFound("no run %q", req.Msg.RunId)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if run.CreatedBy.GetClass() != v1.ActorClass_ACTOR_CLASS_HOST || run.CreatedBy.GetId() != actor.Id {
+		return nil, denied("run %q was not created by this host", req.Msg.RunId)
+	}
+	if _, _, err := d.stopRun(ctx, connect.NewRequest(&v1.StopRunRequest{RunId: run.Id}), false); err != nil {
+		return nil, err
+	}
+	run.Status = v1.RunStatus_RUN_STATUS_CLOSED
+	return connect.NewResponse(&v1.CloseGuestRunResponse{Run: run}), nil
 }
