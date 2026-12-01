@@ -175,6 +175,7 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	})
 	if err == nil && l.Key == "private.files" {
 		d.syncRulesBlocks(ctx)
+		d.markSetupTold(ctx)
 	}
 	return connect.NewResponse(out), err
 }
@@ -223,8 +224,11 @@ var userOnlySettings = map[string]bool{
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 	if userOnlySettings[key] {
 		a := auth.ActorFrom(ctx)
-		if a == nil || (IsAgent(a.Class) && !d.setupMaySeePrivate(ctx, a)) {
-			return denied("%s may be changed only by the user (an app or the CLI as a device) or by the setup agent on a paid model", key)
+		// The setup agent sets the preferences file as before; the private files only on a model that may see them.
+		ok := a != nil && (!IsAgent(a.Class) || (key == "private.files" && d.setupMaySeePrivate(ctx, a)) ||
+			(key != "private.files" && a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)))
+		if !ok {
+			return denied("%s may be changed only by the user (an app or the CLI as a device) or by the setup agent%s", key, map[bool]string{true: " on a paid model", false: ""}[key == "private.files"])
 		}
 	}
 	if agentBarredSettings[key] {

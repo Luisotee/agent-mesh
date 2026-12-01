@@ -155,6 +155,18 @@ func (d *Daemon) markTold(r store.Reader, a *v1.Agent) {
 	}
 }
 
+// markSetupTold marks the setup agent when it sets `private.files` itself: it then holds what the paths lead to.
+func (d *Daemon) markSetupTold(ctx context.Context) {
+	a := auth.ActorFrom(ctx)
+	if a == nil || !IsAgent(a.Class) {
+		return
+	}
+	r := d.store.Read(ctx)
+	if me, err := r.GetAgent(a.Id); err == nil && me != nil {
+		d.markTold(r, me)
+	}
+}
+
 // wasTold reports whether the agent was ever given the private files' pointer.
 func (d *Daemon) wasTold(r store.Reader, a *v1.Agent) bool {
 	v, err := r.Meta(toldKey(a.Id))
