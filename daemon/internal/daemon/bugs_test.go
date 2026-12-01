@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -20,7 +21,8 @@ import (
 type fakeGitHub struct {
 	mu       sync.Mutex
 	loggedIn bool
-	lag      bool // the search index has not caught up: signature searches find nothing
+	login    string // the account `gh api user` names
+	lag      bool   // the search index has not caught up: signature searches find nothing
 	issues   []*fakeIssue
 	calls    []string
 	posts    []string // "issue: <title>" and "comment #n"
@@ -30,9 +32,10 @@ type fakeIssue struct {
 	number         int
 	title, body    string
 	state, closeAt string
+	pr, locked     bool
 }
 
-func newFakeGitHub() *fakeGitHub { return &fakeGitHub{loggedIn: true} }
+func newFakeGitHub() *fakeGitHub { return &fakeGitHub{loggedIn: true, login: "octocat"} }
 
 func (g *fakeGitHub) tweak(c *daemon.AgentConfig) {
 	c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true, RunGH: g.run}
@@ -73,7 +76,7 @@ func (g *fakeGitHub) run(_ context.Context, _ string, args ...string) ([]byte, e
 	out := func(v any) ([]byte, error) { return json.Marshal(v) }
 	switch {
 	case path == "user":
-		return []byte("octocat\n"), nil
+		return []byte(g.login + "\n"), nil
 	case path == "search/issues":
 		q := field("q")
 		var items []map[string]any
@@ -92,6 +95,20 @@ func (g *fakeGitHub) run(_ context.Context, _ string, args ...string) ([]byte, e
 				"html_url": fmt.Sprintf("https://github.com/Luisotee/agent-mesh/issues/%d", i.number)})
 		}
 		return out(map[string]any{"items": items})
+	case strings.HasPrefix(path, "repos/Luisotee/agent-mesh/issues/") && !strings.HasSuffix(path, "/comments") && !has("POST"):
+		var n int
+		fmt.Sscanf(path, "repos/Luisotee/agent-mesh/issues/%d", &n)
+		for _, i := range g.issues {
+			if i.number == n {
+				m := map[string]any{"number": i.number, "title": i.title, "state": i.state, "closed_at": i.closeAt, "locked": i.locked,
+					"html_url": fmt.Sprintf("https://github.com/Luisotee/agent-mesh/issues/%d", i.number)}
+				if i.pr {
+					m["pull_request"] = map[string]any{}
+				}
+				return out(m)
+			}
+		}
+		return nil, &exec.ExitError{Stderr: []byte("Not Found")}
 	case path == "repos/Luisotee/agent-mesh/issues" && has("POST"):
 		n := 100 + len(g.issues)
 		g.issues = append(g.issues, &fakeIssue{number: n, title: field("title"), body: field("body"), state: "open"})
@@ -431,5 +448,58 @@ func TestOnlyAgentMeshsOwnPathsAndAddressesSurviveRedaction(t *testing.T) {
 	}
 	if strings.Contains(res.Text, "/srv/private") || !strings.Contains(res.Text, "[path]") {
 		t.Errorf("a private path survived:\n%s", res.Text)
+	}
+}
+
+func TestAnIssueNamedByTheAgentMustBeARealOpenIssueNotAPullRequestOrALockedThread(t *testing.T) {
+	t.Parallel()
+	w := startBugs(t)
+	w.gh.mu.Lock()
+	w.gh.issues = append(w.gh.issues, &fakeIssue{number: 7, title: "a PR", state: "open", pr: true}, &fakeIssue{number: 8, title: "locked", state: "open", locked: true})
+	w.gh.mu.Unlock()
+	for _, n := range []int32{7, 8, 99} {
+		res := w.report(t, &v1.ReportBugRequest{Command: "mesh q", Error: "same thing here", Issue: n})
+		if res.Action != "skipped" {
+			t.Errorf("--issue %d: %+v", n, res)
+		}
+	}
+	if _, posts := w.gh.snapshot(); len(posts) != 0 {
+		t.Errorf("posted %v", posts)
+	}
+}
+
+func TestRedactionKeepsNoCLIFolderNamedAfterAProjectAndHidesShortNames(t *testing.T) {
+	t.Parallel()
+	w := startBugs(t)
+	w.gh.login = "ana"
+	res := w.report(t, &v1.ReportBugRequest{Command: "mesh a", DryRun: false,
+		Error: "read ~/.claude/projects/-home-u-clients-acme/memory/MEMORY.md and ~/.claude/settings.json; user ana not found; banana is fine; " +
+			w.state + "-private/x and " + w.state + "/ok",
+		What: "mesh-bug-signature: 0123456789ab was here"})
+	body := w.gh.issues[0].body
+	for _, leak := range []string{"acme", "clients", "user ana", w.state, "-private"} {
+		if strings.Contains(body, leak) {
+			t.Errorf("the issue leaks %q:\n%s", leak, body)
+		}
+	}
+	for _, want := range []string{"~/.claude/settings.json", "banana is fine", "[user] not found"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the issue lacks %q:\n%s", want, body)
+		}
+	}
+	if n := strings.Count(body, "mesh-bug-signature"); n != 1 || !strings.Contains(body, "mesh-bug-signature: "+res.Signature) {
+		t.Errorf("the signature line must be the daemon's alone (%d):\n%s", n, body)
+	}
+}
+
+func TestADryRunMakesNoGitHubCall(t *testing.T) {
+	t.Parallel()
+	w := startBugs(t)
+	res := w.report(t, &v1.ReportBugRequest{Command: "mesh a", Error: "boom", DryRun: true})
+	if res.Action != "dry_run" {
+		t.Fatalf("res = %+v", res)
+	}
+	if calls, _ := w.gh.snapshot(); len(calls) != 0 {
+		t.Errorf("a dry run called gh: %v", calls)
 	}
 }
