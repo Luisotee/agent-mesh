@@ -102,9 +102,12 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
     dropping?.let { a -> AgentActionDialog(runtime, a) { ok -> dropping = null; if (ok) again++ } }
 }
 
-/** Whether the run may go past the plans' quota reserve: the host's own summary of where it stands, and one button to flip it. */
+/**
+ * Whether one open run may go past the plans' quota reserve: the host's own summary of where it stands, and one button
+ * to flip it. It sits on Usage and cost, one row per open run, not in the run's details.
+ */
 @Composable
-fun ReserveSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
+fun ReserveRow(runtime: HostRuntime, runId: String, title: String) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val epoch = state.runEpoch[runId] ?: 0
     var res by remember(runtime.hostId, runId) { mutableStateOf<SetReserveResponse?>(null) }
@@ -121,8 +124,8 @@ fun ReserveSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
             error = say(e)
         }
     }
-    SectionHeader("Quota reserve")
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).testTag("run-reserve"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).testTag("run-reserve-$runId"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val r = res
         if (r == null) {
             if (error.isNotEmpty()) Text("Couldn't read the reserve: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -130,7 +133,7 @@ fun ReserveSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
             return@Column
         }
         Text(r.summary, Modifier.testTag("reserve-summary"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (canAct) OutlinedButton(
+        OutlinedButton(
             onClick = {
                 scope.launch {
                     try {

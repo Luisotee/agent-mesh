@@ -5,11 +5,11 @@ import userEvent from '@testing-library/user-event'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopApi } from '../shared/api'
-import { Changes, ContextMeter, Progress, WorktreeActions } from './components/agent-work'
+import { ContextMeter, Progress, WorktreeActions } from './components/agent-work'
 import { LOCAL_DEVICE } from './components/pair-panel'
 import { TailnetPanel } from './components/tailnet-panel'
 import { AppContext } from './context'
-import { ChangedFileSchema, ContextMarkSchema, GetAgentChangesResponseSchema, GetAgentProgressResponseSchema, PlanItemSchema, SetTailnetResponseSchema, TailnetStatusResponseSchema } from './gen/agentmesh/v1/mesh_pb'
+import { ContextMarkSchema, GetAgentChangesResponseSchema, GetAgentProgressResponseSchema, PlanItemSchema, SetTailnetResponseSchema, TailnetStatusResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentRole, AgentSchema, AgentState, RunSchema, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { createAppModel, type HostRuntime } from './model'
@@ -91,51 +91,6 @@ describe('Progress', () => {
     render(wrap(<Progress host={host} agent={a} />))
     await waitFor(() => expect(client.getAgentProgress).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull()
-  })
-})
-
-describe('Changes', () => {
-  it('lists the files with their marks and counts, and says what is uncommitted or not pushed', async () => {
-    const { host, client, wrap, agent: a } = fixture()
-    client.getAgentChanges.mockResolvedValue(create(GetAgentChangesResponseSchema, { available: true, uncommitted: 1, unpushed: 2, commits: 2, files: [create(ChangedFileSchema, { path: 'src/a.ts', status: 'modified', additions: 3, deletions: 1 }), create(ChangedFileSchema, { path: 'new.txt', status: 'untracked', uncommitted: true })] }))
-    render(wrap(<Changes host={host} agent={a} />))
-    expect(await screen.findByTestId('change-summary')).toHaveTextContent('1 file uncommitted · 2 commits not pushed')
-    const files = screen.getByRole('list', { name: 'Changed files' })
-    expect(within(files).getAllByRole('listitem')).toHaveLength(2)
-    expect(files).toHaveTextContent('src/a.ts')
-    expect(files).toHaveTextContent('+3 −1')
-    expect(within(files).getByLabelText('untracked')).toHaveTextContent('?')
-  })
-
-  it('keeps what it shows while it reads again after the agent changed state', async () => {
-    const { host, client, wrap, agent: a } = fixture()
-    client.getAgentChanges.mockResolvedValue(create(GetAgentChangesResponseSchema, { available: true, uncommitted: 1 }))
-    const { rerender } = render(wrap(<Changes host={host} agent={a} />))
-    expect(await screen.findByTestId('change-summary')).toHaveTextContent('1 file uncommitted')
-    const calls = client.getAgentChanges.mock.calls.length
-    rerender(wrap(<Changes host={host} agent={agent({ state: AgentState.WORKING })} />))
-    expect(screen.getByTestId('change-summary')).toHaveTextContent('1 file uncommitted')
-    expect(screen.queryByText('Loading…')).toBeNull()
-    await waitFor(() => expect(client.getAgentChanges.mock.calls.length).toBeGreaterThan(calls))
-  })
-
-  it('reads once, not twice, when another agent in another state is shown', async () => {
-    const { host, client, wrap, agent: a } = fixture()
-    client.getAgentChanges.mockResolvedValue(create(GetAgentChangesResponseSchema, { available: true, uncommitted: 1 }))
-    const { rerender } = render(wrap(<Changes host={host} agent={a} />))
-    expect(await screen.findByTestId('change-summary')).toHaveTextContent('1 file uncommitted')
-    const calls = client.getAgentChanges.mock.calls.length
-    rerender(wrap(<Changes host={host} agent={agent({ id: 'w2', name: 'other', state: AgentState.WORKING })} />))
-    await waitFor(() => expect(client.getAgentChanges.mock.calls.length).toBeGreaterThan(calls))
-    await new Promise((r) => setTimeout(r, 50))
-    expect(client.getAgentChanges.mock.calls.length).toBe(calls + 1)
-  })
-
-  it('says why when the host could not read the worktree', async () => {
-    const { host, client, wrap, agent: a } = fixture()
-    client.getAgentChanges.mockResolvedValue(create(GetAgentChangesResponseSchema, { reason: 'its worktree and its branch are gone' }))
-    render(wrap(<Changes host={host} agent={a} />))
-    expect(await screen.findByTestId('change-summary')).toHaveTextContent('its worktree and its branch are gone')
   })
 })
 

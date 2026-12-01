@@ -79,6 +79,12 @@ function toggleUsage(app: ReturnType<typeof useApp>, hostId: string) {
   app.openUsage(true)
 }
 
+/** Opens a host's Usage and cost (and makes it the host the screens are of). */
+export function showUsage(app: ReturnType<typeof useApp>, hostId: string) {
+  pickHost(app, hostId)
+  app.openUsage(true)
+}
+
 /** Makes a host the one the host screens are of; the open agent stays open when it is that host's. */
 function pickHost(app: ReturnType<typeof useApp>, hostId: string) {
   if (app.store.getState().hostId !== hostId) app.selectHost(hostId)
