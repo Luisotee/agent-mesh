@@ -424,7 +424,7 @@ function Folded({ title, count, also, open: forced, filtering, children }: { tit
   }
   return (
     <div data-also={also ? '' : undefined}>
-      <button type="button" aria-expanded={open || filtering} onClick={() => setOpen(!(open || filtering))} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+      <button type="button" aria-expanded={!!(open || filtering)} onClick={() => setOpen(!(open || filtering))} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <ChevronRight className={cn('size-3 transition-transform motion-reduce:transition-none', (open || filtering) && 'rotate-90')} />
         {title} <span className="tabular-nums">{count}</span>
       </button>
