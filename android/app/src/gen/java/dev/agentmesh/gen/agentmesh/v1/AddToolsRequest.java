@@ -138,7 +138,7 @@ public  final class AddToolsRequest extends
   private com.google.protobuf.Internal.ProtobufList<java.lang.String> names_;
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -150,7 +150,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -162,7 +162,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -175,7 +175,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -197,7 +197,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -212,7 +212,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -226,7 +226,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -240,7 +240,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -250,7 +250,7 @@ public  final class AddToolsRequest extends
   }
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -545,7 +545,7 @@ public  final class AddToolsRequest extends
 
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -559,7 +559,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -571,7 +571,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -584,7 +584,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -598,7 +598,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -614,7 +614,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -629,7 +629,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -644,7 +644,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -657,7 +657,7 @@ public  final class AddToolsRequest extends
     }
     /**
      * <pre>
-     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+     * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
      * </pre>
      *
      * <code>repeated string names = 3 [json_name = "names"];</code>
