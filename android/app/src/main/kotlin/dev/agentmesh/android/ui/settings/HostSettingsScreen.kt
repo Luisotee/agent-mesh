@@ -49,7 +49,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The host's settings, the same from every device: a list generated from the schemas the host sends. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostSettingsScreen(runtime: HostRuntime, onBack: () -> Unit) {
+fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     // A key chord (`app.keys.*`) is for a keyboard, and the host's own device edits it there: a phone has none to press.
     val shown = remember(state.settings) { state.settings.values.filter { !isShortcut(it) } }
@@ -63,6 +63,12 @@ fun HostSettingsScreen(runtime: HostRuntime, onBack: () -> Unit) {
             Text("The host's settings load once it is connected.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(Modifier.inScaffold(pad).fillMaxSize()) {
+                item(key = "plugins") {
+                    Column(Modifier.fillMaxWidth().clickable(onClick = onPlugins).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-plugins")) {
+                        Text("Plugins", style = MaterialTheme.typography.bodyMedium)
+                        Text("Skills and profiles the host loads into its agents: list, install, remove.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 groups.forEach { (group, list) ->
                     item(key = "g:$group") { SectionHeader(group) }
                     items(list, key = { it.key }) { s -> SettingRow(s) { editing = s.key } }

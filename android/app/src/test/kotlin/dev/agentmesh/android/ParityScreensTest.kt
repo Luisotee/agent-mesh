@@ -34,6 +34,7 @@ import dev.agentmesh.android.ui.rememberSidebar
 import dev.agentmesh.android.ui.LocalContainer
 import dev.agentmesh.android.ui.UsageScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
+import dev.agentmesh.android.ui.settings.PluginsScreen
 import dev.agentmesh.gen.agentmesh.v1.Actor
 import dev.agentmesh.gen.agentmesh.v1.ActorClass
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -426,6 +427,41 @@ class ParityScreensTest {
         compose.onNodeWithText("Theme").assertIsDisplayed()
         compose.onAllNodesWithText("app.theme").assertCountEquals0()
         compose.onNodeWithText("editor.command").assertIsDisplayed()
+    }
+
+    private fun plugin(name: String, builtin: Boolean = false) =
+        dev.agentmesh.gen.agentmesh.v1.Plugin.newBuilder().setName(name).setDescription("about $name").setBuiltin(builtin).addSkills("delegate").build()
+
+    @Test fun `the plugins list what each adds, remove only an installed one after asking, and install from a URL`() {
+        api = RecordingApi().apply { plugins = listOf(plugin("agent-mesh", builtin = true), plugin("extras")) }
+        NotificationsTest.api = api
+        val rt = host(worker)
+        show { PluginsScreen(rt) {} }
+        waitForText("extras")
+        compose.onNodeWithText("Built in · 1 skill").assertIsDisplayed()
+        compose.onAllNodesWithTag("plugin-remove-agent-mesh").assertCountEquals0()
+        compose.onNodeWithTag("plugin-remove-extras").performClick()
+        compose.onNodeWithText("Remove extras?").assertIsDisplayed()
+        compose.onNodeWithTag("action-confirm").performClick()
+        compose.waitUntil(5_000) { api.lifecycle.isNotEmpty() }
+        assertEquals(listOf("plugin-remove extras"), api.lifecycle.toList())
+        compose.onNodeWithTag("plugin-install").assertIsNotEnabled()
+        compose.onNodeWithTag("plugin-source").performTextInput("https://example.com/fresh.git")
+        compose.onNodeWithTag("plugin-ref").performTextInput("v2")
+        compose.onNodeWithTag("plugin-install").performClick()
+        compose.waitUntil(5_000) { api.lifecycle.size == 2 }
+        assertEquals("plugin-install https://example.com/fresh.git v2", api.lifecycle.toList()[1])
+        waitForText("fresh")
+    }
+
+    @Test fun `a read-only device sees the plugins and none of the controls`() {
+        api = RecordingApi().apply { plugins = listOf(plugin("extras")) }
+        NotificationsTest.api = api
+        val rt = host(worker, actor = ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)
+        show { PluginsScreen(rt) {} }
+        waitForText("extras")
+        compose.onAllNodesWithTag("plugin-install").assertCountEquals0()
+        compose.onAllNodesWithTag("plugin-remove-extras").assertCountEquals0()
     }
 
     // ── What the round-1 review found ──
