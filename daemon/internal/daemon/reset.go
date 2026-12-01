@@ -171,7 +171,7 @@ func oneLine(s string) string {
 }
 
 // requestReset stores a reset on the root, with its event. The caller stores the agent and calls deliverSoon.
-func (d *Daemon) requestReset(tx *store.Tx, root *v1.Agent, via, next, focus string, compact bool, usage *v1.ContextUsage) (*v1.RootReset, error) {
+func (d *Daemon) requestReset(tx *store.Tx, root *v1.Agent, via, next, focus, model, why string, compact bool, usage *v1.ContextUsage) (*v1.RootReset, error) {
 	if !d.rt.adapters.HasCapability(root.Kind, capContext) {
 		return nil, failedPrecondition("%s has no Claude or agy session to reset", root.Name)
 	}
@@ -190,7 +190,7 @@ func (d *Daemon) requestReset(tx *store.Tx, root *v1.Agent, via, next, focus str
 		return nil, failedPrecondition("%s waits on you: answer it first (`mesh inbox`), then reset", mailText(waits))
 	}
 	rs := &v1.RootReset{Id: ids.New("r", 10), Via: via, Next: oneLine(next), Compact: compact, Focus: oneLine(focus),
-		RequestedAt: tsOf(tx.Now()), OldSession: root.SessionId}
+		RequestedAt: tsOf(tx.Now()), OldSession: root.SessionId, Model: model, Why: oneLine(why)}
 	if usage != nil {
 		rs.Tokens, rs.Transcript = usage.Tokens, usage.Transcript
 	}
@@ -245,7 +245,15 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 			return failedPrecondition("the run's root is your own Claude Code session: it resets itself (/clear, then `mesh brief`)")
 		}
 		rootID = root.Id
-		if out.RootReset, err = d.requestReset(tx, root, "command", m.Next, m.Focus, m.Compact, usage); err != nil {
+		if m.Why != "" && m.Model == "" {
+			return invalid("--why says why the model changes: give --model too")
+		}
+		if m.Model != "" {
+			if err := d.checkRootFamily(tx.Reader, root, m); err != nil {
+				return err
+			}
+		}
+		if out.RootReset, err = d.requestReset(tx, root, "command", m.Next, m.Focus, m.Model, m.Why, m.Compact, usage); err != nil {
 			return err
 		}
 		out.Notes = []string{"end your turn now: once it has ended (and nobody is typing), mesh starts the fresh session and types the prompt that runs `mesh brief`"}
@@ -256,6 +264,60 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 	}
 	d.deliverSoon(rootID)
 	return connect.NewResponse(out), nil
+}
+
+// claudeFamilies are the Anthropic model families the `tiers.claude.*` chains name (not their Go models): the names a root can be reset onto.
+func (d *Daemon) claudeFamilies(r store.Reader) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, k := range d.schema.Keys("tiers." + claude.Kind + ".") {
+		tier, ok := strings.CutSuffix(strings.TrimPrefix(k, "tiers."+claude.Kind+"."), ".model")
+		if !ok {
+			continue
+		}
+		chain, _, err := d.tierChain(r, claude.Kind, tier)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range chain {
+			if goModel(claude.Kind, m) {
+				continue // a Go model's endpoint is fixed in the process's launch env: /model can't move a root onto or off it
+			}
+			if !seen[m] {
+				seen[m] = true
+				out = append(out, m)
+			}
+		}
+	}
+	return out, nil
+}
+
+// checkRootFamily refuses a reset's model that the root can't take: not a Claude root (agy's `/model` is another
+// thing), a compacting reset (it keeps the conversation, and the prompt cache with it), or a name that is no family
+// of the settings' Claude tiers (never a raw id), or one a Go hold or lockout refuses.
+func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRootRequest) error {
+	if root.Kind != claude.Kind {
+		return invalid("--model is for a Claude root: %s runs %s", root.Name, root.Kind)
+	}
+	if m.Compact {
+		return invalid("--model does not go with --compact: a compaction keeps the conversation (and its model)")
+	}
+	if goModel(claude.Kind, root.Model) {
+		return invalid("%s runs on a Go model (%s), whose endpoint is fixed at launch: switch it with `mesh switch`, not a reset", root.Name, root.Model)
+	}
+	fams, err := d.claudeFamilies(r)
+	if err != nil {
+		return err
+	}
+	found := false
+	for _, f := range fams {
+		found = found || f == m.Model
+	}
+	if !found {
+		return invalid("model %q: one of %s (the families of `mesh settings --prefix tiers.claude.`)", m.Model, strings.Join(fams, ", "))
+	}
+	_, _, err = d.pickIn(r, "", "", claude.Kind, "", m.Model, "", "the root", false)
+	return err
 }
 
 // ── carrying a reset out ──
@@ -291,6 +353,7 @@ func (d *Daemon) finishReset(ctx context.Context, agentID string, pr *v1.RootRes
 		}
 		done := proto.Clone(cur.PendingReset).(*v1.RootReset)
 		done.Outcome, done.Reason, done.NewSession, done.FinishedAt = outcome, reason, newSession, tsOf(tx.Now())
+		done.Model = cur.Model // what the root runs on now, whatever came of the change
 		cur.PendingReset, cur.LastReset = nil, done
 		if err := tx.PutAgent(cur); err != nil {
 			return err
@@ -377,6 +440,9 @@ func (d *Daemon) resetStep(ctx context.Context, a *v1.Agent) (bool, error) {
 		newSession := ""
 		if a.Kind == claude.Kind {
 			newSession = a.SessionId // agy's is recorded by its next turn's hooks
+			if held, err := d.typeModel(ctx, a, pr, t.Settle, now); held || err != nil {
+				return held, err
+			}
 		}
 		return d.ringBootstrap(ctx, a, pr, false, newSession)
 	case "compact":
@@ -401,6 +467,53 @@ func (d *Daemon) resetStep(ctx context.Context, a *v1.Agent) (bool, error) {
 		return d.ringBootstrap(ctx, a, pr, true, a.SessionId)
 	}
 	return false, d.finishReset(ctx, a.Id, pr, "failed", "unknown reset mode "+pr.Mode, "")
+}
+
+// typeModel changes a cleared Claude root's model, in the fresh session before its bootstrap: `/model <family>`,
+// typed at a quiet prompt like the bootstrap (a user's draft is never typed over). It reports whether the reset
+// still holds the root: the line is not typed yet, or was typed a moment ago and needs to settle.
+func (d *Daemon) typeModel(ctx context.Context, a *v1.Agent, pr *v1.RootReset, settle time.Duration, now time.Time) (bool, error) {
+	if pr.ModelTypedAt != nil {
+		return now.Sub(pr.ModelTypedAt.AsTime()) < settle, nil
+	}
+	if pr.Model == "" || pr.Model == a.Model {
+		return false, nil
+	}
+	quiet, err := d.quietToType(ctx, a)
+	if err != nil || !quiet {
+		// The same bounded wait as the bootstrap's.
+		blocked := "someone was typing into it"
+		if err != nil {
+			blocked = "the terminal host did not answer"
+		}
+		if pr.BootstrapWaitedSince == nil {
+			return true, d.updateReset(ctx, a.Id, pr.Id, func(_ *v1.Agent, p *v1.RootReset) { p.BootstrapWaitedSince = timestamppb.New(now) })
+		}
+		wait, werr := d.Setting(d.store.Read(ctx), "root_reset.wait")
+		if werr != nil {
+			return true, werr
+		}
+		if secs, _ := wait.(float64); now.Sub(pr.BootstrapWaitedSince.AsTime()) > time.Duration(secs*float64(time.Second)) {
+			return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was cleared, but the model change was not typed: "+blocked+". Run `mesh brief` yourself", a.SessionId)
+		}
+		return true, err
+	}
+	if err := d.typeLine(ctx, a.TerminalId, "/model "+pr.Model); err != nil {
+		return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was cleared, but typing /model failed: "+err.Error(), a.SessionId)
+	}
+	err = d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil || cur.PendingReset == nil || cur.PendingReset.Id != pr.Id {
+			return err
+		}
+		cur.PendingReset.ModelTypedAt, cur.PendingReset.BootstrapWaitedSince = timestamppb.New(now), nil
+		cur.Model = pr.Model
+		return tx.PutAgent(cur)
+	})
+	if err == nil {
+		d.deliverSoon(a.Id)
+	}
+	return true, err
 }
 
 // startReset is the first stage: wait for a quiet prompt, then begin by the reset's mode.
@@ -474,6 +587,9 @@ func (d *Daemon) beginReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset) 
 			}
 			cur.PendingReset.Mode, cur.PendingReset.TypedAt, cur.PendingReset.OldSession = mode, timestamppb.New(now), cur.SessionId
 			model, effort, deny := target(cur)
+			if pr.Model != "" {
+				model = pr.Model
+			}
 			if _, err := requestReopenWith(tx, cur, model, effort, deny, "reset", "mesh reset", true); err != nil {
 				return err
 			}
@@ -785,7 +901,7 @@ func (d *Daemon) autoReset(ctx context.Context) {
 			if !live || cur.Id != root.Id || cur.PendingReset != nil || cur.PendingReopen != nil || !takesDoorbell(cur.State) {
 				return nil
 			}
-			_, err = d.requestReset(tx, cur, "keeper", autoresetNext, "", false, usage)
+			_, err = d.requestReset(tx, cur, "keeper", autoresetNext, "", "", "", false, usage)
 			return err
 		})
 		if err != nil {

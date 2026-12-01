@@ -18,6 +18,8 @@ public  final class ResetRootRequest extends
     next_ = "";
     runId_ = "";
     focus_ = "";
+    model_ = "";
+    why_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -303,6 +305,150 @@ public  final class ResetRootRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     focus_ = value.toStringUtf8();
+
+  }
+
+  public static final int MODEL_FIELD_NUMBER = 6;
+  private java.lang.String model_;
+  /**
+   * <pre>
+   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+   * per model. Empty keeps the current model. Not with `compact`.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The model.
+   */
+  @java.lang.Override
+  public java.lang.String getModel() {
+    return model_;
+  }
+  /**
+   * <pre>
+   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+   * per model. Empty keeps the current model. Not with `compact`.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The bytes for model.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(model_);
+  }
+  /**
+   * <pre>
+   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+   * per model. Empty keeps the current model. Not with `compact`.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @param value The model to set.
+   */
+  private void setModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    model_ = value;
+  }
+  /**
+   * <pre>
+   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+   * per model. Empty keeps the current model. Not with `compact`.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   */
+  private void clearModel() {
+
+    model_ = getDefaultInstance().getModel();
+  }
+  /**
+   * <pre>
+   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+   * per model. Empty keeps the current model. Not with `compact`.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @param value The bytes for model to set.
+   */
+  private void setModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    model_ = value.toStringUtf8();
+
+  }
+
+  public static final int WHY_FIELD_NUMBER = 7;
+  private java.lang.String why_;
+  /**
+   * <pre>
+   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * </pre>
+   *
+   * <code>string why = 7 [json_name = "why"];</code>
+   * @return The why.
+   */
+  @java.lang.Override
+  public java.lang.String getWhy() {
+    return why_;
+  }
+  /**
+   * <pre>
+   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * </pre>
+   *
+   * <code>string why = 7 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(why_);
+  }
+  /**
+   * <pre>
+   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * </pre>
+   *
+   * <code>string why = 7 [json_name = "why"];</code>
+   * @param value The why to set.
+   */
+  private void setWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    why_ = value;
+  }
+  /**
+   * <pre>
+   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * </pre>
+   *
+   * <code>string why = 7 [json_name = "why"];</code>
+   */
+  private void clearWhy() {
+
+    why_ = getDefaultInstance().getWhy();
+  }
+  /**
+   * <pre>
+   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * </pre>
+   *
+   * <code>string why = 7 [json_name = "why"];</code>
+   * @param value The bytes for why to set.
+   */
+  private void setWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    why_ = value.toStringUtf8();
 
   }
 
@@ -697,6 +843,154 @@ public  final class ResetRootRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+     * per model. Empty keeps the current model. Not with `compact`.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @return The model.
+     */
+    @java.lang.Override
+    public java.lang.String getModel() {
+      return instance.getModel();
+    }
+    /**
+     * <pre>
+     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+     * per model. Empty keeps the current model. Not with `compact`.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @return The bytes for model.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getModelBytes() {
+      return instance.getModelBytes();
+    }
+    /**
+     * <pre>
+     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+     * per model. Empty keeps the current model. Not with `compact`.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @param value The model to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setModel(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+     * per model. Empty keeps the current model. Not with `compact`.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearModel() {
+      copyOnWrite();
+      instance.clearModel();
+      return this;
+    }
+    /**
+     * <pre>
+     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+     * per model. Empty keeps the current model. Not with `compact`.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @param value The bytes for model to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setModelBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * </pre>
+     *
+     * <code>string why = 7 [json_name = "why"];</code>
+     * @return The why.
+     */
+    @java.lang.Override
+    public java.lang.String getWhy() {
+      return instance.getWhy();
+    }
+    /**
+     * <pre>
+     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * </pre>
+     *
+     * <code>string why = 7 [json_name = "why"];</code>
+     * @return The bytes for why.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWhyBytes() {
+      return instance.getWhyBytes();
+    }
+    /**
+     * <pre>
+     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * </pre>
+     *
+     * <code>string why = 7 [json_name = "why"];</code>
+     * @param value The why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWhy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * </pre>
+     *
+     * <code>string why = 7 [json_name = "why"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWhy() {
+      copyOnWrite();
+      instance.clearWhy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * </pre>
+     *
+     * <code>string why = 7 [json_name = "why"];</code>
+     * @param value The bytes for why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWhyBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ResetRootRequest)
   }
   @java.lang.Override
@@ -719,10 +1013,12 @@ public  final class ResetRootRequest extends
             "compact_",
             "runId_",
             "focus_",
+            "model_",
+            "why_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0007\u0004\u0208\u0005\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0007\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
