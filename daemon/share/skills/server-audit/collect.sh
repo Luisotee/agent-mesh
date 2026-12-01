@@ -1,0 +1,251 @@
+#!/bin/sh
+# collect.sh: the server-audit skill's collector. It READS a host's security-relevant state and prints it as
+# sections (`== name ==`). It changes nothing and prints no secret: no key bodies (fingerprints only), no
+# password hashes, no environment, no file contents beyond config lines that hold none. A final filter masks
+# `password=…`-style values, `scheme://user:pass@` and PEM blocks as a second line of defence.
+#
+# Run it as root where it can (a non-root run skips what needs root and says "needs root"; a skipped section is
+# "not checked", never "fine"):
+#   ssh <host> 'sh -s' < collect.sh              # a normal key: the script travels on stdin
+#   ssh -i <audit-key> <host>                    # a restricted key: its forced command runs the installed copy
+# COLLECT_ROOT prefixes every file path read (the tests point it at a fixture tree); unset it on a real host.
+#
+# POSIX sh only. Every command is guarded by `have`, so a host without it gets a "not installed" line.
+
+LC_ALL=C
+export LC_ALL
+ROOT=${COLLECT_ROOT:-}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+section() { printf '\n== %s ==\n' "$1"; }
+skip() { printf '(%s)\n' "$1"; }
+is_root() { [ "$(id -u 2>/dev/null)" = 0 ]; }
+# bounded: a command that hangs (a stuck NFS mount under find) ends after $1 seconds when timeout exists.
+bounded() { s=$1; shift; if have timeout; then timeout "$s" "$@"; else "$@"; fi; }
+
+redact() {
+	sed -E \
+		-e 's#(://[^/:@[:space:]]+):[^/@[:space:]]+@#\1:[redacted]@#g' \
+		-e 's#([Pp]ass(word|wd)?|[Ss]ecret|[Tt]oken|[Aa]pi[_-]?[Kk]ey|[Pp]rivate[_-]?[Kk]ey)([[:space:]]*[=:][[:space:]]*)[^[:space:]]+#\1\3[redacted]#g' \
+		-e '/-----BEGIN [A-Z ]*PRIVATE KEY-----/,/-----END [A-Z ]*PRIVATE KEY-----/c\
+[pem block redacted]'
+}
+
+meta() {
+	section meta
+	date -u '+utc %Y-%m-%dT%H:%M:%SZ' 2>/dev/null
+	printf 'user: uid=%s\n' "$(id -u 2>/dev/null)"
+	have hostname && printf 'hostname: %s\n' "$(hostname 2>/dev/null)"
+	uname -srm 2>/dev/null
+	if [ -r "$ROOT/etc/os-release" ]; then grep -E '^(PRETTY_NAME|VERSION_ID)=' "$ROOT/etc/os-release"; fi
+	have uptime && uptime 2>/dev/null
+	if [ -e "$ROOT/var/run/reboot-required" ] || [ -e "$ROOT/run/reboot-required" ]; then
+		echo "reboot-required: yes"
+		cat "$ROOT/var/run/reboot-required.pkgs" 2>/dev/null
+	else
+		echo "reboot-required: no"
+	fi
+}
+
+listening() {
+	section listening-sockets
+	if have ss; then
+		ss -H -tulpn 2>/dev/null || ss -H -tuln 2>/dev/null
+		is_root || skip "needs root: process names of other users' sockets are hidden"
+	elif have netstat; then
+		netstat -tuln 2>/dev/null
+	else
+		skip "neither ss nor netstat is installed"
+	fi
+}
+
+firewall() {
+	section firewall
+	found=0
+	if have ufw; then found=1; echo "-- ufw"; ufw status verbose 2>/dev/null || skip "needs root"; fi
+	if have nft; then found=1; echo "-- nft"; nft list ruleset 2>/dev/null | head -n 120 || skip "needs root"; fi
+	if have iptables; then
+		found=1
+		echo "-- iptables policies"
+		iptables -S 2>/dev/null | grep -E '^-P' || skip "needs root"
+	fi
+	if have firewall-cmd; then found=1; echo "-- firewalld"; firewall-cmd --list-all 2>/dev/null; fi
+	[ "$found" = 1 ] || skip "no firewall tool found"
+	have fail2ban-client && { echo "-- fail2ban"; fail2ban-client status 2>/dev/null || skip "needs root or not running"; }
+}
+
+sshd_config() {
+	section sshd
+	if have sshd; then
+		# only the settings that matter, never the host keys or banners
+		sshd -T 2>/dev/null | grep -E '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|permitemptypasswords|x11forwarding|allowtcpforwarding|allowagentforwarding|maxauthtries|logingracetime|clientaliveinterval|allowusers|allowgroups|denyusers|usepam|authenticationmethods) ' \
+			|| skip "needs root: sshd -T could not read the effective config"
+	else
+		skip "sshd not installed"
+	fi
+}
+
+accounts() {
+	section accounts
+	if [ -r "$ROOT/etc/passwd" ]; then
+		echo "-- login shells (name uid shell home)"
+		awk -F: '$7 !~ /(nologin|false|sync|shutdown|halt)$/ && $7 != "" {print $1, $3, $7, $6}' "$ROOT/etc/passwd"
+		echo "-- uid 0 accounts"
+		awk -F: '$3 == 0 {print $1}' "$ROOT/etc/passwd"
+	fi
+	if [ -r "$ROOT/etc/shadow" ]; then
+		echo "-- accounts with an empty password (names only)"
+		awk -F: '$2 == "" {print $1}' "$ROOT/etc/shadow"
+		echo "-- accounts with a usable password (names only; hashes never printed)"
+		awk -F: '$2 !~ /^[!*]/ && $2 != "" {print $1}' "$ROOT/etc/shadow"
+	else
+		skip "needs root: /etc/shadow not read"
+	fi
+	if [ -r "$ROOT/etc/group" ]; then
+		echo "-- admin groups"
+		grep -E '^(sudo|wheel|admin|docker|adm|lxd):' "$ROOT/etc/group"
+	fi
+	echo "-- sudoers rules without a password"
+	grep -rHn 'NOPASSWD' "$ROOT/etc/sudoers" "$ROOT/etc/sudoers.d" 2>/dev/null || echo "(none found, or needs root)"
+}
+
+authorized_keys() {
+	section authorized-keys
+	# fingerprint, type and comment only: ssh-keygen -l never prints the key body.
+	have ssh-keygen || { skip "ssh-keygen not installed: key files not listed"; return; }
+	for f in "$ROOT"/root/.ssh/authorized_keys "$ROOT"/home/*/.ssh/authorized_keys; do
+		[ -f "$f" ] || continue
+		printf -- '-- %s (mode %s)\n' "${f#"$ROOT"}" "$(stat -c %a "$f" 2>/dev/null)"
+		ssh-keygen -l -f "$f" 2>/dev/null || skip "could not read it"
+		# options per key (command=, from=, restrict): which keys are limited and which are not
+		printf 'keys without options: %s\n' "$(grep -vE '^[[:space:]]*(#|$)' "$f" 2>/dev/null | grep -cE '^(ssh-|ecdsa-|sk-)')"
+	done
+}
+
+logins() {
+	section logins
+	have last && { echo "-- last logins"; last -n 10 -w 2>/dev/null; }
+	if have journalctl; then
+		echo "-- failed ssh logins, last 7 days, by source (count source)"
+		journalctl --no-pager -q --since '7 days ago' -u ssh -u sshd 2>/dev/null \
+			| grep -E 'Failed password|Invalid user|authentication failure' \
+			| grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | sort | uniq -c | sort -rn | head -n 10
+	elif [ -r "$ROOT/var/log/auth.log" ]; then
+		echo "-- failed ssh logins in auth.log, by source (count source)"
+		grep -E 'Failed password|Invalid user' "$ROOT/var/log/auth.log" \
+			| grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | sort | uniq -c | sort -rn | head -n 10
+	fi
+}
+
+services() {
+	section services
+	if have systemctl; then
+		echo "-- running"
+		systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | awk '{print $1}'
+		echo "-- failed"
+		systemctl list-units --state=failed --no-legend --no-pager 2>/dev/null | awk '{print $1}'
+	else
+		skip "systemctl not installed"
+	fi
+}
+
+containers() {
+	section containers
+	if have docker; then
+		docker ps --format '{{.Names}}	{{.Image}}	{{.Ports}}	{{.Status}}' 2>/dev/null || { skip "docker is installed but not readable by this user"; return; }
+		echo "-- per container: privileged, network mode, bind mounts (the environment is never read)"
+		for c in $(docker ps -q 2>/dev/null); do
+			docker inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} network={{.HostConfig.NetworkMode}} user={{.Config.User}} binds={{.HostConfig.Binds}}' "$c" 2>/dev/null
+		done
+		echo "-- images (created)"
+		docker images --format '{{.Repository}}:{{.Tag}}	{{.CreatedSince}}' 2>/dev/null | head -n 40
+	elif have podman; then
+		podman ps --format '{{.Names}}	{{.Image}}	{{.Ports}}	{{.Status}}' 2>/dev/null
+	else
+		skip "no container runtime found"
+	fi
+}
+
+packages() {
+	section packages
+	if have apt-get; then
+		echo "-- pending upgrades (simulated; nothing is installed)"
+		up=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst ')
+		printf 'total: %s\n' "$(printf '%s\n' "$up" | grep -c '^Inst')"
+		echo "-- of them from a security pocket"
+		printf '%s\n' "$up" | grep -i -- '-security' | awk '{print $2, $3, $4}'
+		if [ -r "$ROOT/etc/apt/apt.conf.d/20auto-upgrades" ]; then
+			echo "-- unattended upgrades"
+			cat "$ROOT/etc/apt/apt.conf.d/20auto-upgrades"
+		else
+			echo "unattended upgrades: no 20auto-upgrades file"
+		fi
+		have pro && { echo "-- ubuntu pro security status"; pro security-status 2>/dev/null | head -n 20; }
+		have debsecan && { echo "-- debsecan (known CVEs of installed packages, fixed ones)"; debsecan --suite "$(. "$ROOT/etc/os-release" 2>/dev/null; echo "$VERSION_CODENAME")" --only-fixed 2>/dev/null | head -n 60; }
+	elif have dnf; then
+		echo "-- security advisories"
+		dnf -q updateinfo list security 2>/dev/null | head -n 60
+	elif have yum; then
+		yum -q updateinfo list security 2>/dev/null | head -n 60
+	else
+		skip "no known package manager (apt, dnf, yum)"
+	fi
+}
+
+tls() {
+	section tls-certificates
+	have openssl || { skip "openssl not installed"; return; }
+	for c in "$ROOT"/etc/letsencrypt/live/*/cert.pem; do
+		[ -f "$c" ] || continue
+		printf '%s: ' "$(basename "$(dirname "$c")")"
+		openssl x509 -noout -enddate -in "$c" 2>/dev/null || echo "unreadable"
+	done
+	# the certificate a local TLS port serves (a local connection: nothing leaves the host)
+	for p in 443 8443; do
+		if have ss && ss -H -tln 2>/dev/null | grep -qE "[:.]$p[[:space:]]"; then
+			printf 'local :%s serves: ' "$p"
+			echo | bounded 8 openssl s_client -connect "127.0.0.1:$p" 2>/dev/null | openssl x509 -noout -subject -enddate 2>/dev/null | tr '\n' ' '
+			echo
+		fi
+	done
+}
+
+filesystem() {
+	section filesystem
+	have df && { echo "-- disk"; df -hP 2>/dev/null | head -n 20; }
+	if have find; then
+		echo "-- setuid files in system paths"
+		bounded 60 find "$ROOT/usr" "$ROOT/bin" "$ROOT/sbin" "$ROOT/opt" -xdev -perm -4000 -type f 2>/dev/null | head -n 80
+		echo "-- world-writable files in /etc and /usr"
+		bounded 60 find "$ROOT/etc" "$ROOT/usr" -xdev -perm -0002 -type f 2>/dev/null | head -n 40
+		echo "-- world-readable .env files (paths only; contents are never read)"
+		bounded 60 find "$ROOT/home" "$ROOT/srv" "$ROOT/opt" "$ROOT/root" -maxdepth 5 -xdev -type f -name '.env*' -perm -004 2>/dev/null | head -n 40
+	fi
+}
+
+kernel() {
+	section kernel-settings
+	for k in kernel.randomize_va_space net.ipv4.ip_forward net.ipv4.conf.all.rp_filter net.ipv4.tcp_syncookies kernel.kptr_restrict; do
+		have sysctl && printf '%s = %s\n' "$k" "$(sysctl -n "$k" 2>/dev/null || echo 'unreadable')"
+	done
+}
+
+main() {
+	meta
+	listening
+	firewall
+	sshd_config
+	accounts
+	authorized_keys
+	logins
+	services
+	containers
+	packages
+	tls
+	filesystem
+	kernel
+	section end
+	echo "collector finished"
+}
+
+main 2>&1 | redact
