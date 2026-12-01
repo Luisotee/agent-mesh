@@ -20,6 +20,14 @@ import (
 // id.
 func (d *Daemon) write(ctx context.Context, meta *v1.RequestMeta, procedure string, out proto.Message,
 	fn func(t *store.Tx) error) (replayed bool, err error) {
+	return d.writeRedacted(ctx, meta, procedure, out, fn, nil)
+}
+
+// writeRedacted is write, with redact returning the message to store in the mutation record: a response that
+// carries a secret (a guest run's token) is stored without it, so a retry replays no secret from the database.
+// out keeps its secret for the caller; redact must not modify it.
+func (d *Daemon) writeRedacted(ctx context.Context, meta *v1.RequestMeta, procedure string, out proto.Message,
+	fn func(t *store.Tx) error, redact func(proto.Message) proto.Message) (replayed bool, err error) {
 	actor := auth.ActorFrom(ctx)
 	if actor == nil {
 		return false, connect.NewError(connect.CodeUnauthenticated, errors.New("no actor"))
@@ -49,7 +57,11 @@ func (d *Daemon) write(ctx context.Context, meta *v1.RequestMeta, procedure stri
 		if mid == "" {
 			return nil
 		}
-		b, err := proto.Marshal(out)
+		stored := out
+		if redact != nil {
+			stored = redact(out)
+		}
+		b, err := proto.Marshal(stored)
 		if err != nil {
 			return err
 		}

@@ -76,8 +76,12 @@ func exhausted(format string, args ...any) error {
 }
 
 // hasProcess reports whether an agent counts against the host's cap: its process runs, is starting, or a reopen
-// of a stopped agent was asked for and hasn't launched yet.
+// of a stopped agent was asked for and hasn't launched yet. A bridge root is a row for a guest run led from
+// another host and has no process here, so it never counts.
 func hasProcess(a *v1.Agent) bool {
+	if a.Bridge {
+		return false
+	}
 	return !stopped(a) || a.PendingReopen != nil
 }
 
