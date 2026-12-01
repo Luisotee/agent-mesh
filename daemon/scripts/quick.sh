@@ -76,11 +76,11 @@ failed=0
 if [ ${#rest[@]} -gt 0 ]; then go test "${rest[@]}" "$@" || failed=1; fi
 if [ -n "$run_big" ]; then
   names=$({
-    printf '%s\n' "$changed" | grep -E '^internal/daemon/[^/]+\.go$' | while read -r f; do
+    { printf '%s\n' "$changed" | grep -E '^internal/daemon/[^/]+\.go$' || true; } | while read -r f; do
       b=$(basename "$f" .go); b=${b%_test}; b=${b%_internal}
       ls internal/daemon/"$b"_test.go internal/daemon/"$b"_*test.go 2>/dev/null || true
     done
-  } | sort -u | xargs -r grep -h -o -E '^func Test[A-Za-z0-9_]+' | sed 's/^func //' | sort -u | paste -sd'|')
+  } | sort -u | { xargs -r grep -h -o -E '^func Test[A-Za-z0-9_]+' || true; } | sed 's/^func //' | sort -u | paste -sd'|')
   if [ -n "$names" ]; then
     go test "$big" -run "^($names)\$" "$@" || failed=1
   else
