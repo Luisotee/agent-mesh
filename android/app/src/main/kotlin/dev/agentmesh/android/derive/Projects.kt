@@ -285,7 +285,10 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
         val mine = all.filter { it.hostId == h.hostId }
         val held = HashSet<String>()
         fun empty(repo: String) = ProjectRow(projectKey(h.hostId, repo), h.hostId, h.hostName, h.up, repo, repoName(repo).ifEmpty { "No project" }, emptyList(), emptyList(), emptyList(), 0, 0, 0, repo in pins[h.hostId].orEmpty())
-        val groups = h.groups.filter { it.value.isNotEmpty() }.map { (name, repos) ->
+        // A repo is in one group: the first that lists it keeps it, so no row (or its list key) appears twice.
+        val claimed = HashSet<String>()
+        val groups = h.groups.filter { it.value.isNotEmpty() }.map { (name, listed) ->
+            val repos = listed.filter { claimed.add(it) }
             // The group's own agents run in its scratch folder (`<state>/groups/<name>`): they head its tree, named for it.
             val own = mine.firstOrNull { it.repo.endsWith("/groups/$name") }
             val projects = listOfNotNull(own?.copy(name = name)) + repos.map { r -> mine.firstOrNull { it.repo == r } ?: empty(r) }
