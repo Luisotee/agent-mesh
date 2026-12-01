@@ -219,6 +219,7 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 				_ = os.Remove(failedFile)
 			}
 			d.applyGoMeterHolds(ctx, m)
+			d.recordGoUsage(ctx, m)
 			return m, true
 		}
 	}
@@ -227,6 +228,25 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 		return disk, true
 	}
 	return goMeter{Source: "none: no reading or no key"}, false
+}
+
+// goWeeklyPool is the usage pool of Go's weekly window, whose readings give a run's Go tokens their share.
+const goWeeklyPool = "opencode-go:weekly"
+
+// recordGoUsage keeps a live reading of Go's weekly window (usage_samples), as the Claude and agy readings are, so the
+// size of the window can be worked out and a run's Go tokens shown as a share of it.
+func (d *Daemon) recordGoUsage(ctx context.Context, m goMeter) {
+	for _, w := range m.Windows {
+		if w.Key != "weekly" || w.ResetsAt.IsZero() {
+			continue
+		}
+		s := store.UsageSample{Pool: goWeeklyPool, At: m.FetchedAt, Used: w.Percent, Resets: w.ResetsAt}
+		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+			return tx.PutUsageSample(s, usageSampleEvery, usageSampleKeep)
+		}); err != nil && ctx.Err() == nil {
+			d.log.Warn("recording the OpenCode Go reading", "err", err)
+		}
+	}
 }
 
 // applyGoMeterHolds holds every Go model when the meter reads locked, until that window resets.
