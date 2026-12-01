@@ -40,4 +40,24 @@ public interface OpenShellRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRepoBytes();
+
+  /**
+   * <pre>
+   * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+   * </pre>
+   *
+   * <code>string group = 3 [json_name = "group"];</code>
+   * @return The group.
+   */
+  java.lang.String getGroup();
+  /**
+   * <pre>
+   * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+   * </pre>
+   *
+   * <code>string group = 3 [json_name = "group"];</code>
+   * @return The bytes for group.
+   */
+  com.google.protobuf.ByteString
+      getGroupBytes();
 }
