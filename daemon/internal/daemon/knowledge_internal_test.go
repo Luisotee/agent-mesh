@@ -109,3 +109,19 @@ func TestABlockWithoutItsEndMarkerIsLeftAsItIs(t *testing.T) {
 		t.Errorf("an unterminated block was cut:\n%q", got)
 	}
 }
+
+// A one-line field of the store is written into a code span or a heading of the text an agent reads: a backtick, a
+// line break or a control character would break out of it.
+func TestCheckLineRefusesWhatWouldBreakOutOfAMarkdownLine(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{"a`b", "a\nb", "a\rb", "a\x00b", strings.Repeat("x", 256)} {
+		if err := checkLine("address", v, 255); err == nil {
+			t.Errorf("%q passed", v)
+		}
+	}
+	for _, v := range []string{"", "10.0.0.7", "web.example.com", "the box in the closet (ARM)"} {
+		if err := checkLine("address", v, 255); err != nil {
+			t.Errorf("%q refused: %v", v, err)
+		}
+	}
+}

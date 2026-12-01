@@ -182,10 +182,11 @@ func (d *Daemon) refreshKnowledgeState(ctx context.Context) {
 	changed := false
 	set := func(f func(s *knowledgeState)) {
 		d.kstate.mu.Lock()
-		before := d.kstate.hasStore
+		before, wasChecked := d.kstate.hasStore, d.kstate.checked
 		f(&d.kstate)
 		d.kstate.checked = true
-		changed = before != d.kstate.hasStore
+		// The first answer syncs too: a block left from before a restart is withdrawn if the home no longer allows it.
+		changed = before != d.kstate.hasStore || !wasChecked
 		d.kstate.mu.Unlock()
 	}
 	switch {
@@ -208,7 +209,15 @@ func (d *Daemon) refreshKnowledgeState(ctx context.Context) {
 		}
 		cancel()
 		if cerr != nil {
-			set(func(s *knowledgeState) { s.reachable, s.reason = false, d.knowledgeUnreachable(h, cerr).Error() })
+			// A home that refuses this host (revoked link, no longer owned) withdraws what agents were told; one that
+			// just does not answer leaves it alone.
+			refused := connect.CodeOf(cerr) == connect.CodeUnauthenticated || connect.CodeOf(cerr) == connect.CodePermissionDenied
+			set(func(s *knowledgeState) {
+				s.reachable, s.reason = false, d.knowledgeUnreachable(h, cerr).Error()
+				if refused {
+					s.hasStore = false
+				}
+			})
 		} else {
 			st := resp.Msg.GetStatus()
 			now := d.now()
@@ -290,7 +299,7 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 
 // withHome runs fn against the home host's client when the store is elsewhere, and reports ok=false (so the
 // caller serves the call here) when it is on this host. A host that does not answer is the "unreachable" refusal.
-func (d *Daemon) withHome(ctx context.Context, r store.Reader, fn func(c *remote.Client) error) (forwarded bool, err error) {
+func (d *Daemon) withHome(ctx context.Context, r store.Reader, fn func(ctx context.Context, c *remote.Client) error) (forwarded bool, err error) {
 	local, h, err := d.knowledgeHome(r)
 	if err != nil {
 		return false, err
@@ -309,7 +318,7 @@ func (d *Daemon) withHome(ctx context.Context, r store.Reader, fn func(c *remote
 		return true, d.knowledgeUnreachable(h, err)
 	}
 	defer c.HTTP.CloseIdleConnections()
-	if err := fn(c); err != nil {
+	if err := fn(cctx, c); err != nil {
 		var ce *connect.Error
 		if errors.As(err, &ce) && (ce.Code() == connect.CodeUnavailable || ce.Code() == connect.CodeDeadlineExceeded) {
 			return true, d.knowledgeUnreachable(h, err)
@@ -333,7 +342,7 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 	}
 	name := strings.TrimSpace(req.Msg.Name)
 	var out *v1.ListKnowledgeResponse
-	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{Name: name, Kind: kind}))
 		if err != nil {
 			return err
@@ -460,10 +469,29 @@ func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.Kn
 		}
 		return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: st}), nil
 	}
+	if a != nil && IsAgent(a.Class) {
+		// Where the user's store is and whether it answers is for an agent that may be told of it, not an asker, a
+		// reviewer or a free model.
+		if me, err := r.GetAgent(a.Id); err != nil || me == nil || !d.knowledgeHolder(r, me) {
+			return nil, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may")
+		}
+	}
 	if local, _, _ := d.knowledgeHome(r); !local && !req.Msg.Local {
 		d.refreshKnowledgeState(ctx)
 	}
 	return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: d.knowledgeStatusInfo(r)}), nil
+}
+
+// checkLine refuses a one-line field that has a line break, a control character or a backtick, or is over max bytes:
+// these are written into a code span or a heading of the text an agent reads, and must not break out of it.
+func checkLine(field, v string, max int) error {
+	if len(v) > max {
+		return invalid("%s is at most %d characters", field, max)
+	}
+	if strings.ContainsFunc(v, func(r rune) bool { return r < ' ' || r == 0x7f || r == '`' }) {
+		return invalid("%s: one line, with no control characters or backticks", field)
+	}
+	return nil
 }
 
 func checkKnowledgeKinds(kinds []string) ([]string, error) {
@@ -502,13 +530,23 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 	if err != nil {
 		return nil, err
 	}
+	for _, f := range [][2]string{{"address", m.Address}, {"user", m.User}, {"about", m.About}} {
+		if err := checkLine(f[0], f[1], 255); err != nil {
+			return nil, err
+		}
+	}
 	for _, s := range m.Services {
 		if strings.TrimSpace(s.Name) == "" {
 			return nil, invalid("a service needs a name")
 		}
+		for _, f := range [][2]string{{"service name", s.Name}, {"service url", s.Url}, {"service about", s.About}} {
+			if err := checkLine(f[0], f[1], 255); err != nil {
+				return nil, err
+			}
+		}
 	}
 	var out *v1.SetKnowledgeHostResponse
-	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.SetKnowledgeHost(ctx, connect.NewRequest(m))
 		if err != nil {
 			return err
@@ -556,7 +594,7 @@ func (d *Daemon) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v
 	}
 	name := strings.TrimSpace(m.Name)
 	var out *v1.DeleteKnowledgeHostResponse
-	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.DeleteKnowledgeHost(ctx, connect.NewRequest(m))
 		if err != nil {
 			return err
@@ -604,12 +642,15 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 	if len(m.About) > knowledgeMaxAbout || len(m.Body) > knowledgeMaxNotesLen {
 		return nil, invalid("a note is at most %d characters of about and %d of body", knowledgeMaxAbout, knowledgeMaxNotesLen)
 	}
+	if err := checkLine("about", m.About, 255); err != nil {
+		return nil, err
+	}
 	kinds, err := checkKnowledgeKinds(m.Kinds)
 	if err != nil {
 		return nil, err
 	}
 	var out *v1.SetKnowledgeNoteResponse
-	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.SetKnowledgeNote(ctx, connect.NewRequest(m))
 		if err != nil {
 			return err
@@ -655,7 +696,7 @@ func (d *Daemon) DeleteKnowledgeNote(ctx context.Context, req *connect.Request[v
 	}
 	name := strings.TrimSpace(m.Name)
 	var out *v1.DeleteKnowledgeNoteResponse
-	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.DeleteKnowledgeNote(ctx, connect.NewRequest(m))
 		if err != nil {
 			return err
