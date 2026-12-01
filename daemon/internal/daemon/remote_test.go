@@ -314,6 +314,34 @@ func TestRemoteStopRunClosesTheGuestRun(t *testing.T) {
 	})
 }
 
+// TestRemoveHostClosesItsGuestRuns: forgetting a host deletes its remote-run rows, so the guest runs it led there
+// must be listed before the delete or they stay open on B with live bridge tokens.
+func TestRemoveHostClosesItsGuestRuns(t *testing.T) {
+	a := startAgentDaemon(t, t.TempDir())
+	b := startAgentDaemon(t, t.TempDir())
+	host := pairAgents(t, a, b)
+	repo := gitRepo(t)
+	run := startRun(t, a.device.Mesh, "remote-remove-host")
+	if _, err := a.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta: meta("remote-remove-host-spawn"), RunId: run.Id, Repo: repo, Slug: "remote-rm", Task: "say hello",
+		Tier: "mid", Host: host.Id,
+	})); err != nil {
+		t.Fatalf("A SpawnAgent on B: %v", err)
+	}
+	if _, err := a.device.Mesh.RemoveHost(context.Background(), connect.NewRequest(&v1.RemoveHostRequest{
+		Meta: meta("remote-remove-host"), Host: host.Id,
+	})); err != nil {
+		t.Fatalf("RemoveHost: %v", err)
+	}
+	runs, err := b.device.Mesh.ListRuns(context.Background(), connect.NewRequest(&v1.ListRunsRequest{All: true}))
+	if err != nil || len(runs.Msg.Runs) != 1 {
+		t.Fatalf("B runs = %+v, %v", runs, err)
+	}
+	if st := runs.Msg.Runs[0].Status; st != v1.RunStatus_RUN_STATUS_CLOSED {
+		t.Fatalf("B guest run status after RemoveHost = %s, want closed", st)
+	}
+}
+
 // TestRemoteForwardKeepsSenderChecks: a worker cannot reach a sibling on a paired host, nor send it back to
 // planning, even though the sibling is a mirror row here and the local write (which refuses both) is skipped.
 func TestRemoteForwardKeepsSenderChecks(t *testing.T) {

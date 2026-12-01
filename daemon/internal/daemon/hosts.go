@@ -227,9 +227,9 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 	if err := requireHostDevice(ctx, "remove a paired host"); err != nil {
 		return nil, err
 	}
-	r := d.store.Read(ctx)
 	// Looked up inside the write only: a replay after the removal must get its stored answer, not NotFound.
 	var found *v1.Host
+	var rrs []*v1.RemoteRun // listed before DeleteHost, which deletes the host's remote runs with it
 	out := &v1.RemoveHostResponse{}
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
 		h, err := hostByRef(t.Reader, req.Msg.Host)
@@ -237,6 +237,15 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 			return err
 		}
 		found = h
+		all, err := t.ListRemoteRuns()
+		if err != nil {
+			return err
+		}
+		for _, rr := range all {
+			if rr.HostId == h.Id {
+				rrs = append(rrs, rr)
+			}
+		}
 		if err := t.DeleteHost(h.Id); err != nil {
 			return err
 		}
@@ -252,21 +261,19 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 	}
 	// Close the guest runs this daemon led there and drop their bridge tokens: a ROOT token left on disk is a
 	// live credential even after the host row is gone. Best effort: the link may already be unreachable.
-	if rrs, err := r.ListRemoteRuns(); err == nil {
-		if route, token, err := d.hostRoute(found); err == nil {
-			if c, err := remote.Dial(ctx, route, token); err == nil {
-				for _, rr := range rrs {
-					if rr.HostId == found.Id {
-						_, _ = c.Mesh.CloseGuestRun(ctx, connect.NewRequest(&v1.CloseGuestRunRequest{RunId: rr.RunId}))
-					}
+	if route, token, err := d.hostRoute(found); err == nil {
+		if c, err := remote.Dial(ctx, route, token); err == nil {
+			for _, rr := range rrs {
+				if rr.HostId == found.Id {
+					_, _ = c.Mesh.CloseGuestRun(ctx, connect.NewRequest(&v1.CloseGuestRunRequest{RunId: rr.RunId}))
 				}
-				c.HTTP.CloseIdleConnections()
 			}
+			c.HTTP.CloseIdleConnections()
 		}
-		for _, rr := range rrs {
-			if rr.HostId == found.Id {
-				_ = os.Remove(d.paths.RemoteRunLink(found.HostId, rr.RunId))
-			}
+	}
+	for _, rr := range rrs {
+		if rr.HostId == found.Id {
+			_ = os.Remove(d.paths.RemoteRunLink(found.HostId, rr.RunId))
 		}
 	}
 	_ = os.Remove(d.paths.HostLink(out.HostId))

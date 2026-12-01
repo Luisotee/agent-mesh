@@ -275,7 +275,7 @@ What `bin/mesh watch` did with exit codes (design, "The watchdog"), done by the 
 
 `mesh pair --for-host` on B mints a host link; `mesh host add <uri>` on A redeems it and keeps B's bootstrap token in `<state>/hosts/<hostID>.json` (mode 0600, never the database). That token may only `Hello` and `CreateGuestRun`: a guest run on B carries a bridge ROOT agent (a row with no process, terminal or worktree) and a run-scoped ROOT token, so A leads that run under the existing run scope. A bridge row is not a process: it counts against no cap and is never resumed.
 
-A paired host is trusted like a paired device: its bridge root holds ROOT's rights on B, the host-wide ones (settings, peers, tools) as well as the run scope. Pair only a host you trust that much. Stopping or deleting the guest run revokes its token.
+A paired host is trusted like a paired device: its bridge root holds ROOT's rights on B, the host-wide ones (settings, peers, tools) as well as the run scope. Pair only a host you trust that much. Stopping or deleting the guest run revokes its token. `StopRun` removes the guest run's link file after B closes it; if B could not be reached, the file and its token stay until `RemoveHost`.
 
 ## Push
 
