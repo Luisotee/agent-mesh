@@ -2303,6 +2303,12 @@ message ResetRootRequest {
   string run_id = 4;
   // What a compacting reset keeps; empty is the CLI's own default.
   string focus = 5;
+  // The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+  // such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+  // per model. Empty keeps the current model. Not with `compact`.
+  string model = 6;
+  // Why, for `mesh brief`'s "root on <family> since …, because …".
+  string why = 7;
 }
 
 message ResetRootResponse {
