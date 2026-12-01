@@ -120,4 +120,25 @@ public interface SwitchAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getProfileBytes();
+
+  /**
+   * <pre>
+   * Replace the agent's launch arguments (see `SpawnAgentRequest.launch`): the agent restarts in its own
+   * conversation with them. Alone (no tier, model, effort or profile) it changes nothing else.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 9 [json_name = "launch"];</code>
+   * @return Whether the launch field is set.
+   */
+  boolean hasLaunch();
+  /**
+   * <pre>
+   * Replace the agent's launch arguments (see `SpawnAgentRequest.launch`): the agent restarts in its own
+   * conversation with them. Alone (no tier, model, effort or profile) it changes nothing else.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 9 [json_name = "launch"];</code>
+   * @return The launch.
+   */
+  dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch();
 }

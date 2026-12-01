@@ -144,6 +144,13 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		title = "untitled"
 	}
 	out := []string{fmt.Sprintf("run %s (%s), %s", run.Id, title, folder)}
+	if me != nil && me.Plain {
+		// A plain agent is the user's own conversation with the CLI, a taskless root of a run of one: it has no run to
+		// lead, so it gets neither the root card nor a view of the run.
+		return strings.Join(append(out, "you are a plain agent: the user's own conversation with this CLI, not a lead. "+
+			"This run is yours alone (no workers, no parent to report to): follow the user's messages, and read nothing of the "+
+			"mesh's root procedure."), "\n"), nil
+	}
 	switch {
 	case isRoot:
 		out = append(out, "you are the run's root: act on the root card below; the protocol part to read before each step is named in it (`mesh protocol <name>`).")

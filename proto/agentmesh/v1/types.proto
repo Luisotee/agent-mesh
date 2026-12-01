@@ -48,6 +48,9 @@ message Run {
   // The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
   // repo's own mode, else the host's `mode` setting.
   string mode = 12;
+  // Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+  // "ai" (a small model wrote it) or "user" (a rename: never replaced).
+  string title_source = 13;
 }
 
 // A choice the lead made that the user may want to revisit (`RecordDecision`), newest first in the run's overview.
@@ -209,6 +212,17 @@ message Agent {
   string profile = 49;
   // The execution phase's profile: preset at spawn, or named at approval.
   string exec_profile = 50;
+  // A bridge root: the row a paired host's guest run runs as. It has no process, terminal, worktree or branch, and
+  // no lifecycle pass starts, resumes, retires, compacts or counts it.
+  bool bridge = 51;
+  // The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+  // local agent.
+  string host_id = 52;
+  // The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+  string remote_id = 53;
+  // Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+  // restart keep them. 51 to 53 are taken by the open host-link PRs.
+  repeated string launch_args = 54;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -314,6 +328,9 @@ message Message {
   // A report (plan, question, done, failed) to the sender's parent: the id of the task it answers, the sender's
   // current task when it was sent. Empty for any other message.
   string re = 12;
+  // The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+  // and there is the same message. Empty for a local one.
+  string remote_id = 13;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
@@ -715,4 +732,40 @@ message DevicePaired {
 message DeviceRevoked {
   string device_id = 1;
   string name = 2;
+}
+
+// A host paired to this one (`mesh host add`): the other daemon's id, the route this host reaches it by, and the
+// last ping's result.
+message Host {
+  // This daemon's record id.
+  string id = 1;
+  // The other daemon's daemon_id.
+  string host_id = 2;
+  string name = 3;
+  string cert_fingerprint = 4;
+  string direct_url = 5;
+  string relay_url = 6;
+  string relay_tcp = 7;
+  google.protobuf.Timestamp added_at = 8;
+  google.protobuf.Timestamp last_seen_at = 9;
+  // The other daemon's version at the last ping, empty before one.
+  string version = 10;
+  // The last ping failed: the host did not answer.
+  bool unreachable = 11;
+  string last_error = 12;
+}
+
+// A run on a paired host that this one leads: the guest run the other host created for the bridge root, and the
+// run here it answers for. The bridge root's token is kept beside this daemon's state, not in the database.
+message RemoteRun {
+  string id = 1;
+  // This daemon's host record id.
+  string host_id = 2;
+  // The run id on the other host (the guest run).
+  string run_id = 3;
+  // The run here that leads it; empty when the guest run has no local run yet.
+  string local_run_id = 4;
+  // The bridge root's id on the other host.
+  string bridge_agent_id = 5;
+  google.protobuf.Timestamp created_at = 6;
 }

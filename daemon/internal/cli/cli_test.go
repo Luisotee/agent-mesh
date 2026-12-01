@@ -682,6 +682,9 @@ func TestPathOptionResolvesRelativeAndHomePathsAgainstCallerCwd(t *testing.T) {
 	if req := as(t, parse("spawn", "--repo", "../other", "--slug", "x", "--tier", "mid"), &v1.SpawnAgentRequest{}); req.Repo != filepath.Join(home, "projects", "other") {
 		t.Errorf("spawn --repo ../other = %q", req.Repo)
 	}
+	if req := as(t, parse("spawn", "--host", "b", "--repo", "../other", "--slug", "x", "--tier", "mid"), &v1.SpawnAgentRequest{}); req.Repo != "../other" {
+		t.Errorf("spawn --host b --repo ../other = %q: the other host resolves it", req.Repo)
+	}
 	if req := as(t, parse("add-peer", "--source", "./clone"), &v1.AddPeerRequest{}); req.Source != filepath.Join(wd, "clone") {
 		t.Errorf("add-peer local = %q", req.Source)
 	}

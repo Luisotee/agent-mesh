@@ -19,6 +19,7 @@ public  final class Run extends
     title_ = "";
     headline_ = "";
     mode_ = "";
+    titleSource_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -642,6 +643,78 @@ public  final class Run extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     mode_ = value.toStringUtf8();
+
+  }
+
+  public static final int TITLE_SOURCE_FIELD_NUMBER = 13;
+  private java.lang.String titleSource_;
+  /**
+   * <pre>
+   * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * </pre>
+   *
+   * <code>string title_source = 13 [json_name = "titleSource"];</code>
+   * @return The titleSource.
+   */
+  @java.lang.Override
+  public java.lang.String getTitleSource() {
+    return titleSource_;
+  }
+  /**
+   * <pre>
+   * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * </pre>
+   *
+   * <code>string title_source = 13 [json_name = "titleSource"];</code>
+   * @return The bytes for titleSource.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTitleSourceBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(titleSource_);
+  }
+  /**
+   * <pre>
+   * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * </pre>
+   *
+   * <code>string title_source = 13 [json_name = "titleSource"];</code>
+   * @param value The titleSource to set.
+   */
+  private void setTitleSource(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    titleSource_ = value;
+  }
+  /**
+   * <pre>
+   * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * </pre>
+   *
+   * <code>string title_source = 13 [json_name = "titleSource"];</code>
+   */
+  private void clearTitleSource() {
+
+    titleSource_ = getDefaultInstance().getTitleSource();
+  }
+  /**
+   * <pre>
+   * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * </pre>
+   *
+   * <code>string title_source = 13 [json_name = "titleSource"];</code>
+   * @param value The bytes for titleSource to set.
+   */
+  private void setTitleSourceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    titleSource_ = value.toStringUtf8();
 
   }
 
@@ -1394,6 +1467,80 @@ public  final class Run extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+     * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+     * </pre>
+     *
+     * <code>string title_source = 13 [json_name = "titleSource"];</code>
+     * @return The titleSource.
+     */
+    @java.lang.Override
+    public java.lang.String getTitleSource() {
+      return instance.getTitleSource();
+    }
+    /**
+     * <pre>
+     * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+     * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+     * </pre>
+     *
+     * <code>string title_source = 13 [json_name = "titleSource"];</code>
+     * @return The bytes for titleSource.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTitleSourceBytes() {
+      return instance.getTitleSourceBytes();
+    }
+    /**
+     * <pre>
+     * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+     * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+     * </pre>
+     *
+     * <code>string title_source = 13 [json_name = "titleSource"];</code>
+     * @param value The titleSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleSource(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTitleSource(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+     * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+     * </pre>
+     *
+     * <code>string title_source = 13 [json_name = "titleSource"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTitleSource() {
+      copyOnWrite();
+      instance.clearTitleSource();
+      return this;
+    }
+    /**
+     * <pre>
+     * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+     * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+     * </pre>
+     *
+     * <code>string title_source = 13 [json_name = "titleSource"];</code>
+     * @param value The bytes for titleSource to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleSourceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTitleSourceBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Run)
   }
   @java.lang.Override
@@ -1423,11 +1570,12 @@ public  final class Run extends
             "headlineAt_",
             "headlineSeq_",
             "mode_",
+            "titleSource_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\f" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\f" +
               "\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002\t\u0208" +
-              "\n\u1009\u0003\u000b\u0002\f\u0208";
+              "\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -222,7 +222,10 @@ type PlanLaunchRequest struct {
 	PlanMode bool `protobuf:"varint,17,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
 	// Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The
 	// adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.
-	CompactAt     int32 `protobuf:"varint,18,opt,name=compact_at,json=compactAt,proto3" json:"compact_at,omitempty"`
+	CompactAt int32 `protobuf:"varint,18,opt,name=compact_at,json=compactAt,proto3" json:"compact_at,omitempty"`
+	// The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
+	// daemon has already refused the flags the adapter owns.
+	ExtraArgs     []string `protobuf:"bytes,19,rep,name=extra_args,json=extraArgs,proto3" json:"extra_args,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -381,6 +384,13 @@ func (x *PlanLaunchRequest) GetCompactAt() int32 {
 		return x.CompactAt
 	}
 	return 0
+}
+
+func (x *PlanLaunchRequest) GetExtraArgs() []string {
+	if x != nil {
+		return x.ExtraArgs
+	}
+	return nil
 }
 
 // LeanLaunch is the policy of a lean Claude session (design §11 of docs/design.md): tools, skills and plugins
@@ -2565,7 +2575,7 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12+\n" +
 	"\x11verified_versions\x18\x03 \x03(\tR\x10verifiedVersions\x12\"\n" +
-	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"\x9e\x05\n" +
+	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"\xbd\x05\n" +
 	"\x11PlanLaunchRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1d\n" +
 	"\n" +
@@ -2590,7 +2600,9 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"standalone\x12\x1b\n" +
 	"\tplan_mode\x18\x11 \x01(\bR\bplanMode\x12\x1d\n" +
 	"\n" +
-	"compact_at\x18\x12 \x01(\x05R\tcompactAt\x1a6\n" +
+	"compact_at\x18\x12 \x01(\x05R\tcompactAt\x12\x1d\n" +
+	"\n" +
+	"extra_args\x18\x13 \x03(\tR\textraArgs\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x97\x02\n" +

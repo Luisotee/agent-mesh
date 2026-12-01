@@ -508,11 +508,12 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 }
 
 func (d *Daemon) runBackground(ctx context.Context) {
-	d.goBG(func() { d.resumeAfterRestart(ctx) }) // the agents a machine restart lost (restart.go)
-	d.goBG(func() { d.scheduleLoop(ctx) })       // schedules: due cron slots and the host's events (schedules.go)
-	d.goBG(func() { d.sizeLoop(ctx) })           // each pool's tokens per percent, from the readings kept (usage_pace.go)
-	d.goBG(func() { d.sweepHeld(ctx) })          // tasks held for a done that came while the daemon was down, and the ones a busy host left
-	d.goBG(func() { d.claudeCanaryPass(ctx) })   // whether this Claude Code version still runs the Go models (canary.go)
+	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
+	d.goBG(func() { d.scheduleLoop(ctx) })        // schedules: due cron slots and the host's events (schedules.go)
+	d.goBG(func() { d.sizeLoop(ctx) })            // each pool's tokens per percent, from the readings kept (usage_pace.go)
+	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left
+	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
+	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -608,6 +609,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 			if now := d.now(); now.Sub(pruned) > time.Hour {
 				pruned = now
 				d.pruneMutations(ctx)
+				d.goBG(func() { d.archiveRetiredPass(ctx) })
 			}
 			select {
 			case <-ctx.Done():
@@ -1059,6 +1061,25 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if m.Plain && (role != v1.AgentRole_AGENT_ROLE_ROOT || strings.TrimSpace(m.Task) != "" || m.Plan) {
 		return nil, invalid("a plain agent is a root with no task and no plan: type to it in its chat instead")
 	}
+	if strings.TrimSpace(m.Host) != "" {
+		if m.Plain {
+			return nil, invalid("a plain agent runs on this host: it is the user's own conversation here")
+		}
+		// A worker's read-only asker or reviewer runs here; letting the worker start it on a paired host would let
+		// the worker approve it there into a writer, past its own read-only role.
+		if actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
+			return nil, denied("only a device or a root spawns agents on a paired host")
+		}
+		runID := m.RunId
+		if IsAgent(actor.Class) {
+			if runID == "" {
+				runID = actor.RunId
+			} else if runID != actor.RunId {
+				return nil, denied("an agent starts agents only in its own run")
+			}
+		}
+		return d.spawnRemote(ctx, req, actor, runID)
+	}
 	if d.rt.term == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
 	}
@@ -1102,6 +1123,10 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	if !slugRE.MatchString(m.Slug) {
 		return nil, invalid("slug %q: lowercase letters, digits and dashes", m.Slug)
+	}
+	groupDirs, groupMembers, err := d.groupLaunch(d.store.Read(ctx), m, kind)
+	if err != nil {
+		return nil, err
 	}
 	runID := m.RunId
 	if IsAgent(actor.Class) {
@@ -1207,6 +1232,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if strings.TrimSpace(m.Repo) == "" {
 		return nil, invalid("no repo given")
 	}
+	if m.Group != "" {
+		// The group's scratch repo is made only now that the run, the caller, the cap and the memory have passed.
+		if _, err := d.groupRepo(ctx, m.Group, groupMembers); err != nil {
+			return nil, err
+		}
+	}
 	top, err := d.repoTop(ctx, m.Repo)
 	if err != nil {
 		return nil, err
@@ -1224,6 +1255,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err := d.checkMCPLease(r, mcpNames, "", auth.ActorFrom(ctx)); err != nil {
 		return nil, err
 	}
+	launchArgs, err := d.effectiveLaunch(r, kind, top, m.Launch)
+	if err != nil {
+		return nil, err
+	}
+	launchArgs = append(launchArgs, groupDirs...)
 	var addedTools []string
 	if hasProfile && len(profRow.Tools) > 0 {
 		if err := d.checkProfileTools(ctx, r, kind, role, profRow.Tools); err != nil {
@@ -1282,7 +1318,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		Profile: profileField, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
-		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpNames, ReviewBy: m.Reviews,
+		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpNames, LaunchArgs: launchArgs, ReviewBy: m.Reviews,
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
 	if m.Plan {
@@ -1372,6 +1408,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	// Its first hooks may have come before its terminal was recorded: ring for its task now.
 	d.deliverSoon(agent.Id)
+	if role == v1.AgentRole_AGENT_ROLE_ROOT {
+		d.maybeTitleRun(runID, m.Task) // a lead's task names its run, when the run waits for an AI title
+	}
 	return connect.NewResponse(&v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx)}), nil
 }
 
@@ -1426,11 +1465,12 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 			env["XDG_CONFIG_HOME"] = dir
 		}
 	}
+	launchEnv(a, env)
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
 		return nil, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
-	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{AgentId: a.Id, AgentName: a.Name,
+	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: a.LaunchArgs, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
 		Env:      env, SkipPermissions: d.rt.cfg.SkipPermissions,
@@ -1550,6 +1590,11 @@ func (d *Daemon) StopAgent(ctx context.Context, req *connect.Request[v1.StopAgen
 	}
 	if isAdopted(a) {
 		return nil, failedPrecondition("%s is your own Claude Code session (process %d): mesh never stops it; `mesh retire` takes it out of the run", a.Name, a.AdoptedPid)
+	}
+	if a.RemoteId != "" {
+		if err := d.remoteStop(ctx, a, false); err != nil {
+			return nil, err
+		}
 	}
 	// Held against a reopen in progress: a stop must not be undone by the relaunch.
 	mu := d.agentLock(a.Id)

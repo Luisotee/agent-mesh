@@ -396,4 +396,75 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getExecProfileBytes();
+
+  /**
+   * <pre>
+   * A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
+   * a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
+   * leads, and the plan, tier, role, kind, model and effort are unchanged.
+   * </pre>
+   *
+   * <code>string host = 20 [json_name = "host"];</code>
+   * @return The host.
+   */
+  java.lang.String getHost();
+  /**
+   * <pre>
+   * A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
+   * a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
+   * leads, and the plan, tier, role, kind, model and effort are unchanged.
+   * </pre>
+   *
+   * <code>string host = 20 [json_name = "host"];</code>
+   * @return The bytes for host.
+   */
+  com.google.protobuf.ByteString
+      getHostBytes();
+
+  /**
+   * <pre>
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+   * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+   * permission, plugin and MCP flags).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+   * @return Whether the launch field is set.
+   */
+  boolean hasLaunch();
+  /**
+   * <pre>
+   * Extra command-line arguments for the agent's CLI (`mesh spawn --launch`, such as claude's `--chrome`), kept on the
+   * agent so every resume and reopen carries them. Unset takes the project's override, else the host's
+   * `launch.args.&lt;cli&gt;`; set and empty means none. The daemon refuses flags it owns (the model, effort, session,
+   * permission, plugin and MCP flags).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 21 [json_name = "launch"];</code>
+   * @return The launch.
+   */
+  dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch();
+
+  /**
+   * <pre>
+   * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+   * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+   * </pre>
+   *
+   * <code>string group = 22 [json_name = "group"];</code>
+   * @return The group.
+   */
+  java.lang.String getGroup();
+  /**
+   * <pre>
+   * Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
+   * its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
+   * </pre>
+   *
+   * <code>string group = 22 [json_name = "group"];</code>
+   * @return The bytes for group.
+   */
+  com.google.protobuf.ByteString
+      getGroupBytes();
 }

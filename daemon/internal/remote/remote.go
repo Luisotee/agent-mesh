@@ -1,0 +1,226 @@
+// Package remote is the client one daemon uses to talk to a paired host: the route a host link carried, and the
+// token this daemon holds for the other side. A route is tried over the direct address first and then through the
+// relay, so a host that is reachable on the tailnet costs no relay hop.
+package remote
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/relay"
+)
+
+// Route is how to reach a paired host and which certificate to pin.
+type Route struct {
+	HostID           string
+	DirectURL        string
+	RelayURL         string
+	RelayTCP         string
+	RelayClientToken string
+	CertFingerprint  string
+}
+
+// FromPayload is the route a redeemed host link describes.
+func FromPayload(p pairing.Payload) Route {
+	return Route{
+		HostID:           p.HostID,
+		DirectURL:        p.DirectURL,
+		RelayURL:         p.RelayURL,
+		RelayTCP:         p.RelayTCP,
+		RelayClientToken: p.RelayClientToken,
+		CertFingerprint:  p.CertFingerprint,
+	}
+}
+
+// Client talks to one paired host with one token.
+type Client struct {
+	Route
+	Token   string
+	Direct  bool
+	HTTP    *http.Client
+	Mesh    agentmeshv1connect.MeshServiceClient
+	Pairing agentmeshv1connect.PairingServiceClient
+	Hello   *v1.HelloResponse
+}
+
+// New builds a client over one route: direct when `direct` is set and the route has a direct address, else the
+// relay's TCP endpoint.
+func New(r Route, token string, direct bool) (*Client, error) {
+	var hc *http.Client
+	var base string
+	if direct {
+		if r.DirectURL == "" {
+			return nil, errors.New("host link has no direct address")
+		}
+		if u, err := url.Parse(r.DirectURL); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			return nil, errors.New("host link's direct address must be an https:// URL")
+		}
+		var err error
+		hc, err = relay.NewDirectHTTPClient(r.CertFingerprint, true)
+		if err != nil {
+			return nil, err
+		}
+		base = strings.TrimSuffix(r.DirectURL, "/")
+	} else {
+		if r.RelayTCP == "" || r.RelayClientToken == "" {
+			return nil, errors.New("host link has no relay route")
+		}
+		var err error
+		hc, err = relay.NewTCPHTTPClient(r.RelayTCP, r.HostID, r.RelayClientToken, r.CertFingerprint, true)
+		if err != nil {
+			return nil, err
+		}
+		base = relay.BaseURL
+	}
+	c := &Client{Route: r, Token: token, Direct: direct, HTTP: hc}
+	c.Mesh = agentmeshv1connect.NewMeshServiceClient(hc, base, connect.WithInterceptors(bearer(token)))
+	c.Pairing = agentmeshv1connect.NewPairingServiceClient(hc, base, connect.WithInterceptors(bearer(token)))
+	return c, nil
+}
+
+// Dial connects to the host, preferring the direct address and falling back to the relay, and checks the token
+// with a Hello so a dead route fails here rather than on the first real call.
+func Dial(ctx context.Context, r Route, token string) (*Client, error) {
+	var firstErr error
+	try := func(direct bool) (*Client, error) {
+		c, err := New(r, token, direct)
+		if err != nil {
+			return nil, err
+		}
+		hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		hello, err := c.Mesh.Hello(hctx, connect.NewRequest(&v1.HelloRequest{Client: "mesh", ProtocolVersion: 0}))
+		if err != nil {
+			c.HTTP.CloseIdleConnections()
+			return nil, err
+		}
+		c.Hello = hello.Msg
+		return c, nil
+	}
+	if r.DirectURL != "" {
+		c, err := try(true)
+		if err == nil {
+			return c, nil
+		}
+		firstErr = err
+		// A refusal over a working route (bad token, wrong host) is the answer: the relay would say the same, so
+		// fall back only when the direct route itself failed.
+		if !routeFailure(ctx, err) {
+			return nil, err
+		}
+	}
+	if r.RelayTCP != "" && r.RelayClientToken != "" {
+		c, err := try(false)
+		if err == nil {
+			return c, nil
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+	if firstErr == nil {
+		firstErr = errors.New("host link has no route")
+	}
+	return nil, firstErr
+}
+
+// transportFailure reports whether err is a route that failed rather than a host that answered and refused.
+func transportFailure(err error) bool {
+	var ce *connect.Error
+	return errors.As(err, &ce) && (ce.Code() == connect.CodeUnavailable || ce.Code() == connect.CodeDeadlineExceeded)
+}
+
+// routeFailure reports whether a failed direct attempt should be retried over the relay: the route itself failed,
+// and the caller's own context is still alive (its deadline is the answer, not the route's).
+func routeFailure(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	return transportFailure(err)
+}
+
+// unavailable reports a route that refused or could not be reached. A deadline after the request went out is not
+// one: the other daemon may have applied it, so a retry over the relay would fail on its already-used token.
+func unavailable(err error) bool {
+	var ce *connect.Error
+	return errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable
+}
+
+// Redeem exchanges a pairing link's one-time token for the other host's device token, over the route the link
+// carried (no token is needed for it).
+func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
+	c, err := New(r, "", true)
+	if err == nil {
+		defer func() { c.HTTP.CloseIdleConnections() }()
+		hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		resp, rerr := c.Pairing.RedeemPairing(hctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+		cancel()
+		if rerr == nil {
+			return &Agent{Client: c, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
+				CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
+		}
+		if !unavailable(rerr) {
+			// Not retried: the request may have reached the host even with no reply, and a second redeem would
+			// burn the one-time token on a HOST token this client never received.
+			return nil, rerr
+		}
+		err = rerr
+	}
+	if r.RelayTCP == "" || r.RelayClientToken == "" {
+		return nil, err
+	}
+	rc, rerr := New(r, "", false)
+	if rerr != nil {
+		return nil, rerr
+	}
+	hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	resp, rerr := rc.Pairing.RedeemPairing(hctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+	cancel()
+	rc.HTTP.CloseIdleConnections()
+	if rerr != nil {
+		return nil, rerr
+	}
+	return &Agent{Client: rc, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
+		CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
+}
+
+// Agent is what a redeemed host link gives us: the other daemon's identity and the device token to act as it.
+type Agent struct {
+	Client          *Client
+	DeviceToken     string
+	HostID          string
+	HostName        string
+	CertFingerprint string
+	Class           v1.ActorClass
+}
+
+func bearer(token string) connect.Interceptor {
+	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			if token != "" {
+				req.Header().Set("Authorization", "Bearer "+token)
+			}
+			return next(ctx, req)
+		}
+	})
+}
+
+// Hello dials the host and returns what it says about itself. It is the cheapest way to check a route and a token;
+// it does not compare protocol versions (the request carries ProtocolVersion 0 and the reply is not checked).
+func Hello(ctx context.Context, r Route, token string) (*v1.HelloResponse, error) {
+	c, err := Dial(ctx, r, token)
+	if err != nil {
+		return nil, err
+	}
+	defer c.HTTP.CloseIdleConnections()
+	return c.Hello, nil
+}

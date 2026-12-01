@@ -184,6 +184,9 @@ func (d *Daemon) StartRun(ctx context.Context, req *connect.Request[v1.StartRunR
 		for try := 0; ; try++ {
 			run = &v1.Run{Id: ids.New("r", 6), Title: title, Status: v1.RunStatus_RUN_STATUS_OPEN,
 				CreatedAt: tsOf(t.Now()), CreatedBy: t.Actor, Autonomy: cleanRunAutonomy(req.Msg.Autonomy)}
+			if req.Msg.AutoTitle {
+				run.TitleSource = "auto" // a small model renames it once the first message exists (titles.go)
+			}
 			err := t.PutRun(run)
 			if err == nil {
 				break
@@ -262,30 +265,39 @@ func (d *Daemon) RenameRun(ctx context.Context, req *connect.Request[v1.RenameRu
 			return err
 		}
 		out.Run = run
-		if run.Title == title {
-			return nil
-		}
-		prev := run.Title
-		run.Title = title
-		if err := t.UpdateRun(run); err != nil {
-			return err
-		}
-		// A lead whose line is its run's title follows a rename.
-		agents, err := t.Reader.ListAgents(run.Id)
-		if err != nil {
-			return err
-		}
-		for _, a := range agents {
-			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && (a.AboutSource == aboutRun || a.AboutSource == "") {
-				if err := setAbout(t, a, title, aboutRun); err != nil {
-					return err
-				}
-			}
-		}
-		_, err = t.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_RunRenamed{RunRenamed: &v1.RunRenamed{Title: title, Previous: prev}}})
-		return err
+		return applyRunTitle(t, run, title, "user")
 	})
 	return connect.NewResponse(out), err
+}
+
+// applyRunTitle sets a run's title and who set it (`Run.title_source`: "ai" or "user"): a lead whose line is its run's
+// title follows, and the rename is an event. The same title from the same source changes nothing.
+func applyRunTitle(t *store.Tx, run *v1.Run, title, source string) error {
+	if run.Title == title && run.TitleSource == source {
+		return nil
+	}
+	prev := run.Title
+	run.Title, run.TitleSource = title, source
+	if err := t.UpdateRun(run); err != nil {
+		return err
+	}
+	if prev == title {
+		return nil
+	}
+	// A lead whose line is its run's title follows a rename.
+	agents, err := t.Reader.ListAgents(run.Id)
+	if err != nil {
+		return err
+	}
+	for _, a := range agents {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && (a.AboutSource == aboutRun || a.AboutSource == "") {
+			if err := setAbout(t, a, title, aboutRun); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = t.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_RunRenamed{RunRenamed: &v1.RunRenamed{Title: title, Previous: prev}}})
+	return err
 }
 
 // mayCrossRunRead reports whether an actor may read runs/agents outside its own run: a device, or a root
@@ -441,6 +453,13 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	waitFor, err := parseWaitUntil(req.Msg.Type, req.Msg.Until, d.now())
 	if err != nil {
 		return nil, err
+	}
+	// A message to a worker running on a paired host goes there, keeping this run's trace of it.
+	if out, done, err := d.forwardRemote(ctx, req.Msg); done {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
 	}
 	if req.Msg.After != "" {
 		// A task for after another's done is held (held.go); one whose task is already done goes the plain way.

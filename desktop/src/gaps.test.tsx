@@ -60,8 +60,29 @@ function fixture() {
 
 const lastReq = <T,>(fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.at(-1)![0] as T
 
+describe('rows under "Waiting on you" jump to their thing', () => {
+  it('opens a pull request to merge on its owner with the side panel, and a question at its card', async () => {
+    const { host, model, wrap } = fixture()
+    const q = create(MessageSchema, { id: 'q1', runId: 'r1', type: MessageType.QUESTION, toId: 'user', body: 'ok?', from: { $typeName: 'agentmesh.v1.Actor', id: 'lead', name: 'app-lead', class: 0, runId: 'r1' } })
+    host.store.setState({
+      waiting: [
+        create(WaitingSchema, { kind: WaitingKind.PR, runId: 'r1', agentId: 'w1', detail: '#12', prUrl: 'https://github.com/o/r/pull/12', forUser: true }),
+        create(WaitingSchema, { kind: WaitingKind.QUESTION, runId: 'r1', agentId: 'lead', message: q, forUser: true }),
+      ],
+    })
+    render(wrap(<WaitingList host={host} />))
+    const list = screen.getByRole('region', { name: 'Waiting on you' })
+    expect(list).toHaveTextContent('app-fix has a pull request to merge')
+    expect(list).toHaveTextContent('#12')
+    await userEvent.click(screen.getByRole('button', { name: /app-lead asked a question/ }))
+    expect(model.store.getState()).toMatchObject({ agentId: 'lead', focusMessage: { hostId: 'h1', id: 'q1' } })
+    await userEvent.click(screen.getByRole('button', { name: /app-fix has a pull request/ }))
+    expect(model.store.getState()).toMatchObject({ agentId: 'w1', panelOpen: true })
+  })
+})
+
 describe('permission prompts under "Waiting on you"', () => {
-  const prompt = create(PendingPermissionSchema, { id: 'p1', runId: 'r1', agentId: 'w1', agentName: 'app-fix', parentId: 'lead', tool: 'Bash', summary: 'rm -rf build' })
+  const prompt = create(PendingPermissionSchema, { id: 'p1', runId: 'r1', agentId: 'w1', agentName: 'app-fix', parentId: 'lead', forUser: true, tool: 'Bash', summary: 'rm -rf build' })
   const held = (host: HostRuntime) =>
     host.store.setState({ waiting: [create(WaitingSchema, { kind: WaitingKind.INPUT, runId: 'r1', agentId: 'w1' })], permissions: [prompt] })
 
@@ -75,6 +96,13 @@ describe('permission prompts under "Waiting on you"', () => {
     expect(list).toHaveTextContent('held for app-lead')
     expect(list).not.toHaveTextContent('needs you in its terminal')
     expect(within(list).getByText('1')).toBeInTheDocument()
+  })
+
+  it('leaves out and does not count a prompt held for the lead, which answers it itself', () => {
+    const { host, wrap } = fixture()
+    host.store.setState({ permissions: [create(PendingPermissionSchema, { id: 'p2', runId: 'r1', agentId: 'w1', agentName: 'app-fix', parentId: 'lead', tool: 'Bash', summary: 'ls' })] })
+    render(wrap(<WaitingList host={host} />))
+    expect(screen.queryByRole('region', { name: 'Waiting on you' })).toBeNull()
   })
 
   it('lists a question or a plan as something to answer in the agent\'s chat, with no Allow to press', async () => {

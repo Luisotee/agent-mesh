@@ -531,6 +531,41 @@ public interface MeshServiceClientInterface {
   public suspend fun listScheduleRuns(request: ListScheduleRunsRequest, headers: Headers = emptyMap()): ResponseMessage<ListScheduleRunsResponse>
 
   /**
+   *  Pair another host from its host link (`mesh pair --for-host` on that host): redeem the link, keep its route
+   *  and bootstrap token in this daemon's state (never in its database), and let this host create guest runs there.
+   */
+  public suspend fun addHost(request: AddHostRequest, headers: Headers = emptyMap()): ResponseMessage<AddHostResponse>
+
+  /**
+   *  The hosts paired to this one, newest first, with the last ping's result.
+   */
+  public suspend fun listHosts(request: ListHostsRequest, headers: Headers = emptyMap()): ResponseMessage<ListHostsResponse>
+
+  /**
+   *  Forget a paired host and its token here. The other host keeps its own record of this one.
+   */
+  public suspend fun removeHost(request: RemoveHostRequest, headers: Headers = emptyMap()): ResponseMessage<RemoveHostResponse>
+
+  /**
+   *  Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
+   */
+  public suspend fun pingHost(request: PingHostRequest, headers: Headers = emptyMap()): ResponseMessage<PingHostResponse>
+
+  /**
+   *  Create a run on this host for the paired host that called: a root agent row with no process, terminal or
+   *  worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
+   *  call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
+   */
+  public suspend fun createGuestRun(request: CreateGuestRunRequest, headers: Headers = emptyMap()): ResponseMessage<CreateGuestRunResponse>
+
+  /**
+   *  Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+   *  StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+   *  stops, so workers there are not left running (a bridge root token may not call StopRun).
+   */
+  public suspend fun closeGuestRun(request: CloseGuestRunRequest, headers: Headers = emptyMap()): ResponseMessage<CloseGuestRunResponse>
+
+  /**
    *  Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
    *  The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
    */

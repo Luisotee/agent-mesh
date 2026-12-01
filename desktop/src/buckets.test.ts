@@ -11,8 +11,12 @@ const ctx = (o: Partial<BucketContext> = {}): BucketContext => ({ waiting: new S
 
 describe('bucketOf', () => {
   it('puts what needs the user first: a prompt, or a plan or question that waits', () => {
-    expect(bucketOf(agent('a', { state: AgentState.NEEDS_INPUT }), ctx())).toBe('needs')
+    expect(bucketOf(agent('a', { state: AgentState.NEEDS_INPUT }), ctx({ waiting: new Set(['a']) }))).toBe('needs')
     expect(bucketOf(agent('a', { state: AgentState.IDLE }), ctx({ waiting: new Set(['a']) }))).toBe('needs')
+  })
+
+  it('does not call an agent at a prompt its lead answers (the host does not list it as waiting) needs-you: it is still working', () => {
+    expect(bucketOf(agent('a', { state: AgentState.NEEDS_INPUT }), ctx())).toBe('working')
   })
 
   it('calls an error, a usage limit, a lost terminal and a nonzero exit failed, but not a stop by the user or a clean exit', () => {

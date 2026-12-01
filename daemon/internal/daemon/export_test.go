@@ -229,11 +229,12 @@ func (d *Daemon) PRFeedbackPass(ctx context.Context) { d.prFeedbackPass(ctx) }
 // PRLastRead is when an agent's PRs were last read in full (zero after a failed read).
 func (d *Daemon) PRLastRead(agentID string) time.Time { return d.prs.lastRead(agentID) }
 
-// SetPermNoticeAfter shortens how long a held permission prompt waits before the user is told; the returned func restores it.
-func SetPermNoticeAfter(d time.Duration) func() {
-	old := permNoticeAfter
-	permNoticeAfter = d
-	return func() { permNoticeAfter = old }
+// SetNeedsInputGrace shortens how long a worker's "needs input" waits for a held prompt to be listed before the user is told;
+// the returned func restores it.
+func SetNeedsInputGrace(d time.Duration) func() {
+	old := needsInputGrace
+	needsInputGrace = d
+	return func() { needsInputGrace = old }
 }
 
 // FailingChecks exposes failingChecks.
@@ -256,3 +257,35 @@ func (d *Daemon) ScheduleReconcile(ctx context.Context) { d.reconcileSchedules(c
 // ScheduleNext exposes scheduleNextFire, and ScheduleSlug scheduleSlug.
 func ScheduleNext(s *v1.Schedule, t time.Time) (time.Time, error) { return scheduleNextFire(s, t) }
 func ScheduleSlug(name string) string                             { return scheduleSlug(name) }
+
+// ArchiveRetiredAt is the retired-worker TTL pass as of a time.
+func (d *Daemon) ArchiveRetiredAt(ctx context.Context, now time.Time) { d.archiveRetiredAt(ctx, now) }
+
+// LostAfterRestart runs what the restart pass does for an agent it could not bring back.
+func (d *Daemon) LostAfterRestart(ctx context.Context, id string, why error) {
+	d.lostAfterRestart(ctx, id, why)
+}
+
+// MirrorOnceForTest runs one mirror pass for a guest run, as the mirror loop does.
+func (d *Daemon) MirrorOnceForTest(ctx context.Context, hostID, runID string) error {
+	l, err := d.remoteRunLinkFile(hostID, runID)
+	if err != nil {
+		return err
+	}
+	after := ""
+	return d.mirrorOnce(ctx, l, &after)
+}
+
+// ImportRemoteMessageForTest runs the mirror import of one message from a guest run's worker, as the mirror loop does.
+func (d *Daemon) ImportRemoteMessageForTest(ctx context.Context, runID, hostID, mirrorID string, msg *v1.Message) error {
+	r := d.store.Read(ctx)
+	h, err := r.GetHostByHostID(hostID)
+	if err != nil {
+		return err
+	}
+	mirror, err := r.GetAgent(mirrorID)
+	if err != nil {
+		return err
+	}
+	return d.importRemoteMessage(ctx, r, h, runID, mirror, msg)
+}
