@@ -37,6 +37,7 @@ describe('modes', () => {
     expect(modeSourceText('run')).toBe('Set for this run')
     expect(modeSourceText('project /w/app', 'balanced', 'app')).toBe("Balanced, from the app project's default")
     expect(modeSourceText('host', 'balanced')).toBe('Balanced, from the host default')
+    expect(modeSourceText('project', 'balanced')).toBe("Balanced, from the project's default")
     expect(modeSourceText('host')).toBe('From the host default')
   })
 

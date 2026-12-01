@@ -63,7 +63,7 @@ export const isMode = (m: string): m is Mode => m === 'budget' || m === 'balance
 export function modeSourceText(source: string, mode = '', project = ''): string {
   if (source === 'run') return 'Set for this run'
   const value = MODES.find((m) => m.id === mode)?.label
-  const from = source.startsWith('project') ? `the ${project || 'project'} project's default` : 'the host default'
+  const from = source.startsWith('project') ? project ? `the ${project} project's default` : "the project's default" : 'the host default'
   return value ? `${value}, from ${from}` : `From ${from}`
 }
 

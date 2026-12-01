@@ -76,7 +76,7 @@ fun isModeValue(id: String): Boolean = modeOf(id) != null
  */
 fun modeSourceText(source: String, mode: String = "", project: String = ""): String {
     if (source == "run") return "Set for this run"
-    val from = if (source.startsWith("project")) "the ${project.ifEmpty { "project" }} project's default" else "the host default"
+    val from = if (source.startsWith("project")) (if (project.isEmpty()) "the project's default" else "the $project project's default") else "the host default"
     val value = modeOf(mode)?.label
     return if (value != null) "$value, from $from" else "From $from"
 }
