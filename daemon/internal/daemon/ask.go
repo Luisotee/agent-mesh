@@ -484,6 +484,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	var notes []string
 	if relay != nil && relay.pick != nil {
 		picks = []reviewerPick{*relay.pick} // the relay chose its reviewer and its model itself (relayStep)
+		notes = relay.notes
 	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, d.reviewAuthor(ctx, r, actor, top, pr.HeadRef), earlier, top, leanOf(d.modeFor(r, actor.RunId, top))); err != nil {
 		return nil, err
 	}

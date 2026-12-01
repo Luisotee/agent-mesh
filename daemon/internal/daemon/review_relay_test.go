@@ -134,3 +134,65 @@ func TestTwoRelayCallsAtOnceStartOneStep(t *testing.T) {
 		t.Errorf("%d of 6 concurrent relay calls started a step", ok)
 	}
 }
+
+// Each step takes its reviewer from its slot of `review.relay`; step 3 resumes step 1's agent only when its slot names
+// the same CLI and family, else a fresh reviewer reads the fix commits.
+func TestARelaysStepsFollowReviewRelaySlots(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	w.set(t, "review.relay", []any{[]any{"claude:sonnet"}, []any{"agy"}, []any{"agy"}})
+	relay := func() *v1.AskResponse {
+		t.Helper()
+		return w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true})
+	}
+	finish := func(res *v1.AskResponse, n int) {
+		t.Helper()
+		w.quiet(t, res.Agents[0].Id)
+		w.say(t, res.Agents[0].Id, v1.MessageType_MESSAGE_TYPE_DONE, "finding")
+		waitFor(t, "the step's message", func() bool { return len(w.answers(t)) == n })
+	}
+	w.pr.push(t, "the feature")
+	s1 := relay()
+	if s1.Agents[0].Kind != "claude" || s1.Agents[0].Model != "sonnet" {
+		t.Fatalf("step 1 is %s %s, slot 1 names claude:sonnet", s1.Agents[0].Kind, s1.Agents[0].Model)
+	}
+	finish(s1, 1)
+	w.pr.push(t, "the fix")
+	s2 := relay()
+	if s2.Agents[0].Kind != "agy" {
+		t.Fatalf("step 2 is %s, slot 2 names agy", s2.Agents[0].Kind)
+	}
+	finish(s2, 2)
+	w.pr.push(t, "the second fix")
+	s3 := relay()
+	if s3.Agents[0].Kind != "agy" || s3.Agents[0].Id == s1.Agents[0].Id {
+		t.Errorf("step 3 is %s %s: slot 3 names agy, not step 1's CLI, so a fresh reviewer", s3.Agents[0].Kind, s3.Agents[0].Id)
+	}
+	if s3.Ask.Since == "" {
+		t.Errorf("step 3 reads the fix commits only: since %q", s3.Ask.Since)
+	}
+}
+
+// A step whose reviewer failed without a report goes to the slot's next entry on the next call; when every entry has
+// failed, the first tries again.
+func TestARelayStepMovesOnAfterAFailedReviewer(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	w.set(t, "review.relay", []any{[]any{"claude", "agy"}, []any{"claude"}, []any{"claude"}})
+	w.pr.push(t, "the feature")
+	try := func(wantKind string) {
+		t.Helper()
+		res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true})
+		if res.Agents[0].Kind != wantKind || res.Ask.RelayStep != 1 {
+			t.Fatalf("step %d on %s, want step 1 on %s", res.Ask.RelayStep, res.Agents[0].Kind, wantKind)
+		}
+		w.say(t, res.Agents[0].Id, v1.MessageType_MESSAGE_TYPE_FAILED, "no")
+		waitFor(t, "the step to finish", func() bool {
+			k, _ := w.d.Store().Read(context.Background()).GetAsk(res.Ask.Id)
+			return k.Status == v1.AskStatus_ASK_STATUS_FINISHED
+		})
+	}
+	try("claude")
+	try("agy")
+	try("claude") // both ran without a report: the first again
+}
