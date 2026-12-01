@@ -124,6 +124,11 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 			directURL = "https://" + d.info.Listen
 		}
 	}
+	if directURL != "" {
+		if err := pairing.CheckDirectURL(directURL); err != nil {
+			return nil, invalid("%v", err)
+		}
+	}
 	if relayURL == "" && directURL == "" {
 		// A link with no address in it can't be redeemed from anywhere: say why, so the user can give the host one.
 		return nil, failedPrecondition("%s", d.noRouteCause())

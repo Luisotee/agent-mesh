@@ -531,6 +531,11 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if err := mayMove(actor, a, "approve"); err != nil {
 			return nil, err
 		}
+		if m.Kind != "" && m.Kind != a.Kind {
+			// A handover makes a new agent on the host; this run has no mirror of it, so the old mirror would
+			// stand in for an executor it does not track.
+			return nil, failedPrecondition("%s runs on another host: its kind cannot be changed by an approval", a.Name)
+		}
 		return d.approveRemote(ctx, a, m)
 	}
 	if m.Kind != "" {
