@@ -142,6 +142,7 @@ function ModeSection({ host, runId, repo }: { host: HostRuntime; runId: string; 
   const own = run.source === 'run'
   return (
     <Block title="Mode">
+      <p className="mb-1 text-xs text-muted-foreground">This run: the lead and its workers</p>
       <Segments<Mode> label="Mode of this run" value={mode} onValueChange={(m) => void pick({ runId }, m)}>
         {MODES.map((m) => (
           <Tip key={m.id} label={m.hint}>
@@ -150,7 +151,7 @@ function ModeSection({ host, runId, repo }: { host: HostRuntime; runId: string; 
         ))}
       </Segments>
       <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-        {modeSourceText(run.source)}
+        {modeSourceText(run.source, run.mode, repo ? repoName(repo) : '')}
         {own && (
           <button type="button" onClick={() => void pick({ runId }, 'inherit')} className="rounded px-1 text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             Follow the project
@@ -159,10 +160,13 @@ function ModeSection({ host, runId, repo }: { host: HostRuntime; runId: string; 
       </p>
       {repo && (
         <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="shrink-0">New runs of {repoName(repo)}</span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate">{repoName(repo)} project's default</span>
+            <span>All its runs without their own mode</span>
+          </span>
           <Select
-            aria-label={`Mode of new runs of ${repoName(repo)}`}
-            className="h-6 min-w-0 flex-1 px-1.5 text-xs"
+            aria-label={`Default mode of the ${repoName(repo)} project`}
+            className="h-6 w-32 shrink-0 px-1.5 text-xs"
             value={projectModeValue(project?.projectMode ?? '')}
             onChange={(e) => void pick({ repo }, e.target.value)}
           >

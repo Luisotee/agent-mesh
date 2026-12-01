@@ -187,6 +187,39 @@ describe('DraftView', () => {
     expect(client.spawnAgent).toHaveBeenCalledWith(expect.objectContaining({ launch: { args: [] } }))
   })
 
+  it('chooses the CLI and its model in one cascading menu: the CLIs first, a model of another CLI sets both, and the effort is a submenu', async () => {
+    const { model, client, host, wrap } = setup({ 'tiers.claude.strong.model': ['opus', 'sonnet'] })
+    client.checkModels.mockResolvedValue({ kinds: [{ kind: 'agy', listed: [{ family: 'neon' }] }] } as never)
+    act(() => model.openDraft('h1', { role: 'lead', repo: '/p/app' }))
+    const [draft] = Object.keys(model.store.getState().drafts)
+    render(wrap(<DraftView host={host} draftId={draft!} />))
+    const chip = screen.getByRole('button', { name: /^Model: claude/ })
+    await userEvent.click(chip)
+    // The top level is the CLIs (no model rows), with the current one's model as a hint.
+    expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['Claude' + 'CLI default', 'agy', 'Effort' + 'default'])
+    await userEvent.hover(screen.getByRole('menuitem', { name: /^agy/ }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Neon' }))
+    expect(screen.getByRole('button', { name: 'Model: agy · neon' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Model: agy/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Effort/ }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'high' }))
+    expect(screen.getByRole('button', { name: 'Model: agy · neon · high' })).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Prompt' }), 'go')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(client.spawnAgent).toHaveBeenCalledTimes(1))
+    expect(client.spawnAgent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'agy', model: 'neon', effort: 'high' }))
+  })
+
+  it('lists the models Claude\'s tiers try, which the host\'s own list does not have', async () => {
+    const { model, host, wrap } = setup({ 'tiers.claude.strong.model': ['opus', 'sonnet'] })
+    act(() => model.openDraft('h1', { role: 'lead', repo: '/p/app' }))
+    const [draft] = Object.keys(model.store.getState().drafts)
+    render(wrap(<DraftView host={host} draftId={draft!} />))
+    await userEvent.click(screen.getByRole('button', { name: /^Model: claude/ }))
+    await userEvent.hover(await screen.findByRole('menuitem', { name: /^Claude/ }))
+    expect((await screen.findAllByRole('menuitemradio')).map((r) => r.textContent)).toEqual(['Default' + 'the CLI\'s own', 'Opus', 'Sonnet'])
+  })
+
   it('says so when the chat is gone', () => {
     const { host, wrap } = setup()
     render(wrap(<DraftView host={host} draftId="draft:404" />))

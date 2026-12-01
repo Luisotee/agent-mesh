@@ -15,11 +15,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -28,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,10 +36,11 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.DraftChoice
 import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
-import dev.agentmesh.android.derive.EFFORTS
 import dev.agentmesh.android.derive.cliKinds
 import dev.agentmesh.android.derive.cliName
 import dev.agentmesh.android.derive.defaultTier
+import dev.agentmesh.android.derive.familiesOf
+import dev.agentmesh.android.derive.modelChoices
 import dev.agentmesh.android.derive.hostClis
 import dev.agentmesh.android.derive.label
 import dev.agentmesh.android.derive.projectLaunch
@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A chat that is not started yet (the desktop's draft tab): "New lead", "New agent" and a run's "Add an agent" open it, with no
- * form. Nothing is created on the host until the first message is sent (`HostRuntime.startDraft`); the CLI, tier, model, effort
+ * form. Nothing is created on the host until the first message is sent (`HostRuntime.startDraft`); the CLI, model, effort
  * and launch options are chosen under the field. The host's refusal (the agent cap, the quota reserve, a repo that isn't one)
  * shows under the field and keeps the draft. A device that may not act has no such screen: the drawer doesn't offer it.
  */
@@ -68,14 +68,15 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     val kinds = remember(state.settings.keys, state.daemon) { cliKinds(state.settings.keys, hostClis(state.daemon)) }
     var kind by remember { mutableStateOf(spec.kind.ifEmpty { kinds.firstOrNull() ?: "claude" }) }
     val tiers = remember(state.settings.keys, kind) { tiersOf(state.settings.keys, kind) }
-    var chosenTier by remember { mutableStateOf<String?>(null) }
-    // A worker always runs on a tier or a named model; a lead or a plain agent may take the CLI's own default.
-    val tier = chosenTier ?: defaultTier(if (spec.role == DraftRole.Worker) AgentRole.AGENT_ROLE_WORKER else AgentRole.AGENT_ROLE_ROOT, tiers)
+    // With no model named, a worker runs on the host's default tier (it has no default model); a lead or a plain agent takes the CLI's own.
+    val tier = defaultTier(if (spec.role == DraftRole.Worker) AgentRole.AGENT_ROLE_WORKER else AgentRole.AGENT_ROLE_ROOT, tiers)
     var model by remember { mutableStateOf("") }
     var effort by remember { mutableStateOf("") }
     var base by remember { mutableStateOf("") }
     var launch by remember { mutableStateOf<List<String>?>(null) }
     var options by remember { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val listed = if (picking) rememberModelsRead(runtime) else null
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -116,24 +117,11 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                     } + if (spec.group.isNotEmpty()) " It works at the super project ${spec.group}." else if (spec.repo.isNotEmpty()) " In ${dev.agentmesh.android.derive.repoName(spec.repo)}." else "",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (spec.role != DraftRole.Agent) {
-                    Text("CLI", style = MaterialTheme.typography.labelMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        kinds.forEach { k -> FilterChip(selected = kind == k, onClick = { kind = k; chosenTier = null; launch = null }, label = { Text(cliName(k)) }, modifier = Modifier.testTag("kind-$k")) }
-                    }
+                // The CLI, model and effort are one chip that opens the two-page sheet; a plain agent's CLI is fixed.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DraftModelChip(kind, model, effort) { picking = true }
+                    AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
                 }
-                Text("Tier (a model and effort from the host's settings)", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (spec.role != DraftRole.Worker) FilterChip(selected = tier.isEmpty() && model.isBlank(), onClick = { chosenTier = ""; model = "" }, label = { Text("The CLI's default") }, modifier = Modifier.testTag("tier-default"))
-                    tiers.forEach { t -> FilterChip(selected = model.isBlank() && tier == t, onClick = { chosenTier = t; model = "" }, label = { Text(t) }, modifier = Modifier.testTag("tier-$t")) }
-                }
-                OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth().testTag("model"), label = { Text("Or a model by name (optional)") }, singleLine = true)
-                Text("Effort", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = effort.isEmpty(), onClick = { effort = "" }, label = { Text("Default") }, modifier = Modifier.testTag("effort-default"))
-                    EFFORTS.forEach { e -> FilterChip(selected = effort == e, onClick = { effort = e }, label = { Text(e) }, modifier = Modifier.testTag("effort-$e")) }
-                }
-                AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
             }
             if (!connected) Text("Not connected to the host: reconnect to start.", Modifier.testTag("draft-offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (error.isNotEmpty()) Text(error, Modifier.testTag("draft-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -144,6 +132,15 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
             )
         }
     }
+    if (picking) ModelSheet(
+        title = "Model", note = "", kinds = if (spec.role == DraftRole.Agent) listOf(kind) else kinds, kind = kind, model = model, effort = effort, draft = true,
+        modelsOf = { k -> modelChoices(state.settings, k, listed?.let { familiesOf(it, k) }.orEmpty()) },
+        enabled = true, error = "", offline = false,
+        // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its launch options) goes.
+        onModel = { k, m -> if (k != kind) { kind = k; effort = ""; launch = null }; model = m; picking = false },
+        onEffort = { e -> effort = e; picking = false },
+        onDismiss = { picking = false },
+    )
     if (options) LaunchOptionsSheet(
         kind, shownLaunch, onDismiss = { options = false }, base = if (spec.repo.isNotEmpty() && spec.group.isEmpty()) base else null, canRemember = spec.repo.isNotEmpty() && spec.group.isEmpty(),
         onApply = { c ->
