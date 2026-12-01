@@ -1,0 +1,9 @@
+{
+  "id": "evt_0002",
+  "type": "permission.replied",
+  "properties": {
+    "sessionID": "ses_0001",
+    "requestID": "per_0001",
+    "reply": "once"
+  }
+}
