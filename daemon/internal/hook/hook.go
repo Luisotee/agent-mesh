@@ -57,6 +57,11 @@ type Options struct {
 	// PermissionTimeout bounds how long a PermissionRequest waits for the answer of its parent or the user (default: just under
 	// the hook's own timeout).
 	PermissionTimeout time.Duration
+	// PermissionRedial is how long a PermissionRequest keeps dialling the daemon again (every PermissionRedialEvery)
+	// when it is down or drops the held call, a restart: the hook's exit hands the prompt to Claude's own dialog, and
+	// nobody answers that one remotely (default 30 s; negative: never).
+	PermissionRedial      time.Duration
+	PermissionRedialEvery time.Duration
 }
 
 // QuickTimeout bounds a quick report (a PreToolUse): the tool waits on the hook, agy denies a tool whose
@@ -485,10 +490,6 @@ func requestPermission(o Options, p statedir.Paths, payload []byte) error {
 	if err != nil {
 		return fmt.Errorf("no token for agent %s: %w", o.AgentID, err)
 	}
-	conn, err := client.Dial(o.StateDir, tok, client.Options{DialTimeout: o.DialTimeout})
-	if err != nil {
-		return nil
-	}
 	timeout := o.PermissionTimeout
 	if timeout == 0 {
 		timeout = (claude.PermissionTimeout - 10) * time.Second
@@ -499,9 +500,44 @@ func requestPermission(o Options, p statedir.Paths, payload []byte) error {
 	if in.Tool == claude.ToolAskUserQuestion || in.Tool == claude.ToolExitPlanMode {
 		req.Input = string(in.Input)
 	}
-	res, err := conn.Mesh.RequestPermission(ctx, connect.NewRequest(req))
-	if err != nil {
-		return fmt.Errorf("asking for a permission decision: %w", err)
+	redial, every := o.PermissionRedial, o.PermissionRedialEvery
+	if redial == 0 {
+		redial = 30 * time.Second
+	}
+	if every == 0 {
+		every = 500 * time.Millisecond
+	}
+	// A daemon that is restarting is back in seconds: dial again for a while, and ask again when it dropped the held
+	// call (its pending prompts are in memory, so the new one is the prompt again). Only a failure of the connection
+	// is retried; the hook's own timeout (ctx) and a refusal end it.
+	var res *connect.Response[v1.RequestPermissionResponse]
+	var downSince time.Time
+	for {
+		var callErr error
+		conn, err := client.Dial(o.StateDir, tok, client.Options{DialTimeout: o.DialTimeout})
+		if err == nil {
+			res, callErr = conn.Mesh.RequestPermission(ctx, connect.NewRequest(req))
+			if callErr == nil {
+				break
+			}
+			if ctx.Err() != nil || connect.CodeOf(callErr) != connect.CodeUnavailable {
+				return fmt.Errorf("asking for a permission decision: %w", callErr)
+			}
+		}
+		if downSince.IsZero() {
+			downSince = time.Now()
+		}
+		if redial < 0 || time.Since(downSince) >= redial {
+			if err != nil {
+				return nil // no daemon: Claude's own dialog (the hook answers nothing)
+			}
+			return fmt.Errorf("asking for a permission decision: %w", callErr)
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(every):
+		}
 	}
 	answer := claude.PermissionAnswer{Decision: res.Msg.Decision, Reason: res.Msg.Reason, Answers: res.Msg.Answers, Mode: res.Msg.Mode}
 	if out := answer.JSON(in.Tool, in.Input); out != nil && o.Stdout != nil {
