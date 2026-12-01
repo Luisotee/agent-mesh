@@ -2,6 +2,7 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.android.store.MessageOrder
 import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.Message
@@ -22,6 +23,8 @@ class Tile(
     val hostName: String = "",
     /** How far that host's clock is ahead of ours (ms). */
     val skewMs: Long = 0,
+    /** How many agents of its run this tile's agent waits on, when it is an idle lead ([workersBusy]). */
+    val workers: Int = 0,
 )
 
 private fun alive(a: Agent) = a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED
@@ -41,14 +44,14 @@ fun activityAgo(a: Agent, skewMs: Long, now: Long): String {
 fun sentAgo(m: Message, skewMs: Long, now: Long): String = if (m.hasCreatedAt()) ago(m.createdAt.toMillis() - skewMs, now) else ""
 
 /** One host as the all-hosts dock needs it: its runs, agents and the messages the app has seen. */
-class DockHost(val hostId: String, val hostName: String, val skewMs: Long, val runs: Map<String, Run>, val agents: Map<String, Agent>, val messages: Map<String, Message>)
+class DockHost(val hostId: String, val hostName: String, val skewMs: Long, val runs: Map<String, Run>, val agents: Map<String, Agent>, val messages: Map<String, Message>, val waits: Map<String, AgentWait> = emptyMap())
 
 /**
  * The dock of every host: the tiles of each, the ones that need the user first, then the rest by latest activity on the
  * phone's clock (each host's own is corrected by how far it is ahead), the host's name on each tile.
  */
 fun dockTilesAcross(hosts: List<DockHost>): List<Tile> {
-    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages).map { Tile(it.agent, it.run, it.activity, it.lastSent, h.hostId, h.hostName, h.skewMs) } }
+    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages).map { Tile(it.agent, it.run, it.activity, it.lastSent, h.hostId, h.hostName, h.skewMs, workersBusy(it.agent, h.agents.values, h.waits)) } }
     return all.sortedWith(
         compareBy<Tile> { if (attention(it.agent)) 0 else 1 }.thenByDescending { at(it.agent).let { t -> if (t > 0) t - it.skewMs else 0L } }.thenBy { it.agent.name }.thenBy { it.hostName },
     )
