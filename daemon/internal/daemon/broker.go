@@ -1,0 +1,331 @@
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+)
+
+// The broker runs a program with a secret on the home host and streams back its output with the value replaced by
+// `[secret:<name>]`. What it guards, and what it does not (an allowlisted program that is steered into printing a
+// transformed value), is in README.md ("Knowledge and secrets").
+
+const (
+	brokerMaxOutput = 8 << 20 // bytes of output streamed before the program is stopped
+	brokerChunk     = 32 << 10
+	brokerMaxArgv   = 256
+)
+
+// redactor replaces a secret and its common encodings in a byte stream, across chunk boundaries.
+type redactor struct {
+	rep     *strings.Replacer
+	hold    int
+	pending []byte
+}
+
+// redactForms are the byte strings that stand for a value: itself, its trimmed form, its base64 and hex forms and,
+// for a multi-line value (a PEM key), each of its lines and the JSON-escaped form.
+func redactForms(value []byte) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(s string) {
+		if len(s) >= 6 && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	forms := [][]byte{value, bytes.TrimSpace(value)}
+	for _, f := range forms {
+		add(string(f))
+		add(base64.StdEncoding.EncodeToString(f))
+		add(base64.RawStdEncoding.EncodeToString(f))
+		add(base64.URLEncoding.EncodeToString(f))
+		add(base64.RawURLEncoding.EncodeToString(f))
+		add(hex.EncodeToString(f))
+		add(strings.ToUpper(hex.EncodeToString(f)))
+		add(jsonInner(string(f)))
+	}
+	if bytes.ContainsRune(value, '\n') {
+		for _, l := range strings.Split(string(value), "\n") {
+			l = strings.TrimSpace(l)
+			if strings.HasPrefix(l, "-----") {
+				continue
+			}
+			add(l)
+			add(base64.StdEncoding.EncodeToString([]byte(l)))
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int { return len(b) - len(a) })
+	return out
+}
+
+func newRedactor(name string, value []byte) *redactor {
+	forms := redactForms(value)
+	args := make([]string, 0, 2*len(forms))
+	hold := 0
+	for _, f := range forms {
+		args = append(args, f, "[secret:"+name+"]")
+		hold = max(hold, len(f))
+	}
+	return &redactor{rep: strings.NewReplacer(args...), hold: hold}
+}
+
+// write takes a chunk and returns what is safe to send now: all but the last bytes, which could start a form that
+// the next chunk completes.
+func (r *redactor) write(p []byte) []byte {
+	buf := append(r.pending, p...)
+	s := r.rep.Replace(string(buf))
+	keep := min(max(r.hold-1, 0), len(s))
+	r.pending = []byte(s[len(s)-keep:])
+	return []byte(s[:len(s)-keep])
+}
+
+func (r *redactor) flush() []byte {
+	out := []byte(r.rep.Replace(string(r.pending)))
+	r.pending = nil
+	return out
+}
+
+// brokerSink streams one of the child's outputs, redacted, in order, to the response stream.
+type brokerSink struct {
+	mu      *sync.Mutex
+	red     *redactor
+	send    func(*v1.RunWithSecretResponse) error
+	stderr  bool
+	written *int64
+	stop    func(error)
+}
+
+func (s *brokerSink) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	*s.written += int64(len(p))
+	if *s.written > brokerMaxOutput {
+		s.stop(fmt.Errorf("the program printed more than %d MiB: stopped", brokerMaxOutput>>20))
+		return len(p), nil
+	}
+	return len(p), s.emit(s.red.write(p))
+}
+
+func (s *brokerSink) emit(b []byte) error {
+	for len(b) > 0 {
+		n := min(len(b), brokerChunk)
+		m := &v1.RunWithSecretResponse{}
+		if s.stderr {
+			m.Stderr = b[:n]
+		} else {
+			m.Stdout = b[:n]
+		}
+		if err := s.send(m); err != nil {
+			s.stop(err)
+			return nil
+		}
+		b = b[n:]
+	}
+	return nil
+}
+
+// RunWithSecret runs an allowlisted program with a secret and streams its redacted output. On a host that is not the
+// home it is forwarded: the program runs at the home, from a scratch dir of its own.
+func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunWithSecretRequest], stream *connect.ServerStream[v1.RunWithSecretResponse]) error {
+	m := req.Msg
+	r := d.store.Read(ctx)
+	who, err := d.secretCaller(ctx, r, false, m.Kind, m.OnBehalfOf)
+	if err != nil {
+		return err
+	}
+	name := strings.TrimSpace(m.Name)
+	local, h, err := d.knowledgeHome(r)
+	if err != nil {
+		return err
+	}
+	if !local {
+		return d.forwardRun(ctx, h, &v1.RunWithSecretRequest{Name: name, Argv: m.Argv, OnBehalfOf: who.name, Kind: who.kind}, stream)
+	}
+	if len(m.Argv) == 0 || len(m.Argv) > brokerMaxArgv {
+		return invalid("give the program and its arguments after --")
+	}
+	info, value, err := d.openSecret(r, name)
+	if err != nil {
+		return err
+	}
+	defer value.wipe()
+	if info.Kind == "ssh_key" {
+		return invalid("%s is an ssh key: use `mesh ssh <host>`", name)
+	}
+	if !kindAllowed(info.Kinds, who.kind) {
+		return denied("the secret %s is not for this kind of agent", name)
+	}
+	if len(info.Allow) == 0 || info.InjectAs == "" {
+		return failedPrecondition("nothing may use %s yet: a device on the home host sets the programs and the variable (`mesh secret policy --name %s --allow <absolute path> --inject-as <VARIABLE>`)", name, name)
+	}
+	// The program is named by its absolute path, never looked up on the caller's PATH or cwd, and must be listed.
+	prog := m.Argv[0]
+	if !filepath.IsAbs(prog) || !slices.Contains(info.Allow, prog) {
+		return denied("%q may not be run with %s: the allowed programs are %s (write the absolute path)", prog, name, strings.Join(info.Allow, ", "))
+	}
+	for _, a := range m.Argv {
+		if strings.ContainsRune(a, 0) {
+			return invalid("an argument holds a NUL byte")
+		}
+	}
+	timeout := 10 * time.Minute
+	if v, err := d.Setting(r, "secrets.run_timeout"); err == nil {
+		if s, ok := v.(float64); ok && s > 0 {
+			timeout = time.Duration(s * float64(time.Second))
+		}
+	}
+
+	scratch, err := d.newScratch()
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(scratch)
+	env := []string{"HOME=" + scratch, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TZ=UTC", "TMPDIR=" + scratch}
+	env = append(env, info.Env...)
+	switch info.Kind {
+	case "file":
+		p := filepath.Join(scratch, "secret")
+		if err := os.WriteFile(p, value.expose(), 0o600); err != nil {
+			return err
+		}
+		env = append(env, info.InjectAs+"="+p)
+	default:
+		env = append(env, info.InjectAs+"="+string(value.expose()))
+	}
+
+	rctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	var stopErr error
+	var stopMu sync.Mutex
+	stop := func(err error) {
+		stopMu.Lock()
+		if stopErr == nil {
+			stopErr = err
+		}
+		stopMu.Unlock()
+		cancel()
+	}
+	cmd := exec.CommandContext(rctx, prog, m.Argv[1:]...)
+	cmd.Env = env
+	cmd.Dir = scratch
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = 2 * time.Second
+
+	var mu sync.Mutex
+	var written int64
+	send := stream.Send
+	outS := &brokerSink{mu: &mu, red: newRedactor(name, value.expose()), send: send, written: &written, stop: stop}
+	errS := &brokerSink{mu: &mu, red: newRedactor(name, value.expose()), send: send, stderr: true, written: &written, stop: stop}
+	cmd.Stdout, cmd.Stderr = outS, errS
+
+	d.touchSecret(ctx, name, who.name)
+	d.log.Info("secret used", "secret", name, "by", who.name, "program", prog)
+	runErr := cmd.Run()
+
+	mu.Lock()
+	_ = outS.emit(outS.red.flush())
+	_ = errS.emit(errS.red.flush())
+	mu.Unlock()
+	done := &v1.RunWithSecretResponse{Done: true}
+	var ee *exec.ExitError
+	switch {
+	case runErr == nil:
+	case errors.As(runErr, &ee):
+		done.ExitCode = int32(ee.ExitCode())
+	default:
+		done.ExitCode = -1
+		done.Error = "could not run " + prog + ": " + redactText(runErr.Error(), value.expose(), name)
+	}
+	stopMu.Lock()
+	se := stopErr
+	stopMu.Unlock()
+	switch {
+	case se != nil:
+		done.ExitCode, done.Error = -1, se.Error()
+	case errors.Is(rctx.Err(), context.DeadlineExceeded):
+		done.ExitCode, done.Error = -1, fmt.Sprintf("stopped after %s (secrets.run_timeout)", timeout)
+	}
+	return stream.Send(done)
+}
+
+func redactText(s string, value []byte, name string) string {
+	return newRedactor(name, value).rep.Replace(s)
+}
+
+// newScratch makes a private dir for one run, under the state dir.
+func (d *Daemon) newScratch() (string, error) {
+	base := d.paths.SecretsRun()
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		return "", err
+	}
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	p := filepath.Join(base, hex.EncodeToString(b))
+	if err := os.Mkdir(p, 0o700); err != nil {
+		return "", err
+	}
+	return p, nil
+}
+
+// forwardRun runs the program at the home host and relays its stream. The call has no deadline of its own: the home
+// stops the program at secrets.run_timeout, and a cancelled caller cancels the relay and so the program.
+func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecretRequest, out *connect.ServerStream[v1.RunWithSecretResponse]) error {
+	route, token, err := d.hostRoute(h)
+	if err != nil {
+		return d.knowledgeUnreachable(h, err)
+	}
+	dctx, dcancel := context.WithTimeout(ctx, 30*time.Second)
+	c, err := remote.Dial(dctx, route, token)
+	dcancel()
+	if err != nil {
+		return d.knowledgeUnreachable(h, err)
+	}
+	defer c.HTTP.CloseIdleConnections()
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	st, err := c.Mesh.RunWithSecret(cctx, connect.NewRequest(req))
+	if err != nil {
+		return d.homeErr(h, err)
+	}
+	defer st.Close()
+	for st.Receive() {
+		if err := out.Send(st.Msg()); err != nil {
+			return err
+		}
+	}
+	if err := st.Err(); err != nil && !errors.Is(err, io.EOF) {
+		return d.homeErr(h, err)
+	}
+	d.kstate.seen(d.now())
+	return nil
+}
+
+func (d *Daemon) homeErr(h *v1.Host, err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) && (ce.Code() == connect.CodeUnavailable || ce.Code() == connect.CodeDeadlineExceeded) {
+		return d.knowledgeUnreachable(h, err)
+	}
+	return err
+}

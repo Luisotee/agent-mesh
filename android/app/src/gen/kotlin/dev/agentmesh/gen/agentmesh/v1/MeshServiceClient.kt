@@ -1614,6 +1614,113 @@ public class MeshServiceClient(
 
 
   /**
+   *  The user's secrets, kept encrypted on the home host and never returned to anyone: an agent that may be told of the
+   *  knowledge store may USE a secret (sign with an ssh key, run a listed program with a token) and never read it.
+   *  Metadata only.
+   */
+  override suspend fun listSecrets(request: ListSecretsRequest, headers: Headers): ResponseMessage<ListSecretsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListSecrets",
+      dev.agentmesh.gen.agentmesh.v1.ListSecretsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListSecretsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Store a secret's value on the home host (through the link when it is another host). `mesh secret set` is the
+   *  way to give the value: it asks with no echo.
+   */
+  override suspend fun setSecret(request: SetSecretRequest, headers: Headers): ResponseMessage<SetSecretResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetSecret",
+      dev.agentmesh.gen.agentmesh.v1.SetSecretRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetSecretResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Delete a secret. Only a device of the home host.
+   */
+  override suspend fun deleteSecret(request: DeleteSecretRequest, headers: Headers): ResponseMessage<DeleteSecretResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DeleteSecret",
+      dev.agentmesh.gen.agentmesh.v1.DeleteSecretRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DeleteSecretResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Say what may use a secret: the programs, the environment, an ssh key's host. Only a device of the home host.
+   */
+  override suspend fun setSecretPolicy(request: SetSecretPolicyRequest, headers: Headers): ResponseMessage<SetSecretPolicyResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetSecretPolicy",
+      dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetSecretPolicyResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  A host's ssh key as its public half: `mesh ssh` serves it to `ssh` as an agent whose signatures come from SSHSign.
+   */
+  override suspend fun sSHPublicKey(request: SSHPublicKeyRequest, headers: Headers): ResponseMessage<SSHPublicKeyResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SSHPublicKey",
+      dev.agentmesh.gen.agentmesh.v1.SSHPublicKeyRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SSHPublicKeyResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Sign with a host's ssh key on the home host: the key never leaves it.
+   */
+  override suspend fun sSHSign(request: SSHSignRequest, headers: Headers): ResponseMessage<SSHSignResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SSHSign",
+      dev.agentmesh.gen.agentmesh.v1.SSHSignRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SSHSignResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Run a listed program on the home host with a secret and stream its redacted output.
+   */
+  override suspend fun runWithSecret(headers: Headers): ServerOnlyStreamInterface<RunWithSecretRequest, RunWithSecretResponse> = client.serverStream(
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RunWithSecret",
+      dev.agentmesh.gen.agentmesh.v1.RunWithSecretRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RunWithSecretResponse::class,
+      StreamType.SERVER,
+    ),
+  )
+
+
+  /**
    *  Create a run on this host for the paired host that called: a root agent row with no process, terminal or
    *  worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
    *  call this; the token it returns is how the other host leads the run, restricted by the usual run scope.

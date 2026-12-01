@@ -217,7 +217,9 @@ var hostOnlySettings = map[string]bool{
 // agentBarredSettings may be changed by a device (the user) but never by an agent: each decides what an agent may do to the
 // user's screen or machine, so an agent that could set it would grant itself the right.
 var agentBarredSettings = map[string]bool{
-	"app.open_views": true, // whether an agent's OpenView may switch the user's view by itself (view.go)
+	"app.open_views":         true, // whether an agent's OpenView may switch the user's view by itself (view.go)
+	"secrets.run_timeout":    true, // how long a program with a secret may run: an agent that could raise it would hold the secret in a child for as long as it likes
+	"secrets.agent_ssh_sock": true, // whether an agent that is not told the user's secrets keeps the user's own ssh agent
 }
 
 // userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by

@@ -228,6 +228,20 @@ func ProcedureReadRules(share string) []string {
 	return rules
 }
 
+// SecretReadRules are the deny rules that keep every Claude agent's file tools (Read, Edit, Write, Glob, Grep) off the
+// daemon's secret paths (adapter.SecretPaths): the key of the stored secrets, the scratch folders of brokered runs
+// and the host links. A path as given and its symlink-resolved form, the file and what is under it. They stop the
+// file tools only: the `PreToolUse` hook (`hook.secretRead`) also refuses a shell command that names one.
+func SecretReadRules(env map[string]string) []string {
+	var rules []string
+	for _, p := range adapter.SecretPaths(env) {
+		for _, tool := range []string{"Read", "Edit"} {
+			rules = append(rules, tool+"(/"+p+")", tool+"(/"+p+"/**)")
+		}
+	}
+	return rules
+}
+
 // DenyArgs is DenyRules as the flag's argv.
 func DenyArgs(paths ...string) []string {
 	return append([]string{"--disallowedTools"}, DenyRules(paths...)...)
@@ -327,6 +341,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	if m.Lean != nil {
 		rules = append(rules, m.Lean.DenyTools...)
 	}
+	rules = append(rules, SecretReadRules(m.Env)...)
 	if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
 		rules = append(rules, ProcedureReadRules(m.Env["AGENT_MESH_SHARE"])...)
 	}
