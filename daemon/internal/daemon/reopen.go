@@ -768,7 +768,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				return d.goRefusal(tx.Reader, model)
 			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.
-			if off := d.freeOffFor(tx.Reader, a.Kind, a.Repo); off != "" {
+			if off := d.freeOffAgent(tx.Reader, a); off != "" {
 				if err := d.checkNotFree(a.Repo, off, model); err != nil {
 					return err
 				}
@@ -808,7 +808,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				return failedPrecondition("%s", d.openCodeNoFreeError())
 			}
 			// A repo set against free models (freemodels.go) walks only the paid part of the chain.
-			if off := d.freeOffFor(tx.Reader, a.Kind, a.Repo); off != "" {
+			if off := d.freeOffAgent(tx.Reader, a); off != "" {
 				if chain, err = d.dropFree(a.Repo, off, chain); err != nil {
 					return err
 				}
