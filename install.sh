@@ -82,24 +82,26 @@ PY
   echo "$( [[ "$add" == 1 ]] && echo updated || echo cleaned ) $file"
 }
 
-# The daemon keeps its own marked block in the same rule files (the files named by the `private.files` setting, which
-# meshd rewrites): uninstall takes it out too, leaving the rest of the file as it was.
+# The daemon keeps its own marked blocks in the same rule files (the knowledge block, and the older private-files one
+# it replaces; meshd rewrites them): uninstall takes both out, leaving the rest of the file as it was.
 remove_private_block() { # remove_private_block <file>
   local file="$1"
-  [[ -f "$file" ]] && grep -qF "<!-- agent-mesh:private:begin" "$file" || return 0
+  [[ -f "$file" ]] && grep -qE "<!-- agent-mesh:(private|knowledge):begin" "$file" || return 0
   cp "$file" "$file.bak-agent-mesh"
   python3 - "$file" <<'PY'
-import re, sys
+import sys
 from pathlib import Path
 file = sys.argv[1]
 text = Path(file).read_text()
-head, sep, rest = text.partition("<!-- agent-mesh:private:begin")
-if sep and "<!-- agent-mesh:private:end -->" in rest:
-    _, _, tail = rest.partition("<!-- agent-mesh:private:end -->")
-    text = head.rstrip("\n") + ("\n" + tail.lstrip("\n") if tail.strip() else "\n")
-    Path(file).write_text(text)
+for name in ("private", "knowledge"):
+    begin, end = f"<!-- agent-mesh:{name}:begin", f"<!-- agent-mesh:{name}:end -->"
+    head, sep, rest = text.partition(begin)
+    if sep and end in rest:
+        _, _, tail = rest.partition(end)
+        text = head.rstrip("\n") + ("\n" + tail.lstrip("\n") if tail.strip() else "\n")
+Path(file).write_text(text)
 PY
-  echo "cleaned $file (private files block)"
+  echo "cleaned $file (knowledge block)"
 }
 
 claude_plugin_user_scope() { # the named agent-mesh Claude Code plugin, from any marketplace, at user scope
