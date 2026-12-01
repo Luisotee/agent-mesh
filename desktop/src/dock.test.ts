@@ -33,15 +33,15 @@ describe('dockTiles', () => {
     expect(tiles.find((t) => t.agent.id === 'b')?.wait).toBeUndefined()
   })
 
-  it('puts what needs the user first, then new ones, then the most recently active', () => {
+  it('keeps the newest agent first and never reorders for what an agent does; new ones are marked, not moved', () => {
     const at = (ms: number) => timestampFromMs(ms)
     const tiles = dockTiles(
-      [host([agent('old', { lastActivity: at(1000) }), agent('recent', { lastActivity: at(9000) }), agent('fresh', { lastActivity: at(500) }), agent('asks', { state: AgentState.NEEDS_INPUT, lastActivity: at(100) })])],
+      [host([agent('old', { createdAt: at(1000), lastActivity: at(9000) }), agent('mid', { createdAt: at(2000), lastActivity: at(100) }), agent('asks', { createdAt: at(1500), state: AgentState.NEEDS_INPUT, lastActivity: at(100) }), agent('fresh', { createdAt: at(3000) })])],
       { newTiles: { 'h/fresh': 1000 }, dismissed: {} },
       2000,
     )
-    expect(tiles.map((t) => t.agent.id)).toEqual(['asks', 'fresh', 'recent', 'old'])
-    expect(tiles.map((t) => t.isNew)).toEqual([false, true, false, false])
+    expect(tiles.map((t) => t.agent.id)).toEqual(['fresh', 'mid', 'asks', 'old'])
+    expect(tiles.map((t) => t.isNew)).toEqual([true, false, false, false])
   })
 
   it('stops marking a tile new after a while', () => {
