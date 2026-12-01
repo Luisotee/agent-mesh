@@ -255,7 +255,7 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
                 item(key = "waiting-divider") { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             }
             if (model.loading) item(key = "loading") { SkeletonRows("Loading the projects", Modifier.padding(horizontal = 16.dp), rows = 4) }
-            else if (shown.isEmpty() && hiddenRows.isEmpty() && model.hosts.isNotEmpty()) item(key = "none") {
+            else if (shown.isEmpty() && hiddenRows.isEmpty() && model.hosts.isNotEmpty() && (searching || model.sections.all { it.groups.isEmpty() && it.projects.isEmpty() })) item(key = "none") {
                 Text(if (searching) "Nothing matches." else "No projects yet. Start a lead with +.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!searching) model.sections.forEach { sec -> sectionItems(sec, model, current, a, hidden, flipped, { k -> flipped = if (k in flipped) flipped - k else flipped + k }, endedOpen, { k -> endedOpen = if (k in endedOpen) endedOpen - k else endedOpen + k }) }
@@ -343,7 +343,7 @@ private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, Stri
     val here = lead != null && current == (sec.hostId to lead.id)
     Row(
         Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
-            .clickable(enabled = !readOnly && sec.up) { if (lead != null) a.openAgent(sec.hostId, lead.id, Tab.Chat) else a.startSetup(sec.hostId) }
+            .clickable(enabled = lead != null || (!readOnly && sec.up)) { if (lead != null) a.openAgent(sec.hostId, lead.id, Tab.Chat) else a.startSetup(sec.hostId) }
             .padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 8.dp).testTag("setup-${sec.hostName}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -381,6 +381,15 @@ class ProjectsTest {
         assertEquals(emptyList<String>(), sec.projects.map { it.name })
     }
 
+    @Test fun `a repo listed twice, or in two super projects, is one row in the first so no list key repeats`() {
+        val h = host(runs = emptyList(), agents = emptyList()).copy(groups = mapOf("a" to listOf(shop, shop, web), "b" to listOf(web, "/home/u/docs")))
+        val groups = buildHosts(listOf(h), emptyMap()).single().groups
+        val rows = groups.flatMap { g -> g.projects.map { it.key } }
+        assertEquals(rows.distinct(), rows)
+        assertEquals(listOf("shop-api", "web"), groups.first { it.name == "a" }.projects.map { it.name })
+        assertEquals(listOf("docs"), groups.first { it.name == "b" }.projects.map { it.name })
+    }
+
     @Test fun `only a runs lead is a lead, a plain agent is the user's own conversation`() {
         val root = a("r", shop, role = AgentRole.AGENT_ROLE_ROOT)
         assertTrue(dev.agentmesh.android.derive.isLead(root))
