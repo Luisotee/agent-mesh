@@ -234,7 +234,7 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
             }
             if (model.waiting.isNotEmpty() && !searching) {
                 item(key = "waiting-header") { SectionHeader("Waiting on you (${model.waiting.size})", Modifier.testTag("sidebar-waiting")) }
-                items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.message?.id ?: it.w.agent.id}" } }) { i ->
+                items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.key}" } }) { i ->
                     val w = model.waiting[i]
                     WaitingRow(w.runtime, w.w, canAct = model.hosts.none { it.hostId == w.runtime.hostId && it.readOnly }) {
                         a.openAgent(w.runtime.hostId, w.w.agent.id, w.w.tab())

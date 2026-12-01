@@ -131,4 +131,17 @@ class ActivityTest {
         assertEquals("https://github.com/o/r/pull/12", row.prUrl)
         assertEquals(Tab.Details, row.tab())
     }
+
+    @Test fun `two pull requests of one agent are two rows with two keys`() {
+        val s = HostState(
+            runs = mapOf("r1" to run("r1")), agents = listOf(agent("lead"), agent("w1", parent = "lead")).associateBy { it.id },
+            waiting = listOf(
+                waiting(WaitingKind.WAITING_KIND_PR, "w1", detail = "#12", prUrl = "https://github.com/o/r/pull/12"),
+                waiting(WaitingKind.WAITING_KIND_PR, "w1", detail = "#13", prUrl = "https://github.com/o/r/pull/13"),
+            ),
+        )
+        val keys = waitingFor(s).map { it.key }
+        assertEquals(2, keys.size)
+        assertEquals(2, keys.toSet().size) // a list key used twice crashes the list
+    }
 }

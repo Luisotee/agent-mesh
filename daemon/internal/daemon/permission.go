@@ -157,6 +157,8 @@ func (d *Daemon) announcePermissionExpired(ctx context.Context, p *v1.PendingPer
 	if d.push == nil {
 		return
 	}
+	// Not checked against NEEDS_INPUT: whether a held prompt shows as that state depends on the order of Claude's
+	// hooks. An agent that went on ends the hold (TestAPermissionPromptEndsWhenItsAgentGoesOn) before this runs.
 	if cur := d.getAgentOrNil(p.AgentId); cur == nil || stopped(cur) {
 		return
 	}

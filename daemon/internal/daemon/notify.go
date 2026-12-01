@@ -82,8 +82,10 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			}
 			return []*notice.Notice{n}
 		case v1.AgentState_AGENT_STATE_LIMITED:
+			p.takeAnswerDue(a.Id) // the typed prompt's turn ended here, not in an answer
 			return []*notice.Notice{at(notice.Limited, a.Name+" hit its usage limit", "Its terminal says more.")}
 		case v1.AgentState_AGENT_STATE_ERROR:
+			p.takeAnswerDue(a.Id)
 			return []*notice.Notice{at(notice.Error, a.Name+" is in error", "Its terminal says more.")}
 		case v1.AgentState_AGENT_STATE_WORKING:
 			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
@@ -166,6 +168,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 	case *v1.Event_AgentExited:
 		a := lookup(e.AgentId)
 		x := pl.AgentExited
+		if a != nil {
+			p.takeAnswerDue(a.Id) // a turn that ends in an exit is no answer, and a later turn must not tell one
+		}
 		// The user stopping an agent isn't news.
 		if a == nil || x.Reason == "killed" {
 			return nil

@@ -547,6 +547,38 @@ func TestTheUsersPromptClosesWhatTheLeadAsked(t *testing.T) {
 	}
 }
 
+// The same when the prompt is typed at once (the lead idle, its box empty), not queued: that path records no prompt event.
+func TestAPromptTypedAtOnceClosesWhatTheLeadAsked(t *testing.T) {
+	w := startReviews(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_BOX"] = "1" }) // a prompt goes only into a box that reads empty
+	w.worker(t, "busy")
+	ctx := context.Background()
+	if _, err := w.asRoot.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{To: "user", Type: v1.MessageType_MESSAGE_TYPE_QUESTION, Body: "which one?"})); err != nil {
+		t.Fatal(err)
+	}
+	asked := func() int {
+		n := 0
+		for _, x := range waiting(t, w.harness) {
+			if x.Kind == v1.WaitingKind_WAITING_KIND_QUESTION && x.ForUser {
+				n++
+			}
+		}
+		return n
+	}
+	if asked() != 1 {
+		t.Fatalf("the question waits: %d", asked())
+	}
+	res, err := w.device.Mesh.PromptAgent(ctx, connect.NewRequest(&v1.PromptAgentRequest{Meta: meta("ans-3"), Agent: w.lead.Id, Text: "the first"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.Queued != nil {
+		t.Fatalf("the prompt was queued, not typed at once: %v", res.Msg.Queued)
+	}
+	if asked() != 0 {
+		t.Fatalf("the user's typed prompt closed nothing: %d", asked())
+	}
+}
+
 // A pull request ready to merge that the user merges waits on them, with its link, until it is merged.
 func TestAPRTheUserMergesWaitsOnThem(t *testing.T) {
 	h := start(t, "")

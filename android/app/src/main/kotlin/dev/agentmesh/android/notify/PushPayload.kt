@@ -32,11 +32,7 @@ data class PushPayload(
     fun toNotice(): Notice? {
         val k = NoticeKind.entries.firstOrNull { it.key == kind } ?: return null
         if (agent.isEmpty()) return null
-        val t = when (tab) {
-            "terminal" -> Tab.Terminal
-            else -> Tab.Chat
-        }
-        return Notice(k, title, body, agent, t, seq)
+        return Notice(k, title, body, agent, tabOf(k, tab), seq)
     }
 
     companion object {

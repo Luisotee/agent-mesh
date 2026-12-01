@@ -178,7 +178,10 @@ enum class WaitingKind { Plan, Question, Input, Pr }
  * Something that waits on the user: [agent] wrote the plan or asked the question ([message]), or is stopped at a
  * prompt in its terminal (no message), or owns a pull request the user merges ([prUrl], [detail] "#12"; no message).
  */
-data class Waiting(val kind: WaitingKind, val agent: Agent, val run: Run?, val message: Message?, val prUrl: String = "", val detail: String = "")
+data class Waiting(val kind: WaitingKind, val agent: Agent, val run: Run?, val message: Message?, val prUrl: String = "", val detail: String = "") {
+    /** What tells this row from the agent's other rows of the same kind: its message, its pull request, else the agent (a list key). */
+    val key: String get() = message?.id ?: prUrl.ifEmpty { agent.id }
+}
 
 /** Where a row of the waiting list opens: a pull request in its owner's Details (where the pull requests are), a prompt in the terminal, the rest in the messages. */
 fun Waiting.tab(): Tab = when (kind) {

@@ -95,7 +95,7 @@ fun HomeScreen(
             if (model.loading) item(key = "loading") { SkeletonRows("Loading the runs", Modifier.padding(16.dp), rows = 4) }
             if (model.waiting.isNotEmpty()) {
                 item(key = "waiting-header") { SectionHeader("Waiting on you (${model.waiting.size})") }
-                items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.message?.id ?: it.w.agent.id}" } }) { i ->
+                items(model.waiting.size, key = { i -> model.waiting[i].let { "wait:${it.runtime.hostId}:${it.w.kind}:${it.w.key}" } }) { i ->
                     val w = model.waiting[i]
                     WaitingRow(w.runtime, w.w, canAct = model.hosts.none { it.hostId == w.runtime.hostId && it.readOnly }) {
                         onAgent(w.runtime.hostId, w.w.agent.id, w.w.tab())
