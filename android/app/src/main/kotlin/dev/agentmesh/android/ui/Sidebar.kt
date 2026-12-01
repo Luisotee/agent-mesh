@@ -715,7 +715,7 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
                 if (model.many) Text(h.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (sections == null) SkeletonLines("Reading the quotas", Modifier.testTag("quota-skeleton"), lines = 1)
                 else sections.forEach { section ->
-                    val r = section.lines.maxByOrNull { it.used } ?: return@forEach
+                    val r = quotaWorst(section.lines) ?: return@forEach
                     val color = when (r.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
                     Row(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
