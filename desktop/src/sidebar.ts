@@ -272,8 +272,11 @@ export function buildHosts(hosts: SidebarHost[], pins: Record<string, string[]>)
     const groups: GroupRow[] = Object.entries(h.groups ?? {})
       .filter(([, repos]) => repos.length > 0)
       .map(([name, repos]) => {
-        const projects = repos.map((repo) => mine.find((p) => p.repo === repo) ?? emptyProject(h, repo, pins))
+        // The group's own agents run in its scratch folder (`<state>/groups/<name>`): they head its tree, named for it.
+        const own = mine.find((p) => p.repo.endsWith(`/groups/${name}`))
+        const projects = [...(own ? [{ ...own, name }] : []), ...repos.map((repo) => mine.find((p) => p.repo === repo) ?? emptyProject(h, repo, pins))]
         for (const r of repos) held.add(r)
+        if (own) held.add(own.repo)
         return { key: `${h.hostId}\ngroup:${name}`, hostId: h.hostId, name, projects, needs: projects.reduce((n, p) => n + p.needs, 0), newest: Math.max(0, ...projects.map((p) => p.newest)) }
       })
       .sort((a, b) => b.newest - a.newest || a.name.localeCompare(b.name))

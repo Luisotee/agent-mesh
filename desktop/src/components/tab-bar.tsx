@@ -75,7 +75,10 @@ export function TabBar() {
   const project = open && openAgent ? { hostId: open.hostId, repo: leadRepo(runs, openAgent) } : open && openShellRow ? { hostId: open.hostId, repo: openShellRow.repo } : undefined
   // The agent to stop with the host of its tab, which is not always the open one's.
   const [stopping, setStopping] = useState<{ hostId: string; agent: Agent }>()
-  const newLead = () => app.store.getState().hosts.length > 0 && app.openWorkspace(true, undefined, project)
+  const newLead = () => {
+    const at = project?.hostId ?? hostId ?? app.store.getState().hosts[0]?.info.id
+    if (at) app.openDraft(at, { role: 'lead', repo: project?.repo })
+  }
   // A tab whose agent finished a turn while another tab was shown carries a quiet dot until it is opened.
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set())
   // Whether a tab's agent has been at work since it was last idle: a quiet long turn reads as unknown, which is still work.
@@ -323,9 +326,9 @@ function ProjectPlus({ project, host, shells, tabs, newLead, label, trigger }: {
   const hidden = closedShells(shells, tabs, project.hostId, project.repo)
   const fail = (e: unknown) => app.notify(reason(e), 'error')
   const entries: MenuEntry[] = [
-    ...cliKinds(settings, installed).map((kind) => ({ label: `New ${cliName(kind)} agent`, onSelect: () => void app.newAgent(project.hostId, project.repo, kind).catch(fail) })),
+    ...cliKinds(settings, installed).map((kind) => ({ label: `New ${cliName(kind)} agent`, onSelect: () => app.openDraft(project.hostId, { role: 'agent', kind, repo: project.repo }) })),
     'separator',
-    { label: 'New lead…', onSelect: newLead },
+    { label: 'New lead', onSelect: newLead },
     { label: 'New terminal', onSelect: () => void app.newShell(project.hostId, project.repo).catch(fail) },
     ...(hidden.length > 0 ? (['separator', ...hidden.map((s, i) => ({ label: hidden.length > 1 ? `Open terminal ${i + 1}` : 'Open the running terminal', onSelect: () => app.selectAgent(project.hostId, shellTabId(s.id)) }))] as MenuEntry[]) : []),
   ]

@@ -185,6 +185,14 @@ describe('buildHosts', () => {
     expect(h!.groups[0]!.newest).toBe(200)
   })
 
+  it("heads a super project's tree with the runs its own agents lead from the scratch folder", () => {
+    const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/curupira', '/p/castanha'] } })]
+    const [h] = buildHosts(hs, {})
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['fleet', 'curupira', 'castanha'])
+    expect(h!.groups[0]!.projects[0]!.runs).toHaveLength(1)
+    expect(h!.projects).toEqual([])
+  })
+
   it('makes a section per host, even one with no runs', () => {
     const hs = buildHosts([...hosts(), host([], [], { hostId: 'g', hostName: 'vps', here: false })], {})
     expect(hs.map((h) => h.hostName)).toEqual(['home', 'vps'])
