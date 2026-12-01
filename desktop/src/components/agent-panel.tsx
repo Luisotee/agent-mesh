@@ -14,7 +14,9 @@ import { tiersOf } from './spawn-dialogs'
 import { TerminalView } from './terminal-view'
 import { ShellPanel } from './shell-panel'
 import { viewShown } from './view-switch'
+import { isDraftTab } from '@/drafts'
 import { isShellTab } from '@/shells'
+import { DraftView } from './draft-view'
 
 /**
  * One agent: its chat, or its own CLI in its place (the Chat | CLI switch of the tab bar, or of a split pane's title row,
@@ -22,7 +24,8 @@ import { isShellTab } from '@/shells'
  * its status under the conversation, its menu on the tab; what the overview listed is the side panel's Details.
  */
 export function AgentPanel(props: { host: HostRuntime; agentId: string; view?: { tab: AgentTab; setTab(t: AgentTab): void } }) {
-  // A project shell's tab is shown by the same panes as an agent's.
+  // A project shell's tab and a draft are shown by the same panes as an agent's.
+  if (isDraftTab(props.agentId)) return <DraftView host={props.host} draftId={props.agentId} />
   return isShellTab(props.agentId) ? <ShellPanel host={props.host} agentId={props.agentId} /> : <AgentBody {...props} />
 }
 

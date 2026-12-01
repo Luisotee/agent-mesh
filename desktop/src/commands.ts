@@ -95,7 +95,8 @@ export function keyedCommands(app: AppModel): Record<KeyedCommand, () => void> {
       const { hostId, agentId, hosts } = st()
       const shell = hostId && isShellTab(agentId) ? st().shells[hostId]?.find((x) => shellTabId(x.id) === agentId) : undefined
       const repo = shell?.repo ?? (hostId && agentId ? hosts.find((h) => h.info.id === hostId)?.store.getState().agents[agentId]?.repo : undefined)
-      app.openWorkspace(true, undefined, hostId && repo ? { hostId, repo } : undefined)
+      const at = hostId ?? hosts[0]?.info.id
+      if (at) app.openDraft(at, { role: 'lead', repo })
     },
     tab_reopen: () => app.reopenTab(),
     tab_1: () => goToTab(app, 0),
@@ -206,7 +207,7 @@ export function buildCommands(app: AppModel): Command[] {
       confirm: `Remove ${selected.info.name} from the app? Its saved token is deleted; the daemon and its agents are untouched.`,
       run: () => app.removeHost(selected.info.id),
     })
-    out.push({ id: 'new-workspace', title: 'New workspace…', group: 'Actions', detail: `${selected.info.name} project worktree branch pull request`, run: () => app.openWorkspace(true) })
+    out.push({ id: 'new-lead', title: 'New lead', group: 'Actions', detail: `${selected.info.name} project worktree branch pull request`, run: () => app.openDraft(selected.info.id, { role: 'lead' }) })
     out.push({
       id: 'start-run',
       title: 'Start a run…',
@@ -231,12 +232,11 @@ export function buildCommands(app: AppModel): Command[] {
       if (run.status !== RunStatus.CLOSED) {
         out.push({
           id: `add-agent:${h.info.id}/${run.id}`,
-          title: `Add an agent to run ${run.title || run.id}…`,
+          title: `Add an agent to run ${run.title || run.id}`,
           group: 'Actions',
           detail: [run.id, many ? h.info.name : '', 'spawn worker workspace'].join(' '),
           run: () => {
-            app.selectHost(h.info.id)
-            app.openWorkspace(true, run.id)
+            app.openDraft(h.info.id, { role: 'worker', runId: run.id, repo: lead?.repo })
           },
         })
       }
