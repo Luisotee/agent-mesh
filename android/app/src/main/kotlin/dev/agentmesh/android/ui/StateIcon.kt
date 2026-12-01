@@ -26,19 +26,23 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 
 /** The shape that stands for a state, so colour is never the only difference. */
-enum class StateShape { Spinner, Triangle, Ring, Check, Cross, Dashed, Dot, Pause, Gauge }
+enum class StateShape { Spinner, Triangle, Check, Cross, Dashed, Dot, Pause, Moon, Hourglass, Gauge }
 
 fun shapeOf(state: AgentState): StateShape = when (state) {
     AgentState.AGENT_STATE_WORKING -> StateShape.Spinner
     AgentState.AGENT_STATE_NEEDS_INPUT -> StateShape.Triangle
-    AgentState.AGENT_STATE_IDLE -> StateShape.Ring
+    AgentState.AGENT_STATE_IDLE -> StateShape.Pause
     AgentState.AGENT_STATE_EXITED -> StateShape.Check
     AgentState.AGENT_STATE_UNKNOWN -> StateShape.Dashed
-    AgentState.AGENT_STATE_RETIRED -> StateShape.Pause
+    AgentState.AGENT_STATE_RETIRED -> StateShape.Moon
     AgentState.AGENT_STATE_LIMITED -> StateShape.Gauge
     AgentState.AGENT_STATE_ERROR -> StateShape.Cross
     else -> StateShape.Dot
 }
+
+/** The shape of an agent's state: a lead that is idle while [workers] of its run work is not paused, it waits on them (an hourglass). */
+fun shapeOf(state: AgentState, workers: Int): StateShape =
+    if (state == AgentState.AGENT_STATE_IDLE && workers > 0) StateShape.Hourglass else shapeOf(state)
 
 fun colorOf(state: AgentState, exitCode: Int, detail: String, c: dev.agentmesh.android.theme.StateColors): Color = when (state) {
     AgentState.AGENT_STATE_WORKING -> c.working
@@ -51,14 +55,14 @@ fun colorOf(state: AgentState, exitCode: Int, detail: String, c: dev.agentmesh.a
 }
 
 /**
- * An agent's state as an icon: working spins, needs-you is a triangle, idle a ring, finished a check (a cross when
- * it failed), unknown a dashed ring, retired a ring with a pause mark, starting a dot. The shapes differ, and stay static under reduced motion.
+ * An agent's state as an icon: working spins, needs-you is a triangle, idle a pause, finished a check (a cross when
+ * it failed), unknown a dashed ring, retired a moon, an idle lead whose [workers] work an hourglass, starting a dot. The shapes differ, and stay static under reduced motion.
  */
 @Composable
-fun StateIcon(state: AgentState, exitCode: Int, detail: String, description: String, size: Dp = 20.dp, modifier: Modifier = Modifier) {
+fun StateIcon(state: AgentState, exitCode: Int, detail: String, description: String, size: Dp = 20.dp, modifier: Modifier = Modifier, workers: Int = 0) {
     val colors = stateColors
-    val color = colorOf(state, exitCode, detail, colors)
-    var shape = shapeOf(state)
+    var shape = shapeOf(state, workers)
+    val color = if (shape == StateShape.Hourglass) colors.working else colorOf(state, exitCode, detail, colors)
     if (shape == StateShape.Check && color == colors.failed) shape = StateShape.Cross
     val still = LocalReducedMotion.current
     val angle = if (shape == StateShape.Spinner && !still) {
@@ -84,11 +88,23 @@ private fun DrawScope.drawShape(shape: StateShape, color: Color, angle: Float) {
             drawArc(color.copy(alpha = 0.25f), 0f, 360f, false, Offset(inset, inset), box, style = stroke)
             drawArc(color, 0f, 100f, false, Offset(inset, inset), box, style = stroke)
         }
-        StateShape.Ring -> drawCircle(color, radius = box.width / 2, style = stroke)
         StateShape.Pause -> {
             drawCircle(color, radius = box.width / 2, style = stroke)
             drawLine(color, Offset(w * 0.4f, w * 0.33f), Offset(w * 0.4f, w * 0.67f), strokeWidth = w * 0.1f, cap = StrokeCap.Round)
             drawLine(color, Offset(w * 0.6f, w * 0.33f), Offset(w * 0.6f, w * 0.67f), strokeWidth = w * 0.1f, cap = StrokeCap.Round)
+        }
+        // A crescent: the disc less a disc shifted to the upper right.
+        StateShape.Moon -> {
+            val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(inset, inset), box)) }
+            val bite = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(inset + w * 0.28f, inset - w * 0.1f), box)) }
+            drawPath(Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, disc, bite), color)
+        }
+        // Two bars and the glass between them: sand still to fall.
+        StateShape.Hourglass -> {
+            drawLine(color, Offset(w * 0.28f, w * 0.18f), Offset(w * 0.72f, w * 0.18f), strokeWidth = w * 0.1f, cap = StrokeCap.Round)
+            drawLine(color, Offset(w * 0.28f, w * 0.82f), Offset(w * 0.72f, w * 0.82f), strokeWidth = w * 0.1f, cap = StrokeCap.Round)
+            val glass = Path().apply { moveTo(w * 0.32f, w * 0.18f); lineTo(w * 0.68f, w * 0.18f); lineTo(w * 0.5f, w * 0.5f); lineTo(w * 0.68f, w * 0.82f); lineTo(w * 0.32f, w * 0.82f); lineTo(w * 0.5f, w * 0.5f); close() }
+            drawPath(glass, color, style = Stroke(width = w * 0.1f, cap = StrokeCap.Round))
         }
         StateShape.Dot -> drawCircle(color, radius = w * 0.22f)
         StateShape.Dashed -> drawCircle(color, radius = box.width / 2, style = Stroke(width = w * 0.12f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(w * 0.14f, w * 0.12f))))

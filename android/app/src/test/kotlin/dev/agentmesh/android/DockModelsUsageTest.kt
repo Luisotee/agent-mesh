@@ -18,6 +18,7 @@ import dev.agentmesh.android.derive.runsOn
 import dev.agentmesh.android.derive.sentLabel
 import dev.agentmesh.android.derive.tokens
 import dev.agentmesh.android.derive.usageView
+import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgyTierPick
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
@@ -167,6 +168,14 @@ class DockModelsUsageTest {
         val busy = idle.toBuilder().setLastActivity(ts(now - 12_000)).build()
         assertEquals("12 s", activityAgo(busy, skewMs = 0, now = now))
         assertEquals("", sentAgo(message("m1", from = "w1", to = "lead", type = MessageType.MESSAGE_TYPE_INFO).toBuilder().clearCreatedAt().build(), 0, now))
+    }
+
+    @Test fun `an idle lead's tile says how many workers it waits on, and no other tile does`() {
+        val lead = agent("lead", role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_IDLE)
+        val worker = agent("w1", state = AgentState.AGENT_STATE_WORKING)
+        val idleWorker = agent("w2", state = AgentState.AGENT_STATE_IDLE)
+        val host = DockHost("h1", "Home", skewMs = 0, runs = mapOf("r1" to run("r1")), agents = listOf(lead, worker, idleWorker).associateBy { it.id }, messages = emptyMap())
+        assertEquals(mapOf("lead" to 1, "w1" to 0, "w2" to 0), dockTilesAcross(listOf(host)).associate { it.agent.id to it.workers })
     }
 
     @Test fun `the dock of every host merges the tiles, the ones that need you first, then the latest activity on the phone's clock`() {

@@ -52,7 +52,7 @@ internal fun TileCard(t: Tile, skewMs: Long, now: Long, onClick: () -> Unit) {
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a))
+                StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, null, t.workers), workers = t.workers)
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -63,7 +63,7 @@ internal fun TileCard(t: Tile, skewMs: Long, now: Long, onClick: () -> Unit) {
                 Text(activityAgo(a, skewMs, now), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(
-                if (t.activity.isNotEmpty()) "Working: ${t.activity}" else statusSentence(a),
+                if (t.activity.isNotEmpty()) "Working: ${t.activity}" else statusSentence(a, null, t.workers),
                 Modifier.testTag("tile-status"), style = MaterialTheme.typography.bodyMedium, color = if (attention) stateColors.needs else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -98,7 +98,7 @@ fun AllHostsDockScreen(onBack: () -> Unit, onAgent: (hostId: String, agentId: St
     val first = list.map { it to it.state.value }
     val states by statesFlow.collectAsStateWithLifecycleCompat(first)
     val tiles = remember(states, hostList) {
-        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages) })
+        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages, st.agentWaits) })
     }
     val unreachable = states.count { (_, st) -> st.conn !is dev.agentmesh.android.store.ConnState.Ready }
     val now = rememberNowMs(true)

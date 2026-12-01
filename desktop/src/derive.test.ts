@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
-import { buildTrees, isLead, roleLabel, knownRepos, messageTime, messagesOf, repoName, sameRepo, statusSentence, joinWaiting, waitingCount, waitingTarget } from './derive'
+import { buildTrees, isLead, roleLabel, knownRepos, messageTime, messagesOf, repoName, sameRepo, statusSentence, workersBusy, joinWaiting, waitingCount, waitingTarget } from './derive'
 import { AgentWaitKind, AgentWaitSchema, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import { AgentRole, AgentSchema, AgentState, MessageSchema, MessageType, RunSchema, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 
@@ -44,6 +44,37 @@ describe('buildTrees', () => {
     ]))
     expect(trees.map((t) => t.run.id)).toEqual(['r1', 'r2'])
     expect(trees[0]).toMatchObject({ needsInput: 1, live: 1 })
+  })
+})
+
+describe('workersBusy', () => {
+  const lead = (state = AgentState.IDLE, o: Parameters<typeof a>[1] = {}) => a('lead', { role: AgentRole.ROOT, state, ...o })
+  const wait = (kind: AgentWaitKind) => create(AgentWaitSchema, { kind })
+  const count = (l: Agent, others: Agent[], waits: Record<string, ReturnType<typeof wait>> = {}) => workersBusy(l, byId([l, ...others]), waits)
+
+  it('counts the run\'s agents that work or start', () => {
+    expect(count(lead(), [a('w1', { state: AgentState.WORKING }), a('w2', { state: AgentState.STARTING }), a('w3', { state: AgentState.NEEDS_INPUT })])).toBe(2)
+  })
+  it('counts an idle one only while it waits on a gate (a background command) or a wait it declared', () => {
+    const others = [a('g', { state: AgentState.IDLE }), a('d', { state: AgentState.IDLE }), a('m', { state: AgentState.IDLE }), a('r', { state: AgentState.IDLE }), a('q', { state: AgentState.IDLE })]
+    expect(count(lead(), others, { g: wait(AgentWaitKind.BACKGROUND), d: wait(AgentWaitKind.DECLARED), m: wait(AgentWaitKind.MESSAGE), r: wait(AgentWaitKind.REPORTED), q: wait(AgentWaitKind.ANSWER) })).toBe(2)
+  })
+  it('is 0 for a lead that works itself, an agent that is no lead, and an empty run', () => {
+    const busy = a('w1', { state: AgentState.WORKING })
+    expect(count(lead(AgentState.WORKING), [busy])).toBe(0)
+    expect(count(lead(AgentState.IDLE, { plain: true }), [busy])).toBe(0)
+    expect(count(a('w0', { role: AgentRole.WORKER, state: AgentState.IDLE }), [busy])).toBe(0)
+    expect(count(lead(), [])).toBe(0)
+  })
+  it('leaves out other runs\' agents and the exited, retired and limited ones of this run', () => {
+    const others = [a('o', { runId: 'r2', state: AgentState.WORKING }), a('x', { state: AgentState.EXITED }), a('t', { state: AgentState.RETIRED }), a('l', { state: AgentState.LIMITED })]
+    expect(count(lead(), others)).toBe(0)
+  })
+  it('says "waiting on N workers" in the status line only when there are some', () => {
+    expect(statusSentence(lead(), undefined, 1)).toBe('Waiting on 1 worker')
+    expect(statusSentence(lead(), undefined, 3)).toBe('Waiting on 3 workers')
+    expect(statusSentence(lead(), undefined, 0)).toBe('Idle, waiting for a message')
+    expect(statusSentence(lead(AgentState.WORKING), undefined, 3)).toBe('Working')
   })
 })
 
