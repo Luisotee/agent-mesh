@@ -220,6 +220,15 @@ describe('the sidebar tree', () => {
     expect(shell).toHaveBeenCalledWith('h1', '', 'shop')
   })
 
+  it('finds a project taken off the sidebar while filtering, in its place', async () => {
+    const { wrap, model } = withGroup()
+    model.store.setState({ hidden: { h1: ['/p/app'] } })
+    render(wrap(<ProjectSidebar />))
+    expect(screen.queryByRole('listitem', { name: 'app' })).toBeNull()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter projects' }), 'app')
+    expect(screen.getByRole('listitem', { name: 'app' })).toBeInTheDocument()
+  })
+
   it('filters the projects and the repos of a super project as one types, and Esc clears it', async () => {
     const { wrap } = withGroup()
     render(wrap(<ProjectSidebar />))

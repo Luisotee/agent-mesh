@@ -53,7 +53,8 @@ export function ProjectSidebar() {
   // A super project's repos are one tree: they are never taken off the sidebar one by one.
   const projects = useMemo(() => sections.flatMap((h) => [...h.groups.flatMap((g) => g.projects), ...h.projects]), [sections])
   // A project taken off the sidebar comes back while something in it waits on the user.
-  const isShown = (p: ProjectRow) => p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo)
+  // A filter finds a project taken off the sidebar too, in its place.
+  const isShown = (p: ProjectRow) => filtering || p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo)
   const hiddenRows = sections.flatMap((h) => h.projects.filter((p) => !isShown(p)))
   const shown = projects.filter((p) => !hiddenRows.includes(p))
   const many = hosts.length > 1
@@ -193,7 +194,7 @@ function SetupItem({ section, many }: { section: HostSection; many: boolean }) {
 /** One host: its name (always shown), its + menu, its super projects and its projects. */
 function HostSectionView({ section: h, many, hidden, filtering, onAdd }: { section: HostSection; many: boolean; hidden: Record<string, string[]>; filtering: boolean; onAdd: () => void }) {
   const app = useApp()
-  const shown = h.projects.filter((p) => p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo))
+  const shown = h.projects.filter((p) => filtering || p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo))
   const entries: MenuEntry[] = [...startEntries(app, h.hostId, {}, !h.up), 'separator', { label: 'Add a project…', onSelect: onAdd, disabled: !h.up }]
   return (
     <section aria-label={`Host ${h.hostName}`}>
@@ -209,7 +210,7 @@ function HostSectionView({ section: h, many, hidden, filtering, onAdd }: { secti
         />
       </div>
       {h.loading && h.projects.length === 0 && h.groups.length === 0 && <SidebarSkeleton />}
-      {!h.loading && h.projects.length === 0 && h.groups.length === 0 && (
+      {!h.loading && !filtering && h.projects.length === 0 && h.groups.length === 0 && (
         <div className="flex flex-col items-center gap-2 px-4 py-4 text-center text-xs text-muted-foreground">
           <p>No projects yet.</p>
           <Button size="sm" variant="secondary" disabled={!h.up} onClick={onAdd}><Plus /> Add a project</Button>
@@ -380,12 +381,12 @@ function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { pro
             </AnimatePresence>
           </ul>
           {p.also.length > 0 && (
-            <Folded title="Also working here" count={p.also.length} also open={!!filtering}>
+            <Folded title="Also working here" count={p.also.length} also filtering={filtering}>
               {p.also.map((r) => <LeadItem key={r.run.id} row={r} elsewhere />)}
             </Folded>
           )}
           {p.earlier.length > 0 && (
-            <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier || !!filtering}>
+            <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier} filtering={filtering}>
               {p.earlier.map((r) => <LeadItem key={r.run.id} row={r} />)}
             </Folded>
           )}
@@ -413,7 +414,7 @@ function StartActions({ hostId, scope }: { hostId: string; scope: Scope }) {
 }
 
 /** A folded part of a project: "Earlier", or "Also working here" (`also`: copies of rows the sidebar has elsewhere, which Alt+↑/↓ skips). `open` unfolds it from outside (a rename in it). */
-function Folded({ title, count, also, open: forced, children }: { title: string; count: number; also?: boolean; open?: boolean; children: React.ReactNode }) {
+function Folded({ title, count, also, open: forced, filtering, children }: { title: string; count: number; also?: boolean; open?: boolean; /** A filter shows what it found, and leaves the fold as it was when cleared. */ filtering?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   // Forced open once, when `forced` turns on: a click can fold it again while the reason holds (the open agent is in it).
   const [wasForced, setWasForced] = useState(false)
@@ -423,11 +424,11 @@ function Folded({ title, count, also, open: forced, children }: { title: string;
   }
   return (
     <div data-also={also ? '' : undefined}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-        <ChevronRight className={cn('size-3 transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
+      <button type="button" aria-expanded={open || filtering} onClick={() => setOpen(!(open || filtering))} className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        <ChevronRight className={cn('size-3 transition-transform motion-reduce:transition-none', (open || filtering) && 'rotate-90')} />
         {title} <span className="tabular-nums">{count}</span>
       </button>
-      {open && <ul>{children}</ul>}
+      {(open || filtering) && <ul>{children}</ul>}
     </div>
   )
 }
