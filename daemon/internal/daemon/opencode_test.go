@@ -30,6 +30,7 @@ type fakeOpenCodeLaunch struct {
 	Autoupdate string   `json:"autoupdate"`
 	Role       string   `json:"role"`
 	XdgConfig  string   `json:"xdg_config"`
+	Repo       string   `json:"repo"`
 }
 
 func readOpenCodeLaunches(t *testing.T, logPath string) []fakeOpenCodeLaunch {
@@ -1088,4 +1089,55 @@ func TestOpenCodeLimitedReviewerSettlesItsMemberWhenItCannotMove(t *testing.T) {
 			}
 		})
 	}
+}
+
+// OpenCode's TUI takes no input while its plugin install runs, and a doorbell typed then is lost (the free DeepSeek
+// reviewers of PR #292 gave up after four tries while theirs ran): an OpenCode agent is not idle before its install is
+// done, and the first finished install seeds the launches after it.
+func TestAnOpenCodeAgentIsNotIdleWhileItsPluginInstalls(t *testing.T) {
+	argvLog := filepath.Join(t.TempDir(), "oc-install.jsonl")
+	w := startReopen(t, func(c *daemon.AgentConfig) {
+		c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog
+		c.Env["FAKEOPENCODE_INSTALL_DELAY"] = "2s"
+	})
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	_, asLead := w.root(t, run.Id)
+	spawn := func(slug string) *v1.Agent {
+		res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test install", Repo: gitRepo(t),
+			Slug: slug, Kind: "opencode", Tier: "light"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Agent
+	}
+	pluginIn := func(xdg string) bool {
+		_, err := os.Stat(filepath.Join(xdg, "opencode", "node_modules", "@opencode-ai", "plugin", "package.json"))
+		return err == nil
+	}
+	first := spawn("oc-install-1")
+	// The edit guard fences the main checkout off by this path (edit-guard.js).
+	waitFor(t, "the first launch", func() bool { return len(readOpenCodeLaunches(t, argvLog)) == 1 })
+	if repo := readOpenCodeLaunches(t, argvLog)[0].Repo; !filepath.IsAbs(repo) || repo == first.Worktree {
+		t.Errorf("AGENT_MESH_REPO = %q, want the repo's own path (worktree %q)", repo, first.Worktree)
+	}
+	// The screen is drawn and quiet long before the 2 s install is done.
+	w.waitState(first.Id, v1.AgentState_AGENT_STATE_IDLE)
+	xdg := readOpenCodeLaunches(t, argvLog)[0].XdgConfig
+	if !pluginIn(xdg) {
+		t.Fatal("the agent was marked idle before its plugin install finished")
+	}
+	template := filepath.Join(w.state, "opencode-deps", "current", "node_modules", "@opencode-ai", "plugin", "package.json")
+	waitFor(t, "the finished install kept as the template", func() bool {
+		_, err := os.Stat(template)
+		return err == nil
+	})
+	second := spawn("oc-install-2")
+	waitFor(t, "the second launch", func() bool { return len(readOpenCodeLaunches(t, argvLog)) == 2 })
+	launches := readOpenCodeLaunches(t, argvLog)
+	// The fake takes 2 s to install: a plugin in place at once is the template's copy.
+	if !pluginIn(launches[1].XdgConfig) {
+		t.Error("the second agent's config folder was not seeded from the first install")
+	}
+	w.waitState(second.Id, v1.AgentState_AGENT_STATE_IDLE)
 }

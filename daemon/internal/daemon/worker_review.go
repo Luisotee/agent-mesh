@@ -297,11 +297,25 @@ func workerRoundsUsed(r store.Reader, callerID, pr, except string) (int, error) 
 		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except {
 			continue
 		}
-		if a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 || !a.Collected && a.CallerId == callerID {
+		if a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 || !a.Collected && a.CallerId == callerID && !stuckAtLimit(r, a) {
 			n++
 		}
 	}
 	return n, nil
+}
+
+// stuckAtLimit reports whether the single reviewer of a non-collected ask is stopped at a usage limit: it has given
+// no review, so it uses up none of the worker's rounds (the worker asks again, or the root moves it with `switch`).
+func stuckAtLimit(r store.Reader, a *v1.Ask) bool {
+	for _, m := range a.Members {
+		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
+			continue
+		}
+		if ag, err := r.GetAgent(m.AgentId); err == nil && ag.State == v1.AgentState_AGENT_STATE_LIMITED {
+			return true
+		}
+	}
+	return false
 }
 
 // openRound is a collected review round of the PR still waiting for its reviewers, other than the ask `except`

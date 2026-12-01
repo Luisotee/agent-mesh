@@ -28,6 +28,10 @@ const TokenEnv = "AGENT_MESH_TOKEN"
 // RunDirEnv names the folder of the agent's run, for its plans, reports and tasks.
 const RunDirEnv = "AGENT_MESH_RUN_DIR"
 
+// RepoEnv names the repo's main checkout an agent works for (its worktree is a copy of it): OpenCode's edit guard
+// refuses a shell command that writes there.
+const RepoEnv = "AGENT_MESH_REPO"
+
 // ShareEnv names the folder of the daemon's protocol and skills (`<share>/protocol`, `<share>/skills`), for an
 // agent: the protocol file its first doorbell names is under it, and a Claude agent loads the skills from it.
 const ShareEnv = "AGENT_MESH_SHARE"

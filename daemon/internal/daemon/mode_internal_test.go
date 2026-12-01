@@ -1,0 +1,61 @@
+package daemon
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestModeTier(t *testing.T) {
+	for _, c := range []struct{ mode, tier, want string }{
+		{"budget", "strong", "mid"}, {"budget", "mid", "mid"}, {"budget", "light", "light"},
+		{"quality", "light", "mid"}, {"quality", "mid", "strong"}, {"quality", "strong", "strong"},
+		{"balanced", "strong", "strong"}, {"", "light", "light"},
+	} {
+		if got := modeTier(c.mode, c.tier); got != c.want {
+			t.Errorf("modeTier(%s, %s) = %s, want %s", c.mode, c.tier, got, c.want)
+		}
+	}
+}
+
+func TestModeSlot(t *testing.T) {
+	in := []string{"claude", "agy", "opencode:deepseek-v4-flash"}
+	for mode, want := range map[string][]string{
+		"budget":   {"agy", "opencode:deepseek-v4-flash", "claude"},
+		"quality":  {"claude", "agy", "opencode:deepseek-v4-flash"},
+		"balanced": in,
+	} {
+		if got := modeSlot(mode, append([]string(nil), in...)); !reflect.DeepEqual(got, want) {
+			t.Errorf("modeSlot(%s) = %v, want %v", mode, got, want)
+		}
+	}
+	if got := modeSlot("budget", []string{"agy", "opencode"}); !reflect.DeepEqual(got, []string{"agy", "opencode"}) {
+		t.Errorf("no Claude: %v", got)
+	}
+	// Quality first, then the author's CLI last: the author rule still wins.
+	if got := authorLast(modeSlot("quality", []string{"agy", "claude"}), "claude"); !reflect.DeepEqual(got, []string{"agy", "claude"}) {
+		t.Errorf("a Claude author in quality mode: %v", got)
+	}
+}
+
+func TestBudgetKinds(t *testing.T) {
+	all := []string{"claude", "agy", "opencode", "copilot"}
+	if got := budgetKinds("asker", all); !reflect.DeepEqual(got, []string{"opencode"}) {
+		t.Errorf("asker: %v", got)
+	}
+	if got := budgetKinds("understand", all); !reflect.DeepEqual(got, []string{"agy", "claude", "opencode", "copilot"}) {
+		t.Errorf("understand: %v", got)
+	}
+}
+
+func TestPaceLean(t *testing.T) {
+	for _, c := range []struct {
+		used, elapsed float64
+		want          string
+	}{
+		{60, 30, "ahead"}, {20, 0, ""}, {29, 5, ""}, {40, 30, ""}, {20, 80, "under"}, {50, 80, ""}, {10, 40, ""},
+	} {
+		if got := paceLean(c.used, c.elapsed); got != c.want {
+			t.Errorf("paceLean(%v, %v) = %q, want %q", c.used, c.elapsed, got, c.want)
+		}
+	}
+}
