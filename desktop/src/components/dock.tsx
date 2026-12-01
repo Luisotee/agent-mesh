@@ -7,7 +7,7 @@ import { Chip, Chips } from '@/components/ui/chip'
 import { useApp, useAppState } from '@/context'
 import { isActive } from '@/active'
 import { activityMs, ago, dockTiles, sameTile, sentLabel, treeTiles, type Tile } from '@/dock'
-import { ROLE_LABEL, repoName, statusSentence } from '@/derive'
+import { roleLabel, repoName, statusSentence } from '@/derive'
 import { useHostViews, useNow } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
@@ -120,7 +120,7 @@ const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: 
         </span>
         {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
         <Chips>
-          <Chip>{ROLE_LABEL[a.role]}</Chip>
+          <Chip>{roleLabel(a)}</Chip>
           <Chip>{repoName(a.repo)}</Chip>
           {many && <Chip>{tile.hostName}</Chip>}
           {helpers.length > 0 && <Chip>{helpersLabel(helpers)}</Chip>}

@@ -17,6 +17,8 @@ export interface SidebarHost {
   agents: Record<string, Agent>
   /** The agents that wait on the user (`ListWaiting`). */
   waiting: ReadonlySet<string>
+  /** The host's super projects (`projects.groups`): a name and the repos it holds. */
+  groups?: Record<string, string[]>
 }
 
 /** A worker of a run, with its read-only agents (reviewers, askers) folded into it and the workers it started under it. */
@@ -40,8 +42,10 @@ export interface LeadRow {
   ended: Agent[]
   /** Agents of the run that wait on the user. */
   needs: number
-  /** The run's latest activity (ms), for the order. */
+  /** The run's latest activity (ms). */
   last: number
+  /** When the run was made (ms): the order of rows is by this, so a row does not move as its agents work. */
+  created: number
   /** Closed, or nothing in it is alive: it folds under "Earlier". */
   earlier: boolean
 }
@@ -64,7 +68,34 @@ export interface ProjectRow {
   also: LeadRow[]
   needs: number
   last: number
+  /** The newest of its runs' start times (ms): the order. */
+  newest: number
   pinned: boolean
+}
+
+/** A super project: several repos shown as one tree. */
+export interface GroupRow {
+  key: string
+  hostId: string
+  name: string
+  /** Its repos' projects, in the order the group lists them. */
+  projects: ProjectRow[]
+  needs: number
+  newest: number
+}
+
+/** One host's part of the sidebar: its setup chat on top, then its super projects and projects. */
+export interface HostSection {
+  hostId: string
+  hostName: string
+  here: boolean
+  up: boolean
+  down?: string
+  loading: boolean
+  /** The first-run assistant's run (`Run.setup`): a chat of its own, not a project. */
+  setup?: LeadRow
+  groups: GroupRow[]
+  projects: ProjectRow[]
 }
 
 const sameList = <T,>(a: readonly T[], b: readonly T[], same: (x: T, y: T) => boolean = Object.is) => a.length === b.length && a.every((x, i) => same(x, b[i]!))
@@ -72,12 +103,12 @@ export const sameWorker = (a: WorkerRow, b: WorkerRow): boolean => a.agent === b
 
 /** Whether two builds of a run's row are the same to draw: `buildProjects` makes every row anew, but the agents and the run in it are the store's own records, unchanged unless an event changed them. */
 export const sameLead = (a: LeadRow, b: LeadRow): boolean =>
-  a === b || (a.hostId === b.hostId && a.run === b.run && a.lead === b.lead && sameList(a.ended, b.ended) && a.needs === b.needs && a.last === b.last && a.earlier === b.earlier && sameList(a.helpers, b.helpers) && sameList(a.workers, b.workers, sameWorker))
+  a === b || (a.hostId === b.hostId && a.run === b.run && a.lead === b.lead && sameList(a.ended, b.ended) && a.needs === b.needs && a.last === b.last && a.created === b.created && a.earlier === b.earlier && sameList(a.helpers, b.helpers) && sameList(a.workers, b.workers, sameWorker))
 
 /** The same for a project's. */
 export const sameProject = (a: ProjectRow, b: ProjectRow): boolean =>
   a === b ||
-  (a.key === b.key && a.hostName === b.hostName && a.here === b.here && a.up === b.up && a.down === b.down && a.repo === b.repo && a.name === b.name && a.needs === b.needs && a.last === b.last && a.pinned === b.pinned &&
+  (a.key === b.key && a.hostName === b.hostName && a.here === b.here && a.up === b.up && a.down === b.down && a.repo === b.repo && a.name === b.name && a.needs === b.needs && a.last === b.last && a.newest === b.newest && a.pinned === b.pinned &&
     sameList(a.runs, b.runs, sameLead) && sameList(a.earlier, b.earlier, sameLead) && sameList(a.also, b.also, sameLead))
 
 export const sameAgents = (a: readonly Agent[], b: readonly Agent[]) => sameList(a, b)
@@ -93,6 +124,7 @@ export function agentProject(hostId: string, agents: Record<string, Agent> | und
 }
 
 const alive = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
+const retired = (a: Agent) => a.state === AgentState.RETIRED
 const helper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRole.ASKER
 const ms = (t?: { seconds: bigint; nanos: number }) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
 const activity = (a: Agent) => Math.max(ms(a.lastActivity), ms(a.createdAt))
@@ -105,15 +137,16 @@ const unarchived = (nodes: TreeNode[]): TreeNode[] => nodes.flatMap((n) => (n.ag
  * that `shown` refuses (an ended one, when the sidebar hides them) goes to `ended`, and what it started stays in its place
  * (so a live reviewer of an ended worker joins its lead's helpers).
  */
-function split(nodes: TreeNode[], leadRepo: string, shown: (a: Agent) => boolean): { helpers: Agent[]; workers: WorkerRow[]; ended: Agent[] } {
+function split(nodes: TreeNode[], leadRepo: string, shown: (a: Agent) => boolean, gone: (a: Agent) => boolean): { helpers: Agent[]; workers: WorkerRow[]; ended: Agent[] } {
   const helpers: Agent[] = []
   const workers: WorkerRow[] = []
   const ended: Agent[] = []
   for (const n of unarchived(nodes)) {
-    const under = split(n.children, leadRepo, shown)
+    const under = split(n.children, leadRepo, shown, gone)
     ended.push(...under.ended)
     if (!shown(n.agent)) {
-      ended.push(n.agent)
+      // A retired agent is not listed at all (the palette finds it and brings it back); an exited one waits in the "Ended" fold.
+      if (!gone(n.agent)) ended.push(n.agent)
       helpers.push(...under.helpers)
       workers.push(...under.workers)
       continue
@@ -140,7 +173,7 @@ export const rowEnded = (r: LeadRow): boolean => !leadAgents(r).some((a) => aliv
 /** The workers of a lead row, at any depth. */
 export const allWorkers = (rows: WorkerRow[]): WorkerRow[] => rows.flatMap((w) => [w, ...allWorkers(w.workers)])
 
-/** The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived left out). */
+/** The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived left out). `hideEnded` also drops retired agents (and a run of nothing else) from the rows. */
 export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadRow[] {
   const out: LeadRow[] = []
   // An ended agent stays in the tree only while the UI flags it as needing attention: something waits on the user from it, or
@@ -154,21 +187,29 @@ export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadR
     const lead = roots[leadAt]
     const rest = roots.filter((_, i) => i !== leadAt)
     const leadRepo = lead?.agent.repo ?? ''
-    const parts = split([...(lead?.children ?? []), ...rest], leadRepo, shown)
-    const row: LeadRow = { hostId: h.hostId, run: t.run, lead: lead?.agent, helpers: parts.helpers, workers: parts.workers, ended: parts.ended, needs: 0, last: 0, earlier: false }
+    const parts = split([...(lead?.children ?? []), ...rest], leadRepo, shown, o.hideEnded ? (a) => retired(a) && !h.waiting.has(a.id) : () => false)
+    const row: LeadRow = { hostId: h.hostId, run: t.run, lead: lead?.agent, helpers: parts.helpers, workers: parts.workers, ended: parts.ended, needs: 0, last: 0, created: 0, earlier: false }
     const all = leadAgents(row)
+    // A run of nothing but retired agents is out of the sidebar: resumable from the palette, not a row to scroll past.
+    if (o.hideEnded && roots.length > 0 && roots.every((n) => allRetired(n, h.waiting))) continue
     row.needs = all.filter((a) => a.state === AgentState.NEEDS_INPUT || h.waiting.has(a.id)).length
     row.last = Math.max(ms(t.run.createdAt), ...all.map(activity))
+    row.created = ms(t.run.createdAt)
     row.earlier = t.run.status === RunStatus.CLOSED || (all.length > 0 && !all.some(alive))
     out.push(row)
   }
-  return out.sort((a, b) => Number(b.needs > 0) - Number(a.needs > 0) || b.last - a.last)
+  // Newest run first, and it stays where it is: a state change moves nothing (what waits on the user glows instead).
+  return out.sort((a, b) => b.created - a.created || a.run.id.localeCompare(b.run.id))
 }
+
+const allRetired = (n: TreeNode, waiting: ReadonlySet<string>): boolean => retired(n.agent) && !waiting.has(n.agent.id) && n.children.every((c) => allRetired(c, waiting))
 
 /**
  * The sidebar's projects across every host: a project is a repo some run is led from or works in, plus the ones the
- * user pinned. Pinned first (in pin order), then those with something waiting on the user, then by latest activity.
+ * user pinned. Pinned first (in pin order), then by the start of the newest run, then by name: nothing here moves
+ * because an agent changed state (a project with something waiting on the user glows instead).
  * A run sits under its lead's project; a worker in another repo lists the run under that project's "Also working here".
+ * The setup assistant's run is no project's: `buildHosts` shows it on top.
  */
 export function buildProjects(hosts: SidebarHost[], pins: Record<string, string[]>): ProjectRow[] {
   const by = new Map<string, ProjectRow>()
@@ -177,7 +218,7 @@ export function buildProjects(hosts: SidebarHost[], pins: Record<string, string[
     let p = by.get(key)
     if (!p) {
       const pinned = (pins[h.hostId] ?? []).includes(repo)
-      p = { key, hostId: h.hostId, hostName: h.hostName, here: h.here, up: h.up, down: h.down, repo, name: repoName(repo) || 'No project', runs: [], earlier: [], also: [], needs: 0, last: 0, pinned }
+      p = { key, hostId: h.hostId, hostName: h.hostName, here: h.here, up: h.up, down: h.down, repo, name: repoName(repo) || 'No project', runs: [], earlier: [], also: [], needs: 0, last: 0, newest: 0, pinned }
       by.set(key, p)
     }
     return p
@@ -185,17 +226,20 @@ export function buildProjects(hosts: SidebarHost[], pins: Record<string, string[
   for (const h of hosts) {
     for (const repo of pins[h.hostId] ?? []) get(h, repo)
     for (const r of leadRows(h, { hideEnded: true })) {
+      if (r.run.setup) continue
       const home = r.lead?.repo ?? ''
       const p = get(h, home)
       ;(r.earlier ? p.earlier : p.runs).push(r)
       if (!r.earlier) p.needs += r.needs
       p.last = Math.max(p.last, r.last)
+      p.newest = Math.max(p.newest, r.created)
       const others = new Set(allWorkers(r.workers).filter((w) => w.elsewhere).map((w) => w.agent.repo))
       for (const repo of others) {
         if (r.earlier) continue
         const q = get(h, repo)
         q.also.push(r)
         q.last = Math.max(q.last, r.last)
+        q.newest = Math.max(q.newest, r.created)
       }
     }
   }
@@ -204,9 +248,46 @@ export function buildProjects(hosts: SidebarHost[], pins: Record<string, string[
     return i < 0 ? Number.MAX_SAFE_INTEGER : i
   }
   return [...by.values()].sort(
-    (a, b) => Number(b.pinned) - Number(a.pinned) || (a.pinned && b.pinned ? pinAt(a) - pinAt(b) || a.hostName.localeCompare(b.hostName) : 0) || Number(b.needs > 0) - Number(a.needs > 0) || b.last - a.last || a.name.localeCompare(b.name),
+    (a, b) => Number(b.pinned) - Number(a.pinned) || (a.pinned && b.pinned ? pinAt(a) - pinAt(b) || a.hostName.localeCompare(b.hostName) : 0) || b.newest - a.newest || a.name.localeCompare(b.name) || a.hostName.localeCompare(b.hostName),
   )
 }
+
+/** The `projects.groups` setting as a record (a malformed value is no groups). */
+export function groupsOf(v: unknown): Record<string, string[]> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+  const out: Record<string, string[]> = {}
+  for (const [name, repos] of Object.entries(v)) if (Array.isArray(repos)) out[name] = repos.filter((r): r is string => typeof r === 'string' && r !== '')
+  return out
+}
+
+/**
+ * The sidebar by host: each host's setup chat on top, then its super projects (their repos as one tree) and the projects
+ * no group holds. A group's repos show even before any run is in them. With one host there is one section.
+ */
+export function buildHosts(hosts: SidebarHost[], pins: Record<string, string[]>): HostSection[] {
+  const all = buildProjects(hosts, pins)
+  return hosts.map((h) => {
+    const mine = all.filter((p) => p.hostId === h.hostId)
+    const held = new Set<string>()
+    const groups: GroupRow[] = Object.entries(h.groups ?? {})
+      .filter(([, repos]) => repos.length > 0)
+      .map(([name, repos]) => {
+        const projects = repos.map((repo) => mine.find((p) => p.repo === repo) ?? emptyProject(h, repo, pins))
+        for (const r of repos) held.add(r)
+        return { key: `${h.hostId}\ngroup:${name}`, hostId: h.hostId, name, projects, needs: projects.reduce((n, p) => n + p.needs, 0), newest: Math.max(0, ...projects.map((p) => p.newest)) }
+      })
+      .sort((a, b) => b.newest - a.newest || a.name.localeCompare(b.name))
+    const setup = leadRows(h, { hideEnded: true }).find((r) => r.run.setup)
+    return { hostId: h.hostId, hostName: h.hostName, here: h.here, up: h.up, down: h.down, loading: h.loading, setup, groups, projects: mine.filter((p) => !held.has(p.repo)) }
+  })
+}
+
+const emptyProject = (h: SidebarHost, repo: string, pins: Record<string, string[]>): ProjectRow => ({
+  key: projectKey(h.hostId, repo), hostId: h.hostId, hostName: h.hostName, here: h.here, up: h.up, down: h.down, repo, name: repoName(repo) || 'No project',
+  runs: [], earlier: [], also: [], needs: 0, last: 0, newest: 0, pinned: (pins[h.hostId] ?? []).includes(repo),
+})
+
+export const sameSetup = (a?: LeadRow, b?: LeadRow) => (a && b ? sameLead(a, b) : a === b)
 
 /** "2 reviews", "1 asker", "2 reviews, 1 asker": a worker's read-only agents as one chip, or nothing. */
 export function helpersLabel(helpers: Agent[]): string {

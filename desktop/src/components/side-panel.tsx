@@ -17,7 +17,7 @@ import { MessageType, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { useApp, useAppState, useHostState } from '@/context'
 import { NEW_FOR_MS, tabKey } from '@/workspace'
 import { isActive } from '@/active'
-import { joinWaiting, repoName, ROLE_LABEL } from '@/derive'
+import { joinWaiting, repoName, roleLabel } from '@/derive'
 import { usePolled } from '@/polled'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
@@ -177,7 +177,7 @@ const TreeRow = memo(function TreeRow({ hostId, agent: a, depth, current }: { ho
       >
         <StateIcon agent={a} className="size-3.5" />
         <span className="min-w-0 flex-1 truncate">{a.name}</span>
-        <Chip>{ROLE_LABEL[a.role]}</Chip>
+        <Chip>{roleLabel(a)}</Chip>
       </button>
     </li>
   )
@@ -192,7 +192,7 @@ function Details({ host, agent }: { host: HostRuntime; agent: Agent }) {
   const rows: Array<[string, string, boolean?]> = [
     ['Project', repoName(agent.repo)],
     ['Host', host.info.name],
-    ['Role', ROLE_LABEL[agent.role]],
+    ['Role', roleLabel(agent)],
     ['Branch', agent.branch, true],
     ['Worktree', agent.worktree, true],
     ['Session', agent.sessionId, true],

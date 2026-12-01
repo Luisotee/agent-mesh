@@ -1,7 +1,7 @@
 import { ListTree, MessageSquare, SquareTerminal } from 'lucide-react'
 import { Tip } from '@/components/ui/tooltip'
 import { useHostState } from '@/context'
-import { AgentRole } from '@/gen/agentmesh/v1/types_pb'
+import { isLead as leadOf } from '@/derive'
 import { cn } from '@/lib/utils'
 import type { AgentTab, HostRuntime } from '@/model'
 import { displayChord } from '@/keys'
@@ -25,7 +25,7 @@ export function useHasTerminal(host: HostRuntime, agentId: string): boolean {
  */
 export function ViewSwitch({ host, agentId, tab, setTab, chord }: { host: HostRuntime; agentId: string; tab: AgentTab; setTab: (t: AgentTab) => void; chord?: string }) {
   const has = useHasTerminal(host, agentId)
-  const isLead = useHostState(host, (s) => s.agents[agentId]?.role === AgentRole.ROOT)
+  const isLead = useHostState(host, (s) => !!s.agents[agentId] && leadOf(s.agents[agentId]!))
   if (!has && !isLead) return null
   const shown = viewShown(tab, has)
   const hint = chord ? ` (${displayChord(chord)})` : ''

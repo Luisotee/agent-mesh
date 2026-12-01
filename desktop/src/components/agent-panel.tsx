@@ -5,6 +5,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/input'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useApp, useAppState, useHostState } from '@/context'
+import { isLead } from '@/derive'
 import { AgentRole, MessageType } from '@/gen/agentmesh/v1/types_pb'
 import type { AgentTab, HostRuntime } from '@/model'
 import { ChatView } from './chat-view'
@@ -45,12 +46,12 @@ function AgentBody({ host, agentId, view }: { host: HostRuntime; agentId: string
   if (!agent) return <Empty>{synced ? "That agent isn't on this host any more." : 'Connecting to the host…'}</Empty>
   const hasTerminal = canTerminal && !!agent.terminalId
   // Only a lead has its run's overview; any other agent falls back to its chat.
-  const isLead = agent.role === AgentRole.ROOT
+  const lead = isLead(agent)
   const wanted = viewShown(tab, hasTerminal)
-  const shown = !isLead && wanted === 'run' ? 'chat' : wanted
+  const shown = !lead && wanted === 'run' ? 'chat' : wanted
   return (
     <article aria-label={agent.name} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
-      {isLead && shown === 'run' && (
+      {lead && shown === 'run' && (
         <section className="flex min-h-0 flex-1 flex-col">
           {/* Mounted only while it is the view: a hidden one would read (and advance the device's "since" cursor) for every run event. */}
           <RunOverview host={host} runId={agent.runId} />

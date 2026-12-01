@@ -8,7 +8,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { bucketOf, BUCKET_LABEL, waitingIds } from '@/buckets'
 import { useApp, useAppState, useHostState } from '@/context'
 import { ago, activityMs, dockTiles, sameTile, type Tile } from '@/dock'
-import { joinWaiting, repoName, ROLE_LABEL, statusSentence } from '@/derive'
+import { joinWaiting, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import { useHostViews, useNow } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -109,7 +109,7 @@ const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile;
         <StateIcon agent={a} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
         <VendorIcon kind={a.kind} model={a.model} />
-        <Badge>{ROLE_LABEL[a.role]}</Badge>
+        <Badge>{roleLabel(a)}</Badge>
         <Tip label="Show beside the open agent">
           <Button size="icon" variant="ghost" className="size-6" aria-label={`Pin ${a.name} as a split`} onClick={() => app.pinSplit(tile.hostId, a.id)}>
             <Columns2 className="size-3.5" />

@@ -1,26 +1,28 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { Bot, ChevronRight, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, SquareTerminal } from 'lucide-react'
+import { Bot, ChevronRight, Layers, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, SquareTerminal, Wand2 } from 'lucide-react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { memo, useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { deleteRun, renameRun, retireAgent, stopAgent, stopRun } from '@/actions'
+import { deleteRun, renameRun, retireAgent, setSetting, stopAgent, stopRun } from '@/actions'
+import { jsonOf } from '@/prefs'
+import type { JsonValue } from '@bufbuild/protobuf'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { Input } from '@/components/ui/input'
-import { MoreButton, RowContextMenu, type MenuEntry } from '@/components/ui/menu'
+import { ActionMenu, MoreButton, RowContextMenu, type MenuEntry } from '@/components/ui/menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
-import { useApp, useAppState, useHostState, useSelectedHost } from '@/context'
+import { useApp, useAppState, useHostState } from '@/context'
 import { canArchive } from '@/agent-work'
 import { githubNote } from '@/buckets'
-import { repoName, ROLE_LABEL, statusSentence } from '@/derive'
+import { isLead, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/types_pb'
 import { useAgentWait, useKeys, useSidebarHosts } from '@/hooks'
 import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
 import { cn } from '@/lib/utils'
 import type { AgentTab, HostRuntime } from '@/model'
-import { buildProjects, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
+import { buildHosts, groupsOf, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
 import { vendorOfKind } from '@/vendor'
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
@@ -44,15 +46,20 @@ export function ProjectSidebar() {
   const hidden = useAppState((s) => s.hidden) ?? NO_HIDDEN
   const collapsed = useAppState((s) => s.sidebarCollapsed)
   const side = useSidebarHosts(hosts)
-  const projects = useMemo(() => buildProjects(side, pins), [side, pins])
+  const sections = useMemo(() => buildHosts(side, pins), [side, pins])
+  // A super project's repos are one tree: they are never taken off the sidebar one by one.
+  const projects = useMemo(() => sections.flatMap((h) => [...h.groups.flatMap((g) => g.projects), ...h.projects]), [sections])
   // A project taken off the sidebar comes back while something in it waits on the user.
-  const shown = projects.filter((p) => p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo))
-  const hiddenRows = projects.filter((p) => !shown.includes(p))
+  const isShown = (p: ProjectRow) => p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo)
+  const hiddenRows = sections.flatMap((h) => h.projects.filter((p) => !isShown(p)))
+  const shown = projects.filter((p) => !hiddenRows.includes(p))
   const many = hosts.length > 1
   const keys = useKeys(hosts)
   const loading = side.some((h) => h.loading)
-  const [adding, setAdding] = useState(false)
-  const addHost = useSelectedHost() ?? hosts[0]
+  // The host a project is being added on.
+  const [adding, setAdding] = useState<string>()
+  const addHost = hosts.find((h) => h.info.id === adding)
+  const setups = sections.filter((h) => h.setup)
   // A rename (F2, the palette) edits the title on the run's lead row: the sidebar unfolds to it, and the project
   // unfolds it in its place. A run with no row to edit on (its project removed from the sidebar) is no rename.
   const renaming = useAppState((s) => s.renaming)
@@ -102,31 +109,142 @@ export function ProjectSidebar() {
         <div className="min-h-0 flex-1 overflow-y-auto pb-3">
           {hosts.map((h) => <HostWaiting key={h.info.id} host={h} many={many} />)}
           {hosts.map((h) => <GithubNote key={h.info.id} host={h} many={many} />)}
-          <div className="flex items-center justify-between pr-2 pl-3">
-            <h2 className="pt-2.5 pb-1 text-xs font-semibold text-muted-foreground">Projects</h2>
-            <Tip label={many && addHost ? `Add a project on ${addHost.info.name}` : 'Add a project'}>
-              <Button size="icon" variant="ghost" className="mt-1.5 size-6" aria-label="Add a project" disabled={!addHost} onClick={() => setAdding(true)}><Plus className="size-4" /></Button>
-            </Tip>
-          </div>
-          {loading && projects.length === 0 && <SidebarSkeleton />}
-          {!loading && projects.length === 0 && (
-            <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-xs text-muted-foreground">
-              <p>No projects yet. Start a lead agent in one to give it work.</p>
-              <div className="flex gap-2">
-                <Button size="sm" variant="secondary" disabled={!addHost} onClick={() => setAdding(true)}><Plus /> Add a project</Button>
-                <Button size="sm" variant="ghost" onClick={() => app.openWorkspace(true)}>New lead</Button>
-              </div>
-            </div>
+          {setups.length > 0 && (
+            <ul aria-label="Setup" className="px-1.5 pt-1.5">
+              {setups.map((h) => <SetupItem key={h.hostId} section={h} many={many} />)}
+            </ul>
           )}
-          <ul className="px-1.5">
-            {shown.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={(hidden[p.hostId] ?? []).includes(p.repo)} />)}
-          </ul>
+          {loading && sections.every((h) => h.projects.length === 0 && h.groups.length === 0) && <SidebarSkeleton />}
+          {sections.map((h) => <HostSectionView key={h.hostId} section={h} many={many} hidden={hidden} onAdd={() => setAdding(h.hostId)} />)}
           {hiddenRows.length > 0 && <HiddenProjects rows={hiddenRows} />}
         </div>
       </nav>
       <SidebarFooter />
-      {adding && addHost && <AddProjectDialog host={addHost} onClose={() => setAdding(false)} />}
+      {addHost && <AddProjectDialog host={addHost} onClose={() => setAdding(undefined)} />}
     </aside>
+  )
+}
+
+/** Where a new chat starts: a project, a super project, or (neither) a project the draft asks for. */
+interface Scope { repo?: string; group?: string }
+
+/** The entries that start a chat: a lead, then a plain agent on each CLI the host has. One click opens a draft; nothing starts until its first message. */
+function startEntries(app: ReturnType<typeof useApp>, hostId: string, scope: Scope, disabled = false): MenuEntry[] {
+  const h = hostOf(app, hostId)
+  const clis = cliKinds(h?.store.getState().settings ?? {}, hostClis(h?.store.getState().daemon))
+  return [
+    { label: scope.group ? 'New lead here' : 'New lead', onSelect: () => app.openDraft(hostId, { role: 'lead', ...scope }), disabled },
+    ...clis.map((k): MenuEntry => ({ label: `New ${cliName(k)} agent`, onSelect: () => app.openDraft(hostId, { role: 'agent', kind: k, ...scope }), disabled })),
+  ]
+}
+
+/** A host's super projects (`projects.groups`), read from its settings. */
+const groupsOfHost = (app: ReturnType<typeof useApp>, hostId: string): Record<string, string[]> => groupsOf(jsonOf(hostOf(app, hostId)?.store.getState().settings['projects.groups']))
+
+/** Adds a repo to a super project, or takes it out (the list of a group of fewer than two is dropped by the host's check, so the last one leaves with its group). */
+function superEntries(app: ReturnType<typeof useApp>, hostId: string, repo: string, groups: Record<string, string[]>): MenuEntry[] {
+  if (!repo) return []
+  const host = hostOf(app, hostId)
+  const save = (next: Record<string, string[]>) => host && void setSetting(host.client, 'projects.groups', next as JsonValue).catch((e) => app.notify(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e), 'error'))
+  const names = Object.keys(groups)
+  const mine = names.filter((n) => groups[n]!.includes(repo))
+  return [
+    'separator',
+    ...names.filter((n) => !mine.includes(n)).map((n): MenuEntry => ({ label: `Add to super project ${n}`, onSelect: () => save({ ...groups, [n]: [...groups[n]!, repo] }) })),
+    ...mine.map((n): MenuEntry => ({ label: `Take out of super project ${n}`, onSelect: () => save(Object.fromEntries(Object.entries(groups).flatMap(([k, v]) => (k !== n ? [[k, v]] : v.length > 2 ? [[k, v.filter((r) => r !== repo)]] : []))) as Record<string, string[]>) })),
+    { label: 'New super project…', onSelect: () => app.openSuperProject(hostId, repo) },
+  ]
+}
+
+/** The first-run assistant's chat, above the projects: it is no project. */
+function SetupItem({ section, many }: { section: HostSection; many: boolean }) {
+  const app = useApp()
+  const lead = section.setup?.lead
+  const selected = useAppState((s) => s.hostId === section.hostId && !!lead && s.agentId === lead.id)
+  const label = many ? `Setup on ${section.hostName}` : 'Setup'
+  return (
+    <li>
+      <button
+        type="button"
+        data-sidebar-row="agent"
+        data-host-id={section.hostId}
+        data-agent-id={lead?.id}
+        aria-current={selected ? 'true' : undefined}
+        aria-label={label}
+        onClick={() => void app.openSetup(section.hostId)}
+        className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent', !section.up && 'opacity-60')}
+      >
+        {lead ? <StateIcon agent={lead} /> : <Wand2 className="size-4 text-muted-foreground" />}
+        <span className="min-w-0 flex-1 truncate font-medium">{many ? <>Setup <span className="font-normal text-muted-foreground">· {section.hostName}</span></> : 'Setup'}</span>
+        {lead && lead.needsInput > 0 && <span aria-label="waiting on you" className="size-2 rounded-full bg-glow" />}
+      </button>
+    </li>
+  )
+}
+
+/** One host: its name (always shown), its + menu, its super projects and its projects. */
+function HostSectionView({ section: h, many, hidden, onAdd }: { section: HostSection; many: boolean; hidden: Record<string, string[]>; onAdd: () => void }) {
+  const app = useApp()
+  const shown = h.projects.filter((p) => p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo))
+  const entries: MenuEntry[] = [...startEntries(app, h.hostId, {}, !h.up), 'separator', { label: 'Add a project…', onSelect: onAdd, disabled: !h.up }]
+  return (
+    <section aria-label={`Host ${h.hostName}`}>
+      <div className="flex items-center justify-between gap-1 pr-2 pl-3">
+        <h2 className="flex min-w-0 items-center gap-1.5 pt-2.5 pb-1 text-xs font-semibold text-muted-foreground">
+          {!h.here && <Server className="size-3.5 shrink-0" aria-hidden />}
+          <span className="truncate">{h.hostName}</span>
+          {!h.up && <Tip label={h.down ?? ''}><Chip tabIndex={0}>offline</Chip></Tip>}
+        </h2>
+        <ActionMenu
+          entries={entries}
+          trigger={<Button size="icon" variant="ghost" className="mt-1.5 size-6" aria-label={many ? `New on ${h.hostName}` : 'New'}><Plus className="size-4" /></Button>}
+        />
+      </div>
+      {h.loading && h.projects.length === 0 && h.groups.length === 0 && <SidebarSkeleton />}
+      {!h.loading && h.projects.length === 0 && h.groups.length === 0 && (
+        <div className="flex flex-col items-center gap-2 px-4 py-4 text-center text-xs text-muted-foreground">
+          <p>No projects yet.</p>
+          <Button size="sm" variant="secondary" disabled={!h.up} onClick={onAdd}><Plus /> Add a project</Button>
+        </div>
+      )}
+      <ul className="px-1.5">
+        {h.groups.map((g) => <GroupItem key={g.key} group={g} many={many} />)}
+        {shown.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={(hidden[p.hostId] ?? []).includes(p.repo)} />)}
+      </ul>
+    </section>
+  )
+}
+
+/** A super project: several repos as one tree, and an agent at the group that has each repo's rules. */
+function GroupItem({ group: g, many }: { group: GroupRow; many: boolean }) {
+  const app = useApp()
+  const [open, setOpen] = useState(true)
+  const up = g.projects.every((p) => p.up)
+  const entries: MenuEntry[] = [
+    ...startEntries(app, g.hostId, { group: g.name }, !up),
+    'separator',
+    { label: 'Remove the super project', onSelect: () => app.removeSuperProject(g.hostId, g.name), destructive: true },
+  ]
+  return (
+    <li aria-label={`Super project ${g.name}`} className="mb-0.5">
+      <RowContextMenu entries={entries}>
+        <div data-row className="group flex items-center gap-1 rounded-md pr-1 hover:bg-accent">
+          <button type="button" data-sidebar-row="project" aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={menuKey} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
+            <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Layers className="size-3.5" /></span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{g.name}</span>
+            <Chip>{g.projects.length} repos</Chip>
+          </button>
+          {g.needs > 0 && <span aria-label={`${g.needs} waiting on you`} className="grid min-w-5 place-items-center rounded-full bg-glow px-1.5 text-xs leading-5 font-bold text-primary-foreground tabular-nums">{g.needs}</span>}
+          <span data-row-more className="contents"><MoreButton label={`Menu of ${g.name}`} entries={entries} /></span>
+        </div>
+      </RowContextMenu>
+      {open && (
+        <ul className="ml-3 border-l pl-1">
+          {g.projects.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={false} grouped />)}
+        </ul>
+      )}
+    </li>
   )
 }
 
@@ -186,9 +304,9 @@ function menuKey(e: KeyboardEvent<HTMLElement>) {
   }
 }
 
-const ProjectItem = memo(ProjectItemView, (a, b) => a.many === b.many && a.hidden === b.hidden && sameProject(a.project, b.project))
+const ProjectItem = memo(ProjectItemView, (a, b) => a.many === b.many && a.hidden === b.hidden && a.grouped === b.grouped && sameProject(a.project, b.project))
 
-function ProjectItemView({ project: p, many, hidden }: { project: ProjectRow; many: boolean; /** Taken off the sidebar, and back while something in it waits on the user. */ hidden: boolean }) {
+function ProjectItemView({ project: p, many, hidden, grouped }: { project: ProjectRow; many: boolean; /** Taken off the sidebar, and back while something in it waits on the user. */ hidden: boolean; /** One of a super project's repos: it leaves the group by the project's menu, not the sidebar. */ grouped?: boolean }) {
   const app = useApp()
   const [open, setOpen] = useState(true)
   const renaming = useAppState((s) => (s.renaming?.hostId === p.hostId ? s.renaming.runId : undefined))
@@ -198,7 +316,7 @@ function ProjectItemView({ project: p, many, hidden }: { project: ProjectRow; ma
   const ended = p.earlier.filter(rowEnded)
   if (!open && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setOpen(true)
   const entries: MenuEntry[] = [
-    { label: 'New lead here', onSelect: () => app.openWorkspace(true, undefined, { hostId: p.hostId, repo: p.repo }), disabled: !p.repo || !p.up },
+    ...startEntries(app, p.hostId, { repo: p.repo }, !p.repo || !p.up),
     { label: 'Project settings…', onSelect: () => app.openProjectSettings({ hostId: p.hostId, repo: p.repo }), disabled: !p.repo },
     'separator',
     { label: p.pinned ? 'Unpin' : 'Pin', onSelect: () => app.togglePin(p.hostId, p.repo), disabled: !p.repo },
@@ -206,9 +324,14 @@ function ProjectItemView({ project: p, many, hidden }: { project: ProjectRow; ma
     ...(canDelete(app, p.hostId) && ended.length > 0
       ? [{ label: `Delete ${ended.length} ended ${ended.length === 1 ? 'run' : 'runs'}…`, onSelect: () => setDialog({ kind: 'delete', runIds: ended.map((r) => r.run.id), title: p.name }), destructive: true }]
       : []),
-    hidden
-      ? { label: 'Keep in the sidebar', onSelect: () => app.toggleHidden(p.hostId, p.repo, false), disabled: !p.repo }
-      : { label: 'Remove from the sidebar', onSelect: () => app.toggleHidden(p.hostId, p.repo, true), disabled: !p.repo },
+    ...(grouped
+      ? []
+      : [
+          hidden
+            ? { label: 'Keep in the sidebar', onSelect: () => app.toggleHidden(p.hostId, p.repo, false), disabled: !p.repo }
+            : { label: 'Remove from the sidebar', onSelect: () => app.toggleHidden(p.hostId, p.repo, true), disabled: !p.repo },
+        ]),
+    ...superEntries(app, p.hostId, p.repo, groupsOfHost(app, p.hostId)),
   ]
   const label = many ? `${p.name} on ${p.hostName}` : p.name
   const empty = p.runs.length === 0 && p.earlier.length === 0 && p.also.length === 0
@@ -229,12 +352,6 @@ function ProjectItemView({ project: p, many, hidden }: { project: ProjectRow; ma
             <ProjectTile project={p} />
             <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
           </button>
-          {many && !p.here && (
-            <Tip label={p.up ? p.hostName : (p.down ?? p.hostName)}>
-              <span tabIndex={0} aria-label={`On ${p.hostName}`} className="grid size-5 place-items-center text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"><Server className="size-3.5" /></span>
-            </Tip>
-          )}
-          {!p.up && !(many && !p.here) && <Tip label={p.down ?? ''}><span tabIndex={0} className="text-xs text-muted-foreground">offline</span></Tip>}
           {p.needs > 0 && <span aria-label={`${p.needs} waiting on you`} className="grid min-w-5 place-items-center rounded-full bg-glow px-1.5 text-xs leading-5 font-bold text-primary-foreground tabular-nums">{p.needs}</span>}
           <span data-row-more className="contents"><MoreButton label={`Menu of ${label}`} entries={entries} /></span>
         </div>
@@ -269,10 +386,7 @@ function ProjectItemView({ project: p, many, hidden }: { project: ProjectRow; ma
   )
 }
 
-/**
- * What a project with no run offers: a plain agent on the host's first CLI (the + of the tab bar lists the others), a lead, or a
- * terminal. An error is a toast.
- */
+/** What a project with no run offers: a plain agent on the host's first CLI (the + menus list the others), a lead, or a terminal. */
 function EmptyProjectActions({ hostId, repo }: { hostId: string; repo: string }) {
   const app = useApp()
   const fail = (e: unknown) => app.notify(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e), 'error')
@@ -280,9 +394,9 @@ function EmptyProjectActions({ hostId, repo }: { hostId: string; repo: string })
   return (
     <span className="flex shrink-0 gap-0.5">
       <Tip label={`A plain ${cliName(kind())} agent, like claude in a terminal`}>
-        <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => void app.newAgent(hostId, repo, kind()).catch(fail)}><Bot className="size-3.5" /> Agent</Button>
+        <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'agent', kind: kind(), repo })}><Bot className="size-3.5" /> Agent</Button>
       </Tip>
-      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => app.openWorkspace(true, undefined, { hostId, repo })}><Plus className="size-3.5" /> Lead</Button>
+      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'lead', repo })}><Plus className="size-3.5" /> Lead</Button>
       <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => void app.newShell(hostId, repo).catch(fail)}><SquareTerminal className="size-3.5" /> Terminal</Button>
     </span>
   )
@@ -555,7 +669,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, open
       data-host-id={hostId}
       data-agent-id={a.id}
       aria-current={selected ? 'true' : undefined}
-      aria-label={title ? `${title}, ${ROLE_LABEL[a.role]} ${a.name}` : a.name}
+      aria-label={title ? `${title}, ${roleLabel(a)} ${a.name}` : a.name}
       title={about && about !== a.name ? `${a.name} — ${about}` : a.name}
       onClick={() => app.selectAgent(hostId, a.id, openTab)}
       onKeyDown={onKeyDown}

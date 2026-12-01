@@ -1,4 +1,5 @@
 import { compareMessages } from './order'
+import { isLead } from './derive'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import type { AgentWait, Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import { NEW_FOR_MS, tabKey, type WorkspaceState } from './workspace'
@@ -113,7 +114,7 @@ const helper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRo
  * folded into the agent it works for). With no agent open it shows the live leads of every host. Watch all is for everything.
  */
 export function treeTiles(tiles: Tile[], focus?: { hostId: string; runId: string }): TreeTile[] {
-  const mine = focus ? tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId) : tiles.filter((t) => t.agent.role === AgentRole.ROOT)
+  const mine = focus ? tiles.filter((t) => t.hostId === focus.hostId && t.agent.runId === focus.runId) : tiles.filter((t) => isLead(t.agent))
   const shown = new Set(mine.filter((t) => !helper(t.agent)).map((t) => t.agent.id))
   const out = new Map<string, TreeTile>()
   for (const t of mine) if (!helper(t.agent) || !shown.has(t.agent.parentId)) out.set(t.agent.id, { tile: t, helpers: [] })
