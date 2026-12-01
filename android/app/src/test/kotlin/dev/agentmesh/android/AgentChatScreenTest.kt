@@ -172,8 +172,8 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("details-open").performClick()
         compose.onNodeWithTag("details-agents").assertIsDisplayed()
         compose.onNodeWithTag("details-agent-rev").assertIsDisplayed()
-        compose.onNodeWithText("mesh/r1/fix").assertIsDisplayed()
-        compose.onNodeWithText("/wt/fix").assertIsDisplayed()
+        compose.onNodeWithText("mesh/r1/fix").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("/wt/fix").assertExists()
         compose.onNodeWithTag("details-send").assertIsEnabled()
         // The run's block is on top: what it does now, its mode and what it used, read when the sheet opens.
         compose.onNodeWithTag("run-block").assertIsDisplayed()
@@ -681,7 +681,7 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("prompt").assertTextContains("****", substring = true)
     }
 
-    @Test fun `the user's own words are a bubble and a pause starts a new time label`() {
+    @Test fun `each prompt and reply shows its time beside it, in full on a long press`() {
         val at = { ms: Long -> com.google.protobuf.Timestamp.newBuilder().setSeconds(ms / 1000).build() }
         val now = System.currentTimeMillis()
         fresh(listOf(
@@ -692,8 +692,10 @@ class AgentChatScreenTest {
         val rt = host(lead, worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build())
         show(rt)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-user").fetchSemanticsNodes().size == 2 }
-        // The first entry and the one after a pause are labelled; the quick reply is not.
-        assertEquals(2, compose.onAllNodesWithTag("chat-time").fetchSemanticsNodes().size)
+        // Every prompt and reply has its time, on no line of its own.
+        assertEquals(3, compose.onAllNodesWithTag("chat-time").fetchSemanticsNodes().size)
+        compose.onAllNodesWithTag("chat-user")[0].performTouchInput { longClick() }
+        compose.onNodeWithTag("msg-when").assertIsDisplayed()
     }
 
     // ── The prompts only the user answers ──

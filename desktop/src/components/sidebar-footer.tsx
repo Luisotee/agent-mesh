@@ -11,7 +11,7 @@ import { displayChord } from '@/keys'
 import type { HostRuntime } from '@/model'
 import { usePolled } from '@/polled'
 import { useKeys } from '@/hooks'
-import { quotaSections, resetText, type QuotaLine } from '@/usage'
+import { quotaSections, quotaWorst, resetText, type QuotaLine } from '@/usage'
 import { VendorIcon } from './vendor-icon'
 import { AddHostDialog, RemoveHostDialog } from './host-dialogs'
 import { ActivityBell } from './activity-list'
@@ -114,8 +114,9 @@ function resetWords(l: QuotaLine): string {
 }
 
 /**
- * One host's quota, a section per provider: its mark and name, then a bar per window labelled "5h" or "7d" with its percent
- * and a line at the reserve. Words are in the tips. Green, amber from the reserve on, red when used up; a click opens Usage and cost.
+ * One host's quota, a row per provider: its mark and name, one bar for its fullest window with a line at the reserve, and that
+ * window's percent. Every window, its reset and the reserve are in the row's tip (and the bar's value text, for a screen
+ * reader). Green, amber from the reserve on, red when used up; a click opens Usage and cost.
  */
 function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
   const app = useApp()
@@ -144,27 +145,25 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
       type="button"
       aria-label={`Quota${many ? ` of ${host.info.name}` : ''}: open usage and cost`}
       onClick={() => toggleUsage(app, host.info.id)}
-      className="mb-1 flex w-full flex-col gap-1.5 rounded-md px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      className="mb-1 flex w-full flex-col gap-1 rounded-md px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
     >
       {many && <span className="text-xs font-medium text-muted-foreground">{host.info.name}</span>}
-      {q.sections.map((s) => (
-        <section key={s.name} aria-label={`${s.name} quota`} className="flex flex-col gap-1">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <VendorIcon vendor={s.vendor} /> {s.name}
-          </span>
-          <ul aria-label="Quota" className="flex flex-col gap-1">
-            {s.lines.map((l) => (
-              <Tip key={l.title} label={lineTip(l)}>
-                <li className="grid grid-cols-[minmax(0,3.25rem)_1fr_2.5rem] items-center gap-2 text-xs">
-                  <span className="truncate text-muted-foreground">{l.label}</span>
-                  <Meter label={`${s.name} ${l.label}`} valueText={lineTip(l)} value={l.used} tone={toneOf(l)} mark={l.reserve} />
-                  <span className={toneOf(l) === 'ok' ? 'text-right tabular-nums text-muted-foreground' : 'text-right font-semibold tabular-nums text-state-needs'}>{Math.round(l.used)}%</span>
-                </li>
-              </Tip>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <ul aria-label="Quota" className="flex flex-col gap-1">
+        {q.sections.map((s) => {
+          const w = quotaWorst(s.lines)
+          const tone = toneOf(w)
+          return (
+            <Tip key={s.name} side="right" label={<div className="flex flex-col gap-0.5">{s.lines.map((l) => <span key={l.title}>{lineTip(l)}</span>)}</div>}>
+              <li className="grid grid-cols-[auto_5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 text-xs">
+                <VendorIcon vendor={s.vendor} decorative />
+                <span className="whitespace-nowrap text-muted-foreground">{s.name}</span>
+                <Meter label={`${s.name} ${w.label}`} valueText={s.lines.map(lineTip).join('; ')} value={w.used} tone={tone} mark={w.reserve} />
+                <span className={tone === 'ok' ? 'text-right tabular-nums text-muted-foreground' : 'text-right font-semibold tabular-nums text-state-needs'}>{Math.round(w.used)}%</span>
+              </li>
+            </Tip>
+          )
+        })}
+      </ul>
     </button>
   )
 }
