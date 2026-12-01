@@ -408,7 +408,10 @@ type Run struct {
 	HeadlineSeq int64                  `protobuf:"varint,11,opt,name=headline_seq,json=headlineSeq,proto3" json:"headline_seq,omitempty"`
 	// The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
 	// repo's own mode, else the host's `mode` setting.
-	Mode          string `protobuf:"bytes,12,opt,name=mode,proto3" json:"mode,omitempty"`
+	Mode string `protobuf:"bytes,12,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
+	// "ai" (a small model wrote it) or "user" (a rename: never replaced).
+	TitleSource   string `protobuf:"bytes,13,opt,name=title_source,json=titleSource,proto3" json:"title_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -523,6 +526,13 @@ func (x *Run) GetHeadlineSeq() int64 {
 func (x *Run) GetMode() string {
 	if x != nil {
 		return x.Mode
+	}
+	return ""
+}
+
+func (x *Run) GetTitleSource() string {
+	if x != nil {
+		return x.TitleSource
 	}
 	return ""
 }
@@ -775,7 +785,10 @@ type Agent struct {
 	// plugin's as `<plugin>:<name>`. Empty for a built-in profile (the tiers, `<kind>-<tier>`) and a named model.
 	Profile string `protobuf:"bytes,49,opt,name=profile,proto3" json:"profile,omitempty"`
 	// The execution phase's profile: preset at spawn, or named at approval.
-	ExecProfile   string `protobuf:"bytes,50,opt,name=exec_profile,json=execProfile,proto3" json:"exec_profile,omitempty"`
+	ExecProfile string `protobuf:"bytes,50,opt,name=exec_profile,json=execProfile,proto3" json:"exec_profile,omitempty"`
+	// Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+	// restart keep them. 51 to 53 are taken by the open host-link PRs.
+	LaunchArgs    []string `protobuf:"bytes,54,rep,name=launch_args,json=launchArgs,proto3" json:"launch_args,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1158,6 +1171,13 @@ func (x *Agent) GetExecProfile() string {
 		return x.ExecProfile
 	}
 	return ""
+}
+
+func (x *Agent) GetLaunchArgs() []string {
+	if x != nil {
+		return x.LaunchArgs
+	}
+	return nil
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -4940,7 +4960,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vmutation_id\x18\x01 \x01(\tR\n" +
 	"mutationId\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xcb\x03\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xee\x03\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12/\n" +
@@ -4957,7 +4977,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"headlineAt\x12!\n" +
 	"\fheadline_seq\x18\v \x01(\x03R\vheadlineSeq\x12\x12\n" +
-	"\x04mode\x18\f \x01(\tR\x04mode\"\x82\x01\n" +
+	"\x04mode\x18\f \x01(\tR\x04mode\x12!\n" +
+	"\ftitle_source\x18\r \x01(\tR\vtitleSource\"\x82\x01\n" +
 	"\vRunDecision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12#\n" +
@@ -4969,7 +4990,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xe6\r\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\x87\x0e\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -5033,7 +5054,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\vexecutor_id\x180 \x01(\tR\n" +
 	"executorId\x12\x18\n" +
 	"\aprofile\x181 \x01(\tR\aprofile\x12!\n" +
-	"\fexec_profile\x182 \x01(\tR\vexecProfile\"\xa8\x03\n" +
+	"\fexec_profile\x182 \x01(\tR\vexecProfile\x12\x1f\n" +
+	"\vlaunch_args\x186 \x03(\tR\n" +
+	"launchArgs\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +

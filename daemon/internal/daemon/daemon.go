@@ -142,13 +142,15 @@ type Daemon struct {
 	notify func(agentID string)
 	rt     *runtime
 
-	setupMu    sync.Mutex // StartSetup, so two callers make one setup run
-	streamsMu  sync.Mutex
-	streams    map[string]map[uint64]context.CancelFunc
-	nextStream uint64
-	bgWG       sync.WaitGroup
-	bgMu       sync.Mutex // guards bgClosed: no goBG once close() waits
-	bgClosed   bool
+	setupMu     sync.Mutex // StartSetup, so two callers make one setup run
+	streamsMu   sync.Mutex
+	streams     map[string]map[uint64]context.CancelFunc
+	nextStream  uint64
+	bgWG        sync.WaitGroup
+	titled      sync.Map   // run id -> true: a run an AI title was tried for in this process
+	archiveTold sync.Map   // agent id -> true: a retired worker the TTL could not archive, logged once
+	bgMu        sync.Mutex // guards bgClosed: no goBG once close() waits
+	bgClosed    bool
 
 	// tailnetErr is why meshd isn't serving on the tailnet (Listen or Serve failed), for TailnetStatus.
 	tailnetErr atomic.Pointer[string]

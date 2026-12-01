@@ -256,3 +256,6 @@ func (d *Daemon) ScheduleReconcile(ctx context.Context) { d.reconcileSchedules(c
 // ScheduleNext exposes scheduleNextFire, and ScheduleSlug scheduleSlug.
 func ScheduleNext(s *v1.Schedule, t time.Time) (time.Time, error) { return scheduleNextFire(s, t) }
 func ScheduleSlug(name string) string                             { return scheduleSlug(name) }
+
+// ArchiveRetiredAt is the retired-worker TTL pass as of a time.
+func (d *Daemon) ArchiveRetiredAt(ctx context.Context, now time.Time) { d.archiveRetiredAt(ctx, now) }

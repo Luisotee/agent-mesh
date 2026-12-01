@@ -26,7 +26,7 @@ const (
 	projectGit      = 8 // repos asked of git at once
 )
 
-// ListProjects lists the repos work can start in: the git folders directly under the `repos.dir` folders, and every repo
+// ListProjects lists the repos work can start in (not the scratch repos of the setup agent and of the super projects): the git folders directly under the `repos.dir` folders, and every repo
 // an agent has worked in, each with its default branch and branches (from git, no network). With `repo` set it is that
 // one of those, fetched from its origin first, with its open pull requests read from GitHub (the workspace dialog
 // starts from one): a read-only device gets the refs last fetched and no pull requests, and only for a listed repo.
@@ -37,6 +37,11 @@ func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListP
 	paths, used, inDir, err := d.projectPaths(ctx)
 	if err != nil {
 		return nil, err
+	}
+	// The scratch repos of the setup agent and of the super projects are the daemon's own, not projects of the user's:
+	// the apps show the setup chat and the groups themselves.
+	if req.Msg.Repo == "" {
+		paths = slices.DeleteFunc(paths, func(p string) bool { return d.isSetupFolder(p) || d.isGroupFolder(p) })
 	}
 	// With `repo`, that one project, by the path the list gives it when it is listed (git's resolved top may differ
 	// through a symlink). A read-only device reads only listed projects, and updates nothing: it gets the refs last

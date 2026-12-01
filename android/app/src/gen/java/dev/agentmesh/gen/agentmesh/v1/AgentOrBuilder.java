@@ -828,4 +828,49 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getExecProfileBytes();
+
+  /**
+   * <pre>
+   * Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+   * restart keep them. 51 to 53 are taken by the open host-link PRs.
+   * </pre>
+   *
+   * <code>repeated string launch_args = 54 [json_name = "launchArgs"];</code>
+   * @return A list containing the launchArgs.
+   */
+  java.util.List<java.lang.String>
+      getLaunchArgsList();
+  /**
+   * <pre>
+   * Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+   * restart keep them. 51 to 53 are taken by the open host-link PRs.
+   * </pre>
+   *
+   * <code>repeated string launch_args = 54 [json_name = "launchArgs"];</code>
+   * @return The count of launchArgs.
+   */
+  int getLaunchArgsCount();
+  /**
+   * <pre>
+   * Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+   * restart keep them. 51 to 53 are taken by the open host-link PRs.
+   * </pre>
+   *
+   * <code>repeated string launch_args = 54 [json_name = "launchArgs"];</code>
+   * @param index The index of the element to return.
+   * @return The launchArgs at the given index.
+   */
+  java.lang.String getLaunchArgs(int index);
+  /**
+   * <pre>
+   * Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
+   * restart keep them. 51 to 53 are taken by the open host-link PRs.
+   * </pre>
+   *
+   * <code>repeated string launch_args = 54 [json_name = "launchArgs"];</code>
+   * @param index The index of the element to return.
+   * @return The launchArgs at the given index.
+   */
+  com.google.protobuf.ByteString
+      getLaunchArgsBytes(int index);
 }
