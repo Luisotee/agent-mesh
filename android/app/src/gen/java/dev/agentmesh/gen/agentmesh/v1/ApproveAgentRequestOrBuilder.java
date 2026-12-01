@@ -192,4 +192,14 @@ public interface ApproveAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getProfileBytes();
+
+  /**
+   * <pre>
+   * Mark the worker's PR security-sensitive from now on (see SpawnAgentRequest.security); false leaves it as it is.
+   * </pre>
+   *
+   * <code>bool security = 12 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }

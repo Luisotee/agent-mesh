@@ -136,6 +136,10 @@ message Ask {
   // steps are not counted as rounds.
   int32 relay_step = 25;
   string relay_of = 26;
+  // A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+  // It is no round of the PR's (it uses none of `review.rounds.<size>`), and the PR's outcome line stays NEEDS YOU
+  // until its findings are judged.
+  bool security = 27;
 }
 
 message AskRequest {
@@ -182,6 +186,12 @@ message AskRequest {
   // review" note are set for you). Run it again once the author has pushed the fixes of the last step; at most
   // 3 steps.
   bool relay = 18;
+  // A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+  // installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+  // blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+  // A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
+  // repo. It is no round and no relay step, and it may be asked beside either.
+  bool security = 22;
   // With `peers`: continue each named peer's last conversation (this run's agent, or an earlier run's resumed) on that
   // conversation's own CLI, instead of a fresh asker; a peer with none is asked fresh, and the answer says so. Never
   // the default: ask fresh unless the earlier answer's context is what the question needs. `tier`, `model` and `effort`

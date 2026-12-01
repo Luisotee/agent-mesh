@@ -1196,6 +1196,56 @@ public  final class AskRequest extends
     relay_ = false;
   }
 
+  public static final int SECURITY_FIELD_NUMBER = 22;
+  private boolean security_;
+  /**
+   * <pre>
+   * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+   * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+   * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
+   * repo. It is no round and no relay step, and it may be asked beside either.
+   * </pre>
+   *
+   * <code>bool security = 22 [json_name = "security"];</code>
+   * @return The security.
+   */
+  @java.lang.Override
+  public boolean getSecurity() {
+    return security_;
+  }
+  /**
+   * <pre>
+   * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+   * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+   * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
+   * repo. It is no round and no relay step, and it may be asked beside either.
+   * </pre>
+   *
+   * <code>bool security = 22 [json_name = "security"];</code>
+   * @param value The security to set.
+   */
+  private void setSecurity(boolean value) {
+    
+    security_ = value;
+  }
+  /**
+   * <pre>
+   * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+   * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+   * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
+   * repo. It is no round and no relay step, and it may be asked beside either.
+   * </pre>
+   *
+   * <code>bool security = 22 [json_name = "security"];</code>
+   */
+  private void clearSecurity() {
+
+    security_ = false;
+  }
+
   public static final int CONTINUE_FIELD_NUMBER = 19;
   private boolean continue_;
   /**
@@ -2688,6 +2738,58 @@ public  final class AskRequest extends
 
     /**
      * <pre>
+     * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+     * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+     * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
+     * repo. It is no round and no relay step, and it may be asked beside either.
+     * </pre>
+     *
+     * <code>bool security = 22 [json_name = "security"];</code>
+     * @return The security.
+     */
+    @java.lang.Override
+    public boolean getSecurity() {
+      return instance.getSecurity();
+    }
+    /**
+     * <pre>
+     * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+     * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+     * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
+     * repo. It is no round and no relay step, and it may be asked beside either.
+     * </pre>
+     *
+     * <code>bool security = 22 [json_name = "security"];</code>
+     * @param value The security to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecurity(boolean value) {
+      copyOnWrite();
+      instance.setSecurity(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+     * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+     * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
+     * repo. It is no round and no relay step, and it may be asked beside either.
+     * </pre>
+     *
+     * <code>bool security = 22 [json_name = "security"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecurity() {
+      copyOnWrite();
+      instance.clearSecurity();
+      return this;
+    }
+
+    /**
+     * <pre>
      * With `peers`: continue each named peer's last conversation (this run's agent, or an earlier run's resumed) on that
      * conversation's own CLI, instead of a fresh asker; a peer with none is asked fresh, and the answer says so. Never
      * the default: ask fresh unless the earlier answer's context is what the question needs. `tier`, `model` and `effort`
@@ -2929,12 +3031,13 @@ public  final class AskRequest extends
             "continue_",
             "profile_",
             "question_",
+            "security_",
           };
           java.lang.String info =
-              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
-              "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208";
+              "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

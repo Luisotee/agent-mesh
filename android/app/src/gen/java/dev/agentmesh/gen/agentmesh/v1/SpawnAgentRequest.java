@@ -1557,6 +1557,50 @@ public  final class SpawnAgentRequest extends
 
   }
 
+  public static final int SECURITY_FIELD_NUMBER = 23;
+  private boolean security_;
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+   * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+   * until that is judged. A worker only.
+   * </pre>
+   *
+   * <code>bool security = 23 [json_name = "security"];</code>
+   * @return The security.
+   */
+  @java.lang.Override
+  public boolean getSecurity() {
+    return security_;
+  }
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+   * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+   * until that is judged. A worker only.
+   * </pre>
+   *
+   * <code>bool security = 23 [json_name = "security"];</code>
+   * @param value The security to set.
+   */
+  private void setSecurity(boolean value) {
+    
+    security_ = value;
+  }
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+   * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+   * until that is judged. A worker only.
+   * </pre>
+   *
+   * <code>bool security = 23 [json_name = "security"];</code>
+   */
+  private void clearSecurity() {
+
+    security_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SpawnAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3223,6 +3267,52 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+     * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+     * until that is judged. A worker only.
+     * </pre>
+     *
+     * <code>bool security = 23 [json_name = "security"];</code>
+     * @return The security.
+     */
+    @java.lang.Override
+    public boolean getSecurity() {
+      return instance.getSecurity();
+    }
+    /**
+     * <pre>
+     * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+     * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+     * until that is judged. A worker only.
+     * </pre>
+     *
+     * <code>bool security = 23 [json_name = "security"];</code>
+     * @param value The security to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecurity(boolean value) {
+      copyOnWrite();
+      instance.setSecurity(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+     * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+     * until that is judged. A worker only.
+     * </pre>
+     *
+     * <code>bool security = 23 [json_name = "security"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecurity() {
+      copyOnWrite();
+      instance.clearSecurity();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -3262,12 +3352,13 @@ public  final class SpawnAgentRequest extends
             "host_",
             "launch_",
             "group_",
+            "security_",
           };
           java.lang.String info =
-              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
-              "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208";
+              "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

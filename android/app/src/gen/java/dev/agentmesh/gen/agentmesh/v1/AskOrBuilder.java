@@ -366,4 +366,16 @@ public interface AskOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRelayOfBytes();
+
+  /**
+   * <pre>
+   * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+   * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
+   * until its findings are judged.
+   * </pre>
+   *
+   * <code>bool security = 27 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }
