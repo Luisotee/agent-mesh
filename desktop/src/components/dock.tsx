@@ -1,20 +1,17 @@
-import { ChevronDown, ChevronUp, Columns2, Eye, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Columns2, X } from 'lucide-react'
 import { AnimatePresence, m } from 'motion/react'
 import { memo, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Chip, Chips } from '@/components/ui/chip'
 import { useApp, useAppState } from '@/context'
 import { isActive } from '@/active'
-import { activityMs, ago, dockTiles, sameTile, sentLabel, treeTiles, type Tile } from '@/dock'
-import { roleLabel, repoName, statusSentence } from '@/derive'
+import { doneLong, dockTiles, sameTile, treeTiles, type Tile } from '@/dock'
 import { useHostViews, useNow, useWorkersBusy } from '@/hooks'
+import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
-import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
-import { helpersLabel } from '@/sidebar'
-import { AgentStateIcon } from './state-icon'
-import { ModelBadge } from './model-badge'
+import type { Agent } from '@/gen/agentmesh/v1/types_pb'
+import { CardFoot, CardProgress, CardStage, CardTitle, StageEdge } from './agent-card'
 import { Tip } from '@/components/ui/tooltip'
 
 /**
@@ -34,7 +31,8 @@ export function Dock() {
   const views = useHostViews(hosts)
   const now = useNow()
   const runId = useMemo(() => views.find((v) => v.hostId === hostId)?.agents[agentId ?? '']?.runId, [views, hostId, agentId])
-  const all = useMemo(() => dockTiles(views, { newTiles, dismissed }, now), [views, newTiles, dismissed, now])
+  // A card that reported done leaves after about a minute instead of taking a slot (the open agent stays); Watch all still lists it.
+  const all = useMemo(() => dockTiles(views, { newTiles, dismissed }, now).filter((t) => !doneLong(t, now) || (t.hostId === hostId && t.agent.id === agentId)), [views, newTiles, dismissed, now, hostId, agentId])
   const shown = useMemo(() => treeTiles(all, hostId && runId ? { hostId, runId } : undefined), [all, hostId, runId])
   // Only what is live shows; the idle ones rest behind a count (a lead and the open agent always show). A tile whose
   // agent is idle stays while a reviewer or asker folded into it works. Asking for the resting ones holds for this run
@@ -67,16 +65,13 @@ export function Dock() {
         {needs > 0 && <Badge className="border-state-needs text-state-needs">{needs} need you</Badge>}
         {fresh > 0 && <Badge className="border-primary text-primary">{fresh} new</Badge>}
         {!open && badge > 0 && <Badge role="status" className="border-primary text-primary">{badge} started</Badge>}
-        <Button size="sm" variant="ghost" className="ml-auto h-6 gap-1 px-1.5 text-xs" onClick={() => app.openWatch(true)}>
-          <Eye className="size-3.5" /> Watch all
-        </Button>
       </header>
       {open && (
         <ul aria-label="Agents in the dock" className="flex gap-2 overflow-x-auto px-3 pt-1 pb-2.5">
           {tiles.length === 0 && <li className="list-none py-3 text-xs text-muted-foreground">{runId ? 'Nothing in this run is live.' : 'No live leads.'}</li>}
           <AnimatePresence initial={false}>
             {listed.map(({ tile: t, helpers }) => (
-              <DockTile key={t.key} tile={t} helpers={helpers} now={now} many={hosts.length > 1} selected={t.hostId === hostId && t.agent.id === agentId} />
+              <DockTile key={t.key} tile={t} helpers={helpers} host={hosts.find((h) => h.info.id === t.hostId)} many={hosts.length > 1} selected={t.hostId === hostId && t.agent.id === agentId} />
             ))}
           </AnimatePresence>
         </ul>
@@ -85,12 +80,10 @@ export function Dock() {
   )
 }
 
-const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: { tile: Tile; helpers: Agent[]; now: number; many: boolean; selected: boolean }) {
+const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: Tile; helpers: Agent[]; host?: HostRuntime; many: boolean; selected: boolean }) {
   const app = useApp()
   const a = tile.agent
   const workers = useWorkersBusy(tile.hostId, a)
-  const last = activityMs(a)
-  const when = last ? ago(last, now + tile.clockSkewMs) : ''
   return (
     <m.li
       initial={{ opacity: 0, scale: 0.96 }}
@@ -106,33 +99,21 @@ const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: 
         selected && 'bg-accent',
       )}
     >
-      {/* The project's hue along the top, breathing while the agent works. */}
-      <span aria-hidden className={cn('absolute inset-x-0 top-0 h-0.5 bg-identity', a.state === AgentState.WORKING && 'animate-working motion-reduce:animate-none')} />
+      <StageEdge tile={tile} />
+      {/* The whole card opens the agent: a stretched button under the lines, so the stage word on top can be a link of its own. */}
       <button
         type="button"
+        aria-label={`Open ${a.name}`}
         onClick={() => app.selectAgent(tile.hostId, a.id)}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg p-2.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="flex items-center gap-1.5 pr-5">
-          <AgentStateIcon hostId={tile.hostId} agent={a} />
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
-          {tile.isNew && <Badge className="border-primary text-primary">new</Badge>}
-        </span>
-        {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
-        <ModelBadge kind={a.kind} model={a.model} effort={a.effort} />
-        <Chips>
-          <Chip>{roleLabel(a)}</Chip>
-          <Chip>{repoName(a.repo)}</Chip>
-          {many && <Chip>{tile.hostName}</Chip>}
-          {helpers.length > 0 && <Chip>{helpersLabel(helpers)}</Chip>}
-        </Chips>
-        <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait, workers)}</span>
-        <span className="flex min-w-0 gap-2 truncate text-xs text-muted-foreground">
-          {tile.lastSent && <span className="truncate">{sentLabel(tile.lastSent)}</span>}
-          {when && <span className="ml-auto shrink-0 tabular-nums">{when}</span>}
-          {!tile.lastSent && !when && ' '}
-        </span>
-      </button>
+        className="absolute inset-0 rounded-lg outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <span className="pointer-events-none flex min-w-0 flex-1 flex-col gap-1 p-2.5 [&_button]:pointer-events-auto">
+        <CardTitle tile={tile} reserve="pr-10" />
+        <CardStage tile={tile} workers={workers} />
+        <CardProgress tile={tile} host={host} />
+        <CardFoot tile={tile} many={many} />
+      </span>
+      {tile.isNew && <Badge className="absolute top-1.5 right-1.5 border-primary text-primary group-hover:hidden group-focus-within:hidden">new</Badge>}
       <Tip label="Show beside the open agent">
         <button
           type="button"
@@ -155,4 +136,4 @@ const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: 
       </Tip>
     </m.li>
   )
-}, (a, b) => a.now === b.now && a.many === b.many && a.selected === b.selected && a.helpers.length === b.helpers.length && a.helpers.every((h, i) => h === b.helpers[i]) && sameTile(a.tile, b.tile))
+}, (a, b) => a.host === b.host && a.many === b.many && a.selected === b.selected && a.helpers.length === b.helpers.length && a.helpers.every((h, i) => h === b.helpers[i]) && sameTile(a.tile, b.tile))
