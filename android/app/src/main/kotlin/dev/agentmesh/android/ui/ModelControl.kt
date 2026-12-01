@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.EFFORTS
+import dev.agentmesh.android.derive.currentModel
 import dev.agentmesh.android.derive.familiesOf
 import dev.agentmesh.android.derive.Vendor
 import dev.agentmesh.android.derive.modelChoices
@@ -46,6 +47,7 @@ import dev.agentmesh.android.derive.modelLabel
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.providersOf
+import dev.agentmesh.android.derive.vendorOfKind
 import dev.agentmesh.android.derive.vendorOfModel
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import kotlinx.coroutines.CancellationException
@@ -102,7 +104,8 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
     val models = remember(state.settings, agent.kind, families) { modelChoices(state.settings, agent.kind, families) }
     val providers = remember(agent.kind, agent.model, models) { providersOf(agent.kind, agent.model, models) }
     val shown = provider ?: providers.first()
-    val ofProvider = models.filter { vendorOfModel(it) == shown || (providers.size == 1 && vendorOfModel(it) == Vendor.Other) }
+    val ofProvider = models.filter { vendorOfModel(it) == shown || (vendorOfModel(it) == Vendor.Other && shown == vendorOfKind(agent.kind)) }
+    val current = currentModel(agent.model, models)
     val connected = state.conn is dev.agentmesh.android.store.ConnState.Ready
     fun pick(model: String = "", effort: String = "") {
         if (busy) return
@@ -145,7 +148,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onDismiss: () -
                 }
                 item { GroupLabel("Model") }
                 items(ofProvider) { m ->
-                    ChoiceRow(modelLabel(m), checked = agent.model.equals(m, ignoreCase = true), enabled = connected && !busy, tag = "model-$m") { pick(model = m) }
+                    ChoiceRow(modelLabel(m), checked = m == current, enabled = connected && !busy, tag = "model-$m") { pick(model = m) }
                 }
                 item {
                     Row(Modifier.fillMaxWidth().clickable(enabled = connected && !busy) { typing = !typing }.padding(horizontal = 20.dp, vertical = 10.dp)) {

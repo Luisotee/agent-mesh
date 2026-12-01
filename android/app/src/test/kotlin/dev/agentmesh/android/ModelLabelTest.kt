@@ -1,6 +1,7 @@
 package dev.agentmesh.android
 
 import dev.agentmesh.android.derive.Vendor
+import dev.agentmesh.android.derive.currentModel
 import dev.agentmesh.android.derive.modelChoices
 import dev.agentmesh.android.derive.modelLabel
 import dev.agentmesh.android.derive.providersOf
@@ -39,6 +40,13 @@ class ModelLabelTest {
         )
         assertEquals(listOf("haiku", "sonnet", "opus"), modelChoices(settings, "claude", emptyList()))
         assertEquals(listOf("hydrogen", "neon"), modelChoices(settings, "agy", listOf("Hydrogen", "neon")))
+    }
+
+    @Test fun `the listed model an agent runs on is the longest name its model contains`() {
+        assertEquals("opus", currentModel("claude-opus-5-5", listOf("opus", "sonnet")))
+        assertEquals("gpt-5-codex", currentModel("openai/gpt-5-codex", listOf("gpt-5", "gpt-5-codex")))
+        assertEquals(null, currentModel("", listOf("opus")))
+        assertEquals(null, currentModel("kimi-k2", listOf("opus")))
     }
 
     @Test fun `the providers start with the agent's own`() {

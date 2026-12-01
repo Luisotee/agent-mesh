@@ -90,6 +90,12 @@ fun modelChoices(settings: Map<String, Setting>, kind: String, families: List<St
 }
 
 /** The providers of [models], the agent's own first, in the order each first appears. */
+/** The listed model an agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`). */
+fun currentModel(model: String, models: List<String>): String? {
+    val m = model.lowercase()
+    return models.filter { m.isNotEmpty() && m.contains(it.lowercase()) }.maxByOrNull { it.length }
+}
+
 fun providersOf(kind: String, model: String, models: List<String>): List<Vendor> {
     val own = if (model.isNotEmpty()) vendorOfModel(model) else vendorOfKind(kind)
     val out = ArrayList<Vendor>()

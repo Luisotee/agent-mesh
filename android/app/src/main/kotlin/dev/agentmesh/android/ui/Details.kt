@@ -67,7 +67,7 @@ fun DetailsSheet(
                     Text("${roleLabel(agent.role)} · ${statusSentence(agent, waits[agent.id])}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (agent.runId.isNotEmpty()) RunBlock(runtime, agent.runId, agent.repo, canAct) { id -> state.agents[id]?.let(onOpen) }
+            if (agent.runId.isNotEmpty()) RunBlock(runtime, agent.runId, row?.lead?.repo?.ifEmpty { agent.repo } ?: agent.repo, canAct) { id -> state.agents[id]?.let(onOpen) }
             PullRequestsSection(runtime, agent.id, canAct)
             if (row != null) AgentsSection(row, agent, waits, onOpen)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
