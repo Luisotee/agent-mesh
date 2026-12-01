@@ -791,8 +791,8 @@ func TestAWorkerThatMovedToAnotherBranchStillReviewsItsPR(t *testing.T) {
 }
 
 // A worker that stacks PRs names its branches `mesh/<run>/<slug>`, `<slug>-2`, `<slug>-3`: registered on one, it opens
-// the next from a worktree that has moved on. Its series is its own; another run's, a longer slug's and a series
-// another worker is registered on are not.
+// the next from a worktree that has moved on. Its series is its own, and so is any other branch of its run that no other
+// agent owns; another run's branch and a branch another worker is registered on are not.
 func TestAWorkersOwnStackedPRsAreItsOwn(t *testing.T) {
 	t.Parallel()
 	a := startAuthor(t, "")
@@ -808,8 +808,13 @@ func TestAWorkersOwnStackedPRsAreItsOwn(t *testing.T) {
 	}
 	parts := strings.Split(series, "/")
 	a.movedAskRefused(t, "another run's series", "mesh/other-run/"+parts[2]+"-3")
-	a.movedAskRefused(t, "a different slug that begins with its own", series+"-ui")
-	a.movedAskRefused(t, "a different slug", series+"x-3")
+	for _, head := range []string{series + "-ui", series + "x-3"} { // another slug of its run: its own second PR
+		a.pr.headRef = head
+		a.pr.push(t, "another branch of its run "+head)
+		if _, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "small", Kind: "claude"}); code(err) == connect.CodePermissionDenied {
+			t.Errorf("another branch of its run, %s: %v", head, err)
+		}
+	}
 	// Another worker registered on a branch of the series owns it: its PR is not this worker's.
 	other := a.reviewWorld.spawnUnder(t, a.asRoot, parts[2]+"-5", &v1.SpawnAgentRequest{About: "test worker", Repo: a.pr.repo})
 	if other.Branch != series+"-5" {
@@ -871,10 +876,9 @@ func TestAMovedBranchIsTheWorkersOwnOnlyWhenNothingMakesItAnothers(t *testing.T)
 	})
 }
 
-// A worker that opens a PR from a worktree it made itself, on another branch of its run (`mesh/<run>/<other>`), reviews
-// it: the branch is checked out in a linked worktree of the repo, or its report names the PR, and no other agent owns
-// it. A branch of another run, one nothing ties to the worker, the repo's main checkout, and one another agent owns are
-// still the root's.
+// A worker that opens a second PR on another branch of its run (`mesh/<run>/<other>`), from a worktree it made or
+// from a branch it has moved off, reviews it when no other agent owns it. A branch of another run, the one the repo's
+// main checkout is on, and one another agent owns are still the root's.
 func TestAWorkerReviewsAPRFromAnotherBranchOfItsRunThatItMade(t *testing.T) {
 	t.Parallel()
 	newBranch := func(a *authorWorld, branch string, checkout bool) string {
@@ -909,9 +913,14 @@ func TestAWorkerReviewsAPRFromAnotherBranchOfItsRunThatItMade(t *testing.T) {
 	})
 	t.Run("not checked out anywhere", func(t *testing.T) {
 		a := startAuthor(t, "")
+		a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
 		head := "mesh/" + a.worker.RunId + "/extra"
 		newBranch(a, head, false)
-		refused(a, "a branch of its run nothing ties to it", head)
+		a.pr.headRef = head
+		a.pr.push(t, "a second PR from a branch it moved off")
+		if _, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "small", Reviewers: "auto"}); err != nil {
+			t.Fatalf("a PR from another branch of its run that no agent owns: %v", err)
+		}
 	})
 	t.Run("the main checkout", func(t *testing.T) {
 		a := startAuthor(t, "")
@@ -993,12 +1002,17 @@ func TestAWorkerReviewsAPRFromAnotherBranchOfItsRunThatItMade(t *testing.T) {
 	})
 	t.Run("a worktree that was removed", func(t *testing.T) {
 		a := startAuthor(t, "")
+		a.set(t, "review.reviewers.small", []any{[]any{"claude"}})
 		head := "mesh/" + a.worker.RunId + "/extra"
 		dir := newBranch(a, head, true)
 		if err := os.RemoveAll(dir); err != nil { // gone without `git worktree remove`: git still lists it, as prunable
 			t.Fatal(err)
 		}
-		refused(a, "a branch no worktree has any more", head)
+		a.pr.headRef = head
+		a.pr.push(t, "its branch outlives its worktree")
+		if _, err := a.ask(t, &v1.AskRequest{Review: "7", Size: "small", Reviewers: "auto"}); err != nil {
+			t.Fatalf("a branch of its run whose worktree is gone: %v", err)
+		}
 	})
 	t.Run("its own worktree on a branch with no commit of its own", func(t *testing.T) {
 		a := startAuthor(t, "")
