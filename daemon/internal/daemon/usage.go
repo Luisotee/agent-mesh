@@ -1049,7 +1049,9 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			Resets:      row.Resets,
 			AtReserve:   atReserve,
 			ReviewsOnly: !stale && !atReserve && alimits.reviews < 100 && row.Left <= int(math.Round(100-alimits.reviews)),
-			Worth:       d.worth(r, agyPool(row), float64(row.Left)),
+		}
+		if !stale { // a window that reset since the reading is worth nothing more than it read
+			ar.Worth = d.worth(r, agyPool(row), float64(row.Left))
 		}
 		if at := agyAt; !at.IsZero() {
 			if rt, ok := parseAgyReset(row.Resets, at); ok {

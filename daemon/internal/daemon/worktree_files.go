@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
@@ -343,6 +345,14 @@ func clearAgyMeshHooks(ctx context.Context, worktree string) error {
 type roFences struct {
 	Files []string `json:"files"`
 	Dirs  []string `json:"dirs"`
+	// Neutral is what replaced each file, kept so the fences can be put back after the worktree moves to a new head.
+	Neutral []neutralSpec `json:"neutral,omitempty"`
+}
+
+type neutralSpec struct {
+	Path    string `json:"path"`
+	Content []byte `json:"content"`
+	Mode    uint32 `json:"mode"`
 }
 
 func roFencesFile(agentDir string) string { return filepath.Join(agentDir, "ro-fences.json") }
@@ -399,7 +409,9 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 		return err
 	}
 	quarantine := filepath.Join(agentDir, "quarantine")
-	move := func(rel string) error {
+	var moveAs func(rel, as string) error
+	move := func(rel string) error { return moveAs(rel, rel) }
+	moveAs = func(rel, as string) error {
 		src := filepath.Join(worktree, filepath.FromSlash(rel))
 		if _, err := os.Lstat(src); err != nil {
 			return nil // nothing there (or unreadable parent): the neutral file is created, nothing to keep
@@ -407,12 +419,12 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 		if err := inside(realWT, src); err != nil {
 			return err
 		}
-		dst := filepath.Join(quarantine, filepath.FromSlash(rel))
+		dst := filepath.Join(quarantine, filepath.FromSlash(as))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 			return err
 		}
 		if _, err := os.Lstat(dst); err == nil {
-			return fmt.Errorf("quarantine already holds %s", rel)
+			return fmt.Errorf("quarantine already holds %s", as)
 		}
 		return os.Rename(src, dst)
 	}
@@ -442,12 +454,20 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 			}
 		}
 		st.Files = addUnique(st.Files, rel)
+		st.Neutral = append(st.Neutral, neutralSpec{Path: rel, Content: f.Content, Mode: f.Mode})
 		if err := writeROFences(agentDir, st); err != nil { // recorded as it goes: a failure midway still restores
 			return err
 		}
 	}
-	if kind == opencode.Kind && !slicesContains(st.Dirs, ".opencode") {
+	if kind == opencode.Kind {
 		if _, err := os.Lstat(filepath.Join(worktree, ".opencode")); err == nil {
+			// One that reappeared after the original was set aside (a checkout of a newer head wrote it) is as untrusted:
+			// it goes to the quarantine too, under a name of its own, and stays there.
+			listed := slicesContains(st.Dirs, ".opencode")
+			as := ".opencode"
+			if listed {
+				as = fmt.Sprintf(".opencode~%d", time.Now().UnixNano())
+			}
 			out, _ := git(ctx, worktree, "ls-files", "-z", "--", ".opencode")
 			for _, p := range strings.Split(out, "\x00") {
 				if p = strings.TrimSpace(p); p != "" {
@@ -456,12 +476,14 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 					}
 				}
 			}
-			if err := move(".opencode"); err != nil {
+			if err := moveAs(".opencode", as); err != nil {
 				return err
 			}
-			st.Dirs = addUnique(st.Dirs, ".opencode")
-			if err := writeROFences(agentDir, st); err != nil {
-				return err
+			if !listed {
+				st.Dirs = addUnique(st.Dirs, ".opencode")
+				if err := writeROFences(agentDir, st); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -623,4 +645,34 @@ func pruneEmptyParents(worktree, p string) {
 			return
 		}
 	}
+}
+
+// moveFencedWorktree is moveWorktree for a reviewer whose worktree holds fences. A tracked file set aside is marked
+// skip-worktree, which makes a checkout of a head that changes it fail, and a newer head's own config files are not the
+// ones set aside: the fences are lifted for the checkout and put back on the new head (from what was recorded), so
+// what the head adds is set aside as the first one's was.
+func (d *Daemon) moveFencedWorktree(ctx context.Context, a *v1.Agent, from, head string) string {
+	agentDir := d.paths.Agent(a.Id)
+	st, err := readROFences(agentDir)
+	if err != nil || (len(st.Files) == 0 && len(st.Dirs) == 0) || a.State == v1.AgentState_AGENT_STATE_WORKING {
+		return moveWorktree(ctx, a, from, head)
+	}
+	var files []*adapterv1.WorktreeFile
+	for _, n := range st.Neutral {
+		files = append(files, &adapterv1.WorktreeFile{Path: n.Path, Content: n.Content, Mode: n.Mode, GitExclude: true})
+	}
+	var why string
+	if err := restoreReadOnlyFences(ctx, agentDir, a.Worktree); err != nil {
+		// Some of it is back: the record goes, and what is still set aside is found there when the fences are applied.
+		_ = os.Remove(roFencesFile(agentDir))
+		why = "its fences could not be lifted for the move"
+	} else {
+		why = moveWorktree(ctx, a, from, head)
+	}
+	if err := applyReadOnlyFences(ctx, agentDir, a.Worktree, a.Kind, files); err != nil {
+		d.log.Warn("fencing a moved worktree", "agent", a.Name, "err", err)
+	} else if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {
+		d.log.Warn("fencing a moved worktree", "agent", a.Name, "err", err)
+	}
+	return why
 }
