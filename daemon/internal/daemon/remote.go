@@ -122,6 +122,8 @@ func (d *Daemon) remoteRun(ctx context.Context, h *v1.Host, run *v1.Run) (remote
 		return tx.PutRemoteRun(created)
 	}); err != nil {
 		_ = os.Remove(d.paths.RemoteRunLink(l.HostID, l.RunID))
+		// The guest run exists on the host with a live bridge token that nothing here remembers now: close it.
+		_, _ = c.Mesh.CloseGuestRun(ctx, connect.NewRequest(&v1.CloseGuestRunRequest{RunId: l.RunID}))
 		c.HTTP.CloseIdleConnections()
 		return remoteRunLink{}, nil, err
 	}
@@ -584,12 +586,15 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 				continue
 			}
 			if msg.ToId == l.BridgeAgentID {
+				// Read before the lookup: a spawn that ends after the refresh below has stored its row by then, and
+				// one still running when this is read began before B's worker existed.
+				sp := d.spawning(local.LocalRunId)
 				mirror, err := mirrorByRemote(r, h, local.LocalRunId, msg.From.GetId(), byRemote)
 				if err != nil {
 					return err
 				}
 				if mirror == nil {
-					if d.spawning(local.LocalRunId) {
+					if sp {
 						return nil // its spawn is still being stored here: retry this message next tick
 					}
 					*after = msg.Id
@@ -604,11 +609,12 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			}
 			// An answer or task the root on B sent to a mirrored worker: keep it in this host's trace too (an
 			// approval written by B has no other way to show here). Dedupe skips the copies this host sent.
+			sp := d.spawning(local.LocalRunId)
 			mirror, err := mirrorByRemote(r, h, local.LocalRunId, msg.ToId, byRemote)
 			if err != nil {
 				return err
 			}
-			if mirror == nil && msg.From.GetId() == l.BridgeAgentID && d.spawning(local.LocalRunId) {
+			if mirror == nil && msg.From.GetId() == l.BridgeAgentID && sp {
 				return nil
 			}
 			if mirror == nil || msg.From.GetId() != l.BridgeAgentID {

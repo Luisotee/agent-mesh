@@ -116,6 +116,11 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		ourRelay = d.cfg.Relay.Token != ""
 	}
 	directURL := strings.TrimSpace(req.Msg.DirectUrl)
+	if directURL != "" {
+		if err := pairing.CheckDirectURL(directURL); err != nil {
+			return nil, invalid("%v", err)
+		}
+	}
 	if directURL == "" {
 		directURL = d.tailnetDirectURL(ctx)
 	}
@@ -125,8 +130,9 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		}
 	}
 	if directURL != "" {
+		// Only the caller's own value is its mistake (above); an address this host derived is a host problem.
 		if err := pairing.CheckDirectURL(directURL); err != nil {
-			return nil, invalid("%v", err)
+			return nil, failedPrecondition("this host's own address is unusable for a link: %v", err)
 		}
 	}
 	if relayURL == "" && directURL == "" {
