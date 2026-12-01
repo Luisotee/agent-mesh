@@ -16,6 +16,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
@@ -184,7 +185,10 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 // tabs become spaces (a typed newline would submit the first line alone).
 func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error {
 	if !strings.ContainsAny(text, "\n\t") {
-		return d.typeLine(ctx, a.TerminalId, text)
+		if err := d.typeLine(ctx, a.TerminalId, text); err != nil {
+			return err
+		}
+		return d.confirmBareSlash(ctx, a, text)
 	}
 	if !d.rt.adapters.HasCapability(a.Kind, claude.CapBracketedPaste) {
 		flat := strings.ReplaceAll(text, "\t", " ")
@@ -209,6 +213,22 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 		}
 	}
 	return err
+}
+
+// confirmBareSlash presses the second Enter OpenCode's `/` popup asks for. A prompt-template command typed bare
+// (`/init`, `/review`, a custom one) has its first Enter swallowed to complete the command into the box (live on
+// 1.19.6), so the box still reads the command: Enter again submits it. An action command runs on the first Enter and
+// leaves the box empty, and a command with an argument is no bare one.
+func (d *Daemon) confirmBareSlash(ctx context.Context, a *v1.Agent, text string) error {
+	if a.Kind != opencode.Kind || !strings.HasPrefix(text, "/") || strings.ContainsAny(text, " \t\n") {
+		return nil
+	}
+	time.Sleep(d.rt.cfg.DeliveryDelay)
+	box := d.readInputBox(ctx, a, "")
+	if box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || squeezed(box.GetText()) != text {
+		return nil
+	}
+	return d.pressEnter(ctx, a.TerminalId)
 }
 
 // clearInputBox empties an agent's input box with Ctrl-U (which clears the line the cursor is on: a draft of several

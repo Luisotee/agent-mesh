@@ -2,7 +2,7 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
-import dev.agentmesh.gen.agentmesh.v1.Profile
+import dev.agentmesh.gen.agentmesh.v1.Setting
 
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
@@ -44,10 +44,62 @@ fun tiersOf(settingKeys: Collection<String>, kind: String): List<String> {
     return if (found.isNotEmpty()) found.toList() else FALLBACK_TIERS
 }
 
-/** What a spawn or switch sends for a profile: a plugin's is `<plugin>:<name>`, a user's its name. */
-fun profileRefOf(p: Profile): String = if (p.source.startsWith("plugin:")) "${p.source.removePrefix("plugin:")}:${p.name}" else p.name
+private val BRANDS = mapOf("deepseek" to "DeepSeek", "gpt" to "GPT", "glm" to "GLM", "minimax" to "MiniMax", "mimo" to "MiMo", "xai" to "xAI")
+private val ONE_OR_TWO_DIGITS = Regex("\\d{1,2}")
 
-/** The host's own and plugins' profiles for a CLI: a built-in is in the tier list, and a shadowed or ambiguous
- * name would send a different profile than the one picked. */
-fun profilesOf(profiles: List<Profile>, kind: String): List<Profile> =
-    profiles.filter { it.kind == kind && it.source != "tier" && it.error.isEmpty() && it.shadowedBy.isEmpty() }
+/**
+ * A model id as a short label ("claude-opus-5-5" is "Opus 5.5", "opencode-go/deepseek-v4.1-flash" is "DeepSeek V4.1
+ * Flash"); nothing is the CLI's own default. The cases are `shared/model-label/cases.json`, held to by the desktop's
+ * `modelLabel` too (`ModelLabelTest`).
+ */
+fun modelLabel(model: String): String {
+    var m = model.trim().lowercase()
+    if (m.isEmpty()) return "CLI default"
+    m = m.substringAfterLast('/').removePrefix("claude-").replace(Regex("-\\d{8}$"), "").removeSuffix("-free")
+    val words = ArrayList<String>()
+    for (w in m.split('-').filter { it.isNotEmpty() }) {
+        val last = words.lastOrNull()
+        // `5-5` is one version, 5.5.
+        if (last != null && ONE_OR_TWO_DIGITS.matches(w) && ONE_OR_TWO_DIGITS.matches(last)) words[words.lastIndex] = "$last.$w" else words.add(w)
+    }
+    return words.joinToString(" ") { w ->
+        BRANDS[w] ?: if (Regex("^v\\d").containsMatchIn(w)) w.uppercase() else w.replaceFirstChar { it.uppercase() }
+    }
+}
+
+/** "Opus 5.5 · high" for a card: the model's label (or "claude default" when it has none) and the effort when it has one. */
+fun modelLine(a: Agent): String =
+    listOf(if (a.model.isEmpty()) "${a.kind} default" else modelLabel(a.model), a.effort).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/**
+ * The models to offer an agent of a CLI: the ones its tiers try (`tiers.<cli>.<tier>.model`, a list of ids, which is how
+ * Claude's opus, sonnet, haiku and fable are known: its CLI lists none) and the host's own list (`CheckModels`), once each.
+ */
+fun modelChoices(settings: Map<String, Setting>, kind: String, families: List<String>): List<String> {
+    val out = ArrayList<String>()
+    fun add(m: String) { if (m.isNotEmpty() && out.none { it.equals(m, ignoreCase = true) }) out.add(m) }
+    val key = Regex("^tiers\\.([^.]+)\\.[^.]+\\.model$")
+    for ((k, s) in settings) {
+        if (key.find(k)?.groupValues?.get(1) != kind || !s.hasValue()) continue
+        val v = s.value
+        if (v.hasListValue()) v.listValue.valuesList.forEach { if (it.hasStringValue()) add(it.stringValue) }
+        else if (v.hasStringValue()) add(v.stringValue)
+    }
+    families.forEach(::add)
+    return out
+}
+
+/** The providers of [models], the agent's own first, in the order each first appears. */
+/** The listed model an agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`). */
+fun currentModel(model: String, models: List<String>): String? {
+    val m = model.lowercase()
+    return models.filter { m.isNotEmpty() && m.contains(it.lowercase()) }.maxByOrNull { it.length }
+}
+
+fun providersOf(kind: String, model: String, models: List<String>): List<Vendor> {
+    val own = if (model.isNotEmpty()) vendorOfModel(model) else vendorOfKind(kind)
+    val out = ArrayList<Vendor>()
+    if (own != Vendor.Other) out.add(own)
+    for (m in models) { val v = vendorOfModel(m); if (v != Vendor.Other && v !in out) out.add(v) }
+    return out.ifEmpty { listOf(vendorOfKind(kind)) }
+}

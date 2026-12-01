@@ -25,6 +25,7 @@ public  final class GetCostResponse extends
     verdicts_ = emptyProtobufList();
     clis_ = emptyProtobufList();
     profiles_ = emptyProtobufList();
+    plans_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SCOPE_FIELD_NUMBER = 1;
@@ -1137,6 +1138,144 @@ public  final class GetCostResponse extends
   private void removeProfiles(int index) {
     ensureProfilesIsMutable();
     profiles_.remove(index);
+  }
+
+  public static final int PLANS_FIELD_NUMBER = 16;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.PlanCost> plans_;
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.PlanCost> getPlansList() {
+    return plans_;
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.PlanCostOrBuilder> 
+      getPlansOrBuilderList() {
+    return plans_;
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  @java.lang.Override
+  public int getPlansCount() {
+    return plans_.size();
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.PlanCost getPlans(int index) {
+    return plans_.get(index);
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.PlanCostOrBuilder getPlansOrBuilder(
+      int index) {
+    return plans_.get(index);
+  }
+  private void ensurePlansIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.PlanCost> tmp = plans_;
+    if (!tmp.isModifiable()) {
+      plans_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  private void setPlans(
+      int index, dev.agentmesh.gen.agentmesh.v1.PlanCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePlansIsMutable();
+    plans_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  private void addPlans(dev.agentmesh.gen.agentmesh.v1.PlanCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePlansIsMutable();
+    plans_.add(value);
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  private void addPlans(
+      int index, dev.agentmesh.gen.agentmesh.v1.PlanCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensurePlansIsMutable();
+    plans_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  private void addAllPlans(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.PlanCost> values) {
+    ensurePlansIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, plans_);
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  private void clearPlans() {
+    plans_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+   */
+  private void removePlans(int index) {
+    ensurePlansIsMutable();
+    plans_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
@@ -2432,6 +2571,156 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.PlanCost> getPlansList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getPlansList());
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    @java.lang.Override
+    public int getPlansCount() {
+      return instance.getPlansCount();
+    }/**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.PlanCost getPlans(int index) {
+      return instance.getPlans(index);
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder setPlans(
+        int index, dev.agentmesh.gen.agentmesh.v1.PlanCost value) {
+      copyOnWrite();
+      instance.setPlans(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder setPlans(
+        int index, dev.agentmesh.gen.agentmesh.v1.PlanCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPlans(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder addPlans(dev.agentmesh.gen.agentmesh.v1.PlanCost value) {
+      copyOnWrite();
+      instance.addPlans(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder addPlans(
+        int index, dev.agentmesh.gen.agentmesh.v1.PlanCost value) {
+      copyOnWrite();
+      instance.addPlans(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder addPlans(
+        dev.agentmesh.gen.agentmesh.v1.PlanCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPlans(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder addPlans(
+        int index, dev.agentmesh.gen.agentmesh.v1.PlanCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addPlans(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder addAllPlans(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.PlanCost> values) {
+      copyOnWrite();
+      instance.addAllPlans(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder clearPlans() {
+      copyOnWrite();
+      instance.clearPlans();
+      return this;
+    }
+    /**
+     * <pre>
+     * The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
+     */
+    public Builder removePlans(int index) {
+      copyOnWrite();
+      instance.removePlans(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -2472,11 +2761,13 @@ public  final class GetCostResponse extends
             dev.agentmesh.gen.agentmesh.v1.CliCost.class,
             "profiles_",
             dev.agentmesh.gen.agentmesh.v1.ProfileCost.class,
+            "plans_",
+            dev.agentmesh.gen.agentmesh.v1.PlanCost.class,
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\b\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\t\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
-              "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b";
+              "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

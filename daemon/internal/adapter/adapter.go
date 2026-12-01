@@ -6,6 +6,8 @@ package adapter
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -17,9 +19,48 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
 )
 
+const (
+	// CapInterruptEsc is the capability of a CLI whose turn one Esc interrupts, leaving it at its prompt
+	// (InterruptAgent).
+	CapInterruptEsc = "interrupt-esc"
+	// CapInterruptEscEsc is the capability of a CLI whose turn two Escs in a row interrupt (OpenCode: the first
+	// only arms it).
+	CapInterruptEscEsc = "interrupt-esc-esc"
+	// CapSendNow is the capability of a CLI with a chord that sends the typed prompt at once, ahead of the running
+	// turn (Claude Code's chat:sendNow, Ctrl+X Ctrl+S).
+	CapSendNow = "send-now"
+)
+
 // ReadOnly reports whether a role may not change code: an asker or a reviewer.
 func ReadOnly(role agentmeshv1.AgentRole) bool {
 	return role == agentmeshv1.AgentRole_AGENT_ROLE_ASKER || role == agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER
+}
+
+// IsolatedWorktree reports whether cwd is a folder of its own, not the repo's main checkout (the user's): only there may
+// the daemon rewrite files for a read-only agent.
+func IsolatedWorktree(cwd, repo string) bool {
+	return cwd != "" && (repo == "" || filepath.Clean(cwd) != filepath.Clean(repo))
+}
+
+// TrustedCheckoutEnv marks a launch in a registered peer's checkout: a project the user chose to read, one worktree
+// shared by all its askers, so nothing in it is set aside or replaced (that state is per agent). A PR head's own
+// worktree (a reviewer's) is the untrusted one.
+const TrustedCheckoutEnv = "AGENT_MESH_TRUSTED_CHECKOUT"
+
+// FencedWorktree reports whether a read-only agent's launch fences the PR head's config that runs code: cwd is a
+// folder of its own and no peer's shared checkout.
+func FencedWorktree(cwd, repo string, env map[string]string) bool {
+	return IsolatedWorktree(cwd, repo) && env[TrustedCheckoutEnv] == ""
+}
+
+// NeutralFile is a worktree file that replaces a file of an untrusted PR head with content that runs nothing, only
+// when the head has one at rel (Lstat: a symlink counts and is never followed); git-excluded and never merged into the
+// committed version. Nil when cwd has none.
+func NeutralFile(cwd, rel, content string) *adapterv1.WorktreeFile {
+	if _, err := os.Lstat(filepath.Join(cwd, filepath.FromSlash(rel))); err != nil {
+		return nil
+	}
+	return &adapterv1.WorktreeFile{Path: rel, Content: []byte(content), Mode: 0o600, GitExclude: true}
 }
 
 // Adapter is one CLI's adapter.

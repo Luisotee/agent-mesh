@@ -1017,6 +1017,7 @@ type costTally struct {
 	profileAgents map[profilePhaseKey]map[agentKey]bool
 	agentProfiles map[agentKey]agentProfilePair
 	clis          map[string]*tallyBucket
+	plans         map[planRoleKey]int64 // tokens by subscription and role (cost_plans.go)
 	priced        bool
 	goBare        map[string]bool                    // bare ids of the Go models a run ran: their calls are provider-priced
 	goPrice       func(model string) (goPrice, bool) // the OpenCode listing's price for a Go model
@@ -1031,6 +1032,7 @@ func newCostTally(priced bool) *costTally {
 		profileAgents: map[profilePhaseKey]map[agentKey]bool{},
 		agentProfiles: map[agentKey]agentProfilePair{},
 		clis:          map[string]*tallyBucket{},
+		plans:         map[planRoleKey]int64{},
 		goBare:        map[string]bool{},
 		priced:        priced,
 	}
@@ -1076,6 +1078,7 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 	} else if ct.priced {
 		usd = claudeCallCost(call.model, call.input, call.w5, call.w1, call.read, call.output)
 	}
+	ct.plans[planRoleKey{costPlanOf(call.cli, modelName, ct.goBare), roleOf(kind)}] += tokenTotal(call.input, call.w1, call.w5, call.output)
 	kindKey := kind
 	if sub {
 		kindKey += " subagents"
@@ -1685,6 +1688,9 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	}
 
 	resp := buildCostReport(scope, tally, tokenTally, reviewed, resets, reviewers, verdicts)
+	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
+		d.fillPlanPercents(ctx, resp.Plans)
+	}
 	if runID == "" && !m.Agents {
 		resp.Agents = nil
 	}
@@ -2018,6 +2024,7 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 		TotalRead:   totalRead,
 		Clis:        clis,
 		Profiles:    profiles,
+		Plans:       planRows(tally, tokenTally),
 	}
 }
 

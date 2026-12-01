@@ -51,7 +51,7 @@ class NavTest {
         val first = stack()
         assertEquals(listOf("home", "host/{id}/agent/{agent}?tab={tab}"), first)
         tap(Tab.Messages)
-        tap(Tab.Overview)
+        tap(Tab.Chat)
         assertEquals(first, stack())
     }
 

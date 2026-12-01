@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.GroupRow
 import dev.agentmesh.android.derive.HostSection
+import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.buildHosts
 import dev.agentmesh.android.derive.groupsOf
@@ -543,8 +544,8 @@ fun shellScreenId(shellId: String) = "shell:$shellId"
 @Composable
 private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
     val lead = r.lead
-    // The lead's row is marked when its chat is open and when the run's overview is.
-    val here = (lead != null && current == (r.hostId to lead.id)) || current == (r.hostId to "run:${r.run.id}")
+    // The lead's row is marked when its chat is open.
+    val here = (lead != null && current == (r.hostId to lead.id))
     var menu by remember { mutableStateOf(false) }
     val canAdd = canAct && r.run.status == RunStatus.RUN_STATUS_OPEN
     // The host counts a reopen that is on its way as a process: it refuses to delete the run.
@@ -571,6 +572,8 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
                     )
                     HelperChip(r.helpers)
                 }
+                // The lead's model and effort, short ("Opus 5.5 · high"), so the run says what it runs on.
+                if (lead != null) Text(modelLine(lead), Modifier.testTag("lead-model-${r.run.id}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (lead != null) VendorIcon(lead.kind, lead.model, size = 16.dp)
         }
@@ -665,13 +668,19 @@ private fun HelperChip(helpers: List<Agent>) {
 
 private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 
-/** One meter per quota line of each host, read every minute while the host is up: green, amber from the reserve, red when used up. A tap opens Usage and cost. */
+/**
+ * One row per provider of each host, read every minute while the host is up: the provider's mark and its tightest window as
+ * a meter (green, amber from the reserve, red when used up). A host that is up shows a skeleton row until its first reading,
+ * so the list above never jumps when it lands; the rest of the windows are on Usage and cost, which a tap opens.
+ */
 @Composable
 private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) -> Unit) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val container = LocalContainer.current
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
     val quotas = remember { mutableStateMapOf<String, List<QuotaSection>>() }
+    // A host whose reading failed shows nothing, not a skeleton that never ends.
+    val failed = remember { mutableStateMapOf<String, Boolean>() }
     model.hosts.forEach { h ->
         val rt = runtimes[h.hostId]
         androidx.compose.runtime.key(h.hostId) {
@@ -679,44 +688,42 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
                 // A host that is down has no reading to show: a frozen figure would pass for the current one.
                 if (!h.up || rt == null) { quotas.remove(h.hostId); return@LaunchedEffect }
                 // Out of view the reading goes: a reopened drawer shows nothing until a new one lands, not a stale figure.
-                if (!active) { quotas.remove(h.hostId); return@LaunchedEffect }
+                if (!active) { quotas.remove(h.hostId); failed.remove(h.hostId); return@LaunchedEffect }
                 // Read while the drawer is in view and the app started, not for a drawer nobody can see.
                 lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                   while (true) {
-                    try { quotas[h.hostId] = quotaSections(rt.awaitApi().getUsage(refresh = false)) } catch (e: CancellationException) { throw e } catch (e: Exception) { quotas.remove(h.hostId) }
+                    try { quotas[h.hostId] = quotaSections(rt.awaitApi().getUsage(refresh = false)); failed.remove(h.hostId) } catch (e: CancellationException) { throw e } catch (e: Exception) { quotas.remove(h.hostId); failed[h.hostId] = true }
                     delay(60_000)
                   }
                 }
             }
         }
     }
-    val shown = model.hosts.filter { quotas[it.hostId].orEmpty().isNotEmpty() }
+    // A host that is up and has not answered yet holds its place with a skeleton; one that failed or has nothing to show leaves none.
+    val shown = model.hosts.filter { it.up && failed[it.hostId] != true && (quotas[it.hostId] == null || quotas[it.hostId].orEmpty().isNotEmpty()) }
     if (shown.isEmpty()) return
     HorizontalDivider()
-    Column(Modifier.padding(vertical = 6.dp).testTag("quota-footer")) {
+    Column(Modifier.padding(vertical = 4.dp).testTag("quota-footer")) {
         shown.forEach { h ->
-            val sections = quotas.getValue(h.hostId)
-            Column(Modifier.fillMaxWidth().clickable { onUsage(h.hostId) }.padding(horizontal = 20.dp, vertical = 4.dp).testTag("quota-${h.name}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (model.many) Text(h.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                sections.forEach { section ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("quota-section-${section.name}")) {
+            val sections = quotas[h.hostId]
+            Column(Modifier.fillMaxWidth().clickable { onUsage(h.hostId) }.padding(horizontal = 20.dp, vertical = 2.dp).testTag("quota-${h.name}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (model.many) Text(h.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (sections == null) SkeletonLines("Reading the quotas", Modifier.testTag("quota-skeleton"), lines = 1)
+                else sections.forEach { section ->
+                    val r = section.lines.maxByOrNull { it.used } ?: return@forEach
+                    val color = when (r.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.testTag("quota-section-${section.name}").semantics { contentDescription = "${section.name}: " + quotaTip(r, System.currentTimeMillis()) { quotaDayAndTime.format(Date(it)) } },
+                    ) {
                         VendorIcon(kind = section.vendor, size = 14.dp)
-                        Text(section.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    section.lines.forEach { r ->
-                        val color = when (r.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.testTag("quota-line").semantics { contentDescription = quotaTip(r, System.currentTimeMillis()) { quotaDayAndTime.format(Date(it)) } },
-                        ) {
-                            Text(r.label, Modifier.width(72.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                                Box(Modifier.fillMaxHeight().fillMaxWidth((r.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
-                                // The reserve: where the host starts nothing new.
-                                if (r.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (r.reserve / 100f)).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)))
-                            }
-                            Text("${Math.round(r.used)}%", Modifier.width(36.dp), style = MaterialTheme.typography.labelSmall, color = if (r.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (r.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
+                        Text(r.label, Modifier.width(56.dp).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth((r.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
+                            // The reserve: where the host starts nothing new.
+                            if (r.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (r.reserve / 100f)).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)))
                         }
+                        Text("${Math.round(r.used)}%", Modifier.width(36.dp), style = MaterialTheme.typography.labelSmall, color = if (r.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (r.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
                     }
                 }
             }

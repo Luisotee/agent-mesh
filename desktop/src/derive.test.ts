@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
-import { buildTrees, knownRepos, messagesOf, repoName, sameRepo, statusSentence, joinWaiting, waitingCount, waitingTarget } from './derive'
+import { buildTrees, isLead, roleLabel, knownRepos, messagesOf, repoName, sameRepo, statusSentence, joinWaiting, waitingCount, waitingTarget } from './derive'
 import { AgentWaitKind, AgentWaitSchema, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import { AgentRole, AgentSchema, AgentState, MessageSchema, MessageType, RunSchema, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 
@@ -156,5 +156,14 @@ describe('joinWaiting', () => {
   it('messagesOf gives an agent\'s conversation in order', () => {
     const all = byId([msg('b', MessageType.ANSWER, 'lead', 'w1', 2000), msg('a', MessageType.PLAN, 'w1', 'lead', 1000), msg('c', MessageType.INFO, 'w2', 'lead', 1500)])
     expect(messagesOf(all, 'w1').map((m) => m.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('a plain agent', () => {
+  it('is a root that is not a lead, and reads as an agent', () => {
+    const root = a('r', { role: AgentRole.ROOT })
+    const plain = a('p', { role: AgentRole.ROOT, plain: true })
+    expect([isLead(root), isLead(plain), isLead(a('w', { role: AgentRole.WORKER }))]).toEqual([true, false, false])
+    expect([roleLabel(root), roleLabel(plain)]).toEqual(['lead', 'agent'])
   })
 })

@@ -1,3 +1,4 @@
+import { isDraftTab } from './drafts'
 import { isShellTab, shellTabId } from './shells'
 import type { AgentTab } from './model'
 import { MAX_SIDE_PANES, tabKey, type PaneRef, type SplitDir, type TabRef } from './workspace'
@@ -29,10 +30,10 @@ export interface Layout {
 
 export const LAYOUT_KEY = 'agent-mesh.layout.v1'
 
-const VIEWS: readonly string[] = ['chat', 'terminal', 'run']
+const VIEWS: readonly string[] = ['chat', 'terminal']
 
 const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0
-// The overview view of an older version was the agent's own; any other unknown view opens as the chat.
+// The overview view of an older version is gone (it is the side panel's now); any unknown view opens as the chat.
 const view = (v: unknown): AgentTab => (VIEWS.includes(v as string) ? (v as AgentTab) : 'chat')
 const ref = (v: unknown): TabRef | undefined => {
   const o = v as Partial<TabRef> | null
@@ -154,10 +155,11 @@ export function restoreOf(l: Layout, hostIds: ReadonlySet<string>): Partial<Layo
  * Drops from the open tabs and panes the agents a host no longer has, once its first snapshot says which it has (before
  * that every agent looks missing). Returns what to change, or nothing when every agent is still there.
  */
-export function pruneHost(s: LayoutSource & { shells?: Record<string, Array<{ id: string }>> }, hostId: string, agents: Record<string, Agent>): Partial<LayoutSource> | undefined {
+export function pruneHost(s: LayoutSource & { shells?: Record<string, Array<{ id: string }>>; drafts?: Record<string, unknown> }, hostId: string, agents: Record<string, Agent>): Partial<LayoutSource> | undefined {
   // A shell tab is judged by the host's shells, once they are read (before that it is not missing, only not here yet).
   const shells = s.shells?.[hostId]
-  const gone = (r: TabRef) => r.hostId === hostId && (isShellTab(r.agentId) ? !!shells && !shells.some((x) => shellTabId(x.id) === r.agentId) : !(r.agentId in agents))
+  // A draft is only in memory: one restored from the kept layout has nothing behind it.
+  const gone = (r: TabRef) => r.hostId === hostId && (isDraftTab(r.agentId) ? !s.drafts?.[r.agentId] : isShellTab(r.agentId) ? !!shells && !shells.some((x) => shellTabId(x.id) === r.agentId) : !(r.agentId in agents))
   // A dismissal of an agent the host lost is dead weight in the kept layout.
   const deadKeys = Object.keys(s.dismissed ?? {}).filter((k) => k.startsWith(`${hostId}/`) && !isShellTab(k.slice(hostId.length + 1)) && !(k.slice(hostId.length + 1) in agents))
   if (!s.tabs.some(gone) && !s.side.some(gone) && !(s.agentId && gone({ hostId: s.hostId ?? '', agentId: s.agentId })) && deadKeys.length === 0) return undefined

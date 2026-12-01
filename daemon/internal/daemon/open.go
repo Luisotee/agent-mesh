@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -129,6 +130,12 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 			if recreated && branch != "" {
 				d.includeInto(ctx, a.Repo, a.Worktree)
 				notes = append(notes, fmt.Sprintf("the worktree was recreated; remove it with `git worktree remove %s` when done", a.Worktree))
+			}
+		}
+		if filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) {
+			// What the daemon set aside for a read-only agent comes back before the user's own session starts.
+			if cerr := restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree); cerr != nil {
+				d.log.Warn("restoring the worktree's fenced files before open", "agent", a.Name, "err", cerr)
 			}
 		}
 		if a.Kind == agy.Kind {

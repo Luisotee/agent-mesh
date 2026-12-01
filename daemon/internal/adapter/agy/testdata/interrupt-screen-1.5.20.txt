@@ -1,0 +1,6 @@
+● Ran (sleep 20) (ctrl+o to expand)
+  ⎿  Interrupted · What should Antigravity CLI do instead?
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                          auto · Gemini 4 Hydrogen · low
