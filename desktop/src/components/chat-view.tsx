@@ -11,7 +11,7 @@ import { invoked, opensDialog } from '@/composer-commands'
 import { useComposerAssist } from './composer-assist'
 import { loadDraft, saveDraft } from '@/layout'
 import { useApp, useAppState, useHostState } from '@/context'
-import { messagesOf, statusSentence } from '@/derive'
+import { messageTime, messagesOf, statusSentence } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { TranscriptEntry } from '@/gen/agentmesh/v1/chat_pb'
 import type { QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
@@ -29,8 +29,7 @@ import { ContextMeter, useAgentWait } from './agent-work'
 import { LaunchOptions } from './launch-options'
 import { ModelPicker } from './model-picker'
 import { Markdown } from './markdown'
-import { ago } from '@/dock'
-import { useNow } from '@/hooks'
+import { useNow, useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import { Tip } from '@/components/ui/tooltip'
@@ -184,6 +183,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
   const app = useApp()
   const agent = useHostState(host, (s) => s.agents[agentId])
   const wait = useAgentWait(host, agent, active)
+  const workers = useWorkersBusy(host.info.id, agent)
   const readOnly = useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
   // Whether the reader is at the end of the conversation: the transcript drops old entries only while they follow it.
   const stick = useRef(true)
@@ -464,7 +464,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
       )}
       </div>
       <p role="status" data-testid="chat-status" className="truncate text-xs text-muted-foreground">
-        {agent.state === AgentState.WORKING && agent.stateDetail ? `Working: ${agent.stateDetail}` : statusSentence(agent, wait)}
+        {agent.state === AgentState.WORKING && agent.stateDetail ? `Working: ${agent.stateDetail}` : statusSentence(agent, wait, workers)}
       </p>
       <Composer host={host} agentId={agentId} readOnly={readOnly} active={active} dropper={dropper} onSending={sentNow} onSent={afterSend} openTerminal={onTerminal ?? (() => app.setTab('terminal'))} />
       {!readOnly && <RewindDialog host={host} agentId={agentId} blocks={blocks} messages={mine} />}
@@ -936,7 +936,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   )
 }
 
-/** Copy, quote into the composer, and when it was said: shown on hover or focus of a prompt or a reply. */
+/** When it was said (always, muted, on the row the actions use) and, on hover or focus of a prompt or a reply, copy and quote into the composer. */
 function BlockActions({ agentId, text, at, align }: { agentId: string; text: string; at: number; align: 'start' | 'end' }) {
   const app = useApp()
   const now = useNow(30_000)
@@ -958,23 +958,25 @@ function BlockActions({ agentId, text, at, align }: { agentId: string; text: str
     )
   const quote = () => app.store.setState({ composerFill: { agentId, text: `${text.split('\n').map((l) => `> ${l}`).join('\n')}\n\n` } })
   return (
-    <div className={cn('flex h-6 items-center gap-0.5 text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none', align === 'end' && 'justify-end')}>
-      {at > 0 && <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString()} className="px-1">{ago(at, now)}</time>}
-      <Tip label={copied ? 'Copied' : 'Copy'}>
-        <button
-          type="button"
-          aria-label="Copy"
-          onClick={() => void copy()}
-          className="grid size-6 place-items-center rounded outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        </button>
-      </Tip>
-      <Tip label="Quote in a reply">
-        <button type="button" aria-label="Quote in a reply" onClick={quote} className="grid size-6 place-items-center rounded outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          <Quote className="size-3.5" />
-        </button>
-      </Tip>
+    <div className={cn('flex h-6 items-center gap-0.5 text-xs text-muted-foreground', align === 'end' && 'justify-end')}>
+      {at > 0 && <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString()} className="px-1 tabular-nums">{messageTime(at, now)}</time>}
+      <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+        <Tip label={copied ? 'Copied' : 'Copy'}>
+          <button
+            type="button"
+            aria-label="Copy"
+            onClick={() => void copy()}
+            className="grid size-6 place-items-center rounded outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          </button>
+        </Tip>
+        <Tip label="Quote in a reply">
+          <button type="button" aria-label="Quote in a reply" onClick={quote} className="grid size-6 place-items-center rounded outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <Quote className="size-3.5" />
+          </button>
+        </Tip>
+      </div>
     </div>
   )
 }

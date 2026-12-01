@@ -2,6 +2,7 @@ package dev.agentmesh.android
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -115,6 +116,18 @@ class SidebarTest {
         compose.onAllNodesWithText("wsl").assertCountEquals(0)
         compose.onNodeWithTag("worker-w1").performClick()
         assertEquals(listOf(Triple(container.hosts.hosts.value.single().id, "w1", Tab.Chat)), opened)
+    }
+
+    @Test fun `an idle lead whose worker works says it waits on it, not that it idles`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        host("wsl", listOf(run("r1", "Fix the typo")), listOf(
+            a("lead", "shop-lead", shop, role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_IDLE),
+            a("w1", "shop-fix", shop, parent = "lead", state = AgentState.AGENT_STATE_WORKING, at = 2_000),
+        ))
+        drawer()
+        waitForText("shop-api")
+        compose.onNodeWithText("Waiting on 1 worker").assertIsDisplayed()
+        compose.onAllNodesWithText("Idle, waiting for a message").assertCountEquals(0)
     }
 
     @Test fun `what waits on the user is a section of its own, answered in place`() {
@@ -234,7 +247,7 @@ class SidebarTest {
         compose.onNodeWithTag("host-offline").assertIsDisplayed()
     }
 
-    @Test fun `the quota footer is a meter per window, amber at the reserve, and opens that host's usage`() {
+    @Test fun `the quota footer is one meter per provider, its fullest window, every window in its description, and opens that host's usage`() {
         api = RecordingApi().apply {
             usage = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
                 .setClaude(
@@ -250,12 +263,12 @@ class SidebarTest {
         drawer()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("quota-footer").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("quota-section-Claude", useUnmergedTree = true).assertIsDisplayed()
-        // One row per provider, its tightest window: 7d (92%) stands for Claude, so the 5h one is not listed.
-        compose.onNodeWithText("7d", useUnmergedTree = true).assertIsDisplayed()
-        assertEquals(0, compose.onAllNodesWithText("5h", useUnmergedTree = true).fetchSemanticsNodes().size)
+        // One row per provider, named, with its fullest window: 7d (92%) stands for Claude; both windows are in the row's description.
+        compose.onNodeWithText("Claude", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("92%", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("quota-section-Claude", useUnmergedTree = true).assertContentDescriptionContains("5 h", substring = true).assertContentDescriptionContains("7 d", substring = true)
         compose.onNodeWithTag("quota-section-agy", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Pro", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("agy", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("quota-wsl").performClick()
         assertEquals(listOf(Triple("usage", rt.hostId, Tab.Chat)), opened)
     }
