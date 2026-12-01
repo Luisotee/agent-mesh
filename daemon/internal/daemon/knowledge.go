@@ -286,9 +286,20 @@ func (d *Daemon) syncRulesBlocks(ctx context.Context) {
 		}
 		next := setPrivateBlock(string(old), block)
 		if next == string(old) {
+			if strings.Contains(string(old), privateBegin) && !strings.Contains(string(old), privateEnd) {
+				d.log.Warn("private files block has no end marker: left as it is", "file", path)
+			}
 			continue
 		}
-		if err := fsutil.WriteAtomic(path, []byte(next), 0o644); err != nil {
+		// Through a symlink (a dotfiles repo) and keeping the file's own mode.
+		target, mode := path, os.FileMode(0o644)
+		if t, err := filepath.EvalSymlinks(path); err == nil {
+			target = t
+		}
+		if st, err := os.Stat(target); err == nil {
+			mode = st.Mode().Perm()
+		}
+		if err := fsutil.WriteAtomic(target, []byte(next), mode); err != nil {
 			d.log.Warn("private files block", "file", path, "err", err)
 		}
 	}
@@ -304,11 +315,13 @@ func dirExists(p string) bool {
 func setPrivateBlock(text, block string) string {
 	head, rest, found := strings.Cut(text, privateBegin)
 	if found {
-		if _, tail, ok := strings.Cut(rest, privateEnd); ok {
-			text = strings.TrimRight(head, "\n") + "\n" + strings.TrimLeft(tail, "\n")
-			if strings.TrimSpace(text) == "" {
-				text = ""
-			}
+		_, tail, ok := strings.Cut(rest, privateEnd)
+		if !ok {
+			return text // an unterminated block (the user cut its end): not ours to guess where it stops
+		}
+		text = strings.TrimRight(head, "\n") + "\n" + strings.TrimLeft(tail, "\n")
+		if strings.TrimSpace(text) == "" {
+			text = ""
 		}
 	}
 	if block == "" {

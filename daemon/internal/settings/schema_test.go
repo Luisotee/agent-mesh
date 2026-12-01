@@ -406,6 +406,9 @@ func TestThePrivateFilesLeafTakesPathsAboutAndKindsOnly(t *testing.T) {
 		"multi-line":    []any{map[string]any{"path": "/x", "about": "a\nb"}},
 		"unknown kind":  []any{map[string]any{"path": "/x", "kinds": []any{"gemini"}}},
 		"empty kinds":   []any{map[string]any{"path": "/x", "kinds": []any{}}},
+		"home alone":    []any{map[string]any{"path": "~"}},
+		"root alone":    []any{map[string]any{"path": "/"}},
+		"newline path":  []any{map[string]any{"path": "/x\ny"}},
 	} {
 		if _, err := Check(l, bad); err == nil {
 			t.Errorf("%s was accepted", name)

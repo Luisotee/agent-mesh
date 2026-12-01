@@ -351,8 +351,11 @@ func checkPrivateFiles(v any) error {
 			}
 		}
 		p, _ := m["path"].(string)
-		if p != "~" && !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, "/") {
-			return fmt.Errorf("private.files[%d].path must be an absolute path or start with ~/", i)
+		if p == "~" || p == "/" || (!strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, "/")) {
+			return fmt.Errorf("private.files[%d].path must be a file: an absolute path or one starting with ~/", i)
+		}
+		if strings.ContainsFunc(p, unicode.IsControl) {
+			return fmt.Errorf("private.files[%d].path must not hold a control character or a newline", i)
 		}
 		if a, present := m["about"]; present {
 			s, ok := a.(string)

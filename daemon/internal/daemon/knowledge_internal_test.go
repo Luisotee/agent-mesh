@@ -85,3 +85,14 @@ func TestAPrivateFilesChangeEventLosesItsValuesForAnAgentAndOtherEventsPass(t *t
 		t.Error("another setting's event was copied or changed")
 	}
 }
+
+func TestABlockWithoutItsEndMarkerIsLeftAsItIs(t *testing.T) {
+	text := "# mine\n\n" + privateBegin + "\n- /old\n\nmy own line after the cut end\n"
+	block := privateBegin + "\n- /new\n" + privateEnd + "\n"
+	if got := setPrivateBlock(text, block); got != text {
+		t.Errorf("an unterminated block was rewritten:\n%q", got)
+	}
+	if got := setPrivateBlock(text, ""); got != text {
+		t.Errorf("an unterminated block was cut:\n%q", got)
+	}
+}
