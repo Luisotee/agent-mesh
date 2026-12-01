@@ -41,6 +41,19 @@ func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
 	if r := w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo}); r.Mode != "quality" {
 		t.Errorf("the repo's own mode in the run: %v", r)
 	}
+	// A run with no mode of its own is in its lead's repo: a lead started in a budget repo is a budget run (what the
+	// root's brief and the apps' Mode block read), not the host's mode.
+	if w.lead.Repo == "" || w.lead.Repo == w.pr.repo {
+		t.Fatalf("the lead's repo %q must be one of its own for this check", w.lead.Repo)
+	}
+	w.mode(t, &v1.SetModeRequest{Repo: w.lead.Repo, Mode: "quality"})
+	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "quality" || !strings.HasPrefix(r.Source, "project ") {
+		t.Errorf("the run follows its lead's repo: %v", r)
+	}
+	w.mode(t, &v1.SetModeRequest{Repo: w.lead.Repo, Mode: "inherit"})
+	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "budget" || r.Source != "host" {
+		t.Errorf("the lead's repo inherits: %v", r)
+	}
 	// The run's own beats the repo's.
 	if r := w.mode(t, &v1.SetModeRequest{Mode: "balanced"}); r.Mode != "balanced" || r.Source != "run" || r.Run.Mode != "balanced" {
 		t.Errorf("run balanced %v", r)
