@@ -271,8 +271,8 @@ var heredocStartRE = regexp.MustCompile(`<<(-?)\s*(?:'([^'\n]+)'|"([^"\n]+)"|\\?
 var shellHeredocReaders = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "ssh": true, "eval": true, "source": true, ".": true, "xargs": true}
 
 // withoutDataHeredocs drops the body of each heredoc whose command only reads it as text (a `python3 - <<'E'` script,
-// `cat <<EOF`), so a deploy word in the text (a test that names "deploy") is not a deploy. A heredoc fed to a shell is
-// run, so its body stays; so does one with no closing line (a body that can't be told from commands).
+// `cat <<EOF`), so a deploy word in the text (a test that names "deploy") is not a deploy. A heredoc fed to a shell (before or after the `<<`:
+// `bash <<EOF`, `cat <<EOF | ssh host`) is run, so its body stays; so does one with no closing line (a body that can't be told from commands).
 func withoutDataHeredocs(cmd string) string {
 	if !strings.Contains(cmd, "<<") {
 		return cmd
@@ -302,7 +302,7 @@ func withoutDataHeredocs(cmd string) string {
 			continue
 		}
 		run := false
-		for _, w := range strings.FieldsFunc(line[:strings.Index(line, "<<")], func(r rune) bool { return strings.ContainsRune(" \t;&|()\"'`$", r) }) {
+		for _, w := range strings.FieldsFunc(line, func(r rune) bool { return strings.ContainsRune(" \t;&|()\"'`$", r) }) {
 			if shellHeredocReaders[filepath.Base(w)] {
 				run = true
 			}

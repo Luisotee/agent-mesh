@@ -58,6 +58,35 @@ func TestAStuckReviewerIsReplacedByTheNextFamily(t *testing.T) {
 	}
 }
 
+// A round on the fix commits only (`--since`) stays one when its stuck member is replaced: the replacement is sent the
+// narrow diff, not the whole PR.
+func TestAReplacementKeepsTheRoundsSince(t *testing.T) {
+	t.Parallel()
+	dir, err := shortdir.Make("stuck-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	hang := filepath.Join(dir, "hang")
+	w := startReviews(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_HANG_FILE"] = hang })
+	if err := os.WriteFile(hang, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.set(t, "review.stuck_after", 2)
+	head1 := w.pr.push(t, "the feature")
+	head2 := w.pr.push(t, "the fix")
+	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude", Since: head1[:9]})
+	var cur *v1.Ask
+	waitFor(t, "the stuck member replaced", func() bool {
+		cur, _ = w.d.Store().Read(context.Background()).GetAsk(res.Ask.Id)
+		return cur != nil && len(cur.Members) == 2
+	})
+	task := w.task(t, cur.Members[1].AgentId)
+	if !strings.Contains(task, "git diff "+head1[:9]+" "+head2[:9]) {
+		t.Errorf("the replacement was not sent the diff since %s:\n%s", head1[:9], task)
+	}
+}
+
 // review.stuck_after 0 turns the pass off: the silent reviewer stays.
 func TestAStuckReviewerStaysWhenTheReplacementIsOff(t *testing.T) {
 	t.Parallel()
