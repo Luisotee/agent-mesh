@@ -18,6 +18,7 @@ import { Dock } from './components/dock'
 import { Panes } from './components/panes'
 import { SidePanel } from './components/side-panel'
 import { WatchAll } from './components/watch-all'
+import { LiveRow } from './components/live-row'
 import { ModelControl } from './components/model-control'
 import { ModelPicker } from './components/model-picker'
 import { VendorIcon } from './components/vendor-icon'
@@ -43,7 +44,7 @@ import { SettingSchema$ as SettingDescriptor, SettingSchemaSchema, AgentPhase, A
 import { fromJson } from '@bufbuild/protobuf'
 import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import { createAppModel, type HostRuntime } from './model'
-import { AgentWaitKind, AgentWaitSchema, AgyUsageRowSchema, PendingPermissionSchema, PermissionKind, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
+import { AgentWaitKind, AgentWaitSchema, AgyUsageRowSchema, GetAgentProgressResponseSchema, PlanItemSchema, PendingPermissionSchema, PermissionKind, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import { PromptOptionSchema, PromptQuestionSchema, ReadTranscriptResponseSchema, TranscriptEntrySchema, TranscriptKind } from './gen/agentmesh/v1/chat_pb'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { createHostStore } from './store'
@@ -946,7 +947,12 @@ describe('Dock and TabBar', () => {
     expect(within(dock).getAllByRole('listitem')).toHaveLength(1)
     expect(screen.getByText('No agent open')).toBeInTheDocument()
 
-    await userEvent.click(within(dock).getByRole('button', { name: /Working: Edit/ }))
+    // The card: a short name with a crown on the lead, the stage word and what it does now, the model as a footnote (no pills).
+    const card = within(dock).getByRole('listitem')
+    expect(card).toHaveTextContent('Lead')
+    expect(within(card).getByRole('img', { name: 'Lead' })).toBeInTheDocument()
+    expect(card).toHaveTextContent('Building · Edit')
+    await userEvent.click(within(dock).getByRole('button', { name: 'Open app-lead' }))
     expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'lead', tabs: [{ agentId: 'lead' }] })
     const tabs = screen.getByRole('tablist', { name: 'Open agents' })
     expect(within(tabs).getByRole('tab', { name: /app-lead/ })).toHaveAttribute('aria-selected', 'true')
@@ -954,9 +960,10 @@ describe('Dock and TabBar', () => {
     expect(dock).toHaveTextContent('2 in this run')
     expect(dock).toHaveTextContent('1 need you')
     const tiles = within(dock).getAllByRole('listitem')
-    expect(tiles[0]).toHaveTextContent('app-fix')
+    expect(tiles[0]).toHaveTextContent('Fix')
+    expect(tiles[0]).toHaveTextContent('Needs you')
 
-    await userEvent.click(within(dock).getByRole('button', { name: /Needs you/ }))
+    await userEvent.click(within(dock).getByRole('button', { name: 'Open app-fix' }))
     expect(within(tabs).getAllByRole('tab')).toHaveLength(2)
     await userEvent.click(within(tabs).getByRole('button', { name: 'Close app-fix' }))
     expect(model.store.getState()).toMatchObject({ agentId: 'lead', tabs: [{ agentId: 'lead' }] })
@@ -1063,7 +1070,7 @@ describe('Dock resting: idle on its own', () => {
     expect(screen.queryByRole('listitem', { name: 'app-fix in the dock' })).toBeNull()
     act(() => host.store.setState({ agentWaits: { w1: create(AgentWaitSchema, { kind: AgentWaitKind.BACKGROUND, detail: 'make test' }) } }))
     const tile = await screen.findByRole('listitem', { name: 'app-fix in the dock' })
-    expect(tile).toHaveTextContent('Waiting on its background job: make test')
+    expect(tile).toHaveTextContent('Checks · make test')
     act(() => host.store.setState({ agentWaits: { w1: create(AgentWaitSchema, { kind: AgentWaitKind.DECLARED, detail: 'the review' }) } }))
     await waitFor(() => expect(screen.getByRole('listitem', { name: 'app-fix in the dock' })).toHaveTextContent('Waiting: the review'))
     // A report or a message to wait for is rest.
@@ -1169,7 +1176,8 @@ describe('WatchAll tiles follow the host\'s store', () => {
     render(wrap(<WatchAll />))
     const tile = await screen.findByRole('listitem', { name: 'app-w2 in the grid' })
     expect(tile).toHaveTextContent(/idle/i)
-    act(() => host.store.setState({ waiting: [create(WaitingSchema, { kind: WaitingKind.PLAN, runId: 'r1', agentId: 'w2', message: create(MessageSchema, { id: 'm9', type: MessageType.PLAN, runId: 'r1' }) })] }))
+    const plan = create(WaitingSchema, { kind: WaitingKind.PLAN, runId: 'r1', agentId: 'w2', forUser: true, message: create(MessageSchema, { id: 'm9', type: MessageType.PLAN, runId: 'r1' }) })
+    act(() => host.store.setState({ waiting: [plan], waitingAll: [plan] }))
     expect(screen.getByRole('listitem', { name: 'app-w2 in the grid' })).toHaveTextContent(/needs you/i)
   })
 })
@@ -1564,7 +1572,7 @@ describe('WatchAll', () => {
     // The worker at a prompt comes before the idle lead.
     expect(tiles.map((t) => t.getAttribute('aria-label'))).toEqual(['app-fix in the grid', 'app-lead in the grid'])
     expect(await within(tiles[0]!).findByText(/hello from w1/)).toBeInTheDocument()
-    expect(tiles[0]).toHaveTextContent('Needs you: Bash')
+    expect(tiles[0]).toHaveTextContent('Needs you · Bash')
     await userEvent.click(within(tiles[0]!).getByRole('button', { name: 'Open app-fix' }))
     expect(model.store.getState()).toMatchObject({ agentId: 'w1', watchOpen: false })
   })
@@ -1584,6 +1592,97 @@ describe('WatchAll', () => {
 })
 
 
+describe('The Live row and the agent card', () => {
+  it('shows what runs and what needs the user, is pressed while Watch all is open, and toggles it', async () => {
+    const { host, wrap, model } = fixture()
+    host.store.setState((s) => ({ agents: { ...s.agents, lead: { ...s.agents.lead!, state: AgentState.WORKING } } }))
+    render(wrap(<LiveRow />))
+    const row = screen.getByRole('button', { name: 'Live: 1 working, 1 need you' })
+    expect(row).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(row)
+    expect(model.store.getState().watchOpen).toBe(true)
+    expect(row).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(row)
+    expect(model.store.getState().watchOpen).toBe(false)
+  })
+
+  it('closes Watch all on Esc, but not while a field has the focus', async () => {
+    const { client, wrap, model } = fixture()
+    Object.assign(client, { readTranscript: vi.fn(async () => create(ReadTranscriptResponseSchema, { supported: false })) })
+    model.store.setState({ watchOpen: true })
+    render(wrap(<><input aria-label="field" /><WatchAll /></>))
+    await userEvent.type(screen.getByLabelText('field'), '{Escape}')
+    expect(model.store.getState().watchOpen).toBe(true)
+    act(() => screen.getByLabelText('field').blur())
+    await userEvent.keyboard('{Escape}')
+    expect(model.store.getState().watchOpen).toBe(false)
+  })
+
+  it('has no Watch all button in the dock', () => {
+    const { wrap } = fixture()
+    render(wrap(<Dock />))
+    expect(screen.queryByRole('button', { name: /Watch all/ })).toBeNull()
+  })
+
+  it('reads as a short name, the stage word as a link, and the model as one line, with no pills', async () => {
+    const { host, wrap, model } = fixture()
+    host.store.setState((s) => ({ agents: { ...s.agents, w1: { ...s.agents.w1!, repo: '/p/other', model: 'sonnet', effort: 'high' } } }))
+    model.selectAgent('h1', 'lead')
+    render(wrap(<Dock />))
+    const tile = screen.getByRole('listitem', { name: 'app-fix in the dock' })
+    expect(tile).toHaveTextContent('App fix')
+    expect(tile).toHaveTextContent('Sonnet · high')
+    expect(tile).toHaveTextContent('other') // its repo differs from the lead's
+    expect(tile.querySelector('[class*="rounded-full"][class*="bg-muted"]')).toBeNull()
+    // The lead wears a crown, the worker none.
+    expect(within(screen.getByRole('listitem', { name: 'app-lead in the dock' })).getByRole('img', { name: 'Lead' })).toBeInTheDocument()
+    expect(within(tile).queryByRole('img', { name: 'Lead' })).toBeNull()
+    // The stage word is a link: a tool prompt goes to the agent's terminal.
+    await userEvent.click(within(tile).getByRole('button', { name: 'Needs you' }))
+    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1' })
+  })
+
+  it('lets a done tile leave the dock after a minute, while Watch all still lists it', async () => {
+    const { host, client, wrap, model } = fixture()
+    Object.assign(client, { readTranscript: vi.fn(async () => create(ReadTranscriptResponseSchema, { supported: false })) })
+    const done = create(MessageSchema, { id: 'md', runId: 'r1', type: MessageType.DONE, createdAt: timestampFromMs(Date.now() - 5 * 60_000), from: { $typeName: 'agentmesh.v1.Actor', id: 'w1', name: 'app-fix', class: ActorClass.WORKER, runId: 'r1' } })
+    host.store.setState((s) => ({ agents: { ...s.agents, w1: { ...s.agents.w1!, state: AgentState.WORKING } }, messages: { md: done } }))
+    model.selectAgent('h1', 'lead')
+    render(wrap(<><Dock /><WatchAll /></>))
+    // Reported done five minutes ago and working again would be building; make it idle so it stays done.
+    act(() => host.store.setState((s) => ({ agents: { ...s.agents, w1: { ...s.agents.w1!, state: AgentState.IDLE } }, waitingAll: [], waiting: [] })))
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'app-fix in the dock' })).toBeNull())
+    expect(screen.getByRole('listitem', { name: 'app-fix in the grid' })).toHaveTextContent('Done')
+  })
+
+  it('shows the todo bar of a working agent whose todos the host reads, and none for one it cannot', async () => {
+    const { host, client, wrap, model } = fixture()
+    host.store.setState((s) => ({ agents: { ...s.agents, w1: { ...s.agents.w1!, state: AgentState.WORKING, needsInput: 0 } }, waitingAll: [], waiting: [] }))
+    model.selectAgent('h1', 'lead')
+    const getAgentProgress = vi.fn(async () =>
+      create(GetAgentProgressResponseSchema, { supported: true, plan: [create(PlanItemSchema, { content: 'Read', status: 'completed' }), create(PlanItemSchema, { content: 'Run the tests', status: 'in_progress' })] }),
+    )
+    Object.assign(client, { getAgentProgress })
+    render(wrap(<Dock />))
+    const tile = screen.getByRole('listitem', { name: 'app-fix in the dock' })
+    expect(await within(tile).findByText(/1 of 2/)).toBeInTheDocument()
+    expect(tile).toHaveTextContent('Run the tests')
+    expect(within(tile).getByRole('progressbar')).toBeInTheDocument()
+  })
+
+  it('reads no todos for an agent that does not work, and shows no bar for a CLI the host cannot read', async () => {
+    const { host, client, wrap, model } = fixture()
+    model.selectAgent('h1', 'lead')
+    const getAgentProgress = vi.fn(async () => create(GetAgentProgressResponseSchema, { supported: false }))
+    Object.assign(client, { getAgentProgress })
+    render(wrap(<Dock />))
+    expect(getAgentProgress).not.toHaveBeenCalled() // the worker waits at a prompt, the lead is idle
+    act(() => host.store.setState((s) => ({ agents: { ...s.agents, w1: { ...s.agents.w1!, state: AgentState.WORKING, needsInput: 0 } }, waitingAll: [], waiting: [] })))
+    await waitFor(() => expect(getAgentProgress).toHaveBeenCalled())
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+})
+
 describe('ModelControl and vendor icons', () => {
   const kinds = create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'claude', listed: [create(ModelFamilyEntrySchema, { family: 'opus' }), create(ModelFamilyEntrySchema, { family: 'sonnet' })] })] })
 
@@ -1598,7 +1697,7 @@ describe('ModelControl and vendor icons', () => {
   it('shows the CLI, model and effort with the vendor\'s mark, and a reopen under way, read-only', () => {
     const { a, wrap } = control({ pendingReopen: create(ReopenSchema, { model: 'opus', effort: 'high', why: 'moved' }) })
     render(wrap(<ModelControl agent={a} />))
-    expect(screen.getByTestId('runs-on')).toHaveTextContent('claude · sonnet · high')
+    expect(screen.getByTestId('runs-on')).toHaveTextContent('claude · Sonnet · high')
     expect(screen.getByRole('img', { name: 'Anthropic Claude' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Switching to opus (moved)…')
     expect(screen.queryByRole('button')).toBeNull() // the picker by the composer is the one place to change it
@@ -1616,10 +1715,9 @@ describe('ModelControl and vendor icons', () => {
     const { host, a, wrap } = control()
     const { unmount } = render(wrap(<ModelPicker host={host} agent={a} />))
     const chip = screen.getByTestId('model-chip')
-    expect(within(chip).getByText('Sonnet')).toBeInTheDocument()
-    expect(within(chip).getByText('high')).toBeInTheDocument()
-    // The old "model · effort" string is gone: two chips, no separator text between them.
-    expect(chip).not.toHaveTextContent(' · ')
+    // One quiet line of text, no pills: the label and the effort.
+    expect(chip).toHaveTextContent('Sonnet · high')
+    expect(chip.querySelector('[class*="rounded-full"], [class*="bg-muted"]')).toBeNull()
     unmount()
     render(wrap(<ModelPicker host={host} agent={{ ...a, pendingReopen: create(ReopenSchema, { model: 'opus' }) }} />))
     expect(screen.getByTestId('model-chip')).toHaveTextContent('→ opus')

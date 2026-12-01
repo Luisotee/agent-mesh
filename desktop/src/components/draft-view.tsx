@@ -2,7 +2,6 @@ import { ChevronDown, Send } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setSetting } from '@/actions'
 import { Button } from '@/components/ui/button'
-import { Chip, Chips } from '@/components/ui/chip'
 import { ActionMenu } from '@/components/ui/menu'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useApp, useAppState, useHostState } from '@/context'
@@ -11,7 +10,7 @@ import { repoName } from '@/derive'
 import { draftProject, loadChoice, saveChoice, type Draft } from '@/drafts'
 import { projectLaunch, withProjectLaunch } from '@/launch-flags'
 import type { HostRuntime } from '@/model'
-import { familiesOf, modelChoices, refusal } from '@/models'
+import { familiesOf, modelChoices, modelLine, refusal } from '@/models'
 import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
 import { modelVendor } from '@/vendor'
@@ -164,10 +163,7 @@ function DraftPicker({ host, kinds, kind, model, effort, onKind, onModel, onEffo
         >
           <VendorIcon kind={kind} vendor={modelVendor(kind, model)} className="size-3.5 shrink-0" />
           <span data-testid="model-chip" className="min-w-0">
-            <Chips>
-              <Chip>{model || cliName(kind)}</Chip>
-              {effort && <Chip>{effort}</Chip>}
-            </Chips>
+            {modelLine({ kind, model, effort })}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />
         </button>

@@ -5,6 +5,7 @@ import { memo, useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { deleteRun, renameRun, retireAgent, setSetting, stopAgent, stopRun } from '@/actions'
 import { jsonOf } from '@/prefs'
 import type { JsonValue } from '@bufbuild/protobuf'
+import { LiveRow } from './live-row'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
@@ -114,6 +115,7 @@ export function ProjectSidebar() {
           <Button size="icon" variant="ghost" aria-label="Fold the sidebar" onClick={() => app.setSidebarCollapsed(true)}><PanelLeftClose /></Button>
         </Tip>
       </div>
+      <LiveRow />
       <nav aria-label="Projects" className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto pb-3">
           {hosts.map((h) => <HostWaiting key={h.info.id} host={h} many={many} />)}
@@ -697,7 +699,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         <Chips className="mt-0.5 flex-wrap">
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}
-          <ModelBadge kind={a.kind} model={a.model} effort={a.effort} iconClassName="size-3" />
+          <ModelBadge kind={a.kind} model={a.model} effort={a.effort} effortInTip iconClassName="size-3" />
         </Chips>
       </span>
     </button>
