@@ -55,9 +55,7 @@ object Routes {
     const val HOST_SETTINGS = "host/{id}/settings"
     const val DOCK_ALL = "live"
     const val USAGE = "host/{id}/usage"
-    const val SCHEDULES = "host/{id}/schedules"
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
-    const val RUN = "host/{id}/run/{run}"
     const val SETTINGS = "settings"
     const val ACTIVITY = "activity"
     const val SHELL = "host/{id}/shell/{shell}"
@@ -66,10 +64,8 @@ object Routes {
     fun log(id: String) = "host/$id/log"
     fun hostSettings(id: String) = "host/$id/settings"
     fun usage(id: String) = "host/$id/usage"
-    fun schedules(id: String) = "host/$id/schedules"
     fun shell(id: String, shell: String) = "host/$id/shell/$shell"
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
-    fun run(id: String, run: String) = "host/$id/run/$run"
 }
 
 /** Below this width the drawer slides over the screen; from it, it stays open beside it. */
@@ -113,12 +109,10 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     val current = when (route) {
         Routes.AGENT -> entry?.arguments?.let { it.getString("id").orEmpty() to it.getString("agent").orEmpty() }
         Routes.SHELL -> entry?.arguments?.let { it.getString("id").orEmpty() to shellScreenId(it.getString("shell").orEmpty()) }
-        // The drawer marks the run's row while its overview shows.
-        Routes.RUN -> entry?.arguments?.let { it.getString("id").orEmpty() to "run:${it.getString("run").orEmpty()}" }
         else -> null
     }
     // The drawer is on the screens that are about the work; settings and forms use the whole window.
-    val hasDrawer = route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DOCK_ALL || route == Routes.USAGE || route == Routes.RUN
+    val hasDrawer = route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DOCK_ALL || route == Routes.USAGE
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_DP.dp
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -224,13 +218,12 @@ private fun Routed(
             HomeScreen(
                 model, openDrawer, onAgent = openAgent, onAddAgent = onAddAgent, onLive = { nav.navigate(Routes.DOCK_ALL) }, onNewLead = { newLead = it },
                 onPair = { nav.navigate(Routes.PAIR) }, onAdd = { nav.navigate(Routes.ADD) },
-                onRun = { h, r -> nav.navigate(Routes.run(h, r)) { popUpTo(Routes.HOME) } },
             )
         }
         composable(Routes.HOSTS) {
             HostsScreen(
                 onBack = { nav.popBackStack() }, onAdd = { nav.navigate(Routes.ADD) }, onPair = { nav.navigate(Routes.PAIR) }, onEdit = { nav.navigate(Routes.edit(it)) },
-                onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onUsage = { nav.navigate(Routes.usage(it)) }, onSchedules = { nav.navigate(Routes.schedules(it)) }, onLog = { nav.navigate(Routes.log(it)) },
+                onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onUsage = { nav.navigate(Routes.usage(it)) }, onLog = { nav.navigate(Routes.log(it)) },
             )
         }
         composable(Routes.PAIR) {
@@ -247,19 +240,10 @@ private fun Routed(
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
         composable(Routes.USAGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { UsageScreen(it, onBack = { nav.popBackStack() }, onLog = { nav.navigate(Routes.log(e.arguments!!.getString("id")!!)) }) } ?: Gone { nav.popBackStack() } }
-        composable(Routes.SCHEDULES) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { SchedulesScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { HostSettingsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.SHELL) { e ->
             val host = e.arguments!!.getString("id")!!
             runtimes[host]?.let { ShellScreen(it, e.arguments!!.getString("shell")!!, { nav.popBackStack() }, onMenu = openDrawer.takeIf { nav.previousBackStackEntry?.destination?.route == Routes.HOME }) } ?: Gone { nav.popBackStack() }
-        }
-        composable(Routes.RUN) { e ->
-            val host = e.arguments!!.getString("id")!!
-            runtimes[host]?.let {
-                RunOverviewScreen(it, e.arguments!!.getString("run")!!, { nav.popBackStack() },
-                    onMenu = openDrawer.takeIf { nav.previousBackStackEntry?.destination?.route == Routes.HOME },
-                    onAgent = { id, tab -> openAgent(host, id, tab) })
-            } ?: Gone { nav.popBackStack() }
         }
         composable(
             Routes.AGENT,

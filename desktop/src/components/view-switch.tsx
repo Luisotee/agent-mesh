@@ -1,14 +1,12 @@
-import { ListTree, MessageSquare, SquareTerminal } from 'lucide-react'
+import { MessageSquare, SquareTerminal } from 'lucide-react'
 import { Tip } from '@/components/ui/tooltip'
 import { useHostState } from '@/context'
-import { AgentRole } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { AgentTab, HostRuntime } from '@/model'
 import { displayChord } from '@/keys'
 
-/** The view an agent shows: its run's overview (`run`), its terminal when it has one and the view is `terminal`, else the chat. */
+/** The view an agent shows: its terminal when it has one and the view is `terminal`, else the chat. */
 export function viewShown(tab: AgentTab, hasTerminal: boolean): AgentTab {
-  if (tab === 'run') return 'run'
   return tab === 'terminal' && hasTerminal ? 'terminal' : 'chat'
 }
 
@@ -25,8 +23,7 @@ export function useHasTerminal(host: HostRuntime, agentId: string): boolean {
  */
 export function ViewSwitch({ host, agentId, tab, setTab, chord }: { host: HostRuntime; agentId: string; tab: AgentTab; setTab: (t: AgentTab) => void; chord?: string }) {
   const has = useHasTerminal(host, agentId)
-  const isLead = useHostState(host, (s) => s.agents[agentId]?.role === AgentRole.ROOT)
-  if (!has && !isLead) return null
+  if (!has) return null
   const shown = viewShown(tab, has)
   const hint = chord ? ` (${displayChord(chord)})` : ''
   const item = (t: AgentTab, label: string, tip: string, icon: React.ReactNode) => (
@@ -44,7 +41,6 @@ export function ViewSwitch({ host, agentId, tab, setTab, chord }: { host: HostRu
   )
   return (
     <div role="group" aria-label="View" className="flex shrink-0 items-center gap-0.5 rounded-md bg-muted p-0.5">
-      {isLead && item('run', 'Overview', "The run's overview: what waits, who is working, what is done and next", <ListTree className="size-3.5" />)}
       {item('chat', 'Chat', 'The conversation', <MessageSquare className="size-3.5" />)}
       {has && item('terminal', 'CLI', "The agent's own CLI, with the prompts only it shows", <SquareTerminal className="size-3.5" />)}
     </div>

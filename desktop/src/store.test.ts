@@ -3,7 +3,7 @@ import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { MAX_ACTIVITY, addPrompt, applyFrame, createHostStore, emptyHost, mergeMessages, setPrompts, setWaiting, storeSink, type HostState } from './store'
-import { SettingSchema$ as SettingDescriptor, UserNoticeSchema, AgentSchema, AgentState, EventSchema, MessageSchema, ReopenSchema, AgentRole, RunSchema, RunStatus, QueuedPromptSchema, RunHeadlineChangedSchema, AgentAboutChangedSchema, DecisionRecordedSchema, RunDecisionSchema, type Event } from './gen/agentmesh/v1/types_pb'
+import { SettingSchema$ as SettingDescriptor, UserNoticeSchema, AgentSchema, AgentState, EventSchema, MessageSchema, ReopenSchema, AgentRole, RunSchema, RunStatus, QueuedPromptSchema, RunHeadlineChangedSchema, ModeChangedSchema, AgentAboutChangedSchema, DecisionRecordedSchema, RunDecisionSchema, type Event } from './gen/agentmesh/v1/types_pb'
 import { WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import type { Frame } from './connection'
 
@@ -228,6 +228,22 @@ describe('applyFrame', () => {
     const resumed = run([frames[0]!, { case: 'resumed', value: { $typeName: 'agentmesh.v1.Resumed' } }, ...frames.slice(1)])
     expect(resumed.agents).toEqual(live.agents)
     expect(resumed.cursor).toEqual(live.cursor)
+  })
+})
+
+describe('mode events', () => {
+  it("sets a run's own mode from its event, and clears it when the run follows its project again", () => {
+    const set = run([snapshot(), ev(6, { case: 'modeChanged', value: create(ModeChangedSchema, { mode: 'quality' }) })])
+    expect(set.runs.r1!.mode).toBe('quality')
+    expect(set.modeEpoch).toBe(0)
+    const cleared = run([ev(7, { case: 'modeChanged', value: create(ModeChangedSchema, { mode: '' }) })], set)
+    expect(cleared.runs.r1!.mode).toBe('')
+  })
+
+  it("only asks the panel to read again when a project's mode changes (that event is no run's)", () => {
+    const s = run([snapshot(), ev(6, { case: 'modeChanged', value: create(ModeChangedSchema, { mode: 'budget', repo: '/w/app' }) })])
+    expect(s.runs.r1!.mode).toBe('')
+    expect(s.modeEpoch).toBe(1)
   })
 })
 

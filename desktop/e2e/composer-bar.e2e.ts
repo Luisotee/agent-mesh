@@ -55,11 +55,12 @@ test('the composer: one box with the model picker and the context meter, images 
   await tools.getByRole('button', { name: /^Model: / }).waitFor()
   await page.screenshot({ path: path.join(outDir, `${mode}-1-composer.png`) })
 
-  // The model picker: the tiers, the models, the efforts; a pick is one SwitchAgent.
+  // The model picker: the models of the provider, then the efforts; a pick is one SwitchAgent.
   await tools.getByRole('button', { name: /^Model: / }).click()
-  await page.getByRole('menuitemradio', { name: 'low', exact: true }).waitFor()
+  const low = page.getByRole('group', { name: 'Effort' }).getByRole('button', { name: 'low', exact: true })
+  await low.waitFor()
   await page.screenshot({ path: path.join(outDir, `${mode}-2-model-picker.png`) })
-  await page.getByRole('menuitemradio', { name: 'low', exact: true }).click()
+  await low.click()
   await expect.poll(async () => (await host.client().listAgents({})).agents[0]?.effort, { timeout: 30_000 }).toBe('low')
   await expect.poll(() => tools.getByTestId('model-chip').innerText(), { timeout: 20_000 }).toContain('low')
 
