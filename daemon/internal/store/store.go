@@ -1199,6 +1199,20 @@ func (r Reader) ModelLimitHits(kind string, since time.Time) ([]ModelLimitHit, e
 	return out, rows.Err()
 }
 
+// ReviseModelLimit moves an existing hold's end to `until` (earlier or later), only while the hold was last written
+// before `readingAt`: a limit hit recorded since is newer than the reading and is left alone. An `until` that has
+// passed lifts the hold but keeps the row, so a limited agent reads "a hold is known, none is active" and resumes
+// (a missing row reads as a limit nothing recorded, and is held again). It reports whether the row changed.
+func (t *Tx) ReviseModelLimit(kind, model string, until, readingAt time.Time) (bool, error) {
+	res, err := t.tx.ExecContext(t.ctx, `UPDATE model_limits SET until = ? WHERE kind = ? AND model = ? AND updated_at < ?`,
+		nanos(until), kind, model, nanos(readingAt))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 // DeleteModelLimit removes the hold recorded for (kind, model): the CLI answered again, so the limit is over.
 func (t *Tx) DeleteModelLimit(kind, model string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limits WHERE kind = ? AND model = ?`, kind, model)

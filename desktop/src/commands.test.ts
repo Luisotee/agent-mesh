@@ -41,6 +41,17 @@ function fixture(hostIds = ['h1']) {
 }
 
 describe('buildCommands', () => {
+  it('finds a retired agent, which the sidebar hides, and brings it back as it was (an exited one is only found)', async () => {
+    const { model, rec, hosts } = fixture()
+    hosts[0]!.store.setState((s) => ({ agents: { ...s.agents, old: agent('old', { state: AgentState.RETIRED }) } }))
+    const cmds = buildCommands(model)
+    expect(cmds.map((c) => c.title)).toEqual(expect.arrayContaining(['Go to app-old', 'Resume app-old']))
+    expect(cmds.map((c) => c.title)).not.toContain('Resume app-gone')
+    await cmds.find((c) => c.title === 'Resume app-old')!.run()
+    expect(rec.calls.at(-1)).toMatchObject({ method: 'resumeAgent', req: { agent: 'old' } })
+    expect(model.store.getState().agentId).toBe('old')
+  })
+
   it('lists agents, runs, waiting items and the actions an agent can take, and only the ones that make sense', () => {
     const { model } = fixture()
     const cmds = buildCommands(model)
@@ -80,16 +91,16 @@ describe('commands for runs and settings', () => {
     const { model, rec } = fixture()
     const cmds = buildCommands(model)
     const titles = cmds.map((c) => c.title)
-    expect(titles).toEqual(expect.arrayContaining(['Rename run ship it…', 'Rename run old…', 'Add an agent to run ship it…']))
-    expect(titles).not.toContain('Add an agent to run old…')
+    expect(titles).toEqual(expect.arrayContaining(['Rename run ship it…', 'Rename run old…', 'Add an agent to run ship it']))
+    expect(titles).not.toContain('Add an agent to run old')
     await cmds.find((c) => c.title === 'Rename run old…')!.run('older')
     expect(rec.calls.at(-1)).toMatchObject({ method: 'renameRun', req: { runId: 'r0', title: 'older' } })
     // A blank title renames nothing.
     const before = rec.calls.length
     await cmds.find((c) => c.title === 'Rename run old…')!.run('  ')
     expect(rec.calls).toHaveLength(before)
-    cmds.find((c) => c.title === 'Add an agent to run ship it…')!.run()
-    expect(model.store.getState()).toMatchObject({ workspaceOpen: true, workspaceRun: 'r1' })
+    cmds.find((c) => c.title === 'Add an agent to run ship it')!.run()
+    expect(Object.values(model.store.getState().drafts)).toEqual([expect.objectContaining({ role: 'worker', runId: 'r1' })])
   })
 
   it('opens the settings on a section, filtered to its keys', () => {

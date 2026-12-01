@@ -50,6 +50,8 @@ export interface HostState {
    * The host computes the overview from stored rows, so every event of the run is a reason to read, not a timer.
    */
   runEpoch: Record<string, number>
+  /** Bumped when a project's own mode changes (that event is tied to no run): the run panel's project mode is read again. */
+  modeEpoch: number
   /** The devices paired with the host (ListDevices, then DevicePaired and DeviceRevoked events), once it was asked. */
   devices: Device[]
   /** The pairing each device came through (a `DevicePaired` event's `pairingId`), by device id; a device with no entry is one whose event we didn't see, or from a host before the field. */
@@ -104,7 +106,7 @@ export function dropRun(s: HostState, runId: string): HostState {
 }
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -229,6 +231,12 @@ function applyEvent(s: HostState, e: Event): HostState {
     // Stopped on purpose (daemon/internal/daemon/retire.go): the process is gone, a task or an answer brings it back.
     case 'agentRetired':
       return withAgent(next, e.agentId, (a) => ({ ...a, state: AgentState.RETIRED, needsInput: 0, stateDetail: '', pendingReopen: undefined, lastActivity: e.time ?? a.lastActivity }))
+    // A run's own mode (`repo` empty; `mode` empty when it follows its project again), or a project's (no run: only a re-read).
+    case 'modeChanged': {
+      if (p.value.repo || !e.runId) return { ...next, modeEpoch: s.modeEpoch + 1 }
+      const r = s.runs[e.runId]
+      return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, mode: p.value.mode } } } : next
+    }
     case 'runRenamed': {
       const r = s.runs[e.runId]
       return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, title: p.value.title } } } : next

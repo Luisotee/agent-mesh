@@ -8,7 +8,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { bucketOf, BUCKET_LABEL, waitingIds } from '@/buckets'
 import { useApp, useAppState, useHostState } from '@/context'
 import { ago, activityMs, dockTiles, sameTile, type Tile } from '@/dock'
-import { joinWaiting, repoName, ROLE_LABEL, statusSentence } from '@/derive'
+import { joinWaiting, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import { useHostViews, useNow } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -20,7 +20,7 @@ import { fromTail } from '@/transcript'
 import { tailLines, type TailLine } from '@/watch'
 import { AnswerForm } from './messages-panel'
 import { StateIcon } from './state-icon'
-import { VendorIcon } from './vendor-icon'
+import { ModelBadge } from './model-badge'
 
 /**
  * "Watch all": every live agent of the open runs on every host as a tile with its recent conversation, the ones that
@@ -108,8 +108,7 @@ const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile;
       <header className="flex items-center gap-1.5 border-b px-3 py-2">
         <StateIcon agent={a} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
-        <VendorIcon kind={a.kind} model={a.model} />
-        <Badge>{ROLE_LABEL[a.role]}</Badge>
+        <Badge>{roleLabel(a)}</Badge>
         <Tip label="Show beside the open agent">
           <Button size="icon" variant="ghost" className="size-6" aria-label={`Pin ${a.name} as a split`} onClick={() => app.pinSplit(tile.hostId, a.id)}>
             <Columns2 className="size-3.5" />
@@ -122,6 +121,7 @@ const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile;
         onClick={() => app.selectAgent(tile.hostId, a.id, a.state === AgentState.NEEDS_INPUT && a.needsInput > 0 && !waiting.has(a.id) ? 'terminal' : bucket === 'needs' && waiting.has(a.id) ? 'chat' : undefined)}
         className="flex min-h-0 flex-1 flex-col gap-1 p-3 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
       >
+        <ModelBadge kind={a.kind} model={a.model} effort={a.effort} />
         <Chips>
           <Chip>{repoName(a.repo)}</Chip>
           {many && <Chip>{tile.hostName}</Chip>}

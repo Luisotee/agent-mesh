@@ -39,16 +39,22 @@ test('the lead-agent view follows a real daemon live, and survives its restart',
   await page.getByRole('status', { name: 'Host local, ready' }).waitFor()
   await page.getByText(/No projects yet/).waitFor()
 
-  // Start a lead from the UI: the empty sidebar's New lead, on the project, in a run of its own.
-  await page.getByRole('button', { name: 'New lead', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Project').fill(host.repo)
-  await dialog.getByLabel('Project').blur()
-  await dialog.getByLabel('Run title').fill('e2e run')
-  await dialog.getByLabel('Name').fill('lead')
-  await dialog.getByRole('button', { name: 'Start workspace' }).click()
+  // The run's title is the first line of the first message here: no model names it.
+  await host.client().setSetting({ key: 'titles.model', value: { kind: { case: 'stringValue', value: 'off' } } })
+
+  // Start a lead from the UI: add the project, open a draft lead on it, and the first message starts the run and the lead.
+  await page.getByRole('button', { name: 'Add a project' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add a project' })
+  await dialog.getByRole('textbox').fill(host.repo)
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
   await dialog.waitFor({ state: 'detached' })
   const nav = page.getByRole('navigation', { name: 'Projects' })
+  await nav.getByRole('listitem', { name: 'repo' }).getByRole('button', { name: 'repo', exact: true }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New lead', exact: true }).click()
+  // Nothing exists on the host until the first message.
+  expect((await host.client().listRuns({})).runs).toHaveLength(0)
+  await page.getByRole('textbox', { name: 'Prompt' }).fill('e2e run')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
   const run = nav.getByRole('listitem', { name: 'e2e run' })
   const lead = run.getByRole('button', { name: 'e2e run, lead repo-lead' })
   await lead.waitFor({ timeout: 20_000 })

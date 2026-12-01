@@ -1,4 +1,4 @@
-import { AgentRole, type Agent } from './gen/agentmesh/v1/types_pb'
+import type { Agent } from './gen/agentmesh/v1/types_pb'
 import type { ModelSwap } from './gen/agentmesh/v1/mesh_pb'
 import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
 import type { GetCostResponse } from './gen/agentmesh/v1/report_pb'
@@ -46,7 +46,7 @@ export function prRows(prs: Record<string, AgentPullRequests>, agents: Record<st
     .sort((a, b) => rank(a.state) - rank(b.state) || b.number - a.number)
 }
 
-export const isLead = (a: Agent) => a.role === AgentRole.ROOT
+export { isLead } from './derive'
 
 /** One line of an agent's model history: what it ran on from when (the host's `ModelSwap`, oldest first). */
 export function historyRows(swaps: ModelSwap[]): Array<{ text: string; why: string; at?: number }> {

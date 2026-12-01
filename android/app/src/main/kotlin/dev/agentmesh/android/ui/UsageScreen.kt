@@ -126,12 +126,12 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
             ConnectionBanner(state, onRetry = runtime::nudge, onLog = onLog)
             SectionHeader("Quota")
-            usage?.let { QuotaSection(it, now) } ?: if (usageError.isEmpty()) Text("Reading the quotas…", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) else Unit
+            usage?.let { QuotaSection(it, now) } ?: if (usageError.isEmpty()) SkeletonLines("Reading the quotas", Modifier.padding(horizontal = 16.dp).testTag("usage-skeleton"), lines = 3) else Unit
             if (usageError.isNotEmpty()) Text("Couldn't read the quotas: $usageError", Modifier.padding(horizontal = 16.dp).testTag("usage-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             SectionHeader("Spend")
             SpendScope(scope, state.runs.values.sortedByDescending { it.createdAt.seconds }.map { it.id to it.title.ifEmpty { it.id } }, perAgent, { perAgent = it }) { scope = it }
-            cost?.let { CostSection(it) } ?: if (costError.isEmpty()) Text("Reading the spend…", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) else Unit
+            cost?.let { CostSection(it) } ?: if (costError.isEmpty()) SkeletonLines("Reading the spend", Modifier.padding(horizontal = 16.dp).testTag("cost-skeleton"), lines = 3) else Unit
             if (costError.isNotEmpty()) Text("Couldn't read the spend: $costError", Modifier.padding(horizontal = 16.dp).testTag("cost-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }

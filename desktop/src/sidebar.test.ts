@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AgentRole, AgentSchema, AgentState, RunSchema, RunStatus } from './gen/agentmesh/v1/types_pb'
-import { buildProjects, helpersLabel, leadRows, type SidebarHost } from './sidebar'
+import { buildHosts, buildProjects, groupsOf, helpersLabel, leadRows, type SidebarHost } from './sidebar'
 
 const agent = (id: string, o: Parameters<typeof create<typeof AgentSchema>>[1] = {}) => create(AgentSchema, { id, name: id, runId: 'r1', repo: '/p/app', role: AgentRole.WORKER, state: AgentState.IDLE, createdAt: timestampFromMs(1000), ...o })
 const run = (id: string, o: Parameters<typeof create<typeof RunSchema>>[1] = {}) => create(RunSchema, { id, title: id, status: RunStatus.OPEN, ...o })
@@ -87,7 +87,8 @@ describe('leadRows hideEnded', () => {
   it('keeps live and idle agents, puts the ended ones in `ended`, lifts what an ended agent started into its place', () => {
     const [r] = leadRows(host(agents(), [run('r1')], { waiting: new Set(['owes']) }), { hideEnded: true })
     expect(r!.workers.map((w) => w.agent.id).sort()).toEqual(['crashed', 'idle', 'kid', 'live', 'owes'])
-    expect(r!.ended.map((a) => a.id).sort()).toEqual(['lost', 'mid', 'oldrv', 'retired'])
+    // A retired agent is not listed at all (the palette resumes it); an exited one is in the fold.
+    expect(r!.ended.map((a) => a.id)).toEqual(['lost'])
     expect(r!.workers.find((w) => w.agent.id === 'live')!.helpers.map((a) => a.id)).toEqual(['rv'])
   })
 
@@ -104,7 +105,7 @@ describe('leadRows hideEnded', () => {
     expect(all!.workers.map((w) => w.agent.id)).toContain('retired')
     const [r] = leadRows(host([agent('lead', { role: AgentRole.ROOT, state: AgentState.EXITED }), agent('w', { parentId: 'lead', state: AgentState.RETIRED })]), { hideEnded: true })
     expect(r!.earlier).toBe(true)
-    expect(r!.ended.map((a) => a.id)).toEqual(['w'])
+    expect(r!.ended).toEqual([])
   })
 
   it('names only the live read-only agents in the chip', () => {
@@ -116,15 +117,16 @@ describe('leadRows hideEnded', () => {
 describe('buildProjects', () => {
   it('merges every host\'s projects: pinned first, then waiting, then the latest; the same folder on two hosts is two projects', () => {
     const a = host([
-      agent('l1', { role: AgentRole.ROOT, repo: '/p/app', lastActivity: timestampFromMs(5000) }),
-      agent('l2', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/web', lastActivity: timestampFromMs(9000) }),
+      agent('l1', { role: AgentRole.ROOT, repo: '/p/app', lastActivity: timestampFromMs(9000) }),
+      agent('l2', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/web', lastActivity: timestampFromMs(5000) }),
       agent('l3', { role: AgentRole.ROOT, runId: 'r3', repo: '/p/api', state: AgentState.NEEDS_INPUT }),
-    ], [run('r1'), run('r2'), run('r3')], { waiting: new Set(['l3']) })
-    const b = host([agent('x', { role: AgentRole.ROOT, repo: '/p/app' })], [run('r1')], { hostId: 'g', hostName: 'vps', here: false })
+    ], [run('r1', { createdAt: timestampFromMs(1000) }), run('r2', { createdAt: timestampFromMs(3000) }), run('r3', { createdAt: timestampFromMs(2000) })], { waiting: new Set(['l3']) })
+    const b = host([agent('x', { role: AgentRole.ROOT, repo: '/p/app' })], [run('r1', { createdAt: timestampFromMs(500) })], { hostId: 'g', hostName: 'vps', here: false })
     const p = buildProjects([a, b], { h: ['/p/docs'] })
-    expect(p.map((x) => `${x.hostName}:${x.name}`)).toEqual(['home:docs', 'home:api', 'home:web', 'home:app', 'vps:app'])
+    // By the newest run's start, not by activity or by what waits: a project does not move while its agents work.
+    expect(p.map((x) => `${x.hostName}:${x.name}`)).toEqual(['home:docs', 'home:web', 'home:api', 'home:app', 'vps:app'])
     expect(p[0]).toMatchObject({ pinned: true, runs: [] })
-    expect(p[1]!.needs).toBe(1)
+    expect(p.find((x) => x.name === 'api')!.needs).toBe(1)
   })
 
   it('lists a run with a worker in another repo under that project\'s "Also working here"', () => {
@@ -139,5 +141,84 @@ describe('buildProjects', () => {
     const rv = agent('a', { role: AgentRole.REVIEWER })
     expect(helpersLabel([rv, rv, agent('b', { role: AgentRole.ASKER })])).toBe('2 reviews, 1 asker')
     expect(helpersLabel([])).toBe('')
+  })
+})
+
+describe('stable order', () => {
+  it('lists runs newest first and keeps them in place when a state or an activity changes', () => {
+    const rows = (state: AgentState, at: number) =>
+      leadRows(host([
+        agent('l1', { role: AgentRole.ROOT, state, lastActivity: timestampFromMs(at) }),
+        agent('l2', { role: AgentRole.ROOT, runId: 'r2', state: AgentState.NEEDS_INPUT }),
+      ], [run('r1', { createdAt: timestampFromMs(1000) }), run('r2', { createdAt: timestampFromMs(2000) })])).map((r) => r.run.id)
+    expect(rows(AgentState.IDLE, 1)).toEqual(['r2', 'r1'])
+    expect(rows(AgentState.WORKING, 99999)).toEqual(['r2', 'r1'])
+  })
+})
+
+describe('buildHosts', () => {
+  const setupRun = run('rs', { setup: true, createdAt: timestampFromMs(10) })
+  const hosts = () => [
+    host(
+      [
+        agent('s', { role: AgentRole.ROOT, runId: 'rs', repo: '/state/setup' }),
+        agent('c', { role: AgentRole.ROOT, runId: 'r1', repo: '/p/curupira' }),
+        agent('k', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/castanha' }),
+        agent('o', { role: AgentRole.ROOT, runId: 'r3', repo: '/p/other' }),
+      ],
+      [setupRun, run('r1', { createdAt: timestampFromMs(100) }), run('r2', { createdAt: timestampFromMs(200) }), run('r3', { createdAt: timestampFromMs(300) })],
+      { groups: { fleet: ['/p/curupira', '/p/castanha', '/p/fleetview'] } },
+    ),
+  ]
+
+  it('puts the setup run on top, not among the projects', () => {
+    const [h] = buildHosts(hosts(), {})
+    expect(h!.setup?.run.id).toBe('rs')
+    expect(h!.projects.map((p) => p.name)).toEqual(['other'])
+  })
+
+  it('shows a super project as one tree of its repos, an empty one too, and leaves them out of the plain projects', () => {
+    const [h] = buildHosts(hosts(), {})
+    expect(h!.groups).toHaveLength(1)
+    expect(h!.groups[0]!.name).toBe('fleet')
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['curupira', 'castanha', 'fleetview'])
+    expect(h!.groups[0]!.projects[2]!.runs).toEqual([])
+    expect(h!.groups[0]!.newest).toBe(200)
+  })
+
+  it("heads a super project's tree with the runs its own agents lead from the scratch folder", () => {
+    const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/curupira', '/p/castanha'] } })]
+    const [h] = buildHosts(hs, {})
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['fleet', 'curupira', 'castanha'])
+    expect(h!.groups[0]!.projects[0]!.runs).toHaveLength(1)
+    expect(h!.projects).toEqual([])
+  })
+
+  it('makes a section per host, even one with no runs', () => {
+    const hs = buildHosts([...hosts(), host([], [], { hostId: 'g', hostName: 'vps', here: false })], {})
+    expect(hs.map((h) => h.hostName)).toEqual(['home', 'vps'])
+    expect(hs[1]).toMatchObject({ setup: undefined, groups: [], projects: [] })
+  })
+
+  it('reads the groups setting and ignores a malformed one', () => {
+    expect(groupsOf({ a: ['/x', '/y'], b: 3, c: ['/z', 4] })).toEqual({ a: ['/x', '/y'], c: ['/z'] })
+    expect(groupsOf('x')).toEqual({})
+    expect(groupsOf(undefined)).toEqual({})
+  })
+})
+
+describe('retired agents', () => {
+  it('leave a run of nothing else out of the sidebar, unless one waits on the user', () => {
+    const a = [agent('l', { role: AgentRole.ROOT, state: AgentState.RETIRED }), agent('w', { parentId: 'l', state: AgentState.RETIRED })]
+    expect(leadRows(host(a), { hideEnded: true })).toEqual([])
+    expect(leadRows(host(a, [run('r1')], { waiting: new Set(['w']) }), { hideEnded: true })).toHaveLength(1)
+    expect(leadRows(host(a))).toHaveLength(1)
+  })
+
+  it('keep a stopped run under Earlier, the row it is deleted from (stopping a run retires its agents)', () => {
+    const a = [agent('l', { role: AgentRole.ROOT, state: AgentState.RETIRED })]
+    const rows = leadRows(host(a, [run('r1', { status: RunStatus.CLOSED })]), { hideEnded: true })
+    expect(rows.map((r) => r.run.id)).toEqual(['r1'])
+    expect(rows[0]!.earlier).toBe(true)
   })
 })

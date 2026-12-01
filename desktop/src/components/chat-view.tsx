@@ -1,7 +1,7 @@
 import { ArrowDown, Check, ChevronRight, Clock, Copy, FileText, Paperclip, Pencil, Quote, Send, Square, X, Zap } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { m } from 'motion/react'
-import { addAttachment, interruptAgent, listPrompts, promptAgent, readTranscript, sendPromptAnyway, withdrawPrompt } from '@/actions'
+import { addAttachment, interruptAgent, listPrompts, promptAgent, readTranscript, sendPromptAnyway, switchAgent, withdrawPrompt } from '@/actions'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { attachName, attachProblem, attachRef, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, splitImages, thumbs } from '@/attachments'
 import { Button } from '@/components/ui/button'
@@ -26,6 +26,7 @@ import { AskedRow, PromptCards } from './prompt-cards'
 import { promptsFor } from '@/prompts'
 import { RewindDialog } from './rewind-dialog'
 import { ContextMeter, useAgentWait } from './agent-work'
+import { LaunchOptions } from './launch-options'
 import { ModelPicker } from './model-picker'
 import { Markdown } from './markdown'
 import { ago } from '@/dock'
@@ -898,6 +899,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
             </Button>
           </Tip>
           <ModelPicker host={host} agent={agent} disabled={readOnly || gone} />
+          <LaunchOptions kind={agent.kind} value={agent.launchArgs} applyLabel="Restart with these" note="The agent restarts in the same conversation with these arguments." disabled={readOnly || gone} onApply={async (args) => void (await switchAgent(host.client, agent.id, { launch: args }))} />
           <span className="flex-1" />
           <ContextMeter host={host} agent={agent} active={active} />
           {working && canStop && !why && (

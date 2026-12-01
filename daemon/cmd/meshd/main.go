@@ -56,7 +56,7 @@ func main() {
 	share := flag.String("share", filepath.Join(here, "..", "share"), "the daemon's protocol and skills (protocol/, skills/): agents get it as $"+client.ShareEnv+", their first doorbell names its protocol, and Claude agents load its skills; ignored when it isn't there")
 	worktrees := flag.String("worktrees", "", "where agents' worktrees go (default <state>/worktrees)")
 	policyFile := flag.String("policy-file", "", "bin/mesh's policy file (~/.config/agent-mesh.json): imported into the settings the first time meshd starts with this path (never read again; `mesh import-settings` re-applies it)")
-	skip := flag.Bool("skip-permissions", false, "start agents with their CLI's permission prompts off")
+	skip := flag.Bool("skip-permissions", false, "start agents with their CLI's permission prompts off whatever the skip_permissions setting says (the setting, default on, decides without it)")
 	noLoginPath := flag.Bool("no-login-path", false, "do not resolve PATH from a login shell at startup")
 	var bins, envs multi
 	flag.Var(&bins, "cli", "kind=path of an agent CLI, e.g. claude=/usr/local/bin/claude (repeatable)")

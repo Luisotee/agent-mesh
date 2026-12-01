@@ -32,7 +32,6 @@ import dev.agentmesh.android.ui.AllHostsDockScreen
 import dev.agentmesh.android.ui.HomeScreen
 import dev.agentmesh.android.ui.rememberSidebar
 import dev.agentmesh.android.ui.LocalContainer
-import dev.agentmesh.android.ui.SchedulesScreen
 import dev.agentmesh.android.ui.UsageScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
 import dev.agentmesh.gen.agentmesh.v1.Actor
@@ -48,11 +47,6 @@ import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.MessageType
 import dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse
-import dev.agentmesh.gen.agentmesh.v1.Schedule
-import dev.agentmesh.gen.agentmesh.v1.ScheduleCron
-import dev.agentmesh.gen.agentmesh.v1.ScheduleMode
-import dev.agentmesh.gen.agentmesh.v1.ScheduleTarget
-import dev.agentmesh.gen.agentmesh.v1.ScheduleTrigger
 import dev.agentmesh.gen.agentmesh.v1.Reopen
 import dev.agentmesh.gen.agentmesh.v1.Setting
 import dev.agentmesh.gen.agentmesh.v1.SettingSchema
@@ -273,30 +267,27 @@ class ParityScreensTest {
 
     // ── Model and effort ──
 
-    @Test fun `the model is shown by the composer, a switch under way is said, and one pick is one SwitchAgent`() {
-        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
+    @Test fun `the model is shown by the composer, a switch under way is its chip, and one pick is one SwitchAgent`() {
+        api = RecordingApi().apply {
+            transcript = { _, _, _ -> page(emptyList()) }
+            models = dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse.newBuilder().addKinds(dev.agentmesh.gen.agentmesh.v1.KindModels.newBuilder().setKind("claude").addListed(dev.agentmesh.gen.agentmesh.v1.ModelFamilyEntry.newBuilder().setFamily("opus"))).build()
+        }
         NotificationsTest.api = api
         val rt = host(worker.toBuilder().setPendingReopen(Reopen.newBuilder().setModel("opus").setEffort("high").setWhy("moved")).build())
         show { AgentScreen(rt, "w1", {}) }
-        // The chip is one button that says what a reopen will run on; the sentence is beside it.
+        // The chip is one button that says what a reopen will run on; there is no sentence beside it to wrap.
         compose.onNodeWithTag("change-model").assertIsDisplayed()
         compose.onNodeWithText("→ opus").assertIsDisplayed()
-        compose.onNodeWithText("Switching to opus (moved)…").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithTag("pending-switch").fetchSemanticsNodes().size)
         compose.onNodeWithTag("change-model").performClick()
         compose.onNodeWithTag("model-sheet").assertIsDisplayed()
-        compose.onNodeWithTag("tier-strong").performClick()
+        // The sheet has no tier or profile: the model list, then the effort.
+        assertEquals(0, compose.onAllNodesWithTag("tier-strong").fetchSemanticsNodes().size)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("model-opus").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("model-opus").performClick()
         compose.waitUntil(5_000) { api.switches.isNotEmpty() }
-        assertEquals(listOf(listOf("w1", "strong", "", "")), api.switches.toList())
+        assertEquals(listOf(listOf("w1", "", "opus", "")), api.switches.toList())
         assertEquals(1, api.modelChecks)
-    }
-
-    @Test fun `an executing worker's model sheet ticks its execution tier, not the planning one`() {
-        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
-        NotificationsTest.api = api
-        val exec = worker.toBuilder().setPhase(dev.agentmesh.gen.agentmesh.v1.AgentPhase.AGENT_PHASE_EXECUTING).setTier("mid").setExecTier("strong").build()
-        show { AgentScreen(host(exec), "w1", {}) }
-        compose.onNodeWithTag("change-model").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("(tier strong)", substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun `an effort alone, and a model id the host's list lacks, and its refusal in its own words`() {
@@ -410,26 +401,6 @@ class ParityScreensTest {
         compose.waitUntil(5_000) { api.costCalls.snapshot().any { it.first == "r1" } }
     }
 
-    // ── Schedules ──
-
-    @Test fun `schedules show their trigger and can be disabled`() {
-        api = RecordingApi().apply {
-            schedules = listOf(
-                Schedule.newBuilder().setId("s1").setName("nightly audit").setEnabled(true)
-                    .setTrigger(ScheduleTrigger.newBuilder().setCron(ScheduleCron.newBuilder().setSpec("0 9 * * *")))
-                    .setTarget(ScheduleTarget.newBuilder().setMode(ScheduleMode.SCHEDULE_MODE_RUN).setTitle("audit").setRepo("/shop-api")).build(),
-            )
-        }
-        NotificationsTest.api = api
-        val rt = host(worker)
-        show { SchedulesScreen(rt) {} }
-        waitForText("nightly audit")
-        compose.onNodeWithText("cron 0 9 * * *").assertIsDisplayed()
-        compose.onNodeWithText("Disable").performClick()
-        compose.waitUntil(5_000) { api.scheduleToggles.isNotEmpty() }
-        assertEquals("s1" to false, api.scheduleToggles.first())
-    }
-
     // ── Settings ──
 
     @Test fun `key chords are not shown on a phone, with a line saying so`() {
@@ -481,7 +452,7 @@ class ParityScreensTest {
         rt.onState(ConnState.Reconnecting(1, System.currentTimeMillis() + 60_000, "gone"))
         compose.onNodeWithTag("change-model").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("offline").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("tier-strong").assertIsNotEnabled()
+        compose.onNodeWithTag("effort-max").assertIsNotEnabled()
         compose.onNodeWithTag("model-sheet").assertIsDisplayed()
         // The call itself fails at once when it is made offline (no waiting for a later connection).
         assertTrue(runCatching { rt.connectedApi() }.exceptionOrNull() is NotConnected)

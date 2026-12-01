@@ -3,7 +3,6 @@ import { ValueSchema, timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { createClient, type Client } from '@connectrpc/connect'
 import type { Transport } from '@connectrpc/connect'
 import { MeshService, type SpawnAgentRequest } from './gen/agentmesh/v1/mesh_pb'
-import { CreateScheduleRequestSchema } from './gen/agentmesh/v1/schedule_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
 
 export type MeshClient = Client<typeof MeshService>
@@ -16,7 +15,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setRunHeadline', 'setAgentAbout', 'recordDecision', 'createSchedule', 'updateSchedule', 'listSchedules', 'getSchedule', 'enableSchedule', 'disableSchedule', 'deleteSchedule', 'listScheduleRuns'] as const
+export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'setRunHeadline', 'setAgentAbout', 'recordDecision'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -27,8 +26,8 @@ export function meta(now = Date.now()) {
 }
 
 /** Starts a run; `autonomy` is what the user lets its root do without asking, for this run alone (unset: the host's settings apply). */
-export const startRun = (c: MeshClient, title: string, autonomy?: Pick<RunAutonomy, 'userApprovesPlans' | 'userMerges' | 'askBefore' | 'keepRepoLists'>) =>
-  c.startRun({ meta: meta(), title, autonomy: autonomy ? { userApprovesPlans: autonomy.userApprovesPlans, userMerges: autonomy.userMerges, askBefore: autonomy.askBefore, keepRepoLists: autonomy.keepRepoLists } : undefined })
+export const startRun = (c: MeshClient, title: string, autonomy?: Pick<RunAutonomy, 'userApprovesPlans' | 'userMerges' | 'askBefore' | 'keepRepoLists'>, autoTitle = false) =>
+  c.startRun({ meta: meta(), title, autoTitle, autonomy: autonomy ? { userApprovesPlans: autonomy.userApprovesPlans, userMerges: autonomy.userMerges, askBefore: autonomy.askBefore, keepRepoLists: autonomy.keepRepoLists } : undefined })
 
 /** Changes a run's title. */
 export const renameRun = (c: MeshClient, runId: string, title: string) => c.renameRun({ meta: meta(), runId, title })
@@ -51,8 +50,12 @@ export type SpawnInput = Omit<Pick<SpawnAgentRequest, 'runId' | 'repo' | 'slug' 
   base?: string
   /** A plain agent: the user's own conversation with the CLI, a root with no task that the mesh never resets or briefs. */
   plain?: boolean
+  /** Extra CLI arguments (`mesh spawn --launch`); unset takes the project's or the host's, empty means none. */
+  launch?: string[]
+  /** A super project's name: the agent runs at the group, not in `repo`. */
+  group?: string
 }
-export const spawnAgent = (c: MeshClient, input: SpawnInput) => c.spawnAgent({ meta: meta(), ...input, profile: input.profile ?? '' })
+export const spawnAgent = (c: MeshClient, { launch, ...input }: SpawnInput) => c.spawnAgent({ meta: meta(), ...input, profile: input.profile ?? '', launch: launch ? { args: launch } : undefined })
 
 /**
  * Starts the setup agent, or lands on the one that runs: a lead agent in a run of its own that helps connect repos,
@@ -84,8 +87,8 @@ export const approveAgent = (c: MeshClient, agent: string) => c.approveAgent({ m
  * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). The host
  * refuses what it can't do and says why (already on it, at the quota reserve, a free model of a repo that wants none).
  */
-export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string }) =>
-  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', next: false, why: '' })
+export const switchAgent = (c: MeshClient, agent: string, to: { tier?: string; model?: string; effort?: string; profile?: string; /** New launch options: the same conversation reopens with them. */ launch?: string[] }) =>
+  c.switchAgent({ meta: meta(), agent, tier: to.tier ?? '', model: to.model ?? '', effort: to.effort ?? '', profile: to.profile ?? '', next: false, why: '', launch: to.launch ? { args: to.launch } : undefined })
 
 /** The model families each CLI lists (the host reuses a check up to a day old). */
 export const checkModels = (c: MeshClient) => c.checkModels({ meta: meta(), check: false, ack: [] })
@@ -170,7 +173,8 @@ export const getAgentProgress = (c: MeshClient, agent: string) => c.getAgentProg
 export const archiveAgent = (c: MeshClient, agent: string, force = false) => c.archiveAgent({ meta: meta(), agent, force })
 
 /** Brings a stopped, retired or archived agent back as it was: an archived agent's worktree is made again from its branch. */
-export const resumeAgent = (c: MeshClient, agent: string) => c.resumeAgent({ meta: meta(), agent })
+/** Brings a stopped agent back as it was; `launch` replaces its extra CLI arguments (an empty list clears them), unset keeps them. */
+export const resumeAgent = (c: MeshClient, agent: string, launch?: string[]) => c.resumeAgent({ meta: meta(), agent, launch: launch ? { args: launch } : undefined })
 
 /** Opens a path of an agent's worktree (empty: the worktree) in the host's editor. Only the host's own device may: it runs a program on the host. */
 export const openInEditor = (c: MeshClient, agent: string, path = '') => c.openInEditor({ meta: meta(), agent, path })
@@ -228,16 +232,10 @@ export const getUsage = (c: MeshClient, refresh = false) => c.getUsage({ refresh
  */
 export const getCost = (c: MeshClient, scope: { runId: string } | { since: string }, agents = false) => c.getCost({ agents, runId: '', since: '', ...scope })
 
-/** A host's schedules: what starts a run or a worker on a cron spec or an event, and their history. */
-export type ScheduleInput = Omit<MessageInitShape<typeof CreateScheduleRequestSchema>, 'meta' | '$typeName'>
-export const createSchedule = (c: MeshClient, input: ScheduleInput) => c.createSchedule(create(CreateScheduleRequestSchema, { ...input, meta: meta() }))
-export const listSchedules = (c: MeshClient) => c.listSchedules({})
-export const listScheduleRuns = (c: MeshClient, scheduleId: string, limit = 20) => c.listScheduleRuns({ scheduleId, limit })
-export const enableSchedule = (c: MeshClient, id: string) => c.enableSchedule({ meta: meta(), id })
-export const disableSchedule = (c: MeshClient, id: string) => c.disableSchedule({ meta: meta(), id })
-export const deleteSchedule = (c: MeshClient, id: string) => c.deleteSchedule({ meta: meta(), id })
 
 /** One run as the user who comes back to it needs it; `sinceSeq` is what the device last saw, so the host counts what happened since. */
+/** A run's mode, or a project's (`repo`): `budget`, `balanced`, `quality`, `inherit`, or empty to read what applies. */
+export const setMode = (c: MeshClient, scope: { runId: string } | { repo: string }, mode = '') => c.setMode({ meta: meta(), mode, runId: '', repo: '', ...scope })
 export const getRunOverview = (c: MeshClient, runId: string, sinceSeq = 0n) => c.getRunOverview({ runId, sinceSeq })
 
 /** Writes the lead's headline for a run (one to three lines, never empty: the host refuses an empty one). */

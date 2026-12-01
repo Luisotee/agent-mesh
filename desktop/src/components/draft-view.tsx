@@ -1,0 +1,188 @@
+import { ChevronDown, Send } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { checkModels, setSetting } from '@/actions'
+import { Button } from '@/components/ui/button'
+import { Chip, Chips } from '@/components/ui/chip'
+import { ActionMenu, type MenuEntry } from '@/components/ui/menu'
+import { MarkdownField } from '@/components/ui/markdown-field'
+import { useApp, useAppState, useHostState } from '@/context'
+import { cliKinds, cliName, hostClis } from '@/cli'
+import { repoName } from '@/derive'
+import { draftProject, loadChoice, saveChoice, type Draft } from '@/drafts'
+import { projectLaunch, withProjectLaunch } from '@/launch-flags'
+import type { HostRuntime } from '@/model'
+import { EFFORTS, familiesOf, refusal } from '@/models'
+import { jsonOf } from '@/prefs'
+import { cn } from '@/lib/utils'
+import { modelVendor } from '@/vendor'
+import { LaunchOptions } from './launch-options'
+import { VendorIcon } from './vendor-icon'
+
+const WHAT: Record<Draft['role'], string> = { lead: 'New lead', agent: 'New agent', worker: 'New worker' }
+
+/**
+ * A chat that is not started yet: the empty conversation with its composer. Nothing exists on the host until the first message,
+ * which starts the run and the agent (`model.ts` `sendDraft`) with the CLI, model, effort and launch options chosen under the
+ * field. The last choice in a project is the next draft's start.
+ */
+export function DraftView({ host, draftId }: { host: HostRuntime; draftId: string }) {
+  const app = useApp()
+  const draft = useAppState((s) => s.drafts[draftId])
+  const settings = useHostState(host, (s) => s.settings)
+  const installed = useHostState(host, (s) => hostClis(s.daemon))
+  const synced = useHostState(host, (s) => s.synced)
+  const kinds = useMemo(() => cliKinds(settings, installed), [settings, installed])
+  const project = draft ? draftProject(draft) : ''
+  const saved = useMemo(() => loadChoice(project), [project])
+  const first = saved.kind && kinds.includes(saved.kind) ? saved.kind : (kinds[0] ?? 'claude')
+  const [kind, setKind] = useState(draft?.kind || first)
+  const [model, setModel] = useState(saved.kind === kind ? (saved.model ?? '') : '')
+  const [effort, setEffort] = useState(saved.kind === kind ? (saved.effort ?? '') : '')
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  // Undefined: the project's or the host's list applies; set, it is what the first message starts with.
+  const [launch, setLaunch] = useState<string[]>()
+  const [remember, setRemember] = useState(false)
+  // Where in the repo the worktree starts: empty is its default branch.
+  const [base, setBase] = useState('')
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => field.current?.focus(), [])
+  if (!draft) return <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">That chat is gone.</div>
+  const projectSetting = jsonOf(settings['launch.projects'])
+  const inForce = launch ?? projectLaunch(projectSetting, draft.repo, kind) ?? asList(jsonOf(settings[`launch.args.${kind}`]))
+  const where = draft.group ? `the super project ${draft.group}` : draft.repo ? repoName(draft.repo) : host.info.name
+  const lockedKind = draft.role === 'agent' && !!draft.kind
+
+  // One path for a send: the Enter key and the button both reach it (a "send now" key joins them here).
+  async function send() {
+    if (busy || !text.trim() || !draft) return
+    setBusy(true)
+    setError('')
+    try {
+      if (remember && launch && draft.repo) await setSetting(host.client, 'launch.projects', withProjectLaunch(projectSetting, draft.repo, kind, launch))
+      await app.sendDraft(draftId, { text, kind, model, effort, launch, base: base.trim() || undefined })
+      saveChoice(project, { kind, model, effort })
+    } catch (e) {
+      setError(refusal(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <article aria-label={WHAT[draft.role]} className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 text-center">
+        <h2 className="text-base font-semibold">{WHAT[draft.role]}{draft.role === 'agent' && lockedKind ? ` · ${cliName(kind)}` : ''}</h2>
+        <p className="max-w-md text-sm text-muted-foreground">
+          {draft.role === 'lead' && `A lead plans the work on ${where} and hands it to workers. `}
+          {draft.role === 'agent' && `Your own conversation with ${cliName(kind)} on ${where}, as in a terminal. `}
+          {draft.role === 'worker' && `One more worker in this run, on ${where}. `}
+          It starts when you send the first message.
+        </p>
+      </div>
+      <form
+        aria-label="Start the chat"
+        className="flex shrink-0 flex-col gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send()
+        }}
+      >
+        <div className="flex flex-col rounded-xl border border-input bg-surface transition-[translate,box-shadow] duration-150 focus-within:-translate-y-px focus-within:bg-linear-to-b focus-within:from-identity/8 focus-within:to-surface focus-within:shadow-md focus-within:ring-2 focus-within:ring-identity motion-reduce:transition-none motion-reduce:focus-within:translate-y-0">
+          <MarkdownField
+            ref={field}
+            aria-label="Prompt"
+            data-composer=""
+            className="shrink-0 rounded-b-none border-0 bg-transparent px-3 py-2.5 text-sm shadow-none focus-visible:ring-0"
+            value={text}
+            placeholder={draft.role === 'lead' ? 'What should the lead take on? Enter sends, Shift+Enter adds a line.' : 'Write the first message. Enter sends, Shift+Enter adds a line.'}
+            onValueChange={setText}
+            onSend={() => void send()}
+          />
+          <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
+            <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
+            <LaunchOptions
+              kind={kind}
+              value={inForce}
+              disabled={busy}
+              remember={draft.repo ? { on: remember, set: setRemember } : undefined}
+              base={draft.repo && !draft.group ? { value: base, set: setBase } : undefined}
+              note="They apply to this agent when it starts."
+              onApply={(args) => setLaunch(args)}
+            />
+            <span className="flex-1" />
+            <Button type="submit" size="sm" disabled={busy || !synced || !text.trim()}>
+              <Send /> {busy ? 'Starting…' : 'Send'}
+            </Button>
+          </div>
+        </div>
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </form>
+    </article>
+  )
+}
+
+const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is string => typeof a === 'string') : [])
+
+/** The CLI, model and effort of a draft, as a chip with the vendor's mark that opens the choices (empty: the host's default). */
+function DraftPicker({ host, kinds, kind, model, effort, onKind, onModel, onEffort }: { host: HostRuntime; kinds: string[]; kind: string; model: string; effort: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void }) {
+  const [families, setFamilies] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
+  const asked = useRef('')
+  const load = () => {
+    const key = `${host.info.id}/${kind}`
+    if (asked.current === key) return
+    asked.current = key
+    setLoading(true)
+    checkModels(host.client).then(
+      (r) => {
+        if (asked.current !== key) return
+        setFamilies(familiesOf(r.kinds, kind))
+        setLoading(false)
+      },
+      () => {
+        if (asked.current !== key) return
+        asked.current = ''
+        setLoading(false)
+      },
+    )
+  }
+  const entries: MenuEntry[] = [
+    ...(kinds.length > 1 ? [{ heading: 'CLI' } as const, ...kinds.map((k): MenuEntry => ({ label: cliName(k), checked: k === kind, onSelect: () => onKind(k) })), 'separator' as const] : []),
+    { heading: 'Model' },
+    { label: 'Default', checked: !model, onSelect: () => onModel('') },
+    ...(loading ? [{ loading: 'Reading the models' } as const] : []),
+    ...families.map((f): MenuEntry => ({ label: f, checked: f === model, onSelect: () => onModel(f) })),
+    'separator',
+    { heading: 'Effort' },
+    { label: 'Default', checked: !effort, onSelect: () => onEffort('') },
+    ...EFFORTS.map((x): MenuEntry => ({ label: x, checked: effort === x, onSelect: () => onEffort(x) })),
+  ]
+  return (
+    <ActionMenu
+      side="top"
+      entries={entries}
+      onOpenChange={(open) => {
+        if (open) load()
+      }}
+      trigger={
+        <button
+          type="button"
+          aria-label={`Model: ${[kind, model, effort].filter(Boolean).join(' · ')}`}
+          title="Choose the CLI, model and effort this agent starts with"
+          onPointerEnter={load}
+          className={cn('flex h-8 min-w-0 max-w-56 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:text-foreground')}
+        >
+          <VendorIcon kind={kind} vendor={modelVendor(kind, model)} className="size-3.5 shrink-0" />
+          <span data-testid="model-chip" className="min-w-0">
+            <Chips>
+              <Chip>{model || cliName(kind)}</Chip>
+              {effort && <Chip>{effort}</Chip>}
+            </Chips>
+          </span>
+          <ChevronDown aria-hidden className="size-3 shrink-0" />
+        </button>
+      }
+    />
+  )
+}

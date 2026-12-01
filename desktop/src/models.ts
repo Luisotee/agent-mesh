@@ -1,4 +1,6 @@
-import type { Agent } from './gen/agentmesh/v1/types_pb'
+import { jsonOf } from './prefs'
+import type { Agent, Setting } from './gen/agentmesh/v1/types_pb'
+import { vendorOfKind, vendorOfModel, type Vendor } from './vendor'
 
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
@@ -25,4 +27,61 @@ export const refusal = (e: unknown): string => (e instanceof Error ? e.message.r
 /** The families the host lists for a CLI kind, from a `CheckModels` answer. */
 export function familiesOf(kinds: Array<{ kind: string; listed: Array<{ family: string }> }>, kind: string): string[] {
   return kinds.find((k) => k.kind === kind)?.listed.map((l) => l.family) ?? []
+}
+
+const BRANDS: Record<string, string> = { deepseek: 'DeepSeek', gpt: 'GPT', glm: 'GLM', minimax: 'MiniMax', mimo: 'MiMo', xai: 'xAI' }
+
+/**
+ * A model id as a short label ("claude-opus-5-5" is "Opus 5.5", "opencode-go/deepseek-v4.1-flash" is "DeepSeek V4.1
+ * Flash"); nothing is the CLI's own default. The cases are `shared/model-label/cases.json`, which Android's
+ * `modelLabel` reads too.
+ */
+export function modelLabel(model: string): string {
+  let m = model.trim().toLowerCase()
+  if (!m) return 'CLI default'
+  m = m.slice(m.lastIndexOf('/') + 1).replace(/^claude-/, '').replace(/-\d{8}$/, '').replace(/-free$/, '')
+  const words: string[] = []
+  for (const w of m.split('-').filter(Boolean)) {
+    const last = words[words.length - 1]
+    // `5-5` is one version, 5.5.
+    if (/^\d{1,2}$/.test(w) && last && /^\d{1,2}$/.test(last)) words[words.length - 1] = `${last}.${w}`
+    else words.push(w)
+  }
+  return words.map((w) => BRANDS[w] ?? (/^v\d/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ')
+}
+
+/**
+ * The models to offer an agent of a CLI: the ones its tiers try (`tiers.<cli>.<tier>.model`, which is how Claude's
+ * opus, sonnet, haiku and fable are known: its CLI lists none) and the host's own list (`CheckModels`), once each.
+ */
+export function modelChoices(settings: Record<string, Setting>, kind: string, families: string[]): string[] {
+  const out: string[] = []
+  const add = (m: unknown) => {
+    if (typeof m === 'string' && m && !out.some((x) => x.toLowerCase() === m.toLowerCase())) out.push(m)
+  }
+  for (const [key, s] of Object.entries(settings)) {
+    const m = /^tiers\.([^.]+)\.[^.]+\.model$/.exec(key)
+    if (m?.[1] !== kind) continue
+    const chain = jsonOf(s)
+    if (Array.isArray(chain)) chain.forEach(add)
+  }
+  families.forEach(add)
+  return out
+}
+
+/** The providers of a list of models, in the order they first appear; the agent's own comes first. */
+export function providersOf(kind: string, model: string, models: string[]): Vendor[] {
+  const own: Vendor = model ? vendorOfModel(model) : vendorOfKind(kind)
+  const out: Vendor[] = own === 'other' ? [] : [own]
+  for (const m of models) {
+    const v = vendorOfModel(m)
+    if (v !== 'other' && !out.includes(v)) out.push(v)
+  }
+  return out.length > 0 ? out : [vendorOfKind(kind)]
+}
+
+/** The listed model an agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`). */
+export function currentModel(model: string, models: string[]): string | undefined {
+  const m = model.toLowerCase()
+  return models.filter((f) => !!m && m.includes(f.toLowerCase())).sort((a, b) => b.length - a.length)[0]
 }
