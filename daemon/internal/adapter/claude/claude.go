@@ -263,6 +263,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		if m.Effort != "" {
 			argv = append(argv, "--effort", m.Effort)
 		}
+		argv = append(argv, m.ExtraArgs...)
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: m.ResumeSessionId, ResumeMissing: missing}), nil
 	}
 	deny := ReadOnly(m.Role) || m.DenyEdits
@@ -361,6 +362,8 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		}
 		argv = append(argv, "--permission-mode", mode)
 	}
+	// The agent's own extra arguments (`Agent.launch_args`) go last: the daemon refused every flag above.
+	argv = append(argv, m.ExtraArgs...)
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, ResumeMissing: resumeMissing}), nil
 }
 

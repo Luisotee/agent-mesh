@@ -830,6 +830,73 @@ public  final class ResumeAgentRequest extends
 
   }
 
+  public static final int LAUNCH_FIELD_NUMBER = 14;
+  private dev.agentmesh.gen.agentmesh.v1.LaunchArgs launch_;
+  /**
+   * <pre>
+   * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+   */
+  @java.lang.Override
+  public boolean hasLaunch() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch() {
+    return launch_ == null ? dev.agentmesh.gen.agentmesh.v1.LaunchArgs.getDefaultInstance() : launch_;
+  }
+  /**
+   * <pre>
+   * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+   */
+  private void setLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+    java.util.Objects.requireNonNull(value);
+    launch_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+    java.util.Objects.requireNonNull(value);
+    if (launch_ != null &&
+        launch_ != dev.agentmesh.gen.agentmesh.v1.LaunchArgs.getDefaultInstance()) {
+      launch_ =
+        dev.agentmesh.gen.agentmesh.v1.LaunchArgs.newBuilder(launch_).mergeFrom(value).buildPartial();
+    } else {
+      launch_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+   */
+  private void clearLaunch() {
+    launch_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ResumeAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1750,6 +1817,77 @@ public  final class ResumeAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+     */
+    @java.lang.Override
+    public boolean hasLaunch() {
+      return instance.hasLaunch();
+    }
+    /**
+     * <pre>
+     * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.LaunchArgs getLaunch() {
+      return instance.getLaunch();
+    }
+    /**
+     * <pre>
+     * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+     */
+    public Builder setLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+      copyOnWrite();
+      instance.setLaunch(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+     */
+    public Builder setLaunch(
+        dev.agentmesh.gen.agentmesh.v1.LaunchArgs.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLaunch(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+     */
+    public Builder mergeLaunch(dev.agentmesh.gen.agentmesh.v1.LaunchArgs value) {
+      copyOnWrite();
+      instance.mergeLaunch(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Replace the agent's launch arguments on resume (see `SpawnAgentRequest.launch`); unset keeps what it had.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LaunchArgs launch = 14 [json_name = "launch"];</code>
+     */
+    public Builder clearLaunch() {  copyOnWrite();
+      instance.clearLaunch();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ResumeAgentRequest)
   }
   @java.lang.Override
@@ -1780,11 +1918,12 @@ public  final class ResumeAgentRequest extends
             "focus_",
             "mcp_",
             "about_",
+            "launch_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0001\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b" +
-              "\u0208\f\u021a\r\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
+              "\n\u0208\u000b\u0208\f\u021a\r\u0208\u000e\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

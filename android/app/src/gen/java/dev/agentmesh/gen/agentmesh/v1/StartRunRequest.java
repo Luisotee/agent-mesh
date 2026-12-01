@@ -179,6 +179,47 @@ public  final class StartRunRequest extends
     bitField0_ = (bitField0_ & ~0x00000002);
   }
 
+  public static final int AUTO_TITLE_FIELD_NUMBER = 4;
+  private boolean autoTitle_;
+  /**
+   * <pre>
+   * Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+   * keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+   * </pre>
+   *
+   * <code>bool auto_title = 4 [json_name = "autoTitle"];</code>
+   * @return The autoTitle.
+   */
+  @java.lang.Override
+  public boolean getAutoTitle() {
+    return autoTitle_;
+  }
+  /**
+   * <pre>
+   * Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+   * keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+   * </pre>
+   *
+   * <code>bool auto_title = 4 [json_name = "autoTitle"];</code>
+   * @param value The autoTitle to set.
+   */
+  private void setAutoTitle(boolean value) {
+    
+    autoTitle_ = value;
+  }
+  /**
+   * <pre>
+   * Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+   * keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+   * </pre>
+   *
+   * <code>bool auto_title = 4 [json_name = "autoTitle"];</code>
+   */
+  private void clearAutoTitle() {
+
+    autoTitle_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.StartRunRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -443,6 +484,49 @@ public  final class StartRunRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+     * keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+     * </pre>
+     *
+     * <code>bool auto_title = 4 [json_name = "autoTitle"];</code>
+     * @return The autoTitle.
+     */
+    @java.lang.Override
+    public boolean getAutoTitle() {
+      return instance.getAutoTitle();
+    }
+    /**
+     * <pre>
+     * Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+     * keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+     * </pre>
+     *
+     * <code>bool auto_title = 4 [json_name = "autoTitle"];</code>
+     * @param value The autoTitle to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAutoTitle(boolean value) {
+      copyOnWrite();
+      instance.setAutoTitle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Give the run a title from a small model once its first task or prompt is known (`titles.model`), instead of
+     * keeping `title`. A rename by a user ends it. Empty `title` with this set starts as "untitled".
+     * </pre>
+     *
+     * <code>bool auto_title = 4 [json_name = "autoTitle"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAutoTitle() {
+      copyOnWrite();
+      instance.clearAutoTitle();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.StartRunRequest)
   }
   @java.lang.Override
@@ -463,10 +547,11 @@ public  final class StartRunRequest extends
             "meta_",
             "title_",
             "autonomy_",
+            "autoTitle_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u1009\u0001";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u1009\u0001\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
