@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { getCost, setMode } from '@/actions'
+import { getCost, setMode, setReserve } from '@/actions'
+import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
+import { Fold } from '@/components/ui/collapsible'
 import { Select } from '@/components/ui/input'
 import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
 import { Segment, Segments } from '@/components/ui/toggle-group'
 import { Tip } from '@/components/ui/tooltip'
 import { useApp, useHostState } from '@/context'
-import type { SetModeResponse } from '@/gen/agentmesh/v1/mesh_pb'
+import type { RunOverview, SetModeResponse, SetReserveResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
 import type { HostRuntime } from '@/model'
 import { repoName } from '@/derive'
@@ -14,20 +16,27 @@ import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
 import { isMode, MODES, modeSourceText, planLines, projectModeValue, ROLE_NAME, runSummary, type Mode, type PlanLine } from '@/run-summary'
 import { useRunOverview } from '@/use-run-overview'
+import { BacklogList } from './backlog-list'
+import { DecisionList } from './decision-list'
 import { VendorIcon } from './vendor-icon'
 
 /**
  * The run's part of the side panel, in a few lines: what it is doing now, which mode it runs in (and the project's), and
- * what it cost each subscription by role. Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`), read again
- * when the run's events move it, never on a timer.
+ * what it cost each subscription by role, whether it may pass the quota reserve, the work the lead holds for later, and
+ * what the lead decided (read-only). Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`, `SetReserve`,
+ * `ListBacklog`), read again when the run's events move it, never on a timer.
  */
 export function RunPanel({ host, runId, repo }: { host: HostRuntime; runId: string; repo: string }) {
   const setup = useHostState(host, (s) => !!s.runs[runId]?.setup)
+  const read = useRunOverview(host, runId)
   return (
     <>
-      <Now host={host} runId={runId} />
+      <Now host={host} read={read} />
+      <BacklogList host={host} runId={runId} />
       {!setup && <ModeSection host={host} runId={runId} repo={repo} />}
       <Usage host={host} runId={runId} />
+      <Reserve host={host} runId={runId} />
+      <Decisions overview={read.overview} />
     </>
   )
 }
@@ -41,9 +50,8 @@ function Block({ title, children, className }: { title: string; children: React.
   )
 }
 
-function Now({ host, runId }: { host: HostRuntime; runId: string }) {
+function Now({ host, read: { overview, error, since, sinceAt } }: { host: HostRuntime; read: ReturnType<typeof useRunOverview> }) {
   const app = useApp()
-  const { overview, error, since, sinceAt } = useRunOverview(host, runId)
   if (!overview) {
     return (
       <Block title="Now">
@@ -251,5 +259,63 @@ function PlanRow({ line: l }: { line: PlanLine }) {
         </>
       )}
     </li>
+  )
+}
+
+/** Whether the run may go past the plans' quota reserve: the host's own summary of where it stands, and one button to flip it. */
+function Reserve({ host, runId }: { host: HostRuntime; runId: string }) {
+  const epoch = useHostState(host, (s) => s.runEpoch[runId] ?? 0)
+  const [res, setRes] = useState<SetReserveResponse>()
+  const [error, setError] = useState('')
+  const [again, setAgain] = useState(0)
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const r = await setReserve(host.client, runId)
+        if (!alive) return
+        setRes(r)
+        setError('')
+      } catch (e) {
+        if (alive) setError(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [host, runId, epoch, again])
+  async function flip(over: boolean) {
+    try {
+      await setReserve(host.client, runId, over ? 'on' : 'off')
+      setAgain((n) => n + 1)
+    } catch (e) {
+      setError(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
+    }
+  }
+  return (
+    <Block title="Quota reserve">
+      {!res ? (
+        error ? <p role="alert" className="text-xs text-destructive">Couldn't read the reserve: {error}</p> : <SkeletonLines label="Reading the reserve" lines={1} />
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground" data-testid="reserve-summary">{res.summary}</p>
+          <Button size="sm" variant="outline" className="mt-1.5" onClick={() => void flip(res.overReserve)}>
+            {res.overReserve ? 'Hold to the reserve' : 'Let past the reserve'}
+          </Button>
+          {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+        </>
+      )}
+    </Block>
+  )
+}
+
+/** What the lead decided in the run and why: read-only, since the lead records them (the user tells the lead). */
+function Decisions({ overview }: { overview?: RunOverview }) {
+  const list = overview?.decisions ?? []
+  if (list.length === 0) return null
+  return (
+    <Fold title="Decisions" summary={list.length}>
+      <DecisionList decisions={list} />
+    </Fold>
   )
 }
