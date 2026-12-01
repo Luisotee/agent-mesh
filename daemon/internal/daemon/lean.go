@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -243,8 +244,53 @@ func parseMCPArg(in []string) (names []string, none bool, err error) {
 	return parts, false, nil
 }
 
+// isConnectorName is whether an `mcp` name means claude.ai connectors rather than a server of the user's config
+// (a server's own name wins): `claude.ai`, or one connector's name (`Gmail`, `claude.ai Gmail`).
+func isConnectorName(known map[string]claude.MCPServer, connectors []string, name string) bool {
+	if _, ok := known[name]; ok {
+		return false
+	}
+	if claudeAIConnectorRE.MatchString(name) {
+		return true
+	}
+	_, ok := claude.MatchConnector(connectors, name)
+	return ok
+}
+
+// splitMCP separates the servers of an `mcp` list from the connector names in it. Claude Code loads the account's
+// connectors together here, so any connector name means `McpAll` (every server and every connector), as
+// `mesh tools add claude.ai` does.
+func (d *Daemon) splitMCP(repo string, names []string) (servers []string, all bool) {
+	env := d.agentEnv(&v1.Agent{}, "")
+	known := claude.KnownMCPServers(env, repo)
+	connectors := claude.ConnectorNames(env)
+	for _, n := range names {
+		if isConnectorName(known, connectors, n) {
+			all = true
+		} else {
+			servers = append(servers, n)
+		}
+	}
+	return servers, all
+}
+
+// leaseNames are the servers whose exclusive lease a launch takes: the named ones, and with connectors the whole
+// exclusive set (they enable the user's whole MCP config).
+func (d *Daemon) leaseNames(r store.Reader, servers []string, all bool) ([]string, error) {
+	out := slices.Clone(servers)
+	if all {
+		excl, err := d.settingStrings(r, "claude.mcp_exclusive")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, excl...)
+	}
+	return out, nil
+}
+
 // checkMCP refuses a spawn's or resume's `mcp` names the agent can't have: not a Claude agent, a launch that isn't
-// lean (every server loads already), or a name the user's config doesn't define for the repo.
+// lean (every server loads already), or a name the user's config doesn't define for the repo. `claude.ai` and a
+// connector's name are for a Claude agent.
 func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string) error {
 	if len(names) == 0 {
 		return nil
@@ -264,12 +310,21 @@ func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("mcp has nothing to add: %s, so every agent loads all of the user's servers already", why))
 	}
-	known := claude.KnownMCPServers(d.agentEnv(&v1.Agent{}, ""), repo)
+	env := d.agentEnv(&v1.Agent{}, "")
+	known := claude.KnownMCPServers(env, repo)
+	connectors := claude.ConnectorNames(env)
 	var missing []string
 	for _, n := range names {
-		if _, ok := known[n]; !ok {
-			missing = append(missing, n)
+		if _, ok := known[n]; ok {
+			continue
 		}
+		if isConnectorName(known, connectors, n) {
+			if kind != claude.Kind {
+				return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s is a claude.ai connector: connectors are for Claude agents, not %s", n, kind))
+			}
+			continue
+		}
+		missing = append(missing, n)
 	}
 	if len(missing) > 0 {
 		have := make([]string, 0, len(known))
@@ -277,8 +332,19 @@ func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string
 			have = append(have, n)
 		}
 		slices.Sort(have)
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("no MCP server named %s in the user's config (it has: %s)",
-			strings.Join(missing, ", "), strings.Join(have, ", ")))
+		msg := fmt.Sprintf("no MCP server named %s in the user's config (it has: %s)", strings.Join(missing, ", "), strings.Join(have, ", "))
+		if kind == claude.Kind {
+			var short []string
+			for _, c := range connectors {
+				short = append(short, claude.ConnectorShort(c))
+			}
+			msg += "; claude.ai connectors: `claude.ai`"
+			if len(short) > 0 {
+				msg += ", " + strings.Join(short, ", ")
+			}
+			msg += " (any of them loads all)"
+		}
+		return connect.NewError(connect.CodeInvalidArgument, errors.New(msg))
 	}
 	return nil
 }

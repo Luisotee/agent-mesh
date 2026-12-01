@@ -24,6 +24,7 @@ public  final class ListToolsResponse extends
     mcpCut_ = emptyProtobufList();
     claudeaiConnectors_ = "";
     added_ = emptyProtobufList();
+    connectors_ = emptyProtobufList();
   }
   public static final int LEAN_FIELD_NUMBER = 1;
   private boolean lean_;
@@ -808,6 +809,144 @@ public  final class ListToolsResponse extends
     checkByteStringIsUtf8(value);
     ensureAddedIsMutable();
     added_.add(value.toStringUtf8());
+  }
+
+  public static final int CONNECTORS_FIELD_NUMBER = 11;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorInfo> connectors_;
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorInfo> getConnectorsList() {
+    return connectors_;
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorInfoOrBuilder> 
+      getConnectorsOrBuilderList() {
+    return connectors_;
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  @java.lang.Override
+  public int getConnectorsCount() {
+    return connectors_.size();
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorInfo getConnectors(int index) {
+    return connectors_.get(index);
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorInfoOrBuilder getConnectorsOrBuilder(
+      int index) {
+    return connectors_.get(index);
+  }
+  private void ensureConnectorsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorInfo> tmp = connectors_;
+    if (!tmp.isModifiable()) {
+      connectors_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  private void setConnectors(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorInfo value) {
+    java.util.Objects.requireNonNull(value);
+    ensureConnectorsIsMutable();
+    connectors_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  private void addConnectors(dev.agentmesh.gen.agentmesh.v1.ConnectorInfo value) {
+    java.util.Objects.requireNonNull(value);
+    ensureConnectorsIsMutable();
+    connectors_.add(value);
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  private void addConnectors(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorInfo value) {
+    java.util.Objects.requireNonNull(value);
+    ensureConnectorsIsMutable();
+    connectors_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  private void addAllConnectors(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorInfo> values) {
+    ensureConnectorsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, connectors_);
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  private void clearConnectors() {
+    connectors_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  private void removeConnectors(int index) {
+    ensureConnectorsIsMutable();
+    connectors_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ListToolsResponse parseFrom(
@@ -1694,6 +1833,156 @@ public  final class ListToolsResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorInfo> getConnectorsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getConnectorsList());
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    @java.lang.Override
+    public int getConnectorsCount() {
+      return instance.getConnectorsCount();
+    }/**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ConnectorInfo getConnectors(int index) {
+      return instance.getConnectors(index);
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder setConnectors(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorInfo value) {
+      copyOnWrite();
+      instance.setConnectors(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder setConnectors(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorInfo.Builder builderForValue) {
+      copyOnWrite();
+      instance.setConnectors(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder addConnectors(dev.agentmesh.gen.agentmesh.v1.ConnectorInfo value) {
+      copyOnWrite();
+      instance.addConnectors(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder addConnectors(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorInfo value) {
+      copyOnWrite();
+      instance.addConnectors(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder addConnectors(
+        dev.agentmesh.gen.agentmesh.v1.ConnectorInfo.Builder builderForValue) {
+      copyOnWrite();
+      instance.addConnectors(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder addConnectors(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorInfo.Builder builderForValue) {
+      copyOnWrite();
+      instance.addConnectors(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder addAllConnectors(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorInfo> values) {
+      copyOnWrite();
+      instance.addAllConnectors(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder clearConnectors() {
+      copyOnWrite();
+      instance.clearConnectors();
+      return this;
+    }
+    /**
+     * <pre>
+     * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+     */
+    public Builder removeConnectors(int index) {
+      copyOnWrite();
+      instance.removeConnectors(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListToolsResponse)
   }
   @java.lang.Override
@@ -1720,10 +2009,13 @@ public  final class ListToolsResponse extends
             "mcpCut_",
             "claudeaiConnectors_",
             "added_",
+            "connectors_",
+            dev.agentmesh.gen.agentmesh.v1.ConnectorInfo.class,
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0006\u0000\u0001\u0007\u0002\u021a\u0003\u021a" +
-              "\u0004\u021a\u0005\u0208\u0006\u0208\u0007\u021a\b\u021a\t\u0208\n\u021a";
+              "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0007\u0000\u0001\u0007\u0002\u021a" +
+              "\u0003\u021a\u0004\u021a\u0005\u0208\u0006\u0208\u0007\u021a\b\u021a\t\u0208\n\u021a" +
+              "\u000b\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
