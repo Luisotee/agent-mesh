@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
 
@@ -333,4 +334,284 @@ func clearAgyMeshHooks(ctx context.Context, worktree string) error {
 		return err
 	}
 	return fsutil.WriteAtomic(hooksPath, append(b, '\n'), mode)
+}
+
+// roFences is what the daemon set aside in a read-only agent's worktree (`ro-fences.json` in the agent's folder): the
+// files an adapter replaced with a neutral version (the originals wait in `quarantine/`) and the directories moved
+// there, so a PR head's config that runs code (OpenCode's `opencode.json` and `.opencode/`, Copilot's hook, MCP and LSP
+// files) is never read by the CLI, and a promotion to a worker or a `mesh open` puts it all back.
+type roFences struct {
+	Files []string `json:"files"`
+	Dirs  []string `json:"dirs"`
+}
+
+func roFencesFile(agentDir string) string { return filepath.Join(agentDir, "ro-fences.json") }
+
+func readROFences(agentDir string) (roFences, error) {
+	var f roFences
+	raw, err := os.ReadFile(roFencesFile(agentDir))
+	if os.IsNotExist(err) {
+		return f, nil
+	}
+	if err != nil {
+		return f, err
+	}
+	return f, json.Unmarshal(raw, &f)
+}
+
+func addUnique(list []string, s string) []string {
+	for _, e := range list {
+		if e == s {
+			return list
+		}
+	}
+	return append(list, s)
+}
+
+// inside checks that p's parent folder, symlinks resolved, is within the worktree: a hostile head's `.github` that is a
+// link out of it must not make a move or a write land elsewhere.
+func inside(realWT, p string) error {
+	realParent, err := evalExisting(filepath.Dir(p))
+	if err != nil {
+		return err
+	}
+	if realParent != realWT && !strings.HasPrefix(realParent, realWT+string(filepath.Separator)) {
+		return fmt.Errorf("%q escapes the worktree %q", p, realWT)
+	}
+	return nil
+}
+
+// applyReadOnlyFences runs before writeWorktreeFiles for a read-only agent in a worktree of its own (never the main
+// checkout): the original of each file the adapter will replace is moved to `<agentDir>/quarantine/<path>` (a tracked
+// one is marked skip-worktree first, so git status stays clean), and for OpenCode a `.opencode` folder or link goes
+// there too. Moves use Lstat and rename, never following a link. A path already recorded (a reopen, a model switch)
+// is left alone, as it holds the neutral file by now. Nothing here touches a.Repo: the caller checks that.
+func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, files []*adapterv1.WorktreeFile) error {
+	if worktree == "" {
+		return fmt.Errorf("cannot fence an empty worktree")
+	}
+	realWT, err := evalExisting(worktree)
+	if err != nil {
+		return err
+	}
+	st, err := readROFences(agentDir)
+	if err != nil {
+		return err
+	}
+	quarantine := filepath.Join(agentDir, "quarantine")
+	move := func(rel string) error {
+		src := filepath.Join(worktree, filepath.FromSlash(rel))
+		if _, err := os.Lstat(src); err != nil {
+			return nil // nothing there (or unreadable parent): the neutral file is created, nothing to keep
+		}
+		if err := inside(realWT, src); err != nil {
+			return err
+		}
+		dst := filepath.Join(quarantine, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(dst); err == nil {
+			return fmt.Errorf("quarantine already holds %s", rel)
+		}
+		return os.Rename(src, dst)
+	}
+	tracked := func(rel string) bool {
+		return exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run() == nil
+	}
+	for _, f := range files {
+		rel := filepath.ToSlash(filepath.Clean(f.Path))
+		if rel == ".agents/hooks.json" || slicesContains(st.Files, rel) {
+			continue
+		}
+		if tracked(rel) {
+			if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", rel); err != nil {
+				return err
+			}
+		}
+		if err := move(rel); err != nil {
+			return err
+		}
+		st.Files = addUnique(st.Files, rel)
+		if err := writeROFences(agentDir, st); err != nil { // recorded as it goes: a failure midway still restores
+			return err
+		}
+	}
+	if kind == opencode.Kind && !slicesContains(st.Dirs, ".opencode") {
+		if _, err := os.Lstat(filepath.Join(worktree, ".opencode")); err == nil {
+			out, _ := git(ctx, worktree, "ls-files", "-z", "--", ".opencode")
+			for _, p := range strings.Split(out, "\x00") {
+				if p = strings.TrimSpace(p); p != "" {
+					if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", p); err != nil {
+						return err
+					}
+				}
+			}
+			if err := move(".opencode"); err != nil {
+				return err
+			}
+			st.Dirs = addUnique(st.Dirs, ".opencode")
+			if err := writeROFences(agentDir, st); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func slicesContains(list []string, s string) bool {
+	for _, e := range list {
+		if e == s {
+			return true
+		}
+	}
+	return false
+}
+
+func writeROFences(agentDir string, st roFences) error {
+	b, err := json.Marshal(st)
+	if err != nil {
+		return err
+	}
+	return fsutil.WriteAtomic(roFencesFile(agentDir), append(b, '\n'), 0o600)
+}
+
+// restoreReadOnlyFences undoes applyReadOnlyFences when the agent is a worker now or is opened by the user: each
+// neutral file goes (its original comes back from the quarantine, a tracked one is no longer skip-worktree, a
+// self-ignoring .gitignore the daemon wrote for it is tidied) and each quarantined folder is moved back unless something
+// is there. A no-op without ro-fences.json.
+func restoreReadOnlyFences(ctx context.Context, agentDir, worktree string) error {
+	st, err := readROFences(agentDir)
+	if err != nil {
+		return err
+	}
+	if len(st.Files) == 0 && len(st.Dirs) == 0 {
+		if err := os.Remove(roFencesFile(agentDir)); err != nil && !os.IsNotExist(err) { // an empty record, or none
+			return err
+		}
+		return nil
+	}
+	if worktree == "" {
+		return nil
+	}
+	realWT, err := evalExisting(worktree)
+	if err != nil {
+		return err
+	}
+	quarantine := filepath.Join(agentDir, "quarantine")
+	back := func(rel string) error {
+		src := filepath.Join(quarantine, filepath.FromSlash(rel))
+		if _, err := os.Lstat(src); err != nil {
+			return nil
+		}
+		dst := filepath.Join(worktree, filepath.FromSlash(rel))
+		if err := inside(realWT, dst); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(dst); err == nil {
+			return fmt.Errorf("%s was recreated in the worktree; the original stays in %s", rel, src)
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		return os.Rename(src, dst)
+	}
+	var firstErr error
+	keep := func(err error) {
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	for _, rel := range st.Files {
+		dst := filepath.Join(worktree, filepath.FromSlash(rel))
+		hadOriginal := false
+		if _, err := os.Lstat(filepath.Join(quarantine, filepath.FromSlash(rel))); err == nil {
+			hadOriginal = true
+		}
+		if err := inside(realWT, dst); err != nil {
+			keep(err)
+			continue
+		}
+		// The neutral file is ours: remove it before the original returns.
+		if err := os.Remove(dst); err != nil && !os.IsNotExist(err) {
+			keep(err)
+			continue
+		}
+		keep(back(rel))
+		if exec.CommandContext(ctx, "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run() == nil {
+			_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", rel)
+			if !hadOriginal { // nothing was there before: the committed version is the file
+				_, _ = git(ctx, worktree, "checkout", "--", rel)
+			}
+		} else {
+			tidyIgnore(worktree, rel)
+			if !hadOriginal {
+				pruneEmptyParents(worktree, dst)
+			}
+		}
+	}
+	for _, rel := range st.Dirs {
+		keep(back(rel))
+		out, _ := git(ctx, worktree, "ls-files", "-z", "--", rel)
+		for _, p := range strings.Split(out, "\x00") {
+			if p = strings.TrimSpace(p); p != "" {
+				_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", p)
+			}
+		}
+	}
+	if firstErr != nil {
+		return firstErr
+	}
+	_ = os.Remove(roFencesFile(agentDir))
+	_ = removeEmptyDirs(quarantine)
+	return nil
+}
+
+// tidyIgnore drops the line the daemon's self-ignoring .gitignore holds for an untracked file it wrote, deleting that
+// .gitignore (and its folder, when empty) once only the daemon's own lines are left.
+func tidyIgnore(worktree, slashRel string) {
+	dir := path.Dir(slashRel)
+	if dir == "." {
+		return
+	}
+	ignore := filepath.Join(worktree, filepath.FromSlash(dir), ".gitignore")
+	raw, err := os.ReadFile(ignore)
+	if err != nil || !strings.HasPrefix(string(raw), ignoreMarker+"\n") {
+		return
+	}
+	var keep []string
+	for _, l := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+		if l != "/"+path.Base(slashRel) {
+			keep = append(keep, l)
+		}
+	}
+	if len(keep) <= 2 { // the marker and "/.gitignore" only
+		_ = os.Remove(ignore)
+		_ = os.Remove(filepath.Dir(ignore)) // only when empty
+		return
+	}
+	_ = fsutil.WriteAtomic(ignore, []byte(strings.Join(keep, "\n")+"\n"), 0o644)
+}
+
+// removeEmptyDirs removes dir and the empty folders under it, leaving any that holds a file.
+func removeEmptyDirs(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			_ = removeEmptyDirs(filepath.Join(dir, e.Name()))
+		}
+	}
+	return os.Remove(dir)
+}
+
+// pruneEmptyParents removes the folders above p that are empty, up to (not including) the worktree.
+func pruneEmptyParents(worktree, p string) {
+	for dir := filepath.Dir(p); dir != filepath.Clean(worktree) && strings.HasPrefix(dir, filepath.Clean(worktree)+string(filepath.Separator)); dir = filepath.Dir(dir) {
+		if err := os.Remove(dir); err != nil && !os.IsNotExist(err) {
+			return
+		}
+	}
 }

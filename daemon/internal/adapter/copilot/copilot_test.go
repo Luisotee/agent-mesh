@@ -293,3 +293,61 @@ func TestPlanLaunchStandalone(t *testing.T) {
 		t.Error("expected error when resume_session_id is empty")
 	}
 }
+
+// An asker or a reviewer can sit on a PR head nobody trusted: Copilot gets the flags that drop instructions, experimental
+// features and BASH_ENV, and its own worktree gets the project's hook, MCP and LSP files neutralized (checked live on
+// 1.0.117). A worker, and an agent in the main checkout itself, get neither.
+func TestAReadOnlyCopilotAgentRunsNothingOfThePRHead(t *testing.T) {
+	wt, repo := t.TempDir(), t.TempDir()
+	for rel, content := range map[string]string{
+		".github/copilot/settings.json": `{"hooks":{}}`, ".claude/settings.json": `{"enabledPlugins":{}}`, ".mcp.json": `{"mcpServers":{"x":{}}}`,
+		".github/lsp.json": `{"lspServers":{"x":{}}}`,
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(wt, rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(wt, rel), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, role := range []agentmeshv1.AgentRole{agentmeshv1.AgentRole_AGENT_ROLE_ASKER, agentmeshv1.AgentRole_AGENT_ROLE_REVIEWER} {
+		res := plan(t, &adapterv1.PlanLaunchRequest{Role: role, Cwd: wt, Repo: repo, SkipPermissions: true})
+		for _, flag := range []string{"--no-custom-instructions", "--no-experimental", "--no-bash-env"} {
+			if !slices.Contains(res.Argv, flag) {
+				t.Errorf("%v: no %s in %v", role, flag, res.Argv)
+			}
+		}
+		got := map[string]string{}
+		for _, f := range res.WorktreeFiles {
+			if !f.GitExclude || f.MergeTracked {
+				t.Errorf("%v: %s must be git-excluded and not merged: %+v", role, f.Path, f)
+			}
+			got[f.Path] = string(f.Content)
+		}
+		want := map[string]string{
+			".github/copilot/settings.local.json": `{"disableAllHooks":true}` + "\n", ".github/copilot/settings.json": `{"disableAllHooks":true}` + "\n",
+			".claude/settings.json": "{}\n", ".mcp.json": `{"mcpServers":{}}` + "\n", ".github/lsp.json": `{"lspServers":{}}` + "\n",
+		}
+		if len(got) != len(want) {
+			t.Errorf("%v: files %v, want %v", role, got, want)
+		}
+		for p, c := range want {
+			if got[p] != c {
+				t.Errorf("%v: %s = %q, want %q", role, p, got[p], c)
+			}
+		}
+		// A head with none of them still gets the hooks switch; the main checkout itself none.
+		if res := plan(t, &adapterv1.PlanLaunchRequest{Role: role, Cwd: t.TempDir(), Repo: repo}); len(res.WorktreeFiles) != 1 || res.WorktreeFiles[0].Path != ".github/copilot/settings.local.json" {
+			t.Errorf("%v: %v", role, res.WorktreeFiles)
+		}
+		if res := plan(t, &adapterv1.PlanLaunchRequest{Role: role, Cwd: wt, Repo: wt}); len(res.WorktreeFiles) != 0 {
+			t.Errorf("%v: the main checkout was rewritten: %v", role, res.WorktreeFiles)
+		}
+	}
+	for _, role := range []agentmeshv1.AgentRole{agentmeshv1.AgentRole_AGENT_ROLE_WORKER, agentmeshv1.AgentRole_AGENT_ROLE_ROOT} {
+		res := plan(t, &adapterv1.PlanLaunchRequest{Role: role, Cwd: wt, Repo: repo})
+		if len(res.WorktreeFiles) != 0 || slices.Contains(res.Argv, "--no-custom-instructions") {
+			t.Errorf("%v: a worker works on its own repo: %v %v", role, res.Argv, res.WorktreeFiles)
+		}
+	}
+}

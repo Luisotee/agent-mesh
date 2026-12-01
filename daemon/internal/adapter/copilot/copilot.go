@@ -157,6 +157,11 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			argv = append(argv, "--deny-tool="+rule)
 		}
 	}
+	// An asker or a reviewer can sit on a PR head nobody trusted. Copilot has no flag for the project's settings, hooks,
+	// MCP and LSP servers (checked live on 1.0.117): the flags drop what they can, and `readOnlyFiles` neutralizes the rest.
+	if adapter.ReadOnly(m.Role) {
+		argv = append(argv, "--no-custom-instructions", "--no-experimental", "--no-bash-env")
+	}
 	argv = append(argv, "--session-id", sid)
 	argv = append(argv, ModelArgs(m.Model, m.Effort)...)
 	if m.SkipPermissions {
@@ -166,7 +171,39 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	for k, v := range m.Env {
 		env[k] = v
 	}
-	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid}), nil
+	var files []*adapterv1.WorktreeFile
+	if adapter.ReadOnly(m.Role) {
+		files = readOnlyFiles(m.Cwd, m.Repo)
+	}
+	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, WorktreeFiles: files}), nil
+}
+
+// readOnlyFiles are the files of a read-only agent's own worktree (never the main checkout) that make a PR head's
+// project config run nothing. `disableAllHooks` in `.github/copilot/settings.local.json` stops the hooks of all four
+// places Copilot reads them from (`.github/hooks/*.json`, `.github/copilot/settings.json`, `.claude/settings.json`,
+// `.claude/settings.local.json`) even when a repo file says otherwise; the rest are blanked when the head has them
+// (`enabledPlugins` and `extraKnownMarketplaces` auto-install plugins on folder trust, `.mcp.json` and
+// `.github/mcp.json` start MCP servers, `.github/lsp.json` language servers).
+func readOnlyFiles(cwd, repo string) []*adapterv1.WorktreeFile {
+	if !adapter.IsolatedWorktree(cwd, repo) {
+		return nil
+	}
+	files := []*adapterv1.WorktreeFile{{
+		Path: ".github/copilot/settings.local.json", Content: []byte(`{"disableAllHooks":true}` + "\n"), Mode: 0o600, GitExclude: true,
+	}}
+	for _, f := range []struct{ rel, content string }{
+		{".github/copilot/settings.json", `{"disableAllHooks":true}`},
+		{".claude/settings.json", `{}`},
+		{".claude/settings.local.json", `{}`},
+		{".mcp.json", `{"mcpServers":{}}`},
+		{".github/mcp.json", `{"mcpServers":{}}`},
+		{".github/lsp.json", `{"lspServers":{}}`},
+	} {
+		if nf := adapter.NeutralFile(cwd, f.rel, f.content+"\n"); nf != nil {
+			files = append(files, nf)
+		}
+	}
+	return files
 }
 
 // ReadInputBox reads the input box from a repaint: Copilot's `┃` gutter box between `╻▄▄` and `╹▀▀`, its

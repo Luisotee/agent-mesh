@@ -66,7 +66,8 @@ type AgentConfig struct {
 	Adapters []adapter.Adapter
 	// Worktrees is where agents' worktrees go; empty means <state>/worktrees.
 	Worktrees string
-	// SkipPermissions starts agents with their CLI's permission prompts off.
+	// SkipPermissions starts agents with their CLI's permission prompts off whatever the `skip_permissions` setting says
+	// (meshd's --skip-permissions); with it false the setting decides.
 	SkipPermissions bool
 	// UnknownAfter shows a working agent nothing was heard from for this long as unknown (default 10 min).
 	UnknownAfter time.Duration
@@ -1433,7 +1434,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
-		Env:      env, SkipPermissions: d.rt.cfg.SkipPermissions,
+		Env:      env, SkipPermissions: d.skipPermissions(d.store.Read(ctx)),
 		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
 		CompactAt: d.openCodeCompactAt(ctx, d.store.Read(ctx))}))
 	if err != nil {
@@ -1458,6 +1459,19 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	}
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {
 		return "", err
+	}
+	// A read-only agent's worktree has the PR head's config that runs code set aside before the files are written, a
+	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own.
+	if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) {
+		var err error
+		if adapter.ReadOnly(a.Role) {
+			err = applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
+		} else {
+			err = restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree)
+		}
+		if err != nil {
+			return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
+		}
 	}
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, plan.WorktreeFiles); err != nil {
 		return "", err

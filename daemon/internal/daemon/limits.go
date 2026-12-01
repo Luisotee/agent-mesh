@@ -21,6 +21,7 @@ import (
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -293,6 +294,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 		return
 	}
 	warmedOpenCode := false
+	warmedUsage := map[string]bool{}
 	for _, a := range agents {
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
 			a.PendingReopen != nil || a.SessionId == "" {
@@ -307,6 +309,11 @@ func (d *Daemon) limitPass(ctx context.Context) {
 		if a.Kind == opencode.Kind && !warmedOpenCode && auto != "off" {
 			d.warmOpenCodeModels(ctx, opencode.Kind)
 			warmedOpenCode = true
+		}
+		if (a.Kind == claude.Kind || a.Kind == agy.Kind) && !warmedUsage[a.Kind] {
+			// A fresh reading lifts a hold the plan has since reset early, before the agent is settled by it.
+			d.warmUsage(ctx, r, a.Kind)
+			warmedUsage[a.Kind] = true
 		}
 		if err := d.settleLimit(ctx, a.Id, auto); err != nil && ctx.Err() == nil {
 			d.log.Warn("limit pass", "agent", a.Name, "err", err)
