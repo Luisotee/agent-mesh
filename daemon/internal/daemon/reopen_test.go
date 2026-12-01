@@ -297,6 +297,10 @@ func TestASwitchMidTurnWaitsForIdleEvenAcrossARestart(t *testing.T) {
 	if !strings.Contains(sw.Msg.Message.Body, "You are now on sonnet at low effort") {
 		t.Errorf("body %q", sw.Msg.Message.Body)
 	}
+	// The switch came from a device: the user moved the agent, not a parent (a root has none).
+	if b := sw.Msg.Message.Body; !strings.Contains(b, "the user moved you from an app") || strings.Contains(b, "your parent") {
+		t.Errorf("body names the wrong mover: %q", b)
+	}
 }
 
 func TestSwitchNextWalksTheTiersChainAndStopsAtItsEnd(t *testing.T) {

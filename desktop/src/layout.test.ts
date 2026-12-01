@@ -23,6 +23,11 @@ describe('layout', () => {
     expect(parseLayout('{"v":1,"tabs":"x"}')?.tabs).toEqual([])
   })
 
+  it("opens a view of an older version (the run's overview) as the chat", () => {
+    const l = parseLayout(JSON.stringify({ v: 1, tabs: [ref('h', 'a')], views: { 'h/a': 'run' } }))!
+    expect(l.views).toEqual({ 'h/a': 'chat' })
+  })
+
   it('drops what is damaged: duplicate tabs, an active tab that is not open, panes without a tab, unknown views', () => {
     const l = parseLayout(JSON.stringify({ v: 1, tabs: [ref('h', 'a'), ref('h', 'a'), { hostId: 'h' }, ref('h', 'b')], views: { 'h/a': 'bogus', 'h/zz': 'chat' }, active: { ...ref('h', 'gone'), tab: 'chat' }, side: [{ ...ref('h', 'b'), tab: 'chat' }, { ...ref('h', 'nope'), tab: 'chat' }], splitDir: 'diagonal', sidebarGroup: 'x' }))!
     expect(l.tabs).toEqual([ref('h', 'a'), ref('h', 'b')])

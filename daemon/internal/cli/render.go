@@ -401,6 +401,25 @@ func renderCost(m proto.Message, w io.Writer) {
 			fmt.Fprintf(w, "  %s: %s\n", c.Cli, c.Basis)
 		}
 	}
+	if len(r.Plans) > 0 {
+		fmt.Fprintln(w, "\nby subscription and role (a % is of the plan's weekly window; an estimate counts the use outside the mesh in the window too):")
+		rows := make([][]string, 0, len(r.Plans))
+		for _, p := range r.Plans {
+			roles := make([]string, 0, len(p.Roles))
+			for _, ro := range p.Roles {
+				roles = append(roles, fmt.Sprintf("%s %s", ro.Role, tokensText(ro.Tokens)))
+			}
+			share := "-"
+			switch p.PercentBasis {
+			case "measured":
+				share = fmt.Sprintf("%s%%", trimRound2(p.Percent))
+			case "estimated":
+				share = fmt.Sprintf("≈ %s%%", trimRound2(p.Percent))
+			}
+			rows = append(rows, []string{p.Label, tokensText(p.Tokens), share, strings.Join(roles, ", ")})
+		}
+		printTable(w, []string{"subscription", "total", "of its week", "roles"}, rows)
+	}
 	if len(r.Agents) > 0 {
 		fmt.Fprintln(w)
 		rows := make([][]string, 0, len(r.Agents))
