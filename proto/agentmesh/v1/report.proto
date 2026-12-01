@@ -186,6 +186,33 @@ message GetCostResponse {
   repeated CliCost clis = 14;
   // The tokens and dollars by profile and phase, all profiles together.
   repeated ProfileCost profiles = 15;
+  // The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
+  repeated PlanCost plans = 16;
+}
+
+// PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
+message PlanCost {
+  // "claude", "agy", "opencode-go", "opencode-free", "opencode" (a model that is neither) or "copilot". A Claude
+  // worker running a Go model counts under opencode-go: that plan bills it.
+  string plan = 1;
+  // The plan's name for a person ("Claude", "OpenCode Go").
+  string label = 2;
+  // input + cache writes + output, as total_tokens.
+  int64 tokens = 3;
+  // The share of the plan's weekly window these tokens are, 0 when unknown (see percent_basis).
+  double percent = 4;
+  // "measured" (a pool size the daemon measured), "estimated" (worked out from the current window's readings: the
+  // user's own use outside the mesh counts in the window but not here, so it reads high) or "" (no figure).
+  string percent_basis = 5;
+  // Where the tokens went, largest first.
+  repeated RoleCost roles = 6;
+}
+
+// RoleCost is one role's tokens within a PlanCost.
+message RoleCost {
+  // "root", "worker", "reviewer", "asker", "peer", or "other" (a session outside the mesh's agents).
+  string role = 1;
+  int64 tokens = 2;
 }
 
 // ProfileCost is what one profile spent in one phase, over the report's window.

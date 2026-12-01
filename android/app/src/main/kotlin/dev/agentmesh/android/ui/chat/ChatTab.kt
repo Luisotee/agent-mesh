@@ -155,7 +155,6 @@ import dev.agentmesh.android.ui.messages.MarkdownText
 import dev.agentmesh.android.ui.messages.isLong
 import dev.agentmesh.android.ui.messages.preview
 import dev.agentmesh.android.ui.ModelChip
-import dev.agentmesh.android.ui.PendingSwitch
 import dev.agentmesh.gen.agentmesh.v1.ActorClass
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentCommand
@@ -730,7 +729,6 @@ private fun PromptComposer(
                 Icon(Icons.Default.Add, "Attach a file")
             }
             ModelChip(runtime, agent, canChange = why.isEmpty(), modifier = Modifier.widthIn(max = 190.dp))
-            PendingSwitch(agent, Modifier.weight(1f, fill = false))
             Box(Modifier.weight(1f))
             ContextMeterBar(runtime, agent)
         }

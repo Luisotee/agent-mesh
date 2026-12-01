@@ -71,14 +71,3 @@ export function tiersOf(settings: Record<string, unknown>, kind: string): string
   }
   return found.size > 0 ? [...found] : FALLBACK_TIERS
 }
-
-/** What a spawn or switch sends for a profile: a plugin's is `<plugin>:<name>`, a user's its name. */
-export function profileRefOf(p: Profile): string {
-  return p.source.startsWith('plugin:') ? `${p.source.slice('plugin:'.length)}:${p.name}` : p.name
-}
-
-/** The host's own and plugins' profiles for a CLI: a built-in is in the tier list, and a shadowed or ambiguous
- * name would send a different profile than the one picked. */
-export function profilesOf(profiles: Profile[], kind: string): Profile[] {
-  return profiles.filter((p) => p.kind === kind && p.source !== 'tier' && !p.error && !p.shadowedBy)
-}
