@@ -59,6 +59,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,7 +129,10 @@ import dev.agentmesh.android.chat.Attached
 import dev.agentmesh.android.chat.attachName
 import dev.agentmesh.android.chat.attachProblem
 import dev.agentmesh.android.chat.attachmentsUnsupported
+import dev.agentmesh.android.chat.attachBase
 import dev.agentmesh.android.chat.attachRef
+import dev.agentmesh.android.chat.attachedOf
+import dev.agentmesh.android.chat.isImagePath
 import dev.agentmesh.android.chat.complete
 import dev.agentmesh.android.chat.endsSession
 import dev.agentmesh.android.chat.filterCommands
@@ -374,7 +379,7 @@ fun ChatTab(
                 }
             }
             if (prompts.isNotEmpty()) item(key = "prompts", contentType = "prompts") { PromptCards(runtime, prompts, canAct = !readOnly) }
-            if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), scope, draftState) { queueNote = it } }
+            if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), scope, draftState, attachments) { queueNote = it } }
         }
         // The reader is up in the history and the chat has moved on below: one tap goes to the end (and follows it again).
         androidx.compose.animation.AnimatedVisibility(
@@ -415,7 +420,16 @@ private fun heldText(held: String): String = when (held) {
     else -> "Queued: sent when it is idle"
 }
 
-/** Puts a taken-back prompt in the box: never over what was typed meanwhile, which stays above it. */
+/**
+ * Puts a taken-back prompt back: its words in the box (never over what was typed meanwhile, which stays above them) and
+ * its `[file:]`/`[image:]` lines as the staged attachments again, not as text, as the desktop's `composerFill` does.
+ */
+private fun TextFieldState.fillPrompt(prompt: String, staged: androidx.compose.runtime.MutableState<List<Attached>>) {
+    val (paths, words) = splitRefs(prompt)
+    if (paths.isNotEmpty()) staged.value = staged.value + attachedOf(paths.distinct().filter { p -> staged.value.none { it.path == p } })
+    if (words.isNotBlank()) fill(words)
+}
+
 private fun TextFieldState.fill(text: String) {
     edit {
         val cur = asCharSequence().toString()
@@ -426,7 +440,7 @@ private fun TextFieldState.fill(text: String) {
 
 /** The prompts that wait to be typed, under the conversation: dimmed bubbles that say what they wait for, each taken back to edit or dropped. */
 @Composable
-private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<QueuedPrompt>, outgoing: List<Outgoing>, bubble: Color, canTake: Boolean, canFill: Boolean, scope: kotlinx.coroutines.CoroutineScope, draft: TextFieldState, note: (String) -> Unit) {
+private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<QueuedPrompt>, outgoing: List<Outgoing>, bubble: Color, canTake: Boolean, canFill: Boolean, scope: kotlinx.coroutines.CoroutineScope, draft: TextFieldState, staged: androidx.compose.runtime.MutableState<List<Attached>>, note: (String) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     // A prompt the user is being asked to send over the draft in the agent's box.
     var over by remember { mutableStateOf<QueuedPrompt?>(null) }
@@ -465,7 +479,7 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
                 val got = runtime.connectedApi().withdrawPrompt(agentId, p.id)
                 runtime.noteWithdrawn(agentId, p.id)
                 // Taken back into the box. A prompt the host typed just before is no longer there to take.
-                if (edit && got != null) draft.fill(got.text) else if (edit) note("It was already sent.")
+                if (edit && got != null) draft.fillPrompt(got.text, staged) else if (edit) note("It was already sent.")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -479,8 +493,10 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
     Column(Modifier.fillMaxWidth().testTag("queued"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         prompts.forEach { p ->
             Column(Modifier.widthIn(max = 320.dp).testTag("queued-${p.id}"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    p.text, Modifier.clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
+                val (refs, words) = remember(p.text) { splitRefs(p.text) }
+                if (refs.isNotEmpty()) RefChips(refs, Modifier.alpha(0.8f))
+                if (words.isNotEmpty() || refs.isEmpty()) Text(
+                    words, Modifier.clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)).padding(horizontal = 14.dp, vertical = 10.dp).alpha(0.8f),
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -495,7 +511,7 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
             }
         }
         // What was just sent and is not in the host's queue: newer than all of it, so under it.
-        outgoing.forEach { o -> OutgoingBubble(o, bubble, canTake, canFill, onRetry = { runtime.retryOutgoing(o.id) }, onEdit = { runtime.takeOutgoing(o.id)?.let(draft::fill) }, onDrop = { runtime.takeOutgoing(o.id) }) }
+        outgoing.forEach { o -> OutgoingBubble(o, bubble, canTake, canFill, onRetry = { runtime.retryOutgoing(o.id) }, onEdit = { runtime.takeOutgoing(o.id)?.let { draft.fillPrompt(it, staged) } }, onDrop = { runtime.takeOutgoing(o.id) }) }
     }
 }
 
@@ -509,8 +525,10 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
     val failed = o.state == OutState.Failed
     val waiting = o.state == OutState.Waiting
     Column(Modifier.widthIn(max = 320.dp).testTag("outgoing-${o.state.name.lowercase()}"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            o.text,
+        val (refs, words) = remember(o.text) { splitRefs(o.text) }
+        if (refs.isNotEmpty()) RefChips(refs, Modifier.alpha(if (o.state == OutState.Sent) 1f else 0.85f))
+        if (words.isNotEmpty() || refs.isEmpty()) Text(
+            words,
             (if (waiting || failed) Modifier.clip(shape).border(1.dp, (if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline).copy(alpha = 0.7f), shape).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))
             else Modifier.clip(shape).background(bubble)).padding(horizontal = 14.dp, vertical = 10.dp).alpha(if (o.state == OutState.Sent) 1f else 0.85f).testTag("outgoing-text"),
             style = MaterialTheme.typography.bodyLarge,
@@ -621,8 +639,38 @@ private fun PromptComposer(
         draft.edit { replace(0, length, value); selection = ComposeTextRange(caret) }
         active = 0
     }
+    // ── Claude Code's suggested next prompt, read while the agent is idle with an empty box ──
+    var suggestion by remember(agent.id) { mutableStateOf("") }
+    // One dropped with Esc or its ✕ stays dropped for the idle it was read in (the desktop's `usePromptSuggestion`): the next idle shows its own.
+    var dismissed by remember(agent.id) { mutableStateOf("") }
+    LaunchedEffect(agent.id, agent.state) { if (agent.state != AgentState.AGENT_STATE_IDLE) dismissed = "" }
+    LaunchedEffect(agent.id, agent.state, draft.text.isEmpty(), connected) {
+        suggestion = ""
+        if (!connected || why.isNotEmpty() || agent.kind != "claude" || agent.state != AgentState.AGENT_STATE_IDLE || !draft.text.isEmpty()) return@LaunchedEffect
+        // The CLI writes it a moment after the turn ends: a few reads, the first soon.
+        for (gap in listOf(800L, 1_700L, 3_500L, 6_000L)) {
+            delay(gap)
+            try {
+                val s = runtime.awaitApi().getPromptSuggestion(agent.id)
+                if (s.isNotEmpty()) { suggestion = s; break }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Tried again like a read that found nothing.
+            }
+        }
+    }
+    val suggested = suggestion.isNotEmpty() && suggestion != dismissed && why.isEmpty() && draft.text.isEmpty()
+    fun takeSuggestion() { draft.edit { replace(0, length, suggestion); selection = ComposeTextRange(suggestion.length) }; suggestion = "" }
+
     val onKey: (KeyEvent) -> Boolean = { e ->
-        if (e.type != KeyEventType.KeyDown || !popupOpen) false
+        if (e.type != KeyEventType.KeyDown) false
+        // The suggestion, in an empty box with no popup: Tab takes it, Esc drops it, as on the desktop.
+        else if (!popupOpen) when {
+            suggested && e.key == Key.Tab && !e.isShiftPressed && !e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed -> { takeSuggestion(); true }
+            suggested && e.key == Key.Escape && !e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed -> { dismissed = suggestion; true }
+            else -> false
+        }
         else {
             val key = when (e.key) {
                 Key.DirectionDown -> "ArrowDown"
@@ -639,25 +687,6 @@ private fun PromptComposer(
                 dev.agentmesh.android.chat.PopupKey.Complete -> { if (top != null) pick(top); true }
                 dev.agentmesh.android.chat.PopupKey.Close -> { closedFor = typed; true }
                 dev.agentmesh.android.chat.PopupKey.None -> false
-            }
-        }
-    }
-
-    // ── Claude Code's suggested next prompt, read while the agent is idle with an empty box ──
-    var suggestion by remember(agent.id) { mutableStateOf("") }
-    LaunchedEffect(agent.id, agent.state, draft.text.isEmpty(), connected) {
-        suggestion = ""
-        if (!connected || why.isNotEmpty() || agent.kind != "claude" || agent.state != AgentState.AGENT_STATE_IDLE || !draft.text.isEmpty()) return@LaunchedEffect
-        // The CLI writes it a moment after the turn ends: a few reads, the first soon.
-        for (gap in listOf(800L, 1_700L, 3_500L, 6_000L)) {
-            delay(gap)
-            try {
-                val s = runtime.awaitApi().getPromptSuggestion(agent.id)
-                if (s.isNotEmpty()) { suggestion = s; break }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Tried again like a read that found nothing.
             }
         }
     }
@@ -747,9 +776,12 @@ private fun PromptComposer(
                 }
             }
         }
-        if (suggestion.isNotEmpty() && why.isEmpty() && draft.text.isEmpty()) {
-            TextButton(onClick = { draft.edit { replace(0, length, suggestion); selection = ComposeTextRange(suggestion.length) }; suggestion = "" }, Modifier.testTag("use-suggestion")) {
-                Text("Use: $suggestion", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (suggested) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = ::takeSuggestion, Modifier.weight(1f, fill = false).testTag("use-suggestion")) {
+                    Text("Use: $suggestion", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { dismissed = suggestion }, Modifier.size(32.dp).testTag("dismiss-suggestion")) { Icon(Icons.Default.Close, "Drop the suggestion", Modifier.size(16.dp)) }
             }
         }
         if (popupOpen) CommandPopup(items, active, onPick = ::pick, loading = loadingCommands)
@@ -802,12 +834,13 @@ private fun readPicked(context: Context, uri: Uri): Picked? {
 
 /** The attachment lines of a prompt as chips, above its words: the file's name, marked whether the CLI reads it as an image. */
 @Composable
-private fun RefChips(paths: List<String>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("chat-refs")) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun RefChips(paths: List<String>, modifier: Modifier = Modifier) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.testTag("chat-refs")) {
         paths.forEach { path ->
             Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(
-                    (if (path.matches(Regex(".*\\.(png|jpe?g|gif|webp)$", RegexOption.IGNORE_CASE))) "image: " else "file: ") + path.substringAfterLast('/').ifEmpty { path },
+                    (if (isImagePath(path)) "image: " else "file: ") + attachBase(path),
                     Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

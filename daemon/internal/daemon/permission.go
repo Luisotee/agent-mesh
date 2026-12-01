@@ -414,7 +414,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	if kind == v1.PermissionKind_PERMISSION_KIND_PLAN && a.Kind == claude.Kind && a.Role == v1.AgentRole_AGENT_ROLE_WORKER &&
 		a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && !a.Plain && owesParent(a) {
 		mode := "default"
-		if d.rt.cfg.SkipPermissions {
+		if d.skipPermissions(r) {
 			mode = "bypassPermissions"
 		}
 		d.log.Info("an executing worker's ExitPlanMode is allowed by the daemon", "agent", a.Name, "mode", mode)

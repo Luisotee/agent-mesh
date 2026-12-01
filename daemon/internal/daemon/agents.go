@@ -66,7 +66,8 @@ type AgentConfig struct {
 	Adapters []adapter.Adapter
 	// Worktrees is where agents' worktrees go; empty means <state>/worktrees.
 	Worktrees string
-	// SkipPermissions starts agents with their CLI's permission prompts off.
+	// SkipPermissions starts agents with their CLI's permission prompts off whatever the `skip_permissions` setting says
+	// (meshd's --skip-permissions); with it false the setting decides.
 	SkipPermissions bool
 	// UnknownAfter shows a working agent nothing was heard from for this long as unknown (default 10 min).
 	UnknownAfter time.Duration
@@ -1473,6 +1474,9 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
+	if a.Peer {
+		env[adapter.TrustedCheckoutEnv] = "1" // a peer's checkout is shared by its askers: no fences (adapter.FencedWorktree)
+	}
 	// Claude's own auto-compaction caps a long conversation where the CLI runs rather than at a resume; workers and
 	// the run's root carry one, reviewers and askers read a snapshot, and a plain agent is the user's own chat.
 	if a.Kind == claude.Kind && !a.Plain && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
@@ -1503,7 +1507,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	plan, err := ad.PlanLaunch(ctx, connect.NewRequest(&adapterv1.PlanLaunchRequest{ExtraArgs: a.LaunchArgs, AgentId: a.Id, AgentName: a.Name,
 		RunId: a.RunId, Role: a.Role, Cwd: a.Worktree, Repo: a.Repo, Model: claudeGoModel(a.Kind, a.Model), Effort: a.Effort, Binary: d.rt.cfg.Binaries[a.Kind],
 		HookArgv: []string{mesh, "hook", a.Kind, "--state", d.paths.Dir, "--agent", a.Id},
-		Env:      env, SkipPermissions: d.rt.cfg.SkipPermissions,
+		Env:      env, SkipPermissions: d.skipPermissions(d.store.Read(ctx)),
 		ResumeSessionId: resume, DenyEdits: a.DenyEdits, Lean: lean, PlanMode: d.inPlanMode(ctx, a),
 		CompactAt: d.openCodeCompactAt(ctx, d.store.Read(ctx))}))
 	if err != nil {
@@ -1528,6 +1532,22 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	}
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {
 		return "", err
+	}
+	// A read-only agent's worktree has the PR head's config that runs code set aside before the files are written, a
+	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own, nor in a
+	// peer's checkout, which its askers share (their fence state is per agent).
+	if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) && !a.Peer {
+		var err error
+		if adapter.ReadOnly(a.Role) {
+			err = applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
+		} else {
+			err = restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree)
+		}
+		if err != nil && adapter.ReadOnly(a.Role) { // a read-only agent never starts unfenced
+			return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
+		} else if err != nil { // a worker starts anyway: the original stays in the quarantine, as `mesh open` leaves it
+			d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
+		}
 	}
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, plan.WorktreeFiles); err != nil {
 		return "", err
