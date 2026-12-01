@@ -17,7 +17,8 @@ import { canArchive } from '@/agent-work'
 import { githubNote } from '@/buckets'
 import { isLead, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/types_pb'
-import { useAgentWait, useKeys, useSidebarHosts } from '@/hooks'
+import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
+import { useAgentWait, useKeys, useSidebarHosts, useWorkersBusy } from '@/hooks'
 import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
 import { cn } from '@/lib/utils'
@@ -25,9 +26,9 @@ import type { HostRuntime } from '@/model'
 import { buildHosts, filterSections, groupsOf, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
-import { SidebarFooter } from './sidebar-footer'
+import { showUsage, SidebarFooter } from './sidebar-footer'
 import { cliKinds, cliName, hostClis } from '@/cli'
-import { StateIcon } from './state-icon'
+import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
 import { WaitingList } from './waiting-list'
 
@@ -51,7 +52,7 @@ export function ProjectSidebar() {
   const filtering = query.trim() !== ''
   const sections = useMemo(() => filterSections(built, query), [built, query])
   // A super project's repos are one tree: they are never taken off the sidebar one by one.
-  const projects = useMemo(() => sections.flatMap((h) => [...h.groups.flatMap((g) => g.projects), ...h.projects]), [sections])
+  const projects = useMemo(() => sections.flatMap((h) => [...h.groups.flatMap((g) => [...(g.own ? [g.own] : []), ...g.projects]), ...h.projects]), [sections])
   // A project taken off the sidebar comes back while something in it waits on the user.
   // A filter finds a project taken off the sidebar too, in its place.
   const isShown = (p: ProjectRow) => filtering || p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo)
@@ -183,7 +184,7 @@ function SetupItem({ section, many }: { section: HostSection; many: boolean }) {
         onClick={() => void app.openSetup(section.hostId)}
         className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent', !section.up && 'opacity-60')}
       >
-        {lead ? <StateIcon agent={lead} /> : <Wand2 className="size-4 text-muted-foreground" />}
+        {lead ? <AgentStateIcon hostId={section.hostId} agent={lead} /> : <Wand2 className="size-4 text-muted-foreground" />}
         <span className="min-w-0 flex-1 truncate font-medium">{many ? <>Setup <span className="font-normal text-muted-foreground">· {section.hostName}</span></> : 'Setup'}</span>
         {lead && lead.needsInput > 0 && <span aria-label="waiting on you" className="size-2 rounded-full bg-glow" />}
       </button>
@@ -230,8 +231,8 @@ function GroupItem({ group: g, many, filtering }: { group: GroupRow; many: boole
   const [folded, setFolded] = useState(false)
   const open = filtering || !folded
   const up = g.projects.every((p) => p.up)
-  // The group's own agents run in its scratch folder, a row of its own at the head of the tree: with none of them, the group offers to start one.
-  const busy = g.projects.some((p) => p.repo.endsWith(`/groups/${g.name}`) && p.runs.length + p.earlier.length + p.also.length > 0)
+  // The group's own agents run in its scratch folder: their runs hang off its header like a project's, and with none of them the group offers to start one.
+  const busy = !!g.own && g.own.runs.length + g.own.earlier.length + g.own.also.length > 0
   const entries: MenuEntry[] = [
     ...startEntries(app, g.hostId, { group: g.name }, !up),
     'separator',
@@ -254,6 +255,7 @@ function GroupItem({ group: g, many, filtering }: { group: GroupRow; many: boole
       {open && (
         <div className="ml-2.5 border-l pl-0.5">
           {!busy && up && !filtering && <StartActions hostId={g.hostId} scope={{ group: g.name }} />}
+          {g.own && <RunLists project={g.own} filtering={filtering} />}
           <ul>
             {g.projects.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={false} grouped filtering={filtering} />)}
           </ul>
@@ -323,14 +325,18 @@ const ProjectItem = memo(ProjectItemView, (a, b) => a.many === b.many && a.hidde
 
 function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { project: ProjectRow; many: boolean; filtering?: boolean; /** Taken off the sidebar, and back while something in it waits on the user. */ hidden: boolean; /** One of a super project's repos: it leaves the group by the project's menu, not the sidebar. */ grouped?: boolean }) {
   const app = useApp()
-  const [folded, setFolded] = useState(false)
+  // A super project's repo with no run is folded (the group lists its repos, and a folded one is a row, not an empty body) and opens
+  // by itself when a run starts in it; a click flips whatever it would be.
+  const idle = !!grouped && p.runs.length + p.earlier.length + p.also.length === 0
+  const [flipped, setFlipped] = useState(false)
+  const folded = idle !== flipped
   const open = filtering || !folded
   const renaming = useAppState((s) => (s.renaming?.hostId === p.hostId ? s.renaming.runId : undefined))
   const renamingEarlier = !!renaming && p.earlier.some((r) => r.run.id === renaming)
   const host = useAppState((s) => s.hosts.find((h) => h.info.id === p.hostId))
   const [dialog, setDialog] = useState<RowDialog>()
   const ended = p.earlier.filter(rowEnded)
-  if (folded && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setFolded(false)
+  if (folded && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setFlipped(idle)
   const entries: MenuEntry[] = [
     ...startEntries(app, p.hostId, { repo: p.repo }, !p.repo || !p.up),
     { label: 'Project settings…', onSelect: () => app.openProjectSettings({ hostId: p.hostId, repo: p.repo }), disabled: !p.repo },
@@ -359,7 +365,7 @@ function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { pro
             type="button"
             data-sidebar-row="project"
             aria-expanded={open}
-            onClick={() => setFolded(open)}
+            onClick={() => setFlipped(idle !== open)}
             onKeyDown={menuKey}
             title={p.repo || undefined}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-identity"
@@ -375,25 +381,36 @@ function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { pro
       {open && (
         <div className="ml-2.5 border-l border-identity/30 pl-0.5">
           {empty && p.repo && p.up && <StartActions hostId={p.hostId} scope={{ repo: p.repo }} />}
-          <ul>
-            <AnimatePresence initial={false}>
-              {p.runs.map((r) => <LeadItem key={r.run.id} row={r} />)}
-            </AnimatePresence>
-          </ul>
-          {p.also.length > 0 && (
-            <Folded title="Also working here" count={p.also.length} also filtering={filtering}>
-              {p.also.map((r) => <LeadItem key={r.run.id} row={r} elsewhere />)}
-            </Folded>
-          )}
-          {p.earlier.length > 0 && (
-            <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier} filtering={filtering}>
-              {p.earlier.map((r) => <LeadItem key={r.run.id} row={r} />)}
-            </Folded>
-          )}
+          <RunLists project={p} filtering={filtering} />
         </div>
       )}
       <RowDialogs host={host} dialog={dialog} onClose={() => setDialog(undefined)} />
     </li>
+  )
+}
+
+/** A project's runs as their leads, then the folded "Also working here" and "Earlier": a project's body, and a super project's own runs under its header. */
+function RunLists({ project: p, filtering }: { project: ProjectRow; filtering?: boolean }) {
+  const renaming = useAppState((s) => (s.renaming?.hostId === p.hostId ? s.renaming.runId : undefined))
+  const renamingEarlier = !!renaming && p.earlier.some((r) => r.run.id === renaming)
+  return (
+    <>
+      <ul>
+        <AnimatePresence initial={false}>
+          {p.runs.map((r) => <LeadItem key={r.run.id} row={r} />)}
+        </AnimatePresence>
+      </ul>
+      {p.also.length > 0 && (
+        <Folded title="Also working here" count={p.also.length} also filtering={filtering}>
+          {p.also.map((r) => <LeadItem key={r.run.id} row={r} elsewhere />)}
+        </Folded>
+      )}
+      {p.earlier.length > 0 && (
+        <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier} filtering={filtering}>
+          {p.earlier.map((r) => <LeadItem key={r.run.id} row={r} />)}
+        </Folded>
+      )}
+    </>
   )
 }
 
@@ -463,6 +480,7 @@ type RowDialog = { kind: 'stop' | 'retire' | 'archive'; agent: Agent } | { kind:
 const DELETE_LOSES = "Its chats, messages, plans and attachments are removed from the host for good, and so are its lines in the cost report. Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk."
 
 /** Whether the host can delete runs (a host from before `DeleteRun` has no such capability). */
+const readOnlyHost = (app: ReturnType<typeof useApp>, hostId: string) => hostOf(app, hostId)?.store.getState().daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE
 const canDelete = (app: ReturnType<typeof useApp>, hostId: string) => !!hostOf(app, hostId)?.store.getState().daemon?.capabilities.includes('delete_run')
 
 function RowDialogs({ host, dialog, onClose }: { host?: HostRuntime; dialog: RowDialog; onClose: () => void }) {
@@ -557,6 +575,7 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
       : []),
     { label: 'Rename', onSelect: () => app.renameRun({ hostId: row.hostId, runId: row.run.id }), hint: 'F2' },
     { label: 'Add an agent', onSelect: () => app.openDraft(row.hostId, { role: 'worker', runId: row.run.id, repo: lead?.repo }) },
+    ...(readOnlyHost(app, row.hostId) ? [] : [{ label: 'Quota reserve…', onSelect: () => showUsage(app, row.hostId), disabled: row.run.status !== RunStatus.OPEN }]),
     { label: 'Copy run id', onSelect: () => app.copyText(row.run.id, 'the run id') },
     { label: 'Stop run…', onSelect: () => setDialog({ kind: 'stoprun', runId: row.run.id, title }), disabled: row.run.status !== RunStatus.OPEN, destructive: true },
     ...(canDelete(app, row.hostId) ? [{ label: 'Delete…', onSelect: () => setDialog({ kind: 'delete', runIds: [row.run.id], title }), disabled: !rowEnded(row), destructive: true }] : []),
@@ -669,6 +688,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
   const app = useApp()
   const selected = useAppState((s) => s.hostId === hostId && s.agentId === a.id)
   const wait = useAgentWait(useAppState((s) => s.hosts), hostId, a.id)
+  const workers = useWorkersBusy(hostId, a)
   const help = helpersLabel(helpers)
   // What it is for is the row's text; with none, its name (a lead's is its run's title) so the row is never blank.
   const about = a.about.trim()
@@ -689,10 +709,10 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         a.needsInput > 0 && 'bg-glow/10 ring-1 ring-glow/40',
       )}
     >
-      <span className="mt-0.5"><StateIcon agent={a} /></span>
+      <span className="mt-0.5"><AgentStateIcon hostId={hostId} agent={a} /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{about || title || a.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{headline || statusSentence(a, wait)}</span>
+        <span className="block truncate text-xs text-muted-foreground">{(workers === 0 && headline) || statusSentence(a, wait, workers)}</span>
         <Chips className="mt-0.5 flex-wrap">
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}

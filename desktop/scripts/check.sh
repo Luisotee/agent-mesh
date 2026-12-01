@@ -51,5 +51,6 @@ if [ -z "${SKIP_E2E:-}" ]; then
   pnpm e2e
 fi
 
+gate_record_complete # every check passed: only now may the done marker and the record say so
 echo
 echo "desktop/scripts/check.sh: all passed"

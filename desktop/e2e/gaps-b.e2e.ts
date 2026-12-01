@@ -32,7 +32,7 @@ afterAll(async () => {
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { stdio: 'pipe', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).toString()
 
-test('a worktree is archived with a warning and restored, its files listed, the Tailscale switch asks first and the pairing refusal says why', async () => {
+test('a worktree is archived with a warning and restored, the Tailscale switch asks first and the pairing refusal says why', async () => {
   const { page } = app
   await page.getByRole('status', { name: 'Host local, ready' }).waitFor()
   const { run } = await host.client().startRun({ title: 'archive run' })
@@ -49,10 +49,8 @@ test('a worktree is archived with a warning and restored, its files listed, the 
   const side = page.getByRole('complementary', { name: 'Side panel' })
   await side.getByRole('region', { name: 'Agent tree' }).waitFor()
 
-  // Uncommitted work is listed, and blocks the archive.
+  // Uncommitted work blocks the archive (the side panel no longer lists the files: the dialog says so).
   writeFileSync(path.join(wt, 'notes.txt'), 'half done\n')
-  await expect.poll(() => side.getByTestId('change-summary').innerText(), { timeout: 30_000 }).toContain('1 file uncommitted')
-  expect(await side.getByRole('list', { name: 'Changed files' }).innerText()).toContain('notes.txt')
   await side.getByRole('button', { name: 'Archive' }).click()
   const dialog = page.getByRole('dialog', { name: 'Archive repo-fix?' })
   await expect.poll(() => dialog.getByRole('alert').first().innerText(), { timeout: 20_000 }).toContain('uncommitted changes')
