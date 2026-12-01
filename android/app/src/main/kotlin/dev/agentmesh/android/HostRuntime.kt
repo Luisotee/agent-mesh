@@ -270,7 +270,8 @@ class HostRuntime(
                         // Nothing for a connection to wait for in a refused prompt.
                         if (o.state == dev.agentmesh.android.chat.OutState.Failed || o.state == dev.agentmesh.android.chat.OutState.Sent) return@withLock
                         if (_state.value.conn !is ConnState.Ready) {
-                            changeOne(id) { it.with(state = dev.agentmesh.android.chat.OutState.Waiting) }
+                            // A prompt that waits for the connection is no longer "now": it is queued when it goes.
+                            changeOne(id) { it.with(state = dev.agentmesh.android.chat.OutState.Waiting, sendNow = false) }
                             _state.first { it.conn is ConnState.Ready }
                             continue
                         }

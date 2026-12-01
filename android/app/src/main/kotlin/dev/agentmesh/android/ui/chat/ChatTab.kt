@@ -695,6 +695,7 @@ private fun PromptComposer(
 
     // ── What was typed, as the host's commands read it ──
     var confirming by remember { mutableStateOf<String?>(null) }
+    var confirmingNow by remember { mutableStateOf(false) }
     var commandNote by remember { mutableStateOf("") }
     fun commit(body: String, now: Boolean = false) {
         error = ""
@@ -718,7 +719,7 @@ private fun PromptComposer(
         if (body.isEmpty()) return
         // `/exit` and the like end the CLI: ask first. Only the typed words can be a command (an attachment line is not),
         // and the list may not be here yet, so the question is still asked for the commands the CLIs have.
-        if (endsSession(splitRefs(body).second, commands)) { confirming = body; return }
+        if (endsSession(splitRefs(body).second, commands)) { confirming = body; confirmingNow = now; return }
         commit(body, now)
     }
     fun stop() {
@@ -743,7 +744,7 @@ private fun PromptComposer(
             onDismissRequest = { confirming = null },
             title = { Text("End the session?") },
             text = { Text("${body.trim()} ends ${agent.name}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
-            confirmButton = { TextButton(onClick = { confirming = null; commit(body) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
+            confirmButton = { TextButton(onClick = { confirming = null; commit(body, confirmingNow) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
         )
     }

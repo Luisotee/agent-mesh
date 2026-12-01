@@ -816,6 +816,17 @@ class AgentChatScreenTest {
         compose.waitUntil(5_000) { api.prompts.any { it.second == "/exit" } }
     }
 
+    @Test fun `Send now keeps its meaning through the question before a command that ends the CLI`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) } }
+        NotificationsTest.api = api
+        show(host(worker))
+        compose.onNodeWithTag("prompt").performTextInput("/exit")
+        compose.onNodeWithTag("send-now").performClick()
+        compose.onNodeWithTag("end-session-why").assertIsDisplayed()
+        compose.onNodeWithTag("end-session-confirm").performClick()
+        compose.waitUntil(5_000) { api.sentNow.contains("/exit") }
+    }
+
     @Test fun `a CLI whose attachments and suggestion are not checked says why and is asked for neither`() {
         api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
         NotificationsTest.api = api
