@@ -89,6 +89,7 @@ import java.util.Locale
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.searchHosts
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.derive.tone
 import dev.agentmesh.android.derive.visibleProjects
 import dev.agentmesh.android.derive.waitingFor
@@ -315,7 +316,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
     val readOnly = host?.readOnly == true
     item(key = "host:${sec.hostId}", contentType = "host") { HostHeader(sec, host, model.many, readOnly, a) }
     // A search keeps the Setup chat only when it matched; the row that starts one is not a result.
-    if (!searching || sec.setup != null) item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a) }
+    if (!searching || sec.setup != null) item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a, model.agentWaits[sec.hostId].orEmpty()) }
     sec.groups.forEach { g ->
         val open = searching || g.projects.any { it.runs.isNotEmpty() || it.shells.isNotEmpty() } != (g.key in flipped)
         item(key = "g:${g.key}", contentType = "group") { GroupHeader(g, host, open, readOnly, a) { flip(g.key) } }
@@ -340,8 +341,9 @@ private fun HostHeader(sec: HostSection, host: HostStatus?, many: Boolean, readO
 
 /** The first-run assistant, above the projects: a chat of its own. Tapping starts it (or finds the one that runs) and opens it. */
 @Composable
-private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, String>?, readOnly: Boolean, a: SidebarActions) {
+private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, String>?, readOnly: Boolean, a: SidebarActions, waits: Map<String, AgentWait>) {
     val lead = sec.setup?.lead
+    val workers = sec.setup?.workersBusy(waits) ?: 0
     val here = lead != null && current == (sec.hostId to lead.id)
     Row(
         Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
@@ -349,7 +351,7 @@ private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, Stri
             .padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("setup-${sec.hostName}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, null), size = 18.dp)
+        if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, null, workers), size = 18.dp, workers = workers)
         else Text("✦", Modifier.width(18.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
         Text(if (many) "Setup · ${sec.hostName}" else "Setup", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -563,7 +565,8 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
                 .padding(start = 28.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("lead-${r.run.id}"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id]), size = 18.dp) else Box(Modifier.size(18.dp))
+            val busy = r.workersBusy(waits)
+            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id], busy), size = 18.dp, workers = busy) else Box(Modifier.size(18.dp))
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(r.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -572,7 +575,7 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        lead?.let { statusSentence(it, waits[it.id]) } ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        lead?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                         color = if (r.needs > 0) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     HelperChip(r.helpers)
