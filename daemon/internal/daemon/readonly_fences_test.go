@@ -196,7 +196,10 @@ func TestReadOnlyFenceRecoversFromALaunchThatStoppedBeforeRecordingAMove(t *test
 func TestAReusedReviewersFencesAreLiftedForTheCheckoutAndPutBack(t *testing.T) {
 	ctx := context.Background()
 	d := goClaudeDaemon(t, false)
-	wt := shortdir.New(t)
+	wt := filepath.Join(d.paths.Dir, "fxwt") // the same filesystem as the agent's folder: the quarantine is a rename
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	a := &v1.Agent{Id: "fxagent", Name: "fxagent", Kind: opencode.Kind, Worktree: wt, Branch: "b", State: v1.AgentState_AGENT_STATE_IDLE}
 	if err := os.MkdirAll(d.paths.Agent(a.Id), 0o700); err != nil {
 		t.Fatal(err)
