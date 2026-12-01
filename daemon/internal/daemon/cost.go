@@ -1064,8 +1064,13 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 		// A Claude worker on a Go model is billed by OpenCode, not Anthropic: it is priced from the Go listing into
 		// provider_usd, never Claude's Opus rates, and kept out of Claude's dollars.
 		if p, ok := ct.goPrice(opencodeGoPrefix + bareGoModel(modelName)); ok {
+			cacheRead := p.cacheRead
+			if !p.hasCache {
+				// A listing with no cache prices prices cached tokens as input rather than at 0.
+				cacheRead = p.in
+			}
 			providerUSD = (float64(call.input+call.w5+call.w1)*p.in +
-				float64(call.read)*p.cacheRead + float64(call.output)*p.out) / 1e6
+				float64(call.read)*cacheRead + float64(call.output)*p.out) / 1e6
 		}
 		usd = 0
 	} else if ct.priced {

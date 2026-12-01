@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -25,6 +26,19 @@ var claudeGoTierVars = []string{
 	"ANTHROPIC_SMALL_FAST_MODEL",
 }
 
+// claudeGoProviderVars are the inherited variables that would route Claude Code through another provider (Bedrock,
+// Vertex or the subscription's OAuth token) instead of the Go base URL and key.
+var claudeGoProviderVars = []string{
+	"CLAUDE_CODE_USE_BEDROCK",
+	"CLAUDE_CODE_USE_VERTEX",
+	"CLAUDE_CODE_OAUTH_TOKEN",
+	"ANTHROPIC_BEDROCK_BASE_URL",
+	"ANTHROPIC_VERTEX_BASE_URL",
+	"ANTHROPIC_VERTEX_PROJECT_ID",
+	"CLAUDE_CODE_SKIP_BEDROCK_AUTH",
+	"CLAUDE_CODE_SKIP_VERTEX_AUTH",
+}
+
 // claudeGoEnv turns env into the launch environment of a Claude agent on a Go model and returns the model's context
 // window: the user's Anthropic credentials and base URL are dropped (an inherited `ANTHROPIC_API_KEY` makes Claude
 // Code ask about a custom key and fall back to the subscription), the Go key takes their place as
@@ -39,6 +53,9 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 	delete(env, "ANTHROPIC_API_KEY")
 	delete(env, "ANTHROPIC_AUTH_TOKEN")
 	delete(env, "ANTHROPIC_BASE_URL")
+	for _, k := range claudeGoProviderVars {
+		delete(env, k)
+	}
 	// An inherited pair would size a 1M model wrong: the window is declared here or not at all.
 	delete(env, "CLAUDE_CODE_MAX_CONTEXT_TOKENS")
 	delete(env, "CLAUDE_CODE_AUTO_COMPACT_WINDOW")
@@ -53,6 +70,9 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 	for _, k := range claudeGoTierVars {
 		env[k] = id
 	}
+	// The listing that sizes the model may not have been read yet: no OpenCode agent has had to warm it, and a Claude
+	// agent otherwise never does. Read it here so the first launch gets the listed window, not the fallback.
+	d.warmGoWindow(ctx, r, model)
 	window := d.goContextWindow(r, model)
 	// Claude Code already assumes 1M for an unknown model (DeepSeek's own size); the variables only correct a model
 	// with a smaller window, and a trigger at about two thirds of it.
@@ -61,6 +81,18 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 		env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.FormatInt(window, 10)
 	}
 	return window, nil
+}
+
+// warmGoWindow reads the OpenCode listing for a model whose window is not cached, so a Claude launch on a fresh daemon
+// sizes it from `limit.context` rather than the fallback.
+func (d *Daemon) warmGoWindow(ctx context.Context, r store.Reader, model string) {
+	d.rt.openCode.mu.Lock()
+	_, ok := d.rt.openCode.windows[model]
+	d.rt.openCode.mu.Unlock()
+	if ok {
+		return
+	}
+	d.warmOpenCodeModels(ctx, opencode.Kind)
 }
 
 // goContextWindow is a Go model's context window: the OpenCode listing's `limit.context`, else `claude.go.window`.

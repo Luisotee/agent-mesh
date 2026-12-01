@@ -117,10 +117,19 @@ func (d *Daemon) claudeVersion(ctx context.Context) string {
 	return strings.TrimSpace(line)
 }
 
-// claudeGoModels is every allowed Go model a Claude tier chain names, sorted and deduplicated.
+// claudeGoModels is every allowed Go model a Claude tier chain or a Claude profile names, sorted and deduplicated.
 func (d *Daemon) claudeGoModels(r store.Reader) []string {
 	seen := map[string]bool{}
 	var out []string
+	add := func(models []string) {
+		for _, m := range models {
+			if m == "" || seen[m] || !goModel(claude.Kind, m) || !d.goAllowed(r, m) {
+				continue
+			}
+			seen[m] = true
+			out = append(out, m)
+		}
+	}
 	for _, key := range d.schema.Keys("tiers." + claude.Kind + ".") {
 		if !strings.HasSuffix(key, ".model") {
 			continue
@@ -130,13 +139,19 @@ func (d *Daemon) claudeGoModels(r store.Reader) []string {
 			continue
 		}
 		models, _ := v.([]any)
+		vals := make([]string, 0, len(models))
 		for _, x := range models {
 			m, _ := x.(string)
-			if m == "" || seen[m] || !goModel(claude.Kind, m) || !d.goAllowed(r, m) {
-				continue
+			vals = append(vals, m)
+		}
+		add(vals)
+	}
+	// A profile may name its own Go model chain instead of a tier's; Claude launches it through the same env.
+	if profiles, err := d.allProfiles(r); err == nil {
+		for _, p := range profiles {
+			if p.Kind == claude.Kind && p.Err == nil && p.ShadowedBy == "" {
+				add(p.Model)
 			}
-			seen[m] = true
-			out = append(out, m)
 		}
 	}
 	sort.Strings(out)

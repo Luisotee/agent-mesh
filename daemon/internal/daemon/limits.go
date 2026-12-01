@@ -193,6 +193,21 @@ func (d *Daemon) goEntryHold(r store.Reader, kind, model string, now time.Time) 
 	return until, known, nil
 }
 
+// limitHolds is the active hold that decides what a limited agent does next, and the account-wide hold of its kind:
+// a Go model is stopped by the Go lockout, its own 429 and a canary hold, never by a Claude hold, and has no separate
+// account-wide entry because the group covers every Go model.
+func (d *Daemon) limitHolds(r store.Reader, a *v1.Agent, now time.Time) (held, allHeld time.Time, known bool, err error) {
+	if goModel(a.Kind, a.Model) {
+		held, known, err = d.goEntryHold(r, a.Kind, a.Model, now)
+		return
+	}
+	if held, known, err = r.ModelHold(a.Kind, a.Model, now); err != nil {
+		return
+	}
+	allHeld, _, err = r.ModelHold(a.Kind, holdAll, now)
+	return
+}
+
 // soonestHold returns the earliest active hold expiry among models in `chain`, or zero if none are held.
 func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string) time.Time {
 	now := d.now()
@@ -319,16 +334,12 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			return nil
 		}
 		now := tx.Now()
-		held, known, err := tx.ModelHold(a.Kind, a.Model, now)
+		held, allHeld, known, err := d.limitHolds(tx.Reader, a, now)
 		if err != nil {
 			return err
 		}
 		if auto == "off" {
 			// Nothing is moved: a round member that is held past its round's deadline is still settled.
-			allHeld, _, err := tx.ModelHold(a.Kind, holdAll, now)
-			if err != nil {
-				return err
-			}
 			until := held
 			if allHeld.After(until) {
 				until = allHeld
@@ -338,18 +349,19 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 			return err
 		}
 		if held.IsZero() && !known {
-			// A limit with no recorded hold (e.g. a legacy DB before migration): hold it briefly.
-			if err := tx.PutModelLimit(a.Kind, a.Model, now.Add(d.holdTime(tx.Reader))); err != nil {
+			// A limit with no recorded hold (e.g. a legacy DB before migration): hold it briefly, on the Go group for
+			// a Go model: a Claude hold on the model would read as a canary failure and never stop the Go entry.
+			kind, model := a.Kind, a.Model
+			if goModel(a.Kind, a.Model) {
+				kind = opencode.Kind
+			}
+			if err := tx.PutModelLimit(kind, model, now.Add(d.holdTime(tx.Reader))); err != nil {
 				return err
 			}
-			held, _, err = tx.ModelHold(a.Kind, a.Model, now)
+			held, allHeld, _, err = d.limitHolds(tx.Reader, a, now)
 			if err != nil {
 				return err
 			}
-		}
-		allHeld, _, err := tx.ModelHold(a.Kind, holdAll, now)
-		if err != nil {
-			return err
 		}
 		model, effort, deny := target(a)
 		var body, why string

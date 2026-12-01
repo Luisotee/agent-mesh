@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
@@ -238,4 +241,113 @@ func TestGoEntriesInAClaudeChain(t *testing.T) {
 	if got := noKey.firstFree(noKey.store.Read(ctx), claude.Kind, "high", chain, false); got != "sonnet" {
 		t.Errorf("without a Go key picked %q, want sonnet", got)
 	}
+}
+
+// A fresh daemon with no OpenCode agent has never read the listing, and a Claude launch on a Go model must read it
+// itself: otherwise it sizes a 1M model at claude.go.window's 200000.
+func TestClaudeGoEnvWarmsTheListingForItsWindow(t *testing.T) {
+	d := goClaudeDaemon(t, true)
+	ad, err := d.rt.adapters.Get(opencode.Kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oc := ad.(*opencode.Adapter)
+	oc.ListModels = func(context.Context, string, map[string]string) (string, error) {
+		return "opencode-go/deepseek-v4.1-flash\n" +
+			`{"cost":{"input":0.15,"output":0.6,"cache":{"read":0.003}},"limit":{"context":1000000}}` + "\n", nil
+	}
+	env := map[string]string{}
+	window, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if window != 1_000_000 {
+		t.Errorf("window = %d, want the listed 1M", window)
+	}
+	if _, ok := env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"]; ok {
+		t.Error("a 1M model got a context-window variable")
+	}
+}
+
+// Bedrock, Vertex and the subscription's OAuth token are other routes to Claude: a Go launch must drop them so the
+// inherited environment cannot send the turn past the Go base URL and key.
+func TestClaudeGoEnvDropsProviderRoutes(t *testing.T) {
+	d := goClaudeDaemon(t, true)
+	d.rt.openCode.windows = map[string]int{canaryModel: 1_000_000}
+	env := map[string]string{}
+	for _, k := range claudeGoProviderVars {
+		env[k] = "inherited"
+	}
+	if _, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range claudeGoProviderVars {
+		if _, ok := env[k]; ok {
+			t.Errorf("%s survived the Go launch", k)
+		}
+	}
+}
+
+// A Go agent at a limit keeps the hold on the Go keys: a Claude hold on the Go model would read as a canary failure
+// and never stop the Go entry.
+func TestAGoLimitIsNotWrittenAsAClaudeHold(t *testing.T) {
+	d := goClaudeDaemon(t, true)
+	a := &v1.Agent{Id: "w", RunId: "r", Name: "w", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: claude.Kind,
+		Model: canaryModel, State: v1.AgentState_AGENT_STATE_LIMITED, SessionId: "s", Worktree: t.TempDir()}
+	if err := d.store.Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		if err := tx.PutRun(&v1.Run{Id: "r", Title: "test", Status: v1.RunStatus_RUN_STATUS_OPEN, CreatedAt: timestamppb.New(d.now())}); err != nil {
+			return err
+		}
+		return tx.PutAgent(a)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.settleLimit(context.Background(), a.Id, "switch"); err != nil {
+		t.Fatal(err)
+	}
+	r := d.store.Read(context.Background())
+	now := time.Now()
+	for _, model := range []string{canaryModel, holdAll} {
+		if until, known, err := r.ModelHoldExact(claude.Kind, model, now); err != nil {
+			t.Fatal(err)
+		} else if known || !until.IsZero() {
+			t.Errorf("settleLimit wrote a Claude hold on %q: until %v known %v", model, until, known)
+		}
+	}
+	if until, known, err := r.ModelHoldExact(opencode.Kind, canaryModel, now); err != nil {
+		t.Fatal(err)
+	} else if !known || until.IsZero() {
+		t.Errorf("no Go hold was written: until %v known %v", until, known)
+	}
+}
+
+// Naming a held Go model is no way around the canary or the Go meter; a named Claude model keeps its old behaviour.
+func TestNamedHeldGoModelIsRefusedOnClaude(t *testing.T) {
+	d := goClaudeDaemon(t, true)
+	ctx := context.Background()
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutModelLimit(claude.Kind, canaryModel, d.now().Add(time.Hour))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r := d.store.Read(ctx)
+	if _, _, err := d.pick(r, claude.Kind, "", canaryModel, "", "worker", false); err == nil {
+		t.Fatal("picked a held Go model by name")
+	}
+	if got, _, err := d.pick(r, claude.Kind, "", "sonnet", "", "worker", false); err != nil || got != "sonnet" {
+		t.Fatalf("a named Claude model was refused: %q %v", got, err)
+	}
+}
+
+// A profile's own Claude Go chain is canaried too, not only the tier chains.
+func TestCanaryCoversAProfileGoChain(t *testing.T) {
+	d := goClaudeDaemon(t, true)
+	settingString(t, d, "profiles", `{"go-prof":{"name":"go-prof","note":"test","kind":"claude","tier":"mid","model":["`+canaryModel+`"]}}`)
+	models := d.claudeGoModels(d.store.Read(context.Background()))
+	for _, m := range models {
+		if m == canaryModel {
+			return
+		}
+	}
+	t.Fatalf("claudeGoModels = %v, want the profile's %s", models, canaryModel)
 }
