@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -226,11 +227,24 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 	if err := requireHostDevice(ctx, "remove a paired host"); err != nil {
 		return nil, err
 	}
+	// Looked up inside the write only: a replay after the removal must get its stored answer, not NotFound.
+	var found *v1.Host
+	var rrs []*v1.RemoteRun // listed before DeleteHost, which deletes the host's remote runs with it
 	out := &v1.RemoveHostResponse{}
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
 		h, err := hostByRef(t.Reader, req.Msg.Host)
 		if err != nil {
 			return err
+		}
+		found = h
+		all, err := t.ListRemoteRuns()
+		if err != nil {
+			return err
+		}
+		for _, rr := range all {
+			if rr.HostId == h.Id {
+				rrs = append(rrs, rr)
+			}
 		}
 		if err := t.DeleteHost(h.Id); err != nil {
 			return err
@@ -241,15 +255,39 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 	if err != nil {
 		return nil, err
 	}
-	if !replayed {
-		_ = os.Remove(d.paths.HostLink(out.HostId))
+	if replayed {
+		// A replay's side effects ran with the first call: the link and guest runs may already be a new pairing.
+		return connect.NewResponse(out), nil
+	}
+	// Close the guest runs this daemon led there and drop their bridge tokens: a ROOT token left on disk is a
+	// live credential even after the host row is gone. Best effort: the link may already be unreachable.
+	if route, token, err := d.hostRoute(found); err == nil {
+		if c, err := remote.Dial(ctx, route, token); err == nil {
+			for _, rr := range rrs {
+				if rr.HostId == found.Id {
+					_, _ = c.Mesh.CloseGuestRun(ctx, connect.NewRequest(&v1.CloseGuestRunRequest{RunId: rr.RunId}))
+				}
+			}
+			c.HTTP.CloseIdleConnections()
+		}
+	}
+	for _, rr := range rrs {
+		if rr.HostId == found.Id {
+			_ = os.Remove(d.paths.RemoteRunLink(found.HostId, rr.RunId))
+		}
+	}
+	_ = os.Remove(d.paths.HostLink(out.HostId))
+	if paths, err := filepath.Glob(filepath.Join(d.paths.Hosts(), "remote-"+out.HostId+"-*.json")); err == nil {
+		for _, p := range paths {
+			_ = os.Remove(p)
+		}
 	}
 	return connect.NewResponse(out), nil
 }
 
 // PingHost checks a paired host and records what it answered. A host that does not answer is reported as
-// unreachable with why and the call fails with the same reason; nothing is stored for a failure, so a retry
-// dials again instead of replaying the failure.
+// unreachable with why and the call fails with the same reason; the failure is stored on the host but not under
+// the mutation id, so a retry dials again instead of replaying the failure.
 func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
 	if err := requireHostDevice(ctx, "ping a paired host"); err != nil {
 		return nil, err
@@ -273,8 +311,18 @@ func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostR
 		}
 	}
 	if pingErr != nil {
-		out.Host.Unreachable = true
-		out.Host.LastError = pingErr.Error()
+		// Record why, with a plain write (no mutation id): a retry with the same id must dial again rather than
+		// replay the failure, but the host list must still show it unreachable.
+		_, _ = d.write(ctx, nil, agentmeshv1connect.MeshServicePingHostProcedure, &v1.PingHostResponse{},
+			func(t *store.Tx) error {
+				stored, err := t.GetHost(h.Id)
+				if err != nil {
+					return err
+				}
+				stored.Unreachable = true
+				stored.LastError = pingErr.Error()
+				return t.PutHost(stored)
+			})
 		return nil, failedPrecondition("host %s is unreachable: %v", h.Name, pingErr)
 	} else {
 		out.Host.Unreachable = false
@@ -386,6 +434,30 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 		return nil, failedPrecondition("the guest run was already created: its token cannot be issued again")
 	}
 	return connect.NewResponse(out), nil
+}
+
+// CloseGuestRun closes a guest run for the host that created it, with StopRun's worktree removal. The bridge root
+// token a leading host holds is a ROOT token and may not stop runs; this HOST-only call is how it closes its run.
+func (d *Daemon) CloseGuestRun(ctx context.Context, req *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		return nil, denied("only the host that created a guest run may close it")
+	}
+	run, err := d.store.Read(ctx).GetRun(req.Msg.RunId)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, notFound("no run %q", req.Msg.RunId)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if run.CreatedBy.GetClass() != v1.ActorClass_ACTOR_CLASS_HOST || run.CreatedBy.GetId() != actor.Id {
+		return nil, denied("run %q was not created by this host", req.Msg.RunId)
+	}
+	if _, _, err := d.stopRun(ctx, connect.NewRequest(&v1.StopRunRequest{RunId: run.Id}), false); err != nil {
+		return nil, err
+	}
+	run.Status = v1.RunStatus_RUN_STATUS_CLOSED
+	return connect.NewResponse(&v1.CloseGuestRunResponse{Run: run}), nil
 }
 
 // replayedMutation returns the stored response of an applied write by this actor and whether it was found.

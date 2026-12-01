@@ -839,4 +839,46 @@ public interface AgentOrBuilder extends
    * @return The bridge.
    */
   boolean getBridge();
+
+  /**
+   * <pre>
+   * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+   * local agent.
+   * </pre>
+   *
+   * <code>string host_id = 52 [json_name = "hostId"];</code>
+   * @return The hostId.
+   */
+  java.lang.String getHostId();
+  /**
+   * <pre>
+   * The paired host (`Host.id`) an agent of a remote run works on; it has no process or terminal here. Empty for a
+   * local agent.
+   * </pre>
+   *
+   * <code>string host_id = 52 [json_name = "hostId"];</code>
+   * @return The bytes for hostId.
+   */
+  com.google.protobuf.ByteString
+      getHostIdBytes();
+
+  /**
+   * <pre>
+   * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+   * </pre>
+   *
+   * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+   * @return The remoteId.
+   */
+  java.lang.String getRemoteId();
+  /**
+   * <pre>
+   * The agent's id on that host, the row this one mirrors. Messages to this row are forwarded to it.
+   * </pre>
+   *
+   * <code>string remote_id = 53 [json_name = "remoteId"];</code>
+   * @return The bytes for remoteId.
+   */
+  com.google.protobuf.ByteString
+      getRemoteIdBytes();
 }

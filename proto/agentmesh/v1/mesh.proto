@@ -1276,6 +1276,17 @@ service MeshService {
     };
   }
 
+  // Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+  // StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+  // stops, so workers there are not left running (a bridge root token may not call StopRun).
+  rpc CloseGuestRun(CloseGuestRunRequest) returns (CloseGuestRunResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      write: true
+      summary: "Close a guest run this host created"
+    };
+  }
+
   // Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
   // The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
   rpc GetCost(GetCostRequest) returns (GetCostResponse) {
@@ -1827,6 +1838,10 @@ message SpawnAgentRequest {
   string profile = 18;
   // The execution profile, when known before the plan is read; like `exec_tier`, it needs `plan`.
   string exec_profile = 19;
+  // A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
+  // a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
+  // leads, and the plan, tier, role, kind, model and effort are unchanged.
+  string host = 20;
 }
 
 message SpawnAgentResponse {
@@ -3183,4 +3198,13 @@ message CreateGuestRunResponse {
   string token = 3;
   string host_id = 4;
   string host_name = 5;
+}
+
+message CloseGuestRunRequest {
+  RequestMeta meta = 1;
+  string run_id = 2;
+}
+
+message CloseGuestRunResponse {
+  Run run = 1;
 }

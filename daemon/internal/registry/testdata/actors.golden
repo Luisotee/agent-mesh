@@ -316,5 +316,6 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/TestPush
   /agentmesh.v1.MeshService/UnregisterPush
 ACTOR_CLASS_HOST
+  /agentmesh.v1.MeshService/CloseGuestRun
   /agentmesh.v1.MeshService/CreateGuestRun
   /agentmesh.v1.MeshService/Hello
