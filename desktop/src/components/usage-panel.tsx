@@ -1,12 +1,14 @@
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getCost, getUsage } from '@/actions'
+import { getCost, getUsage, setReserve } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { useHostState } from '@/context'
-import type { GetUsageResponse } from '@/gen/agentmesh/v1/mesh_pb'
+import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
+import type { GetUsageResponse, SetReserveResponse } from '@/gen/agentmesh/v1/mesh_pb'
+import { RunStatus, type Run } from '@/gen/agentmesh/v1/types_pb'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
@@ -208,6 +210,8 @@ function UsageOf({ host }: { host: HostRuntime }) {
         )}
       </Card>
 
+      <ReserveCard host={host} runs={runs} />
+
       <Card
         title="Cost"
         action={
@@ -235,6 +239,74 @@ function UsageOf({ host }: { host: HostRuntime }) {
         {cost.kind === 'ready' && <CostBody cost={cost.value} />}
       </Card>
     </section>
+  )
+}
+
+/**
+ * Whether each open run may go past the plans' quota reserve: the host's own summary of where it stands, and one button
+ * to flip it (`SetReserve`). Hidden from a read-only device, which the host refuses.
+ */
+function ReserveCard({ host, runs }: { host: HostRuntime; runs: Record<string, Run> }) {
+  const readOnly = useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
+  const open = Object.values(runs).filter((r) => r.status === RunStatus.OPEN)
+  if (readOnly || open.length === 0) return null
+  return (
+    <Card title="Quota reserve">
+      <ul className="flex flex-col gap-3" aria-label="Quota reserve by run">
+        {open.map((r) => (
+          <ReserveRow key={r.id} host={host} runId={r.id} title={r.title || r.id} />
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function ReserveRow({ host, runId, title }: { host: HostRuntime; runId: string; title: string }) {
+  const epoch = useHostState(host, (s) => s.runEpoch[runId] ?? 0)
+  const [res, setRes] = useState<SetReserveResponse>()
+  const [error, setError] = useState('')
+  const [again, setAgain] = useState(0)
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const r = await setReserve(host.client, runId)
+        if (!alive) return
+        setRes(r)
+        setError('')
+      } catch (e) {
+        if (alive) setError(say(e))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [host, runId, epoch, again])
+  async function flip(over: boolean) {
+    try {
+      await setReserve(host.client, runId, over ? 'on' : 'off')
+      setAgain((n) => n + 1)
+    } catch (e) {
+      setError(say(e))
+    }
+  }
+  return (
+    <li aria-label={title} className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-xs font-semibold">{title}</h3>
+        {!res ? (
+          error ? <p role="alert" className="text-xs text-destructive">Couldn't read the reserve: {error}</p> : <SkeletonLines label="Reading the reserve" lines={1} />
+        ) : (
+          <p className="text-xs text-muted-foreground" data-testid="reserve-summary">{res.summary}</p>
+        )}
+        {res && error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </div>
+      {res && (
+        <Button size="sm" variant="outline" onClick={() => void flip(res.overReserve)}>
+          {res.overReserve ? 'Hold to the reserve' : 'Let past the reserve'}
+        </Button>
+      )}
+    </li>
   )
 }
 
