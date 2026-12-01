@@ -144,15 +144,13 @@ describe('RunPanel', () => {
     expect(client.removeBacklogItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' }))
   })
 
-  it('lists the held work to a read-only device with no buttons, and does not ask the host for the reserve', async () => {
+  it('lists the held work to a read-only device with no buttons', async () => {
     const { host, client, wrap, held } = fixture()
     host.store.setState({ daemon: { actor: { class: ActorClass.READ_ONLY_DEVICE } } as never })
     held.items.push(create(BacklogItemSchema, { id: 'b1', runId: 'r1', repo: '/w/app', body: 'Split the parser' }))
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
     expect(await screen.findByTestId('backlog-b1')).toHaveTextContent('Split the parser')
     expect(within(screen.getByTestId('backlog-b1')).queryByRole('button')).toBeNull()
-    expect(screen.queryByText('Quota reserve')).toBeNull()
-    expect(client.setReserve).not.toHaveBeenCalled()
   })
 
   it('says so when a re-read of an empty backlog fails, in place of an empty section', async () => {
@@ -169,19 +167,15 @@ describe('RunPanel', () => {
     const { host, wrap } = fixture()
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
     await screen.findByTestId('run-headline')
-    await waitFor(() => expect(screen.getByTestId('reserve-summary')).toBeInTheDocument())
     expect(screen.queryByRole('region', { name: 'Held work' })).toBeNull()
   })
 
-  it('says where the quota reserve stands and flips it with one SetReserve call', async () => {
+  it('has no quota reserve block: it is on Usage and cost', async () => {
     const { host, client, wrap } = fixture()
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
-    expect(await screen.findByText(/reserve on: new tasks stop/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Let past the reserve' }))
-    expect(client.setReserve).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'off' }))
-    expect(await screen.findByText(/reserve off: new tasks allowed/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Hold to the reserve' }))
-    expect(client.setReserve).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1', mode: 'on' }))
+    await screen.findByTestId('run-headline')
+    expect(screen.queryByText('Quota reserve')).toBeNull()
+    expect(client.setReserve).not.toHaveBeenCalled()
   })
 
   it("lists the lead's decisions in a folded, read-only section", async () => {

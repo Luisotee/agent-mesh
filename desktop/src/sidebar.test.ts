@@ -189,9 +189,19 @@ describe('buildHosts', () => {
   it("heads a super project's tree with the runs its own agents lead from the scratch folder", () => {
     const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/shop-api', '/p/shop-web'] } })]
     const [h] = buildHosts(hs, {})
-    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['fleet', 'shop-api', 'shop-web'])
-    expect(h!.groups[0]!.projects[0]!.runs).toHaveLength(1)
+    // Its runs hang off the group's header, not off a pseudo-project row named for the folder; the repos follow.
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['shop-api', 'shop-web'])
+    expect(h!.groups[0]!.own?.runs).toHaveLength(1)
+    expect(h!.groups[0]!.newest).toBe(900)
     expect(h!.projects).toEqual([])
+  })
+
+  it("keeps a super project's own runs by their own words, not by its scratch folder's path", () => {
+    const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { title: 'Plan the rollout', createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/shop-api'] } })]
+    const [found] = filterSections(buildHosts(hs, {}), 'rollout')
+    expect(found!.groups[0]!.own?.runs).toHaveLength(1)
+    expect(found!.groups[0]!.projects).toEqual([])
+    expect(filterSections(buildHosts(hs, {}), 'state')).toEqual([])
   })
 
   it('makes a section per host, even one with no runs', () => {

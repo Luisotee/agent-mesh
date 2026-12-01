@@ -111,8 +111,17 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 	}
 
 	connectors := ""
+	var connectorInfo []*v1.ConnectorInfo
 	if mode != claude.MCPInherit {
 		connectors = claude.ClaudeAIConnectors
+		aboutV, err := d.Setting(r, "claude.mcp_about")
+		if err != nil {
+			return nil, err
+		}
+		custom, _ := aboutV.(map[string]any)
+		for _, n := range claude.ConnectorNames(env) {
+			connectorInfo = append(connectorInfo, &v1.ConnectorInfo{Name: n, About: claude.ConnectorAbout(n, custom)})
+		}
 	}
 
 	added := append([]string{}, a.AddedTools...)
@@ -133,6 +142,7 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 		McpLoaded:          mcpLoaded,
 		McpCut:             mcpCut,
 		ClaudeaiConnectors: connectors,
+		Connectors:         connectorInfo,
 		Added:              added,
 	}, nil
 }
@@ -185,6 +195,29 @@ func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string, cac
 	return mode, loaded, cut, nil
 }
 
+func connectorNames(cut *v1.ListToolsResponse) []string {
+	out := make([]string, 0, len(cut.Connectors))
+	for _, c := range cut.Connectors {
+		out = append(out, c.Name)
+	}
+	return out
+}
+
+// connectorList names the cut connectors by their short names, or `claude.ai` when this machine knows none.
+func connectorList(cut *v1.ListToolsResponse) string {
+	var xs []string
+	for _, c := range cut.Connectors {
+		xs = append(xs, claude.ConnectorShort(c.Name))
+	}
+	if len(xs) == 0 {
+		return "`" + claude.ClaudeAIConnectors + "`"
+	}
+	return strings.Join(xs, ", ")
+}
+
+// connectorsNote is what an add of connectors says plainly: Claude Code loads them together here.
+const connectorsNote = "claude.ai connectors load together (Claude Code has no per-connector switch here): all of them and all of the user's MCP servers are on now, which costs context"
+
 // toolsAddedWhy is the `Why` of the reopen `mesh tools add` requests.
 const toolsAddedWhy = "tools added"
 
@@ -204,8 +237,14 @@ func resolveAddition(cut *v1.ListToolsResponse, name string) (kind string, canon
 	if slices.Contains(cut.McpCut, name) {
 		return "mcp", name, nil
 	}
-	if cut.ClaudeaiConnectors != "" && claudeAIConnectorRE.MatchString(name) {
-		return "connectors", cut.ClaudeaiConnectors, nil
+	if cut.ClaudeaiConnectors != "" {
+		// Claude Code loads the account's connectors together here, so one connector's name adds them all.
+		if claudeAIConnectorRE.MatchString(name) {
+			return "connectors", cut.ClaudeaiConnectors, nil
+		}
+		if _, ok := claude.MatchConnector(connectorNames(cut), name); ok {
+			return "connectors", cut.ClaudeaiConnectors, nil
+		}
 	}
 	var sections []string
 	addSec := func(label string, xs []string) {
@@ -222,7 +261,7 @@ func resolveAddition(cut *v1.ListToolsResponse, name string) (kind string, canon
 		summary = "nothing is cut"
 	}
 	if cut.ClaudeaiConnectors != "" {
-		summary += "; claude.ai connectors: `claude.ai`"
+		summary += "; claude.ai connectors: " + connectorList(cut) + " (any of them adds all)"
 	}
 	if cut.ClaudeaiSkills != "" {
 		summary += "; " + cut.ClaudeaiSkills
@@ -350,13 +389,9 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 		slices.Sort(every)
 
 		// Exclusive MCP lease check (connectors enable the user's whole MCP config, including exclusive servers).
-		leaseCheck := slices.Clone(addedMCP)
-		if connectors {
-			excl, err := d.settingStrings(tx.Reader, "claude.mcp_exclusive")
-			if err != nil {
-				return err
-			}
-			leaseCheck = append(leaseCheck, excl...)
+		leaseCheck, err := d.leaseNames(tx.Reader, addedMCP, connectors)
+		if err != nil {
+			return err
 		}
 		if err := d.checkMCPLease(tx.Reader, leaseCheck, a.Id, tx.Actor); err != nil {
 			return err
@@ -380,6 +415,10 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			carry = nxt
 		}
 		body := fmt.Sprintf("mesh reopened this conversation with %s (`mesh tools add`). Carry on: %s.", strings.Join(every, ", "), carry)
+		if connectors {
+			body += " Note: " + connectorsNote + "."
+			out.Notes = append(out.Notes, connectorsNote)
+		}
 		if _, err := tellTx(tx, a, body); err != nil {
 			return err
 		}
@@ -474,6 +513,9 @@ func (d *Daemon) ListMCPServers(ctx context.Context, req *connect.Request[v1.Lis
 			Exclusive: exclSet[n],
 			HeldBy:    heldBy,
 		})
+	}
+	for _, n := range claude.ConnectorNames(d.agentEnv(&v1.Agent{}, "")) {
+		out.Servers = append(out.Servers, &v1.MCPServerInfo{Name: n, Scope: claude.ClaudeAIConnectors, About: claude.ConnectorAbout(n, customAbout)})
 	}
 	return connect.NewResponse(out), nil
 }

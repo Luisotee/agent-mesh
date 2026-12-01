@@ -54,6 +54,9 @@ var renderers = map[string]struct {
 	"schedule-list":    {func() proto.Message { return &v1.ListSchedulesResponse{} }, renderScheduleList},
 	"schedule-runs":    {func() proto.Message { return &v1.ListScheduleRunsResponse{} }, renderScheduleRuns},
 	"schedule-remove":  {func() proto.Message { return &v1.DeleteScheduleResponse{} }, renderScheduleRemoved},
+	"knowledge":        {func() proto.Message { return &v1.ListKnowledgeResponse{} }, renderKnowledge},
+	"knowledge-status": {func() proto.Message { return &v1.KnowledgeStatusResponse{} }, renderKnowledgeStatus},
+	"knowledge-scan":   {func() proto.Message { return &v1.ScanKnowledgeFileResponse{} }, renderKnowledgeScan},
 }
 
 type streamState struct {
@@ -647,6 +650,16 @@ func renderTools(m proto.Message, w io.Writer) {
 	fmt.Fprintln(w)
 	if t.ClaudeaiConnectors != "" {
 		fmt.Fprintf(w, "connectors cut: %s\n", t.ClaudeaiConnectors)
+		if len(t.Connectors) > 0 {
+			fmt.Fprintln(w, "  `mesh tools add <name>` for one of them loads all of them (Claude Code has no per-connector switch here); only connectors this machine has connected before are listed")
+		}
+		for _, c := range t.Connectors {
+			line := "  " + c.Name
+			if c.About != "" {
+				line += ": " + c.About
+			}
+			fmt.Fprintln(w, line)
+		}
 	}
 	line("added back", t.Added)
 }
@@ -1125,4 +1138,51 @@ func renderScheduleRuns(m proto.Message, w io.Writer) {
 			run.Trigger, run.RunId, run.AgentId, run.Detail})
 	}
 	printTable(w, []string{"AT", "STATUS", "TRIGGER", "RUN", "AGENT", "DETAIL"}, rows)
+}
+
+// renderKnowledge prints the store as the Markdown an agent reads.
+func renderKnowledge(m proto.Message, w io.Writer) {
+	r := m.(*v1.ListKnowledgeResponse)
+	fmt.Fprint(w, r.Markdown)
+	if st := r.Status; st != nil && !st.IsHome && st.Home != "" {
+		fmt.Fprintf(w, "\n(kept on %s)\n", st.Home)
+	}
+}
+
+// renderKnowledgeStatus says where the store is and whether this host may use it.
+func renderKnowledgeStatus(m proto.Message, w io.Writer) {
+	st := m.(*v1.KnowledgeStatusResponse).Status
+	if st == nil {
+		fmt.Fprintln(w, "no status")
+		return
+	}
+	home := st.Home
+	switch {
+	case st.IsHome:
+		fmt.Fprintf(w, "home: this host (%s): %d hosts, %d notes\n", home, st.Hosts, st.Notes)
+	case home != "":
+		fmt.Fprintf(w, "home: %s (%s)\n", home, map[bool]string{true: "reachable", false: "unreachable"}[st.Reachable])
+		fmt.Fprintf(w, "this host may use it: %s\n", map[bool]string{true: "yes", false: "no"}[st.HasStore])
+	default:
+		fmt.Fprintln(w, "home: not set")
+	}
+	if st.Reason != "" {
+		fmt.Fprintln(w, st.Reason)
+	}
+}
+
+// renderKnowledgeScan prints the file's text with placeholders, then what each placeholder stood for (not its value).
+func renderKnowledgeScan(m proto.Message, w io.Writer) {
+	r := m.(*v1.ScanKnowledgeFileResponse)
+	fmt.Fprint(w, r.Text)
+	if !strings.HasSuffix(r.Text, "\n") {
+		fmt.Fprintln(w)
+	}
+	fmt.Fprintf(w, "\n── scan %s: %d likely secrets hidden ──\n", r.ScanId, len(r.Candidates))
+	for _, c := range r.Candidates {
+		fmt.Fprintf(w, "[secret?:%s:%d] %s, line %d\n", r.ScanId, c.N, c.Kind, c.Line)
+	}
+	if r.Truncated {
+		fmt.Fprintln(w, "(the file was longer than the limit: the rest was not read)")
+	}
 }

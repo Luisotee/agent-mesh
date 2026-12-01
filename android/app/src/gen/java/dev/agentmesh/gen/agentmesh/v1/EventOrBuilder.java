@@ -520,5 +520,27 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.ModeChanged getModeChanged();
 
+  /**
+   * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+   * @return Whether the knowledgeChanged field is set.
+   */
+  boolean hasKnowledgeChanged();
+  /**
+   * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+   * @return The knowledgeChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged getKnowledgeChanged();
+
+  /**
+   * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+   * @return Whether the hostOwnedChanged field is set.
+   */
+  boolean hasHostOwnedChanged();
+  /**
+   * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+   * @return The hostOwnedChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged getHostOwnedChanged();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

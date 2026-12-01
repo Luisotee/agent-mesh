@@ -68,6 +68,8 @@ public  final class Event extends
     AGENT_ABOUT_CHANGED(45),
     DECISION_RECORDED(46),
     MODE_CHANGED(47),
+    KNOWLEDGE_CHANGED(48),
+    HOST_OWNED_CHANGED(49),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -121,6 +123,8 @@ public  final class Event extends
         case 45: return AGENT_ABOUT_CHANGED;
         case 46: return DECISION_RECORDED;
         case 47: return MODE_CHANGED;
+        case 48: return KNOWLEDGE_CHANGED;
+        case 49: return HOST_OWNED_CHANGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2385,6 +2389,106 @@ public  final class Event extends
    */
   private void clearModeChanged() {
     if (payloadCase_ == 47) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int KNOWLEDGE_CHANGED_FIELD_NUMBER = 48;
+  /**
+   * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasKnowledgeChanged() {
+    return payloadCase_ == 48;
+  }
+  /**
+   * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged getKnowledgeChanged() {
+    if (payloadCase_ == 48) {
+       return (dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+   */
+  private void setKnowledgeChanged(dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 48;
+  }
+  /**
+   * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+   */
+  private void mergeKnowledgeChanged(dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 48 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 48;
+  }
+  /**
+   * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+   */
+  private void clearKnowledgeChanged() {
+    if (payloadCase_ == 48) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int HOST_OWNED_CHANGED_FIELD_NUMBER = 49;
+  /**
+   * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasHostOwnedChanged() {
+    return payloadCase_ == 49;
+  }
+  /**
+   * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged getHostOwnedChanged() {
+    if (payloadCase_ == 49) {
+       return (dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+   */
+  private void setHostOwnedChanged(dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 49;
+  }
+  /**
+   * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+   */
+  private void mergeHostOwnedChanged(dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 49 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 49;
+  }
+  /**
+   * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+   */
+  private void clearHostOwnedChanged() {
+    if (payloadCase_ == 49) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -4690,6 +4794,102 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasKnowledgeChanged() {
+      return instance.hasKnowledgeChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged getKnowledgeChanged() {
+      return instance.getKnowledgeChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+     */
+    public Builder setKnowledgeChanged(dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged value) {
+      copyOnWrite();
+      instance.setKnowledgeChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+     */
+    public Builder setKnowledgeChanged(
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setKnowledgeChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+     */
+    public Builder mergeKnowledgeChanged(dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged value) {
+      copyOnWrite();
+      instance.mergeKnowledgeChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.KnowledgeChanged knowledge_changed = 48 [json_name = "knowledgeChanged"];</code>
+     */
+    public Builder clearKnowledgeChanged() {
+      copyOnWrite();
+      instance.clearKnowledgeChanged();
+      return this;
+    }
+
+    /**
+     * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasHostOwnedChanged() {
+      return instance.hasHostOwnedChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged getHostOwnedChanged() {
+      return instance.getHostOwnedChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+     */
+    public Builder setHostOwnedChanged(dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged value) {
+      copyOnWrite();
+      instance.setHostOwnedChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+     */
+    public Builder setHostOwnedChanged(
+        dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHostOwnedChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+     */
+    public Builder mergeHostOwnedChanged(dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged value) {
+      copyOnWrite();
+      instance.mergeHostOwnedChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.HostOwnedChanged host_owned_changed = 49 [json_name = "hostOwnedChanged"];</code>
+     */
+    public Builder clearHostOwnedChanged() {
+      copyOnWrite();
+      instance.clearHostOwnedChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -4754,15 +4954,17 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.AgentAboutChanged.class,
             dev.agentmesh.gen.agentmesh.v1.DecisionRecorded.class,
             dev.agentmesh.gen.agentmesh.v1.ModeChanged.class,
+            dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged.class,
+            dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged.class,
           };
           java.lang.String info =
-              "\u0000-\u0001\u0001\u0001/-\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u0000/\u0001\u0001\u00011/\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
-              "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u0000";
+              "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

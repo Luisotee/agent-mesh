@@ -385,6 +385,47 @@ public  final class CreatePairingRequest extends
     forHost_ = false;
   }
 
+  public static final int OWNED_FIELD_NUMBER = 8;
+  private boolean owned_;
+  /**
+   * <pre>
+   * With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+   * (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+   * </pre>
+   *
+   * <code>bool owned = 8 [json_name = "owned"];</code>
+   * @return The owned.
+   */
+  @java.lang.Override
+  public boolean getOwned() {
+    return owned_;
+  }
+  /**
+   * <pre>
+   * With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+   * (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+   * </pre>
+   *
+   * <code>bool owned = 8 [json_name = "owned"];</code>
+   * @param value The owned to set.
+   */
+  private void setOwned(boolean value) {
+    
+    owned_ = value;
+  }
+  /**
+   * <pre>
+   * With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+   * (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+   * </pre>
+   *
+   * <code>bool owned = 8 [json_name = "owned"];</code>
+   */
+  private void clearOwned() {
+
+    owned_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.CreatePairingRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -859,6 +900,49 @@ public  final class CreatePairingRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+     * (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+     * </pre>
+     *
+     * <code>bool owned = 8 [json_name = "owned"];</code>
+     * @return The owned.
+     */
+    @java.lang.Override
+    public boolean getOwned() {
+      return instance.getOwned();
+    }
+    /**
+     * <pre>
+     * With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+     * (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+     * </pre>
+     *
+     * <code>bool owned = 8 [json_name = "owned"];</code>
+     * @param value The owned to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOwned(boolean value) {
+      copyOnWrite();
+      instance.setOwned(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+     * (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+     * </pre>
+     *
+     * <code>bool owned = 8 [json_name = "owned"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOwned() {
+      copyOnWrite();
+      instance.clearOwned();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CreatePairingRequest)
   }
   @java.lang.Override
@@ -883,10 +967,11 @@ public  final class CreatePairingRequest extends
             "directUrl_",
             "relayUrl_",
             "forHost_",
+            "owned_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0007\u0004\u0002\u0005\u0208\u0006\u0208\u0007\u0007";
+              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0007\u0004\u0002\u0005\u0208\u0006\u0208\u0007\u0007\b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
