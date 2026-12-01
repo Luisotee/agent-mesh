@@ -166,8 +166,8 @@ func (d *Daemon) capacity(r store.Reader) (capacity, error) {
 		if hasProcess(a) && !isAdopted(a) {
 			c.Live++
 		}
-		if a.Role == v1.AgentRole_AGENT_ROLE_WORKER && a.State == v1.AgentState_AGENT_STATE_WORKING {
-			c.WorkingNow++
+		if a.RemoteId == "" && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && a.State == v1.AgentState_AGENT_STATE_WORKING {
+			c.WorkingNow++ // a mirror runs on the other host: its work is not this host's
 		}
 	}
 	c.MoreFit = 1 << 20

@@ -31,8 +31,11 @@ func (t *Tx) PutHost(h *v1.Host) error {
 	return err
 }
 
-// DeleteHost removes a paired host.
+// DeleteHost removes a paired host and the guest runs this daemon led on it.
 func (t *Tx) DeleteHost(id string) error {
+	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM remote_runs WHERE host_id = ?`, id); err != nil {
+		return err
+	}
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM hosts WHERE id = ?`, id)
 	return err
 }
@@ -66,10 +69,11 @@ func (t *Tx) PutRemoteRun(rr *v1.RemoteRun) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO remote_runs (id, host_id, run_id, created_at, data)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET host_id = excluded.host_id, run_id = excluded.run_id, data = excluded.data`,
-		rr.Id, rr.HostId, rr.RunId, rr.CreatedAt.AsTime().UnixNano(), b)
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO remote_runs (id, host_id, run_id, local_run_id, created_at, data)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET host_id = excluded.host_id, run_id = excluded.run_id,
+			local_run_id = excluded.local_run_id, data = excluded.data`,
+		rr.Id, rr.HostId, rr.RunId, rr.LocalRunId, rr.CreatedAt.AsTime().UnixNano(), b)
 	return err
 }
 
@@ -84,8 +88,20 @@ func (r Reader) GetRemoteRunByRunID(hostID, runID string) (*v1.RemoteRun, error)
 		&v1.RemoteRun{})
 }
 
+// GetRemoteRunByLocalRun returns the remote run a local run leads on a paired host, if it leads one there.
+func (r Reader) GetRemoteRunByLocalRun(hostID, localRunID string) (*v1.RemoteRun, error) {
+	return scanOne(r, `SELECT data FROM remote_runs WHERE host_id = ? AND local_run_id = ?`,
+		[]any{hostID, localRunID}, &v1.RemoteRun{})
+}
+
 // ListRemoteRuns returns every remote run, newest first.
 func (r Reader) ListRemoteRuns() ([]*v1.RemoteRun, error) {
 	return scanAll(r, `SELECT data FROM remote_runs ORDER BY created_at DESC`, nil,
 		func() *v1.RemoteRun { return &v1.RemoteRun{} })
+}
+
+// ListRemoteRunsByLocalRun returns the guest runs this host leads for a local run, newest first.
+func (r Reader) ListRemoteRunsByLocalRun(localRunID string) ([]*v1.RemoteRun, error) {
+	return scanAll(r, `SELECT data FROM remote_runs WHERE local_run_id = ? ORDER BY created_at DESC`,
+		[]any{localRunID}, func() *v1.RemoteRun { return &v1.RemoteRun{} })
 }

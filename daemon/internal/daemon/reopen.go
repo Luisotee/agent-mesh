@@ -527,6 +527,17 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	}
 	out := &v1.ApproveAgentResponse{}
 	actor := auth.ActorFrom(ctx)
+	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.RemoteId != "" {
+		if err := mayMove(actor, a, "approve"); err != nil {
+			return nil, err
+		}
+		if m.Kind != "" && m.Kind != a.Kind {
+			// A handover makes a new agent on the host; this run has no mirror of it, so the old mirror would
+			// stand in for an executor it does not track.
+			return nil, failedPrecondition("%s runs on another host: its kind cannot be changed by an approval", a.Name)
+		}
+		return d.approveRemote(ctx, a, m)
+	}
 	if m.Kind != "" {
 		r := d.store.Read(ctx)
 		a, err := d.FindAgent(r, actor, m.Agent)
@@ -708,6 +719,12 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	{
 		r := d.store.Read(ctx)
 		if a, err := d.FindAgent(r, actor, m.Agent); err == nil {
+			if a.RemoteId != "" {
+				if err := mayMove(actor, a, "switch"); err != nil {
+					return nil, err
+				}
+				return d.switchRemote(ctx, a, m)
+			}
 			d.warmUsage(ctx, r, a.Kind, agyResolveKey{model: m.Model, effort: m.Effort})
 			d.warmOpenCodeModels(ctx, a.Kind)
 		}

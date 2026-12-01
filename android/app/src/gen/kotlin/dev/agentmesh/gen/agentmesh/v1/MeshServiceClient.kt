@@ -1513,6 +1513,23 @@ public class MeshServiceClient(
 
 
   /**
+   *  Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+   *  StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+   *  stops, so workers there are not left running (a bridge root token may not call StopRun).
+   */
+  override suspend fun closeGuestRun(request: CloseGuestRunRequest, headers: Headers): ResponseMessage<CloseGuestRunResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/CloseGuestRun",
+      dev.agentmesh.gen.agentmesh.v1.CloseGuestRunRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CloseGuestRunResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
    *  The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
    */

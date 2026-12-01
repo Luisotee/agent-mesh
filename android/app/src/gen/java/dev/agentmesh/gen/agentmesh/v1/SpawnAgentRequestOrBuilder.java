@@ -396,4 +396,28 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getExecProfileBytes();
+
+  /**
+   * <pre>
+   * A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
+   * a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
+   * leads, and the plan, tier, role, kind, model and effort are unchanged.
+   * </pre>
+   *
+   * <code>string host = 20 [json_name = "host"];</code>
+   * @return The host.
+   */
+  java.lang.String getHost();
+  /**
+   * <pre>
+   * A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
+   * a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
+   * leads, and the plan, tier, role, kind, model and effort are unchanged.
+   * </pre>
+   *
+   * <code>string host = 20 [json_name = "host"];</code>
+   * @return The bytes for host.
+   */
+  com.google.protobuf.ByteString
+      getHostBytes();
 }
