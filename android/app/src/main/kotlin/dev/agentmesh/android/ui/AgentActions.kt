@@ -29,6 +29,11 @@ sealed interface AgentAction {
     data class StopRun(val runId: String, val title: String) : AgentAction
     data class DeleteRun(val runId: String, val title: String) : AgentAction
     data class RenameRun(val runId: String, val title: String) : AgentAction
+    /** A held piece of the run's work: the lead won't start it. */
+    data class RemoveBacklogItem(val id: String, val body: String) : AgentAction
+    /** An exited, retired or archived agent starts again on its branch. */
+    data class ResumeAgent(val agentId: String, val name: String) : AgentAction
+    data class RemovePlugin(val name: String) : AgentAction
     /** A project shell: ending it hangs up its programs, as closing a terminal window does. */
     data class EndShell(val shellId: String, val project: String) : AgentAction
 }
@@ -51,6 +56,9 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
         is AgentAction.StopRun -> Triple("Stop ${action.title}?", "Every agent in the run is retired and the finished worktrees go. A worktree with changes stays.", "Stop the run")
         is AgentAction.DeleteRun -> Triple("Delete ${action.title}?", "Its chats, messages, plans and attachments are removed from the host for good, and so are its lines in the cost report. Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk.", "Delete the run")
         is AgentAction.RenameRun -> Triple("Rename the run", "", "Rename")
+        is AgentAction.RemoveBacklogItem -> Triple("Remove held work?", "The lead won't start it, and it can't be brought back from here: ${action.body.take(120)}", "Remove")
+        is AgentAction.ResumeAgent -> Triple("Resume ${action.name}?", "It starts again on its branch, as it was. A worktree removed when it was archived is made again.", "Resume")
+        is AgentAction.RemovePlugin -> Triple("Remove ${action.name}?", "Agents launched from now on won't have its skills and profiles.", "Remove")
         is AgentAction.EndShell -> Triple("End the terminal in ${action.project}?", "What runs in it gets a hangup, as when a terminal window is closed. Leaving the screen instead keeps it running.", "End it")
     }
     val connected = runtime.state.collectAsStateWithLifecycleCompat().value.conn is dev.agentmesh.android.store.ConnState.Ready
@@ -68,6 +76,9 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
                     is AgentAction.StopRun -> api.stopRun(action.runId)
                     is AgentAction.DeleteRun -> kept = api.deleteRun(action.runId)
                     is AgentAction.RenameRun -> api.renameRun(action.runId, title.trim())
+                    is AgentAction.RemoveBacklogItem -> api.removeBacklogItem(action.id)
+                    is AgentAction.ResumeAgent -> api.resumeAgent(action.agentId)
+                    is AgentAction.RemovePlugin -> api.removePlugin(action.name)
                     is AgentAction.EndShell -> { runtime.closeShell(action.shellId); prefs.forgetPhoneShell(runtime.hostId, action.shellId) }
                 }
                 if (kept.isNotEmpty()) Toast.makeText(context, "Deleted. Kept on disk, with its work: ${kept.joinToString("; ")}", Toast.LENGTH_LONG).show()

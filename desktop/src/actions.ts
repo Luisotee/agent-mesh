@@ -15,7 +15,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'setRunHeadline', 'setAgentAbout', 'recordDecision'] as const
+export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -233,16 +233,25 @@ export const getUsage = (c: MeshClient, refresh = false) => c.getUsage({ refresh
 export const getCost = (c: MeshClient, scope: { runId: string } | { since: string }, agents = false) => c.getCost({ agents, runId: '', since: '', ...scope })
 
 
-/** One run as the user who comes back to it needs it; `sinceSeq` is what the device last saw, so the host counts what happened since. */
 /** A run's mode, or a project's (`repo`): `budget`, `balanced`, `quality`, `inherit`, or empty to read what applies. */
 export const setMode = (c: MeshClient, scope: { runId: string } | { repo: string }, mode = '') => c.setMode({ meta: meta(), mode, runId: '', repo: '', ...scope })
+/** One run as the user who comes back to it needs it; `sinceSeq` is what the device last saw, so the host counts what happened since. */
 export const getRunOverview = (c: MeshClient, runId: string, sinceSeq = 0n) => c.getRunOverview({ runId, sinceSeq })
 
-/** Writes the lead's headline for a run (one to three lines, never empty: the host refuses an empty one). */
-export const setRunHeadline = (c: MeshClient, runId: string, text: string) => c.setRunHeadline({ meta: meta(), runId, text })
+/** The run's held work: pieces the lead set aside for later. */
+export const listBacklog = (c: MeshClient, runId: string) => c.listBacklog({ runId })
 
-/** One line on what an agent is for; empty clears it and the derived line comes back. */
-export const setAgentAbout = (c: MeshClient, agent: string, text: string) => c.setAgentAbout({ meta: meta(), agent, text })
+export const removeBacklogItem = (c: MeshClient, id: string) => c.removeBacklogItem({ meta: meta(), id })
 
-/** A choice the lead made that the user may want to revisit (what and why). */
-export const recordDecision = (c: MeshClient, runId: string, text: string) => c.recordDecision({ meta: meta(), runId, text })
+/** Asks the lead to start a held piece of work now. */
+export const requestBacklogStart = (c: MeshClient, id: string) => c.requestBacklogStart({ meta: meta(), id })
+
+/** Lets a run past the quota reserve (`off`) or holds it to it (`on`); empty reads where it stands. */
+export const setReserve = (c: MeshClient, runId: string, mode: 'on' | 'off' | '' = '') => c.setReserve({ meta: meta(), runId, mode })
+
+export const listPlugins = (c: MeshClient) => c.listPlugins({})
+
+/** Installs a plugin from a folder or a git URL (at `ref`, when given). */
+export const installPlugin = (c: MeshClient, source: string, ref = '') => c.installPlugin({ meta: meta(), source, ref })
+
+export const removePlugin = (c: MeshClient, name: string) => c.removePlugin({ meta: meta(), name })
