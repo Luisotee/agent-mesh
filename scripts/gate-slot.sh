@@ -34,9 +34,9 @@
 # Settings (environment):
 #   GATE_SLOTS_MAX   most gates running at once, a backstop; default 6; 0 turns the queue off
 #   GATE_NEED_MB_<PART>  memory a gate of the part (DAEMON, DESKTOP, ANDROID) is expected to peak at, in MB; defaults
-#                    1500, 1500 and 3800 (measured 2026-12-01 as the resident memory of the gate's process tree: an Android
-#                    gate 3.7 GB while it ran the release build, Gradle daemon 1.9 GB and test JVM 1.4 GB; a daemon gate
-#                    about 0.8 GB per test run, the largest process 0.6 GB; desktop 0.5 to 0.65 GB mid-run)
+#                    4000, 3800 and 3800 (the peak resident memory of each gate's whole process tree, measured 2026-12-01
+#                    on a loaded host: daemon 4.05 GB with -race, desktop 3.83 GB with vitest and e2e, Android 3.7 GB in
+#                    the release build: Gradle daemon 1.9 GB and test JVM 1.4 GB)
 #   GATE_PSI_MAX     the memory pressure (percent, `full avg10`) from which no further gate is admitted; default 5
 #   GATE_SWAP_MAX    swap traffic (MB/s, in plus out) from which no further gate is admitted; default 40; 0 turns it off
 #   GATE_DIR         the slot dir; default $XDG_RUNTIME_DIR/agent-mesh-gates, else /tmp/agent-mesh-gates-<uid>
@@ -80,8 +80,8 @@ gate_whole() {
 gate_slots_max() { gate_whole GATE_SLOTS_MAX 6; }
 
 gate_need_mb() {
-  local def=1500 var
-  [ "$1" != android ] || def=3800
+  local def=3800 var
+  [ "$1" != daemon ] || def=4000
   var=GATE_NEED_MB_$(printf '%s' "$1" | tr '[:lower:]-' '[:upper:]_')
   gate_whole "$var" "$def"
 }
