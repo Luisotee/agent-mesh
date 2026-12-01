@@ -50,6 +50,10 @@ func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
 	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "quality" || !strings.HasPrefix(r.Source, "project ") {
 		t.Errorf("the run follows its lead's repo: %v", r)
 	}
+	if r := w.mode(t, &v1.SetModeRequest{Mode: "balanced"}); r.Mode != "balanced" || r.Source != "run" {
+		t.Errorf("the run's own beats its lead's repo: %v", r)
+	}
+	w.mode(t, &v1.SetModeRequest{Mode: "inherit"})
 	w.mode(t, &v1.SetModeRequest{Repo: w.lead.Repo, Mode: "inherit"})
 	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "budget" || r.Source != "host" {
 		t.Errorf("the lead's repo inherits: %v", r)

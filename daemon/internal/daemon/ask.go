@@ -59,7 +59,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 			if err != nil {
 				return nil, err
 			}
-			top, _ := d.repoTop(ctx, m.Repo) // the repo's own mode; a repo that can't be resolved is the host's
+			top, _ := d.repoTop(ctx, m.Repo) // the repo's own mode; with none resolved, the run root's repo's, else the host's
 			t = modeTier(leanOf(d.modeFor(rd, actor.RunId, top)), t)
 			m.Tier = t
 		}
