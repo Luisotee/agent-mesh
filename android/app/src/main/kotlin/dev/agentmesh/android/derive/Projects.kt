@@ -32,6 +32,8 @@ data class SidebarHost(
     val shells: List<ShellRow> = emptyList(),
     /** The change workers' pull requests (`ListPullRequests`), by agent id: a lead card counts what merged. */
     val pullRequests: Map<String, AgentPullRequests> = emptyMap(),
+    /** The host's super projects (`projects.groups`): a name and the repos it holds. */
+    val groups: Map<String, List<String>> = emptyMap(),
 )
 
 /** A worker of a run, with its read-only agents (reviewers, askers) folded into it and the workers it started under it. */
@@ -53,6 +55,8 @@ data class LeadRow(
     val needs: Int,
     /** The run's latest activity (ms). */
     val last: Long,
+    /** When the run was made (ms): rows are ordered by this, so a row does not move as its agents work. */
+    val created: Long = 0,
     /** Closed, or nothing in it is alive: it folds under "Earlier". */
     val earlier: Boolean,
     /** Agents starting or working now, for a lead card's counts. */
@@ -81,6 +85,8 @@ data class ProjectRow(
     val also: List<LeadRow>,
     val needs: Int,
     val last: Long,
+    /** The newest of its runs' start times (ms): the order. */
+    val newest: Long,
     val pinned: Boolean,
     /** Its running project shells, oldest first. */
     val shells: List<ShellRow> = emptyList(),
@@ -88,12 +94,39 @@ data class ProjectRow(
     val empty: Boolean get() = runs.isEmpty() && earlier.isEmpty() && also.isEmpty() && shells.isEmpty()
 }
 
+/** A super project: several repos shown as one tree. */
+data class GroupRow(
+    val key: String,
+    val hostId: String,
+    val name: String,
+    /** Its repos' projects (its own agents' scratch folder first), in the order the group lists them. */
+    val projects: List<ProjectRow>,
+    val needs: Int,
+    val newest: Long,
+)
+
+/** One host's part of the drawer: its setup chat on top, then its super projects and projects. */
+data class HostSection(
+    val hostId: String,
+    val hostName: String,
+    val up: Boolean,
+    val loading: Boolean,
+    /** The first-run assistant's run (`Run.setup`): a chat of its own, not a project. */
+    val setup: LeadRow?,
+    val groups: List<GroupRow>,
+    val projects: List<ProjectRow>,
+)
+
 /** A plain shell the host holds in a project's folder. [startedMs] is by the host's clock. */
 data class ShellRow(val id: String, val repo: String, val startedMs: Long, val exited: Boolean)
 
 fun projectKey(hostId: String, repo: String) = "$hostId\n$repo"
 
 private fun alive(a: Agent) = a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED
+private fun retired(a: Agent) = a.state == AgentState.AGENT_STATE_RETIRED
+
+/** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
+fun isLead(a: Agent) = a.role == AgentRole.AGENT_ROLE_ROOT && !a.plain
 private fun helper(a: Agent) = a.role == AgentRole.AGENT_ROLE_REVIEWER || a.role == AgentRole.AGENT_ROLE_ASKER
 private fun activity(a: Agent) = maxOf(a.createdMillis, if (a.hasLastActivity()) a.lastActivity.toMillis() else 0L)
 private fun Run.createdMs() = if (hasCreatedAt()) createdAt.seconds * 1000 else 0L
@@ -104,16 +137,16 @@ private fun unarchived(nodes: List<TreeNode>): List<TreeNode> = nodes.flatMap { 
 private class Split(val helpers: List<Agent>, val workers: List<WorkerRow>, val ended: List<Agent>)
 
 /** A tree node's workers and helpers: read-only agents fold into the agent above them, at any depth under it. */
-private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boolean): Split {
+private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boolean, gone: (Agent) -> Boolean): Split {
     val helpers = ArrayList<Agent>()
     val workers = ArrayList<WorkerRow>()
     val ended = ArrayList<Agent>()
     for (n in unarchived(nodes)) {
-        val under = split(n.children, leadRepo, shown)
+        val under = split(n.children, leadRepo, shown, gone)
         ended.addAll(under.ended)
-        // An agent the drawer keeps out (an ended one) goes to the fold, and what it started stays in its place.
+        // An agent the drawer keeps out goes to the fold (an exited one) or nowhere (a retired one: the palette's twin on the desktop, Live and Resume here), and what it started stays in its place.
         if (!shown(n.agent)) {
-            ended.add(n.agent)
+            if (!gone(n.agent)) ended.add(n.agent)
             helpers.addAll(under.helpers)
             workers.addAll(under.workers)
             continue
@@ -140,7 +173,8 @@ fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(i
  * The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived
  * left out). With [hideEnded], an ended agent stays in the tree only while it needs attention (something waits on the
  * user from it, or it exited by failing: a crash, a lost terminal); one stopped or retired on purpose, or that finished,
- * folds into [LeadRow.ended].
+ * folds into [LeadRow.ended]. A retired agent is not listed at all, and an open run of nothing else is left out (a stopped run
+ * stays under Earlier: stopping retires its agents, and that row is where it is deleted).
  */
 fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
     val out = ArrayList<LeadRow>()
@@ -150,16 +184,18 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
         if (t.roots.isNotEmpty() && roots.isEmpty()) continue
         // The lead is the run's root agent; any other top-level agent (its parent unknown) shows as one of its workers.
         val leadAt = roots.indexOfFirst { it.agent.role == AgentRole.AGENT_ROLE_ROOT }.coerceAtLeast(0)
+        if (hideEnded && t.run.status != RunStatus.RUN_STATUS_CLOSED && roots.isNotEmpty() && roots.all { allRetired(it, h.waiting) }) continue
         val lead = roots.getOrNull(leadAt)
         val rest = roots.filterIndexed { i, _ -> i != leadAt }
-        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown)
-        val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, parts.ended, emptySet(), 0, 0, false)
+        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && a.id !in h.waiting } else { _ -> false })
+        val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, parts.ended, emptySet(), 0, 0, 0, false)
         val all = base.agents()
         out.add(
             base.copy(
                 waiting = all.filter { it.id in h.waiting }.mapTo(LinkedHashSet()) { it.id },
                 needs = all.count { it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
+                created = t.run.createdMs(),
                 earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none(::alive)),
                 working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING },
                 merged = all.sumOf { a -> h.pullRequests[a.id]?.pullRequestsList?.count { it.state == "merged" } ?: 0 },
@@ -167,15 +203,18 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
             ),
         )
     }
-    return out.sortedWith(compareByDescending<LeadRow> { it.needs > 0 }.thenByDescending { it.last })
+    // Newest run first, and it stays where it is: a state change moves nothing (what waits on the user glows instead).
+    return out.sortedWith(compareByDescending<LeadRow> { it.created }.thenBy { it.run.id })
 }
+
+private fun allRetired(n: TreeNode, waiting: Set<String>): Boolean = retired(n.agent) && n.agent.id !in waiting && n.children.all { allRetired(it, waiting) }
 
 /** The run [agentId] belongs to as a lead row (its lead, workers and folded helpers), for the agent screen's strip; null when it is in none. */
 fun leadRowOf(h: SidebarHost, agentId: String): LeadRow? = leadRows(h).firstOrNull { r -> r.agents().any { it.id == agentId } }
 
 /**
- * The projects of every host: pinned first (in pin order), then those with something waiting on the user, then by latest
- * activity. A run sits under its lead's project; a worker in another repo lists the run under that project's [ProjectRow.also].
+ * The projects of every host: pinned first (in pin order), then by the start of the newest run, then by name: nothing here
+ * moves because an agent changed state (a project with something waiting on the user glows instead). A run sits under its lead's project; a worker in another repo lists the run under that project's [ProjectRow.also].
  * [pins] are repo paths by host id.
  */
 fun buildProjects(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<ProjectRow> {
@@ -186,6 +225,7 @@ fun buildProjects(hosts: List<SidebarHost>, pins: Map<String, List<String>>): Li
         val shells = ArrayList<ShellRow>()
         var needs = 0
         var last = 0L
+        var newest = 0L
     }
     val by = LinkedHashMap<String, Acc>()
     fun get(h: SidebarHost, repo: String) = by.getOrPut(projectKey(h.hostId, repo)) { Acc(h, repo, repo in pins[h.hostId].orEmpty()) }
@@ -194,30 +234,68 @@ fun buildProjects(hosts: List<SidebarHost>, pins: Map<String, List<String>>): Li
         // A shell shows under its folder's project, which it makes appear when no run is there; an ended one is not offered again.
         for (sh in h.shells) if (!sh.exited && sh.repo.isNotEmpty()) get(h, sh.repo).shells.add(sh)
         for (r in leadRows(h, hideEnded = true)) {
+            // The setup assistant's run is no project's: `buildHosts` shows it on top.
+            if (r.run.setup) continue
             val p = get(h, r.lead?.repo.orEmpty())
             if (r.earlier) p.earlier.add(r) else { p.runs.add(r); p.needs += r.needs }
             p.last = maxOf(p.last, r.last)
+            p.newest = maxOf(p.newest, r.created)
             if (r.earlier) continue
             for (repo in allWorkers(r.workers).filter { it.elsewhere }.map { it.agent.repo }.toSet()) {
                 val q = get(h, repo)
                 q.also.add(r)
                 q.last = maxOf(q.last, r.last)
+                q.newest = maxOf(q.newest, r.created)
             }
         }
     }
     fun pinAt(p: Acc) = pins[p.h.hostId].orEmpty().indexOf(p.repo).let { if (it < 0) Int.MAX_VALUE else it }
     fun row(key: String, p: Acc) =
-        ProjectRow(key, p.h.hostId, p.h.hostName, p.h.up, p.repo, repoName(p.repo).ifEmpty { "No project" }, p.runs, p.earlier, p.also, p.needs, p.last, p.pinned, p.shells.sortedBy { it.startedMs })
+        ProjectRow(key, p.h.hostId, p.h.hostName, p.h.up, p.repo, repoName(p.repo).ifEmpty { "No project" }, p.runs, p.earlier, p.also, p.needs, p.last, p.newest, p.pinned, p.shells.sortedBy { it.startedMs })
     return by.entries
         .sortedWith(
             compareByDescending<Map.Entry<String, Acc>> { it.value.pinned }
                 .thenBy { pinAt(it.value) }
                 .thenBy { if (it.value.pinned) it.value.h.hostName else "" }
-                .thenByDescending { it.value.needs > 0 }
-                .thenByDescending { it.value.last }
-                .thenBy { repoName(it.value.repo) },
+                .thenByDescending { it.value.newest }
+                .thenBy { repoName(it.value.repo) }
+                .thenBy { it.value.h.hostName },
         )
         .map { row(it.key, it.value) }
+}
+
+/** The `projects.groups` setting as a map (a malformed value is no groups). */
+fun groupsOf(v: kotlinx.serialization.json.JsonElement?): Map<String, List<String>> {
+    val o = v as? kotlinx.serialization.json.JsonObject ?: return emptyMap()
+    val out = LinkedHashMap<String, List<String>>()
+    for ((name, repos) in o) {
+        val list = repos as? kotlinx.serialization.json.JsonArray ?: continue
+        out[name] = list.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { r -> r.isNotEmpty() } }
+    }
+    return out
+}
+
+/**
+ * The drawer by host: each host's setup chat on top, then its super projects (their repos as one tree) and the projects no
+ * group holds. A group's repos show even before any run is in them.
+ */
+fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<HostSection> {
+    val all = buildProjects(hosts, pins)
+    return hosts.map { h ->
+        val mine = all.filter { it.hostId == h.hostId }
+        val held = HashSet<String>()
+        fun empty(repo: String) = ProjectRow(projectKey(h.hostId, repo), h.hostId, h.hostName, h.up, repo, repoName(repo).ifEmpty { "No project" }, emptyList(), emptyList(), emptyList(), 0, 0, 0, repo in pins[h.hostId].orEmpty())
+        val groups = h.groups.filter { it.value.isNotEmpty() }.map { (name, repos) ->
+            // The group's own agents run in its scratch folder (`<state>/groups/<name>`): they head its tree, named for it.
+            val own = mine.firstOrNull { it.repo.endsWith("/groups/$name") }
+            val projects = listOfNotNull(own?.copy(name = name)) + repos.map { r -> mine.firstOrNull { it.repo == r } ?: empty(r) }
+            held.addAll(repos)
+            own?.let { held.add(it.repo) }
+            GroupRow("${h.hostId}\ngroup:$name", h.hostId, name, projects, projects.sumOf { it.needs }, projects.maxOfOrNull { it.newest } ?: 0L)
+        }.sortedWith(compareByDescending<GroupRow> { it.newest }.thenBy { it.name })
+        val setup = leadRows(h, hideEnded = true).firstOrNull { it.run.setup }
+        HostSection(h.hostId, h.hostName, h.up, h.loading, setup, groups, mine.filter { it.repo !in held })
+    }
 }
 
 /** "2 reviews", "1 asker", "2 reviews, 1 asker": a worker's read-only agents as one chip, or nothing. */
