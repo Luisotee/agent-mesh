@@ -57,6 +57,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RenameRun
+  /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestBacklogStart
   /agentmesh.v1.MeshService/RequestPermission
@@ -67,6 +68,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/ScanKnowledgeFile
+  /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SetAgentAbout
   /agentmesh.v1.MeshService/SetKnowledgeHost
@@ -109,12 +111,14 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/RecordVerdict
+  /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestPermission
   /agentmesh.v1.MeshService/ResolveModel
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SpawnAgent
   /agentmesh.v1.MeshService/StopAgent
@@ -140,9 +144,11 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ReadInbox
+  /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestPermission
   /agentmesh.v1.MeshService/ResolveModel
+  /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
@@ -165,9 +171,11 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ReadInbox
+  /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestPermission
   /agentmesh.v1.MeshService/ResolveModel
+  /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/StreamLog
   /agentmesh.v1.MeshService/SubscribeEvents
@@ -254,6 +262,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RemovePlugin
   /agentmesh.v1.MeshService/RenameRun
+  /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/RequestBacklogStart
   /agentmesh.v1.MeshService/ResetRoot
   /agentmesh.v1.MeshService/ResetSetting
@@ -265,6 +274,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/ScanKnowledgeFile
+  /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAgentAbout

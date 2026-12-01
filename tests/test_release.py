@@ -22,7 +22,7 @@ for a in "$@"; do
   case "$a" in
     ./cmd/*)
       name="${a#./cmd/}"
-      v="${ld##*Version=}"
+      v="${ld##*version.Version=}"; v="${v%% *}"
       printf '#!/bin/sh\necho "mesh %s"\n' "$v" > "$out/$name"
       chmod +x "$out/$name"
       ;;

@@ -286,6 +286,10 @@ const (
 	// MeshServiceScanKnowledgeFileProcedure is the fully-qualified name of the MeshService's
 	// ScanKnowledgeFile RPC.
 	MeshServiceScanKnowledgeFileProcedure = "/agentmesh.v1.MeshService/ScanKnowledgeFile"
+	// MeshServiceSearchBugsProcedure is the fully-qualified name of the MeshService's SearchBugs RPC.
+	MeshServiceSearchBugsProcedure = "/agentmesh.v1.MeshService/SearchBugs"
+	// MeshServiceReportBugProcedure is the fully-qualified name of the MeshService's ReportBug RPC.
+	MeshServiceReportBugProcedure = "/agentmesh.v1.MeshService/ReportBug"
 	// MeshServiceSetHostOwnedProcedure is the fully-qualified name of the MeshService's SetHostOwned
 	// RPC.
 	MeshServiceSetHostOwnedProcedure = "/agentmesh.v1.MeshService/SetHostOwned"
@@ -630,6 +634,14 @@ type MeshServiceClient interface {
 	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
 	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
 	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
+	// Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
+	// protocol, the skills or the apps, never the repo an agent works on). Needs the user's `gh` login and the
+	// `bugs.report` setting.
+	SearchBugs(context.Context, *connect.Request[v1.SearchBugsRequest]) (*connect.Response[v1.SearchBugsResponse], error)
+	// Report a bug in agent-mesh itself: the daemon redacts the fields, builds the issue from a fixed template, and
+	// comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
+	// login. Never blocks: an error or a skip is the answer, and the agent carries on.
+	ReportBug(context.Context, *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error)
 	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
 	// default. Only the host's own device may call it.
 	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
@@ -1315,6 +1327,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ScanKnowledgeFile")),
 			connect.WithClientOptions(opts...),
 		),
+		searchBugs: connect.NewClient[v1.SearchBugsRequest, v1.SearchBugsResponse](
+			httpClient,
+			baseURL+MeshServiceSearchBugsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SearchBugs")),
+			connect.WithClientOptions(opts...),
+		),
+		reportBug: connect.NewClient[v1.ReportBugRequest, v1.ReportBugResponse](
+			httpClient,
+			baseURL+MeshServiceReportBugProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ReportBug")),
+			connect.WithClientOptions(opts...),
+		),
 		setHostOwned: connect.NewClient[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse](
 			httpClient,
 			baseURL+MeshServiceSetHostOwnedProcedure,
@@ -1559,6 +1583,8 @@ type meshServiceClient struct {
 	setKnowledgeNote    *connect.Client[v1.SetKnowledgeNoteRequest, v1.SetKnowledgeNoteResponse]
 	deleteKnowledgeNote *connect.Client[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse]
 	scanKnowledgeFile   *connect.Client[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse]
+	searchBugs          *connect.Client[v1.SearchBugsRequest, v1.SearchBugsResponse]
+	reportBug           *connect.Client[v1.ReportBugRequest, v1.ReportBugResponse]
 	setHostOwned        *connect.Client[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse]
 	createGuestRun      *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
 	closeGuestRun       *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
@@ -2089,6 +2115,16 @@ func (c *meshServiceClient) ScanKnowledgeFile(ctx context.Context, req *connect.
 	return c.scanKnowledgeFile.CallUnary(ctx, req)
 }
 
+// SearchBugs calls agentmesh.v1.MeshService.SearchBugs.
+func (c *meshServiceClient) SearchBugs(ctx context.Context, req *connect.Request[v1.SearchBugsRequest]) (*connect.Response[v1.SearchBugsResponse], error) {
+	return c.searchBugs.CallUnary(ctx, req)
+}
+
+// ReportBug calls agentmesh.v1.MeshService.ReportBug.
+func (c *meshServiceClient) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error) {
+	return c.reportBug.CallUnary(ctx, req)
+}
+
 // SetHostOwned calls agentmesh.v1.MeshService.SetHostOwned.
 func (c *meshServiceClient) SetHostOwned(ctx context.Context, req *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {
 	return c.setHostOwned.CallUnary(ctx, req)
@@ -2485,6 +2521,14 @@ type MeshServiceHandler interface {
 	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
 	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
 	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
+	// Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
+	// protocol, the skills or the apps, never the repo an agent works on). Needs the user's `gh` login and the
+	// `bugs.report` setting.
+	SearchBugs(context.Context, *connect.Request[v1.SearchBugsRequest]) (*connect.Response[v1.SearchBugsResponse], error)
+	// Report a bug in agent-mesh itself: the daemon redacts the fields, builds the issue from a fixed template, and
+	// comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
+	// login. Never blocks: an error or a skip is the answer, and the agent carries on.
+	ReportBug(context.Context, *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error)
 	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
 	// default. Only the host's own device may call it.
 	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
@@ -3166,6 +3210,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ScanKnowledgeFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceSearchBugsHandler := connect.NewUnaryHandler(
+		MeshServiceSearchBugsProcedure,
+		svc.SearchBugs,
+		connect.WithSchema(meshServiceMethods.ByName("SearchBugs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceReportBugHandler := connect.NewUnaryHandler(
+		MeshServiceReportBugProcedure,
+		svc.ReportBug,
+		connect.WithSchema(meshServiceMethods.ByName("ReportBug")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceSetHostOwnedHandler := connect.NewUnaryHandler(
 		MeshServiceSetHostOwnedProcedure,
 		svc.SetHostOwned,
@@ -3508,6 +3564,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceDeleteKnowledgeNoteHandler.ServeHTTP(w, r)
 		case MeshServiceScanKnowledgeFileProcedure:
 			meshServiceScanKnowledgeFileHandler.ServeHTTP(w, r)
+		case MeshServiceSearchBugsProcedure:
+			meshServiceSearchBugsHandler.ServeHTTP(w, r)
+		case MeshServiceReportBugProcedure:
+			meshServiceReportBugHandler.ServeHTTP(w, r)
 		case MeshServiceSetHostOwnedProcedure:
 			meshServiceSetHostOwnedHandler.ServeHTTP(w, r)
 		case MeshServiceCreateGuestRunProcedure:
@@ -3965,6 +4025,14 @@ func (UnimplementedMeshServiceHandler) DeleteKnowledgeNote(context.Context, *con
 
 func (UnimplementedMeshServiceHandler) ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ScanKnowledgeFile is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SearchBugs(context.Context, *connect.Request[v1.SearchBugsRequest]) (*connect.Response[v1.SearchBugsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SearchBugs is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ReportBug(context.Context, *connect.Request[v1.ReportBugRequest]) (*connect.Response[v1.ReportBugResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ReportBug is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {

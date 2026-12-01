@@ -168,6 +168,7 @@ type Daemon struct {
 	canaryRunning atomic.Bool    // one Claude Code canary pass at a time (canary.go)
 	kstate        knowledgeState // this host's last reading of its home host's knowledge store (knowledge_store.go)
 	scans         scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
+	bugMu         sync.Mutex     // one bug report at a time (bugs.go)
 }
 
 // New opens a state dir: takes its lock, opens (or migrates) the database, and makes the daemon's id and the
