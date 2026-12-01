@@ -172,7 +172,7 @@ func (d *Daemon) checkKept(r store.Reader, a *v1.Agent, model string) error {
 	// A Go model the host doesn't allow is never kept, whatever the repo's free-model setting says. It is a
 	// FailedPrecondition, as the free-model refusal below is, so a send to a stopped agent stores the message with
 	// the reason instead of failing the write (mesh.go's SendMessage).
-	if a.Kind == opencode.Kind && model != "" && !d.goAllowed(r, model) {
+	if model != "" && !d.goAllowed(r, model) {
 		return failedPrecondition("%s", errMessage(d.goRefusal(r, model)))
 	}
 	off := d.freeOffFor(r, a.Kind, a.Repo)

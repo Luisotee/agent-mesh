@@ -12,7 +12,7 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -90,8 +90,11 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 	if m.Effort != "" {
 		effort = m.Effort
 	}
-	if a.Kind == opencode.Kind && !d.goAllowed(r, model) {
+	if !d.goAllowed(r, model) {
 		return nil, d.goRefusal(r, model)
+	}
+	if a.Kind == claude.Kind && goModel(a.Kind, model) {
+		return nil, failedPrecondition("%s runs on the OpenCode Go model %s: its Go key is the daemon's to inject, and a standalone open would have to hand it to your shell. Attach to it with `mesh open` while it runs, or open it on a Claude model", a.Name, model)
 	}
 
 	var notes []string
