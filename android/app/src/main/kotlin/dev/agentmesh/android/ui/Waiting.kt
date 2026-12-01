@@ -37,8 +37,9 @@ fun WaitingRow(runtime: HostRuntime, w: Waiting, canAct: Boolean, onOpen: () -> 
         WaitingKind.Plan -> "sent a plan"
         WaitingKind.Question -> "asked a question"
         WaitingKind.Input -> "needs you in its terminal"
+        WaitingKind.Pr -> "has a pull request to merge"
     }
-    val answerable = w.kind != WaitingKind.Input && w.message != null
+    val answerable = (w.kind == WaitingKind.Plan || w.kind == WaitingKind.Question) && w.message != null
     var open by rememberSaveable(w.message?.id ?: w.agent.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag("waiting-row")) {
         Row(
@@ -48,6 +49,7 @@ fun WaitingRow(runtime: HostRuntime, w: Waiting, canAct: Boolean, onOpen: () -> 
             StateIcon(w.agent.state, w.agent.exitCode, w.agent.stateDetail, "needs you")
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text("${w.agent.name} $what", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (w.detail.isNotEmpty()) Text(w.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 w.run?.let { Text(it.title.ifEmpty { it.id }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             if (answerable) Text(if (open) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
