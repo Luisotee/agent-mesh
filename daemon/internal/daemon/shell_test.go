@@ -145,6 +145,35 @@ func TestOnlyAProjectTheHostListsOpensAShell(t *testing.T) {
 	}
 }
 
+func TestAShellOpensInASuperProjectsOwnFolderBeforeAnyAgentRanThere(t *testing.T) {
+	w := startShells(t)
+	other := gitRepo(t)
+	if _, err := w.device.Mesh.SetSetting(context.Background(), connect.NewRequest(&v1.SetSettingRequest{Meta: meta("g"), Key: "projects.groups",
+		Value: val(t, map[string]any{"shop": []any{w.project, other}})})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := w.device.Mesh.OpenShell(context.Background(), connect.NewRequest(&v1.OpenShellRequest{Meta: meta("sg"), Group: "shop"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(w.state, "groups", "shop")
+	if res.Msg.Shell.Repo != want {
+		t.Errorf("the shell's folder is %q, want %q", res.Msg.Shell.Repo, want)
+	}
+	if _, err := os.Stat(filepath.Join(want, "AGENTS.md")); err != nil {
+		t.Errorf("the folder holds no generated rules: %v", err)
+	}
+	for name, req := range map[string]*v1.OpenShellRequest{
+		"an unknown group":   {Meta: meta("u"), Group: "nope"},
+		"a repo and a group": {Meta: meta("b"), Repo: w.project, Group: "shop"},
+	} {
+		_, err := w.device.Mesh.OpenShell(context.Background(), connect.NewRequest(req))
+		if code := connect.CodeOf(err); code != connect.CodeNotFound && code != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // An agent (a root or a worker) opens no shell and gets no ticket for one; a read-only device may look at a shell, not type.
 func TestAgentsAreRefusedShellsAndAReadOnlyDeviceGetsNoInput(t *testing.T) {
 	t.Parallel()

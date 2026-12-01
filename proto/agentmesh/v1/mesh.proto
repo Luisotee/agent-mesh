@@ -2443,6 +2443,8 @@ message OpenShellRequest {
   RequestMeta meta = 1;
   // The project: a repo path, or a bare name of a folder of `repos.dir`; it must be one the host knows (`ListProjects`'s sources).
   string repo = 2 [(path) = true, (repo_name) = true];
+  // Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+  string group = 3;
 }
 
 message OpenShellResponse {

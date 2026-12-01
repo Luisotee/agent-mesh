@@ -16,6 +16,7 @@ public  final class OpenShellRequest extends
     OpenShellRequestOrBuilder {
   private OpenShellRequest() {
     repo_ = "";
+    group_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -129,6 +130,73 @@ public  final class OpenShellRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     repo_ = value.toStringUtf8();
+
+  }
+
+  public static final int GROUP_FIELD_NUMBER = 3;
+  private java.lang.String group_;
+  /**
+   * <pre>
+   * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+   * </pre>
+   *
+   * <code>string group = 3 [json_name = "group"];</code>
+   * @return The group.
+   */
+  @java.lang.Override
+  public java.lang.String getGroup() {
+    return group_;
+  }
+  /**
+   * <pre>
+   * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+   * </pre>
+   *
+   * <code>string group = 3 [json_name = "group"];</code>
+   * @return The bytes for group.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGroupBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(group_);
+  }
+  /**
+   * <pre>
+   * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+   * </pre>
+   *
+   * <code>string group = 3 [json_name = "group"];</code>
+   * @param value The group to set.
+   */
+  private void setGroup(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    group_ = value;
+  }
+  /**
+   * <pre>
+   * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+   * </pre>
+   *
+   * <code>string group = 3 [json_name = "group"];</code>
+   */
+  private void clearGroup() {
+
+    group_ = getDefaultInstance().getGroup();
+  }
+  /**
+   * <pre>
+   * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+   * </pre>
+   *
+   * <code>string group = 3 [json_name = "group"];</code>
+   * @param value The bytes for group to set.
+   */
+  private void setGroupBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    group_ = value.toStringUtf8();
 
   }
 
@@ -345,6 +413,75 @@ public  final class OpenShellRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+     * </pre>
+     *
+     * <code>string group = 3 [json_name = "group"];</code>
+     * @return The group.
+     */
+    @java.lang.Override
+    public java.lang.String getGroup() {
+      return instance.getGroup();
+    }
+    /**
+     * <pre>
+     * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+     * </pre>
+     *
+     * <code>string group = 3 [json_name = "group"];</code>
+     * @return The bytes for group.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGroupBytes() {
+      return instance.getGroupBytes();
+    }
+    /**
+     * <pre>
+     * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+     * </pre>
+     *
+     * <code>string group = 3 [json_name = "group"];</code>
+     * @param value The group to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGroup(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGroup(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+     * </pre>
+     *
+     * <code>string group = 3 [json_name = "group"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGroup() {
+      copyOnWrite();
+      instance.clearGroup();
+      return this;
+    }
+    /**
+     * <pre>
+     * Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+     * </pre>
+     *
+     * <code>string group = 3 [json_name = "group"];</code>
+     * @param value The bytes for group to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGroupBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGroupBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.OpenShellRequest)
   }
   @java.lang.Override
@@ -364,10 +501,11 @@ public  final class OpenShellRequest extends
             "bitField0_",
             "meta_",
             "repo_",
+            "group_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208";
+              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

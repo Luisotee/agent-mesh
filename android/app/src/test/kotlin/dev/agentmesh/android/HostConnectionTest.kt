@@ -59,7 +59,7 @@ private class FakeApi : MeshApi {
     override suspend fun setMode(mode: String, runId: String, repo: String): dev.agentmesh.gen.agentmesh.v1.SetModeResponse = error("unused")
     override suspend fun openTerminal(agent: String, input: Boolean): String = error("unused")
     override suspend fun openShellTerminal(shell: String, input: Boolean): String = error("unused")
-    override suspend fun openShell(repo: String): dev.agentmesh.gen.agentmesh.v1.Shell = error("unused")
+    override suspend fun openShell(repo: String, group: String): dev.agentmesh.gen.agentmesh.v1.Shell = error("unused")
     override suspend fun listShells(): List<dev.agentmesh.gen.agentmesh.v1.Shell> = emptyList()
     override suspend fun closeShell(id: String) = error("unused")
     override fun connectTerminal(path: String): dev.agentmesh.android.net.TerminalSocket = error("unused")
