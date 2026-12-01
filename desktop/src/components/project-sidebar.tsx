@@ -114,7 +114,6 @@ export function ProjectSidebar() {
               {setups.map((h) => <SetupItem key={h.hostId} section={h} many={many} />)}
             </ul>
           )}
-          {loading && sections.every((h) => h.projects.length === 0 && h.groups.length === 0) && <SidebarSkeleton />}
           {sections.map((h) => <HostSectionView key={h.hostId} section={h} many={many} hidden={hidden} onAdd={() => setAdding(h.hostId)} />)}
           {hiddenRows.length > 0 && <HiddenProjects rows={hiddenRows} />}
         </div>
