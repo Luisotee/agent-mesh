@@ -73,6 +73,9 @@ func Whoami(env Env, args []string) int {
 		out["run_dir"] = statedir.Paths{Dir: *state}.RunDir(run)
 		// The agent's parent, when it has one (a root's is the user: none).
 		if ag, err := conn.Mesh.GetAgent(ctx, connect.NewRequest(&v1.GetAgentRequest{Agent: actor.GetId()})); err == nil {
+			if ag.Msg.Agent.GetPlain() {
+				out["plain"] = true // the user's own conversation: a root only by its record, with no run to lead
+			}
 			if pid := ag.Msg.Agent.GetParentId(); pid != "" {
 				out["parent"] = pid
 				if p, err := conn.Mesh.GetAgent(ctx, connect.NewRequest(&v1.GetAgentRequest{Agent: pid})); err == nil {
