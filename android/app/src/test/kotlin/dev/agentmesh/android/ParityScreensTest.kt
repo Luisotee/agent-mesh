@@ -258,11 +258,12 @@ class ParityScreensTest {
         var opened: Pair<String, Tab>? = null
         show { AllHostsDockScreen({}) { _, a, t -> opened = a to t } }
         compose.onAllNodesWithTag("tile").assertCountEquals(2)
-        compose.onNodeWithText("Working: Read").assertIsDisplayed()
-        compose.onNodeWithText("Needs you: Edit").assertIsDisplayed()
-        // The card is one clickable node: the line inside it is in the unmerged tree.
-        compose.onNodeWithTag("tile-sent", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("stuck-one").performClick()
+        // The card: the stage word with what the agent does now, a short name; no time and no "sent a plan" line.
+        compose.onNodeWithText("Read").assertIsDisplayed()
+        compose.onNodeWithText("Building").assertIsDisplayed()
+        compose.onNodeWithText("Edit").assertIsDisplayed()
+        compose.onAllNodesWithTag("tile-sent", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("Stuck one").performClick()
         assertEquals("w2" to Tab.Terminal, opened)
     }
 
