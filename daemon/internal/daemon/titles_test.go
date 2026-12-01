@@ -82,6 +82,9 @@ func TestALeadsTaskNamesItsRunWithASmallModel(t *testing.T) {
 		t.Errorf("title source %q, want ai", got)
 	}
 	argv := cli.calls[0]
+	if i := slices.Index(argv, "--"); i < 0 || i != len(argv)-2 || !strings.HasPrefix(argv[i+1], "Users land") {
+		t.Errorf("the text is not the last argument after --: %v", argv)
+	}
 	for _, want := range []string{"-p", "--tools", "--setting-sources", "--strict-mcp-config", "--no-session-persistence"} {
 		if !slices.Contains(argv, want) {
 			t.Errorf("argv lacks %s: %v", want, argv)

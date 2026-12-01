@@ -130,8 +130,9 @@ func (d *Daemon) generateTitle(ctx context.Context, text string) (string, error)
 	if rs := []rune(text); len(rs) > titleInputMax {
 		text = string(rs[:titleInputMax])
 	}
-	argv := []string{bin, "-p", text, "--model", flag, "--system-prompt", titleSystem, "--tools", "", "--setting-sources", "",
-		"--strict-mcp-config", "--no-session-persistence", "--output-format", "json"}
+	// The text goes after `--`: a task that starts with a dash is a prompt, not an option (checked on the real CLI).
+	argv := []string{bin, "-p", "--model", flag, "--system-prompt", titleSystem, "--tools", "", "--setting-sources", "",
+		"--strict-mcp-config", "--no-session-persistence", "--output-format", "json", "--", text}
 	rctx, cancel := context.WithTimeout(ctx, titleTimeout)
 	defer cancel()
 	run := d.rt.cfg.RunCLI
