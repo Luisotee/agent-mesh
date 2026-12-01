@@ -13,6 +13,9 @@ repo=$(cd .. && pwd)
 source scripts/env.sh
 [ -d "$ANDROID_HOME/platforms" ] && command -v javac >/dev/null || { echo "run android/scripts/setup.sh first" >&2; exit 1; }
 
+source "$repo/scripts/gate-record.sh"
+gate_record_begin android "${SKIP_E2E:+partial}" # the done marker and, after a full pass, the record (scripts/gate-record.sh)
+
 step() { printf '\n== %s\n' "$*"; }
 
 step "generated code is current"
