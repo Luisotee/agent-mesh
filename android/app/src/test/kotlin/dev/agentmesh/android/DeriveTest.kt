@@ -10,6 +10,8 @@ import dev.agentmesh.android.derive.isActive
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.waitSentence
 import dev.agentmesh.android.derive.workersBusy
+import dev.agentmesh.android.ui.StateShape
+import dev.agentmesh.android.ui.shapeOf
 import dev.agentmesh.android.derive.waitingOnYou
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
@@ -118,17 +120,16 @@ class DeriveTest {
     }
 
     @Test fun `idle is a pause, retired a moon, and an idle lead whose workers work an hourglass, each its own shape`() {
-        val ui = dev.agentmesh.android.ui
-        assertEquals(ui.StateShape.Pause, ui.shapeOf(AgentState.AGENT_STATE_IDLE))
-        assertEquals(ui.StateShape.Moon, ui.shapeOf(AgentState.AGENT_STATE_RETIRED))
-        assertEquals(ui.StateShape.Hourglass, ui.shapeOf(AgentState.AGENT_STATE_IDLE, workers = 2))
+        assertEquals(StateShape.Pause, shapeOf(AgentState.AGENT_STATE_IDLE))
+        assertEquals(StateShape.Moon, shapeOf(AgentState.AGENT_STATE_RETIRED))
+        assertEquals(StateShape.Hourglass, shapeOf(AgentState.AGENT_STATE_IDLE, workers = 2))
         // Workers change only an idle agent's icon.
-        assertEquals(ui.StateShape.Pause, ui.shapeOf(AgentState.AGENT_STATE_IDLE, workers = 0))
-        assertEquals(ui.StateShape.Spinner, ui.shapeOf(AgentState.AGENT_STATE_WORKING, workers = 2))
-        assertEquals(ui.StateShape.Moon, ui.shapeOf(AgentState.AGENT_STATE_RETIRED, workers = 2))
-        val shapes = listOf(AgentState.AGENT_STATE_STARTING, AgentState.AGENT_STATE_UNKNOWN, AgentState.AGENT_STATE_IDLE, AgentState.AGENT_STATE_RETIRED).map { ui.shapeOf(it) }
+        assertEquals(StateShape.Pause, shapeOf(AgentState.AGENT_STATE_IDLE, workers = 0))
+        assertEquals(StateShape.Spinner, shapeOf(AgentState.AGENT_STATE_WORKING, workers = 2))
+        assertEquals(StateShape.Moon, shapeOf(AgentState.AGENT_STATE_RETIRED, workers = 2))
+        val shapes = listOf(AgentState.AGENT_STATE_STARTING, AgentState.AGENT_STATE_UNKNOWN, AgentState.AGENT_STATE_IDLE, AgentState.AGENT_STATE_RETIRED).map { shapeOf(it) }
         assertEquals(shapes.size, shapes.toSet().size)
-        assertTrue(ui.shapeOf(AgentState.AGENT_STATE_IDLE, workers = 1) !in shapes)
+        assertTrue(shapeOf(AgentState.AGENT_STATE_IDLE, workers = 1) !in shapes)
     }
 
     @Test fun `a lead waits on the agents of its run that work, start, or hold on a gate or a declared wait`() {
