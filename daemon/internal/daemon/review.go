@@ -502,13 +502,11 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			if !d.installed(k) {
 				continue
 			}
-			if k == opencode.Kind || k == copilot.Kind {
-				if ok, why := available(k); !ok {
-					if why != "" {
-						notes = append(notes, why+": not asked")
-					}
-					continue
+			if ok, why := available(k); !ok {
+				if why != "" {
+					notes = append(notes, why+": not asked")
 				}
+				continue
 			}
 			if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok {
 				add(p)
