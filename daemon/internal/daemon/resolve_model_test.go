@@ -38,6 +38,7 @@ func chainText(r *v1.ResolveModelResponse) string {
 }
 
 func TestResolveModelShowsWhatASpawnWouldRun(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	r, err := resolve(h, &v1.ResolveModelRequest{Tier: "mid"})
 	if err != nil || r.Kind != "claude" || r.Model != "sonnet" || r.Effort != "high" || chainText(r) != "sonnet" {
@@ -59,6 +60,7 @@ func TestResolveModelShowsWhatASpawnWouldRun(t *testing.T) {
 }
 
 func TestResolveModelSkipsAHeldModelAndSaysSo(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	if _, err := h.device.Mesh.SetSetting(context.Background(), connect.NewRequest(&v1.SetSettingRequest{
 		Meta: meta("c"), Key: "tiers.claude.mid.model", Value: val(t, []any{"sonnet", "haiku"})})); err != nil {
@@ -80,6 +82,7 @@ func TestResolveModelSkipsAHeldModelAndSaysSo(t *testing.T) {
 }
 
 func TestResolveModelRefusesWhatASpawnWould(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	for name, req := range map[string]*v1.ResolveModelRequest{
 		"no tier or model": {Kind: "claude"},
@@ -94,6 +97,7 @@ func TestResolveModelRefusesWhatASpawnWould(t *testing.T) {
 }
 
 func TestResolveModelFollowsTheSettings(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	file := writePolicy(t, `{"copilot_model": "gpt-5", "tiers": {"claude": {"mid": {"model": ["opus"], "effort": "low"}}}}`)
 	if _, err := h.device.Mesh.ImportSettings(context.Background(), connect.NewRequest(&v1.ImportSettingsRequest{Meta: meta("i"), From: file})); err != nil {
@@ -109,6 +113,7 @@ func TestResolveModelFollowsTheSettings(t *testing.T) {
 
 // A bare --repo name is a repo of repos.dir; the CLI sends one only when no folder of that name is in its cwd.
 func TestRepoTopResolvesABareNameInReposDir(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	root := t.TempDir()
@@ -147,6 +152,7 @@ func TestRepoTopResolvesABareNameInReposDir(t *testing.T) {
 }
 
 func TestSpawnTakesABareRepoNameFromReposDir(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir())
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -165,6 +171,7 @@ func TestSpawnTakesABareRepoNameFromReposDir(t *testing.T) {
 
 // ResolveModel warms what SpawnAgent warms before it picks, so a cold daemon answers as a spawn would.
 func TestResolveModelSkipsAnAgyModelAtTheReserveOnAColdDaemon(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKEAGY_USAGE"] = strings.Join([]string{
 			"Gemini 4 Neon\tNeon\t5%\t1h",
@@ -187,6 +194,7 @@ func TestResolveModelSkipsAnAgyModelAtTheReserveOnAColdDaemon(t *testing.T) {
 }
 
 func TestResolveModelExpandsOpenCodeFreeOnAColdDaemon(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.set(t, "tiers.opencode.mid.model", []any{"free"})
 	res, err := w.device.Mesh.ResolveModel(context.Background(), connect.NewRequest(&v1.ResolveModelRequest{Kind: "opencode", Tier: "mid"}))
@@ -204,6 +212,7 @@ func TestResolveModelExpandsOpenCodeFreeOnAColdDaemon(t *testing.T) {
 
 // A mesh tools servers --repo <name> takes a bare name as a spawn does.
 func TestListMCPServersTakesABareRepoName(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t) // <tmp>/shop-api
 	os.WriteFile(filepath.Join(repo, ".mcp.json"), []byte(`{"mcpServers":{"shopsrv":{"command":"x"}}}`), 0o644)

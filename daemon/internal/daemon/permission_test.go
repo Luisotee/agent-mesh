@@ -59,6 +59,7 @@ func (w *reviewWorld) decide(t *testing.T, c interface {
 // with the reason Claude reads. Before, the root heard only "waiting at a prompt" two minutes later, with no text,
 // and could answer nothing.
 func TestAWorkersPermissionPromptIsAnsweredByItsRoot(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	wk := w.worker(t, "wk")
 	if wk.ParentId != w.lead.Id {
@@ -102,6 +103,7 @@ func (w *reviewWorld) toldOf(t *testing.T, a *v1.Agent, text string) *v1.Message
 // Nobody answers: the hook prints nothing and the prompt stays for the person at the terminal, and the prompt is
 // gone from the list.
 func TestAPermissionPromptNobodyAnswersStaysOnTheScreen(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "permission.wait", 1)
 	wk := w.worker(t, "wk")
@@ -115,6 +117,7 @@ func TestAPermissionPromptNobodyAnswersStaysOnTheScreen(t *testing.T) {
 
 // What the root is told is the tool and its command or path, cut short, and never what the tool would write.
 func TestAPermissionMessageNeverCarriesFileContentsAndIsCutShort(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	wk := w.worker(t, "wk")
 	w.typeInto(wk, "/perm Edit internal/auth.go\r")
@@ -148,6 +151,7 @@ func TestAPermissionMessageNeverCarriesFileContentsAndIsCutShort(t *testing.T) {
 // Only the agent's parent, or a device, may answer its prompt; a denial needs a reason; an answer that comes after
 // the agent went on (it was answered at its terminal) finds nothing.
 func TestOnlyTheParentOrADeviceAnswersAPermissionPrompt(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	wk, other := w.worker(t, "wk"), w.worker(t, "other")
 	w.typeInto(wk, "/perm Bash ls\r")
@@ -172,6 +176,7 @@ func TestOnlyTheParentOrADeviceAnswersAPermissionPrompt(t *testing.T) {
 }
 
 func TestAPermissionPromptEndsWhenItsAgentGoesOn(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	wk := w.worker(t, "wk")
 	w.typeInto(wk, "/perm Bash ls\r")
@@ -192,6 +197,7 @@ func TestAPermissionPromptEndsWhenItsAgentGoesOn(t *testing.T) {
 
 // A root's own prompt is the user's: with no hold for the user (`permission.user_wait` 0) nothing is held.
 func TestARootsPermissionPromptIsNotHeldWithoutAHoldForTheUser(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "permission.user_wait", 0)
 	start := time.Now()
@@ -204,6 +210,7 @@ func TestARootsPermissionPromptIsNotHeldWithoutAHoldForTheUser(t *testing.T) {
 // Parallel tool calls can each raise a prompt: a tool call ending ends the prompt for that call (the same tool and
 // the same command), not the oldest one for the tool, and not one for another call.
 func TestAToolCallEndingEndsOnlyThePromptForThatCall(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	wk := w.worker(t, "wk")
@@ -318,6 +325,7 @@ func TestAPromptWhoseWriteFailsBeforeItIsListedReturnsAtOnce(t *testing.T) {
 // hook gets no answer at once and the prompt stays with the person. An ordinary command and a write inside the
 // worktree are passed.
 func TestOutwardPromptsAreNeverForwardedToTheRoot(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "permission.user_wait", 0) // else they are held for the user (TestAnOutwardPromptIsHeldForTheUser)
 	ctx := context.Background()
@@ -378,6 +386,7 @@ func TestOutwardPromptsAreNeverForwardedToTheRoot(t *testing.T) {
 // What the root is told of the command sits in a code span the command can't end, with the daemon's own words
 // outside it; one wording for the rule everywhere.
 func TestAPermissionCommandCantAddressTheRoot(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	wk := w.worker(t, "wk")
@@ -413,6 +422,7 @@ func TestAPermissionCommandCantAddressTheRoot(t *testing.T) {
 
 // The tool's name is the agent's text too (an MCP server names its own tools): it sits in a code span of its own.
 func TestAPermissionToolNameCantAddressTheRoot(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	wk := w.worker(t, "wk")
@@ -446,6 +456,7 @@ func (w *reviewWorld) permissionStates(t *testing.T) []string {
 // An app lists the pending prompts again when told one was held or ended, so every way a prompt ends is an event: held,
 // then allowed or denied by an answer, or ended when it ran out unanswered.
 func TestPermissionPromptsTellTheAppsWhenTheyAreHeldAndEnded(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "permission.wait", 2)
 	wk := w.worker(t, "wk")
@@ -470,6 +481,7 @@ func TestPermissionPromptsTellTheAppsWhenTheyAreHeldAndEnded(t *testing.T) {
 // listed and no "asked" is said; and "asked" always comes before an answer. (A stopped parent makes it the user's
 // prompt: with no hold for the user, as here, it is left to the pane.)
 func TestAPermissionPromptIsListedAndAnnouncedOnlyOnceItsParentIsTold(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "permission.user_wait", 0)
 	wk := w.worker(t, "wk")

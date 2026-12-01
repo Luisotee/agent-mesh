@@ -21,6 +21,7 @@ func (w *reviewWorld) mode(t *testing.T, req *v1.SetModeRequest) *v1.SetModeResp
 
 // The mode is the run's own, else its repo's, else the host's; `inherit` drops a run's or a repo's own value.
 func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	if r := w.mode(t, &v1.SetModeRequest{}); r.Mode != "balanced" || r.Source != "host" {
 		t.Errorf("default %v", r)
@@ -67,6 +68,7 @@ func TestTheModeIsTheRunsThenTheReposThenTheHosts(t *testing.T) {
 
 // A mode set on a repo is the project's `mode` in ListProjects, and the settings screen sees it too.
 func TestAReposModeIsInTheSettingsAndTheProjects(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.mode(t, &v1.SetModeRequest{Repo: w.pr.repo, Mode: "budget"})
 	res, err := w.asRoot.ListSettings(context.Background(), connect.NewRequest(&v1.ListSettingsRequest{Prefix: "mode"}))
@@ -93,6 +95,7 @@ func TestAReposModeIsInTheSettingsAndTheProjects(t *testing.T) {
 
 // Budget mode takes a review with no tier down to mid at most (the slot and quality rules are in mode_internal_test.go).
 func TestTheModeShapesAReviewsTierAndSlots(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.tier.large", "strong")
 	w.pr.push(t, "the feature")
@@ -110,6 +113,7 @@ func TestTheModeShapesAReviewsTierAndSlots(t *testing.T) {
 
 // A budget-mode lookup asker with no --kind runs on OpenCode, never Claude or agy; a named --kind is still the caller's.
 func TestABudgetAskerRunsOnOpenCodeOnlyAndAKindStillWins(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.mode(t, &v1.SetModeRequest{Mode: "budget"})
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Body: "Where is the retry logic?"})
@@ -124,6 +128,7 @@ func TestABudgetAskerRunsOnOpenCodeOnlyAndAKindStillWins(t *testing.T) {
 // A review round that names no tier: budget caps `review.tier.large` at mid, quality raises it a step, and
 // `--tier` is the caller's own.
 func TestTheModeMovesAReviewsDefaultTierAndAnExplicitTierWins(t *testing.T) {
+	t.Parallel()
 	for mode, want := range map[string]string{"budget": "mid", "balanced": "strong", "quality": "strong"} {
 		a := startAuthor(t, "")
 		a.set(t, "review.tier.large", "strong")
@@ -149,6 +154,7 @@ func TestTheModeMovesAReviewsDefaultTierAndAnExplicitTierWins(t *testing.T) {
 
 // A relay keeps its own strong tier whatever the mode and the size named: the mode's default tier is for rounds.
 func TestARelaysTierIsNotTheModesDefault(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.mode(t, &v1.SetModeRequest{Mode: "budget"})
 	w.pr.push(t, "the feature")

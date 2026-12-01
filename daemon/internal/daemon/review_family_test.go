@@ -13,6 +13,7 @@ import (
 // Two OpenCode slots are two reviewers of two families (not one OpenCode reviewer, the kind falling to Claude), each
 // with a name of its own, both collected.
 func TestTwoOpenCodeSlotsAreTwoFamilies(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.reviewers.large", []any{[]any{"opencode"}, []any{"opencode"}})
 	w.pr.push(t, "the feature")
@@ -34,6 +35,7 @@ func TestTwoOpenCodeSlotsAreTwoFamilies(t *testing.T) {
 
 // A slot entry `kind:model` names the model the reviewer runs on.
 func TestASlotNamesAModel(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.reviewers.small", []any{[]any{"opencode:opencode/big-pickle", "claude"}})
 	w.pr.push(t, "the feature")
@@ -45,6 +47,7 @@ func TestASlotNamesAModel(t *testing.T) {
 
 // A comma list takes `kind:model` too.
 func TestAReviewersListNamesAModel(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "large", Tier: "mid", Reviewers: "opencode:opencode/big-pickle,claude"})
@@ -56,6 +59,7 @@ func TestAReviewersListNamesAModel(t *testing.T) {
 // A question of type `understand` takes the understand role (Claude first), `lookup` and no type the asker role
 // (OpenCode's free models first); the type is refused on a review and with a tier.
 func TestAQuestionTypePicksTheAskerRole(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	lookup := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Body: "where is X?", Question: "lookup", Slug: "q-lookup"}).Agents[0]

@@ -9,6 +9,7 @@ import (
 )
 
 func TestTaskGistSkipsTheStandardPrefixes(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"# Add the retry\n\nmore": "Add the retry",
 		"Direct task (no plan): research, make the change, verify it, open the PR and report `done`. If it turns out bigger or less clear than described here, send a `question` before changing anything.\n\nFix the flaky test\n\nbody": "Fix the flaky test",
@@ -24,6 +25,7 @@ func TestTaskGistSkipsTheStandardPrefixes(t *testing.T) {
 }
 
 func TestWantsFollowsTheThresholdsAndTheCache(t *testing.T) {
+	t.Parallel()
 	pc := &v1.PendingCompaction{WarmAt: 300, ColdAt: 200}
 	cases := []struct {
 		name string
@@ -50,12 +52,14 @@ func TestWantsFollowsTheThresholdsAndTheCache(t *testing.T) {
 }
 
 func TestNonzeroMinTreatsZeroAsOff(t *testing.T) {
+	t.Parallel()
 	if nonzeroMin(300, 200) != 200 || nonzeroMin(0, 200) != 200 || nonzeroMin(300, 0) != 300 || nonzeroMin(0, 0) != 0 {
 		t.Fatal("nonzeroMin")
 	}
 }
 
 func TestHookTextCutsFromTheMiddleKeepingTheLastLine(t *testing.T) {
+	t.Parallel()
 	short := "agent-mesh reminder (resume): you are x.\nRun `mesh inbox` now."
 	if got := hookText(short); got != short {
 		t.Errorf("short text changed: %q", got)
@@ -74,6 +78,7 @@ func TestHookTextCutsFromTheMiddleKeepingTheLastLine(t *testing.T) {
 }
 
 func TestHeaderTextHasNoControlCharacters(t *testing.T) {
+	t.Parallel()
 	got := headerText("the last reset failed: line one\nline two\r\x00end")
 	if strings.ContainsAny(got, "\n\r\x00") || !strings.Contains(got, "line one line two") {
 		t.Errorf("%q", got)
@@ -84,6 +89,7 @@ func TestHeaderTextHasNoControlCharacters(t *testing.T) {
 }
 
 func TestCapTextCountsCharactersAndNeverCutsOne(t *testing.T) {
+	t.Parallel()
 	text := strings.Repeat("é", 5000) // 10000 bytes, no newline
 	got := capText(text, 4000, "cat notes.md")
 	if !utf8.ValidString(got) || !strings.Contains(got, "1000 more characters: cat notes.md") || !strings.HasPrefix(got, strings.Repeat("é", 4000)+"\n") {
@@ -96,6 +102,7 @@ func TestCapTextCountsCharactersAndNeverCutsOne(t *testing.T) {
 }
 
 func TestOneLineCollapsesWhitespaceAndControlCharacters(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"  carry on\nthen  stop\r\n": "carry on then stop",
 		"a\x1b[31mb\x15c":            "a [31mb c",
@@ -110,6 +117,7 @@ func TestOneLineCollapsesWhitespaceAndControlCharacters(t *testing.T) {
 
 // A pending reopen that changes only the effort (or only the model) still sets that one for the compaction.
 func TestCompactTargetTakesEachPendingFieldOnItsOwn(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name          string
 		a             *v1.Agent

@@ -30,6 +30,7 @@ import (
 )
 
 func TestOpenCodeInstalledChecksConfiguredAndLookPath(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "opencode")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
@@ -138,6 +139,7 @@ func TestOpenCodeAPIKeysOnlyInheritedByOpenCodeAgents(t *testing.T) {
 }
 
 func TestOpenCodeSeenEvidenceScopedAndCleared(t *testing.T) {
+	t.Parallel()
 	rt, err := newRuntime(AgentConfig{})
 	if err != nil {
 		t.Fatal(err)
@@ -199,6 +201,7 @@ func (s *stubListTerm) ListTerminals(_ context.Context, _ *connect.Request[termv
 }
 
 func TestOpenCodePollOnlyAdvancesLastOutputOnSuccess(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "state.db"))
 	if err != nil {
@@ -316,6 +319,7 @@ func TestOpenCodePollOnlyAdvancesLastOutputOnSuccess(t *testing.T) {
 }
 
 func TestOpenCodeFreeFamilyNeverReturnedWhenExpansionEmpty(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "state.db"))
 	if err != nil {
@@ -359,6 +363,7 @@ func TestOpenCodeFreeFamilyNeverReturnedWhenExpansionEmpty(t *testing.T) {
 }
 
 func TestOpenCodeWarmNegativeCacheSkipsRetryWithinWindow(t *testing.T) {
+	t.Parallel()
 	oc := opencode.New()
 	calls := 0
 	failErr := errors.New("exit status 1: upstream unreachable")
@@ -407,6 +412,7 @@ func TestOpenCodeWarmNegativeCacheSkipsRetryWithinWindow(t *testing.T) {
 }
 
 func TestOpenCodePollSkipsWhenAdapterMissing(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "state.db"))
 	if err != nil {

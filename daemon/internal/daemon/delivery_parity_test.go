@@ -151,6 +151,7 @@ func send(t *testing.T, as interface {
 }
 
 func TestADraftLeftInTheBoxByAUserWhoDetachedHoldsTheDoorbell(t *testing.T) {
+	t.Parallel()
 	w, _ := boxWorld(t, nil)
 	w.set(t, "delivery.draft_hold_alert", 1)
 	run := startRun(t, w.device.Mesh, "")
@@ -189,6 +190,7 @@ func TestADraftLeftInTheBoxByAUserWhoDetachedHoldsTheDoorbell(t *testing.T) {
 }
 
 func TestAPlaceholderInTheBoxNeverHoldsADoorbell(t *testing.T) {
+	t.Parallel()
 	w, _ := boxWorld(t, map[string]string{"FAKECLAUDE_PLACEHOLDER": "1"})
 	// A doorbell held for a draft says so (a DoorbellHeld event) as soon as it is held: that, not how long delivery
 	// took on a loaded host, is what tells a placeholder read as a draft.
@@ -208,6 +210,7 @@ func TestAPlaceholderInTheBoxNeverHoldsADoorbell(t *testing.T) {
 }
 
 func TestADoorbellTheAgentDroppedIsTypedAgainWithANewToken(t *testing.T) {
+	t.Parallel()
 	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_DROP": "1"})
 	w.set(t, "delivery.confirm_after", 1)
 	run := startRun(t, w.device.Mesh, "")
@@ -234,6 +237,7 @@ func TestADoorbellTheAgentDroppedIsTypedAgainWithANewToken(t *testing.T) {
 }
 
 func TestADoorbellLeftInTheBoxIsSubmittedWithEnterAlone(t *testing.T) {
+	t.Parallel()
 	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_STUCK": "1"})
 	w.set(t, "delivery.confirm_after", 1)
 	run := startRun(t, w.device.Mesh, "")
@@ -256,6 +260,7 @@ func TestADoorbellLeftInTheBoxIsSubmittedWithEnterAlone(t *testing.T) {
 }
 
 func TestAnAgentAtADialogGetsNoSecondEnterAndTheDoorbellIsGivenUp(t *testing.T) {
+	t.Parallel()
 	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_DROP": "1", "FAKECLAUDE_DIALOG": "1"})
 	w.set(t, "delivery.confirm_after", 1)
 	w.set(t, "delivery.ring_tries", 3)
@@ -288,6 +293,7 @@ func TestAnAgentAtADialogGetsNoSecondEnterAndTheDoorbellIsGivenUp(t *testing.T) 
 // activity, but that is no turn. The message stays undelivered, and the next resume rings it again. (Seen once in
 // the wild: a message marked delivered `via=turn` in the same second the worker's process exited.)
 func TestAnExitIsNoTurnSoTheNextResumeRingsTheMessageAgain(t *testing.T) {
+	t.Parallel()
 	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_DROP": "99"}, func(c *daemon.AgentConfig) {
 		c.AccountEvery = 200 * time.Millisecond // a retry pass soon enough to settle a ring in the test
 	})
@@ -318,6 +324,7 @@ func TestAnExitIsNoTurnSoTheNextResumeRingsTheMessageAgain(t *testing.T) {
 // turn) and the process is gone before the agent ran `mesh inbox`. The message is still unread, so the resumed agent
 // is rung for it again instead of coming up idle with mail nobody announces (agent-mesh-claude-via-go, 2026-11-30).
 func TestAMessageTakenByAProcessThatExitedUnreadIsRungAgainOnTheResume(t *testing.T) {
+	t.Parallel()
 	w, log := boxWorld(t, nil)
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -356,6 +363,7 @@ func inboxWorld(t *testing.T, env map[string]string, tweaks ...func(*daemon.Agen
 }
 
 func TestAClaudeAgentIsRungThroughItsInboxSocketNotItsTerminal(t *testing.T) {
+	t.Parallel()
 	w, log := inboxWorld(t, nil)
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -383,6 +391,7 @@ func TestAClaudeAgentIsRungThroughItsInboxSocketNotItsTerminal(t *testing.T) {
 }
 
 func TestTheSocketLaneStepsAsideForASettingOrAHeldFrame(t *testing.T) {
+	t.Parallel()
 	t.Run("delivery.socket off types the doorbell", func(t *testing.T) {
 		w, log := inboxWorld(t, nil)
 		w.set(t, "delivery.socket", false)
@@ -455,6 +464,7 @@ func TestTheSocketLaneStepsAsideForASettingOrAHeldFrame(t *testing.T) {
 }
 
 func TestABusySessionIsGivenLongerBeforeItsFrameIsTakenForLost(t *testing.T) {
+	t.Parallel()
 	// A session that holds the frame but keeps drawing looks busy: the daemon waits up to three times
 	// confirm_after before typing a second doorbell into it.
 	w, log := inboxWorld(t, map[string]string{"FAKECLAUDE_INBOX_HOLD": "1", "FAKECLAUDE_SPIN": "1"})
@@ -475,6 +485,7 @@ func TestABusySessionIsGivenLongerBeforeItsFrameIsTakenForLost(t *testing.T) {
 }
 
 func TestRingTriesCapsTheSocketWriteAndItsTypedFallbackTogether(t *testing.T) {
+	t.Parallel()
 	// One try allowed and the frame was written: a frame the session never takes ends the tries, so no
 	// doorbell is typed after it.
 	w, log := inboxWorld(t, map[string]string{"FAKECLAUDE_INBOX_HOLD": "1"})
@@ -501,6 +512,7 @@ func TestRingTriesCapsTheSocketWriteAndItsTypedFallbackTogether(t *testing.T) {
 }
 
 func TestAMessageTheAgentReadsBeforeAnyOtherSignIsDeliveredViaRead(t *testing.T) {
+	t.Parallel()
 	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_DROP": "1"})
 	w.set(t, "delivery.confirm_after", 30)
 	run := startRun(t, w.device.Mesh, "")
@@ -523,6 +535,7 @@ func TestAMessageTheAgentReadsBeforeAnyOtherSignIsDeliveredViaRead(t *testing.T)
 }
 
 func TestAMessageReadAfterTheDoorbellWasGivenUpIsStillDeliveredViaRead(t *testing.T) {
+	t.Parallel()
 	w, _ := boxWorld(t, map[string]string{"FAKECLAUDE_DROP": "1"})
 	w.set(t, "delivery.confirm_after", 1)
 	w.set(t, "delivery.ring_tries", 1)
@@ -543,6 +556,7 @@ func TestAMessageReadAfterTheDoorbellWasGivenUpIsStillDeliveredViaRead(t *testin
 }
 
 func TestAReadDoesNotMeanTheProtocolPointerWasSeen(t *testing.T) {
+	t.Parallel()
 	// The first doorbell of a process names the protocol; an agent that only read its mail (the doorbell dropped)
 	// hasn't been shown that, so the next doorbell carries it again.
 	share := t.TempDir()
@@ -567,6 +581,7 @@ func TestAReadDoesNotMeanTheProtocolPointerWasSeen(t *testing.T) {
 }
 
 func TestAResetWaitsOnADraftAUserLeftInTheRootsBox(t *testing.T) {
+	t.Parallel()
 	// A user typed into the root and detached: nobody is typing now, but the draft is in the box. The reset's
 	// /clear (and its bootstrap, and a live /compact: they ask the same question) is not typed after it.
 	w := startReset(t, daemon.ResetTimings{}, func(c *daemon.AgentConfig) {

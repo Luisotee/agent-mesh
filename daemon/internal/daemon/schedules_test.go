@@ -61,6 +61,7 @@ func scheduleRuns(t *testing.T, w *reopenWorld, id string) []*v1.ScheduleRun {
 }
 
 func TestScheduleCronStartsARun(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	s := createSchedule(t, w, &v1.CreateScheduleRequest{
@@ -131,6 +132,7 @@ func TestScheduleCronStartsARun(t *testing.T) {
 }
 
 func TestScheduleEventStartsARun(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	// The event cursor starts at the newest event of a host that never had one.
@@ -174,6 +176,7 @@ func TestScheduleEventStartsARun(t *testing.T) {
 }
 
 func TestScheduleRevokedCreatorStops(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	s := createSchedule(t, w, &v1.CreateScheduleRequest{
@@ -201,6 +204,7 @@ func TestScheduleRevokedCreatorStops(t *testing.T) {
 }
 
 func TestScheduleReconcile(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	s := createSchedule(t, w, &v1.CreateScheduleRequest{
@@ -247,6 +251,7 @@ func TestScheduleReconcile(t *testing.T) {
 // The CLI's path resolution must leave a remote repo alone; the local one still resolves. This pins the documented
 // exception `--host` makes to the (path) rule.
 func TestScheduleRunListIsNewestFirst(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	s := createSchedule(t, w, &v1.CreateScheduleRequest{
@@ -269,6 +274,7 @@ func TestScheduleRunListIsNewestFirst(t *testing.T) {
 
 // A WORKER schedule joins the open run it names, and its rolling-day cap stops a second fire.
 func TestScheduleWorkerAndDailyLimit(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	run := startRun(t, w.device.Mesh, "worker home")
@@ -299,6 +305,7 @@ func TestScheduleWorkerAndDailyLimit(t *testing.T) {
 }
 
 func TestScheduleCatchUp(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	s := createSchedule(t, w, &v1.CreateScheduleRequest{
@@ -326,6 +333,7 @@ func TestScheduleCatchUp(t *testing.T) {
 
 // A cap above the 100-row display history is still enforced: the prune keeps the last 24 h.
 func TestScheduleDailyLimitAboveHistory(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	limit := int32(120)
@@ -357,6 +365,7 @@ func TestScheduleDailyLimitAboveHistory(t *testing.T) {
 
 // A crash between StartRun and SpawnAgent is reconciled: the empty run is stopped, not left open.
 func TestScheduleReconcileStopsTheOrphanRun(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	s := createSchedule(t, w, &v1.CreateScheduleRequest{
@@ -398,6 +407,7 @@ func TestScheduleReconcileStopsTheOrphanRun(t *testing.T) {
 }
 
 func TestScheduleEventsCIFailedAndRunFinished(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	w.d.SchedulePass(context.Background()) // start the event cursor at now
@@ -470,6 +480,7 @@ func TestScheduleEventsCIFailedAndRunFinished(t *testing.T) {
 
 // A fire whose spawn mutation is stored is reconciled as started, not interrupted.
 func TestScheduleReconcileSeesTheStartedSpawn(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	repo := gitRepo(t)
 	run := startRun(t, w.device.Mesh, "reconcile")

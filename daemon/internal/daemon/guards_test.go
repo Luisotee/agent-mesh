@@ -148,6 +148,7 @@ func (f *fakeSys) resetCalls() {
 }
 
 func TestCPUWindowRotationLeastHeldAndReusedPID(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	sys := fs.ops()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Sys = sys })
@@ -212,6 +213,7 @@ func TestCPUWindowRotationLeastHeldAndReusedPID(t *testing.T) {
 }
 
 func TestConfinementPinsDescendantsAndThreadsAndSkipsRoots(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	var taskPasses int
 	fs.taskIDs = func(pid int) []int {
@@ -351,6 +353,7 @@ func TestConfinementPinsDescendantsAndThreadsAndSkipsRoots(t *testing.T) {
 }
 
 func TestAdoptSeedsCPUHoldersAfterDaemonRestart(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	sys := fs.ops()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Sys = sys })
@@ -390,6 +393,7 @@ func TestAdoptSeedsCPUHoldersAfterDaemonRestart(t *testing.T) {
 }
 
 func TestLeftoverProcessesAndSweepable(t *testing.T) {
+	t.Parallel()
 	wtRoot := t.TempDir()
 	top := filepath.Join(wtRoot, "r1", "shop-api-fix")
 	outside := filepath.Join(wtRoot, "elsewhere")
@@ -466,6 +470,7 @@ func TestLeftoverProcessesAndSweepable(t *testing.T) {
 }
 
 func TestRetireAndStopRunSweepLeftoverProcesses(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	sys := fs.ops()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
@@ -554,6 +559,7 @@ func TestRetireAndStopRunSweepLeftoverProcesses(t *testing.T) {
 }
 
 func TestMemoryGuardEarlyCheckRefreshCancelAndAdoptSeed(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mem := writeProc(t, dir, "meminfo", meminfoText(500, 0, 16000, 4000))
 	psi := writeProc(t, dir, "pressure", "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
@@ -676,6 +682,7 @@ func TestMemoryGuardEarlyCheckRefreshCancelAndAdoptSeed(t *testing.T) {
 }
 
 func TestRound1ReviewFixes(t *testing.T) {
+	t.Parallel()
 	// 1. confineAgent ignores caller ctx cancellation (WithoutCancel).
 	fs := newFakeSys()
 	sys := fs.ops()

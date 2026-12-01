@@ -46,6 +46,7 @@ func envOf(t *testing.T, log, agent string) map[string]string {
 // Claude's own auto-compaction is capped where the CLI runs: workers and the root carry the window, reviewers (a
 // read-only snapshot) don't, and 0 leaves Claude's default.
 func TestClaudeWorkersAndTheRootCarryTheAutoCompactWindow(t *testing.T) {
+	t.Parallel()
 	envLog := filepath.Join(t.TempDir(), "env.jsonl")
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_ENV_LOG"] = envLog })
 	run := startRun(t, w.device.Mesh, "")

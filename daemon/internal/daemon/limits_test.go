@@ -45,6 +45,7 @@ func (w *reopenWorld) infoTo(t *testing.T, a *v1.Agent, text string) *v1.Message
 // Claude shows a folder-trust dialog for a folder it hasn't seen, and no hook fires before it is answered: the
 // worktree is trusted in ~/.claude.json before the launch, so the agent never waits at it.
 func TestClaudeWorktreeIsTrustedBeforeItsLaunch(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_TRUST_DIALOG"] = "1" })
 	config := filepath.Join(w.home, ".claude.json")
 	if err := os.WriteFile(config, []byte(`{"numStartups": 3, "projects": {"/elsewhere": {"hasTrustDialogAccepted": true}}}`), 0o600); err != nil {
@@ -69,6 +70,7 @@ func TestClaudeWorktreeIsTrustedBeforeItsLaunch(t *testing.T) {
 // A model's own limit moves the agent to the next model of its chain with quota left, in its own conversation, and
 // a model at a limit is passed over when the next agent of the tier starts.
 func TestClaudeModelLimitSwitchesToTheNextModelAndPicksSkipHeldModels(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	w.set(t, "tiers.claude.mid.model", []any{"sonnet", "haiku", "opus"})
 	run := startRun(t, w.device.Mesh, "")
@@ -107,6 +109,7 @@ func TestClaudeModelLimitSwitchesToTheNextModelAndPicksSkipHeldModels(t *testing
 // A limit on the whole account (or one that names no reset) moves no agent down the chain: it is reopened on its
 // own model once the limit is over (here the hold of a limit that named no reset).
 func TestClaudeAccountLimitContinuesAtTheReset(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	w.set(t, "tiers.claude.mid.model", []any{"sonnet", "haiku"})
 	w.set(t, "limits.hold", 1.0)
@@ -128,6 +131,7 @@ func TestClaudeAccountLimitContinuesAtTheReset(t *testing.T) {
 
 // limits.auto: continue never switches model, and off leaves the agent at its limit.
 func TestLimitsAutoContinueAndOff(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	w.set(t, "tiers.claude.mid.model", []any{"sonnet", "haiku"})
 	w.set(t, "limits.hold", 1.0)
@@ -158,6 +162,7 @@ func TestLimitsAutoContinueAndOff(t *testing.T) {
 
 // A root's model is the user's: the pass leaves it at its limit.
 func TestLimitPassLeavesARootAlone(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	w.set(t, "limits.hold", 1.0)
 	run := startRun(t, w.device.Mesh, "")
@@ -173,6 +178,7 @@ func TestLimitPassLeavesARootAlone(t *testing.T) {
 // A reviewer's PreToolUse hook denies a publish command a --disallowedTools prefix would let through, and lets
 // a read run; a worker is not checked.
 func TestClaudeReviewerPublishCommandsAreDenied(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	rev := w.spawnClaude(t, run, "rev", v1.AgentRole_AGENT_ROLE_REVIEWER)

@@ -152,6 +152,7 @@ func TestStopRunTakesTheLockOfAnAgentSpawnedWhileItWasLocking(t *testing.T) {
 // A retired agent whose process was not confirmed stopped (its retire failed or its caller gave up) is stopped by
 // the reopen before it launches again: one process per conversation.
 func TestAReopenStopsTheProcessOfARetiredAgentThatStillHasOne(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -179,6 +180,7 @@ func TestAReopenStopsTheProcessOfARetiredAgentThatStillHasOne(t *testing.T) {
 // A branch another branch stacks on, with commits of its own that were never pushed, is kept (the stacked branch
 // reaches the same commits, so "no other branch has them" would delete it); an untouched stacked branch goes.
 func TestStopRunKeepsAStackedBranchWithItsOwnCommits(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -210,6 +212,7 @@ func TestStopRunKeepsAStackedBranchWithItsOwnCommits(t *testing.T) {
 
 // An agent that exits, or is retired, gives its memory reservation back at once, not after ReserveFor.
 func TestStoppedAgentsGiveTheirMemoryReservationBack(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"retire", "exit"} {
 		t.Run(how, func(t *testing.T) {
 			dir := t.TempDir()
@@ -261,6 +264,7 @@ func TestStoppedAgentsGiveTheirMemoryReservationBack(t *testing.T) {
 
 // A worktree that was deleted from disk is pruned from git's list, or git refuses to delete its branch.
 func TestStopRunDeletesTheUntouchedBranchOfAWorktreeAlreadyGone(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	repo := gitRepo(t)
@@ -277,6 +281,7 @@ func TestStopRunDeletesTheUntouchedBranchOfAWorktreeAlreadyGone(t *testing.T) {
 
 // A message to a stopped agent that has no conversation to resume says so in resume_error (it was empty), plainly.
 func TestAMessageToAStoppedAgentWithNoConversationSaysWhyItDidNotResume(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -298,6 +303,7 @@ func TestAMessageToAStoppedAgentWithNoConversationSaysWhyItDidNotResume(t *testi
 
 // A replayed retire answers what the first call did, not the agent as it is by now.
 func TestAReplayedRetireAnswersWithTheRetiredAgent(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -376,6 +382,7 @@ func TestTwoStopRunsDoNotDeadlockOverAnAgentSpawnedMeanwhile(t *testing.T) {
 // A stopped planner's direct task goes through revive alone: one reopen (not one from the direct-task step and
 // another from the revive, and not a request that outlives a refused resume).
 func TestADirectTaskToAStoppedPlannerWithAReopenPendingRequestsOneReopen(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -411,6 +418,7 @@ func TestADirectTaskToAStoppedPlannerWithAReopenPendingRequestsOneReopen(t *test
 // A refused resume leaves a stopped planner as it was: still planning, its list kept, nothing pending. The task
 // is stored all the same.
 func TestARefusedDirectTaskLeavesAStoppedPlannerPlanning(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -435,6 +443,7 @@ func TestARefusedDirectTaskLeavesAStoppedPlannerPlanning(t *testing.T) {
 // A read-only child's "Direct task" to a stopped parent is not a parent's: it can't end the parent's plan phase
 // or lift its list, as it can't for a running one.
 func TestAChildsDirectTaskDoesNotLiftAStoppedParentsDenyList(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

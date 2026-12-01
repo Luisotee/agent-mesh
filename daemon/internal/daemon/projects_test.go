@@ -16,6 +16,7 @@ import (
 )
 
 func TestListProjectsFindsTheGitFoldersOfReposDirAndTheReposAgentsUsed(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	root := t.TempDir()
 	for _, name := range []string{"shop", "api"} {
@@ -61,6 +62,7 @@ func TestListProjectsFindsTheGitFoldersOfReposDirAndTheReposAgentsUsed(t *testin
 }
 
 func TestListProjectsForOneRepoAddsItsOpenPullRequestsAndBranchesNewestFirst(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	runGit(t, w.repo, "checkout", "-q", "-b", "older")
 	runGit(t, w.repo, "checkout", "-q", "main")
@@ -107,6 +109,7 @@ func TestListProjectsForOneRepoAddsItsOpenPullRequestsAndBranchesNewestFirst(t *
 }
 
 func TestListProjectsForOneRepoFetchesForTheUserButNotForAReadOnlyDevice(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	bare := filepath.Join(filepath.Dir(w.repo), "origin.git")
 	w.setRaw([]byte("[]"))
@@ -135,6 +138,7 @@ func TestListProjectsForOneRepoFetchesForTheUserButNotForAReadOnlyDevice(t *test
 }
 
 func TestListProjectsForOneRepoIsRestrictedToListedReposOnlyForAReadOnlyDevice(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	other := t.TempDir() // a git repo that is in no repos.dir and that no agent used
 	runGit(t, "", "init", "--initial-branch=main", other)
@@ -163,6 +167,7 @@ func TestListProjectsForOneRepoIsRestrictedToListedReposOnlyForAReadOnlyDevice(t
 }
 
 func TestListProjectsForOneRepoKeepsTheListedPathThroughASymlink(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	real := t.TempDir()
 	runGit(t, "", "init", "--initial-branch=main", filepath.Join(real, "app"))
@@ -198,6 +203,7 @@ func readOnlyDevice(t *testing.T, w *prWorld) agentmeshv1connect.MeshServiceClie
 }
 
 func TestAQuickListProjectsCheckFetchesNothingAndStillRefusesWhatIsNoRepo(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	bare := filepath.Join(filepath.Dir(w.repo), "origin.git")
 	w.setRaw([]byte("[]"))

@@ -20,6 +20,7 @@ import (
 
 // StopRun removes a clean worktree; a cross-run follow-up of an asker with a change task must find it again.
 func TestACrossRunChangeTaskToAStoppedAskerRecreatesItsWorktree(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true} })
 	repo := gitRepo(t)
@@ -64,6 +65,7 @@ func TestACrossRunChangeTaskToAStoppedAskerRecreatesItsWorktree(t *testing.T) {
 
 // A reviewer left on the branch of a merged PR, given a change task, moves onto a fresh branch like a worker.
 func TestAStoppedReviewerGivenAChangeTaskLeavesAMergedPRBranch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo, _ := githubBackedRepo(t)
 	var ghResp atomic.Value

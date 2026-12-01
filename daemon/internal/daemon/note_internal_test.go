@@ -11,6 +11,7 @@ import (
 // is a Claude agent's own action, while an OpenCode agent's launch config changes only on a restart, and a running
 // agent cannot resume itself — so it asks its parent.
 func TestBringBackNoteFitsTheKind(t *testing.T) {
+	t.Parallel()
 	claude := &v1.Agent{Name: "shop-api-fix", Kind: "claude"}
 	if got := bringBackNote(claude, "playwright"); !strings.Contains(got, "mesh tools add playwright") {
 		t.Errorf("a claude agent's note = %q", got)

@@ -3,6 +3,7 @@ package daemon
 import "testing"
 
 func TestReviewTaskPRFromBodyReadsTheDaemonsOwnPrefix(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct{ repo, body, want string }{
 		"full url with a head": {"/src/repo", "Review (read-only) of https://github.com/o/repo/pull/7 at abcdef012: review this pull request. Change no files.", "repo#7"},
 		"full url no head":     {"/src/repo", "Review (read-only) of https://github.com/o/repo/pull/7: review this pull request.", "repo#7"},
@@ -19,6 +20,7 @@ func TestReviewTaskPRFromBodyReadsTheDaemonsOwnPrefix(t *testing.T) {
 
 // The regex is coupled to the review task's wording: feed it what reviewTask really builds.
 func TestReviewTaskPRFromBodyReadsWhatReviewTaskBuilds(t *testing.T) {
+	t.Parallel()
 	pr := &prInfo{Number: 7, URL: "https://github.com/o/repo/pull/7", Head: "abcdef0123456789abcdef0123456789abcdef01", Show: "git diff a..b"}
 	for name, s := range map[string]reviewSpec{
 		"fresh":    {pr: pr},

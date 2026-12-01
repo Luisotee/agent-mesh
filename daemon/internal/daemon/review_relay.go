@@ -6,16 +6,20 @@ package daemon
 // head, how many steps) so the root passes no --since and no note, and a step is no round of the PR's
 // (`roundsOf` leaves it out).
 //
-//	step 1: A, a CLI that isn't the author's, reviews the whole PR.
-//	step 2: B, another model family (on any CLI; the author's own CLI, fresh, with none other installed), reviews the whole PR at
-//	        the new head, told which commits fixed an earlier review.
-//	step 3: A again, the same agent, on the fix commits only.
+// Each step's reviewer is its slot of `review.relay` (default: Sonnet, DeepSeek V4.1 Flash, Sonnet), the slot's first
+// entry that is installed, free and has not failed in this step: a reviewer that exited with no report, or hit a limit,
+// sends the same step to the next entry.
+//
+//	step 1: A reviews the whole PR.
+//	step 2: B reviews the whole PR at the new head, told which commits fixed an earlier review.
+//	step 3: slot 3, on the fix commits only: A's own agent again when slot 3 names A's CLI and family, else a fresh one.
 
 import (
 	"context"
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -35,6 +39,7 @@ type relayJob struct {
 	since string
 	reuse *v1.Ask
 	pick  *reviewerPick // the reviewer and model the step chose (relayStep)
+	notes []string      // what the answer tells the root about the choice (a slot's model that is the author's own family, an entry that failed)
 }
 
 // relayStepsOf are a relay's asks on a PR in this run, oldest first.
@@ -87,9 +92,6 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if _, ok := sizes[cm.Size]; !ok {
 		return nil, invalid("size %q: trivial, small or large", cm.Size)
 	}
-	if cm.Tier == "" {
-		cm.Tier = "strong"
-	}
 	top, err := d.repoTop(ctx, m.Repo)
 	if err != nil {
 		return nil, err
@@ -127,34 +129,52 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if n > 0 {
 		job.of = done[0].Id
 	}
+	if cm.Tier == "" {
+		cm.Tier = "strong" // only for a slot entry that names a kind and no model: a named model needs no tier
+	}
 	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
 	off := d.freeModelsOff(r, top)
-	all, _, err := d.pickReviewers(r, "all", cm.Size, cm.Tier, author, nil, top, "")
+	// The entries of this step's slot that already ran without a report: the step goes on to the next one.
+	var failed []reviewerPick
+	for _, a := range steps {
+		if int(a.RelayStep) == job.step && answered(a) == 0 && a.Status != v1.AskStatus_ASK_STATUS_OPEN {
+			for _, mem := range a.Members {
+				if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
+					failed = append(failed, newPick(mem.Kind, mem.Model, false))
+				}
+			}
+		}
+	}
+	slot, err := d.relaySlot(r, job.step)
 	if err != nil {
 		return nil, err
 	}
-	var pick reviewerPick
+	pick, notes, why := d.relaySlotPick(r, slot, failed, cm.Tier, top, off)
+	if pick.Kind == "" && len(failed) > 0 { // every entry ran without a report: the first that can start tries again
+		pick, notes, why = d.relaySlotPick(r, slot, nil, cm.Tier, top, off)
+	}
+	if pick.Kind == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"relay step %d: no entry of its slot (`review.relay`) can review now: %s. Wait, change the setting, or review it yourself",
+			job.step, strings.Join(append(why, "(installed, free and not failed in this step: none)"), "; ")))
+	}
 	note := ""
 	switch job.step {
 	case 1:
-		pick = firstOtherPick(all, author)
 	case 2:
-		first := answeringPick(done[0])
-		pick = d.otherFamilyPick(r, all, first, author, cm.Tier, top, off)
 		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
 	default:
-		pick = answeringPick(done[0])
-		if !slices.ContainsFunc(all, func(p reviewerPick) bool { return p.Kind == pick.Kind }) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-				"step 3 asks %s again, and it is not installed and free now (`mesh models`): wait for it, or review the fix commits yourself (`git diff %s..%s`)",
-				pick.Kind, short(done[0].Head), short(pr.Head)))
-		}
-		job.reuse, job.since = done[0], done[0].Head
 		note = fmt.Sprintf("commits %s..%s fixed an earlier review; don't re-report what they fixed unless the fix is wrong", short(done[0].Head), short(pr.Head))
+		first := answeringPick(done[0])
+		job.since = done[0].Head
+		if first.Kind == pick.Kind && first.Family == pick.Family {
+			job.reuse = done[0]
+		}
 	}
-	if pick.Kind == "" {
-		return nil, invalid("no CLI to review with: none is installed and free (`mesh models`)")
+	if af := author.family(); af != "" && pick.Family == af {
+		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `review.relay` names it, so it is used as a fresh session with its own context", job.step, pick.Family))
 	}
+	job.notes = notes
 	job.pick = &pick
 	cm.Reviewers = pick.Kind
 	if note != "" {
@@ -178,63 +198,67 @@ func answeringPick(a *v1.Ask) reviewerPick {
 	return reviewerPick{}
 }
 
-// firstOtherPick is step 1's reviewer: the first pick of another CLI than the author's, and of another family when
-// one is there, else the first of another CLI, else the first.
-func firstOtherPick(all []reviewerPick, author reviewerAuthor) reviewerPick {
-	af := author.family()
-	for _, p := range all {
-		if p.Kind != author.Kind && p.Family != af {
-			return p
+// relaySlot is the entries of step n's slot of `review.relay` (the last slot serves a step beyond the list).
+func (d *Daemon) relaySlot(r store.Reader, step int) ([]string, error) {
+	v, err := d.Setting(r, "review.relay")
+	if err != nil {
+		return nil, err
+	}
+	slots, _ := v.([]any)
+	if len(slots) == 0 {
+		return nil, invalid("review.relay has no slot")
+	}
+	sl, _ := slots[min(step, len(slots))-1].([]any)
+	var out []string
+	for _, x := range sl {
+		if e, ok := x.(string); ok {
+			out = append(out, e)
 		}
 	}
-	for _, p := range all {
-		if p.Kind != author.Kind {
-			return p
-		}
-	}
-	if len(all) > 0 {
-		return all[0]
-	}
-	return reviewerPick{}
+	return out, nil
 }
 
-// otherFamilyPick is step 2's reviewer: a model of another family than the one that reviewed in step 1, on any CLI
-// (OpenCode's Hy4 after its DeepSeek is one) but another CLI first, the author's family last, Claude after the CLIs that cost nothing
-// against its plan. With none left, the author's own CLI in a fresh session, else step 1's again.
-func (d *Daemon) otherFamilyPick(r store.Reader, all []reviewerPick, first reviewerPick, author reviewerAuthor, tier, top, off string) reviewerPick {
-	kinds := make([]string, 0, len(all))
-	for _, p := range all {
-		kinds = append(kinds, p.Kind)
-	}
-	rank := func(k string) int {
-		r := 1
-		switch {
-		case k == "claude":
-			r = 2
-		case k == author.Kind:
-			r = 3
+// relaySlotPick is the first entry of a slot that can review now: its CLI is installed and not held, the model it names
+// (or the kind's pick at the tier) is allowed and not held, and it is not one that already ran in this step without a
+// report (failed). The author's family does not exclude it: the setting names it. why says what passed an entry by.
+func (d *Daemon) relaySlotPick(r store.Reader, slot []string, failed []reviewerPick, tier, top, off string) (pick reviewerPick, notes, why []string) {
+	for _, e := range slot {
+		k, model := splitSlot(e)
+		if !d.installed(k) {
+			why = append(why, k+" is not installed")
+			continue
 		}
-		if k == first.Kind {
-			r += 10 // another CLI is another harness: the same CLI on another family only when no other CLI has one
+		if slices.ContainsFunc(failed, func(f reviewerPick) bool {
+			return f.Kind == k && (model == "" || f.Model == model || f.Family == modelFamily(k, model))
+		}) {
+			why = append(why, e+" already ran in this step without a report")
+			continue
 		}
-		return r
-	}
-	sort.SliceStable(kinds, func(i, j int) bool { return rank(kinds[i]) < rank(kinds[j]) })
-	taken := map[string]bool{first.Family: true}
-	for _, k := range kinds {
-		if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok && p.Family != first.Family && p.Family != author.family() {
-			return p
+		var p reviewerPick
+		if model != "" {
+			var w string
+			if p, w = d.pinnedPick(r, k, model, top, off); w != "" {
+				why = append(why, w)
+				continue
+			}
+		} else {
+			if ok, w := d.kindAvailable(r, k, tier, top, off); !ok {
+				if w != "" {
+					why = append(why, w)
+				}
+				continue
+			}
+			var ok bool
+			if p, ok = d.resolvePick(r, k, tier, top, off, map[string]bool{}, reviewerAuthor{}); !ok {
+				continue
+			}
 		}
-	}
-	for _, k := range kinds { // only the author's family is left
-		if p, ok := d.resolvePick(r, k, tier, top, off, taken, reviewerAuthor{}); ok && p.Family != first.Family {
-			return p
+		if len(why) > 0 {
+			notes = append(notes, "relay slot: "+strings.Join(why, "; ")+": takes "+e)
 		}
+		return p, notes, nil
 	}
-	if author.Kind != "" {
-		return newPick(author.Kind, "", false) // no other family installed: the author's own CLI, in a fresh session
-	}
-	return first
+	return reviewerPick{}, nil, why
 }
 
 // relayHint is the line under a relay step's result: what the root does next.

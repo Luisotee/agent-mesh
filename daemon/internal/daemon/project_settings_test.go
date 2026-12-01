@@ -19,6 +19,7 @@ import (
 // head's code), where a worker, which works on its own repo, does. The fake runs project hooks the way Claude Code
 // does unless `--setting-sources` leaves the project out.
 func TestAReadOnlyClaudeAgentDoesNotRunTheHeadsProjectHooks(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t)
 	repo := gitRepo(t)

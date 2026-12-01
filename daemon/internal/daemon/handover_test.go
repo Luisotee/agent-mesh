@@ -34,6 +34,7 @@ func handoverPlannerNamed(t *testing.T, w *reviewWorld, slug string) *v1.Agent {
 // the two, and leaves the planner read-only; sending between them works both ways, and retiring the executor retires
 // the planner.
 func TestApproveHandsAPlanToAnotherCLI(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, fastPass)
 	ctx := context.Background()
 	p := handoverPlanner(t, w)
@@ -88,6 +89,7 @@ func TestApproveHandsAPlanToAnotherCLI(t *testing.T) {
 
 // A stopped planner is not handed over, and --keep-model goes with approving the planner itself.
 func TestApproveKindRefusesAStoppedPlannerAndKeepModel(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, fastPass)
 	ctx := context.Background()
 	p := handoverPlanner(t, w)
@@ -108,6 +110,7 @@ func TestApproveKindRefusesAStoppedPlannerAndKeepModel(t *testing.T) {
 
 // Approving a plan onto another CLI on an agent that is not planning is refused.
 func TestApproveKindRefusedOnANonPlanner(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, fastPass)
 	ctx := context.Background()
 	a := w.spawnUnder(t, w.asRoot, "exec", &v1.SpawnAgentRequest{About: "test worker", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: "claude", Tier: "mid"})

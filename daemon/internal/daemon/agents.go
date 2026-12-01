@@ -943,6 +943,18 @@ func mayStart(c v1.ActorClass, role v1.AgentRole) bool {
 	return false
 }
 
+// worktreeAddLocks serialize `git worktree add` by repo: two at once in one repo read each other's half-written
+// `.git/worktrees/<name>` ("failed to read …/commondir") and one fails, as a burst of spawns into one repo does.
+var worktreeAddLocks sync.Map // repo top dir -> *sync.Mutex
+
+// addWorktree runs `git worktree add <args>` in the repo, one at a time per repo.
+func addWorktree(ctx context.Context, top string, args ...string) (string, error) {
+	mu, _ := worktreeAddLocks.LoadOrStore(top, new(sync.Mutex))
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
+	return git(ctx, top, append([]string{"worktree", "add"}, args...)...)
+}
+
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	out, err := cmd.CombinedOutput()
@@ -1318,7 +1330,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err := os.MkdirAll(filepath.Dir(worktree), 0o700); err != nil {
 		return nil, err
 	}
-	if _, err := git(ctx, top, "worktree", "add", "-b", branch, worktree, base); err != nil {
+	if _, err := addWorktree(ctx, top, "-b", branch, worktree, base); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	d.includeInto(ctx, top, worktree)

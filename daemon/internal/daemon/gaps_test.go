@@ -16,6 +16,7 @@ import (
 )
 
 func TestRenameRunChangesTheTitleAndLogsIt(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	rename := func(c interface {
@@ -68,6 +69,7 @@ func TestRenameRunChangesTheTitleAndLogsIt(t *testing.T) {
 }
 
 func TestARunStartedWithItsOwnAutonomyReplacesTheRepoListsInItsBrief(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	brief := func(run *v1.Run, root string) string {
@@ -130,6 +132,7 @@ func TestARunStartedWithItsOwnAutonomyReplacesTheRepoListsInItsBrief(t *testing.
 }
 
 func TestListPullRequestsSaysWhyGitHubCannotBeRead(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	problem := func() string {
@@ -176,6 +179,7 @@ func TestListPullRequestsSaysWhyGitHubCannotBeRead(t *testing.T) {
 }
 
 func TestGetAgentListsTheModelsItRanOn(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	add := func(ev *v1.Event) {
@@ -227,6 +231,7 @@ func awaitLiveApp(t *testing.T, w *prWorld, app *connect.ServerStreamForClient[v
 }
 
 func TestOpenViewReachesOnlyTheAppsOfADevice(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -298,6 +303,7 @@ func mustValue(t *testing.T, v any) *structpb.Value {
 }
 
 func TestAnAgentCannotSetOpenViewsAndAskingForViewsIsRateLimited(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	root := w.as(w.rootTok)
@@ -335,6 +341,7 @@ func TestAnAgentCannotSetOpenViewsAndAskingForViewsIsRateLimited(t *testing.T) {
 
 // A retry of an applied request (the same mutation id) gets its first answer and uses up none of the agent's turns.
 func TestARetriedOpenViewIsNotLimited(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	root := w.as(w.rootTok)
@@ -354,6 +361,7 @@ func TestARetriedOpenViewIsNotLimited(t *testing.T) {
 }
 
 func TestOpenViewLooksForTheTargetInsideTheRunNamed(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	other := startRun(t, w.device.Mesh, "")
@@ -388,6 +396,7 @@ func TestOpenViewLooksForTheTargetInsideTheRunNamed(t *testing.T) {
 // The messages, plan and pr views: the daemon resolves the target, so the frame names ids; a plan or a pull request there is not
 // is refused, and a pull request is looked for in the run named only.
 func TestOpenViewNamesMessagesAPlanAndAPullRequest(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	app, err := w.device.Mesh.SubscribeEvents(ctx, connect.NewRequest(&v1.SubscribeEventsRequest{Activity: true}))

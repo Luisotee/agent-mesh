@@ -11,6 +11,7 @@ import (
 )
 
 func TestClaudeCallCostPrices(t *testing.T) {
+	t.Parallel()
 	const m = int64(1_000_000)
 	cases := []struct {
 		name                     string
@@ -41,6 +42,7 @@ func TestClaudeCallCostPrices(t *testing.T) {
 // A cold resume is a Claude cache story: an OpenCode call that writes cache after a long pause is not one, and its
 // writes count in the tokens (and the total) like any CLI's.
 func TestTallyCountsOpenCodeCacheWritesButNeverAsACold(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	calls := []costCall{
 		{t: t0, model: "p/m", cli: "opencode", input: 100, w5: 30_000, output: 50},
@@ -59,6 +61,7 @@ func TestTallyCountsOpenCodeCacheWritesButNeverAsACold(t *testing.T) {
 }
 
 func TestTokenTotalLeavesCacheReadsApart(t *testing.T) {
+	t.Parallel()
 	if got := tokenTotal(10, 20, 30, 40); got != 100 {
 		t.Fatalf("tokenTotal = %d", got)
 	}
@@ -74,6 +77,7 @@ func TestTokenTotalLeavesCacheReadsApart(t *testing.T) {
 
 // The lists GetCost no longer fills say so to every client, not only in a comment.
 func TestTheEmptiedTokenListsAreMarkedDeprecated(t *testing.T) {
+	t.Parallel()
 	file := v1.File_agentmesh_v1_report_proto
 	for _, name := range []protoreflect.Name{"TokenKindCost", "TokenModelPhaseCost"} {
 		md := file.Messages().ByName(name)
@@ -92,6 +96,7 @@ func TestTheEmptiedTokenListsAreMarkedDeprecated(t *testing.T) {
 
 // The 5m share counts only Claude's writes: an OpenCode call's cache write sits in w5 with no TTL behind it.
 func TestWrite5mShareIsClaudesOnly(t *testing.T) {
+	t.Parallel()
 	tally := newCostTally(true)
 	tokens := newCostTally(false)
 	tally.add("c", costCall{model: "claude-opus-5-5", w1: 300, w5: 100}, "worker", agentKey{name: "a"}, "", false, false, false, "", "", "", "")
@@ -114,6 +119,7 @@ func TestWrite5mShareIsClaudesOnly(t *testing.T) {
 // A call is placed on the model and the effort the agent ran at then (a switch changes both), and the verdict rows
 // are per effort as well.
 func TestCostKeepsTheEffortWithTheModelAndTheVerdicts(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	seg := &costSegment{models: []modelMark{
 		{model: "opus", effort: "high"},

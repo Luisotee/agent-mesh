@@ -9,6 +9,7 @@ import (
 )
 
 func TestAReviewersDoorbellNamesTheReviewerCard(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{rt: &runtime{cfg: AgentConfig{Share: "/share"}}}
 	got := d.protocolPointer(&v1.Agent{Role: v1.AgentRole_AGENT_ROLE_REVIEWER})
 	if want := filepath.Join("/share", "protocol", "REVIEWER.md"); !strings.Contains(got, want) {
@@ -20,6 +21,7 @@ func TestAReviewersDoorbellNamesTheReviewerCard(t *testing.T) {
 }
 
 func TestAskSlugIsAskAndTheBodysWordsCutToTwentyCharacters(t *testing.T) {
+	t.Parallel()
 	for body, want := range map[string]string{
 		"Where is the retry logic, exactly?": "ask-where-is-the-ret",
 		"short":                              "ask-short",
@@ -33,6 +35,7 @@ func TestAskSlugIsAskAndTheBodysWordsCutToTwentyCharacters(t *testing.T) {
 }
 
 func TestReviewTaskReadsLikeBinMeshsWithTheDaemonsWaitLine(t *testing.T) {
+	t.Parallel()
 	pr := &prInfo{Number: 7, URL: "https://github.com/o/r/pull/7", Head: "abcdef0123456789", Show: "git diff 1111111..abcdef012"}
 	fresh := reviewTask(reviewSpec{pr: pr, kind: "claude", level: "high"})
 	for _, want := range []string{"Review (read-only) of https://github.com/o/r/pull/7 at abcdef012:", "Its head is checked out in your worktree",

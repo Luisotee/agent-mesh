@@ -466,6 +466,12 @@ func (d *Daemon) settleLimitedMember(tx *store.Tx, a *v1.Agent, until time.Time,
 		line += " until " + until.UTC().Format(time.RFC3339)
 	}
 	line += ", and " + reason
+	if ask.Kind == v1.AskKind_ASK_KIND_REVIEW && ask.Collected && !ask.Starting && replacedIn(ask) < stuckReplacements {
+		// Another CLI takes the place of a limited reviewer: marked here, done by replaceStuckReviewers (which settles it
+		// as limited when none can).
+		ask.Members[idx].Type, ask.Members[idx].Line = "limited", line
+		return nil, tx.PutAsk(ask)
+	}
 	return d.settleMember(tx, ask, idx, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "limited", line, "")
 }
 
