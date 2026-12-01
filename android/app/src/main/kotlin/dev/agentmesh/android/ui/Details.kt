@@ -85,10 +85,10 @@ fun DetailsSheet(
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onDismiss(); onSend() }, Modifier.fillMaxWidth().testTag("details-send")) { Text("Send a message…") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { action = AgentAction.StopAgent(agent.id, agent.name) }, enabled = live, modifier = Modifier.weight(1f).testTag("details-stop")) { Text("Shut down…") }
-                        OutlinedButton(onClick = { action = AgentAction.RetireAgent(agent.id, agent.name) }, enabled = live, modifier = Modifier.weight(1f).testTag("details-retire")) { Text("Retire") }
-                    }
+                    if (live) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { action = AgentAction.StopAgent(agent.id, agent.name) }, modifier = Modifier.weight(1f).testTag("details-stop")) { Text("Shut down…") }
+                        OutlinedButton(onClick = { action = AgentAction.RetireAgent(agent.id, agent.name) }, modifier = Modifier.weight(1f).testTag("details-retire")) { Text("Retire") }
+                    } else OutlinedButton(onClick = { action = AgentAction.ResumeAgent(agent.id, agent.name) }, Modifier.fillMaxWidth().testTag("details-resume")) { Text("Resume…") }
                 }
             }
         }
