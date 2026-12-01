@@ -6,7 +6,7 @@
 //
 // The command is read with a small quote-aware scan: a `>` or a `cd` inside a quoted string is text, a redirect glued
 // to a word (`cmd>file`) counts, and a quoted target (`> "$D/x"`) or `cd` argument is read whole. A relative target is
-// resolved against the last `cd` of the same command; a `cd` whose target can't be read (a variable, a substitution,
+// resolved against the `cd`s before it in the same command; a `cd` whose target can't be read (a variable, a substitution,
 // `cd -`) leaves the base unknown, and a relative redirect after it is refused rather than assumed to be in the
 // worktree. A path a variable spells in the target itself is left alone, and a command that writes through a tool the
 // guard does not read (a script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a
@@ -86,28 +86,6 @@ const redirects = (command) => {
   for (const m of maskQuotes(command).matchAll(OPERATOR)) out.push(readArg(command, m.index + m[0].length))
   return out
 }
-const CD = /(?:^|[\s;&|()])cd\s+/g
-// cdBase is the directory relative targets are written in (resolved through every readable `cd` of the command), and
-// whether every `cd` could be read.
-const cdBase = (command, cwd) => {
-  let dir = cwd
-  let ok = true
-  for (const m of maskQuotes(command).matchAll(CD)) {
-    const arg = readArg(command, m.index + m[0].length)
-    if (!arg || arg === "-" || arg.includes("$") || arg.includes("`")) {
-      ok = false
-      continue
-    }
-    let t = arg
-    if (t === "~" || t.startsWith("~/")) t = (process.env.HOME || "") + t.slice(1)
-    else if (t.startsWith("~")) {
-      ok = false
-      continue
-    }
-    dir = t.startsWith("/") ? t : dir + "/" + t
-  }
-  return { dir: ok ? norm(dir) : dir, ok }
-}
 // scratch is where a worker may write outside its worktree: TMPDIR when the adapter would accept it (absolute, not /
 // and not HOME, which would widen this to everything), /tmp and /var/tmp.
 const scratch = () => {
@@ -185,6 +163,28 @@ const simples = (command) => {
   return out
 }
 const WRAPPERS = new Set(["sudo", "command", "env", "time", "nice", "nohup", "exec", "builtin", "xargs"])
+// stripWrappers drops the leading assignments and wrappers (`FOO=1 sudo`) off a simple command's words.
+const stripWrappers = (w) => {
+  while (w.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0].text) || WRAPPERS.has(w[0].text.split("/").pop()))) w = w.slice(1)
+  return w
+}
+// stepDir is the directory after a simple command, which only a `cd` changes: its target resolved against the
+// directory before it, and whether that is known (a variable, a substitution, `cd -` and `~user` leave it unknown, and a
+// relative path is then not judged).
+const stepDir = (w, dir, known) => {
+  if (!w.length || w[0].text !== "cd") return { dir, known }
+  const t = w.slice(1).find((a) => !a.text.startsWith("-"))
+  if (!t) return { dir, known }
+  const next = resolveIn(t, dir, known)
+  return next ? { dir: next, known: true } : { dir, known: false }
+}
+// resolveIn is a word as an absolute path, "" when it can't be resolved (dynamic, `~user`, or relative to an unknown dir).
+const resolveIn = (w, base, baseKnown) => {
+  if (w.dyn || !w.text || w.text === "-" || (w.text.startsWith("~") && w.text !== "~" && !w.text.startsWith("~/"))) return ""
+  const t = expand(w.text)
+  if (t.startsWith("/")) return norm(t)
+  return baseKnown ? norm(base + "/" + t) : ""
+}
 // Every git subcommand that changes the working tree, the index or the branch the checkout is on.
 const GIT_WRITES = new Set([
   "checkout", "switch", "restore", "reset", "clean", "stash", "apply", "am", "merge", "rebase", "cherry-pick",
@@ -204,26 +204,15 @@ const expand = (t) => (t === "~" || t.startsWith("~/") ? (process.env.HOME || ""
 const repoWrite = (command, cwd, repo, allow) => {
   let dir = cwd
   let known = true
-  const resolve = (w, base, baseKnown) => {
-    if (w.dyn || !w.text) return ""
-    const t = expand(w.text)
-    if (t.startsWith("/")) return norm(t)
-    return baseKnown ? norm(base + "/" + t) : ""
-  }
+  const resolve = resolveIn
   const inRepo = (path) => path && under(path, repo) && !allow.some((d) => under(path, d))
   for (const seg of simples(command)) {
-    let w = words(seg)
-    while (w.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0].text) || WRAPPERS.has(w[0].text.split("/").pop()))) w = w.slice(1)
+    const w = stripWrappers(words(seg))
     if (!w.length) continue
     const cmd = w[0].text.split("/").pop()
     const args = w.slice(1)
     if (cmd === "cd") {
-      const t = args.find((a) => !a.text.startsWith("-"))
-      const next = t ? resolve(t, dir, known) : ""
-      if (next) {
-        dir = next
-        known = true
-      } else if (t) known = false
+      ;({ dir, known } = stepDir(w, dir, known))
       continue
     }
     const plain = []
@@ -298,27 +287,32 @@ export const EditGuard = async (ctx) => ({
         )
       }
     }
-    const { dir, ok } = cdBase(command, cwd)
-    for (const target of redirects(command)) {
-      // A descriptor, a discarded path, or one a variable or a command substitution spells: not resolvable here.
-      if (!target || target === "-" || target.startsWith("&") || target.includes("$") || target.includes("`")) continue
-      let path = target
-      if (path === "~" || path.startsWith("~/")) path = (process.env.HOME || "") + path.slice(1)
-      if (!path.startsWith("/")) {
-        if (!ok) {
-          throw new Error(
-            "agent-mesh: refused, this command writes " +
-              target +
-              " after a `cd` whose target I can't read; write with an absolute path inside your worktree, or under " +
-              "$AGENT_MESH_RUN_DIR for plans and reports.",
-          )
+    // Each redirect is resolved against the directory in effect where it stands: the `cd`s before it in the line.
+    let dir = cwd
+    let ok = true
+    for (const seg of simples(command)) {
+      for (const target of redirects(seg)) {
+        // A descriptor, a discarded path, or one a variable or a command substitution spells: not resolvable here.
+        if (!target || target === "-" || target.startsWith("&") || target.includes("$") || target.includes("`")) continue
+        let path = target
+        if (path === "~" || path.startsWith("~/")) path = (process.env.HOME || "") + path.slice(1)
+        if (!path.startsWith("/")) {
+          if (!ok) {
+            throw new Error(
+              "agent-mesh: refused, this command writes " +
+                target +
+                " after a `cd` whose target I can't read; write with an absolute path inside your worktree, or under " +
+                "$AGENT_MESH_RUN_DIR for plans and reports.",
+            )
+          }
+          path = dir + "/" + path
         }
-        path = dir + "/" + path
+        path = norm(path)
+        if (devices.some((d) => under(path, d))) continue
+        if (allow.some((d) => under(path, d))) continue
+        throw refuse(target)
       }
-      path = norm(path)
-      if (devices.some((d) => under(path, d))) continue
-      if (allow.some((d) => under(path, d))) continue
-      throw refuse(target)
+      ;({ dir, known: ok } = stepDir(stripWrappers(words(seg)), dir, ok))
     }
   },
 })

@@ -514,7 +514,8 @@ func TestTheEditGuardRefusesAShellCommandThatWritesTheRepo(t *testing.T) {
 		`touch ` + wt + `/x`, `dd if=` + repo + `/f of=/tmp/x`, `echo "git -C ` + repo + ` checkout ."`, `echo "rm ` + repo + `/f"`,
 		`cp a $DEST`, `cd $SOMEWHERE && git checkout .`, `cp ` + repo + `/a ` + run + `/a`, `cd ` + repo + ` && cd ` + wt + ` && git reset --hard`,
 		`git status && git log -1`, `cd ` + repo + ` && cat f.go | grep x`, `cd ` + repo + ` && cp f ` + wt + `/f`,
-		`git -C ` + repo + `-other checkout .`, `ls ` + repo + ` > /tmp/ls`, `go test ./... 2>&1 | tail`,
+		`go test ./... > test.log; cd ` + repo + `; git status`, `echo x > f; cd ` + repo + ` && git log -1`,
+		`cd ` + repo + ` && git diff; cd ` + wt + ` && echo x > f`, `git -C ` + repo + `-other checkout .`, `ls ` + repo + ` > /tmp/ls`, `go test ./... 2>&1 | tail`,
 	}
 	script := `import(process.argv[1]).then(async (m) => {
   const hook = (await m.EditGuard({ directory: process.argv[3] }))["tool.execute.before"]
