@@ -1,0 +1,127 @@
+import { useCallback, useRef, useState } from 'react'
+import { checkModels } from '@/actions'
+import type { MenuEntry } from '@/components/ui/menu'
+import { cliName } from '@/cli'
+import type { HostRuntime } from '@/model'
+import { EFFORTS, currentModel, familiesOf, modelLabel, providersOf } from '@/models'
+import { VENDOR_NAME, modelVendor, vendorOfModel, type Vendor } from '@/vendor'
+import { VendorIcon } from './vendor-icon'
+
+type Listed = Parameters<typeof familiesOf>[0]
+
+/**
+ * The host's own model lists (`CheckModels`, one read for every CLI), read the first time a picker is used and not for every
+ * composer drawn. `load` is safe to call on every hover, open and click: it asks once per `scope`, and again after a failed
+ * read (the host may only have been busy). The answer of an earlier scope never fills the list of a later one.
+ */
+export function useModelsRead(host: HostRuntime, scope = '') {
+  const [listed, setListed] = useState<Listed>([])
+  const [loading, setLoading] = useState(false)
+  const asked = useRef('')
+  const load = useCallback(() => {
+    const key = `${host.info.id}/${scope}`
+    if (asked.current === key) return
+    asked.current = key
+    setLoading(true)
+    checkModels(host.client).then(
+      (r) => {
+        if (asked.current !== key) return
+        setListed(r.kinds)
+        setLoading(false)
+      },
+      () => {
+        if (asked.current !== key) return
+        asked.current = ''
+        setLoading(false)
+      },
+    )
+  }, [host, scope])
+  return { listed, loading, load }
+}
+
+export type ModelMenuInput = {
+  /** The CLIs to choose between: more than one makes them the top level, each opening its models. */
+  kinds: string[]
+  /** What is chosen now (a live agent's own). */
+  kind: string
+  model: string
+  effort: string
+  /** A draft: the models and the effort may be left to the CLI ("Default"), and a model of another CLI changes the CLI too. */
+  draft?: boolean
+  modelsOf(kind: string): string[]
+  loading?: boolean
+  /** A model chosen, with the CLI it belongs to; an empty model is the CLI's own. */
+  onModel(kind: string, model: string): void
+  onEffort(effort: string): void
+  /** "Other model…", for a model id the lists don't have. */
+  onOther?(): void
+}
+
+const LOADING = { loading: 'Reading the models' } as const
+
+/** The models of a CLI under the vendors that make them (a model of no known vendor goes under the CLI's own). */
+function providerGroups(kind: string, model: string, models: string[]): Array<{ vendor: Vendor; models: string[] }> {
+  const own = modelVendor(kind, '')
+  return providersOf(kind, model, models)
+    .map((vendor) => ({ vendor, models: models.filter((m) => vendorOfModel(m) === vendor || (vendorOfModel(m) === 'other' && vendor === own)) }))
+    .filter((g) => g.models.length > 0)
+}
+
+/**
+ * The cascading menu of the model chips (a draft's and a live agent's): the CLIs at the top, or when the CLI is fixed its
+ * providers (its models, when it has one provider), each opening a second menu with the models, then an Effort submenu and,
+ * for a live agent, "Other model…". Pure: the chips own the host calls, so a pick is one callback.
+ */
+export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
+  const tail: MenuEntry[] = [
+    'separator',
+    {
+      label: 'Effort',
+      hint: o.effort || (o.draft ? 'default' : undefined),
+      submenu: [
+        ...(o.draft ? [{ label: 'Default', checked: !o.effort, onSelect: () => o.onEffort('') } as const] : []),
+        ...EFFORTS.map((x): MenuEntry => ({ label: x, checked: o.effort === x, onSelect: () => o.onEffort(x) })),
+      ],
+    },
+    ...(o.onOther ? [{ label: 'Other model…', onSelect: o.onOther } as const] : []),
+  ]
+  const modelRow = (k: string, m: string, current: string | undefined): MenuEntry => ({ label: modelLabel(m), checked: m === current, onSelect: () => o.onModel(k, m) })
+  const defaultRow = (k: string): MenuEntry => ({ label: 'Default', hint: 'the CLI\'s own', checked: k === o.kind && !o.model, onSelect: () => o.onModel(k, '') })
+
+  if (o.kinds.length > 1) {
+    const top = o.kinds.map((k): MenuEntry => {
+      const here = k === o.kind
+      const models = o.modelsOf(k)
+      const current = here ? currentModel(o.model, models) : undefined
+      const groups = providerGroups(k, '', models)
+      return {
+        label: cliName(k),
+        icon: <VendorIcon kind={k} vendor={here ? modelVendor(k, o.model) : undefined} decorative />,
+        hint: here ? modelLabel(o.model) : undefined,
+        submenu: [
+          defaultRow(k),
+          ...(groups.length > 1
+            ? groups.flatMap((g): MenuEntry[] => [{ heading: VENDOR_NAME[g.vendor] }, ...g.models.map((m) => modelRow(k, m, current))])
+            : models.map((m) => modelRow(k, m, current))),
+          ...(o.loading ? [LOADING] : []),
+        ],
+      }
+    })
+    return [...top, ...tail]
+  }
+
+  const k = o.kinds[0] ?? o.kind
+  const models = o.modelsOf(k)
+  const current = currentModel(o.model, models)
+  const groups = providerGroups(k, o.model, models)
+  const top: MenuEntry[] =
+    groups.length > 1
+      ? groups.map((g): MenuEntry => ({
+          label: VENDOR_NAME[g.vendor],
+          icon: <VendorIcon kind={k} vendor={g.vendor} decorative />,
+          hint: current && g.models.includes(current) ? modelLabel(current) : undefined,
+          submenu: g.models.map((m) => modelRow(k, m, current)),
+        }))
+      : models.map((m) => modelRow(k, m, current))
+  return [...(o.draft ? [defaultRow(k)] : []), ...top, ...(o.loading ? [LOADING] : []), ...tail]
+}

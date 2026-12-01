@@ -154,7 +154,7 @@ export interface QuotaLine {
   resetsIn?: string
 }
 
-/** A provider's bars, under its mark. */
+/** A provider's windows, under its mark. */
 export interface QuotaSection {
   vendor: Vendor
   name: string
@@ -186,7 +186,7 @@ function rowIsUsed(r: AgyRow, tiers: AgyTier[]): boolean {
 }
 
 /**
- * What the sidebar's footer shows of the quota, a section per provider: Claude's windows (the short ones, "5h" and "7d")
+ * What the sidebar's footer shows of the quota, a section per provider (one row each, drawn from its fullest window: `quotaWorst`; OpenCode's free models have no percent and stay in Usage and cost): Claude's windows (the short ones, "5h" and "7d")
  * and the agy rows a tier of the chain starts on (the row the host matched to the tier, else the names compared here; when none matches, the fullest row stands for agy). The minor ones (Claude's Opus and Sonnet windows, an agy pool no tier
  * uses) are left out until one is at the reserve; Usage and cost has them all. With no reading, no sections.
  */
@@ -207,11 +207,13 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
   if (agy.length > 0) sections.push({ vendor: 'gemini', name: 'agy', lines: agy })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt }))
   if (go.length > 0) sections.push({ vendor: 'opencode', name: 'OpenCode Go', lines: go })
-  if (v.freeLimits.length > 0) {
-    const free: QuotaLine[] = v.freeLimits.slice(0, 3).map((f) => ({ label: f.model.replace(/^opencode\//, '').replace(/-free$/, ''), title: `OpenCode ${f.model}: ${f.hits} hit(s) this week`, used: 0, atReserve: false, reserve: 100, reviewsOnly: false, resetsAt: f.resetsAt, resetsIn: `${f.hits} hit(s)` }))
-    sections.push({ vendor: 'opencode', name: 'Free models', lines: free })
-  }
   return { reserve: v.reserve, sections }
+}
+
+/** The window a provider's footer row is drawn from: one used up, then one at the reserve or kept for reviews, then the fullest. */
+export function quotaWorst(lines: QuotaLine[]): QuotaLine {
+  const rank = (l: QuotaLine) => (l.used >= 100 ? 2 : l.atReserve || l.reviewsOnly ? 1 : 0)
+  return lines.reduce((w, l) => (rank(l) > rank(w) || (rank(l) === rank(w) && l.used > w.used) ? l : w))
 }
 
 /** When a window resets, as a span from `now` ("resets in 2 h 10 min") within a day, else the day and time. */

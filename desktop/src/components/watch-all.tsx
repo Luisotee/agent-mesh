@@ -10,7 +10,7 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { ago, activityMs, dockTiles, sameTile, type Tile } from '@/dock'
 import { joinWaiting, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
-import { useHostViews, useNow } from '@/hooks'
+import { useHostViews, useNow, useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import { Chip, Chips } from '@/components/ui/chip'
@@ -19,7 +19,7 @@ import type { HostState } from '@/store'
 import { fromTail } from '@/transcript'
 import { tailLines, type TailLine } from '@/watch'
 import { AnswerForm } from './messages-panel'
-import { StateIcon } from './state-icon'
+import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
 
 /**
@@ -88,6 +88,7 @@ function useStoreOf<T>(host: HostRuntime | undefined, select: (s: HostState) => 
 const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile; host?: HostRuntime; now: number; many: boolean }) {
   const app = useApp()
   const a = tile.agent
+  const workers = useWorkersBusy(tile.hostId, a)
   const tail = useTail(host, a.id, a.state)
   // Read from the host's store, so a plan that arrives or a PR that merges moves the tile at once.
   const rows = useStoreOf(host, (s) => s.waiting)
@@ -106,7 +107,7 @@ const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile;
       {/* The project's hue along the top, as on a dock tile; the border stays free for waiting and failed. */}
       <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-identity" />
       <header className="flex items-center gap-1.5 border-b px-3 py-2">
-        <StateIcon agent={a} />
+        <AgentStateIcon hostId={tile.hostId} agent={a} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
         <Badge>{roleLabel(a)}</Badge>
         <Tip label="Show beside the open agent">
@@ -129,7 +130,7 @@ const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile;
           <Chip>{BUCKET_LABEL[bucket]}</Chip>
         </Chips>
         {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
-        <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait)}</span>
+        <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait, workers)}</span>
         <ul aria-label="Recent" className="mt-1 flex flex-col gap-1 text-xs leading-snug">
           {tail.lines.map((l) => (
             <li key={l.id} className={cn('line-clamp-2', l.who === 'tools' && 'text-muted-foreground', l.who === 'you' && 'text-primary', l.who === 'mesh' && 'text-muted-foreground italic')}>

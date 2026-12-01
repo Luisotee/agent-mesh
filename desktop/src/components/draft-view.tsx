@@ -1,9 +1,9 @@
 import { ChevronDown, Send } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { checkModels, setSetting } from '@/actions'
+import { setSetting } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
-import { ActionMenu, type MenuEntry } from '@/components/ui/menu'
+import { ActionMenu } from '@/components/ui/menu'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { useApp, useAppState, useHostState } from '@/context'
 import { cliKinds, cliName, hostClis } from '@/cli'
@@ -11,11 +11,12 @@ import { repoName } from '@/derive'
 import { draftProject, loadChoice, saveChoice, type Draft } from '@/drafts'
 import { projectLaunch, withProjectLaunch } from '@/launch-flags'
 import type { HostRuntime } from '@/model'
-import { EFFORTS, familiesOf, refusal } from '@/models'
+import { familiesOf, modelChoices, refusal } from '@/models'
 import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
 import { modelVendor } from '@/vendor'
 import { LaunchOptions } from './launch-options'
+import { modelMenuEntries, useModelsRead } from './model-menu'
 import { VendorIcon } from './vendor-icon'
 
 const WHAT: Record<Draft['role'], string> = { lead: 'New lead', agent: 'New agent', worker: 'New worker' }
@@ -124,40 +125,28 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
 
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is string => typeof a === 'string') : [])
 
-/** The CLI, model and effort of a draft, as a chip with the vendor's mark that opens the choices (empty: the host's default). */
+/**
+ * The CLI, model and effort of a draft, as a chip with the vendor's mark that opens the cascading menu (the CLIs, each opening
+ * its models; the effort). An empty model or effort is the host's default.
+ */
 function DraftPicker({ host, kinds, kind, model, effort, onKind, onModel, onEffort }: { host: HostRuntime; kinds: string[]; kind: string; model: string; effort: string; onKind(k: string): void; onModel(m: string): void; onEffort(e: string): void }) {
-  const [families, setFamilies] = useState<string[]>([])
-  const [loading, setLoading] = useState(false)
-  const asked = useRef('')
-  const load = () => {
-    const key = `${host.info.id}/${kind}`
-    if (asked.current === key) return
-    asked.current = key
-    setLoading(true)
-    checkModels(host.client).then(
-      (r) => {
-        if (asked.current !== key) return
-        setFamilies(familiesOf(r.kinds, kind))
-        setLoading(false)
-      },
-      () => {
-        if (asked.current !== key) return
-        asked.current = ''
-        setLoading(false)
-      },
-    )
-  }
-  const entries: MenuEntry[] = [
-    ...(kinds.length > 1 ? [{ heading: 'CLI' } as const, ...kinds.map((k): MenuEntry => ({ label: cliName(k), checked: k === kind, onSelect: () => onKind(k) })), 'separator' as const] : []),
-    { heading: 'Model' },
-    { label: 'Default', checked: !model, onSelect: () => onModel('') },
-    ...(loading ? [{ loading: 'Reading the models' } as const] : []),
-    ...families.map((f): MenuEntry => ({ label: f, checked: f === model, onSelect: () => onModel(f) })),
-    'separator',
-    { heading: 'Effort' },
-    { label: 'Default', checked: !effort, onSelect: () => onEffort('') },
-    ...EFFORTS.map((x): MenuEntry => ({ label: x, checked: effort === x, onSelect: () => onEffort(x) })),
-  ]
+  const settings = useHostState(host, (s) => s.settings)
+  const { listed, loading, load } = useModelsRead(host)
+  const entries = modelMenuEntries({
+    kinds,
+    kind,
+    model,
+    effort,
+    draft: true,
+    modelsOf: (k) => modelChoices(settings, k, familiesOf(listed, k)),
+    loading,
+    // A model of another CLI changes the CLI too (and resets what belonged to the old one).
+    onModel: (k, m) => {
+      if (k !== kind) onKind(k)
+      onModel(m)
+    },
+    onEffort,
+  })
   return (
     <ActionMenu
       side="top"

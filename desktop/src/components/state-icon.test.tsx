@@ -39,4 +39,21 @@ describe('every agent state has its own icon and sentence', () => {
     expect(screen.getByLabelText('at its limit')).toBeInTheDocument()
     expect(screen.getByLabelText('error')).toBeInTheDocument()
   })
+
+  it('idle is a pause and retired a moon, so neither reads as the other', () => {
+    render(<><StateIcon agent={agent(AgentState.IDLE)} /><StateIcon agent={agent(AgentState.RETIRED)} /></>)
+    expect(screen.getByLabelText('idle')).toBeInTheDocument()
+    expect(screen.getByLabelText('retired')).toBeInTheDocument()
+  })
+
+  it('an idle lead whose workers work shows an hourglass, not the pause; nothing else does', () => {
+    const { rerender } = render(<StateIcon agent={agent(AgentState.IDLE)} workers={2} />)
+    expect(screen.getByLabelText('waiting on workers')).toBeInTheDocument()
+    expect(screen.queryByLabelText('idle')).not.toBeInTheDocument()
+    rerender(<StateIcon agent={agent(AgentState.IDLE)} workers={0} />)
+    expect(screen.getByLabelText('idle')).toBeInTheDocument()
+    rerender(<StateIcon agent={agent(AgentState.WORKING)} workers={2} />)
+    expect(screen.getByLabelText('working')).toBeInTheDocument()
+    expect(screen.queryByLabelText('waiting on workers')).not.toBeInTheDocument()
+  })
 })
