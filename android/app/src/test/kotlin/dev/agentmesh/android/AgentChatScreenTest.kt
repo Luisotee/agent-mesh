@@ -323,7 +323,7 @@ class AgentChatScreenTest {
         compose.onAllNodesWithText("Keep the old parser").assertCountEquals(0)
         compose.onNodeWithTag("decisions-toggle").performScrollTo().performClick()
         compose.onNodeWithText("Keep the old parser").assertIsDisplayed()
-        compose.onNodeWithText("shop-lead", substring = true).assertExists()
+        compose.onNodeWithText("shop-lead").assertExists()
     }
 
     @Test fun `the terminal toggle swaps the chat for the terminal and back`() {
