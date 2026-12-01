@@ -9,8 +9,8 @@ enum class NoticeKind(val key: String) {
     Finished("finished"), Ready("ready"),
 }
 
-/** The screen a notification opens. */
-enum class Tab { Overview, Chat, Messages, Terminal }
+/** Where an agent opens: its chat, its terminal, its messages, or its Details sheet (where its pull requests are). */
+enum class Tab { Overview, Chat, Messages, Terminal, Details }
 
 class Notice(
     val kind: NoticeKind,
@@ -56,5 +56,12 @@ fun noticeFor(e: Event, nowMs: Long, clockSkewMs: Long = 0): Notice? {
     val n = e.userNotice
     val kind = NoticeKind.entries.firstOrNull { it.key == n.kind } ?: return null
     if (n.agentId.isEmpty()) return null
-    return Notice(kind, n.title, n.body, n.agentId, if (n.tab == "terminal") Tab.Terminal else Tab.Chat, e.seq)
+    return Notice(kind, n.title, n.body, n.agentId, tabOf(kind, n.tab), e.seq)
+}
+
+/** The tab a notice opens: a terminal when the host says so, Details for a pull request ready to merge, else the chat. */
+fun tabOf(kind: NoticeKind, tab: String): Tab = when {
+    tab == "terminal" -> Tab.Terminal
+    kind == NoticeKind.Ready -> Tab.Details
+    else -> Tab.Chat
 }

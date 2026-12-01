@@ -20,6 +20,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/shellmatch"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -76,6 +77,18 @@ func (t *permTable) get(id string) (*pendingPermission, bool) {
 	defer t.mu.Unlock()
 	p, ok := t.pending[id]
 	return p, ok
+}
+
+// heldForParent reports whether an agent has a prompt held for its parent: the parent's to answer, not yet the user's.
+func (t *permTable) heldForParent(agentID string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.pending {
+		if p.AgentId == agentID && !p.ForUser && p.ParentId != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (t *permTable) list() []*v1.PendingPermission {
@@ -136,6 +149,22 @@ func (d *Daemon) permissionEvent(ctx context.Context, p *v1.PendingPermission, s
 	if err != nil {
 		d.log.Warn("permission event", "id", p.Id, "state", state, "err", err)
 	}
+}
+
+// announcePermissionExpired tells the user of a prompt its lead left unanswered for `permission.wait`: the agent still
+// waits at it, and from here it is the user's (the apps' lists count it from the agent's state).
+func (d *Daemon) announcePermissionExpired(ctx context.Context, p *v1.PendingPermission) {
+	if d.push == nil {
+		return
+	}
+	// Not checked against NEEDS_INPUT: whether a held prompt shows as that state depends on the order of Claude's
+	// hooks. An agent that went on ends the hold (TestAPermissionPromptEndsWhenItsAgentGoesOn) before this runs.
+	if cur := d.getAgentOrNil(p.AgentId); cur == nil || stopped(cur) {
+		return
+	}
+	d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: p.RunId, AgentId: p.AgentId}, &notice.Notice{Kind: notice.Input,
+		Title: p.AgentName + " waits for your permission", Body: notice.Brief(p.Tool + " " + p.Summary),
+		AgentID: p.AgentId, Tab: notice.TabTerminal, ForUser: true, Tag: "perm:" + p.Id})
 }
 
 // maxPermissionWait is the longest a prompt is held: the hook's own timeout (claude.PermissionTimeout) is a little over it.
@@ -383,10 +412,12 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	}
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
+	expired := false
 	select {
 	case dec := <-p.ch:
 		return decisionResponse(dec), nil
 	case <-timer.C:
+		expired = true
 	case <-ctx.Done():
 	}
 	// Out of time: take the prompt back. If it is already gone, a decision (or the end of the prompt) has been
@@ -395,6 +426,10 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 		return d.decided(ctx, p, none), nil
 	}
 	d.permissionEvent(ctx, &p.PendingPermission, "ended")
+	if expired && p.ParentId != "" {
+		// Nobody answered for the parent: the prompt stays on the agent's screen, and now it is the user's.
+		d.announcePermissionExpired(ctx, &p.PendingPermission)
+	}
 	return none, nil
 }
 

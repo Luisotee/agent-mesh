@@ -22,6 +22,7 @@ public  final class Waiting extends
     runId_ = "";
     agentId_ = "";
     detail_ = "";
+    prUrl_ = "";
   }
   private int bitField0_;
   public static final int KIND_FIELD_NUMBER = 1;
@@ -118,7 +119,7 @@ public  final class Waiting extends
   private java.lang.String agentId_;
   /**
    * <pre>
-   * The agent that wrote the plan or question, or is stopped at a prompt.
+   * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
    * </pre>
    *
    * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -130,7 +131,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * The agent that wrote the plan or question, or is stopped at a prompt.
+   * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
    * </pre>
    *
    * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -143,7 +144,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * The agent that wrote the plan or question, or is stopped at a prompt.
+   * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
    * </pre>
    *
    * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -157,7 +158,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * The agent that wrote the plan or question, or is stopped at a prompt.
+   * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
    * </pre>
    *
    * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -168,7 +169,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * The agent that wrote the plan or question, or is stopped at a prompt.
+   * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
    * </pre>
    *
    * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -252,7 +253,7 @@ public  final class Waiting extends
   private java.lang.String detail_;
   /**
    * <pre>
-   * For a prompt, why the agent is stopped (its state detail).
+   * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
    * </pre>
    *
    * <code>string detail = 5 [json_name = "detail"];</code>
@@ -264,7 +265,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * For a prompt, why the agent is stopped (its state detail).
+   * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
    * </pre>
    *
    * <code>string detail = 5 [json_name = "detail"];</code>
@@ -277,7 +278,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * For a prompt, why the agent is stopped (its state detail).
+   * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
    * </pre>
    *
    * <code>string detail = 5 [json_name = "detail"];</code>
@@ -291,7 +292,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * For a prompt, why the agent is stopped (its state detail).
+   * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
    * </pre>
    *
    * <code>string detail = 5 [json_name = "detail"];</code>
@@ -302,7 +303,7 @@ public  final class Waiting extends
   }
   /**
    * <pre>
-   * For a prompt, why the agent is stopped (its state detail).
+   * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
    * </pre>
    *
    * <code>string detail = 5 [json_name = "detail"];</code>
@@ -320,8 +321,9 @@ public  final class Waiting extends
   /**
    * <pre>
    * The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-   * the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-   * view and Activity still show it.
+   * the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+   * plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+   * still show it.
    * </pre>
    *
    * <code>bool for_user = 6 [json_name = "forUser"];</code>
@@ -334,8 +336,9 @@ public  final class Waiting extends
   /**
    * <pre>
    * The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-   * the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-   * view and Activity still show it.
+   * the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+   * plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+   * still show it.
    * </pre>
    *
    * <code>bool for_user = 6 [json_name = "forUser"];</code>
@@ -348,8 +351,9 @@ public  final class Waiting extends
   /**
    * <pre>
    * The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-   * the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-   * view and Activity still show it.
+   * the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+   * plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+   * still show it.
    * </pre>
    *
    * <code>bool for_user = 6 [json_name = "forUser"];</code>
@@ -357,6 +361,73 @@ public  final class Waiting extends
   private void clearForUser() {
 
     forUser_ = false;
+  }
+
+  public static final int PR_URL_FIELD_NUMBER = 7;
+  private java.lang.String prUrl_;
+  /**
+   * <pre>
+   * The pull request's link, for `WAITING_KIND_PR`.
+   * </pre>
+   *
+   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   * @return The prUrl.
+   */
+  @java.lang.Override
+  public java.lang.String getPrUrl() {
+    return prUrl_;
+  }
+  /**
+   * <pre>
+   * The pull request's link, for `WAITING_KIND_PR`.
+   * </pre>
+   *
+   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   * @return The bytes for prUrl.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPrUrlBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(prUrl_);
+  }
+  /**
+   * <pre>
+   * The pull request's link, for `WAITING_KIND_PR`.
+   * </pre>
+   *
+   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   * @param value The prUrl to set.
+   */
+  private void setPrUrl(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    prUrl_ = value;
+  }
+  /**
+   * <pre>
+   * The pull request's link, for `WAITING_KIND_PR`.
+   * </pre>
+   *
+   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   */
+  private void clearPrUrl() {
+
+    prUrl_ = getDefaultInstance().getPrUrl();
+  }
+  /**
+   * <pre>
+   * The pull request's link, for `WAITING_KIND_PR`.
+   * </pre>
+   *
+   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   * @param value The bytes for prUrl to set.
+   */
+  private void setPrUrlBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    prUrl_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Waiting parseFrom(
@@ -558,7 +629,7 @@ public  final class Waiting extends
 
     /**
      * <pre>
-     * The agent that wrote the plan or question, or is stopped at a prompt.
+     * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
      * </pre>
      *
      * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -570,7 +641,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * The agent that wrote the plan or question, or is stopped at a prompt.
+     * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
      * </pre>
      *
      * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -583,7 +654,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * The agent that wrote the plan or question, or is stopped at a prompt.
+     * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
      * </pre>
      *
      * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -598,7 +669,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * The agent that wrote the plan or question, or is stopped at a prompt.
+     * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
      * </pre>
      *
      * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -611,7 +682,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * The agent that wrote the plan or question, or is stopped at a prompt.
+     * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
      * </pre>
      *
      * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -698,7 +769,7 @@ public  final class Waiting extends
 
     /**
      * <pre>
-     * For a prompt, why the agent is stopped (its state detail).
+     * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
      * </pre>
      *
      * <code>string detail = 5 [json_name = "detail"];</code>
@@ -710,7 +781,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * For a prompt, why the agent is stopped (its state detail).
+     * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
      * </pre>
      *
      * <code>string detail = 5 [json_name = "detail"];</code>
@@ -723,7 +794,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * For a prompt, why the agent is stopped (its state detail).
+     * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
      * </pre>
      *
      * <code>string detail = 5 [json_name = "detail"];</code>
@@ -738,7 +809,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * For a prompt, why the agent is stopped (its state detail).
+     * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
      * </pre>
      *
      * <code>string detail = 5 [json_name = "detail"];</code>
@@ -751,7 +822,7 @@ public  final class Waiting extends
     }
     /**
      * <pre>
-     * For a prompt, why the agent is stopped (its state detail).
+     * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
      * </pre>
      *
      * <code>string detail = 5 [json_name = "detail"];</code>
@@ -768,8 +839,9 @@ public  final class Waiting extends
     /**
      * <pre>
      * The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-     * the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-     * view and Activity still show it.
+     * the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+     * plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+     * still show it.
      * </pre>
      *
      * <code>bool for_user = 6 [json_name = "forUser"];</code>
@@ -782,8 +854,9 @@ public  final class Waiting extends
     /**
      * <pre>
      * The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-     * the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-     * view and Activity still show it.
+     * the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+     * plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+     * still show it.
      * </pre>
      *
      * <code>bool for_user = 6 [json_name = "forUser"];</code>
@@ -798,8 +871,9 @@ public  final class Waiting extends
     /**
      * <pre>
      * The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-     * the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-     * view and Activity still show it.
+     * the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+     * plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+     * still show it.
      * </pre>
      *
      * <code>bool for_user = 6 [json_name = "forUser"];</code>
@@ -808,6 +882,75 @@ public  final class Waiting extends
     public Builder clearForUser() {
       copyOnWrite();
       instance.clearForUser();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The pull request's link, for `WAITING_KIND_PR`.
+     * </pre>
+     *
+     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+     * @return The prUrl.
+     */
+    @java.lang.Override
+    public java.lang.String getPrUrl() {
+      return instance.getPrUrl();
+    }
+    /**
+     * <pre>
+     * The pull request's link, for `WAITING_KIND_PR`.
+     * </pre>
+     *
+     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+     * @return The bytes for prUrl.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPrUrlBytes() {
+      return instance.getPrUrlBytes();
+    }
+    /**
+     * <pre>
+     * The pull request's link, for `WAITING_KIND_PR`.
+     * </pre>
+     *
+     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+     * @param value The prUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrUrl(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPrUrl(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The pull request's link, for `WAITING_KIND_PR`.
+     * </pre>
+     *
+     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPrUrl() {
+      copyOnWrite();
+      instance.clearPrUrl();
+      return this;
+    }
+    /**
+     * <pre>
+     * The pull request's link, for `WAITING_KIND_PR`.
+     * </pre>
+     *
+     * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+     * @param value The bytes for prUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPrUrlBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPrUrlBytes(value);
       return this;
     }
 
@@ -834,10 +977,11 @@ public  final class Waiting extends
             "message_",
             "detail_",
             "forUser_",
+            "prUrl_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-              "\u0003\u0208\u0004\u1009\u0000\u0005\u0208\u0006\u0007";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+              "\u0003\u0208\u0004\u1009\u0000\u0005\u0208\u0006\u0007\u0007\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
