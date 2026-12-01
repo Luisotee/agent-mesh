@@ -108,7 +108,9 @@ func TestAnAgentWhoseConversationWasDeletedIsToldItStartsWithNoMemoryAndSoIsItsP
 	}
 	// The fake writes the file again on any turn, and a late one (the doorbell of the switch notice, still being typed
 	// when the typed turn ended) would put it back before the reopen looks for it and the agent would not be told (1 run
-	// in 7, at any load): the folder is made read-only once the file is gone, so no later turn can write it.
+	// in 7, at any load): the folder is made read-only once the file is gone, so no later turn can write it. It stays so: the
+	// fresh fake after the reopen writes no conversation here, which this test does not look at. A root user ignores the mode
+	// (the loop below then retries and fails loudly if the file is back), so as root the race is not closed.
 	for _, f := range gone {
 		dir := filepath.Dir(f)
 		t.Cleanup(func() { os.Chmod(dir, 0o700) })
