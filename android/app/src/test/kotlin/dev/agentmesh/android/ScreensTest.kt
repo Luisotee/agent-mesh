@@ -62,7 +62,7 @@ private object Silent : MeshApi {
     override suspend fun unregisterPush(): Boolean = error("unused")
     override suspend fun testPush(): dev.agentmesh.gen.agentmesh.v1.PushRegistration = error("unused")
     override suspend fun readTranscript(agent: String, offset: Long, backward: Boolean): dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse = error("unused")
-    override suspend fun promptAgent(agent: String, text: String) = error("unused")
+    override suspend fun promptAgent(agent: String, text: String, sendNow: Boolean) = error("unused")
     override suspend fun listPrompts(agent: String) = error("unused")
     override suspend fun withdrawPrompt(agent: String, promptId: String) = error("unused")
     override suspend fun sendPromptAnyway(agent: String, promptId: String, draft: String): String = error("unused")
