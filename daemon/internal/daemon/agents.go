@@ -857,6 +857,10 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			}
 			events = kept
 		}
+		if a.Kind == opencode.Kind && req.EventName == "permission-ended" && a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT && a.State != v1.AgentState_AGENT_STATE_WORKING {
+			// A prompt answered at the terminal, reported after its turn already ended (an abort): the agent is not working.
+			events = nil
+		}
 		if a.Kind == opencode.Kind && (a.State == v1.AgentState_AGENT_STATE_ERROR || a.State == v1.AgentState_AGENT_STATE_LIMITED) {
 			// A hook's turn end that arrives after its own terminal event (an error, a limit) is the same turn: the
 			// plugin suppresses it and this is the belt for an older one or a raced pair — a late idle never turns a
