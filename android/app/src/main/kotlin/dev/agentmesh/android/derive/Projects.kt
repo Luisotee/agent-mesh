@@ -99,7 +99,9 @@ data class GroupRow(
     val key: String,
     val hostId: String,
     val name: String,
-    /** Its repos' projects (its own agents' scratch folder first), in the order the group lists them. */
+    /** Its own agents' runs (they run in its scratch folder), named for the group: they hang off its header like a project's runs. */
+    val own: ProjectRow? = null,
+    /** Its repos' projects, in the order the group lists them. */
     val projects: List<ProjectRow>,
     val needs: Int,
     val newest: Long,
@@ -294,10 +296,11 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
             val repos = listed.filter { claimed.add(it) }
             // The group's own agents run in its scratch folder (`<state>/groups/<name>`): they head its tree, named for it.
             val own = mine.firstOrNull { it.repo.endsWith("/groups/$name") }
-            val projects = listOfNotNull(own?.copy(name = name)) + repos.map { r -> mine.firstOrNull { it.repo == r } ?: empty(r) }
+            val projects = repos.map { r -> mine.firstOrNull { it.repo == r } ?: empty(r) }
+            val all = listOfNotNull(own) + projects
             held.addAll(repos)
             own?.let { held.add(it.repo) }
-            GroupRow("${h.hostId}\ngroup:$name", h.hostId, name, projects, projects.sumOf { it.needs }, projects.maxOfOrNull { it.newest } ?: 0L)
+            GroupRow("${h.hostId}\ngroup:$name", h.hostId, name, own?.copy(name = name), projects, all.sumOf { it.needs }, all.maxOfOrNull { it.newest } ?: 0L)
         }.sortedWith(compareByDescending<GroupRow> { it.newest }.thenBy { it.name })
         val setup = leadRows(h, hideEnded = true).firstOrNull { it.run.setup }
         HostSection(h.hostId, h.hostName, h.up, h.loading, setup, groups, mine.filter { it.repo !in held })
@@ -325,13 +328,13 @@ fun visibleProjects(rows: List<ProjectRow>, hidden: Set<String>): Pair<List<Proj
  * What the search field keeps: the projects whose name or path has every word of [query], with all their runs, and else
  * the runs (with the project around them) whose title, lead, workers, CLI or model has every word. An empty query keeps all.
  */
-fun searchProjects(rows: List<ProjectRow>, query: String): List<ProjectRow> {
+fun searchProjects(rows: List<ProjectRow>, query: String, byName: Boolean = true): List<ProjectRow> {
     val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return rows
     fun hit(text: String) = words.all { it in text.lowercase() }
     fun hit(r: LeadRow) = hit((listOf(r.title) + r.agents().flatMap { listOf(it.name, it.kind, it.model) }).joinToString(" "))
     return rows.mapNotNull { p ->
-        if (hit(p.name + " " + p.repo)) return@mapNotNull p
+        if (byName && hit(p.name + " " + p.repo)) return@mapNotNull p
         val runs = p.runs.filter(::hit)
         val earlier = p.earlier.filter(::hit)
         val also = p.also.filter(::hit)
@@ -350,7 +353,12 @@ fun searchHosts(sections: List<HostSection>, query: String): List<HostSection> {
     return sections.mapNotNull { s ->
         val groups = s.groups.mapNotNull { g ->
             if (words.all { it in g.name.lowercase() }) g
-            else searchProjects(g.projects, query).takeIf { it.isNotEmpty() }?.let { g.copy(projects = it) }
+            else {
+                // The group's own runs match by their own words (its name did not): the scratch folder's path is no reason to keep them.
+                val own = g.own?.let { searchProjects(listOf(it), query, byName = false).firstOrNull() }
+                val projects = searchProjects(g.projects, query)
+                if (own == null && projects.isEmpty()) null else g.copy(own = own, projects = projects)
+            }
         }
         val projects = searchProjects(s.projects, query)
         val setup = s.setup.takeIf { words.all { it in "setup" } }
