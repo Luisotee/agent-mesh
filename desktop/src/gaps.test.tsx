@@ -239,6 +239,18 @@ describe('the sidebar tree', () => {
     expect(rows.findIndex((r) => r?.includes('plan the fleet'))).toBeLessThan(rows.indexOf('web'))
   })
 
+  it("opens a super project's repo by itself when a run starts in it", async () => {
+    const { wrap, host } = withGroup()
+    render(wrap(<ProjectSidebar />))
+    const web = screen.getByRole('listitem', { name: 'web' })
+    expect(within(web).getByRole('button', { name: 'web' })).toHaveAttribute('aria-expanded', 'false')
+    act(() => host.store.setState({
+      runs: { ...host.store.getState().runs, w1: create(RunSchema, { id: 'w1', title: 'fix the web', status: RunStatus.OPEN }) },
+      agents: { ...host.store.getState().agents, wl: agent('wl', { role: AgentRole.ROOT, name: 'web-lead', runId: 'w1', repo: '/p/web' }) },
+    }))
+    expect(await within(screen.getByRole('listitem', { name: 'web' })).findByText('fix the web')).toBeInTheDocument()
+  })
+
   it('finds a project taken off the sidebar while filtering, in its place', async () => {
     const { wrap, model } = withGroup()
     model.store.setState({ hidden: { h1: ['/p/app'] } })
