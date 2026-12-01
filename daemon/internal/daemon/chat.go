@@ -360,7 +360,7 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 }
 
 // submitTries is how many times a typed line's Enter is pressed again while the line still sits in the input box.
-const submitTries = 4
+const submitTries = 5
 
 // errNotSubmitted says a typed line is still in the input box after every try.
 var errNotSubmitted = errors.New("typed, but still in the input box after Enter was pressed again: it was not submitted")
