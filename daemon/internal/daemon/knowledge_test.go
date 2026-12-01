@@ -214,3 +214,30 @@ func TestAFreeOpenCodeAgentsCopyOfTheUsersRulesLosesThePrivateFileLines(t *testi
 		t.Errorf("a paid agent's copy keeps the daemon's block or loses the user's rules:\n%s", paid)
 	}
 }
+
+// The paths in `private.files` are shown to the user (and the setup agent) only: an agent that lists the settings gets
+// the default, so a model that was never told a file's path can't read it there.
+func TestAnAgentListsPrivateFilesAsTheDefault(t *testing.T) {
+	w := startReviews(t)
+	ctx := context.Background()
+	w.set(t, "private.files", []any{map[string]any{"path": "/srv/servers.md", "about": "my servers"}})
+	list := func(c interface {
+		ListSettings(context.Context, *connect.Request[v1.ListSettingsRequest]) (*connect.Response[v1.ListSettingsResponse], error)
+	}) string {
+		t.Helper()
+		res, err := c.ListSettings(ctx, connect.NewRequest(&v1.ListSettingsRequest{Prefix: "private."}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Msg.Settings) != 1 {
+			t.Fatalf("settings: %v", res.Msg.Settings)
+		}
+		return res.Msg.Settings[0].Value.String()
+	}
+	if got := list(w.device.Mesh); !strings.Contains(got, "/srv/servers.md") {
+		t.Errorf("the user sees %s", got)
+	}
+	if got := list(w.asRoot); strings.Contains(got, "servers.md") {
+		t.Errorf("a root sees the paths: %s", got)
+	}
+}

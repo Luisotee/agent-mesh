@@ -8,9 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -345,4 +348,32 @@ func (d *Daemon) withoutPrivate(text string, files []privateFile, keepNames bool
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// seesPrivateFiles reports whether a caller may read the `private.files` setting itself: the user (a device) and the
+// setup agent, which sets it. Every other agent (a free OpenCode one, an asker, a reviewer, and a worker told of the
+// files by its doorbell, which is how it learns them) gets the default, so `mesh settings` and the event stream can't
+// show a model the paths it was never told.
+func (d *Daemon) seesPrivateFiles(ctx context.Context) bool {
+	a := auth.ActorFrom(ctx)
+	if a == nil {
+		return false
+	}
+	if !IsAgent(a.Class) {
+		return true
+	}
+	return a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(d.store.Read(ctx), a.RunId)
+}
+
+// redactPrivateEvent is ev without the values of a `private.files` change when the subscriber may not read them; any
+// other event is returned as it is.
+func redactPrivateEvent(ev *v1.Event) *v1.Event {
+	sc := ev.GetSettingChanged()
+	if sc == nil || sc.Key != "private.files" {
+		return ev
+	}
+	out := proto.Clone(ev).(*v1.Event)
+	out.GetSettingChanged().Value = nil
+	out.GetSettingChanged().Previous = nil
+	return out
 }

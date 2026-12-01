@@ -3,6 +3,10 @@ package daemon
 import (
 	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/types/known/structpb"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
 func TestThePrivateBlockIsReplacedAppendedAndRemovedLeavingTheRestAlone(t *testing.T) {
@@ -63,5 +67,21 @@ func TestTheFreeRefusalNamesTheListingOrThePrivateFiles(t *testing.T) {
 	}
 	if got := freeCause("shop-api", privateHolderListed); !strings.Contains(got, "private.files") || strings.Contains(got, "repos.no_free_models") {
 		t.Errorf("private: %q", got)
+	}
+}
+
+func TestAPrivateFilesChangeEventLosesItsValuesForAnAgentAndOtherEventsPass(t *testing.T) {
+	v := structpb.NewStringValue("/srv/servers.md")
+	ev := &v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: "private.files", Value: v, Previous: v}}}
+	got := redactPrivateEvent(ev).GetSettingChanged()
+	if got.Key != "private.files" || got.Value != nil || got.Previous != nil {
+		t.Errorf("redacted: %v", got)
+	}
+	if ev.GetSettingChanged().Value == nil {
+		t.Error("the original event was changed: the user's stream shares it")
+	}
+	other := &v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: "quota_stop", Value: v}}}
+	if redactPrivateEvent(other) != other {
+		t.Error("another setting's event was copied or changed")
 	}
 }

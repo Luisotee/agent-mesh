@@ -104,7 +104,11 @@ func (d *Daemon) ListSettings(ctx context.Context, req *connect.Request[v1.ListS
 		}
 		for _, key := range d.schema.Keys(req.Msg.Prefix) {
 			l, _ := d.schema.Lookup(key)
-			s, err := settingOf(l, set[key])
+			rec := set[key]
+			if key == "private.files" && !d.seesPrivateFiles(ctx) {
+				rec = nil // the paths of the user's private files are shown to the user and the setup agent only (knowledge.go)
+			}
+			s, err := settingOf(l, rec)
 			if err != nil {
 				return err
 			}
