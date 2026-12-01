@@ -817,7 +817,7 @@ class AgentChatScreenTest {
 
     @Test fun `a queued prompt shows its file lines as chips, and taking it back restores them as staged files`() {
         fresh()
-        api.queued["w1"] = listOf(queuedPrompt("p1", "w1", "[file: /a/notes.txt]\n[image: C:\\shots\\one.png]\nfix the typo", held = "working"))
+        api.queued["w1"] = listOf(queuedPrompt("p1", "w1", "[file: /a/notes.txt]\n[image: C:\\shots\\one.png]\n[file: /a/notes.txt]\nfix the typo", held = "working"))
         val rt = host(lead, worker)
         val files = androidx.compose.runtime.mutableStateOf(emptyList<Attached>())
         compose.setContent {
@@ -825,7 +825,8 @@ class AgentChatScreenTest {
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("queued-p1").fetchSemanticsNodes().isNotEmpty() }
         // Chips, not the raw lines: a Windows host's path is cut on its own separator too.
-        compose.onNodeWithText("file: notes.txt").assertIsDisplayed()
+        // The bubble shows every line it was sent with (notes.txt twice); only the staging is by path.
+        compose.onAllNodesWithText("file: notes.txt").assertCountEquals(2)
         compose.onNodeWithText("image: one.png").assertIsDisplayed()
         compose.onAllNodesWithText("[file: /a/notes.txt]", substring = true).assertCountEquals(0)
         compose.onNodeWithTag("queued-edit-p1").performClick()
@@ -833,7 +834,7 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("prompt").assertTextContains("fix the typo", substring = true)
         assertEquals(listOf("/a/notes.txt", "C:\\shots\\one.png"), files.value.map { it.path })
         assertEquals(listOf("notes.txt", "one.png"), files.value.map { it.name })
-        // The words in the box carry no ref line: the staged files do.
+        // A path named twice is staged once; the words in the box carry no ref line, the staged files do.
         compose.onAllNodesWithText("[file:", substring = true).assertCountEquals(0)
     }
 

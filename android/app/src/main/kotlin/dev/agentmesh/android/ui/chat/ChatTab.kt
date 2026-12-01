@@ -426,7 +426,7 @@ private fun heldText(held: String): String = when (held) {
  */
 private fun TextFieldState.fillPrompt(prompt: String, staged: androidx.compose.runtime.MutableState<List<Attached>>) {
     val (paths, words) = splitRefs(prompt)
-    if (paths.isNotEmpty()) staged.value = staged.value + attachedOf(paths.filter { p -> staged.value.none { it.path == p } })
+    if (paths.isNotEmpty()) staged.value = staged.value + attachedOf(paths.distinct().filter { p -> staged.value.none { it.path == p } })
     if (words.isNotBlank()) fill(words)
 }
 
