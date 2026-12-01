@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import dev.agentmesh.android.derive.tab
 import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.net.Route
@@ -118,5 +119,29 @@ class ActivityTest {
         )
         assertEquals(listOf("lead"), waitingFor(s).map { it.agent.id })
         assertEquals(listOf("w1", "lead"), waitingAllFor(s).map { it.agent.id })
+    }
+
+    @Test fun `a pull request the user merges is a waiting row that opens its owner's Details`() {
+        val s = HostState(
+            runs = mapOf("r1" to run("r1")), agents = listOf(agent("lead"), agent("w1", parent = "lead")).associateBy { it.id },
+            waiting = listOf(waiting(WaitingKind.WAITING_KIND_PR, "w1", detail = "#12", prUrl = "https://github.com/o/r/pull/12")),
+        )
+        val row = waitingFor(s).single()
+        assertEquals(dev.agentmesh.android.derive.WaitingKind.Pr, row.kind)
+        assertEquals("https://github.com/o/r/pull/12", row.prUrl)
+        assertEquals(Tab.Details, row.tab())
+    }
+
+    @Test fun `two pull requests of one agent are two rows with two keys`() {
+        val s = HostState(
+            runs = mapOf("r1" to run("r1")), agents = listOf(agent("lead"), agent("w1", parent = "lead")).associateBy { it.id },
+            waiting = listOf(
+                waiting(WaitingKind.WAITING_KIND_PR, "w1", detail = "#12", prUrl = "https://github.com/o/r/pull/12"),
+                waiting(WaitingKind.WAITING_KIND_PR, "w1", detail = "#13", prUrl = "https://github.com/o/r/pull/13"),
+            ),
+        )
+        val keys = waitingFor(s).map { it.key }
+        assertEquals(2, keys.size)
+        assertEquals(2, keys.toSet().size) // a list key used twice crashes the list
     }
 }

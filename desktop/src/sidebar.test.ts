@@ -38,7 +38,7 @@ describe('leadRows', () => {
         agent('l4', { role: AgentRole.ROOT, runId: 'r4', archived: true }),
       ],
       [run('r1'), run('r2'), run('r3', { status: RunStatus.CLOSED }), run('r4')],
-      { waiting: new Set(['lead']) },
+      { waiting: new Set(['lead', 'w']) },
     ))
     const r1 = rows.find((r) => r.run.id === 'r1')!
     expect(r1.needs).toBe(2)
@@ -60,6 +60,7 @@ describe('leadRows', () => {
         agent('sub', { parentId: 'mid', state: AgentState.NEEDS_INPUT }),
       ],
       [run('r1')],
+      { waiting: new Set(['sub']) },
     ))
     expect(rows).toHaveLength(1)
     expect(rows[0]!.lead?.id).toBe('w')
@@ -118,7 +119,7 @@ describe('buildProjects', () => {
       agent('l1', { role: AgentRole.ROOT, repo: '/p/app', lastActivity: timestampFromMs(5000) }),
       agent('l2', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/web', lastActivity: timestampFromMs(9000) }),
       agent('l3', { role: AgentRole.ROOT, runId: 'r3', repo: '/p/api', state: AgentState.NEEDS_INPUT }),
-    ], [run('r1'), run('r2'), run('r3')])
+    ], [run('r1'), run('r2'), run('r3')], { waiting: new Set(['l3']) })
     const b = host([agent('x', { role: AgentRole.ROOT, repo: '/p/app' })], [run('r1')], { hostId: 'g', hostName: 'vps', here: false })
     const p = buildProjects([a, b], { h: ['/p/docs'] })
     expect(p.map((x) => `${x.hostName}:${x.name}`)).toEqual(['home:docs', 'home:api', 'home:web', 'home:app', 'vps:app'])

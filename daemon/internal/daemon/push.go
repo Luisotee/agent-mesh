@@ -113,6 +113,9 @@ type pusher struct {
 	spawned map[string]*v1.Agent
 	// runs is what decide remembers of each run (a lead's finish, told once). Only the dispatcher touches it.
 	runs map[string]*runState
+	// answerDue is the agents the user typed to (`noteUserPrompt`, from the request) whose next finished turn is an answer to tell.
+	answerMu  sync.Mutex
+	answerDue map[string]bool
 }
 
 // maxSpawned bounds the spawned cache; past it the cache starts over (an agent launched long ago is in the store).
@@ -206,7 +209,7 @@ func (p *pusher) dispatch(ctx context.Context, evs []*v1.Event) {
 // relevant reports whether decide may make a notice of this event.
 func relevant(e *v1.Event) bool {
 	switch e.Payload.(type) {
-	case *v1.Event_AgentStateChanged, *v1.Event_MessageSent, *v1.Event_AgentExited, *v1.Event_PullRequestChanged, *v1.Event_PermissionChanged:
+	case *v1.Event_AgentStateChanged, *v1.Event_MessageSent, *v1.Event_AgentExited, *v1.Event_PullRequestChanged:
 		return true
 	}
 	return false

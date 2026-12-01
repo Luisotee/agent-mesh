@@ -5,7 +5,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Tip } from '@/components/ui/tooltip'
 import { useApp, useHostState } from '@/context'
 import { loadActivitySeen, saveActivitySeen } from '@/layout'
-import type { HostRuntime } from '@/model'
+import { jumpTo, type HostRuntime } from '@/model'
 import { type ActivityItem } from '@/store'
 
 const KIND: Record<string, string> = {
@@ -66,7 +66,7 @@ export function ActivityBell({ host }: { host: HostRuntime }) {
                     className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
                     onClick={() => {
                       setOpen(false)
-                      if (i.notice.agentId) app.selectAgent(hostId, i.notice.agentId, i.notice.tab === 'terminal' ? 'terminal' : 'chat')
+                      if (i.notice.agentId) jumpTo(app, hostId, { kind: i.notice.kind === 'ready' ? 'pr' : i.notice.tab === 'terminal' ? 'terminal' : 'chat', agentId: i.notice.agentId })
                     }}
                   >
                     <span className="min-w-0 flex-1">
