@@ -1435,6 +1435,101 @@ public class MeshServiceClient(
 
 
   /**
+   *  Pair another host from its host link (`mesh pair --for-host` on that host): redeem the link, keep its route
+   *  and bootstrap token in this daemon's state (never in its database), and let this host create guest runs there.
+   */
+  override suspend fun addHost(request: AddHostRequest, headers: Headers): ResponseMessage<AddHostResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AddHost",
+      dev.agentmesh.gen.agentmesh.v1.AddHostRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AddHostResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The hosts paired to this one, newest first, with the last ping's result.
+   */
+  override suspend fun listHosts(request: ListHostsRequest, headers: Headers): ResponseMessage<ListHostsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListHosts",
+      dev.agentmesh.gen.agentmesh.v1.ListHostsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListHostsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Forget a paired host and its token here. The other host keeps its own record of this one.
+   */
+  override suspend fun removeHost(request: RemoveHostRequest, headers: Headers): ResponseMessage<RemoveHostResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RemoveHost",
+      dev.agentmesh.gen.agentmesh.v1.RemoveHostRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RemoveHostResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
+   */
+  override suspend fun pingHost(request: PingHostRequest, headers: Headers): ResponseMessage<PingHostResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/PingHost",
+      dev.agentmesh.gen.agentmesh.v1.PingHostRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.PingHostResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Create a run on this host for the paired host that called: a root agent row with no process, terminal or
+   *  worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
+   *  call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
+   */
+  override suspend fun createGuestRun(request: CreateGuestRunRequest, headers: Headers): ResponseMessage<CreateGuestRunResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/CreateGuestRun",
+      dev.agentmesh.gen.agentmesh.v1.CreateGuestRunRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CreateGuestRunResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+   *  StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+   *  stops, so workers there are not left running (a bridge root token may not call StopRun).
+   */
+  override suspend fun closeGuestRun(request: CloseGuestRunRequest, headers: Headers): ResponseMessage<CloseGuestRunResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/CloseGuestRun",
+      dev.agentmesh.gen.agentmesh.v1.CloseGuestRunRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CloseGuestRunResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
    *  The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
    */

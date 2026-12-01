@@ -193,18 +193,33 @@ export function sameRepo(a: string, b: string): boolean {
 }
 
 export interface Waiting {
-  kind: 'plan' | 'question' | 'input'
-  /** The agent that wrote the plan or asked, or is stopped at a prompt. */
+  kind: 'plan' | 'question' | 'input' | 'pr'
+  /** The agent that wrote the plan or asked, is stopped at a prompt, or owns the pull request. */
   agent: Agent
   run?: Run
-  /** The plan or question; unset for an agent that needs input in its terminal. */
+  /** The plan or question; unset for an agent that needs input in its terminal and for a pull request. */
   message?: Message
+  /** A pull request to merge: its link and "#12". */
+  pr?: { url: string; detail: string }
+}
+
+/** Where a button that jumps to a thing the user is wanted at goes: one place for the list's rows, the Activity list and the like. */
+export type JumpTarget =
+  | { kind: 'message'; agentId: string; messageId: string }
+  | { kind: 'chat' | 'terminal' | 'pr'; agentId: string }
+
+/** The place a waiting row is: its message's card (in the chat), the agent's terminal, or the pull request (its owner, with the side panel). */
+export function waitingTarget(w: Waiting): JumpTarget {
+  if (w.kind === 'pr') return { kind: 'pr', agentId: w.agent.id }
+  if (w.kind === 'input') return { kind: 'terminal', agentId: w.agent.id }
+  return w.message ? { kind: 'message', agentId: w.agent.id, messageId: w.message.id } : { kind: 'chat', agentId: w.agent.id }
 }
 
 const KIND: Partial<Record<WaitingKind, Waiting['kind']>> = {
   [WaitingKind.PLAN]: 'plan',
   [WaitingKind.QUESTION]: 'question',
   [WaitingKind.INPUT]: 'input',
+  [WaitingKind.PR]: 'pr',
 }
 
 /**
@@ -217,7 +232,7 @@ export function joinWaiting(rows: WaitingRow[], runs: Record<string, Run>, agent
   for (const w of rows) {
     const kind = KIND[w.kind]
     const agent = agents[w.agentId]
-    if (kind && agent) out.push({ kind, agent, run: runs[w.runId], message: w.message })
+    if (kind && agent) out.push({ kind, agent, run: runs[w.runId], message: w.message, pr: kind === 'pr' ? { url: w.prUrl, detail: w.detail } : undefined })
   }
   return out
 }
@@ -241,13 +256,16 @@ export const MESSAGE_LABEL: Record<MessageType, string> = {
   [MessageType.WAIT]: 'Waiting',
 }
 
+/** A held tool prompt the daemon keeps for the agent's lead (`mesh permission`): the lead answers it, so it is not the user's until the hold ends. */
+export const heldForLead = (p: { forUser?: boolean; parentId?: string }): boolean => !p.forUser && !!p.parentId
+
 /**
  * What waits on the user, as the number every place shows (the list, the host's badge, the tray): the host's waiting rows, with
- * an agent stopped at a prompt the host holds for its lead counted once, as the prompt it is, and a held prompt of an agent
- * the app doesn't have yet left out.
+ * an agent stopped at a prompt the host holds counted once, as the prompt it is, a prompt held for the agent's lead left out (the
+ * lead answers it; the host tells the user if it goes unanswered), and a held prompt of an agent the app doesn't have yet left out.
  */
-export function waitingCount(rows: WaitingRow[], permissions: Array<{ agentId: string }>, runs: Record<string, Run>, agents: Record<string, Agent>): number {
+export function waitingCount(rows: WaitingRow[], permissions: Array<{ agentId: string; forUser?: boolean; parentId?: string }>, runs: Record<string, Run>, agents: Record<string, Agent>): number {
   const held = new Set(permissions.map((p) => p.agentId))
   const items = joinWaiting(rows, runs, agents).filter((w) => !(w.kind === 'input' && held.has(w.agent.id)))
-  return items.length + permissions.filter((p) => agents[p.agentId]).length
+  return items.length + permissions.filter((p) => agents[p.agentId] && !heldForLead(p)).length
 }

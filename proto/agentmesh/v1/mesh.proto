@@ -34,7 +34,8 @@ service MeshService {
         ACTOR_CLASS_ASKER,
         ACTOR_CLASS_REVIEWER,
         ACTOR_CLASS_DEVICE,
-        ACTOR_CLASS_READ_ONLY_DEVICE
+        ACTOR_CLASS_READ_ONLY_DEVICE,
+        ACTOR_CLASS_HOST
       ]
       summary: "Show the daemon's id, version and capabilities, and who you are to it"
     };
@@ -1224,6 +1225,68 @@ service MeshService {
     };
   }
 
+  // Pair another host from its host link (`mesh pair --for-host` on that host): redeem the link, keep its route
+  // and bootstrap token in this daemon's state (never in its database), and let this host create guest runs there.
+  rpc AddHost(AddHostRequest) returns (AddHostResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "host-add"
+      summary: "Pair another host from its host link"
+    };
+  }
+
+  // The hosts paired to this one, newest first, with the last ping's result.
+  rpc ListHosts(ListHostsRequest) returns (ListHostsResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "host-list"
+      summary: "List the hosts paired to this one"
+    };
+  }
+
+  // Forget a paired host and its token here. The other host keeps its own record of this one.
+  rpc RemoveHost(RemoveHostRequest) returns (RemoveHostResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "host-remove"
+      summary: "Forget a paired host"
+    };
+  }
+
+  // Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
+  rpc PingHost(PingHostRequest) returns (PingHostResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "host-ping"
+      summary: "Check that a paired host answers over its stored route"
+    };
+  }
+
+  // Create a run on this host for the paired host that called: a root agent row with no process, terminal or
+  // worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
+  // call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
+  rpc CreateGuestRun(CreateGuestRunRequest) returns (CreateGuestRunResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      write: true
+      summary: "Create a run a paired host leads through a bridge root"
+    };
+  }
+
+  // Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+  // StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+  // stops, so workers there are not left running (a bridge root token may not call StopRun).
+  rpc CloseGuestRun(CloseGuestRunRequest) returns (CloseGuestRunResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      write: true
+      summary: "Close a guest run this host created"
+    };
+  }
+
   // Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
   // The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
   rpc GetCost(GetCostRequest) returns (GetCostResponse) {
@@ -1775,6 +1838,10 @@ message SpawnAgentRequest {
   string profile = 18;
   // The execution profile, when known before the plan is read; like `exec_tier`, it needs `plan`.
   string exec_profile = 19;
+  // A paired host (`mesh host list` id or name) to run the agent on: a remote worker of this run. The agent here is
+  // a mirror with no process, terminal, worktree or branch; its work happens on that host, in a guest run this one
+  // leads, and the plan, tier, role, kind, model and effort are unchanged.
+  string host = 20;
 }
 
 message SpawnAgentResponse {
@@ -2207,22 +2274,27 @@ enum WaitingKind {
   WAITING_KIND_QUESTION = 2;
   // An agent stopped at a prompt in its terminal (a permission, say).
   WAITING_KIND_INPUT = 3;
+  // A pull request ready to merge that the user merges (held by them, or in a repo where they merge): `pr_url` is its link.
+  WAITING_KIND_PR = 4;
 }
 
 // One thing that waits on the user.
 message Waiting {
   WaitingKind kind = 1;
   string run_id = 2;
-  // The agent that wrote the plan or question, or is stopped at a prompt.
+  // The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
   string agent_id = 3;
   // The plan or question; unset for a prompt.
   Message message = 4;
-  // For a prompt, why the agent is stopped (its state detail).
+  // For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
   string detail = 5;
   // The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-  // the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-  // view and Activity still show it.
+  // the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+  // plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+  // still show it.
   bool for_user = 6;
+  // The pull request's link, for `WAITING_KIND_PR`.
+  string pr_url = 7;
 }
 
 message SubscribeEventsRequest {
@@ -2585,6 +2657,9 @@ message CreatePairingRequest {
   string direct_url = 5;
   // Optional relay URL override; defaults to the daemon's configured relay URL.
   string relay_url = 6;
+  // Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+  // create a guest run here. Cannot be combined with `read_only`.
+  bool for_host = 7;
 }
 
 message CreatePairingResponse {
@@ -3066,4 +3141,75 @@ message Project {
 
 message ListProjectsResponse {
   repeated Project projects = 1;
+}
+
+message AddHostRequest {
+  RequestMeta meta = 1;
+  // The host link (`agentmesh://pair?...&k=host`) from `mesh pair --for-host` on the other host.
+  string uri = 2;
+  // An optional label for the host here; the link's own name is used when empty.
+  string name = 3;
+}
+
+message AddHostResponse {
+  Host host = 1;
+}
+
+message ListHostsRequest {
+}
+
+message ListHostsResponse {
+  repeated Host hosts = 1;
+}
+
+message RemoveHostRequest {
+  RequestMeta meta = 1;
+  // Host id or name.
+  string host = 2;
+}
+
+message RemoveHostResponse {
+  string host_id = 1;
+}
+
+message PingHostRequest {
+  RequestMeta meta = 1;
+  // Host id or name.
+  string host = 2;
+}
+
+message PingHostResponse {
+  Host host = 1;
+  // The other daemon's clock when it answered, for the caller to measure its skew.
+  google.protobuf.Timestamp server_time = 2;
+  int32 protocol_version = 3;
+  string version = 4;
+}
+
+message CreateGuestRunRequest {
+  RequestMeta meta = 1;
+  string title = 2;
+  // A label for the bridge root (default "bridge"), kept unique within the run.
+  string name = 3;
+  // One line on what the run is for, shown beside the bridge root.
+  string about = 4;
+}
+
+message CreateGuestRunResponse {
+  Run run = 1;
+  // The bridge root: a ROOT agent row with no process, terminal or worktree.
+  Agent agent = 2;
+  // The bridge root's token (`amt_...`), returned once.
+  string token = 3;
+  string host_id = 4;
+  string host_name = 5;
+}
+
+message CloseGuestRunRequest {
+  RequestMeta meta = 1;
+  string run_id = 2;
+}
+
+message CloseGuestRunResponse {
+  Run run = 1;
 }

@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"sort"
+	"strconv"
 
 	"connectrpc.com/connect"
 
@@ -33,6 +34,12 @@ func leadFirst(agents []*v1.Agent) {
 	})
 }
 
+// readyToMerge reports whether a pull request is open, not a draft, its checks pass and the read is fresh: ready for
+// whoever merges it. `decide` tells a PR becoming so, and `ListWaiting` lists it until it is merged.
+func readyToMerge(pr *v1.PullRequest) bool {
+	return pr.State == "open" && !pr.Draft && pr.Checks == "pass" && !pr.Stale
+}
+
 func waitingKind(m *v1.Message) v1.WaitingKind {
 	if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN {
 		return v1.WaitingKind_WAITING_KIND_PLAN
@@ -61,7 +68,7 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 		m *v1.Message
 	}
 	var items []item
-	var prompts []*v1.Waiting
+	var prompts, mergeable []*v1.Waiting
 	asked, err := r.Waiting(userRecipient)
 	if err != nil {
 		return nil, err
@@ -112,7 +119,24 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 		}
 		for _, a := range agents {
 			if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
-				prompts = append(prompts, &v1.Waiting{Kind: v1.WaitingKind_WAITING_KIND_INPUT, RunId: run.Id, AgentId: a.Id, Detail: a.StateDetail, ForUser: true})
+				// A worker's tool prompt its lead holds is the lead's to answer: the user's only once the hold ends.
+				prompts = append(prompts, &v1.Waiting{Kind: v1.WaitingKind_WAITING_KIND_INPUT, RunId: run.Id, AgentId: a.Id, Detail: a.StateDetail, ForUser: !d.perms.heldForParent(a.Id)})
+			}
+		}
+		// A pull request ready to merge that the user merges.
+		for _, a := range agents {
+			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.State == v1.AgentState_AGENT_STATE_RETIRED {
+				continue
+			}
+			prs, err := r.AgentPRs(a.Id)
+			if err != nil {
+				return nil, err
+			}
+			for _, pr := range prs {
+				if readyToMerge(pr) && (pr.Held || d.userMerges(r, run, a.Repo)) {
+					mergeable = append(mergeable, &v1.Waiting{Kind: v1.WaitingKind_WAITING_KIND_PR, RunId: run.Id, AgentId: a.Id,
+						Detail: "#" + strconv.Itoa(int(pr.Number)), ForUser: true, PrUrl: pr.Url})
+				}
 			}
 		}
 	}
@@ -122,5 +146,6 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 		out.Waiting = append(out.Waiting, it.w)
 	}
 	out.Waiting = append(out.Waiting, prompts...)
+	out.Waiting = append(out.Waiting, mergeable...)
 	return connect.NewResponse(out), nil
 }
