@@ -324,15 +324,18 @@ const ProjectItem = memo(ProjectItemView, (a, b) => a.many === b.many && a.hidde
 
 function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { project: ProjectRow; many: boolean; filtering?: boolean; /** Taken off the sidebar, and back while something in it waits on the user. */ hidden: boolean; /** One of a super project's repos: it leaves the group by the project's menu, not the sidebar. */ grouped?: boolean }) {
   const app = useApp()
-  // A super project's repo with no run starts folded: the group lists its repos, and a folded one is a row, not an empty body.
-  const [folded, setFolded] = useState(() => !!grouped && p.runs.length + p.earlier.length + p.also.length === 0)
+  // A super project's repo with no run is folded (the group lists its repos, and a folded one is a row, not an empty body) and opens
+  // by itself when a run starts in it; a click flips whatever it would be.
+  const idle = !!grouped && p.runs.length + p.earlier.length + p.also.length === 0
+  const [flipped, setFlipped] = useState(false)
+  const folded = idle !== flipped
   const open = filtering || !folded
   const renaming = useAppState((s) => (s.renaming?.hostId === p.hostId ? s.renaming.runId : undefined))
   const renamingEarlier = !!renaming && p.earlier.some((r) => r.run.id === renaming)
   const host = useAppState((s) => s.hosts.find((h) => h.info.id === p.hostId))
   const [dialog, setDialog] = useState<RowDialog>()
   const ended = p.earlier.filter(rowEnded)
-  if (folded && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setFolded(false)
+  if (folded && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setFlipped(idle)
   const entries: MenuEntry[] = [
     ...startEntries(app, p.hostId, { repo: p.repo }, !p.repo || !p.up),
     { label: 'Project settings…', onSelect: () => app.openProjectSettings({ hostId: p.hostId, repo: p.repo }), disabled: !p.repo },
@@ -361,7 +364,7 @@ function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { pro
             type="button"
             data-sidebar-row="project"
             aria-expanded={open}
-            onClick={() => setFolded(open)}
+            onClick={() => setFlipped(idle !== open)}
             onKeyDown={menuKey}
             title={p.repo || undefined}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-identity"
