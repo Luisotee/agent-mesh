@@ -816,6 +816,33 @@ func TestWaitingIsWhatNoAnswerHasFollowed(t *testing.T) {
 	}
 }
 
+// The user speaking to a lead closes what that lead asked them, and nothing else: not another lead's question to
+// them, not a worker's plan waiting on the lead.
+func TestClearAskedUserClosesOnlyThatLeadsQuestions(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	put := func(m *v1.Message) {
+		t.Helper()
+		if err := s.Write(ctx, nil, "", func(tx *Tx) error { return tx.PutMessage(m) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const plan, q = v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_QUESTION
+	put(waitingMsg("u1", q, "lead", "user", fixed))
+	put(waitingMsg("u2", plan, "lead", "user", fixed.Add(-time.Second)))
+	put(waitingMsg("u3", q, "other", "user", fixed))
+	put(waitingMsg("w1", plan, "w", "lead", fixed))
+	if err := s.Write(ctx, nil, "", func(tx *Tx) error { return tx.ClearAskedUser("lead") }); err != nil {
+		t.Fatal(err)
+	}
+	if got := waitingIDs(t, s, "user"); len(got) != 1 || got[0] != "u3" {
+		t.Errorf("the user's waiting = %v, want only the other lead's u3", got)
+	}
+	if got := waitingIDs(t, s, "lead"); len(got) != 1 || got[0] != "w1" {
+		t.Errorf("the lead's waiting = %v, want the worker's plan", got)
+	}
+}
+
 // A database from before migration 11 holds messages and no waiting rows: the first Open fills them in, the
 // same way the live rule would have, and doesn't do it again.
 func TestWaitingIsFilledFromAnOlderDatabase(t *testing.T) {

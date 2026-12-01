@@ -31,10 +31,11 @@ export const waitingIds = (rows: Waiting[]): Set<string> => new Set(rows.map((w)
 const open = (p: { state: string; draft: boolean }) => p.state === 'open' && !p.draft
 
 export function bucketOf(a: Agent, ctx: BucketContext): Bucket {
-  if (a.state === AgentState.NEEDS_INPUT || ctx.waiting.has(a.id)) return 'needs'
+  // Only what waits on the user (`ListWaiting`): a worker at a tool prompt its lead answers is working, not the user's.
+  if (ctx.waiting.has(a.id)) return 'needs'
   const failedExit = a.state === AgentState.EXITED && exitKind(a) === 'failed'
   if (a.state === AgentState.ERROR || a.state === AgentState.LIMITED || failedExit) return 'failed'
-  if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || a.state === AgentState.UNKNOWN) return 'working'
+  if (a.state === AgentState.WORKING || a.state === AgentState.NEEDS_INPUT || a.state === AgentState.STARTING || a.state === AgentState.UNKNOWN) return 'working'
   // Not working and nothing wrong: a change worker with an open PR waits for the user's review; one whose PRs are
   // all merged or closed is done; the rest is told by whether its process is still there.
   const prs = ctx.pullRequests[a.id]?.pullRequests ?? []

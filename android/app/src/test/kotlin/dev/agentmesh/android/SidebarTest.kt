@@ -198,6 +198,7 @@ class SidebarTest {
 
     @Test fun `a hidden project comes back while something in it waits on the user`() {
         api = RecordingApi(); NotificationsTest.api = api
+        api.waitingList = listOf(waiting(WaitingKind.WAITING_KIND_INPUT, "w1"))
         val rt = host("wsl", runs, team)
         container.prefs.hide(dev.agentmesh.android.derive.projectKey(rt.hostId, shop))
         drawer()
@@ -251,6 +252,7 @@ class SidebarTest {
 
     @Test fun `home shows each live run as its lead with its workers counted, and what waits`() {
         api = RecordingApi(); NotificationsTest.api = api
+        api.waitingList = listOf(waiting(WaitingKind.WAITING_KIND_INPUT, "w1"))
         host("wsl", runs, team)
         compose.setContent {
             CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { HomeScreen(rememberSidebar(), null, { h, ag, t -> opened += Triple(h, ag, t) }, {}, {}, {}, {}, onRun = { h, r -> opened += Triple(h, r, Tab.Overview) }) } }
@@ -326,6 +328,7 @@ class SidebarTest {
 
     @Test fun `a project that stays listed because it waits on you can be shown again, not hidden twice`() {
         api = RecordingApi(); NotificationsTest.api = api
+        api.waitingList = listOf(waiting(WaitingKind.WAITING_KIND_INPUT, "w1"))
         val rt = host("wsl", runs, team)
         container.prefs.hide(dev.agentmesh.android.derive.projectKey(rt.hostId, shop))
         drawer()

@@ -75,7 +75,7 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (hostId: String, agentId: String,
         } else LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("activity")) {
             items(shown, key = { "${it.hostId}:${it.item.seq}" }) { r ->
                 val n = r.item.notice
-                Column(Modifier.fillMaxWidth().clickable(enabled = n.agentId.isNotEmpty()) { onOpen(r.hostId, n.agentId, if (n.tab == "terminal") Tab.Terminal else Tab.Chat) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("activity-row")) {
+                Column(Modifier.fillMaxWidth().clickable(enabled = n.agentId.isNotEmpty()) { onOpen(r.hostId, n.agentId, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("activity-row")) {
                     Text(n.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (n.body.isNotEmpty()) Text(n.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

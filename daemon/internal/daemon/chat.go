@@ -166,7 +166,13 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	}
 	out := &v1.PromptAgentResponse{}
 	if _, err := d.write(context.WithoutCancel(ctx), meta, agentmeshv1connect.MeshServicePromptAgentProcedure, out,
-		func(*store.Tx) error { return nil }); err != nil {
+		func(tx *store.Tx) error {
+			if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+				return nil
+			}
+			// The user spoke to the lead: what it asked them is answered, as on the queued path (ListWaiting).
+			return tx.ClearAskedUser(a.Id)
+		}); err != nil {
 		// The prompt is in the terminal: an error would have the caller send it again, with nothing to say it was typed.
 		d.log.Warn("recording a typed prompt", "agent", a.Name, "err", err)
 	}
