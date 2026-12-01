@@ -41,6 +41,8 @@ func TestNeverForwardFindsADeployingCommandsSubcommandAfterItsFlags(t *testing.T
 		{"python3 - <<'E'\nprint(1)\nE\nnpm publish", true},
 		{"bash <<EOF\nnpm publish\nEOF", true},
 		{"ssh host <<EOF\nkubectl apply -f x\nEOF", true},
+		{"cat <<EOF | bash\nkubectl apply -f prod.yaml\nEOF", true}, // a shell reads it after the `<<`
+		{"cat <<EOF | ssh prod\nnpm publish\nEOF", true},
 		{"python3 - <<'E'\nsubprocess.run('deploy')", true},
 	} {
 		got := neverForward(wt, "", "Bash", tc.cmd)
