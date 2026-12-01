@@ -10,6 +10,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 )
 
@@ -45,7 +46,14 @@ func (d *Daemon) ListAgentCommands(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.ListAgentCommandsResponse{Supported: true, Commands: res.Msg.Commands}), nil
+	cmds := res.Msg.Commands
+	if a.Kind == opencode.Kind && a.SessionId == "" {
+		// OpenCode answers `No matching items` to its session-only commands before the first prompt.
+		cmds = slices.DeleteFunc(slices.Clone(cmds), func(c *v1.AgentCommand) bool {
+			return c.Source == "builtin" && slices.Contains(opencode.SessionOnlyCommands, c.Name)
+		})
+	}
+	return connect.NewResponse(&v1.ListAgentCommandsResponse{Supported: true, Commands: cmds}), nil
 }
 
 // GetPromptSuggestion reads the grey text of the agent's empty input box when its adapter can tell a suggestion

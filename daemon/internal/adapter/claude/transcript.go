@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
@@ -29,7 +30,7 @@ const (
 	CapBracketedPaste = "bracketed-paste"
 	// CapInterruptEsc is the capability of a CLI whose turn Esc interrupts, leaving it at its prompt
 	// (InterruptAgent).
-	CapInterruptEsc = "interrupt-esc"
+	CapInterruptEsc = adapter.CapInterruptEsc
 
 	maxText     = transcript.MaxText
 	wantEntries = transcript.WantEntries

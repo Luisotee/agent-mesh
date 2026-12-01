@@ -86,7 +86,7 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 		Kind:             Kind,
 		DisplayName:      "Antigravity (agy)",
 		VerifiedVersions: VerifiedVersions,
-		Capabilities:     []string{"hooks", "session-lookup", "context", capTranscript},
+		Capabilities:     []string{"hooks", "session-lookup", "context", capTranscript, adapter.CapInterruptEsc},
 	}), nil
 }
 
