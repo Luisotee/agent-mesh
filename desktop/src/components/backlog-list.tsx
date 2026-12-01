@@ -58,7 +58,7 @@ export function BacklogList({ host, runId, readOnly = false }: { host: HostRunti
   return (
     <section aria-label="Held work" className="border-b px-3 py-2.5">
       <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">Held for later</h3>
-      {error && !items && <p role="alert" className="text-xs text-destructive">Couldn't read the held work: {error}</p>}
+      {error && !items?.length && <p role="alert" className="text-xs text-destructive">Couldn't read the held work: {error}</p>}
       <ul className="space-y-2">
         {items?.map((it) => {
           const asked = it.requestedAt ? Number(it.requestedAt.seconds) * 1000 : 0
