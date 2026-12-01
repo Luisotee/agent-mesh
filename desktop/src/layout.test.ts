@@ -55,6 +55,12 @@ describe('pruneHost', () => {
     expect(pruneHost(s, 'h', agents('a'))).toBeUndefined()
     expect(pruneHost(s, 'h', agents())).toMatchObject({ tabs: [], agentId: undefined })
   })
+
+  it('drops a restored draft tab (a draft is in memory only) and keeps one that is open', () => {
+    const s = { ...src({ tabs: [ref('h', 'draft:1'), ref('h', 'draft:2'), ref('h', 'a')], hostId: 'h', agentId: 'draft:1' }), drafts: { 'draft:2': {} } }
+    const p = pruneHost(s, 'h', agents('a'))!
+    expect(p.tabs).toEqual([ref('h', 'draft:2'), ref('h', 'a')])
+  })
 })
 
 describe('drafts', () => {
