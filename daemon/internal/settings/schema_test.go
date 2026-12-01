@@ -320,6 +320,7 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 		"review.effort.relay":               "high",
 		"review.tier.large":                 "mid",
 		"review.tier.small":                 "mid",
+		"review.rounds.large":               1.0,
 	} {
 		if got := def(key); got != want {
 			t.Errorf("%s = %v, want %v", key, got, want)
@@ -331,8 +332,8 @@ func TestTheShippedRoutingFollowsTheResearch(t *testing.T) {
 	if got := def("review.reviewers.small").([]any); len(got) != 1 {
 		t.Errorf("a small PR has one reviewer slot: %v", got)
 	}
-	if got := def("review.reviewers.large").([]any); len(got) != 2 {
-		t.Errorf("a large PR has two reviewer slots: %v", got)
+	if got := def("review.reviewers.large").([]any); len(got) != 1 {
+		t.Errorf("a large PR has one reviewer slot like a small one: %v", got)
 	}
 	for _, tier := range []string{"light", "mid", "strong"} {
 		if l, _ := s.Lookup("tiers.agy." + tier + ".note"); tier == "light" && !strings.Contains(l.Default.(string), "agy's plan is small") {
@@ -360,5 +361,22 @@ func TestAStringLeafWithAnEmptyDefaultTakesAnEmptyString(t *testing.T) {
 	}
 	if _, ok := s.Lookup("models.strengths"); !ok {
 		t.Error("no models.strengths leaf")
+	}
+}
+
+func TestTheClaudeAutoCompactWindow(t *testing.T) {
+	l, ok := Default().Lookup("compact.claude_window")
+	if !ok || l.Type != Int || l.Default != 200000.0 {
+		t.Fatalf("compact.claude_window = %+v", l)
+	}
+	for _, v := range []float64{0, 100000, 200000, 999999} {
+		if _, err := Check(l, v); err != nil {
+			t.Errorf("%v: %v", v, err)
+		}
+	}
+	for _, v := range []float64{1, 99999} {
+		if _, err := Check(l, v); err == nil || !strings.Contains(err.Error(), "compact.claude_window must be 0 or at least 100000") {
+			t.Errorf("%v gave %v", v, err)
+		}
 	}
 }

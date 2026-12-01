@@ -380,8 +380,8 @@ func errorText(a *v1.Agent, login bool) string {
 func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 	r := d.store.Read(ctx)
 	now := d.now()
-	until, _, _ := r.ModelHold(a.Kind, a.Model, now)
-	if all, _, _ := r.ModelHold(a.Kind, holdAll, now); all.After(until) {
+	until, all, _, _ := d.limitHolds(r, a, now)
+	if all.After(until) {
 		until = all
 	}
 	reset := ""

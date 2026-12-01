@@ -29,6 +29,8 @@ public  final class RootReset extends
     transcript_ = "";
     mode_ = "";
     focus_ = "";
+    model_ = "";
+    why_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -1026,6 +1028,192 @@ public  final class RootReset extends
   private void clearBootstrapWaitedSince() {
     bootstrapWaitedSince_ = null;
     bitField0_ = (bitField0_ & ~0x00000008);
+  }
+
+  public static final int MODEL_FIELD_NUMBER = 18;
+  private java.lang.String model_;
+  /**
+   * <pre>
+   * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+   * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+   * </pre>
+   *
+   * <code>string model = 18 [json_name = "model"];</code>
+   * @return The model.
+   */
+  @java.lang.Override
+  public java.lang.String getModel() {
+    return model_;
+  }
+  /**
+   * <pre>
+   * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+   * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+   * </pre>
+   *
+   * <code>string model = 18 [json_name = "model"];</code>
+   * @return The bytes for model.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(model_);
+  }
+  /**
+   * <pre>
+   * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+   * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+   * </pre>
+   *
+   * <code>string model = 18 [json_name = "model"];</code>
+   * @param value The model to set.
+   */
+  private void setModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    model_ = value;
+  }
+  /**
+   * <pre>
+   * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+   * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+   * </pre>
+   *
+   * <code>string model = 18 [json_name = "model"];</code>
+   */
+  private void clearModel() {
+
+    model_ = getDefaultInstance().getModel();
+  }
+  /**
+   * <pre>
+   * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+   * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+   * </pre>
+   *
+   * <code>string model = 18 [json_name = "model"];</code>
+   * @param value The bytes for model to set.
+   */
+  private void setModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    model_ = value.toStringUtf8();
+
+  }
+
+  public static final int WHY_FIELD_NUMBER = 19;
+  private java.lang.String why_;
+  /**
+   * <code>string why = 19 [json_name = "why"];</code>
+   * @return The why.
+   */
+  @java.lang.Override
+  public java.lang.String getWhy() {
+    return why_;
+  }
+  /**
+   * <code>string why = 19 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(why_);
+  }
+  /**
+   * <code>string why = 19 [json_name = "why"];</code>
+   * @param value The why to set.
+   */
+  private void setWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    why_ = value;
+  }
+  /**
+   * <code>string why = 19 [json_name = "why"];</code>
+   */
+  private void clearWhy() {
+
+    why_ = getDefaultInstance().getWhy();
+  }
+  /**
+   * <code>string why = 19 [json_name = "why"];</code>
+   * @param value The bytes for why to set.
+   */
+  private void setWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    why_ = value.toStringUtf8();
+
+  }
+
+  public static final int MODEL_TYPED_AT_FIELD_NUMBER = 20;
+  private com.google.protobuf.Timestamp modelTypedAt_;
+  /**
+   * <pre>
+   * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasModelTypedAt() {
+    return ((bitField0_ & 0x00000010) != 0);
+  }
+  /**
+   * <pre>
+   * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getModelTypedAt() {
+    return modelTypedAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : modelTypedAt_;
+  }
+  /**
+   * <pre>
+   * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+   */
+  private void setModelTypedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    modelTypedAt_ = value;
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeModelTypedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (modelTypedAt_ != null &&
+        modelTypedAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      modelTypedAt_ =
+        com.google.protobuf.Timestamp.newBuilder(modelTypedAt_).mergeFrom(value).buildPartial();
+    } else {
+      modelTypedAt_ = value;
+    }
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+   */
+  private void clearModelTypedAt() {
+    modelTypedAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000010);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RootReset parseFrom(
@@ -2161,6 +2349,200 @@ public  final class RootReset extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+     * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+     * </pre>
+     *
+     * <code>string model = 18 [json_name = "model"];</code>
+     * @return The model.
+     */
+    @java.lang.Override
+    public java.lang.String getModel() {
+      return instance.getModel();
+    }
+    /**
+     * <pre>
+     * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+     * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+     * </pre>
+     *
+     * <code>string model = 18 [json_name = "model"];</code>
+     * @return The bytes for model.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getModelBytes() {
+      return instance.getModelBytes();
+    }
+    /**
+     * <pre>
+     * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+     * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+     * </pre>
+     *
+     * <code>string model = 18 [json_name = "model"];</code>
+     * @param value The model to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setModel(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+     * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+     * </pre>
+     *
+     * <code>string model = 18 [json_name = "model"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearModel() {
+      copyOnWrite();
+      instance.clearModel();
+      return this;
+    }
+    /**
+     * <pre>
+     * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+     * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+     * </pre>
+     *
+     * <code>string model = 18 [json_name = "model"];</code>
+     * @param value The bytes for model to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setModelBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string why = 19 [json_name = "why"];</code>
+     * @return The why.
+     */
+    @java.lang.Override
+    public java.lang.String getWhy() {
+      return instance.getWhy();
+    }
+    /**
+     * <code>string why = 19 [json_name = "why"];</code>
+     * @return The bytes for why.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWhyBytes() {
+      return instance.getWhyBytes();
+    }
+    /**
+     * <code>string why = 19 [json_name = "why"];</code>
+     * @param value The why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWhy(value);
+      return this;
+    }
+    /**
+     * <code>string why = 19 [json_name = "why"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWhy() {
+      copyOnWrite();
+      instance.clearWhy();
+      return this;
+    }
+    /**
+     * <code>string why = 19 [json_name = "why"];</code>
+     * @param value The bytes for why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWhyBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasModelTypedAt() {
+      return instance.hasModelTypedAt();
+    }
+    /**
+     * <pre>
+     * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getModelTypedAt() {
+      return instance.getModelTypedAt();
+    }
+    /**
+     * <pre>
+     * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+     */
+    public Builder setModelTypedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setModelTypedAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+     */
+    public Builder setModelTypedAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setModelTypedAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+     */
+    public Builder mergeModelTypedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeModelTypedAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+     */
+    public Builder clearModelTypedAt() {  copyOnWrite();
+      instance.clearModelTypedAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RootReset)
   }
   @java.lang.Override
@@ -2195,12 +2577,15 @@ public  final class RootReset extends
             "mode_",
             "focus_",
             "bootstrapWaitedSince_",
+            "model_",
+            "why_",
+            "modelTypedAt_",
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0007\u0005\u1009\u0000\u0006\u1009\u0001\u0007\u1009\u0002\b" +
               "\u0208\t\u0208\n\u0208\u000b\u0208\f\u0002\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208\u0011\u1009\u0003";
+              "\u0208\u0011\u1009\u0003\u0012\u0208\u0013\u0208\u0014\u1009\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

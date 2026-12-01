@@ -293,4 +293,57 @@ public interface RootResetOrBuilder extends
    * @return The bootstrapWaitedSince.
    */
   com.google.protobuf.Timestamp getBootstrapWaitedSince();
+
+  /**
+   * <pre>
+   * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+   * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+   * </pre>
+   *
+   * <code>string model = 18 [json_name = "model"];</code>
+   * @return The model.
+   */
+  java.lang.String getModel();
+  /**
+   * <pre>
+   * The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+   * model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+   * </pre>
+   *
+   * <code>string model = 18 [json_name = "model"];</code>
+   * @return The bytes for model.
+   */
+  com.google.protobuf.ByteString
+      getModelBytes();
+
+  /**
+   * <code>string why = 19 [json_name = "why"];</code>
+   * @return The why.
+   */
+  java.lang.String getWhy();
+  /**
+   * <code>string why = 19 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  com.google.protobuf.ByteString
+      getWhyBytes();
+
+  /**
+   * <pre>
+   * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+   * @return Whether the modelTypedAt field is set.
+   */
+  boolean hasModelTypedAt();
+  /**
+   * <pre>
+   * When `/model &lt;family&gt;` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp model_typed_at = 20 [json_name = "modelTypedAt"];</code>
+   * @return The modelTypedAt.
+   */
+  com.google.protobuf.Timestamp getModelTypedAt();
 }

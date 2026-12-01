@@ -29,6 +29,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
@@ -143,6 +144,14 @@ func planOf(kind string) string {
 		return "opencode-go"
 	}
 	return kind
+}
+
+// planOfModel is planOf, with a Claude agent on a Go model counted under OpenCode Go's plan.
+func planOfModel(kind, model string) string {
+	if goModel(kind, model) {
+		return "opencode-go"
+	}
+	return planOf(kind)
 }
 
 // percentSettingPlan is a plan's own reserve leaf, falling back to the bare `quota_stop`/`quota_stop_weekly` when the
@@ -777,6 +786,9 @@ func agyHitOf(rows []agy.UsageRow, fetchedAt time.Time, id, disp string, lim res
 }
 
 func claudeWindowApplies(key, model string) bool {
+	if strings.HasPrefix(model, opencodeGoPrefix) {
+		return false // a Go model counts against the Go plan, never Claude's pools
+	}
 	ml := strings.ToLower(model)
 	switch key {
 	case "five_hour", "seven_day":
@@ -839,7 +851,13 @@ func (d *Daemon) claudeAtReserve(ctx context.Context, model string, lim reserveL
 // (`reviewer` false), past `quota_reviews_only.<kind>`, and the run has not been placed `over_reserve` via
 // `SetReserve` (`mesh reserve off`).
 func (d *Daemon) ReserveGuard(ctx context.Context, r store.Reader, runID, kind, model, effort, what string, reviewer bool) error {
-	d.warmUsage(ctx, r, kind)
+	if goModel(kind, model) {
+		// A Go model draws the Go meter alone: warming the agent kind's plan would read the Claude pools for a
+		// worker that never spends them.
+		d.goUsage(ctx, true, false)
+	} else {
+		d.warmUsage(ctx, r, kind)
+	}
 	return d.reserveCheck(r, runID, kind, model, effort, what, reviewer)
 }
 
@@ -864,7 +882,17 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 		}
 	}
 	lim := d.reserveLimits(r, kind)
+	if goModel(kind, model) {
+		lim = d.reserveLimits(r, opencode.Kind) // a Go model draws OpenCode Go's plan, not the agent kind's
+	}
 	if lim.off() {
+		return nil
+	}
+	if goModel(kind, model) {
+		if hit := d.goModelAtReserveCached(model, lim, reviewer); hit != nil {
+			return exhausted("%s: OpenCode Go's %s window is at %.0f%% (%s.%s %.0f%%, resets %s); wait for reset, use a free model, or run `mesh reserve off`",
+				what, hit.key, hit.used, stopKey(hit.key != "rolling"), planOfModel(kind, model), hit.line, hit.resets.UTC().Format(time.RFC3339))
+		}
 		return nil
 	}
 	switch kind {
@@ -880,13 +908,6 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 			}
 			return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s); wait for reset or run `mesh reserve off`",
 				what, h.label, h.used, stopKey(h.key != "five_hour"), h.line, resetPart)
-		}
-	case opencode.Kind:
-		if goModel(kind, model) {
-			if hit := d.goModelAtReserveCached(model, lim, reviewer); hit != nil {
-				return exhausted("%s: OpenCode Go's %s window is at %.0f%% (%s.%s %.0f%%, resets %s); wait for reset, use a free model, or run `mesh reserve off`",
-					what, hit.key, hit.used, stopKey(hit.key != "rolling"), planOf(kind), hit.line, hit.resets.UTC().Format(time.RFC3339))
-			}
 		}
 	case "agy":
 		if hit := d.agyModelAtReserve(ctx, model, effort, lim, reviewer, allowLive); hit != nil {
@@ -1029,6 +1050,15 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 					model = "every model"
 				}
 				out.Held = append(out.Held, fmt.Sprintf("opencode %s until %s", model, l.Until.UTC().Format(time.RFC3339)))
+			}
+		}
+	}
+	// A Claude Code canary failure holds only that Go model on the Claude kind; it is not a Claude plan hold.
+	if limits, err := r.ModelLimits(claude.Kind); err == nil {
+		for _, l := range limits {
+			if l.Until.After(d.nowTime()) && strings.HasPrefix(l.Model, opencodeGoPrefix) {
+				out.Held = append(out.Held, fmt.Sprintf("Claude Code on %s failed the canary until %s",
+					bareGoModel(l.Model), l.Until.UTC().Format(time.RFC3339)))
 			}
 		}
 	}
@@ -1257,8 +1287,15 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 		if stopped(a) {
 			continue
 		}
+		if goModel(a.Kind, a.Model) {
+			// A Claude agent on a Go model counts against the Go plan only, never the Claude pools (a root included).
+			activeGo[a.RunId] = true
+		}
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			leadsByRun[a.RunId] = a
+			continue
+		}
+		if goModel(a.Kind, a.Model) {
 			continue
 		}
 		usedKinds[a.Kind] = true
@@ -1275,10 +1312,6 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 				}
 				k := agyResolveKey{model: a.Model, effort: a.Effort}
 				activeAgyModels[a.RunId][k] = activeAgyModels[a.RunId][k] || !isReviewer(a)
-			}
-		case opencode.Kind:
-			if goModel(a.Kind, a.Model) {
-				activeGo[a.RunId] = true
 			}
 		}
 	}

@@ -157,9 +157,9 @@ func TestAReviewerSlotFallsThroughWhenAgyIsAtItsReserveAtTheReviewEffort(t *test
 	}
 }
 
-// The shipped large-PR slots for a Claude author's own PR: a free model first, then another family (agy) for the
-// second slot, and the author's CLI in a fresh session when agy is held (its plan is small).
-func TestALargePRsDefaultSlotsTakeAFreeModelThenAnotherFamilyAndFallBackWhenAgyIsHeld(t *testing.T) {
+// The shipped large-PR slot: one free reviewer first, another family when OpenCode is held, and the author's CLI in a
+// fresh session when that family is held too. A large routine PR gets one outside reviewer, not two.
+func TestALargePRsDefaultSlotTakesOneFreeModelThenAnotherFamilyAndFallsBackWhenHeld(t *testing.T) {
 	kindsOf := func(res *v1.AskResponse) []string {
 		var out []string
 		for _, a := range res.Agents {
@@ -173,8 +173,8 @@ func TestALargePRsDefaultSlotsTakeAFreeModelThenAnotherFamilyAndFallBackWhenAgyI
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(kindsOf(res), ","); got != "opencode,agy" {
-		t.Errorf("a Claude worker's large PR: reviewers %q, want opencode,agy (a free model, then another family)", got)
+	if got := strings.Join(kindsOf(res), ","); got != "opencode" {
+		t.Errorf("a Claude worker's large PR: reviewers %q, want opencode alone (one slot)", got)
 	}
 	if res.Ask.Tier != "mid" {
 		t.Errorf("a round that names no tier takes review.tier.large = mid, got %q", res.Ask.Tier)
@@ -184,6 +184,24 @@ func TestALargePRsDefaultSlotsTakeAFreeModelThenAnotherFamilyAndFallBackWhenAgyI
 	b.pr.push(t, "the feature")
 	until := time.Now().Add(6 * 24 * time.Hour)
 	if err := b.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		return tx.PutModelLimit("opencode", "*", until)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = b.ask(t, &v1.AskRequest{Review: "7", Size: "large", Reviewers: "auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(kindsOf(res), ","); got != "agy" {
+		t.Errorf("with opencode held: reviewers %q, want agy (the CLI that isn't the author's)", got)
+	}
+
+	c := startAuthor(t, "")
+	c.pr.push(t, "the feature")
+	if err := c.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+		if err := tx.PutModelLimit("opencode", "*", until); err != nil {
+			return err
+		}
 		for _, m := range []string{"hydrogen", "neon", "opus", "carbon"} {
 			if err := tx.PutModelLimit("agy", m, until); err != nil {
 				return err
@@ -193,14 +211,11 @@ func TestALargePRsDefaultSlotsTakeAFreeModelThenAnotherFamilyAndFallBackWhenAgyI
 	}); err != nil {
 		t.Fatal(err)
 	}
-	res, err = b.ask(t, &v1.AskRequest{Review: "7", Size: "large", Reviewers: "auto"})
+	res, err = c.ask(t, &v1.AskRequest{Review: "7", Size: "large", Reviewers: "auto"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(kindsOf(res), ","); got != "opencode,claude" {
-		t.Errorf("with agy held: reviewers %q, want opencode,claude (the author's CLI, fresh)", got)
-	}
-	if !strings.Contains(strings.Join(res.Notes, "\n"), "all agy mid models are held until") {
-		t.Errorf("no note on agy being held: %v", res.Notes)
+	if got := strings.Join(kindsOf(res), ","); got != "claude" {
+		t.Errorf("with opencode and agy held: reviewers %q, want claude (the author's CLI, fresh)", got)
 	}
 }

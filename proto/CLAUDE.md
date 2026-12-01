@@ -16,7 +16,7 @@ daemon/scripts/check.sh                     # runs buf lint and buf breaking (FI
 ## Conventions
 
 - **One PR for a schema change and every client.** Regenerate all three clients in the same PR as the `.proto` change, commit the output, and run all three check scripts (`daemon/scripts/check.sh`, `desktop/scripts/check.sh`, `android/scripts/check.sh`): each fails when its generated code is stale.
-- **Never edit generated code** in any of the three `gen` folders by hand.
+- **Never edit generated code** in any of the three `gen` folders by hand. A conflict in generated code: take either side, regenerate (`buf generate`, then the two client generators) and commit the result; never hand-merge it.
 - **Breaking changes:** `buf breaking` checks against `main` at file level. Evolve a message by adding fields; never renumber or reuse a field number, and reserve the number and name of a field you remove.
 - **Every RPC of `MeshService` is an action:** it needs `option (action) = { actors: […], write: …, summary: … }` (`agentmesh/v1/options.proto`), or meshd refuses to start. A write takes a `RequestMeta`. `mesh` builds its commands from these options, so a new action is a CLI command with no extra code.
 - **A request field holding a filesystem path** carries `[(path) = true]` (`options.proto`): the CLI resolves it against the caller's cwd and `~`, since the daemon's cwd is not the caller's. A `repo` field that may also be a bare name carries `(repo_name) = true` as well: the CLI then leaves a name as it is unless a folder of that name is in its cwd, and the daemon looks it up in `repos.dir` (`repoTop`).
