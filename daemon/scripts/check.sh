@@ -50,6 +50,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
+# The gate's result for whoever waits on it or may reuse it (scripts/gate-record.sh): a done marker, and a record of a full pass.
+source "$repo/scripts/gate-record.sh"
+gate_record_begin daemon "${SKIP_PYTEST:+partial}"
 # A background job of a non-interactive bash starts with SIGINT and SIGQUIT ignored, and the tests below would inherit
 # that: they get the default back (where this env can).
 if env --default-signal=INT,QUIT true 2>/dev/null; then defsig=(env --default-signal=INT,QUIT); else defsig=(); fi
