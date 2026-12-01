@@ -67,8 +67,8 @@ func (d *Daemon) ReadTranscript(ctx context.Context, req *connect.Request[v1.Rea
 // until then. A send is refused only when the agent has no terminal. With `send_now` the prompt is never queued: it
 // goes in ahead of the turn (Claude: the text, then its chat:sendNow chord Ctrl+X Ctrl+S; agy and OpenCode: the turn is
 // interrupted, then it is typed at their prompt) or the call is refused with nothing typed (a draft in the box, someone
-// typing, an agent at a prompt or starting, a CLI with neither key: Copilot), and it goes ahead of anything queued. Typing can't be undone, so the request's
-// mutation id is honoured: a retry of a prompt already typed or queued gets its answer instead of sending it again,
+// typing, an agent at a prompt or starting, a CLI with neither key: Copilot), and it goes ahead of anything queued.
+// Typing can't be undone, so the request's mutation id is honoured: a retry of a prompt already typed or queued gets its answer instead of sending it again,
 // and a request past its expiry sends nothing.
 func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.PromptAgentRequest]) (*connect.Response[v1.PromptAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
