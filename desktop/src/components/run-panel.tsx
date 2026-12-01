@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { getCost, setMode, setReserve } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
@@ -234,18 +234,23 @@ function Usage({ host, runId }: { host: HostRuntime; runId: string }) {
 
 const VENDOR_KIND = (plan: string) => (plan.startsWith('opencode') ? 'opencode' : plan)
 
+/** A figure's note on hover; with no note (an older daemon sends none) the figure stands alone, with no empty box. */
+function NoteTip({ note, children }: { note: string; children: ReactElement<Record<string, unknown>> }) {
+  return note ? <Tip label={note} side="left">{children}</Tip> : children
+}
+
 function PlanRow({ line: l }: { line: PlanLine }) {
   return (
     <li className="text-xs">
       <div className="flex items-center gap-1.5">
         <VendorIcon kind={VENDOR_KIND(l.plan)} />
         <span className="min-w-0 flex-1 truncate font-medium">{l.label}</span>
-        <Tip label={l.tokensNote} side="left">
+        <NoteTip note={l.tokensNote}>
           <span className="tabular-nums" data-testid={`plan-tokens-${l.plan}`}>{l.tokensText}</span>
-        </Tip>
-        <Tip label={l.percentNote} side="left">
+        </NoteTip>
+        <NoteTip note={l.percentNote}>
           <span className={cn('w-12 text-right tabular-nums', l.basis === 'none' && 'text-muted-foreground')} data-testid={`plan-${l.plan}`}>{l.percentText}</span>
-        </Tip>
+        </NoteTip>
       </div>
       {l.roles.length > 0 && (
         <>

@@ -109,6 +109,16 @@ describe('RunPanel', () => {
     expect(screen.getByRole('img', { name: 'Where it went: Lead 60%, Workers 40%' })).toBeInTheDocument()
   })
 
+  it('shows a note on hover when a figure has one, and no empty box when it has none (an older daemon)', async () => {
+    const { host, wrap } = fixture()
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    await userEvent.hover(await screen.findByTestId('plan-tokens-opencode-go')) // sent with no tokens note
+    await new Promise((r) => setTimeout(r, 1200))
+    expect(document.querySelector('.bg-popover')).toBeNull()
+    await userEvent.hover(screen.getByTestId('plan-tokens-claude'))
+    expect(await screen.findByText('Exact counts.')).toBeInTheDocument()
+  })
+
   it('says so when the usage can\'t be read, in place of the skeleton', async () => {
     const { host, client, wrap } = fixture()
     client.getCost.mockRejectedValue(new Error('no cost data'))

@@ -110,8 +110,12 @@ func planRows(tallies ...*costTally) []*v1.PlanCost {
 	rows := make([]*v1.PlanCost, 0, len(byPlan))
 	for plan, roles := range byPlan {
 		row := &v1.PlanCost{Plan: plan, Label: planLabels[plan], TokensBasis: basisMeasured, TokensNote: cliBasis[planCLI(plan)]}
-		if plan == planAgy {
+		switch plan {
+		case planAgy:
 			row.TokensBasis = basisEstimated // agy records no cache-write split: read its counts as an estimate
+		case planOpenCodeGo:
+			// A Go model runs under OpenCode or under Claude Code, and each records its own calls.
+			row.TokensNote = "exact: counted by the CLI that ran the model (OpenCode, or Claude Code on a Go model), as it reports each call"
 		}
 		for role, n := range roles {
 			row.Roles = append(row.Roles, &v1.RoleCost{Role: role, Tokens: n})
