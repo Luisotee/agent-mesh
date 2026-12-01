@@ -75,11 +75,17 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 }
 
 // modeFor is the mode in force for a run and a repo (either may be empty) and where it comes from: `run`,
-// `project <entry>` or `host`.
+// `project <entry>` or `host`. A run asked about with no repo is in its root's repo (a super project's is the
+// group's folder): a run has no repo of its own, and a lead started in a budget repo is a budget run.
 func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source string) {
 	if runID != "" {
 		if run, err := r.GetRun(runID); err == nil && validMode(run.Mode) {
 			return run.Mode, "run"
+		}
+		if repo == "" {
+			if root, err := d.runRoot(r, runID); err == nil && root != nil {
+				repo = root.Repo
+			}
 		}
 	}
 	if m, entry := d.projectMode(r, repo); m != "" {

@@ -53,6 +53,8 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.agents
+import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.ui.chat.ChatTab
@@ -112,8 +114,9 @@ fun AgentScreen(
                     Column {
                         Text(agent.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val status = statusSentence(agent, screen.waits[agent.id])
-                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp)
+                            val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
+                            val status = statusSentence(agent, screen.waits[agent.id], busy)
+                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp, workers = busy)
                             Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         // The model and effort it runs on, short ("Opus 5.5 · high"); an agent on the CLI's default says so.

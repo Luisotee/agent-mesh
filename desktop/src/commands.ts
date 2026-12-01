@@ -3,7 +3,7 @@ import { approveAgent, renameRun, resumeAgent, retireAgent, ringAgent, startRun,
 import { canPair } from './components/pair-panel'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
-import { joinWaiting, roleLabel, statusSentence, type Waiting } from './derive'
+import { joinWaiting, roleLabel, statusSentence, workersBusy, type Waiting } from './derive'
 import { AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 import { shownTabs, type AgentTab, type AppModel, type HostRuntime } from './model'
 import { DEFAULT_KEYS, appKeys, type KeyedCommand } from './prefs'
@@ -265,7 +265,7 @@ export function buildCommands(app: AppModel): Command[] {
 }
 
 function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, runTitle: string, hasPlan: boolean): Command[] {
-  const detail = [roleLabel(a), a.about, statusSentence(a, h.store.getState().agentWaits[a.id]), runTitle, a.repo.split('/').pop(), many ? h.info.name : ''].filter(Boolean).join(' · ')
+  const detail = [roleLabel(a), a.about, statusSentence(a, h.store.getState().agentWaits[a.id], workersBusy(a, h.store.getState().agents, h.store.getState().agentWaits)), runTitle, a.repo.split('/').pop(), many ? h.info.name : ''].filter(Boolean).join(' · ')
   const cmds: Command[] = [{ id: `agent:${h.info.id}/${a.id}`, title: `Go to ${a.name}`, group: 'Agents', detail, run: () => app.selectAgent(h.info.id, a.id) }]
   const st = app.store.getState()
   const shown = (st.hostId === h.info.id && st.agentId === a.id) || st.side.some((p) => p.hostId === h.info.id && p.agentId === a.id)

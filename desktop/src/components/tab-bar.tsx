@@ -13,7 +13,7 @@ import { AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import type { Shell } from '@/gen/agentmesh/v1/mesh_pb'
 import { useHostViews, useKeys } from '@/hooks'
-import { StateIcon } from './state-icon'
+import { AgentStateIcon } from './state-icon'
 import { VendorIcon } from './vendor-icon'
 import { Tip } from '@/components/ui/tooltip'
 import { ActionMenu, RowContextMenu, type MenuEntry } from '@/components/ui/menu'
@@ -219,7 +219,7 @@ export function TabBar() {
                   onClick={() => app.selectAgent(t.hostId, t.agentId)}
                   className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 pl-2.5 outline-none focus-visible:ring-2 focus-visible:ring-identity"
                 >
-                  {agent ? <StateIcon agent={agent} className="size-3.5 shrink-0" /> : shellTab ? <SquareTerminal className="size-3.5 shrink-0" /> : draft ? <MessageSquarePlus className="size-3.5 shrink-0" /> : null}
+                  {agent ? <AgentStateIcon hostId={t.hostId} agent={agent} className="size-3.5 shrink-0" /> : shellTab ? <SquareTerminal className="size-3.5 shrink-0" /> : draft ? <MessageSquarePlus className="size-3.5 shrink-0" /> : null}
                   {agent && <VendorIcon decorative kind={agent.kind} model={agent.model} className="size-3 shrink-0 opacity-80" />}
                   <span className="truncate">{label}</span>
                   {finished.has(tabKey(t)) && <span role="img" aria-label="Finished a turn while you were away" title="Finished a turn while you were away" className="size-1.5 shrink-0 rounded-full bg-primary" />}

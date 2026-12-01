@@ -17,7 +17,7 @@ import { canArchive } from '@/agent-work'
 import { githubNote } from '@/buckets'
 import { isLead, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/types_pb'
-import { useAgentWait, useKeys, useSidebarHosts } from '@/hooks'
+import { useAgentWait, useKeys, useSidebarHosts, useWorkersBusy } from '@/hooks'
 import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
 import { cn } from '@/lib/utils'
@@ -27,7 +27,7 @@ import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
 import { SidebarFooter } from './sidebar-footer'
 import { cliKinds, cliName, hostClis } from '@/cli'
-import { StateIcon } from './state-icon'
+import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
 import { WaitingList } from './waiting-list'
 
@@ -183,7 +183,7 @@ function SetupItem({ section, many }: { section: HostSection; many: boolean }) {
         onClick={() => void app.openSetup(section.hostId)}
         className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent', !section.up && 'opacity-60')}
       >
-        {lead ? <StateIcon agent={lead} /> : <Wand2 className="size-4 text-muted-foreground" />}
+        {lead ? <AgentStateIcon hostId={section.hostId} agent={lead} /> : <Wand2 className="size-4 text-muted-foreground" />}
         <span className="min-w-0 flex-1 truncate font-medium">{many ? <>Setup <span className="font-normal text-muted-foreground">· {section.hostName}</span></> : 'Setup'}</span>
         {lead && lead.needsInput > 0 && <span aria-label="waiting on you" className="size-2 rounded-full bg-glow" />}
       </button>
@@ -669,6 +669,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
   const app = useApp()
   const selected = useAppState((s) => s.hostId === hostId && s.agentId === a.id)
   const wait = useAgentWait(useAppState((s) => s.hosts), hostId, a.id)
+  const workers = useWorkersBusy(hostId, a)
   const help = helpersLabel(helpers)
   // What it is for is the row's text; with none, its name (a lead's is its run's title) so the row is never blank.
   const about = a.about.trim()
@@ -689,10 +690,10 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         a.needsInput > 0 && 'bg-glow/10 ring-1 ring-glow/40',
       )}
     >
-      <span className="mt-0.5"><StateIcon agent={a} /></span>
+      <span className="mt-0.5"><AgentStateIcon hostId={hostId} agent={a} /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{about || title || a.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{headline || statusSentence(a, wait)}</span>
+        <span className="block truncate text-xs text-muted-foreground">{(workers === 0 && headline) || statusSentence(a, wait, workers)}</span>
         <Chips className="mt-0.5 flex-wrap">
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}

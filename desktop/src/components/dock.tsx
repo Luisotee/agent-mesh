@@ -8,12 +8,12 @@ import { useApp, useAppState } from '@/context'
 import { isActive } from '@/active'
 import { activityMs, ago, dockTiles, sameTile, sentLabel, treeTiles, type Tile } from '@/dock'
 import { roleLabel, repoName, statusSentence } from '@/derive'
-import { useHostViews, useNow } from '@/hooks'
+import { useHostViews, useNow, useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { helpersLabel } from '@/sidebar'
-import { StateIcon } from './state-icon'
+import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
 import { Tip } from '@/components/ui/tooltip'
 
@@ -88,6 +88,7 @@ export function Dock() {
 const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: { tile: Tile; helpers: Agent[]; now: number; many: boolean; selected: boolean }) {
   const app = useApp()
   const a = tile.agent
+  const workers = useWorkersBusy(tile.hostId, a)
   const last = activityMs(a)
   const when = last ? ago(last, now + tile.clockSkewMs) : ''
   return (
@@ -113,7 +114,7 @@ const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: 
         className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg p-2.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex items-center gap-1.5 pr-5">
-          <StateIcon agent={a} />
+          <AgentStateIcon hostId={tile.hostId} agent={a} />
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
           {tile.isNew && <Badge className="border-primary text-primary">new</Badge>}
         </span>
@@ -125,7 +126,7 @@ const DockTile = memo(function DockTile({ tile, helpers, now, many, selected }: 
           {many && <Chip>{tile.hostName}</Chip>}
           {helpers.length > 0 && <Chip>{helpersLabel(helpers)}</Chip>}
         </Chips>
-        <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait)}</span>
+        <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait, workers)}</span>
         <span className="flex min-w-0 gap-2 truncate text-xs text-muted-foreground">
           {tile.lastSent && <span className="truncate">{sentLabel(tile.lastSent)}</span>}
           {when && <span className="ml-auto shrink-0 tabular-nums">{when}</span>}
