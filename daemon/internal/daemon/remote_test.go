@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -243,6 +244,12 @@ func TestRemoteApproveReachesTheHost(t *testing.T) {
 		ag, err := b.device.Mesh.GetAgent(context.Background(), connect.NewRequest(&v1.GetAgentRequest{Agent: mirror.RemoteId}))
 		return err == nil && ag.Msg.Agent.SessionId != ""
 	})
+	// A handover on B would make a new agent there with no mirror here: refuse the kind change instead.
+	if _, err := a.device.Mesh.ApproveAgent(context.Background(), connect.NewRequest(&v1.ApproveAgentRequest{
+		Agent: mirror.Id, Kind: mirror.Kind + "-other", Tier: "mid",
+	})); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("kind change on a remote mirror = %v, want failed precondition", err)
+	}
 	if _, err := a.device.Mesh.ApproveAgent(context.Background(), connect.NewRequest(&v1.ApproveAgentRequest{
 		Agent: mirror.Id, Tier: "mid",
 	})); err != nil {
@@ -296,6 +303,15 @@ func TestRemoteStopRunClosesTheGuestRun(t *testing.T) {
 	if got.Msg.Agent.State != v1.AgentState_AGENT_STATE_RETIRED {
 		t.Fatalf("mirror state = %s, want retired", got.Msg.Agent.State)
 	}
+	rrs, err := a.d.Store().Read(context.Background()).ListRemoteRunsByLocalRun(run.Id)
+	if err != nil || len(rrs) != 1 {
+		t.Fatalf("remote runs for the closed local run = %+v, %v", rrs, err)
+	}
+	link := statedir.Paths{Dir: a.state}.RemoteRunLink(host.HostId, rrs[0].RunId)
+	waitFor(t, "the guest run's link file removed", func() bool {
+		_, err := os.Stat(link)
+		return os.IsNotExist(err)
+	})
 }
 
 // TestRemoteForwardKeepsSenderChecks: a worker cannot reach a sibling on a paired host, nor send it back to
@@ -328,6 +344,29 @@ func TestRemoteForwardKeepsSenderChecks(t *testing.T) {
 		Body: "go", Plan: true, Tier: "mid",
 	})); err != nil {
 		t.Fatalf("parent plan to remote mirror: %v", err)
+	}
+}
+
+// TestRemoteWorkerCannotSpawnOnAPairedHost: a worker may start a read-only asker here, but doing so on a paired
+// host would let it approve that asker there into a writer, past its own read-only role.
+func TestRemoteWorkerCannotSpawnOnAPairedHost(t *testing.T) {
+	a := startAgentDaemon(t, t.TempDir())
+	b := startAgentDaemon(t, t.TempDir())
+	host := pairAgents(t, a, b)
+	repo := gitRepo(t)
+	run := startRun(t, a.device.Mesh, "remote-worker-spawn")
+	workerTok := a.seedAgent(run.Id, "a_worker", "worker", "", v1.AgentRole_AGENT_ROLE_WORKER)
+	_, err := a.as(workerTok).SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta: meta("remote-worker-spawn"), RunId: run.Id, Repo: repo, Slug: "remote-asker", Task: "look",
+		Role: v1.AgentRole_AGENT_ROLE_ASKER, Host: host.Id,
+	}))
+	if code(err) != connect.CodePermissionDenied {
+		t.Fatalf("worker SpawnAgent with a host = %v, want permission denied", err)
+	}
+	if runs, err := b.device.Mesh.ListRuns(context.Background(), connect.NewRequest(&v1.ListRunsRequest{})); err != nil {
+		t.Fatal(err)
+	} else if len(runs.Msg.Runs) != 0 {
+		t.Fatalf("B started runs for a refused remote spawn: %+v", runs.Msg.Runs)
 	}
 }
 

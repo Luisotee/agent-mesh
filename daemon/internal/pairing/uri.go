@@ -60,7 +60,7 @@ func EncodeURI(p Payload) (string, error) {
 		q.Set("rt", p.RelayClientToken)
 	}
 	if p.DirectURL != "" {
-		if err := checkDirectURL(p.DirectURL); err != nil {
+		if err := CheckDirectURL(p.DirectURL); err != nil {
 			return "", err
 		}
 		q.Set("d", p.DirectURL)
@@ -74,9 +74,9 @@ func EncodeURI(p Payload) (string, error) {
 	return (&url.URL{Scheme: "agentmesh", Host: "pair", RawQuery: q.Encode()}).String(), nil
 }
 
-// checkDirectURL refuses a direct address that is not HTTPS: the daemon serves TLS, and a plain-http address
+// CheckDirectURL refuses a direct address that is not HTTPS: the daemon serves TLS, and a plain-http address
 // would let a link aim a pinned client at a cleartext endpoint.
-func checkDirectURL(raw string) error {
+func CheckDirectURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return fmt.Errorf("direct address %q must be an https:// URL", raw)
@@ -114,7 +114,7 @@ func ParseURI(raw string) (Payload, error) {
 	p.RelayClientToken = q.Get("rt")
 	p.DirectURL = q.Get("d")
 	if p.DirectURL != "" {
-		if err := checkDirectURL(p.DirectURL); err != nil {
+		if err := CheckDirectURL(p.DirectURL); err != nil {
 			return p, err
 		}
 	}

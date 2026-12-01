@@ -1064,6 +1064,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if m.Plain {
 			return nil, invalid("a plain agent runs on this host: it is the user's own conversation here")
 		}
+		// A worker's read-only asker or reviewer runs here; letting the worker start it on a paired host would let
+		// the worker approve it there into a writer, past its own read-only role.
+		if actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
+			return nil, denied("only a device or a root spawns agents on a paired host")
+		}
 		runID := m.RunId
 		if IsAgent(actor.Class) {
 			if runID == "" {

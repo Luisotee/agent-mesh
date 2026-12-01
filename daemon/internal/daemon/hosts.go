@@ -228,16 +228,15 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 		return nil, err
 	}
 	r := d.store.Read(ctx)
-	found, err := hostByRef(r, req.Msg.Host)
-	if err != nil {
-		return nil, err
-	}
+	// Looked up inside the write only: a replay after the removal must get its stored answer, not NotFound.
+	var found *v1.Host
 	out := &v1.RemoveHostResponse{}
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
 		h, err := hostByRef(t.Reader, req.Msg.Host)
 		if err != nil {
 			return err
 		}
+		found = h
 		if err := t.DeleteHost(h.Id); err != nil {
 			return err
 		}
@@ -280,8 +279,8 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 }
 
 // PingHost checks a paired host and records what it answered. A host that does not answer is reported as
-// unreachable with why and the call fails with the same reason; nothing is stored for a failure, so a retry
-// dials again instead of replaying the failure.
+// unreachable with why and the call fails with the same reason; the failure is stored on the host but not under
+// the mutation id, so a retry dials again instead of replaying the failure.
 func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
 	if err := requireHostDevice(ctx, "ping a paired host"); err != nil {
 		return nil, err
@@ -305,8 +304,18 @@ func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostR
 		}
 	}
 	if pingErr != nil {
-		out.Host.Unreachable = true
-		out.Host.LastError = pingErr.Error()
+		// Record why, with a plain write (no mutation id): a retry with the same id must dial again rather than
+		// replay the failure, but the host list must still show it unreachable.
+		_, _ = d.write(ctx, nil, agentmeshv1connect.MeshServicePingHostProcedure, &v1.PingHostResponse{},
+			func(t *store.Tx) error {
+				stored, err := t.GetHost(h.Id)
+				if err != nil {
+					return err
+				}
+				stored.Unreachable = true
+				stored.LastError = pingErr.Error()
+				return t.PutHost(stored)
+			})
 		return nil, failedPrecondition("host %s is unreachable: %v", h.Name, pingErr)
 	} else {
 		out.Host.Unreachable = false

@@ -89,6 +89,28 @@ func TestAddHostPingRemove(t *testing.T) {
 	}
 }
 
+// TestPingHostRecordsAFailure: a host that does not answer is listed unreachable with why, and a retry with the
+// same mutation id dials again instead of replaying the failure.
+func TestPingHostRecordsAFailure(t *testing.T) {
+	a, b, host, _ := pairedHosts(t)
+	b.stop()
+	for i := 0; i < 2; i++ {
+		_, err := a.device.Mesh.PingHost(context.Background(), connect.NewRequest(&v1.PingHostRequest{
+			Meta: meta("host-ping-down"), Host: host.Id,
+		}))
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("ping %d of a stopped host = %v, want failed precondition", i, err)
+		}
+	}
+	list, err := a.device.Mesh.ListHosts(context.Background(), connect.NewRequest(&v1.ListHostsRequest{}))
+	if err != nil || len(list.Msg.Hosts) != 1 {
+		t.Fatalf("ListHosts = %v, %v", list, err)
+	}
+	if h := list.Msg.Hosts[0]; !h.Unreachable || h.LastError == "" {
+		t.Fatalf("host after a failed ping = %+v, want unreachable with a reason", h)
+	}
+}
+
 func TestHostLinkRejectsADeviceLink(t *testing.T) {
 	a := start(t, "")
 	b := startWith(t, "", func(c *daemon.Config) { c.Listen = "127.0.0.1:0" })
