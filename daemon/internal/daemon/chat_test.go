@@ -93,6 +93,7 @@ func kindsOf(es []*v1.TranscriptEntry) string {
 }
 
 func TestAPromptTypedFromTheChatReachesTheCLIAndShowsInItsTranscript(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	// Before anything is said the conversation is empty, not an error, and says which session it is.
 	first := h.transcript(a.Id, -1, true)
@@ -135,6 +136,7 @@ func TestAPromptTypedFromTheChatReachesTheCLIAndShowsInItsTranscript(t *testing.
 }
 
 func TestAPromptOfSeveralLinesIsOnePrompt(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	if err := h.promptWhenReady(a.Id, "first line\r\nsecond line\x1b[201~\x03"); err != nil {
 		t.Fatal(err)
@@ -151,6 +153,7 @@ func TestAPromptOfSeveralLinesIsOnePrompt(t *testing.T) {
 }
 
 func TestOnlyATypingDevicePromptsAndADraftHoldsTheQueue(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_BOX": "1"})
 	ctx := context.Background()
 
@@ -204,6 +207,7 @@ func TestOnlyATypingDevicePromptsAndADraftHoldsTheQueue(t *testing.T) {
 }
 
 func TestAPromptWaitsOutTheAgentsOwnPrompt(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	h.typeInto(a, "/ask\r")
 	h.waitState(a.Id, v1.AgentState_AGENT_STATE_NEEDS_INPUT)
@@ -231,6 +235,7 @@ func TestAPromptWaitsOutTheAgentsOwnPrompt(t *testing.T) {
 }
 
 func TestEveryBuiltInCLIHasAChatView(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir())
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -248,6 +253,7 @@ func TestEveryBuiltInCLIHasAChatView(t *testing.T) {
 }
 
 func TestCleanPromptKeepsTextAndDropsKeystrokes(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"plain":              "plain",
 		"a\r\nb\rc":          "a\nb\nc",
@@ -265,6 +271,7 @@ func TestCleanPromptKeepsTextAndDropsKeystrokes(t *testing.T) {
 }
 
 func TestARetriedPromptIsTypedOnceAndAnExpiredOneNotAtAll(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	ctx := context.Background()
 	send := func(m *v1.RequestMeta, text string) error {
@@ -315,6 +322,7 @@ func TestARetriedPromptIsTypedOnceAndAnExpiredOneNotAtAll(t *testing.T) {
 }
 
 func TestAPromptIsNotTypedWhereNoEmptyInputBoxIsOnTheScreen(t *testing.T) {
+	t.Parallel()
 	// A dropped line leaves a dialog where the box was: its Enter would pick an option. The prompt waits, saying why.
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_DROP": "1", "FAKECLAUDE_DIALOG": "1", "FAKECLAUDE_INPUT_LOG": filepath.Join(t.TempDir(), "in.log")})
 	h.typeInto(a, "📬 [mesh] dropped\r")

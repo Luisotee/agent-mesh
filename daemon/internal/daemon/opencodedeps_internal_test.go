@@ -39,6 +39,7 @@ func finishedInstall(t *testing.T, d *Daemon, id, version string) {
 }
 
 func TestAnAgentIsInstallingUntilOpenCodeWritesItsPackageJSON(t *testing.T) {
+	t.Parallel()
 	d := depsDaemon(t)
 	a := &v1.Agent{Id: "a1"}
 	if d.openCodeInstalling(a) {
@@ -56,6 +57,7 @@ func TestAnAgentIsInstallingUntilOpenCodeWritesItsPackageJSON(t *testing.T) {
 }
 
 func TestAFinishedInstallSeedsTheNextAgentAndOneVersionIsKept(t *testing.T) {
+	t.Parallel()
 	d := depsDaemon(t)
 	finishedInstall(t, d, "a1", "1.19.6")
 	d.keepOpenCodeDeps(&v1.Agent{Id: "a1"})
@@ -86,6 +88,7 @@ func TestAFinishedInstallSeedsTheNextAgentAndOneVersionIsKept(t *testing.T) {
 }
 
 func TestTwoAgentsKeepingTheirInstallsTogetherLeaveOneIntactTemplate(t *testing.T) {
+	t.Parallel()
 	d := depsDaemon(t)
 	var wg sync.WaitGroup
 	for _, id := range []string{"a1", "a2", "a3", "a4"} {
@@ -107,6 +110,7 @@ func TestTwoAgentsKeepingTheirInstallsTogetherLeaveOneIntactTemplate(t *testing.
 }
 
 func TestASeedThatCannotBeCopiedLeavesNoHalfInstall(t *testing.T) {
+	t.Parallel()
 	d := depsDaemon(t)
 	b := d.openCodeConfig(&v1.Agent{Id: "a2"})
 	os.MkdirAll(b, 0o700)

@@ -16,6 +16,7 @@ import (
 
 // A Claude worker on a Go model cannot be opened standalone: its Go key is the daemon's to inject, never a shell's.
 func TestOpeningAStoppedClaudeWorkerOnAGoModelIsRefused(t *testing.T) {
+	t.Parallel()
 	const model = "opencode-go/deepseek-v4.1-flash"
 	w := startReviews(t)
 	if err := os.MkdirAll(filepath.Join(w.home, ".local", "share", "opencode"), 0o700); err != nil {

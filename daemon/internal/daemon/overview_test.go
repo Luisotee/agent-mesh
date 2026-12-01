@@ -12,6 +12,7 @@ import (
 )
 
 func TestARootSaysWhatAChangeWorkerIsForAndAFollowUpKeepsIt(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -80,6 +81,7 @@ func TestARootSaysWhatAChangeWorkerIsForAndAFollowUpKeepsIt(t *testing.T) {
 }
 
 func TestADeviceStartedWorkerGetsItsTaskHeadingAsItsAbout(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -94,6 +96,7 @@ func TestADeviceStartedWorkerGetsItsTaskHeadingAsItsAbout(t *testing.T) {
 }
 
 func TestTheRunOverviewHoldsWhatTheUserComesBackTo(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

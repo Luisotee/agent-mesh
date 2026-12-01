@@ -103,6 +103,7 @@ func (w *reopenWorld) copilotTurn(t *testing.T, a *v1.Agent, line string) *v1.Ag
 }
 
 func TestCopilotEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
+	t.Parallel()
 	tweak, argvLog, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	ctx := context.Background()
@@ -151,6 +152,7 @@ func TestCopilotEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
 }
 
 func TestCopilotGutterBoxAndPlaceholderNeverHoldADoorbellButTypingDoes(t *testing.T) {
+	t.Parallel()
 	typingQuiet := 3 * time.Second
 	tweak, _, _ := copilotTweak(t, map[string]string{"FAKECOPILOT_PLACEHOLDER": "1"})
 	w := startReopen(t, fastPass, tweak, func(c *daemon.AgentConfig) { c.TypingQuiet = typingQuiet })
@@ -202,6 +204,7 @@ func TestCopilotGutterBoxAndPlaceholderNeverHoldADoorbellButTypingDoes(t *testin
 }
 
 func TestCopilotKeepsItsSessionAndLiftsDenyToolOnApprove(t *testing.T) {
+	t.Parallel()
 	tweak, argvLog, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	ctx := context.Background()
@@ -280,6 +283,7 @@ ok:
 }
 
 func TestCopilotFolderTrustDialogIsAnsweredBeforeAnyDoorbell(t *testing.T) {
+	t.Parallel()
 	tweak, argvLog, _ := copilotTweak(t, map[string]string{"FAKECOPILOT_TRUST": "1"})
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -304,6 +308,7 @@ func TestCopilotFolderTrustDialogIsAnsweredBeforeAnyDoorbell(t *testing.T) {
 // A trust dialog the Enter presses do not answer leaves the agent needing input, with the reason, instead of
 // starting for good; answered by hand, it goes on to idle.
 func TestCopilotAnUnansweredTrustDialogNeedsInputUntilItIsAnswered(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, map[string]string{"FAKECOPILOT_TRUST": "stuck"})
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -337,6 +342,7 @@ func (w *reopenWorld) modelHold(t *testing.T, kind string) time.Time {
 }
 
 func TestCopilotLimitsHoldTheKindFromQuotaPolicyAndScreen(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		line     string
 		min, max time.Duration
@@ -363,6 +369,7 @@ func TestCopilotLimitsHoldTheKindFromQuotaPolicyAndScreen(t *testing.T) {
 }
 
 func TestCopilotAnsweringAgainLiftsTheHoldAndTheLimit(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -382,6 +389,7 @@ func TestCopilotAnsweringAgainLiftsTheHoldAndTheLimit(t *testing.T) {
 }
 
 func TestCopilotAsAReviewerTakesASlotUntilItsHoldAndIsNotAskedAgain(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReviews(t, tweak)
 	w.set(t, "review.rounds.large", 3)
@@ -419,6 +427,7 @@ func TestCopilotAsAReviewerTakesASlotUntilItsHoldAndIsNotAskedAgain(t *testing.T
 }
 
 func TestCopilotAtItsLimitIsLeftOutOfAutoReviewers(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReviews(t, tweak)
 	w.set(t, "review.reviewers.large", []any{[]any{"copilot", "claude"}})
@@ -445,6 +454,7 @@ func TestCopilotAtItsLimitIsLeftOutOfAutoReviewers(t *testing.T) {
 }
 
 func TestCopilotTurnsFollowAScreenLimitWhoseLineStaysOnScreen(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -465,6 +475,7 @@ func TestCopilotTurnsFollowAScreenLimitWhoseLineStaysOnScreen(t *testing.T) {
 // The turn after a limit stays working for several polls with the old limit line still on screen: it must not
 // limit the agent again, and a turn that ends is still followed to its end.
 func TestCopilotAScreenLimitLineOnScreenDoesNotLimitALongTurnAgain(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -489,6 +500,7 @@ func TestCopilotAScreenLimitLineOnScreenDoesNotLimitALongTurnAgain(t *testing.T)
 
 // A per-model rate limit holds the agent's own model, not every Copilot model; the session limit holds all.
 func TestCopilotAPerModelScreenLimitHoldsOnlyItsModel(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -508,6 +520,7 @@ func TestCopilotAPerModelScreenLimitHoldsOnlyItsModel(t *testing.T) {
 
 // A turn over 256 KiB of events still ends: its prompt is out of the tail the poll reads.
 func TestCopilotATurnBiggerThanTheTailStillEnds(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -525,6 +538,7 @@ func TestCopilotATurnBiggerThanTheTailStillEnds(t *testing.T) {
 // A hold is lifted by the answer to a prompt typed after it, not by the answer of a turn that was already running
 // when the quota ran out.
 func TestCopilotARunningTurnsAnswerDoesNotLiftAFreshHold(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -556,6 +570,7 @@ func TestCopilotARunningTurnsAnswerDoesNotLiftAFreshHold(t *testing.T) {
 // An answer lifts only its own model's hold (and an account-wide one): an agent on another model answering says
 // nothing of a model that is rate limited.
 func TestCopilotAnAnswerOnOneModelDoesNotLiftAnotherModelsHold(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReopen(t, fastPass, tweak)
 	run := startRun(t, w.device.Mesh, "")
@@ -600,6 +615,7 @@ func TestCopilotAnAnswerOnOneModelDoesNotLiftAnotherModelsHold(t *testing.T) {
 
 // A limit line whose countdown ticks is one line: the working agent is not limited again by it.
 func TestCopilotLimitKeyIgnoresTheCountdown(t *testing.T) {
+	t.Parallel()
 	a := copilot.Limit{Message: "You've hit your rate limit, resets in 3h 20m"}
 	b := copilot.Limit{Message: "You've hit your rate limit, resets in 3h 19m"}
 	if a.Key() != b.Key() || a.Key() == "" {
@@ -612,6 +628,7 @@ func TestCopilotLimitKeyIgnoresTheCountdown(t *testing.T) {
 
 // Copilot has no `top` tier: an auto round at that tier passes it over, as bin/mesh's pick_slots does, and says so.
 func TestCopilotWithoutTheAskedTierIsLeftOutOfAutoReviewers(t *testing.T) {
+	t.Parallel()
 	tweak, _, _ := copilotTweak(t, nil)
 	w := startReviews(t, tweak)
 	w.set(t, "review.reviewers.large", []any{[]any{"copilot", "claude"}})

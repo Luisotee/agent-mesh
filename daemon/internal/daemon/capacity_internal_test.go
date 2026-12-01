@@ -8,6 +8,7 @@ import (
 // This host (3 cores, 16 GB RAM, 32 GB swap, no measurements yet) works out to the numbers PR #166 fixed by hand:
 // 8 workers working, 16 agents.
 func TestAutoSizesFollowTheHost(t *testing.T) {
+	t.Parallel()
 	in := hostInputs{Cores: 3, MemTotalMB: 16000, SwapTotalMB: 32000, FloorMB: 2600}
 	w := autoWorking(in)
 	if w != 8 {
@@ -36,6 +37,7 @@ func TestAutoSizesFollowTheHost(t *testing.T) {
 // Measured numbers replace the defaults only once enough passes saw a working agent; memory measured above the
 // default size counts, below it doesn't.
 func TestMeasuredUseReplacesTheDefaultsOnceThereAreSamples(t *testing.T) {
+	t.Parallel()
 	base := hostInputs{Cores: 4, MemTotalMB: 16000, SwapTotalMB: 16000, FloorMB: 2600}
 	if w := autoWorking(base); w != 10 { // 4 × 2 / 0.75
 		t.Errorf("default: %d", w)
@@ -65,6 +67,7 @@ func TestMeasuredUseReplacesTheDefaultsOnceThereAreSamples(t *testing.T) {
 }
 
 func TestTheCapacityLineSaysWhatFitsAndHowItWasSized(t *testing.T) {
+	t.Parallel()
 	c := capacity{Agents: 16, Working: 8, AgentsAuto: true, WorkingAuto: true, Live: 9, WorkingNow: 6, MoreFit: 7, AgentMB: 420, Cores: 3}
 	got := c.Line()
 	for _, want := range []string{"7 more agents fit now", "9 of 16 agents live, caps.agents auto", "6 of 8 workers working, caps.working auto", "3 cores, 420 MB"} {

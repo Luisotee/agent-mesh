@@ -36,6 +36,9 @@ type fakeOpenCodeLaunch struct {
 func readOpenCodeLaunches(t *testing.T, logPath string) []fakeOpenCodeLaunch {
 	t.Helper()
 	b, err := os.ReadFile(logPath)
+	if os.IsNotExist(err) {
+		return nil // no launch yet: the fake creates the log when it starts, and a poll may come first
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,6 +101,7 @@ func (w *reopenWorld) opencodeTurn(t *testing.T, a *v1.Agent, line string) *v1.A
 }
 
 func TestOpenCodeEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.opencodeRoot(t, run.Id)
@@ -129,6 +133,7 @@ func TestOpenCodeEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
 }
 
 func TestOpenCodeReportSentWhileRootIsWorkingRingsAtNextIdle(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -151,6 +156,7 @@ func TestOpenCodeReportSentWhileRootIsWorkingRingsAtNextIdle(t *testing.T) {
 }
 
 func TestOpenCodeResumedPlanningWorkerSendsPlanAndApproveLiftsPermission(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc-argv.jsonl")
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
 	ctx := context.Background()
@@ -243,6 +249,7 @@ func TestOpenCodeResumedPlanningWorkerSendsPlanAndApproveLiftsPermission(t *test
 
 // With plan_mode.opencode off, a planning OpenCode worker launches as the plain agent (the deny list alone).
 func TestOpenCodePlanModeOffKeepsThePlainAgentName(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc-planmode.jsonl")
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
 	w.set(t, "plan_mode.opencode", false)
@@ -268,6 +275,7 @@ func TestOpenCodePlanModeOffKeepsThePlainAgentName(t *testing.T) {
 // fails it, and a turn end that follows an error is the same turn (the agent stays ERROR/LIMITED, no doorbell is typed
 // into it); a child session's error is nothing.
 func TestAnOpenCodeHookEndsItsTurnAndNeverRevivesATerminalOne(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc-hook.jsonl")
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
 	ctx := context.Background()
@@ -323,6 +331,7 @@ func TestAnOpenCodeHookEndsItsTurnAndNeverRevivesATerminalOne(t *testing.T) {
 }
 
 func TestOpenCodePlaceholderAndWrappedStatusNeverHoldADoorbellAcrossWidths(t *testing.T) {
+	t.Parallel()
 	typingQuiet := 3 * time.Second
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) {
 		c.Env["FAKEOPENCODE_PLACEHOLDER"] = "1"
@@ -401,6 +410,7 @@ func TestOpenCodePlaceholderAndWrappedStatusNeverHoldADoorbellAcrossWidths(t *te
 }
 
 func TestOpenCodeLimitsHoldModelsAndRotateInSameSession(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc-limits.jsonl")
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
 	ctx := context.Background()
@@ -494,6 +504,7 @@ func TestOpenCodeLimitsHoldModelsAndRotateInSameSession(t *testing.T) {
 }
 
 func TestOpenCodeReviewRoundAndHeldModelFallback(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.reviewers.small", []any{[]any{"opencode", "agy"}}) // these tests are about OpenCode taking the slot first
 	ctx := context.Background()
@@ -548,6 +559,7 @@ func TestOpenCodeReviewRoundAndHeldModelFallback(t *testing.T) {
 }
 
 func TestOpenCodeAbsentBinaryFallsBackToAgyInReviewAuto(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, func(c *daemon.AgentConfig) {
 		delete(c.Binaries, opencode.Kind)
 	})
@@ -563,6 +575,7 @@ func TestOpenCodeAbsentBinaryFallsBackToAgyInReviewAuto(t *testing.T) {
 }
 
 func TestOpenCodeRootWithNoModelLaunchesWithoutModelFlag(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc-root.jsonl")
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog })
 	ctx := context.Background()
@@ -593,6 +606,7 @@ func TestOpenCodeRootWithNoModelLaunchesWithoutModelFlag(t *testing.T) {
 }
 
 func TestOpenCodePaneBannerFiresAgainAfterSwitchBack(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	w.set(t, "limits.auto", "off")
@@ -633,6 +647,7 @@ func TestOpenCodePaneBannerFiresAgainAfterSwitchBack(t *testing.T) {
 }
 
 func TestOpenCodeHeldSkippedInAllExplicitAndReReview(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.set(t, "review.reviewers.small", []any{[]any{"opencode", "agy"}})                                                                       // these tests are about OpenCode taking the slot first
 	w.set(t, "tiers.opencode.mid.model", []any{"opencode/deepseek-v4.1-flash-free", "opencode/flint-40b-free", "opencode/beam-free", "free"}) // a long chain, to rotate through
@@ -725,6 +740,7 @@ func TestOpenCodeHeldSkippedInAllExplicitAndReReview(t *testing.T) {
 }
 
 func TestSwitchAgentNextChainChangedAndAllHeld(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	w.set(t, "limits.auto", "off")
@@ -800,6 +816,7 @@ func TestSwitchAgentNextChainChangedAndAllHeld(t *testing.T) {
 }
 
 func TestOpenCodeEmptyFreeModelsNeverLaunchAsLiteralFree(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) {
 		// Force `opencode models --verbose` to output zero active free models.
 		c.Env["FAKEOPENCODE_MODELS"] = "openai/gpt-5.2\n{\"id\":\"gpt-5.2\",\"providerID\":\"openai\",\"status\":\"active\",\"cost\":{\"input\":5,\"output\":15},\"capabilities\":{\"toolcall\":true},\"release_date\":\"2026-11-20\"}\n"
@@ -817,6 +834,7 @@ func TestOpenCodeEmptyFreeModelsNeverLaunchAsLiteralFree(t *testing.T) {
 }
 
 func TestOpenCodeFreeModelUsesTierEffortAndSwitchEffortFallback(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -875,6 +893,7 @@ func TestOpenCodeFreeModelUsesTierEffortAndSwitchEffortFallback(t *testing.T) {
 }
 
 func TestOpenCodeAbortedTurnBecomesIdleNotError(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -907,6 +926,7 @@ func TestOpenCodeAbortedTurnBecomesIdleNotError(t *testing.T) {
 // daemon must read it, hold the model for the reset the line names, and rotate the agent along its chain; the
 // `┃` callout older versions drew works the same.
 func TestOpenCodeFooterLimitLineRotatesTheAgent(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, command, hold string }{
 		{"footer free usage", "/limit-pane-free", "5h"},
 		{"footer 429", "/limit-pane", "10m"},
@@ -950,6 +970,7 @@ func TestOpenCodeFooterLimitLineRotatesTheAgent(t *testing.T) {
 // as a new turn that ends the limit, or the agent is never moved on. On the first turn, and on a later one (the DB then
 // holds the turn before).
 func TestAFooterLimitSeenBeforeTheDBHasTheReplyStillRotatesTheAgent(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		first []string // lines typed, each to its end, before the limit
@@ -984,6 +1005,7 @@ func TestAFooterLimitSeenBeforeTheDBHasTheReplyStillRotatesTheAgent(t *testing.T
 // The limit stays on the agent when the DB's reply to the limited turn arrives after it was recorded (limits.auto is
 // off here, so nothing moves it: the state is what is read): that reply is the limited turn, not a new one.
 func TestALimitedAgentStaysLimitedWhenTheDBsReplyArrivesAfterTheScreensLimit(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		first []string
@@ -1022,6 +1044,7 @@ func TestALimitedAgentStaysLimitedWhenTheDBsReplyArrivesAfterTheScreensLimit(t *
 // move to, settles its member at once: the round ends with what the others answered instead of waiting out
 // `ask.timeout`. A limit that ends before the deadline stays pending (the agent is continued at the reset).
 func TestOpenCodeLimitedReviewerSettlesItsMemberWhenItCannotMove(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, command, auto, line string
 		settles, accountHold      bool
@@ -1095,6 +1118,7 @@ func TestOpenCodeLimitedReviewerSettlesItsMemberWhenItCannotMove(t *testing.T) {
 // reviewers of PR #292 gave up after four tries while theirs ran): an OpenCode agent is not idle before its install is
 // done, and the first finished install seeds the launches after it.
 func TestAnOpenCodeAgentIsNotIdleWhileItsPluginInstalls(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "oc-install.jsonl")
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKEOPENCODE_ARGV_LOG"] = argvLog

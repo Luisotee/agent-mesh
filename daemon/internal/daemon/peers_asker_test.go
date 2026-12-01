@@ -36,6 +36,7 @@ func (w *peerWorld) patchPeer(t *testing.T, name string, fn func(*v1.Peer)) {
 // A peers ask that names no tier and no model runs its askers on the asker role (`roles.asker.*`); naming any of
 // them keeps the tier path, and each ask of a peer is a fresh asker named after it, then `<peer>-2`.
 func TestAnAskOfPeersTakesTheAskerRoleUnlessTheAskNamesATierAKindOrAModel(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	up := newUpstream(t, "alpha")
 	p := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "g", About: "alpha is for queues"})
@@ -85,6 +86,7 @@ func TestAnAskOfPeersTakesTheAskerRoleUnlessTheAskNamesATierAKindOrAModel(t *tes
 
 // A plain question to a repo runs on the asker role too.
 func TestAPlainAskNamingNoTierRunsOnTheAskerRole(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Body: "Where is the retry logic?"})
 	if a := res.Agents[0]; a.Kind != "opencode" || a.Effort != "high" {
@@ -105,6 +107,7 @@ func TestAPlainAskNamingNoTierRunsOnTheAskerRole(t *testing.T) {
 
 // --continue stays on its conversation's CLI, and a peer with no conversation is asked fresh and told so.
 func TestContinuingAPeerStaysOnItsCLIAndAnUnaskedPeerIsAskedFresh(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	w.set(t, "roles.asker.kinds", []any{"claude"})
@@ -142,6 +145,7 @@ func TestContinuingAPeerStaysOnItsCLIAndAnUnaskedPeerIsAskedFresh(t *testing.T) 
 // A checkout another run's asker is reading is not moved under it: the new asker is told, and reads the newer code
 // with git show.
 func TestACheckoutAnotherRunsAskerReadsIsNotMoved(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -178,6 +182,7 @@ func TestACheckoutAnotherRunsAskerReadsIsNotMoved(t *testing.T) {
 // A peer an older daemon registered in the clone's own checkout keeps working: its checkout is never moved or
 // removed, and a clone that is gone is said so.
 func TestAPeerInTheClonesOwnCheckoutIsNeverMovedOrRemoved(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "inclone")
@@ -229,6 +234,7 @@ func TestAPeerInTheClonesOwnCheckoutIsNeverMovedOrRemoved(t *testing.T) {
 // Removing a peer whose worktree is not the daemon's own (an older registry's, bin/mesh's) leaves it, and one that
 // another peer still works in.
 func TestRemovingAPeerLeavesAWorktreeThatIsNotTheDaemonsOrThatAnotherPeerSharesAlone(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "shared")
@@ -267,6 +273,7 @@ func TestRemovingAPeerLeavesAWorktreeThatIsNotTheDaemonsOrThatAnotherPeerSharesA
 
 // An asker of this run that is still answering holds the checkout as well: a second ask of the peer does not move it.
 func TestAnAskerOfThisRunStillAnsweringHoldsTheCheckout(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	up := newUpstream(t, "alpha")
 	p := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "g"})
@@ -287,6 +294,7 @@ func TestAnAskerOfThisRunStillAnsweringHoldsTheCheckout(t *testing.T) {
 
 // A retired asker is brought back by a task while another asker of the peer runs in the same checkout.
 func TestAskingARetiredAskerWorksWhileASiblingRunsInTheSameCheckout(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	w.set(t, "roles.asker.kinds", []any{"claude"})
@@ -312,6 +320,7 @@ func TestAskingARetiredAskerWorksWhileASiblingRunsInTheSameCheckout(t *testing.T
 
 // The role walks past a Claude model at its quota reserve to the next model of its list.
 func TestTheAskerRoleWalksPastAClaudeModelAtItsReserve(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	w.set(t, "roles.asker.kinds", []any{"claude"})
@@ -331,6 +340,7 @@ func TestTheAskerRoleWalksPastAClaudeModelAtItsReserve(t *testing.T) {
 
 // Two agy askers don't share a checkout (agy's hooks are per checkout): the role falls through to the next CLI.
 func TestASecondAgyAskerOfAPeerFallsThroughToTheNextCLI(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	w.set(t, "roles.asker.kinds", []any{"agy", "claude"})
 	up := newUpstream(t, "alpha")
@@ -345,6 +355,7 @@ func TestASecondAgyAskerOfAPeerFallsThroughToTheNextCLI(t *testing.T) {
 
 // An asker given the question again is not the holder of its own checkout (its first ask timed out with no answer).
 func TestContinuingAnAskerThatDidNotAnswerDoesNotHoldItsOwnCheckout(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	w.set(t, "roles.asker.kinds", []any{"claude"})
 	up := newUpstream(t, "alpha")
@@ -364,6 +375,7 @@ func TestContinuingAnAskerThatDidNotAnswerDoesNotHoldItsOwnCheckout(t *testing.T
 
 // A peer's conversation is the registry's the moment it answers, while the other peers of its round still work.
 func TestAPeerThatAnsweredIsContinuableBeforeTheRestOfItsRoundFinishes(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	w.set(t, "roles.asker.kinds", []any{"claude"})
 	pa := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: newUpstream(t, "alpha").url(), Group: "g"})

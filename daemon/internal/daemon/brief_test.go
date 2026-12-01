@@ -15,6 +15,7 @@ import (
 )
 
 func TestTheBriefGivesARootItsCardNotesWorkersAndMailWithoutReadingIt(t *testing.T) {
+	t.Parallel()
 	share, err := filepath.Abs(filepath.Join("..", "..", "share"))
 	if err != nil {
 		t.Fatal(err)
@@ -96,6 +97,7 @@ func TestTheBriefGivesARootItsCardNotesWorkersAndMailWithoutReadingIt(t *testing
 }
 
 func TestADoneTheRootHasReadIsNotWaitingOnItInTheBrief(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -128,6 +130,7 @@ func TestADoneTheRootHasReadIsNotWaitingOnItInTheBrief(t *testing.T) {
 }
 
 func TestTheBriefCarriesTheModelNoticeToTheRootOnly(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -157,6 +160,7 @@ func TestTheBriefCarriesTheModelNoticeToTheRootOnly(t *testing.T) {
 }
 
 func TestTheBriefAfterAResetCarriesWhatTheRootSaidNext(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -180,6 +184,7 @@ func TestTheBriefAfterAResetCarriesWhatTheRootSaidNext(t *testing.T) {
 }
 
 func TestASessionThatStartsAgainIsToldWhereItIs(t *testing.T) {
+	t.Parallel()
 	share, _ := filepath.Abs(filepath.Join("..", "..", "share"))
 	w := startReset(t, daemon.ResetTimings{}, func(c *daemon.AgentConfig) { c.Share = share })
 	ctx := context.Background()
@@ -208,6 +213,7 @@ func TestASessionThatStartsAgainIsToldWhereItIs(t *testing.T) {
 }
 
 func TestARootsReminderIsSilentWhileItsResetTypes(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	w.setSetting(t, "root_reset.relaunch", false)
@@ -230,6 +236,7 @@ func TestARootsReminderIsSilentWhileItsResetTypes(t *testing.T) {
 }
 
 func TestAnAgentCannotBriefAnotherAgent(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -251,6 +258,7 @@ func TestAnAgentCannotBriefAnotherAgent(t *testing.T) {
 // The root's brief says the mode (`mode`) and what it means for its tier picks, and follows the setting and the run's
 // own mode; a worker's brief, which has nothing to pick, doesn't.
 func TestTheBriefSaysTheModeToTheRoot(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	brief := func(c interface {
@@ -292,6 +300,7 @@ func TestTheBriefSaysTheModeToTheRoot(t *testing.T) {
 // The root's brief prints the host's plan facts (`plans.<cli>`, only the ones set) and a line for each model its
 // tiers name (`models.strengths`); a worker's brief has neither.
 func TestTheBriefPrintsThePlansAndTheStrengthsOfTheTiersModels(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	brief := func(c interface {
@@ -327,6 +336,7 @@ func TestTheBriefPrintsThePlansAndTheStrengthsOfTheTiersModels(t *testing.T) {
 // The root's brief shows each reviewer model's record at each effort over the last 30 days: reviews, the share of
 // findings agreed or useful, blocking findings per review.
 func TestTheBriefShowsTheReviewersRecordByModelAndEffort(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	brief := func() string {
@@ -363,6 +373,7 @@ func TestTheBriefShowsTheReviewersRecordByModelAndEffort(t *testing.T) {
 }
 
 func TestTheBriefListsTheProfilesBeyondTheTiers(t *testing.T) {
+	t.Parallel()
 	share := t.TempDir()
 	os.MkdirAll(filepath.Join(share, "profiles"), 0o755)
 	os.WriteFile(filepath.Join(share, "profiles", "odd.md"),

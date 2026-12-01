@@ -6,6 +6,7 @@ import (
 )
 
 func TestTheTaskAndPlanSayWhatAnAgentIsFor(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("word ", 40)
 	for _, c := range []struct{ name, body, want string }{
 		{"heading", "# Design: who is doing what\n\nbody", "Design: who is doing what"},
@@ -53,6 +54,7 @@ func TestTheTaskAndPlanSayWhatAnAgentIsFor(t *testing.T) {
 
 // An ask whose body has no usable text gets no "Question:" stub: the derived line takes over.
 func TestAnAskWithNoUsableTextHasNoStubAbout(t *testing.T) {
+	t.Parallel()
 	if got := askAbout("---"); got != "" {
 		t.Errorf("askAbout of a body of markdown noise = %q, want empty", got)
 	}

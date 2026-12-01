@@ -21,6 +21,7 @@ import (
 // A Claude background command is a `bash -c` that sources a shell snapshot, under the agent's own process; its
 // MCP servers and any other shell are not.
 func TestHasBackgroundCommandFindsOnlyClaudesShellSnapshotShells(t *testing.T) {
+	t.Parallel()
 	const snap = "source /home/u/.claude/shell-snapshots/snapshot-bash-1.sh 2>/dev/null || true && eval 'make test'"
 	claude := proc.Info{PID: 10, PPID: 1, Argv: []string{"claude", "--resume", "x"}}
 	for _, tc := range []struct {
@@ -45,6 +46,7 @@ func TestHasBackgroundCommandFindsOnlyClaudesShellSnapshotShells(t *testing.T) {
 // An OpenCode command shell is `<shell> -c <command>` under the agent's own process; a language server or MCP server run
 // directly, a script, a shell with no command and a shell of another process are not.
 func TestShellCommandFindsOnlyACommandShellUnderTheAgent(t *testing.T) {
+	t.Parallel()
 	oc := proc.Info{PID: 10, PPID: 1, Argv: []string{"opencode", "-m", "opencode/x"}}
 	for _, tc := range []struct {
 		name  string
@@ -75,6 +77,7 @@ func TestShellCommandFindsOnlyACommandShellUnderTheAgent(t *testing.T) {
 // command shell, and neither reads the other's (a plain `bash -c` under Claude is not a background command: its Bash tool
 // runs the foreground ones that way).
 func TestABackgroundCommandIsReadByTheAgentsKind(t *testing.T) {
+	t.Parallel()
 	const snap = "source /home/u/.claude/shell-snapshots/snapshot-bash-1.sh 2>/dev/null || true && eval 'make test'"
 	snapshot := procSnapshot{pids: map[string]int{"t1": 10}, table: []proc.Info{{PID: 10, PPID: 1, Argv: []string{"x"}},
 		{PID: 11, PPID: 10, Argv: []string{"bash", "-c", snap}}}}
@@ -109,6 +112,7 @@ func (l *listTerm) ListTerminals(context.Context, *connect.Request[termv1.ListTe
 // What an app shows an agent waits on reads the terminals and the process table once for every agent and call within
 // waitReadTTL; the accountability pass reads them each time it asks.
 func TestTheWaitAnAppShowsSharesOneReadOfTheProcessTable(t *testing.T) {
+	t.Parallel()
 	const snap = "source /home/u/.claude/shell-snapshots/snapshot-bash-1.sh 2>/dev/null || true && eval 'make test'"
 	table := []proc.Info{{PID: 10, PPID: 1, Argv: []string{"claude"}}, {PID: 11, PPID: 10, Argv: []string{"bash", "-c", snap}}}
 	var reads atomic.Int32
@@ -148,6 +152,7 @@ func TestTheWaitAnAppShowsSharesOneReadOfTheProcessTable(t *testing.T) {
 
 // A terminal host that does not answer is asked once per waitReadTTL, not by every caller that waits for it.
 func TestAFailedReadOfTheProcessTableIsKeptForTheTTLToo(t *testing.T) {
+	t.Parallel()
 	var reads atomic.Int32
 	now := time.Date(2026, 11, 27, 14, 0, 0, 0, time.UTC)
 	d := &Daemon{now: func() time.Time { return now }, rt: &runtime{term: &termclient.Client{API: &listTerm{}},

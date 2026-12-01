@@ -8,6 +8,7 @@ import (
 // A model OpenCode no longer lists is skipped by a tier chain once a listing was read (the free models rotate), and
 // `free` still expands to the free ones; before any listing the chain is as written.
 func TestAChainSkipsAnOpenCodeModelTheListingNoLongerNames(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{rt: &runtime{}}
 	chain := []string{"opencode/deepseek-v4.1-flash-free", "opencode/tidepool-alpha-free", "opencode/beam-free", "free"}
 	if got := d.expandChain("opencode", chain); !reflect.DeepEqual(got, []string{"opencode/deepseek-v4.1-flash-free", "opencode/tidepool-alpha-free", "opencode/beam-free"}) {

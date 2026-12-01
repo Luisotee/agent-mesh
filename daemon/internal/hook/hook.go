@@ -58,6 +58,11 @@ type Options struct {
 	// PermissionTimeout bounds how long a PermissionRequest waits for the answer of its parent or the user (default: just under
 	// the hook's own timeout).
 	PermissionTimeout time.Duration
+	// PermissionRedial is how long a PermissionRequest keeps dialling the daemon again (every PermissionRedialEvery)
+	// when it is down or drops the held call, a restart: the hook's exit hands the prompt to Claude's own dialog, and
+	// nobody answers that one remotely (default 30 s; negative: never).
+	PermissionRedial      time.Duration
+	PermissionRedialEvery time.Duration
 }
 
 // QuickTimeout bounds a quick report (a PreToolUse): the tool waits on the hook, agy denies a tool whose
@@ -485,21 +490,51 @@ func askDaemon(o Options, p statedir.Paths, req *v1.RequestPermissionRequest, ho
 	if err != nil {
 		return nil, fmt.Errorf("no token for agent %s: %w", o.AgentID, err)
 	}
-	conn, err := client.Dial(o.StateDir, tok, client.Options{DialTimeout: o.DialTimeout})
-	if err != nil {
-		return nil, nil
-	}
 	timeout := o.PermissionTimeout
 	if timeout == 0 {
 		timeout = time.Duration(hookTimeout-10) * time.Second
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	res, err := conn.Mesh.RequestPermission(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, fmt.Errorf("asking for a permission decision: %w", err)
+	redial, every := o.PermissionRedial, o.PermissionRedialEvery
+	if redial == 0 {
+		redial = 30 * time.Second
 	}
-	return res.Msg, nil
+	if every == 0 {
+		every = 500 * time.Millisecond
+	}
+	// A daemon that is restarting is back in seconds: dial again for a while, and ask again when it dropped the held
+	// call (its pending prompts are in memory, so the new one is the prompt again). Only a failure of the connection
+	// is retried; the hook's own timeout (ctx) and a refusal end it.
+	var downSince time.Time
+	for {
+		var callErr error
+		conn, err := client.Dial(o.StateDir, tok, client.Options{DialTimeout: o.DialTimeout})
+		if err == nil {
+			var res *connect.Response[v1.RequestPermissionResponse]
+			res, callErr = conn.Mesh.RequestPermission(ctx, connect.NewRequest(req))
+			if callErr == nil {
+				return res.Msg, nil
+			}
+			if ctx.Err() != nil || connect.CodeOf(callErr) != connect.CodeUnavailable {
+				return nil, fmt.Errorf("asking for a permission decision: %w", callErr)
+			}
+		}
+		if downSince.IsZero() {
+			downSince = time.Now()
+		}
+		if redial < 0 || time.Since(downSince) >= redial {
+			if err != nil {
+				return nil, nil // no daemon: the CLI's own dialog (the hook answers nothing)
+			}
+			return nil, fmt.Errorf("asking for a permission decision: %w", callErr)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, nil
+		case <-time.After(every):
+		}
+	}
 }
 
 // requestPermission asks the daemon for the answer to a Claude permission prompt and prints it. It prints nothing

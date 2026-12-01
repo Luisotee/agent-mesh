@@ -22,6 +22,7 @@ func addBacklog(t *testing.T, h *heldWorld, area, body string) *v1.BacklogItem {
 }
 
 func TestHeldWorkIsStoredListedAndShownInTheBriefAndOverview(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	ctx := context.Background()
 	b := addBacklog(t, h, "relay", "Fix the retry loop")
@@ -56,6 +57,7 @@ func TestHeldWorkIsStoredListedAndShownInTheBriefAndOverview(t *testing.T) {
 }
 
 func TestHeldWorkCanBeRemovedAndItsStartRequested(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	ctx := context.Background()
 	b := addBacklog(t, h, "relay", "Fix the retry loop")
@@ -91,6 +93,7 @@ func TestHeldWorkCanBeRemovedAndItsStartRequested(t *testing.T) {
 
 // The daemon tells the lead when an area reaches backlog.group_at rows and when a worker of the repo reports done.
 func TestHeldWorkHintsTheLead(t *testing.T) {
+	t.Parallel()
 	h := startHeld(t)
 	h.set(t, "backlog.group_at", 2)
 	addBacklog(t, h, "relay", "first")

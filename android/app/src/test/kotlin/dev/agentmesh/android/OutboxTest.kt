@@ -65,6 +65,13 @@ class OutboxTest {
         assertTrue(back[1].error.contains("look in the chat"))
         assertEquals("no box", back[2].error)
         assertEquals(emptyList<Outgoing>(), outgoingFromJson("not json"))
+    }
+
+    @Test fun `a prompt sent now keeps that across a restart and a state change, and a plain one does not have it`() {
+        val now = Outgoing("n", "w1", "urgent", 1, OutState.Failed, error = "it holds a draft", sendNow = true)
+        assertTrue(now.with(state = OutState.Sending).sendNow)
+        val back = outgoingFromJson(outgoingToJson(listOf(now, Outgoing("p", "w1", "later", 2, OutState.Waiting))))
+        assertEquals(listOf(true, false), back.map { it.sendNow })
         assertEquals(emptyList<Outgoing>(), outgoingFromJson(null))
     }
 }

@@ -17,6 +17,7 @@ import (
 // With caps.agents at its default ("auto") the host sets the limit: one core and plenty of memory give four
 // agents, the fifth is refused saying how the number was sized, and every spawn answers how many more fit.
 func TestAutoAgentCapIsTheHostsAndSpawnSaysWhatFits(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mem := writeProc(t, dir, "meminfo", meminfoText(12000, 0, 16000, 0))
 	psi := writeProc(t, dir, "pressure", "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
@@ -56,6 +57,7 @@ func TestAutoAgentCapIsTheHostsAndSpawnSaysWhatFits(t *testing.T) {
 // A pass measures each agent's process tree: the memory it holds sizes the agent in the auto numbers, and a few
 // passes over a WORKING agent show how much CPU one uses, which sets how many workers the cores carry.
 func TestSamplingMeasuresMemoryAndCPUAndTheLineFollows(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mem := writeProc(t, dir, "meminfo", meminfoText(12000, 0, 16000, 0))
 	var ticks atomic.Uint64
@@ -90,6 +92,7 @@ func TestSamplingMeasuresMemoryAndCPUAndTheLineFollows(t *testing.T) {
 // A pass reads every agent's /proc entries without the sampler's lock: the cap check inside a spawn's write
 // transaction reads the measurements through it, and must not wait for a pass that is still reading.
 func TestACapacityPassDoesNotBlockTheCapCheckWhileItReadsProc(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mem := writeProc(t, dir, "meminfo", meminfoText(12000, 0, 16000, 0))
 	var reading, release = make(chan struct{}), make(chan struct{})

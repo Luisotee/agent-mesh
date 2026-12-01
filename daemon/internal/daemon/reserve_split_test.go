@@ -48,6 +48,7 @@ func startClaudeUsageWorld(t *testing.T) (*reopenWorld, *v1.Run) {
 
 // The five-hour and the weekly windows each have their own reserve, and each refusal names its setting.
 func TestTheFiveHourAndTheWeeklyReserveAreSeparate(t *testing.T) {
+	t.Parallel()
 	w, run := startClaudeUsageWorld(t)
 	w.set(t, "quota_stop", 85)
 	w.set(t, "quota_stop_weekly", 95)
@@ -73,6 +74,7 @@ func TestTheFiveHourAndTheWeeklyReserveAreSeparate(t *testing.T) {
 
 // Above quota_reviews_only.claude (off by default) Claude starts PR reviewers only; at the reserve nothing starts.
 func TestAModelPastItsReviewsOnlyLineTakesOnlyPRReviews(t *testing.T) {
+	t.Parallel()
 	w, run := startClaudeUsageWorld(t)
 	claudeWindows(t, w, map[string]float64{"five_hour": 80})
 	if err := guard(w, run.Id, "claude", "sonnet", false); err != nil {
@@ -118,6 +120,7 @@ func TestAModelPastItsReviewsOnlyLineTakesOnlyPRReviews(t *testing.T) {
 // agy's weekly rows follow quota_stop_weekly, its five-hour rows quota_stop, and the reviews-only line holds a row
 // of either; GetUsage says which rows are at which line.
 func TestAgyWeeklyRowsHaveTheWeeklyReserve(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var rows atomic.Value
 	rows.Store("")
@@ -180,6 +183,7 @@ func TestAgyWeeklyRowsHaveTheWeeklyReserve(t *testing.T) {
 
 // The lead is told once when a model crosses its reviews-only line, in words that say what it now takes.
 func TestAReviewsOnlyLineAlertIsSentOnce(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.ReserveEvery = 40 * time.Millisecond
@@ -212,6 +216,7 @@ func TestAReviewsOnlyLineAlertIsSentOnce(t *testing.T) {
 
 // The spawn path passes the role: a worker is refused past the reviews-only line, a reviewer is not.
 func TestSpawnPassesTheRoleToTheReviewsOnlyLine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w, run := startClaudeUsageWorld(t)
 	w.set(t, "quota_reviews_only.claude", 75)
@@ -233,6 +238,7 @@ func TestSpawnPassesTheRoleToTheReviewsOnlyLine(t *testing.T) {
 
 // A CLI with no reviews-only line is never called reviews-only, whatever another CLI's line says.
 func TestAClaudeWindowIsNotReviewsOnlyWhenOnlyAgyHasALine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w, _ := startClaudeUsageWorld(t)
 	w.set(t, "quota_stop", 100)
@@ -250,6 +256,7 @@ func TestAClaudeWindowIsNotReviewsOnlyWhenOnlyAgyHasALine(t *testing.T) {
 
 // A model that only reviewers use is not told it now takes only reviews: nothing is held back from them.
 func TestNoReviewsOnlyAlertForAModelOnlyReviewersUse(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.ReserveEvery = 40 * time.Millisecond
@@ -282,6 +289,7 @@ func TestNoReviewsOnlyAlertForAModelOnlyReviewersUse(t *testing.T) {
 // worker); a read-only one, a review's own kind of work, still goes through. At the reserve a task is told the
 // reserve, not the reviews-only line.
 func TestAChangeTaskToAReviewerIsHeldToTheReviewsOnlyLine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w, run := startClaudeUsageWorld(t)
 	_, root := w.root(t, run.Id)

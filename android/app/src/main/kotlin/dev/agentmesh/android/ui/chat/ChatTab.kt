@@ -577,6 +577,8 @@ private fun PromptComposer(
     var justSent by remember { mutableStateOf(false) }
     // Keyed on the count, so a second send within the second restarts the wait.
     LaunchedEffect(sends) { if (sends > 0) { justSent = true; delay(1_000); justSent = false } }
+    // Send now: ahead of a running turn, for the CLIs the host can do it for (all but Copilot), never at a prompt the agent waits at.
+    val canSendNow = working && !atPrompt && agent.kind != "copilot" && connected && why.isEmpty() && !blank
     val asStop = working && !atPrompt && canStop && blank && !justSent && why.isEmpty()
 
     // ── Files the prompt names ──
@@ -693,8 +695,9 @@ private fun PromptComposer(
 
     // ── What was typed, as the host's commands read it ──
     var confirming by remember { mutableStateOf<String?>(null) }
+    var confirmingNow by remember { mutableStateOf(false) }
     var commandNote by remember { mutableStateOf("") }
-    fun commit(body: String) {
+    fun commit(body: String, now: Boolean = false) {
         error = ""
         commandNote = ""
         // The box is emptied at the tap and the prompt is a bubble under the conversation at once, sent in order with the others
@@ -705,19 +708,19 @@ private fun PromptComposer(
         justSent = true
         sends++
         onSending()
-        runtime.say(agent.id, body)
+        runtime.say(agent.id, body, now)
         // Only what was typed can be a command: an attachment line comes first and never starts with `/`.
         val cmd = invoked(splitRefs(body).second, commands)
         if (cmd != null && opensDialog(cmd.command, cmd.args)) commandNote = "That command opens a dialog in the terminal, which the chat can't show."
     }
-    fun send() {
+    fun send(now: Boolean = false) {
         val typedBody = draft.text.toString().trim()
         val body = (attachments.map { attachRef(it.path) } + listOfNotNull(typedBody.ifEmpty { null })).joinToString("\n")
         if (body.isEmpty()) return
         // `/exit` and the like end the CLI: ask first. Only the typed words can be a command (an attachment line is not),
         // and the list may not be here yet, so the question is still asked for the commands the CLIs have.
-        if (endsSession(splitRefs(body).second, commands)) { confirming = body; return }
-        commit(body)
+        if (endsSession(splitRefs(body).second, commands)) { confirming = body; confirmingNow = now; return }
+        commit(body, now)
     }
     fun stop() {
         // One at a time: a second Esc at an agent that already stopped would open Claude's rewind menu.
@@ -741,7 +744,7 @@ private fun PromptComposer(
             onDismissRequest = { confirming = null },
             title = { Text("End the session?") },
             text = { Text("${body.trim()} ends ${agent.name}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
-            confirmButton = { TextButton(onClick = { confirming = null; commit(body) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
+            confirmButton = { TextButton(onClick = { confirming = null; commit(body, confirmingNow) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
         )
     }
@@ -792,7 +795,10 @@ private fun PromptComposer(
             placeholder = when { why.isNotEmpty() -> ""; working -> "Write to the agent: it is sent when it finishes its turn." + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
             trailing = {
                 if (asStop) IconButton(onClick = ::stop, enabled = !stopping && connected, modifier = Modifier.testTag("stop")) { Box(Modifier.size(16.dp).background(androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)).semantics { contentDescription = "Stop the agent" }) }
-                else IconButton(onClick = ::send, enabled = why.isEmpty() && !blank, modifier = Modifier.testTag("send")) { Icon(Icons.AutoMirrored.Filled.Send, if (working) "Queue" else "Send") }
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (canSendNow) TextButton(onClick = { send(now = true) }, Modifier.testTag("send-now").semantics { contentDescription = "Send now" }) { Text("Now") }
+                    IconButton(onClick = { send() }, enabled = why.isEmpty() && !blank, modifier = Modifier.testTag("send")) { Icon(Icons.AutoMirrored.Filled.Send, if (working) "Queue" else "Send") }
+                }
             },
         )
         if (commandNote.isNotEmpty()) {
