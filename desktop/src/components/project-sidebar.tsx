@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { Bot, ChevronRight, Layers, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, SquareTerminal, Wand2 } from 'lucide-react'
+import { Bot, ChevronRight, Filter, Layers, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, SquareTerminal, Wand2 } from 'lucide-react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { memo, useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { deleteRun, renameRun, retireAgent, setSetting, stopAgent, stopRun } from '@/actions'
@@ -22,7 +22,7 @@ import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
-import { buildHosts, groupsOf, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
+import { buildHosts, filterSections, groupsOf, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
 import { SidebarFooter } from './sidebar-footer'
@@ -45,7 +45,11 @@ export function ProjectSidebar() {
   const hidden = useAppState((s) => s.hidden) ?? NO_HIDDEN
   const collapsed = useAppState((s) => s.sidebarCollapsed)
   const side = useSidebarHosts(hosts)
-  const sections = useMemo(() => buildHosts(side, pins), [side, pins])
+  const built = useMemo(() => buildHosts(side, pins), [side, pins])
+  // The filter box narrows the tree in place; it is not kept, and Esc clears it.
+  const [query, setQuery] = useState('')
+  const filtering = query.trim() !== ''
+  const sections = useMemo(() => filterSections(built, query), [built, query])
   // A super project's repos are one tree: they are never taken off the sidebar one by one.
   const projects = useMemo(() => sections.flatMap((h) => [...h.groups.flatMap((g) => g.projects), ...h.projects]), [sections])
   // A project taken off the sidebar comes back while something in it waits on the user.
@@ -89,17 +93,22 @@ export function ProjectSidebar() {
   }
   return (
     <aside aria-label="Sidebar" className="flex w-72 shrink-0 flex-col border-r bg-surface">
-      <div className="flex items-center gap-1.5 px-2 pt-2.5 pb-2">
-        <button
-          type="button"
-          data-sidebar-search
-          onClick={() => app.openPalette(true)}
-          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border bg-background px-2 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Search className="size-4" />
-          <span className="flex-1 truncate text-left">Search</span>
-          {keys.search && <kbd className="font-sans text-xs">{displayChord(keys.search)}</kbd>}
-        </button>
+      <div className="flex items-center gap-1 px-2 pt-2 pb-1.5">
+        <div className="relative min-w-0 flex-1">
+          <Filter className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            aria-label="Filter projects"
+            placeholder="Filter projects"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
+            className="h-7 pl-7"
+          />
+        </div>
+        <Tip label={`Search everything${keys.search ? ` (${displayChord(keys.search)})` : ''}`}>
+          <Button size="icon" variant="ghost" data-sidebar-search aria-label="Search everything" onClick={() => app.openPalette(true)}><Search /></Button>
+        </Tip>
         <Tip label={`Fold the sidebar (${displayChord(keys.sidebar)})`}>
           <Button size="icon" variant="ghost" aria-label="Fold the sidebar" onClick={() => app.setSidebarCollapsed(true)}><PanelLeftClose /></Button>
         </Tip>
@@ -113,7 +122,8 @@ export function ProjectSidebar() {
               {setups.map((h) => <SetupItem key={h.hostId} section={h} many={many} />)}
             </ul>
           )}
-          {sections.map((h) => <HostSectionView key={h.hostId} section={h} many={many} hidden={hidden} onAdd={() => setAdding(h.hostId)} />)}
+          {filtering && sections.length === 0 && <p role="status" className="px-4 py-4 text-center text-xs text-muted-foreground">Nothing matches.</p>}
+          {sections.map((h) => <HostSectionView key={h.hostId} section={h} many={many} hidden={hidden} filtering={filtering} onAdd={() => setAdding(h.hostId)} />)}
           {hiddenRows.length > 0 && <HiddenProjects rows={hiddenRows} />}
         </div>
       </nav>
@@ -170,7 +180,7 @@ function SetupItem({ section, many }: { section: HostSection; many: boolean }) {
         aria-current={selected ? 'true' : undefined}
         aria-label={label}
         onClick={() => void app.openSetup(section.hostId)}
-        className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent', !section.up && 'opacity-60')}
+        className={cn('flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', selected && 'bg-accent', !section.up && 'opacity-60')}
       >
         {lead ? <StateIcon agent={lead} /> : <Wand2 className="size-4 text-muted-foreground" />}
         <span className="min-w-0 flex-1 truncate font-medium">{many ? <>Setup <span className="font-normal text-muted-foreground">· {section.hostName}</span></> : 'Setup'}</span>
@@ -181,21 +191,21 @@ function SetupItem({ section, many }: { section: HostSection; many: boolean }) {
 }
 
 /** One host: its name (always shown), its + menu, its super projects and its projects. */
-function HostSectionView({ section: h, many, hidden, onAdd }: { section: HostSection; many: boolean; hidden: Record<string, string[]>; onAdd: () => void }) {
+function HostSectionView({ section: h, many, hidden, filtering, onAdd }: { section: HostSection; many: boolean; hidden: Record<string, string[]>; filtering: boolean; onAdd: () => void }) {
   const app = useApp()
   const shown = h.projects.filter((p) => p.needs > 0 || !(hidden[p.hostId] ?? []).includes(p.repo))
   const entries: MenuEntry[] = [...startEntries(app, h.hostId, {}, !h.up), 'separator', { label: 'Add a project…', onSelect: onAdd, disabled: !h.up }]
   return (
     <section aria-label={`Host ${h.hostName}`}>
       <div className="flex items-center justify-between gap-1 pr-2 pl-3">
-        <h2 className="flex min-w-0 items-center gap-1.5 pt-2.5 pb-1 text-xs font-semibold text-muted-foreground">
+        <h2 className="flex min-w-0 items-center gap-1.5 pt-2 pb-0.5 text-xs font-semibold text-muted-foreground">
           {!h.here && <Server className="size-3.5 shrink-0" aria-hidden />}
           <span className="truncate">{h.hostName}</span>
           {!h.up && <Tip label={h.down ?? ''}><Chip tabIndex={0}>offline</Chip></Tip>}
         </h2>
         <ActionMenu
           entries={entries}
-          trigger={<Button size="icon" variant="ghost" className="mt-1.5 size-6" aria-label={many ? `New on ${h.hostName}` : 'New'}><Plus className="size-4" /></Button>}
+          trigger={<Button size="icon" variant="ghost" className="mt-1 size-6" aria-label={many ? `New on ${h.hostName}` : 'New'}><Plus className="size-4" /></Button>}
         />
       </div>
       {h.loading && h.projects.length === 0 && h.groups.length === 0 && <SidebarSkeleton />}
@@ -206,30 +216,33 @@ function HostSectionView({ section: h, many, hidden, onAdd }: { section: HostSec
         </div>
       )}
       <ul className="px-1.5">
-        {h.groups.map((g) => <GroupItem key={g.key} group={g} many={many} />)}
-        {shown.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={(hidden[p.hostId] ?? []).includes(p.repo)} />)}
+        {h.groups.map((g) => <GroupItem key={g.key} group={g} many={many} filtering={filtering} />)}
+        {shown.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={(hidden[p.hostId] ?? []).includes(p.repo)} filtering={filtering} />)}
       </ul>
     </section>
   )
 }
 
 /** A super project: several repos as one tree, and an agent at the group that has each repo's rules. */
-function GroupItem({ group: g, many }: { group: GroupRow; many: boolean }) {
+function GroupItem({ group: g, many, filtering }: { group: GroupRow; many: boolean; filtering: boolean }) {
   const app = useApp()
-  const [open, setOpen] = useState(true)
+  const [folded, setFolded] = useState(false)
+  const open = filtering || !folded
   const up = g.projects.every((p) => p.up)
+  // The group's own agents run in its scratch folder, a row of its own at the head of the tree: with none of them, the group offers to start one.
+  const busy = g.projects.some((p) => p.repo.endsWith(`/groups/${g.name}`) && p.runs.length + p.earlier.length + p.also.length > 0)
   const entries: MenuEntry[] = [
     ...startEntries(app, g.hostId, { group: g.name }, !up),
     'separator',
     { label: 'Remove the super project', onSelect: () => app.removeSuperProject(g.hostId, g.name), destructive: true },
   ]
   return (
-    <li aria-label={`Super project ${g.name}`} className="mb-0.5">
+    <li aria-label={`Super project ${g.name}`}>
       <RowContextMenu entries={entries}>
         <div data-row className="group flex items-center gap-1 rounded-md pr-1 hover:bg-accent">
-          <button type="button" data-sidebar-row="project" aria-expanded={open} onClick={() => setOpen(!open)} onKeyDown={menuKey} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" data-sidebar-row="project" aria-expanded={open} onClick={() => setFolded(open)} onKeyDown={menuKey} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
-            <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Layers className="size-3.5" /></span>
+            <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Layers className="size-3" /></span>
             <span className="min-w-0 flex-1 truncate font-semibold">{g.name}</span>
             <Chip>{g.projects.length} repos</Chip>
           </button>
@@ -238,9 +251,12 @@ function GroupItem({ group: g, many }: { group: GroupRow; many: boolean }) {
         </div>
       </RowContextMenu>
       {open && (
-        <ul className="ml-3 border-l pl-1">
-          {g.projects.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={false} grouped />)}
-        </ul>
+        <div className="ml-2.5 border-l pl-0.5">
+          {!busy && up && !filtering && <StartActions hostId={g.hostId} scope={{ group: g.name }} />}
+          <ul>
+            {g.projects.map((p) => <ProjectItem key={p.key} project={p} many={many} hidden={false} grouped filtering={filtering} />)}
+          </ul>
+        </div>
       )}
     </li>
   )
@@ -285,7 +301,7 @@ function GithubNote({ host, many }: { host: HostRuntime; many: boolean }) {
 /** A project's mark: its initial on its hue. */
 function ProjectTile({ project }: { project: ProjectRow }) {
   return (
-    <span style={hueStyle(project.repo)} aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-identity/20 text-xs font-bold text-identity">
+    <span style={hueStyle(project.repo)} aria-hidden className="grid size-5 shrink-0 place-items-center rounded-md bg-identity/20 text-xs font-bold text-identity">
       {(project.name[0] ?? '?').toUpperCase()}
     </span>
   )
@@ -302,17 +318,18 @@ function menuKey(e: KeyboardEvent<HTMLElement>) {
   }
 }
 
-const ProjectItem = memo(ProjectItemView, (a, b) => a.many === b.many && a.hidden === b.hidden && a.grouped === b.grouped && sameProject(a.project, b.project))
+const ProjectItem = memo(ProjectItemView, (a, b) => a.many === b.many && a.hidden === b.hidden && a.grouped === b.grouped && a.filtering === b.filtering && sameProject(a.project, b.project))
 
-function ProjectItemView({ project: p, many, hidden, grouped }: { project: ProjectRow; many: boolean; /** Taken off the sidebar, and back while something in it waits on the user. */ hidden: boolean; /** One of a super project's repos: it leaves the group by the project's menu, not the sidebar. */ grouped?: boolean }) {
+function ProjectItemView({ project: p, many, hidden, grouped, filtering }: { project: ProjectRow; many: boolean; filtering?: boolean; /** Taken off the sidebar, and back while something in it waits on the user. */ hidden: boolean; /** One of a super project's repos: it leaves the group by the project's menu, not the sidebar. */ grouped?: boolean }) {
   const app = useApp()
-  const [open, setOpen] = useState(true)
+  const [folded, setFolded] = useState(false)
+  const open = filtering || !folded
   const renaming = useAppState((s) => (s.renaming?.hostId === p.hostId ? s.renaming.runId : undefined))
   const renamingEarlier = !!renaming && p.earlier.some((r) => r.run.id === renaming)
   const host = useAppState((s) => s.hosts.find((h) => h.info.id === p.hostId))
   const [dialog, setDialog] = useState<RowDialog>()
   const ended = p.earlier.filter(rowEnded)
-  if (!open && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setOpen(true)
+  if (folded && renaming && (renamingEarlier || p.runs.some((r) => r.run.id === renaming))) setFolded(false)
   const entries: MenuEntry[] = [
     ...startEntries(app, p.hostId, { repo: p.repo }, !p.repo || !p.up),
     { label: 'Project settings…', onSelect: () => app.openProjectSettings({ hostId: p.hostId, repo: p.repo }), disabled: !p.repo },
@@ -334,17 +351,17 @@ function ProjectItemView({ project: p, many, hidden, grouped }: { project: Proje
   const label = many ? `${p.name} on ${p.hostName}` : p.name
   const empty = p.runs.length === 0 && p.earlier.length === 0 && p.also.length === 0
   return (
-    <li style={hueStyle(p.repo)} aria-label={label} className={cn('mb-0.5', !p.up && 'opacity-60')}>
+    <li style={hueStyle(p.repo)} aria-label={label} className={cn(!p.up && 'opacity-60')}>
       <RowContextMenu entries={entries}>
         <div data-row className="group flex items-center gap-1 rounded-md pr-1 hover:bg-accent">
           <button
             type="button"
             data-sidebar-row="project"
             aria-expanded={open}
-            onClick={() => setOpen(!open)}
+            onClick={() => setFolded(open)}
             onKeyDown={menuKey}
             title={p.repo || undefined}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-identity"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-identity"
           >
             <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
             <ProjectTile project={p} />
@@ -355,25 +372,20 @@ function ProjectItemView({ project: p, many, hidden, grouped }: { project: Proje
         </div>
       </RowContextMenu>
       {open && (
-        <div className="ml-3 border-l border-identity/30 pl-1">
-          {empty && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 text-xs text-muted-foreground">
-              <span className="min-w-0 flex-1">No runs here yet.</span>
-              {p.repo && p.up && <EmptyProjectActions hostId={p.hostId} repo={p.repo} />}
-            </div>
-          )}
+        <div className="ml-2.5 border-l border-identity/30 pl-0.5">
+          {empty && p.repo && p.up && <StartActions hostId={p.hostId} scope={{ repo: p.repo }} />}
           <ul>
             <AnimatePresence initial={false}>
               {p.runs.map((r) => <LeadItem key={r.run.id} row={r} />)}
             </AnimatePresence>
           </ul>
           {p.also.length > 0 && (
-            <Folded title="Also working here" count={p.also.length} also>
+            <Folded title="Also working here" count={p.also.length} also open={!!filtering}>
               {p.also.map((r) => <LeadItem key={r.run.id} row={r} elsewhere />)}
             </Folded>
           )}
           {p.earlier.length > 0 && (
-            <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier}>
+            <Folded title="Earlier" count={p.earlier.length} open={renamingEarlier || !!filtering}>
               {p.earlier.map((r) => <LeadItem key={r.run.id} row={r} />)}
             </Folded>
           )}
@@ -384,19 +396,19 @@ function ProjectItemView({ project: p, many, hidden, grouped }: { project: Proje
   )
 }
 
-/** What a project with no run offers: a plain agent on the host's first CLI (the + menus list the others), a lead, or a terminal. */
-function EmptyProjectActions({ hostId, repo }: { hostId: string; repo: string }) {
+/** What a project or a super project with no run offers: a plain agent on the host's first CLI (the + menus list the others), a lead, or a terminal; all at the scope (a project's folder, or a group). */
+function StartActions({ hostId, scope }: { hostId: string; scope: Scope }) {
   const app = useApp()
   const fail = (e: unknown) => app.notify(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e), 'error')
   const kind = () => cliKinds(hostOf(app, hostId)?.store.getState().settings ?? {}, hostClis(hostOf(app, hostId)?.store.getState().daemon))[0] ?? 'claude'
   return (
-    <span className="flex shrink-0 gap-0.5">
+    <div className="flex gap-0.5 py-0.5 pl-6">
       <Tip label={`A plain ${cliName(kind())} agent, like claude in a terminal`}>
-        <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'agent', kind: kind(), repo })}><Bot className="size-3.5" /> Agent</Button>
+        <Button size="sm" variant="ghost" className="h-5 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'agent', kind: kind(), ...scope })}><Bot className="size-3.5" /> Agent</Button>
       </Tip>
-      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'lead', repo })}><Plus className="size-3.5" /> Lead</Button>
-      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => void app.newShell(hostId, repo).catch(fail)}><SquareTerminal className="size-3.5" /> Terminal</Button>
-    </span>
+      <Button size="sm" variant="ghost" className="h-5 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'lead', ...scope })}><Plus className="size-3.5" /> Lead</Button>
+      <Button size="sm" variant="ghost" className="h-5 px-1.5 text-xs" onClick={() => void app.newShell(hostId, scope.repo ?? '', scope.group).catch(fail)}><SquareTerminal className="size-3.5" /> Terminal</Button>
+    </div>
   )
 }
 
@@ -671,7 +683,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
       onClick={() => app.selectAgent(hostId, a.id)}
       onKeyDown={onKeyDown}
       className={cn(
-        'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-identity',
+        'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-identity',
         selected && 'bg-accent shadow-[inset_2px_0_0_var(--hue,var(--primary))]',
         a.needsInput > 0 && 'bg-glow/10 ring-1 ring-glow/40',
       )}
