@@ -9,7 +9,9 @@ import (
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/shortdir"
 )
 
@@ -75,4 +77,45 @@ func TestAStuckReviewerStaysWhenTheReplacementIsOff(t *testing.T) {
 	if len(cur.Members) != 1 || cur.Members[0].Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
 		t.Errorf("with the setting 0 the member is left: %v", cur.Members)
 	}
+}
+
+// A reviewer at a usage limit that outlasts the round is replaced by the next CLI of its slot, in the same round.
+func TestALimitedReviewerIsReplacedByTheNextCLI(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t, fastPass)
+	w.set(t, "review.reviewers.small", []any{[]any{"opencode", "agy"}})
+	w.set(t, "tiers.opencode.mid.model", []any{"opencode/beam-free"}) // nothing to move to on its own CLI
+	ctx := context.Background()
+	if err := w.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
+		until := time.Now().Add(5 * time.Hour)
+		for _, m := range []string{"opencode/big-pickle", "opencode/deepseek-v4.1-flash-free", "opencode/flint-40b-free", "opencode/tidepool-alpha-free"} {
+			if err := tx.PutModelLimit(opencode.Kind, m, until); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.pr.push(t, "round 1")
+	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "auto"})
+	if len(res.Agents) != 1 || res.Agents[0].Kind != opencode.Kind {
+		t.Fatalf("round picked %v, want one opencode reviewer", res.Agents)
+	}
+	w.quiet(t, res.Agents[0].Id)
+	rev := w.agent(res.Agents[0].Id)
+	w.typeInto(rev, "/limit-pane-free\r")
+	w.waitState(rev.Id, v1.AgentState_AGENT_STATE_LIMITED)
+	var cur *v1.Ask
+	waitFor(t, "the limited member replaced", func() bool {
+		cur, _ = w.d.Store().Read(ctx).GetAsk(res.Ask.Id)
+		return cur != nil && len(cur.Members) == 2
+	})
+	m0, m1 := cur.Members[0], cur.Members[1]
+	if m0.Type != "limited" || !strings.Contains(m0.Line, "replaced by "+m1.Name) || m1.Kind != "agy" || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+		t.Fatalf("members: %v | %v (ask %v)", m0, m1, cur.Status)
+	}
+	w.quiet(t, m1.AgentId)
+	w.say(t, m1.AgentId, v1.MessageType_MESSAGE_TYPE_DONE, "finding")
+	waitFor(t, "the round's message", func() bool { return len(w.answers(t)) == 1 })
 }
