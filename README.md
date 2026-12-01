@@ -4,26 +4,30 @@
 
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 ![Go daemon](https://img.shields.io/badge/daemon-Go-00add8.svg)
+![Desktop: Electron](https://img.shields.io/badge/desktop-Electron-47848f.svg)
+![Android: Kotlin](https://img.shields.io/badge/android-Kotlin-7f52ff.svg)
 ![Linux or WSL](https://img.shields.io/badge/runs%20on-Linux%20%7C%20WSL-555.svg)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-supported-d97757.svg)
 ![Antigravity CLI](https://img.shields.io/badge/Antigravity%20CLI-supported-4285f4.svg)
 
-Not a framework or an agent harness: a small daemon, a CLI and a few skills that let the Claude Code or [Antigravity](https://antigravity.google) session you already use start, brief and supervise other sessions, each one inside the repo it changes. A desktop app and an Android app show the same runs and let you step in. Requires GitHub and Linux or WSL.
+agent-mesh is a small Go daemon, a CLI and a few skills that let the Claude Code or [Antigravity](https://antigravity.google) session you already use start, brief and supervise other sessions, each one inside the repo it changes: with that repo's `CLAUDE.md`, hooks and skills loaded, in a git worktree, in a terminal you can open. Workers plan before they code, open a PR, and have it reviewed by Claude, Gemini, Copilot or OpenCode. A desktop app and an Android app show the same runs and let you step in. It is not a framework or an agent harness. Requires GitHub and Linux or WSL.
 
-![A run as a time-lapse: the root starts a Claude worker, the worker finds the cause of a hanging test, fixes it and opens a PR, then a Claude reviewer reviews it](docs/media/demo.webp)
-<sub>A real run of the herdr-based predecessor, sped up about 50×: a worker fixes a hanging test and opens [PR #84](https://github.com/Luisotee/agent-mesh/pull/84), then a reviewer checks it below. The daemon runs the same procedure in terminals it hosts itself.</sub>
+## Why
 
-You're building a feature in `shop-web` and find that `shop-api` doesn't return the field you need. Usually you either stop and brief a new session in `shop-api` from scratch, or let your current agent edit a repo whose `CLAUDE.md`, hooks and conventions it never loaded. With agent-mesh you stay where you are and type:
+You're building a feature in `shop-web` and find that `shop-api` doesn't return the field you need. Usually you either stop and brief a new session in `shop-api` from scratch, or let your current agent edit a repo whose rules it never loaded. With agent-mesh you stay where you are and type:
 
 ```
 /delegate shop-api should return `restockedAt` on GET /products/:id; shop-web needs it for the "back in stock" badge
 ```
 
+![The desktop app: a worker in shop-api has sent its plan, and the run's agents and the Approve button are on screen](docs/media/desktop-run.png)
+<sub>The desktop app on a made-up run (a throwaway daemon with a fake agent, never real data): the worker's plan waits for your answer, with the run's agents below and in the agent tree. [A short animation of the same run](docs/media/desktop-run.webp).</sub>
+
 1. **A root agent proposes the work** (which repo, task size, model) and waits for your go. A question or a review you asked for just runs.
 2. **A worker starts inside `shop-api`,** in its own git worktree and its own terminal. It loads that repo's rules, skills and hooks.
 3. **It researches and sends a plan.** The root reviews it (right files, right contract, real tests) and approves it or sends it back. Nothing is edited before approval.
 4. **The same agent does the work,** in the same conversation, switched to its execution model, so no research is lost in a hand-off. It runs the repo's tests, lint and build, then opens a PR.
-5. **Reviewers read the PR:** Claude, Gemini (agy), Copilot or OpenCode, one on a small PR (OpenCode, the free variant of its model first, then the paid one), two on a large one (two model families: OpenCode, then Claude, or agy when Claude wrote the PR); the PR's size (its hand-written files: up to about 10 is small, more is large; never its lines) picks how many reviewers, its risk (money, data that matters, secrets or the machine exposed to others, a deploy) how strong they are, and a risky PR of any size gets a relay of reviewers, one after another, each inside the repo at the PR's head. The worker that wrote the PR asks the round itself, checks each finding, fixes what holds up and reports what it declined, so the root reads one report per PR (a relay for a risky PR stays with the root).
+5. **Reviewers read the PR:** one on a small PR, two (of different model families) on a large one, and a relay of them on a risky one. The worker that wrote the PR asks the round, checks each finding, fixes what holds up and reports what it declined ([`daemon/README.md`](daemon/README.md) has the rules).
 6. **You get one report** with the PR link, what changed and the checks that passed. Meanwhile your session kept building the badge.
 
 ```
@@ -33,7 +37,7 @@ the root (a daemon agent, started by /delegate or the app)     keeps you in the 
      └── shop-api-review-88-agy  (agy, read-only)  asked by the worker: reviews the PR, reports findings
 ```
 
-## Quick start
+## Install
 
 You need Linux or WSL with systemd user services, [Go](https://go.dev) (the installer builds the daemon), git, GitHub with [`gh`](https://cli.github.com) logged in, and [Claude Code](https://claude.com/claude-code) or the [Antigravity CLI](https://antigravity.google) (`agy`) or both.
 
@@ -45,21 +49,23 @@ git clone https://github.com/Luisotee/agent-mesh
 agent-mesh/install.sh          # builds and starts the daemon, links mesh and the skills; --uninstall reverses it
 ```
 
-`install.sh` builds `meshd`, `mesh-term` and `mesh` into `~/.local/lib/agent-mesh`, starts the daemon as a systemd user service (its state is in `~/.local/state/agent-mesh-daemon`), links `mesh` into `~/.local/bin`, and adds the skills and a short rules block to the global files of the CLIs it finds. Re-run it after a `git pull` to upgrade, or to refresh the `PATH` the daemon's units hold. If you had the earlier `bin/mesh` install it replaces its links, and leaves its run state alone.
-
-To install without Go or a checkout, take a release archive and run `scripts/install-release.sh <archive> --pubkey <pinned key>`: it verifies the signature against the pinned key and this archive's checksum first, then installs the prebuilt tree; the script also ships inside the archive ([`docs/releases.md`](docs/releases.md)).
-
 Then ask for something in another repo, from Claude Code or agy:
 
 ```
 /delegate in ../shop-api, return restockedAt on GET /products/:id
 ```
 
-Claude Code users can also take the skills from the plugin marketplace (`/plugin marketplace add Luisotee/agent-mesh`; the skills are then namespaced, `/agent-mesh:delegate`); `install.sh` is still needed for the daemon and CLI. Without the daemon running (`systemctl --user is-active agent-mesh`) the skills can't start a mesh.
+`install.sh` builds `meshd`, `mesh-term` and `mesh` into `~/.local/lib/agent-mesh`, starts the daemon as a systemd user service (its state is in `~/.local/state/agent-mesh-daemon`), links `mesh` into `~/.local/bin`, and adds the skills and a short rules block to the global files of the CLIs it finds. Re-run it after a `git pull` to upgrade, or to refresh the `PATH` the daemon's units hold. If you had the earlier `bin/mesh` install it replaces its links, and leaves its run state alone. Without the daemon running (`systemctl --user is-active agent-mesh`) the skills can't start a mesh.
+
+Claude Code users can also take the skills from the plugin marketplace (`/plugin marketplace add Luisotee/agent-mesh`; the skills are then namespaced, `/agent-mesh:delegate`); `install.sh` is still needed for the daemon and CLI.
+
+To install without Go or a checkout, take a release archive and run `scripts/install-release.sh <archive> --pubkey <pinned key>`: it verifies the signature against the pinned key and this archive's checksum first, then installs the prebuilt tree; the script also ships inside the archive ([`docs/releases.md`](docs/releases.md)). Release archives are built locally and signed by the maintainer; none is published yet, so install from the clone.
 
 ### The apps
 
 The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, `mesh pair --name "my phone"` prints the one-time link a device redeems; a self-hosted relay (`docs/relay.md`) reaches a host that has no open port. Both are built from their folders (`desktop/README.md`, `android/README.md`).
+
+![The desktop app's chat view: a worker's conversation, with the run's agent tree beside it](docs/media/desktop-chat.png)
 
 ## Ways to use it
 
@@ -82,9 +88,6 @@ A root can hand the work to agy, so the planning and reviewing happen on Claude 
 ```
 
 The root picks each worker's CLI, model and effort by the task: a tier (`light`, `mid`, `strong`) says how strong (or a named profile, a tier plus its own chain, efforts, MCP servers and a when-to-use note: `mesh profiles`), and the pools differ in size (Claude is big, agy's plan small and kept for a second family or for relieving Claude; OpenCode's `mid` and `strong` tiers start on DeepSeek V4.1 Flash when the host has OpenCode Go, then fall back to the free models). Go is optional: without it, the OpenCode chains start at the free models. An agy worker's `strong` tier plans on the strongest model that still has quota. The tiers are settings (`mesh settings --prefix tiers`): yours to change. The daemon reads Claude's and agy's quotas and OpenCode Go's meter, records an OpenCode limit the CLI reports, moves a worker that hits one to the next model, and by default starts nothing new on a vendor once its quota is 90% used. On OpenCode Go it runs DeepSeek V4.1 Flash or any Go model as cheap or cheaper (`opencode.go_models`): the dearer ones share one allowance and spend it far faster, so the daemon refuses them. A Claude worker's tier chain may also name a Go model: the daemon launches Claude Code against Go with the model's context window, prices the turns at Go's prices, and holds a Go model that fails a one-turn canary after a Claude Code update.
-
-![A Claude root opening a PR and starting an agy reviewer beside it](docs/media/delegate.webp)
-<sub>A Claude root opens a PR and has agy review it (the herdr-based predecessor): the reviewer starts on Gemini Flash beside the root, in its own worktree.</sub>
 
 ### Work through a backlog
 

@@ -1,0 +1,171 @@
+import { execFileSync } from 'node:child_process'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, test } from 'vitest'
+import { AgentRole, AgentState, MessageType } from '../src/gen/agentmesh/v1/types_pb'
+import { launchApp, openFromSidebar, type App } from './electron'
+import { buildBinaries, makeHost, until, type Host } from './harness'
+
+/**
+ * The README's pictures of the desktop app (`pnpm shots` runs this): a real meshd on a state dir of its own with the
+ * fake Claude CLI (the harness the e2e tests use), two throwaway git repos named shop-api and shop-web, and made-up
+ * messages. Never the live daemon, the user's runs or their repos. Frames go to $SHOTS_OUT (default ../docs/media).
+ */
+
+const out = path.resolve(process.env.SHOTS_OUT ?? path.join(import.meta.dirname, '../../docs/media'))
+const frames = path.join(out, 'frames')
+
+let host: Host
+let app: App
+let bins: string
+let projects: string
+
+const git = (repo: string, ...args: string[]) =>
+  execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, HOME: host.home, GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'dev', GIT_AUTHOR_EMAIL: 'dev@example.com', GIT_COMMITTER_NAME: 'dev', GIT_COMMITTER_EMAIL: 'dev@example.com' }, stdio: 'pipe' })
+
+function makeRepo(name: string): string {
+  const repo = path.join(projects, name)
+  mkdirSync(repo, { recursive: true })
+  git(repo, 'init', '-q', '-b', 'main')
+  writeFileSync(path.join(repo, 'README.md'), `# ${name}\n`)
+  git(repo, 'add', '.')
+  git(repo, 'commit', '-q', '-m', 'init')
+  return repo
+}
+
+/** One turn of a Claude transcript, in the shapes Claude Code writes (the chat view reads this file). */
+type Step = { say: string } | { tool: string; input: Record<string, unknown>; result: string }
+
+/**
+ * The fake Claude writes "Working on: <prompt>" for every prompt; a README picture wants a believable conversation, so
+ * the transcript the fake wrote for `prompt` is replaced by one written here, before the chat is opened.
+ */
+async function writeTranscript(prompt: string, steps: Step[]): Promise<void> {
+  const find = () => globSync(path.join(host.home, '.claude/projects/*/*.jsonl')).filter((f) => readFileSync(f, 'utf8').includes(JSON.stringify(prompt).slice(1, -1)))
+  // The prompt reaches the fake a moment after the agent reports idle again.
+  await until('the fake to record the prompt', () => find().length > 0, 15_000)
+  const files = find()
+  if (files.length !== 1) throw new Error(`expected one transcript for "${prompt}", found ${files.length}`)
+  const session = path.basename(files[0]!, '.jsonl')
+  const lines: string[] = []
+  let n = 0
+  const at = () => new Date(Date.now() - (60 - n) * 20_000).toISOString()
+  const line = (kind: 'user' | 'assistant', content: unknown) => {
+    n++
+    lines.push(JSON.stringify({ type: kind, uuid: `${session}-${n}`, timestamp: at(), sessionId: session, isSidechain: false, message: { role: kind, content } }))
+  }
+  line('user', prompt)
+  for (const [i, step] of steps.entries()) {
+    if ('say' in step) line('assistant', [{ type: 'text', text: step.say }])
+    else {
+      const id = `toolu_${session}_${i}`
+      line('assistant', [{ type: 'tool_use', id, name: step.tool, input: step.input }])
+      line('user', [{ type: 'tool_result', tool_use_id: id, content: step.result }])
+    }
+  }
+  writeFileSync(files[0]!, `${lines.join('\n')}\n`)
+}
+
+beforeAll(async () => {
+  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
+  buildBinaries(bins)
+  host = makeHost(bins, { hostName: 'workstation', fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
+  await host.start()
+  projects = mkdtempSync(path.join(os.tmpdir(), 'amd-projects-'))
+  mkdirSync(frames, { recursive: true })
+  app = await launchApp({ state: host.state, home: host.home })
+  await app.page.setViewportSize({ width: 1440, height: 1010 })
+})
+
+afterAll(async () => {
+  await app?.stop()
+  await host?.dispose()
+  if (bins) rmSync(bins, { recursive: true, force: true })
+  if (projects) rmSync(projects, { recursive: true, force: true })
+})
+
+test('stage a run and take the README pictures', async () => {
+  const { page } = app
+  const api = makeRepo('shop-api')
+  const web = makeRepo('shop-web')
+  const shot = (name: string) => page.screenshot({ path: path.join(frames, `${name}.png`) })
+  const idle = (id: string) => until('the agent to be idle', async () => (await host.client().getAgent({ agent: id })).agent?.state === AgentState.IDLE)
+
+  await page.getByRole('status', { name: /Host .*, ready/ }).waitFor()
+  await host.client().setSetting({ key: 'titles.model', value: { kind: { case: 'stringValue', value: 'off' } } })
+  // The plan of a worker in shop-api is the user's to answer, so it waits in "Waiting on you".
+  await host.client().setSetting({ key: 'repos.user_approves_plans', value: { kind: { case: 'listValue', value: { values: [{ kind: { case: 'stringValue', value: api } }] } } } })
+
+  const { run } = await host.client().startRun({ title: 'Back-in-stock badge' })
+  const { agent: lead } = await host.client().spawnAgent({ runId: run!.id, repo: web, slug: 'lead', role: AgentRole.ROOT, kind: 'claude', tier: 'mid' })
+  await idle(lead!.id)
+  const asLead = host.client(host.agentToken(lead!.id))
+  const { agent: apiWorker } = await asLead.spawnAgent({ about: 'return restockedAt on GET /products/:id', repo: api, slug: 'restocked-at', role: AgentRole.WORKER, kind: 'claude', tier: 'strong' })
+  const { agent: webWorker } = await asLead.spawnAgent({ about: 'show the back-in-stock badge', repo: web, slug: 'badge', role: AgentRole.WORKER, kind: 'claude', tier: 'mid' })
+  await idle(apiWorker!.id)
+  await idle(webWorker!.id)
+
+  const ask = (id: string, text: string) => host.client().promptAgent({ agent: id, text })
+  const leadPrompt = 'shop-web needs restockedAt from shop-api for the "back in stock" badge: hand shop-api the field and build the badge here'
+  await ask(lead!.id, leadPrompt)
+  await idle(lead!.id)
+  const badgePrompt = 'Add the back-in-stock badge to the product card: show it when restockedAt is within the last 7 days'
+  await ask(webWorker!.id, badgePrompt)
+  await idle(webWorker!.id)
+
+  await writeTranscript(leadPrompt, [
+    { say: 'This splits across two repos: shop-api has to return the field, shop-web shows the badge. I will start a worker in shop-api for the field (it plans first) and take the badge in shop-web myself.' },
+    { tool: 'Bash', input: { command: 'mesh spawn --repo ../shop-api --slug restocked-at --tier strong', description: 'Start a worker in shop-api' }, result: 'started shop-api-restocked-at (claude, opus, planning)' },
+    { tool: 'Bash', input: { command: 'mesh spawn --repo . --slug badge --tier mid', description: 'Start a worker for the badge' }, result: 'started shop-web-badge (claude, sonnet)' },
+    { say: 'Both workers are running. shop-api-restocked-at will send its plan for review before it changes anything; the badge worker already has its task.' },
+  ])
+  await writeTranscript(badgePrompt, [
+    { say: 'I will start from the product card and its tests.' },
+    { tool: 'Read', input: { file_path: 'src/components/ProductCard.tsx' }, result: 'export function ProductCard({ product }: { product: Product }) {\n  return (\n    <article className="card">\n      <h3>{product.name}</h3>\n      <Price value={product.price} />\n    </article>\n  )\n}' },
+    { tool: 'Edit', input: { file_path: 'src/components/ProductCard.tsx', old_string: '      <Price value={product.price} />', new_string: '      <Price value={product.price} />\n      {isBackInStock(product.restockedAt) && <Badge>Back in stock</Badge>}' }, result: 'The file src/components/ProductCard.tsx has been updated.' },
+    { tool: 'Bash', input: { command: 'pnpm test -- ProductCard', description: 'Run the card tests' }, result: ' ✓ src/components/ProductCard.test.tsx (5 tests) 41ms\n\n Test Files  1 passed (1)\n      Tests  5 passed (5)' },
+    { say: 'The badge shows when `restockedAt` is within the last 7 days and is hidden for `null` (the field shop-api-restocked-at is adding). `isBackInStock` has its own tests; `pnpm test` passes.' },
+  ])
+
+  await page.getByRole('status', { name: /Host .*, ready/ }).waitFor()
+  await openFromSidebar(page, 'shop-web-lead')
+  await page.waitForTimeout(1200)
+  await shot('1-lead')
+  await openFromSidebar(page, 'shop-web-badge')
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: path.join(out, 'desktop-chat.png') })
+  await shot('2-chat')
+
+  const asApi = host.client(host.agentToken(apiWorker!.id))
+  await asApi.sendMessage({
+    to: 'parent',
+    type: MessageType.PLAN,
+    body: [
+      '# Plan: return `restockedAt` on GET /products/:id',
+      '',
+      '## Findings',
+      '- `products.restocked_at` already exists (migration 0042) but `ProductDto` drops it (`src/products/dto.ts:18`).',
+      '- The handler reads through `ProductRepo.find`, which selects every column.',
+      '',
+      '## Steps',
+      '1. Add `restockedAt: string | null` (ISO 8601) to `ProductDto` and its mapper.',
+      '2. Document the field in `openapi.yaml`.',
+      '3. Tests: the field is present, and `null` for a product never restocked.',
+      '',
+      '## Done when',
+      '`pnpm test && pnpm lint && pnpm build` pass.',
+    ].join('\n'),
+  })
+
+  const waiting = page.getByRole('region', { name: 'Waiting on you' })
+  await waiting.getByRole('button', { name: /sent a plan/ }).waitFor({ timeout: 30_000 })
+  await waiting.getByRole('button', { name: /sent a plan/ }).click()
+  const plan = page.getByRole('article', { name: 'Plan from shop-api-restocked-at' })
+  await plan.waitFor()
+  const scrollPlan = (top: boolean) => plan.evaluate((el, t) => { for (const e of [el, ...el.querySelectorAll('*')]) if (e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible') e.scrollTop = t ? 0 : e.scrollHeight }, top)
+  await scrollPlan(true)
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: path.join(out, 'desktop-run.png') })
+  await shot('3-plan')
+})

@@ -193,8 +193,8 @@ class HostRuntime(
     }
 
     /** Starts a shell in [repo] and shows it at once (its `ShellChange` frame brings it too, and is the same shell). */
-    suspend fun openShell(repo: String): dev.agentmesh.gen.agentmesh.v1.Shell {
-        val shell = connectedApi().openShell(repo)
+    suspend fun openShell(repo: String, group: String = ""): dev.agentmesh.gen.agentmesh.v1.Shell {
+        val shell = connectedApi().openShell(repo, group)
         val unread = _state.value.shells == null
         _state.update { s -> applyShell(s, dev.agentmesh.gen.agentmesh.v1.ShellChange.newBuilder().setShell(shell).build()).let { if (it.shells == null) it.copy(shells = listOf(shell)) else it } }
         // A list never read (the read after the snapshot failed): this shell shows at once (its screen must not say the list can't be read),

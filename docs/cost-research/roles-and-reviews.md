@@ -204,10 +204,10 @@ The data covers 15 large Claude worker sessions since 11-25. They made 5,308 cal
 Six of the 15 should have been small. They cost $77 in all:
 - mesh-fixes: 4 PRs, +1.5K lines.
 - parity-tools: its plan was 2.5K chars, a formality.
-- castanha group-schedules: +1.8K lines.
-- castanha region-counts: +273/−32.
+- bot-b group-schedules: +1.8K lines.
+- bot-b region-counts: +273/−32.
 - agent-setup: +409/−52, all on Opus.
-- curupira map-descriptions: +999/−139.
+- bot-a map-descriptions: +999/−139.
 
 Their plan phases cost $22.6. Signs a task was sized large wrongly: one PR under ~1K changed lines with no new subsystem, or a plan of 10K+ characters for a diff that small.
 

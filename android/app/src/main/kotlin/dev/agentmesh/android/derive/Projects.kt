@@ -336,6 +336,25 @@ fun searchProjects(rows: List<ProjectRow>, query: String): List<ProjectRow> {
     }
 }
 
+/**
+ * What the search field keeps of the drawer's tree: [searchProjects] in each host's projects and in each super project's
+ * members, which stay under their group; a group whose name has every word keeps all its members, one with no member left
+ * goes, the Setup chat stays only for "setup", and a host with nothing left goes. An empty query keeps all.
+ */
+fun searchHosts(sections: List<HostSection>, query: String): List<HostSection> {
+    val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return sections
+    return sections.mapNotNull { s ->
+        val groups = s.groups.mapNotNull { g ->
+            if (words.all { it in g.name.lowercase() }) g
+            else searchProjects(g.projects, query).takeIf { it.isNotEmpty() }?.let { g.copy(projects = it) }
+        }
+        val projects = searchProjects(s.projects, query)
+        val setup = s.setup.takeIf { words.all { it in "setup" } }
+        if (groups.isEmpty() && projects.isEmpty() && setup == null) null else s.copy(setup = setup, groups = groups, projects = projects)
+    }
+}
+
 /** An agent whose state asks the user to look: failed, lost, limited or in error (the host's `inTrouble`). */
 private fun inTrouble(a: Agent): Boolean = when (a.state) {
     AgentState.AGENT_STATE_LIMITED, AgentState.AGENT_STATE_ERROR, AgentState.AGENT_STATE_UNKNOWN -> true

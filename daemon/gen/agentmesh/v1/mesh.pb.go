@@ -6375,7 +6375,9 @@ type OpenShellRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	// The project: a repo path, or a bare name of a folder of `repos.dir`; it must be one the host knows (`ListProjects`'s sources).
-	Repo          string `protobuf:"bytes,2,opt,name=repo,proto3" json:"repo,omitempty"`
+	Repo string `protobuf:"bytes,2,opt,name=repo,proto3" json:"repo,omitempty"`
+	// Or a super project (`projects.groups`): the shell opens in its own folder, the one its agents run in. Exclusive with `repo`.
+	Group         string `protobuf:"bytes,3,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6420,6 +6422,13 @@ func (x *OpenShellRequest) GetMeta() *RequestMeta {
 func (x *OpenShellRequest) GetRepo() string {
 	if x != nil {
 		return x.Repo
+	}
+	return ""
+}
+
+func (x *OpenShellRequest) GetGroup() string {
+	if x != nil {
+		return x.Group
 	}
 	return ""
 }
@@ -12822,10 +12831,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x13OpenTerminalRequest\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x14\n" +
 	"\x05input\x18\x02 \x01(\bR\x05input\x12\x14\n" +
-	"\x05shell\x18\x03 \x01(\tR\x05shell\"_\n" +
+	"\x05shell\x18\x03 \x01(\tR\x05shell\"u\n" +
 	"\x10OpenShellRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x1c\n" +
-	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\">\n" +
+	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x14\n" +
+	"\x05group\x18\x03 \x01(\tR\x05group\">\n" +
 	"\x11OpenShellResponse\x12)\n" +
 	"\x05shell\x18\x01 \x01(\v2\x13.agentmesh.v1.ShellR\x05shell\"\x13\n" +
 	"\x11ListShellsRequest\"A\n" +
