@@ -21,6 +21,8 @@ export type MarkdownFieldProps = Omit<React.ComponentProps<'textarea'>, 'value' 
   onValueChange(v: string): void
   /** Enter sends (Shift+Enter adds a line); without it, Enter adds a line. */
   onSend?: () => void
+  /** Ctrl (Cmd) + Enter: send ahead of the agent's turn. Without it the key does nothing. */
+  onSendNow?: () => void
   /** The tallest it grows to, as CSS (the chat's: 40% of the window). */
   maxHeight?: string
 }
@@ -30,7 +32,7 @@ export type MarkdownFieldProps = Omit<React.ComponentProps<'textarea'>, 'value' 
  * Ctrl+B, I, E and K make bold, italic, code and a link (the app's shortcuts on those keys wait while it has the
  * focus; with Shift added they run), and it grows with its text. Every multi-line field a person writes to an agent in is one.
  */
-export function MarkdownField({ value, onValueChange, onSend, maxHeight = '40vh', className, onKeyDown, ref, style, ...props }: MarkdownFieldProps) {
+export function MarkdownField({ value, onValueChange, onSend, onSendNow, maxHeight = '40vh', className, onKeyDown, ref, style, ...props }: MarkdownFieldProps) {
   const own = React.useRef<HTMLTextAreaElement>(null)
   React.useImperativeHandle(ref, () => own.current!, [])
   // It grows with its text in CSS (`field-sizing: content`, Chromium 123+): no scrollHeight read, so no page layout on
@@ -56,8 +58,10 @@ export function MarkdownField({ value, onValueChange, onSend, maxHeight = '40vh'
           !!onSend,
         )
         if (!out) return
+        if (out.kind === 'sendNow' && !onSendNow) return
         e.preventDefault()
         if (out.kind === 'send') onSend?.()
+        else if (out.kind === 'sendNow') onSendNow?.()
         else apply(el, out.edit)
       }}
     />
