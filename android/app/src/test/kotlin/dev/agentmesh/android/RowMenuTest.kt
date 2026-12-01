@@ -155,7 +155,8 @@ class RowMenuTest {
     @Test fun `an exited worker's menu offers Resume in place of Shut down and Retire, and resumes it after asking`() {
         api = RecordingApi(); NotificationsTest.api = api
         show(host(ActorClass.ACTOR_CLASS_DEVICE, lead, worker.toBuilder().setState(dev.agentmesh.gen.agentmesh.v1.AgentState.AGENT_STATE_EXITED).build()))
-        compose.onNodeWithTag("worker-w1").performTouchInput { longClick() }
+        compose.onNodeWithTag("fold-ended-r1").performClick()
+        compose.onNodeWithTag("ended-w1").performTouchInput { longClick() }
         for (t in listOf("menu-stop-agent", "menu-retire-agent")) compose.onAllNodesWithTag(t).assertCountEquals(0)
         compose.onNodeWithTag("menu-resume-agent").performClick()
         compose.onNodeWithText("Resume shop-fix?").assertIsDisplayed()
