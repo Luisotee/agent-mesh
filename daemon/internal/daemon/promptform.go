@@ -6,23 +6,29 @@ import (
 	"strings"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 )
 
-// The two tools whose permission prompt is a form for the user, not a yes or no: Claude's AskUserQuestion (the
+// The tools whose permission prompt is a form for the user, not a yes or no: Claude's AskUserQuestion (the
 // questions are the tool's input, the answers go back as `answers` in an updated input) and ExitPlanMode (the plan
-// is the input, the approval may set the permission mode). The hook sends their whole input; the daemon reads it
-// into the prompt, so an app can draw the form and any client can answer it.
+// is the input, the approval may set the permission mode), and the question tools of the other CLIs (OpenCode's
+// `question`, agy's `ask_question`: their hooks send the questions, and print the answers the CLI takes back). The
+// hook sends their whole input; the daemon reads it into the prompt, so an app can draw the form and any client can
+// answer it.
 
 // maxFormInput is the largest tool input read into a prompt; a bigger one is left to the terminal.
 const maxFormInput = 256 << 10
 
-// promptKind is the kind of prompt a tool makes.
-func promptKind(tool string) v1.PermissionKind {
-	switch tool {
-	case claude.ToolAskUserQuestion:
+// promptKind is the kind of prompt a tool of an agent's CLI makes.
+func promptKind(agentKind, tool string) v1.PermissionKind {
+	switch {
+	case agentKind == claude.Kind && tool == claude.ToolAskUserQuestion,
+		agentKind == opencode.Kind && tool == opencode.ToolQuestion,
+		agentKind == agy.Kind && tool == agy.ToolAskQuestion:
 		return v1.PermissionKind_PERMISSION_KIND_QUESTION
-	case claude.ToolExitPlanMode:
+	case agentKind == claude.Kind && tool == claude.ToolExitPlanMode:
 		return v1.PermissionKind_PERMISSION_KIND_PLAN
 	}
 	return v1.PermissionKind_PERMISSION_KIND_TOOL
@@ -30,13 +36,20 @@ func promptKind(tool string) v1.PermissionKind {
 
 // readForm fills a question or plan prompt from the tool's input, and says whether it could: a malformed input (a
 // CLI version whose shape changed) is not forwarded, so the prompt stays with the person at the terminal.
-func readForm(p *v1.PendingPermission, input string) bool {
+func readForm(agentKind string, p *v1.PendingPermission, input string) bool {
 	if len(input) > maxFormInput {
 		return false
 	}
 	switch p.Kind {
 	case v1.PermissionKind_PERMISSION_KIND_QUESTION:
-		p.Questions = claude.ParseQuestions([]byte(input))
+		switch agentKind {
+		case opencode.Kind:
+			p.Questions = opencode.ParseQuestions([]byte(input))
+		case agy.Kind:
+			p.Questions = agy.ParseQuestions([]byte(input))
+		default:
+			p.Questions = claude.ParseQuestions([]byte(input))
+		}
 		return len(p.Questions) > 0
 	case v1.PermissionKind_PERMISSION_KIND_PLAN:
 		var in struct {

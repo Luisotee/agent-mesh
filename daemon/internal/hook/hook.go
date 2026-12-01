@@ -25,6 +25,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
@@ -143,6 +144,13 @@ func Run(o Options) error {
 	if o.Kind == claude.Kind && o.Event == "PermissionRequest" {
 		// Held for the agent's parent: reported to nobody else, and no spool (an answer can't wait for a daemon).
 		return errors.Join(captureErr, requestPermission(o, p, payload))
+	}
+	if o.Kind == agy.Kind && o.Event == "AskQuestion" {
+		// agy's ask_question, held for the agent's user: answered by denying the tool with the answer as the reason.
+		return errors.Join(captureErr, requestAgyQuestion(o, p, payload))
+	}
+	if o.Kind == opencode.Kind && (o.Event == "permission-request" || o.Event == "question-request") {
+		return errors.Join(captureErr, requestOpenCode(o, p, payload))
 	}
 	if preTool {
 		return errors.Join(captureErr, reportQuick(o, p, payload, fired))
@@ -469,6 +477,31 @@ func Log(stateDir string, format string, args ...any) {
 	fmt.Fprintf(f, "%s %s\n", time.Now().UTC().Format(time.RFC3339), fmt.Sprintf(format, args...))
 }
 
+// askDaemon asks the daemon for the answer to a prompt, held until it is decided or the timeout (default: the
+// CLI's hook timeout less ten seconds) runs out. It returns nil with no error when nobody can answer (the daemon can't
+// be reached): the prompt then stays on the screen for the person there.
+func askDaemon(o Options, p statedir.Paths, req *v1.RequestPermissionRequest, hookTimeout int) (*v1.RequestPermissionResponse, error) {
+	tok, err := fsutil.ReadSecret(p.AgentToken(o.AgentID))
+	if err != nil {
+		return nil, fmt.Errorf("no token for agent %s: %w", o.AgentID, err)
+	}
+	conn, err := client.Dial(o.StateDir, tok, client.Options{DialTimeout: o.DialTimeout})
+	if err != nil {
+		return nil, nil
+	}
+	timeout := o.PermissionTimeout
+	if timeout == 0 {
+		timeout = time.Duration(hookTimeout-10) * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	res, err := conn.Mesh.RequestPermission(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, fmt.Errorf("asking for a permission decision: %w", err)
+	}
+	return res.Msg, nil
+}
+
 // requestPermission asks the daemon for the answer to a Claude permission prompt and prints it. It prints nothing
 // (the prompt stays on the screen for the person there) when nobody answers in time or the daemon can't be reached.
 // A question for the user and a plan to approve are sent whole (the tool's input), and answered with it echoed back.
@@ -481,31 +514,112 @@ func requestPermission(o Options, p statedir.Paths, payload []byte) error {
 	if err := json.Unmarshal(payload, &in); err != nil || in.Tool == "" {
 		return nil
 	}
-	tok, err := fsutil.ReadSecret(p.AgentToken(o.AgentID))
-	if err != nil {
-		return fmt.Errorf("no token for agent %s: %w", o.AgentID, err)
-	}
-	conn, err := client.Dial(o.StateDir, tok, client.Options{DialTimeout: o.DialTimeout})
-	if err != nil {
-		return nil
-	}
-	timeout := o.PermissionTimeout
-	if timeout == 0 {
-		timeout = (claude.PermissionTimeout - 10) * time.Second
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
 	req := &v1.RequestPermissionRequest{Tool: in.Tool, Summary: claude.PermissionSummary(in.Input), ToolUseId: in.ToolUseID}
 	if in.Tool == claude.ToolAskUserQuestion || in.Tool == claude.ToolExitPlanMode {
 		req.Input = string(in.Input)
 	}
-	res, err := conn.Mesh.RequestPermission(ctx, connect.NewRequest(req))
-	if err != nil {
-		return fmt.Errorf("asking for a permission decision: %w", err)
+	res, err := askDaemon(o, p, req, claude.PermissionTimeout)
+	if err != nil || res == nil {
+		return err
 	}
-	answer := claude.PermissionAnswer{Decision: res.Msg.Decision, Reason: res.Msg.Reason, Answers: res.Msg.Answers, Mode: res.Msg.Mode}
+	answer := claude.PermissionAnswer{Decision: res.Decision, Reason: res.Reason, Answers: res.Answers, Mode: res.Mode}
 	if out := answer.JSON(in.Tool, in.Input); out != nil && o.Stdout != nil {
 		o.Stdout.Write(out)
+	}
+	return nil
+}
+
+// requestAgyQuestion asks the daemon the question of an agy ask_question call (the PreToolUse payload) and prints
+// the answer the only way agy takes one: a denial of the tool whose reason is the answer, which the model reads as
+// the tool's result. It prints nothing, so agy opens its own dialog, when nobody answers in time or the daemon can't be
+// reached. The output starts with `{"decision":"deny"`, which is all the hook's shell wrapper passes on.
+func requestAgyQuestion(o Options, p statedir.Paths, payload []byte) error {
+	var in struct {
+		ToolCall struct {
+			Name string          `json:"name"`
+			ID   string          `json:"id"`
+			Args json.RawMessage `json:"args"`
+		} `json:"toolCall"`
+	}
+	if err := json.Unmarshal(payload, &in); err != nil || in.ToolCall.Name != agy.ToolAskQuestion {
+		return nil
+	}
+	questions := agy.ParseQuestions(in.ToolCall.Args)
+	if len(questions) == 0 {
+		return nil // a shape the daemon can't draw: agy's dialog it is
+	}
+	res, err := askDaemon(o, p, &v1.RequestPermissionRequest{Tool: agy.ToolAskQuestion, ToolUseId: in.ToolCall.ID, Input: string(in.ToolCall.Args)}, agy.PermissionTimeout)
+	if err != nil || res == nil {
+		return err
+	}
+	var reason string
+	switch res.Decision {
+	case "allow":
+		if len(res.Answers) == 0 {
+			return nil
+		}
+		reason = agy.AnswerReason(questions, res.Answers)
+	case "deny":
+		reason = "The user declined to answer your question(s) (do not call ask_question again): " + res.Reason
+	default:
+		return nil
+	}
+	if o.Stdout != nil {
+		b, _ := json.Marshal(struct {
+			Decision string `json:"decision"`
+			Reason   string `json:"reason"`
+		}{"deny", reason})
+		o.Stdout.Write(append(b, '\n'))
+	}
+	return nil
+}
+
+// requestOpenCode asks the daemon for the answer to an OpenCode `permission.asked` or `question.asked` the mesh
+// plugin saw (its payload: `requestID` and the event's `properties`) and prints `{decision, reason, answers}` for the
+// plugin to reply with: `answers` is a question's, in question order, each the labels chosen. It prints nothing when
+// nobody answers in time or the daemon can't be reached: the prompt stays on the screen.
+func requestOpenCode(o Options, p statedir.Paths, payload []byte) error {
+	var in struct {
+		RequestID  string          `json:"requestID"`
+		Properties json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal(payload, &in); err != nil || in.RequestID == "" {
+		return nil
+	}
+	req := &v1.RequestPermissionRequest{ToolUseId: in.RequestID}
+	var questions []*v1.PromptQuestion
+	if o.Event == "question-request" {
+		if questions = opencode.ParseQuestions(in.Properties); len(questions) == 0 {
+			return nil
+		}
+		req.Tool, req.Input = opencode.ToolQuestion, string(in.Properties)
+	} else {
+		var perm struct {
+			Permission string `json:"permission"`
+		}
+		if json.Unmarshal(in.Properties, &perm) != nil || perm.Permission == "" {
+			return nil
+		}
+		req.Tool, req.Summary = perm.Permission, opencode.PermissionSummary(in.Properties)
+	}
+	res, err := askDaemon(o, p, req, opencode.PermissionTimeout)
+	if err != nil || res == nil || (res.Decision != "allow" && res.Decision != "deny") {
+		return err
+	}
+	out := struct {
+		Decision string     `json:"decision"`
+		Reason   string     `json:"reason,omitempty"`
+		Answers  [][]string `json:"answers,omitempty"`
+	}{Decision: res.Decision, Reason: res.Reason}
+	if questions != nil && res.Decision == "allow" {
+		if len(res.Answers) == 0 {
+			return nil
+		}
+		out.Answers = opencode.ReconstructAnswers(questions, res.Answers)
+	}
+	if o.Stdout != nil {
+		b, _ := json.Marshal(out)
+		o.Stdout.Write(append(b, '\n'))
 	}
 	return nil
 }

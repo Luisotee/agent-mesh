@@ -1,0 +1,13 @@
+{
+  "id": "evt_0003",
+  "type": "session.error",
+  "properties": {
+    "sessionID": "ses_0001",
+    "error": {
+      "name": "MessageAbortedError",
+      "data": {
+        "message": "Aborted"
+      }
+    }
+  }
+}

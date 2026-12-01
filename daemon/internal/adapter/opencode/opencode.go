@@ -151,6 +151,9 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	switch p.Event {
 	case "idle":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+	case "permission-ended":
+		// A prompt was answered at the terminal (or the model went on): the turn goes on, which clears NEEDS_INPUT.
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "opencode"}}})
 	case "error":
 		e := p.Error
 		if e == nil {
@@ -976,12 +979,13 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.ResumeSessionId != "" {
 		argv = append(argv, "-s", m.ResumeSessionId)
 	}
-	// Always: OpenCode's permission dialogs are never answered in a mesh (nothing sits at its screen), so a prompt
-	// would hang the agent where an ask would. The mesh's own fences hold under it: the explicit denies (publish
-	// commands, a read-only role's edit and bash rules, a planner's edits) are enforced whatever this says, as
-	// Claude's deny list holds under `--dangerously-skip-permissions`. Whatever meshd's skip_permissions says, a
-	// worker must not stop at a prompt nobody answers.
-	argv = append(argv, "--auto")
+	// With skip_permissions (the default) OpenCode takes every permission unasked: the mesh's own fences hold under it,
+	// as the explicit denies (publish commands, a read-only role's edit and bash rules, a planner's edits) are enforced
+	// whatever `--auto` says, like Claude's deny list under `--dangerously-skip-permissions`. Without it the mesh plugin
+	// forwards each `permission.asked` to the agent's parent or the user (`mesh hook opencode permission-request`).
+	if m.SkipPermissions {
+		argv = append(argv, "--auto")
+	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{
 		Argv: argv,
 		Env:  env,

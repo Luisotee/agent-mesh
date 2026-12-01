@@ -494,6 +494,17 @@ func HooksJSON(agentID string, hookArgv []string, deny bool, denyPaths ...string
 		return fmt.Sprintf(`[ "$AGENT_MESH_AGENT" = %s ] || %s; exec %s`,
 			adapter.ShellQuote(agentID), other, adapter.ShellQuote(argv...))
 	}
+	// The AskQuestion hook: agy's ask_question tool, answered by the daemon's user (an app, `mesh permission`) with a
+	// denial whose reason is the answer. It fails open like the no-deny-rules PreToolUse below: nothing but that
+	// denial passes, so a daemon that is down, a timeout or no answer leaves agy's own dialog at the terminal.
+	askArgv := append(append([]string{}, hookArgv...), "AskQuestion")
+	askGroup := hookGroup{
+		Matcher: ToolAskQuestion,
+		Hooks: []hookCommand{{Type: "command", Timeout: PermissionTimeout, Command: fmt.Sprintf(
+			`[ "$AGENT_MESH_AGENT" = %s ] || exit 0; out=$(%s 2>/dev/null); `+
+				`case "$out" in '{"decision":"deny"'*) printf '%%s\n' "$out";; esac; exit 0`,
+			adapter.ShellQuote(agentID), adapter.ShellQuote(askArgv...))}},
+	}
 	var preGroup hookGroup
 	if deny {
 		var preExtra []string
@@ -522,7 +533,7 @@ func HooksJSON(agentID string, hookArgv []string, deny bool, denyPaths ...string
 			SessionStart:   []hookCommand{{Type: "command", Command: guarded("SessionStart"), Timeout: HookTimeout}},
 			PreInvocation:  []hookCommand{{Type: "command", Command: guarded("PreInvocation"), Timeout: HookTimeout}},
 			PostInvocation: []hookCommand{{Type: "command", Command: guarded("PostInvocation"), Timeout: HookTimeout}},
-			PreToolUse:     []hookGroup{preGroup},
+			PreToolUse:     []hookGroup{preGroup, askGroup},
 			PostToolUse:    []hookGroup{{Matcher: "*", Hooks: []hookCommand{{Type: "command", Command: guarded("PostToolUse"), Timeout: HookTimeout}}}},
 			Stop:           []hookCommand{{Type: "command", Command: guarded("Stop"), Timeout: HookTimeout}},
 		},

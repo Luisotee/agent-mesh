@@ -150,8 +150,8 @@ func TestPlanLaunchFreshResumeVariantsAndOrderedPermissions(t *testing.T) {
 	if agent2 == agent {
 		t.Fatalf("distinct models/efforts produced same agent name %s", agent2)
 	}
-	// Every launch gets --auto, whatever meshd's skip_permissions says: a worker must not stop at a prompt.
-	wantArgv2 := []string{"opencode", "--agent", agent2, "-m", "opencode/big-pickle", "-s", "ses_9", "--auto"}
+	// No --auto without skip_permissions: the mesh plugin forwards OpenCode's permission prompts instead.
+	wantArgv2 := []string{"opencode", "--agent", agent2, "-m", "opencode/big-pickle", "-s", "ses_9"}
 	if strings.Join(res2.Msg.Argv, "\x00") != strings.Join(wantArgv2, "\x00") {
 		t.Fatalf("resume argv = %v, want %v", res2.Msg.Argv, wantArgv2)
 	}
@@ -541,7 +541,7 @@ func TestPlanLaunchEmptyModelOmitsFlagAndLookup(t *testing.T) {
 	}
 	res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
 		AgentId: "root1", Role: agentmeshv1.AgentRole_AGENT_ROLE_ROOT, Cwd: t.TempDir(),
-		Binary: "/opt/opencode", Model: "", Effort: "",
+		Binary: "/opt/opencode", Model: "", Effort: "", SkipPermissions: true,
 	}))
 	if err != nil {
 		t.Fatal(err)

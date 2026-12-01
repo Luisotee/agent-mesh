@@ -487,7 +487,9 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 					}
 					break
 				}
-				if a.State != v1.AgentState_AGENT_STATE_WORKING {
+				if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && d.perms.hasFor(a.Id) {
+					// A prompt the daemon holds: the reply is still open (the DB says working), and the answer moves it on.
+				} else if a.State != v1.AgentState_AGENT_STATE_WORKING {
 					events = append(events, &adapterv1.AgentEvent{
 						Time: timestamppb.New(now),
 						Kind: &adapterv1.AgentEvent_TurnStarted{TurnStarted: &adapterv1.TurnStarted{}},
@@ -500,7 +502,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 				}
 				nextMsgID, nextMsgStatus = info.MessageID, "working"
 			case "idle":
-				if info.MessageID != prevMsgID || a.State == v1.AgentState_AGENT_STATE_WORKING {
+				if info.MessageID != prevMsgID || a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
 					if a.State == v1.AgentState_AGENT_STATE_IDLE && prevMsgStatus != "working" {
 						events = append(events, &adapterv1.AgentEvent{
 							Time: timestamppb.New(now),
@@ -541,6 +543,14 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 		var applyErr error
 		if len(events) > 0 {
 			applyErr = d.applyOpenCodeEvents(ctx, a.Id, a.TerminalId, events)
+			if applyErr == nil {
+				for _, ev := range events {
+					if ev.GetTurnEnded() != nil {
+						d.endedPermissions(d.perms.endFor(a.Id, "", "", "")) // the turn is over: no prompt of it is open
+						break
+					}
+				}
+			}
 		}
 		if applyErr == nil && markedEvidence != "" {
 			d.markOpenCodeEvidence(a.Id, a.TerminalId, a.Model, markedEvidence)

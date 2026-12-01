@@ -1,0 +1,28 @@
+{
+  "id": "evt_0004",
+  "type": "question.asked",
+  "properties": {
+    "id": "que_0001",
+    "sessionID": "ses_0002",
+    "questions": [
+      {
+        "question": "Pick a fruit?",
+        "header": "Fruit",
+        "options": [
+          {
+            "label": "Apple",
+            "description": "red"
+          },
+          {
+            "label": "Banana",
+            "description": "yellow"
+          }
+        ]
+      }
+    ],
+    "tool": {
+      "messageID": "msg_0002",
+      "callID": "call_0002"
+    }
+  }
+}
