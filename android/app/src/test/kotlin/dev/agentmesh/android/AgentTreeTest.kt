@@ -33,7 +33,7 @@ class AgentTreeTest {
             WorkerRow(ownJob, emptyList(), emptyList(), false),
             WorkerRow(asked, emptyList(), emptyList(), false),
         ),
-        emptyList(), setOf("asked"), 1, 0, false,
+        emptyList(), setOf("asked"), 1, 0, 0, false,
     )
 
     @Test fun `only the live agents show, a worker on its own wait included`() {
