@@ -24,13 +24,22 @@ message ListToolsResponse {
   // Set ("claude.ai") when claude.ai connectors are disabled, else empty.
   string claudeai_connectors = 9;
   repeated string added = 10;
+  // The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+  repeated ConnectorInfo connectors = 11;
+}
+
+message ConnectorInfo {
+  // As Claude names it, e.g. "claude.ai Gmail".
+  string name = 1;
+  // One line: the user's own (claude.mcp_about) or a built-in one for a well-known connector; empty otherwise.
+  string about = 2;
 }
 
 message AddToolsRequest {
   RequestMeta meta = 1;
   // An agent id or name; empty defaults to the calling agent (a worker or read-only agent may only add to itself).
   string agent = 2;
-  // Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+  // Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
   repeated string names = 3;
   // Optional instruction appended to the post-reopen message telling the agent what to continue with.
   string next = 4;
@@ -40,6 +49,8 @@ message AddToolsResponse {
   Agent agent = 1;
   Reopen reopen = 2;
   repeated string added = 3;
+  // What the add did beyond the names, e.g. that claude.ai connectors load together.
+  repeated string notes = 4;
 }
 
 message ListMCPServersRequest {
