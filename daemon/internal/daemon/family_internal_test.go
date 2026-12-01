@@ -48,8 +48,8 @@ func TestModelFamily(t *testing.T) {
 	}
 }
 
-// A single reviewer stopped at a usage limit has given no review: it uses up none of the worker's rounds, and does
-// once it is working again.
+// A single reviewer stopped at a usage limit, or whose process ended with no `done`, has given no review: it uses up
+// none of the worker's rounds, and does once it is working again.
 func TestAReviewerAtALimitUsesNoRound(t *testing.T) {
 	t.Parallel()
 	dir := shortdir.New(t)
@@ -75,7 +75,7 @@ func TestAReviewerAtALimitUsesNoRound(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for state, want := range map[v1.AgentState]int{v1.AgentState_AGENT_STATE_LIMITED: 0, v1.AgentState_AGENT_STATE_WORKING: 1, v1.AgentState_AGENT_STATE_IDLE: 1} {
+	for state, want := range map[v1.AgentState]int{v1.AgentState_AGENT_STATE_LIMITED: 0, v1.AgentState_AGENT_STATE_EXITED: 0, v1.AgentState_AGENT_STATE_RETIRED: 0, v1.AgentState_AGENT_STATE_WORKING: 1, v1.AgentState_AGENT_STATE_IDLE: 1} {
 		put(state)
 		if n, err := workerRoundsUsed(st.Read(ctx), "w1", "https://github.com/o/r/pull/7", ""); err != nil || n != want {
 			t.Errorf("state %v: %d rounds used (%v), want %d", state, n, err, want)
