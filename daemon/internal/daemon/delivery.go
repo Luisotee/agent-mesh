@@ -39,6 +39,19 @@ import (
 //     our doorbells holds it; anything unclear (even no box at all) types on a first try, as bin/mesh does, but a
 //     retry types only into a box it can read as empty, so a second Enter never lands on a dialog.
 
+// redeliverWindow is how long before its process went away a message's delivery still counts as the doorbell of a
+// process that never read it: a turn can start on a doorbell (a hook fires, so it is "delivered via turn") and the
+// process be killed before the agent runs `mesh inbox`. Older unread mail was taken and ignored by a process that
+// lived on, and is not rung again for ever.
+const redeliverWindow = 2 * time.Minute
+
+// undeliverLost makes the messages the agent's last process took a doorbell for, and never read, undelivered again, so
+// the process that replaces it is rung for them (a resume, a start that reaches idle: `Undelivered`).
+func undeliverLost(tx *store.Tx, agentID string) error {
+	_, err := tx.UndeliverUnread(agentID, tx.Now().Add(-redeliverWindow))
+	return err
+}
+
 // ring is a doorbell in flight for one agent. Its fields are read and written only under the agent's lock.
 type ring struct {
 	terminalID string

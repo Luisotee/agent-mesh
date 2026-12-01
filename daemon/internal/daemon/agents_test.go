@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -155,6 +158,30 @@ func stopTermHost(t *testing.T, state string) {
 	t.Errorf("mesh-term %d did not exit", info.PID)
 }
 
+// scaledLimit stretches a wait's limit with the host's load: the 1-minute load average over the CPU count, between 1
+// (an idle host: the limit as written) and 6. A gate that runs beside five others makes a fake CLI take a minute to
+// reach a screen it reaches in a second alone, and a fixed limit failed two tests on that.
+func scaledLimit(limit time.Duration) time.Duration {
+	return time.Duration(float64(limit) * loadScale(os.ReadFile, runtime.NumCPU()))
+}
+
+// loadScale reads /proc/loadavg through read (a host without it, or an unreadable one, scales by 1).
+func loadScale(read func(string) ([]byte, error), cpus int) float64 {
+	b, err := read("/proc/loadavg")
+	if err != nil || cpus < 1 {
+		return 1
+	}
+	f := strings.Fields(string(b))
+	if len(f) == 0 {
+		return 1
+	}
+	load, err := strconv.ParseFloat(f[0], 64)
+	if err != nil {
+		return 1
+	}
+	return math.Min(6, math.Max(1, load/float64(cpus)))
+}
+
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	waitForWithin(t, 15*time.Second, what, cond)
@@ -170,7 +197,7 @@ func waitForWithin(t *testing.T, limit time.Duration, what string, cond func() b
 // in a gate and never alone needs to be told apart from the next one.
 func waitForWithinSaying(t *testing.T, limit time.Duration, what string, cond func() bool, say func() string) {
 	t.Helper()
-	deadline := time.Now().Add(limit)
+	deadline := time.Now().Add(scaledLimit(limit))
 	for !cond() {
 		if time.Now().After(deadline) {
 			if say != nil {
@@ -802,5 +829,28 @@ func TestHelloNamesTheCLIsTheHostCanLaunch(t *testing.T) {
 	}
 	if !slices.Contains(res.Msg.GetCapabilities(), "clis") {
 		t.Errorf("capabilities %v lack clis: an empty list would read as an older daemon's", res.Msg.GetCapabilities())
+	}
+}
+
+func TestLoadScaleStretchesWaitsWithTheHostsLoad(t *testing.T) {
+	read := func(s string) func(string) ([]byte, error) {
+		return func(string) ([]byte, error) { return []byte(s), nil }
+	}
+	for _, c := range []struct {
+		name string
+		read func(string) ([]byte, error)
+		cpus int
+		want float64
+	}{
+		{"idle host", read("0.30 0.20 0.10 1/200 999\n"), 4, 1},
+		{"loaded host", read("12.0 9.0 5.0 9/200 999\n"), 4, 3},
+		{"capped", read("400.0 9.0 5.0 9/200 999\n"), 4, 6},
+		{"unreadable", func(string) ([]byte, error) { return nil, os.ErrNotExist }, 4, 1},
+		{"garbage", read("x y z"), 4, 1},
+		{"no cpus", read("5.0 1 1 1/1 1"), 0, 1},
+	} {
+		if got := loadScale(c.read, c.cpus); got != c.want {
+			t.Errorf("%s: scale %v, want %v", c.name, got, c.want)
+		}
 	}
 }

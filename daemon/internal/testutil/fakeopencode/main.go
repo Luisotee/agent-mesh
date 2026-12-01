@@ -21,6 +21,10 @@
 //	/error         writes 500 error reply
 //	/exit          exits 0
 //	/crash         exits 7
+//
+// Like OpenCode, it installs `@opencode-ai/plugin` into $XDG_CONFIG_HOME/opencode while it draws (a folder with
+// `node_modules` already is left alone): $FAKEOPENCODE_INSTALL_DELAY is how long that takes (default none) and
+// $FAKEOPENCODE_PLUGIN_VERSION the version written (default 1.19.6). The install ends with `package.json`.
 package main
 
 import (
@@ -249,6 +253,7 @@ func main() {
 			"autoupdate": os.Getenv("OPENCODE_DISABLE_AUTOUPDATE"),
 			"role":       os.Getenv("AGENT_MESH_ROLE"),
 			"xdg_config": os.Getenv("XDG_CONFIG_HOME"),
+			"repo":       os.Getenv("AGENT_MESH_REPO"),
 		}
 		if f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 			b, _ := json.Marshal(rec)
@@ -261,6 +266,7 @@ func main() {
 		time.Sleep(d)
 	}
 	fmt.Printf("fake opencode %s (%s)\r\n", agentName, model)
+	go installPlugin()
 	if d, err := time.ParseDuration(os.Getenv("FAKEOPENCODE_DRAW_FOR")); err == nil && d > 0 {
 		for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 			fmt.Print(".")
@@ -604,4 +610,30 @@ func newHex(n int) string {
 		return fmt.Sprintf("%d", seq.Add(1))
 	}
 	return fmt.Sprintf("%x", b)
+}
+
+// installPlugin acts out OpenCode's dependency install in the config folder the daemon made.
+func installPlugin() {
+	xdg := os.Getenv("XDG_CONFIG_HOME")
+	if xdg == "" {
+		return
+	}
+	cfg := filepath.Join(xdg, "opencode")
+	pkg := filepath.Join(cfg, "node_modules", "@opencode-ai", "plugin")
+	if _, err := os.Stat(filepath.Join(pkg, "package.json")); err == nil {
+		return
+	}
+	if d, err := time.ParseDuration(os.Getenv("FAKEOPENCODE_INSTALL_DELAY")); err == nil && d > 0 {
+		time.Sleep(d)
+	}
+	version := os.Getenv("FAKEOPENCODE_PLUGIN_VERSION")
+	if version == "" {
+		version = "1.19.6"
+	}
+	if os.MkdirAll(pkg, 0o700) != nil {
+		return
+	}
+	os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"name":"@opencode-ai/plugin","version":"`+version+`"}`), 0o600)
+	os.WriteFile(filepath.Join(cfg, "package-lock.json"), []byte("{}"), 0o600)
+	os.WriteFile(filepath.Join(cfg, "package.json"), []byte(`{"dependencies":{"@opencode-ai/plugin":"`+version+`"}}`), 0o600)
 }

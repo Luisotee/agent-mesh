@@ -310,6 +310,52 @@ func TestMarkDeliveredKeepsAReadTimeSetSinceTheSnapshot(t *testing.T) {
 	}
 }
 
+func TestUndeliverUnreadTakesBackOnlyRecentUnreadDeliveries(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	now := timestamppb.New(fixed)
+	at := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(fixed.Add(d)) }
+	s.Write(ctx, nil, "", func(tx *Tx) error {
+		for _, m := range []*v1.Message{
+			{Id: "recent", DeliveredAt: at(-time.Minute)},
+			{Id: "old", DeliveredAt: at(-time.Hour)},
+			{Id: "read", DeliveredAt: at(-time.Minute), ReadAt: now},
+			{Id: "never"},
+			{Id: "other", ToId: "a2", DeliveredAt: at(-time.Minute)},
+		} {
+			m.RunId, m.CreatedAt = "r1", now
+			if m.ToId == "" {
+				m.ToId = "a1"
+			}
+			if err := tx.PutMessage(m); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	var n int
+	if err := s.Write(ctx, nil, "", func(tx *Tx) (err error) {
+		n, err = tx.UndeliverUnread("a1", fixed.Add(-2*time.Minute))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("%d messages undelivered, want 1", n)
+	}
+	got := map[string]bool{}
+	all, _ := s.Read(ctx).Inbox("a1", true)
+	for _, m := range all {
+		got[m.Id] = m.DeliveredAt != nil
+	}
+	if got["recent"] || !got["old"] || !got["read"] || got["never"] {
+		t.Errorf("delivered marks after: %v", got)
+	}
+	if other, _ := s.Read(ctx).Inbox("a2", true); len(other) != 1 || other[0].DeliveredAt == nil {
+		t.Errorf("another agent's message was touched: %v", other)
+	}
+}
+
 // A database made by the first release (schema 1) opens on the current one: its rows are kept, the settings
 // table appears, and the first-release file is backed up.
 func TestAVersionOneDatabaseGainsTheSettingsTable(t *testing.T) {
