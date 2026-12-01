@@ -415,23 +415,46 @@ class HostRuntime(
         live().sendMessage(to, type, body, plan, tier).also { stored(it.message) }
 
     /**
-     * Starts a plain agent on [kind] in [repo] (the desktop's "New agent"): a run of its own and a root with no task, which
-     * the mesh never resets or briefs — the user's own conversation with the CLI, in a worktree of its own. A refused spawn
-     * stops the run it made, so a click that fails leaves nothing behind. Returns the agent.
+     * The first message of a draft chat (the desktop's `sendDraft`): starts the run (a worker's has one; a lead's or a plain
+     * agent's is made here, titled by the host from the message once it has read it) and the agent with what the composer chose.
+     * A plain agent is the user's own conversation (a taskless root the mesh never resets or briefs): its message is a prompt,
+     * which the host queues until the CLI is up. A refused start stops a run made for it, so a try that fails leaves nothing
+     * behind; a refused first prompt of an agent that did start is told in [DraftStart.promptError], not undone.
      */
-    suspend fun newPlainAgent(repo: String, kind: String): Agent {
+    suspend fun startDraft(d: dev.agentmesh.android.derive.DraftSpec, text: String, c: dev.agentmesh.android.derive.DraftChoice): dev.agentmesh.android.derive.DraftStart {
         val api = connectedApi()
-        val run = api.startRun("$kind in ${dev.agentmesh.android.derive.repoName(repo)}")
+        val msg = text.trim()
+        require(msg.isNotEmpty()) { "Write the first message." }
+        val plain = d.role == dev.agentmesh.android.derive.DraftRole.Agent
+        val worker = d.role == dev.agentmesh.android.derive.DraftRole.Worker
+        val kind = c.kind.ifEmpty { d.kind }
+        val run = if (worker) null else api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
+        val runId = if (worker) d.runId else run?.id.orEmpty()
+        var started = false
         try {
-            val agent = api.spawnAgent(run.id, repo, kind, dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT, kind, "", "", "", plain = true).agent
-            // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
-            if (agent.runId.isNotEmpty() && agent.runId != run.id) runCatching { api.stopRun(run.id) }
-            return agent
+            val role = if (worker) dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_WORKER else dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT
+            val slug = if (plain) kind else if (worker) dev.agentmesh.android.derive.draftSlug(msg) else "lead"
+            val agent = api.spawn(
+                dev.agentmesh.android.net.SpawnSpec(runId, d.repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group),
+            ).agent
+            started = true
+            // A chat in the setup project is the setup agent, which has a run of its own: the one made for this try is empty.
+            if (run != null && agent.runId.isNotEmpty() && agent.runId != run.id) runCatching { api.stopRun(run.id) }
+            var promptError: String? = null
+            if (plain) try { api.promptAgent(agent.id, msg) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { promptError = dev.agentmesh.android.chat.say(e) }
+            return dev.agentmesh.android.derive.DraftStart(agent, promptError)
         } catch (e: Exception) {
-            runCatching { api.stopRun(run.id) }
+            // Only an agent that never started leaves an empty run to stop; a cancelled first prompt leaves the agent running.
+            if (run != null && !started) runCatching { api.stopRun(run.id) }
             throw e
         }
     }
+
+    /** Restarts a live agent with other CLI arguments (`SwitchAgent.launch`), in the same conversation; an empty list clears them. */
+    suspend fun restartWith(agentId: String, launch: List<String>) { connectedApi().restartWith(agentId, launch) }
+
+    /** Starts (or finds) the first-run setup assistant and returns its agent, which the drawer's Setup row opens. */
+    suspend fun startSetup(): Agent = connectedApi().startSetup().agent
 
     /**
      * Approves the plan an agent is waiting on (`ApproveAgent`: a planning worker moves to its execution model in the same

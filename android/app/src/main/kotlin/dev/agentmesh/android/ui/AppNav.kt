@@ -37,6 +37,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.navArgument
+import dev.agentmesh.android.derive.DraftRole
+import dev.agentmesh.android.derive.DraftSpec
 import dev.agentmesh.android.notify.Tab
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -59,6 +61,8 @@ object Routes {
     const val SETTINGS = "settings"
     const val ACTIVITY = "activity"
     const val SHELL = "host/{id}/shell/{shell}"
+    /** A chat not started yet (`DraftScreen`): what it will start is in the route. */
+    const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}"
 
     fun edit(id: String) = "host/$id/edit"
     fun log(id: String) = "host/$id/log"
@@ -66,6 +70,10 @@ object Routes {
     fun usage(id: String) = "host/$id/usage"
     fun shell(id: String, shell: String) = "host/$id/shell/$shell"
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
+    fun draft(d: DraftSpec): String {
+        fun e(v: String) = android.net.Uri.encode(v)
+        return "host/${d.hostId}/draft/${d.role.name}?kind=${e(d.kind)}&repo=${e(d.repo)}&group=${e(d.group)}&run=${e(d.runId)}"
+    }
 }
 
 /** Below this width the drawer slides over the screen; from it, it stays open beside it. */
@@ -117,11 +125,11 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val model = rememberSidebar()
-    // What the sheet starts: `host`, `repo` and `run` (empty for a new run) joined by newlines (saved across rotation).
-    var spawn by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var shellProblem by remember { mutableStateOf<String?>(null) }
-    var newAgentProblem by remember { mutableStateOf<String?>(null) }
+    var startProblem by remember { mutableStateOf<String?>(null) }
+    // A draft chat: nothing exists on the host until its first message (DraftScreen).
+    fun openDraft(d: DraftSpec) { nav.navigate(Routes.draft(d)) { launchSingleTop = true } }
     val reduced = LocalReducedMotion.current
     // The slide stands still under reduced motion.
     fun closeDrawer(then: () -> Unit) { scope.launch { if (reduced) drawer.snapTo(DrawerValue.Closed) else drawer.close() }; then() }
@@ -131,19 +139,19 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         settings = { closeDrawer { nav.navigate(Routes.SETTINGS) } },
         live = { closeDrawer { nav.navigate(Routes.DOCK_ALL) { launchSingleTop = true } } },
         usage = { h -> closeDrawer { nav.navigate(Routes.usage(h)) } },
-        newLead = { h, repo -> closeDrawer { spawn = "$h\n$repo\n" } },
-        addAgent = { h, run -> closeDrawer { spawn = "$h\n\n$run" } },
-        // A plain agent: the run and its taskless root, then its chat. A refusal leaves no empty run behind (the runtime stops it).
-        newAgent = { h, repo, kind ->
-            closeDrawer {}
+        newLead = { h, repo -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Lead, repo = repo)) } },
+        addAgent = { h, run -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) } },
+        newAgent = { h, repo, kind -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Agent, kind = kind, repo = repo)) } },
+        newInGroup = { h, group, kind -> closeDrawer { openDraft(DraftSpec(h, if (kind.isEmpty()) DraftRole.Lead else DraftRole.Agent, kind = kind, group = group)) } },
+        startSetup = { h ->
             scope.launch {
                 try {
-                    val agent = runtimes[h]?.newPlainAgent(repo, kind) ?: return@launch
-                    openAgent(h, agent.id, Tab.Chat)
+                    val agent = runtimes[h]?.startSetup() ?: return@launch
+                    closeDrawer { openAgent(h, agent.id, Tab.Chat) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    newAgentProblem = dev.agentmesh.android.chat.say(e)
+                    startProblem = dev.agentmesh.android.chat.say(e)
                 }
             }
         },
@@ -165,7 +173,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     // One scrim dim and a slide; no alpha over the window. The menu button of a screen opens it.
     val openDrawer: (() -> Unit)? = if (wide || !hasDrawer) null else ({ scope.launch { if (reduced) drawer.snapTo(DrawerValue.Open) else drawer.open() }; Unit })
     val content: @Composable () -> Unit = {
-        Routed(nav, runtimes, model, openDrawer, ::openAgent, wide, onAddAgent = { h, r -> spawn = "$h\n\n$r" })
+        Routed(nav, runtimes, model, openDrawer, ::openAgent, wide, onAddAgent = { h, r -> openDraft(DraftSpec(h, DraftRole.Worker, runId = r)) }, onNewLead = { h -> openDraft(DraftSpec(h, DraftRole.Lead)) }, onProblem = { startProblem = it })
         // System Back closes an open (or opening) drawer first. Registered after the NavHost's own callback, so it wins over
         // popping the agent; the scrim tap still animates under reduced motion (the drawer's own dismissal).
         BackHandler(enabled = !wide && (drawer.targetValue == DrawerValue.Open || drawer.currentValue == DrawerValue.Open)) { closeDrawer {} }
@@ -176,12 +184,11 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         // Swipe opens it from home only: elsewhere a horizontal drag belongs to the screen (a terminal, a code block).
         ModalNavigationDrawer(drawerContent = { ModalDrawerSheet { sheet() } }, drawerState = drawer, gesturesEnabled = route == Routes.HOME || drawer.isOpen, content = content)
     }
-    spawn?.split('\n')?.let { (host, repo, run) -> runtimes[host]?.let { rt -> SpawnSheet(rt, runId = run.ifEmpty { null }, onDismiss = { spawn = null }, repo = repo) } }
     adding?.let { host -> runtimes[host]?.let { rt -> AddProjectSheet(rt) { adding = null } } }
-    newAgentProblem?.let { why ->
+    startProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { newAgentProblem = null }, title = { Text("Couldn't start the agent") }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { newAgentProblem = null }) { Text("OK") } },
+            onDismissRequest = { startProblem = null }, title = { Text("Couldn't start the agent") }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { startProblem = null }) { Text("OK") } },
         )
     }
     shellProblem?.let { why ->
@@ -195,7 +202,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
 @Composable
 private fun Routed(
     nav: NavHostController, runtimes: Map<String, dev.agentmesh.android.HostRuntime>, model: SidebarModel, openDrawer: (() -> Unit)?,
-    openAgent: (String, String, Tab) -> Unit, wide: Boolean, onAddAgent: (String, String) -> Unit,
+    openAgent: (String, String, Tab) -> Unit, wide: Boolean, onAddAgent: (String, String) -> Unit, onNewLead: (String) -> Unit, onProblem: (String) -> Unit,
 ) {
     val container = LocalContainer.current
     // One short slide (the old page gives way by a quarter of the width), no crossfade: an alpha over the whole window costs
@@ -203,7 +210,6 @@ private fun Routed(
     val reduced = LocalReducedMotion.current
     val ms = 280
     val ease = androidx.compose.animation.core.FastOutSlowInEasing
-    var newLead by rememberSaveable { mutableStateOf<String?>(null) }
     // Another agent opened from an agent's strip or details is the same screen with other contents: it doesn't slide.
     fun androidx.compose.animation.AnimatedContentTransitionScope<NavBackStackEntry>.agentToAgent() =
         initialState.destination.route == Routes.AGENT && targetState.destination.route == Routes.AGENT
@@ -216,7 +222,7 @@ private fun Routed(
     ) {
         composable(Routes.HOME) {
             HomeScreen(
-                model, openDrawer, onAgent = openAgent, onAddAgent = onAddAgent, onLive = { nav.navigate(Routes.DOCK_ALL) }, onNewLead = { newLead = it },
+                model, openDrawer, onAgent = openAgent, onAddAgent = onAddAgent, onLive = { nav.navigate(Routes.DOCK_ALL) }, onNewLead = onNewLead,
                 onPair = { nav.navigate(Routes.PAIR) }, onAdd = { nav.navigate(Routes.ADD) },
             )
         }
@@ -241,6 +247,16 @@ private fun Routed(
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
         composable(Routes.USAGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { UsageScreen(it, onBack = { nav.popBackStack() }, onLog = { nav.navigate(Routes.log(e.arguments!!.getString("id")!!)) }) } ?: Gone { nav.popBackStack() } }
         composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { HostSettingsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(
+            Routes.DRAFT,
+            arguments = listOf("kind", "repo", "group", "run").map { n -> navArgument(n) { type = NavType.StringType; defaultValue = "" } },
+        ) { e ->
+            val host = e.arguments!!.getString("id")!!
+            val a = e.arguments!!
+            val role = runCatching { DraftRole.valueOf(a.getString("role").orEmpty()) }.getOrDefault(DraftRole.Lead)
+            val spec = DraftSpec(host, role, a.getString("kind").orEmpty(), a.getString("repo").orEmpty(), a.getString("group").orEmpty(), a.getString("run").orEmpty())
+            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.popBackStack() }) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.popBackStack() }
+        }
         composable(Routes.SHELL) { e ->
             val host = e.arguments!!.getString("id")!!
             runtimes[host]?.let { ShellScreen(it, e.arguments!!.getString("shell")!!, { nav.popBackStack() }, onMenu = openDrawer.takeIf { nav.previousBackStackEntry?.destination?.route == Routes.HOME }) } ?: Gone { nav.popBackStack() }
@@ -258,8 +274,6 @@ private fun Routed(
                 onMenu = openDrawer.takeIf { nav.previousBackStackEntry?.destination?.route == Routes.HOME }, onAgent = { id -> openAgent(host, id, Tab.Chat) }) } ?: Gone { nav.popBackStack() }
         }
     }
-    // The new-lead sheet of Home's button (the drawer's own is at the app's root).
-    newLead?.let { host -> runtimes[host]?.let { rt -> SpawnSheet(rt, runId = null, onDismiss = { newLead = null }) } }
 }
 
 @Composable

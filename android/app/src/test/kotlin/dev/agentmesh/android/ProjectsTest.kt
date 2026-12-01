@@ -4,6 +4,7 @@ import dev.agentmesh.android.derive.QuotaLine
 import dev.agentmesh.android.derive.QuotaTone
 import dev.agentmesh.android.derive.countsLine
 import dev.agentmesh.android.derive.SidebarHost
+import dev.agentmesh.android.derive.buildHosts
 import dev.agentmesh.android.derive.buildProjects
 import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.leadRows
@@ -104,7 +105,7 @@ class ProjectsTest {
         assertEquals(0, p.needs)
     }
 
-    @Test fun `the order is pins in pin order, then what waits on the user, then the latest activity`() {
+    @Test fun `the order is pins in pin order, then the newest run, whatever waits or works`() {
         val ag = listOf(
             a("a", "/p/old", run = "r1", role = AgentRole.AGENT_ROLE_ROOT, at = 1_000),
             a("b", "/p/new", run = "r2", role = AgentRole.AGENT_ROLE_ROOT, at = 9_000),
@@ -112,9 +113,10 @@ class ProjectsTest {
         )
         val runs = listOf(run("r1", at = 1_000), run("r2", at = 9_000), run("r3", at = 2_000))
         val h = host(runs = runs, agents = ag, waiting = setOf("c"))
-        assertEquals(listOf("needs", "new", "old"), buildProjects(listOf(h), emptyMap()).map { it.name })
+        // What waits on the user glows in place: it no longer moves a project up (the order is the newest run's).
+        assertEquals(listOf("new", "needs", "old"), buildProjects(listOf(h), emptyMap()).map { it.name })
         // A pin comes first, in the order it was pinned, and a pinned folder with no run is a row.
-        assertEquals(listOf("old", "empty", "needs", "new"), buildProjects(listOf(h), mapOf("h1" to listOf("/p/old", "/p/empty"))).map { it.name })
+        assertEquals(listOf("old", "empty", "new", "needs"), buildProjects(listOf(h), mapOf("h1" to listOf("/p/old", "/p/empty"))).map { it.name })
         assertTrue(buildProjects(listOf(h), mapOf("h1" to listOf("/p/empty"))).first { it.name == "empty" }.empty)
     }
 
@@ -272,11 +274,12 @@ class ProjectsTest {
         )
         val h = host(runs = listOf(run("r1")), agents = ag, waiting = setOf("waiting"))
         val folded = leadRows(h, hideEnded = true).single()
-        assertEquals(listOf("done", "retired"), folded.ended.map { it.id })
+        // A retired agent is hidden, not folded (the palette finds it, and Resume brings it back).
+        assertEquals(listOf("done"), folded.ended.map { it.id })
         assertEquals(setOf("failed", "waiting"), folded.workers.map { it.agent.id }.toSet())
         // What the drawer draws keeps the fold; the strip (no hideEnded) still sees every agent.
         val project = buildProjects(listOf(h), emptyMap()).single()
-        assertEquals(listOf("done", "retired"), project.runs.single().ended.map { it.id })
+        assertEquals(listOf("done"), project.runs.single().ended.map { it.id })
         assertTrue(leadRows(h).single().ended.isEmpty())
         // An ended agent still counts for "needs you" and keeps its run out of Earlier.
         assertEquals(1, folded.needs)
@@ -310,5 +313,87 @@ class ProjectsTest {
         assertEquals("C:\\work\\app", dev.agentmesh.android.ui.normalPath("C:\\work\\app\\"))
         // Spaces round it go first, or the slash after them would be missed.
         assertEquals("/home/u/shop", dev.agentmesh.android.ui.normalPath("  /home/u/shop/  "))
+    }
+
+    private fun setupRun(id: String) = run(id).toBuilder().setSetup(true).build()
+    private fun closed(id: String, at: Long = 1_000) = run(id, at = at).toBuilder().setStatus(RunStatus.RUN_STATUS_CLOSED).build()
+
+    @Test fun `live rows keep their place, the newest run is first however busy the others are`() {
+        val ag = listOf(
+            a("l1", shop, run = "r1", role = AgentRole.AGENT_ROLE_ROOT, at = 99_000, state = AgentState.AGENT_STATE_WORKING),
+            a("l2", shop, run = "r2", role = AgentRole.AGENT_ROLE_ROOT, at = 1_000),
+        )
+        val rows = leadRows(host(runs = listOf(run("r1", at = 1_000), run("r2", at = 5_000)), agents = ag))
+        assertEquals(listOf("r2", "r1"), rows.map { it.run.id })
+    }
+
+    @Test fun `a retired agent is hidden, unless it waits, and a run left with only retired agents leaves the drawer`() {
+        val retired = AgentState.AGENT_STATE_RETIRED
+        val ag = listOf(
+            a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT), a("old", shop, parent = "lead", state = retired), a("asked", shop, parent = "lead", state = retired),
+            a("gone", web, run = "r2", role = AgentRole.AGENT_ROLE_ROOT, state = retired),
+        )
+        val h = host(runs = listOf(run("r1"), run("r2")), agents = ag, waiting = setOf("asked"))
+        val rows = leadRows(h, hideEnded = true)
+        assertEquals(listOf("r1"), rows.map { it.run.id })
+        assertEquals(emptyList<String>(), rows.single().ended.map { it.id })
+        assertEquals(listOf("asked"), rows.single().workers.map { it.agent.id })
+        // The strip and the palette (no hideEnded) still see them all.
+        assertEquals(listOf("r1", "r2"), leadRows(h).map { it.run.id }.sorted())
+    }
+
+    @Test fun `a stopped run stays under Earlier so it can be deleted`() {
+        val ag = listOf(a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_RETIRED))
+        val rows = leadRows(host(runs = listOf(closed("r1")), agents = ag), hideEnded = true)
+        assertEquals(listOf("r1"), rows.map { it.run.id })
+        assertTrue(rows.single().earlier)
+    }
+
+    @Test fun `the setup run is a row of its own, not a project`() {
+        val ag = listOf(a("setup", "/state/setup", role = AgentRole.AGENT_ROLE_ROOT), a("lead", shop, run = "r2", role = AgentRole.AGENT_ROLE_ROOT))
+        val h = host(runs = listOf(setupRun("r1"), run("r2")), agents = ag)
+        assertEquals(listOf("shop-api"), buildProjects(listOf(h), emptyMap()).map { it.name })
+        val sec = buildHosts(listOf(h), emptyMap()).single()
+        assertEquals("setup", sec.setup?.lead?.id)
+        assertEquals(listOf("shop-api"), sec.projects.map { it.name })
+    }
+
+    @Test fun `projects are grouped by host, each with its own section even when only one is paired`() {
+        val ag = listOf(a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT))
+        val sections = buildHosts(listOf(host("h1", "wsl", listOf(run("r1")), ag), host("h2", "vps", emptyList(), emptyList(), up = false)), emptyMap())
+        assertEquals(listOf("wsl", "vps"), sections.map { it.hostName })
+        assertEquals(listOf(1, 0), sections.map { it.projects.size })
+        assertEquals(1, buildHosts(listOf(host(runs = listOf(run("r1")), agents = ag)), emptyMap()).size)
+    }
+
+    @Test fun `a super project holds its repos as one tree and they leave the host's own list`() {
+        val ag = listOf(
+            a("g", "/state/groups/shop", role = AgentRole.AGENT_ROLE_ROOT, run = "r9"),
+            a("lead", shop, role = AgentRole.AGENT_ROLE_ROOT),
+        )
+        val h = host(runs = listOf(run("r1", at = 1_000), run("r9", at = 9_000)), agents = ag).copy(groups = mapOf("shop" to listOf(shop, web), "empty" to emptyList()))
+        val sec = buildHosts(listOf(h), emptyMap()).single()
+        val g = sec.groups.single()
+        assertEquals("shop", g.name)
+        // The group's own agents head the tree, named for it; then each member, a quiet one as an empty row.
+        assertEquals(listOf("shop", "shop-api", "web"), g.projects.map { it.name })
+        assertEquals(listOf("r9"), g.projects[0].runs.map { it.run.id })
+        assertEquals(emptyList<String>(), sec.projects.map { it.name })
+    }
+
+    @Test fun `a repo listed twice, or in two super projects, is one row in the first so no list key repeats`() {
+        val h = host(runs = emptyList(), agents = emptyList()).copy(groups = mapOf("a" to listOf(shop, shop, web), "b" to listOf(web, "/home/u/docs")))
+        val groups = buildHosts(listOf(h), emptyMap()).single().groups
+        val rows = groups.flatMap { g -> g.projects.map { it.key } }
+        assertEquals(rows.distinct(), rows)
+        assertEquals(listOf("shop-api", "web"), groups.first { it.name == "a" }.projects.map { it.name })
+        assertEquals(listOf("docs"), groups.first { it.name == "b" }.projects.map { it.name })
+    }
+
+    @Test fun `only a runs lead is a lead, a plain agent is the user's own conversation`() {
+        val root = a("r", shop, role = AgentRole.AGENT_ROLE_ROOT)
+        assertTrue(dev.agentmesh.android.derive.isLead(root))
+        assertFalse(dev.agentmesh.android.derive.isLead(root.toBuilder().setPlain(true).build()))
+        assertFalse(dev.agentmesh.android.derive.isLead(a("w", shop)))
     }
 }
