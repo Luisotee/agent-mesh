@@ -1598,6 +1598,40 @@ public class MeshServiceClient(
 
 
   /**
+   *  Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
+   *  protocol, the skills or the apps, never the repo an agent works on). Needs the user's `gh` login and the
+   *  `bugs.report` setting.
+   */
+  override suspend fun searchBugs(request: SearchBugsRequest, headers: Headers): ResponseMessage<SearchBugsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SearchBugs",
+      dev.agentmesh.gen.agentmesh.v1.SearchBugsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SearchBugsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Report a bug in agent-mesh itself: the daemon redacts the fields, builds the issue from a fixed template, and
+   *  comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
+   *  login. Never blocks: an error or a skip is the answer, and the agent carries on.
+   */
+  override suspend fun reportBug(request: ReportBugRequest, headers: Headers): ResponseMessage<ReportBugResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ReportBug",
+      dev.agentmesh.gen.agentmesh.v1.ReportBugRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ReportBugResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
    *  default. Only the host's own device may call it.
    */

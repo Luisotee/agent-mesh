@@ -57,6 +57,8 @@ var renderers = map[string]struct {
 	"knowledge":        {func() proto.Message { return &v1.ListKnowledgeResponse{} }, renderKnowledge},
 	"knowledge-status": {func() proto.Message { return &v1.KnowledgeStatusResponse{} }, renderKnowledgeStatus},
 	"knowledge-scan":   {func() proto.Message { return &v1.ScanKnowledgeFileResponse{} }, renderKnowledgeScan},
+	"bug-search":       {func() proto.Message { return &v1.SearchBugsResponse{} }, renderBugSearch},
+	"bug-report":       {func() proto.Message { return &v1.ReportBugResponse{} }, renderBugReport},
 }
 
 type streamState struct {
@@ -1161,5 +1163,42 @@ func renderKnowledgeScan(m proto.Message, w io.Writer) {
 	}
 	if r.Truncated {
 		fmt.Fprintln(w, "(the file was longer than the limit: the rest was not read)")
+	}
+}
+
+func renderBugSearch(m proto.Message, w io.Writer) {
+	r := m.(*v1.SearchBugsResponse)
+	if r.Skipped != "" {
+		fmt.Fprintln(w, "skipped: "+r.Skipped)
+		return
+	}
+	if len(r.Issues) == 0 {
+		fmt.Fprintln(w, "no matching issue")
+		return
+	}
+	for _, i := range r.Issues {
+		line := fmt.Sprintf("#%d [%s] %s  %s", i.Number, i.State, i.Title, i.Url)
+		if i.State != "open" && i.ClosedAt != "" {
+			line += "  (closed " + i.ClosedAt + ")"
+		}
+		fmt.Fprintln(w, line)
+	}
+}
+
+func renderBugReport(m proto.Message, w io.Writer) {
+	r := m.(*v1.ReportBugResponse)
+	head := r.Action
+	if r.Issue > 0 {
+		head += fmt.Sprintf(" #%d", r.Issue)
+	}
+	if r.Url != "" {
+		head += "  " + r.Url
+	}
+	if r.Reason != "" {
+		head += "  (" + r.Reason + ")"
+	}
+	fmt.Fprintln(w, head)
+	if r.Action == "dry_run" && r.Text != "" {
+		fmt.Fprintln(w, "\n"+r.Text)
 	}
 }

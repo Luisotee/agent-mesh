@@ -117,7 +117,9 @@ fi
 
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-ldflags="-s -w -X ${module}/internal/version.Version=${version}"
+commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
+ctime="$(git -C "$repo" log -1 --format=%cI HEAD 2>/dev/null || true)"
+ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/internal/version.Commit=${commit} -X ${module}/internal/version.CommitTime=${ctime}"
 for arch in amd64 arm64; do
   name="agent-mesh_${version}_linux_${arch}"
   stage="$out/$name"

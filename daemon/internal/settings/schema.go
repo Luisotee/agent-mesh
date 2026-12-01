@@ -740,6 +740,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds a reset waits for the root to sit at a quiet prompt, nobody typing, before it gives up"},
 		Leaf{Key: "root_reset.relaunch", Label: "Reset by relaunching", Group: GroupLimits, Advanced: true, Type: Bool, Default: true,
 			Summary: "reset a root by relaunching it with a fresh lean session; false types /clear into the running one (or /compact with --compact)"},
+		Leaf{Key: "bugs.report", Label: "Report agent-mesh bugs", Group: GroupAgents, Type: Bool, Default: true,
+			Summary: "let this host's agents search agent-mesh's own bug reports and add to or file one on GitHub, under your `gh` login, when they hit a bug in agent-mesh itself (redacted, fixed template, limited per day); false stops all of it, search included"},
 		Leaf{Key: "claude.lean", Label: "Lean Claude agents", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "launch Claude agents without the tools, skills, plugins and MCP servers a mesh doesn't use (about 39k tokens off every call); false loads the user's full set"},
 		Leaf{Key: "claude.deny_tools", Label: "Tools a Claude agent starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(leanDeny...),

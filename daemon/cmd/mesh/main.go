@@ -23,7 +23,7 @@ func main() {
 		"whoami":     cli.Whoami,
 		"dir":        cli.Dir,
 		"protocol":   cli.Protocol,
-		"version":    func(cli.Env, []string) int { fmt.Println("mesh", Version); return 0 },
+		"version":    func(cli.Env, []string) int { fmt.Println("mesh", buildinfo.String()); return 0 },
 	}))
 }
 
