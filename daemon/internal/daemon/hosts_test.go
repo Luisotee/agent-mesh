@@ -45,6 +45,7 @@ func pairedHosts(t *testing.T) (a, b *harness, host *v1.Host, uriDaemon string) 
 }
 
 func TestAddHostPingRemove(t *testing.T) {
+	t.Parallel()
 	a, b, host, _ := pairedHosts(t)
 	info, err := daemon.ReadInfo(b.state)
 	if err != nil {
@@ -92,6 +93,7 @@ func TestAddHostPingRemove(t *testing.T) {
 // TestPingHostRecordsAFailure: a host that does not answer is listed unreachable with why, and a retry with the
 // same mutation id dials again instead of replaying the failure.
 func TestPingHostRecordsAFailure(t *testing.T) {
+	t.Parallel()
 	a, b, host, _ := pairedHosts(t)
 	b.stop()
 	for i := 0; i < 2; i++ {
@@ -112,6 +114,7 @@ func TestPingHostRecordsAFailure(t *testing.T) {
 }
 
 func TestHostLinkRejectsADeviceLink(t *testing.T) {
+	t.Parallel()
 	a := start(t, "")
 	b := startWith(t, "", func(c *daemon.Config) { c.Listen = "127.0.0.1:0" })
 	cp, err := b.device.Mesh.CreatePairing(context.Background(), connect.NewRequest(&v1.CreatePairingRequest{
@@ -129,6 +132,7 @@ func TestHostLinkRejectsADeviceLink(t *testing.T) {
 }
 
 func TestGuestRunActsAsBridgeRootUnderItsScope(t *testing.T) {
+	t.Parallel()
 	a, b, host, _ := pairedHosts(t)
 	info, err := daemon.ReadInfo(b.state)
 	if err != nil {
@@ -236,6 +240,7 @@ func TestGuestRunActsAsBridgeRootUnderItsScope(t *testing.T) {
 // Revoking a paired host must also revoke the guest-run ROOT tokens it minted: otherwise the host keeps root
 // rights on this machine after the user revoked it.
 func TestRevokingAHostRevokesItsGuestRunTokens(t *testing.T) {
+	t.Parallel()
 	a, b, host, _ := pairedHosts(t)
 	info, err := daemon.ReadInfo(b.state)
 	if err != nil {

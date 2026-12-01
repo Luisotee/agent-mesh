@@ -58,6 +58,7 @@ func writeProfileFile(t *testing.T, dir, name, body string) {
 }
 
 func TestABuiltinProfileListsTheTierValues(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	r := d.store.Read(context.Background())
 	row, err := d.findProfile(r, "claude-mid")
@@ -76,6 +77,7 @@ func TestABuiltinProfileListsTheTierValues(t *testing.T) {
 }
 
 func TestAUserProfileInheritsItsBaseTier(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	setProfiles(t, d, map[string]any{
 		"slow": map[string]any{"note": "a thought that takes time", "kind": "claude", "tier": "strong"},
@@ -103,6 +105,7 @@ func TestAUserProfileInheritsItsBaseTier(t *testing.T) {
 }
 
 func TestAUserProfileWalksItsOwnChain(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	setProfiles(t, d, map[string]any{
 		"cheap": map[string]any{"note": "cheap work", "kind": "claude", "tier": "mid",
@@ -122,6 +125,7 @@ func TestAUserProfileWalksItsOwnChain(t *testing.T) {
 }
 
 func TestABuiltinNameIsRefused(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	err := d.profileErr(profile.Spec{Name: "claude-mid", Note: "x", Kind: "claude", Tier: "mid"})
 	if err == nil || !strings.Contains(err.Error(), "built-in") {
@@ -137,6 +141,7 @@ func TestABuiltinNameIsRefused(t *testing.T) {
 }
 
 func TestAPluginFileIsLoadedAndAUserProfileShadowsIt(t *testing.T) {
+	t.Parallel()
 	share := t.TempDir()
 	dir := filepath.Join(share, "profiles")
 	writeProfileFile(t, dir, "cheap.md", "---\nname: cheap\nnote: cheap work\nkind: opencode\ntier: light\n---\nUse it when Claude is out.\n")
@@ -173,6 +178,7 @@ func TestAPluginFileIsLoadedAndAUserProfileShadowsIt(t *testing.T) {
 }
 
 func TestABrokenProfileResolvesToItsError(t *testing.T) {
+	t.Parallel()
 	share := t.TempDir()
 	writeProfileFile(t, filepath.Join(share, "profiles"), "odd.md",
 		"---\nname: odd\nnote: x\nkind: claude\ntier: nope\n---\n")
@@ -191,6 +197,7 @@ func TestABrokenProfileResolvesToItsError(t *testing.T) {
 }
 
 func TestAProfileOfAnotherKindCannotBePicked(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	setProfiles(t, d, map[string]any{"slow": map[string]any{"note": "n", "kind": "claude", "tier": "strong"}})
 	r := d.store.Read(context.Background())
@@ -201,6 +208,7 @@ func TestAProfileOfAnotherKindCannotBePicked(t *testing.T) {
 }
 
 func TestAnUnknownProfileIsNotFound(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	r := d.store.Read(context.Background())
 	if _, err := d.findProfile(r, "nobody"); err == nil || !strings.Contains(err.Error(), "no profile") {
@@ -209,6 +217,7 @@ func TestAnUnknownProfileIsNotFound(t *testing.T) {
 }
 
 func TestRouteKeyAndPhaseRoute(t *testing.T) {
+	t.Parallel()
 	if routeKey("mid", "") != "mid" || routeKey("mid", "slow") != "@slow" {
 		t.Error("routeKey")
 	}
@@ -221,6 +230,7 @@ func TestRouteKeyAndPhaseRoute(t *testing.T) {
 }
 
 func TestProfileHandlersRoundTrip(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	ctx := auth.WithActor(context.Background(), &v1.Actor{Id: "dev", Class: v1.ActorClass_ACTOR_CLASS_DEVICE})
 	meta := &v1.RequestMeta{}
@@ -274,6 +284,7 @@ func TestProfileHandlersRoundTrip(t *testing.T) {
 }
 
 func TestSetSettingChecksTheProfilesLeaf(t *testing.T) {
+	t.Parallel()
 	d := newProfileDaemon(t, "")
 	ctx := auth.WithActor(context.Background(), &v1.Actor{Id: "dev", Class: v1.ActorClass_ACTOR_CLASS_DEVICE})
 	val := func(m map[string]any) *structpb.Value {
@@ -299,6 +310,7 @@ func TestSetSettingChecksTheProfilesLeaf(t *testing.T) {
 }
 
 func TestAgentProfileDerivation(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		agent *v1.Agent
 		phase v1.AgentPhase
@@ -319,6 +331,7 @@ func TestAgentProfileDerivation(t *testing.T) {
 }
 
 func TestAProfileNameCannotEscapeItsFolder(t *testing.T) {
+	t.Parallel()
 	share := t.TempDir()
 	d := newProfileDaemon(t, share)
 	r := d.store.Read(context.Background())

@@ -50,6 +50,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
+# The gate's result for whoever waits on it or may reuse it (scripts/gate-record.sh): a done marker, and a record of a full pass.
+source "$repo/scripts/gate-record.sh"
+gate_record_begin daemon "${SKIP_PYTEST:+partial}"
 # A background job of a non-interactive bash starts with SIGINT and SIGQUIT ignored, and the tests below would inherit
 # that: they get the default back (where this env can).
 if env --default-signal=INT,QUIT true 2>/dev/null; then defsig=(env --default-signal=INT,QUIT); else defsig=(); fi
@@ -129,8 +132,11 @@ step "go vet"
 runin "$daemon_dir" go vet ./...
 
 step "go test -race"
-# The daemon package alone runs about 8 to 10 minutes under -race (more on a loaded host): past go test's default 10-minute timeout.
-run go -C "$daemon_dir" test -race -count=1 -timeout 30m ./...
+# The daemon package alone runs about 4 minutes under -race on 3 cores (its tests run in parallel; more on a loaded host):
+# past go test's default 10-minute timeout, hence -timeout. The race detector's pointer checks (checkptr) are off for
+# modernc.org/..., the SQLite driver transpiled from C, which this code does not own and which spent a fifth of the CPU on
+# them; the code of this repo is still checked, and the race detector itself runs everywhere.
+run go -C "$daemon_dir" test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -timeout 20m ./...
 
 if [ -z "${SKIP_PYTEST:-}" ]; then
   step "python suite"

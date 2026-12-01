@@ -12,6 +12,7 @@ import (
 // A deploying command's subcommand is found wherever it stands in its shell segment: after the global flags of
 // kubectl, terraform and helm, behind a wrapper, in a later segment. Reads and builds are not kept.
 func TestNeverForwardFindsADeployingCommandsSubcommandAfterItsFlags(t *testing.T) {
+	t.Parallel()
 	wt := t.TempDir()
 	for _, tc := range []struct {
 		cmd  string
@@ -32,6 +33,17 @@ func TestNeverForwardFindsADeployingCommandsSubcommandAfterItsFlags(t *testing.T
 		{"helm -n prod list", false},
 		{"kubectl get pods; terraform plan", false},
 		{"go test ./...", false},
+		// A heredoc read as text is no command: a script that edits a test about "deploy" is no deploy.
+		{"python3 - <<'E'\nsrc = 'a deploy or publish'\nE\ngo test ./...", false},
+		{"cat > notes.md <<EOF\nwe publish on friday\nEOF", false},
+		{"cat <<-'X'\n\tdeploy\n\tX\n", false},
+		// What follows the heredoc still counts, and so does a heredoc a shell runs, or one never closed.
+		{"python3 - <<'E'\nprint(1)\nE\nnpm publish", true},
+		{"bash <<EOF\nnpm publish\nEOF", true},
+		{"ssh host <<EOF\nkubectl apply -f x\nEOF", true},
+		{"cat <<EOF | bash\nkubectl apply -f prod.yaml\nEOF", true}, // a shell reads it after the `<<`
+		{"cat <<EOF | ssh prod\nnpm publish\nEOF", true},
+		{"python3 - <<'E'\nsubprocess.run('deploy')", true},
 	} {
 		got := neverForward(wt, "", "Bash", tc.cmd)
 		if (got != "") != tc.kept {

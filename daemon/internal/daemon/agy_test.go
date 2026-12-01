@@ -57,6 +57,7 @@ func (w *reopenWorld) agyRoot(t *testing.T, run string) (*v1.Agent, agentmeshv1c
 }
 
 func TestAgyEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.agyRoot(t, run.Id)
@@ -83,6 +84,7 @@ func TestAgyEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
 }
 
 func TestAgyReportSentWhileRootIsWorkingRingsAtNextIdle(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -105,6 +107,7 @@ func TestAgyReportSentWhileRootIsWorkingRingsAtNextIdle(t *testing.T) {
 }
 
 func TestAgyPlanFromWorkerResumedIntoPlanningReachesTheRoot(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -154,6 +157,7 @@ func TestAgyPlanFromWorkerResumedIntoPlanningReachesTheRoot(t *testing.T) {
 }
 
 func TestAgyPlaceholderNeverHoldsADoorbellAndTypingDoes(t *testing.T) {
+	t.Parallel()
 	typingQuiet := 3 * time.Second
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKEAGY_PLACEHOLDER"] = "1"
@@ -204,6 +208,7 @@ func TestAgyPlaceholderNeverHoldsADoorbellAndTypingDoes(t *testing.T) {
 }
 
 func TestAgy429LimitSetsLimitedStateAndSwitchNextReopensSameConversation(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.set(t, "limits.auto", "off") // these switch it by hand
 	ctx := context.Background()
@@ -252,6 +257,7 @@ func TestAgy429LimitSetsLimitedStateAndSwitchNextReopensSameConversation(t *test
 // (a fork's PR head, by sha). None dirties git status, and nothing the daemon writes hides a file in the user's
 // own checkout.
 func TestAgyTrackedRepoHooksNeutralizedForReviewersAndMergedForWorkers(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name     string
 		role     v1.AgentRole
@@ -338,6 +344,7 @@ func TestAgyTrackedRepoHooksNeutralizedForReviewersAndMergedForWorkers(t *testin
 // The untracked hooks file is ignored in the agent's worktree alone: the repo's shared info/exclude is left
 // alone, so a .agents/hooks.json the user makes in their own checkout still shows.
 func TestAgyHooksIgnoredOnlyInTheAgentsWorktree(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -368,6 +375,7 @@ func TestAgyHooksIgnoredOnlyInTheAgentsWorktree(t *testing.T) {
 }
 
 func TestAgyPlanningAndReadOnlyEnforcePreToolUseDenyAndLiftOnApprove(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -460,6 +468,7 @@ func agyTime(t time.Time) string { return t.UTC().Format("2006-01-02 15:04:05.99
 // worktree that isn't older than the agent. A person's conversation there that began before the agent (its first
 // prompt in history.jsonl predates it) is not taken, though it was modified last.
 func TestAgyLookupSessionFallbackWhenNoHookReportedYet(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -496,6 +505,7 @@ func TestAgyLookupSessionFallbackWhenNoHookReportedYet(t *testing.T) {
 
 // The lookup runs only for an action that uses the id: a task to a live agent (no reopen) records nothing.
 func TestAgyLookupSessionOnlyWhenTheActionNeedsIt(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -523,6 +533,7 @@ func TestAgyLookupSessionOnlyWhenTheActionNeedsIt(t *testing.T) {
 // An agent stopped by an API error is at its input box: a message to it still rings, or a transient error would
 // leave it undeliverable for good.
 func TestAgyAgentAtErrorStillGetsItsDoorbell(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -547,6 +558,7 @@ func TestAgyAgentAtErrorStillGetsItsDoorbell(t *testing.T) {
 // An agent at a usage limit gets no doorbell, which would only start a turn failing on the same quota: the
 // message waits, and the switch that moves it off the limit (a reopen, which LIMITED still takes) delivers it.
 func TestAgyAgentAtLimitHoldsItsDoorbellUntilTheSwitch(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	w.set(t, "limits.auto", "off") // these switch it by hand
 	ctx := context.Background()
@@ -581,6 +593,7 @@ func TestAgyAgentAtLimitHoldsItsDoorbellUntilTheSwitch(t *testing.T) {
 
 // An exact agy id named without an effort runs as named: its name fixes the effort.
 func TestAgyExactModelIDWithoutEffortLaunchesAsNamed(t *testing.T) {
+	t.Parallel()
 	argvLog := filepath.Join(t.TempDir(), "agy-argv.jsonl")
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKEAGY_ARGV_LOG"] = argvLog })
 	ctx := context.Background()
@@ -615,6 +628,7 @@ func TestAgyExactModelIDWithoutEffortLaunchesAsNamed(t *testing.T) {
 
 // A TUI still drawing at start-up is not idle yet: a doorbell typed then could be dropped.
 func TestAgyStartupWaitsForQuietOutput(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKEAGY_DRAW_FOR"] = "2s" })
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -634,6 +648,7 @@ func TestAgyStartupWaitsForQuietOutput(t *testing.T) {
 // Even when agy emits its first output past 30 * ReadySettle from terminal start, it must wait for quiet output
 // after first output instead of becoming IDLE on the first poll while still drawing.
 func TestAgyStartupAfterLongDelayStillWaitsForQuietOutput(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.ReadySettle = 100 * time.Millisecond
 		c.SpoolEvery = 50 * time.Millisecond
@@ -658,6 +673,7 @@ func TestAgyStartupAfterLongDelayStillWaitsForQuietOutput(t *testing.T) {
 // A broken mesh in PreToolUse never blocks a writer's tools, and for a planning/read-only agent fails closed
 // for every tool (security over latency).
 func TestAgyPreToolUseFailureDoesNotBlockWritersAndFailsClosedForDeny(t *testing.T) {
+	t.Parallel()
 	hookLog := filepath.Join(t.TempDir(), "hook-events")
 	broken := filepath.Join(t.TempDir(), "broken-mesh")
 	script := `#!/bin/sh

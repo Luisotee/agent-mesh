@@ -14,6 +14,7 @@ import (
 // An asker or a reviewer reads, in the event stream and the log, only the messages sent to or by it; a worker, a root and a
 // device read the run's.
 func TestAnAskerOrReviewerSeesOnlyItsOwnMessagesInEventsAndLog(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	run := startRun(t, h.device.Mesh, "")
 	rootTok := h.seedAgent(run.Id, "a-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)

@@ -12,6 +12,7 @@ import (
 )
 
 func TestModelFamily(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ kind, model, want string }{
 		{"opencode", "opencode-go/deepseek-v4.1-flash", "deepseek"},
 		{"opencode", "opencode/deepseek-v4.1-flash-free", "deepseek"},
@@ -47,9 +48,10 @@ func TestModelFamily(t *testing.T) {
 	}
 }
 
-// A single reviewer stopped at a usage limit has given no review: it uses up none of the worker's rounds, and does
-// once it is working again.
+// A single reviewer stopped at a usage limit, or whose process ended with no `done`, has given no review: it uses up
+// none of the worker's rounds, and does once it is working again.
 func TestAReviewerAtALimitUsesNoRound(t *testing.T) {
+	t.Parallel()
 	dir := shortdir.New(t)
 	st, err := store.Open(filepath.Join(dir, "state.db"))
 	if err != nil {
@@ -73,7 +75,7 @@ func TestAReviewerAtALimitUsesNoRound(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for state, want := range map[v1.AgentState]int{v1.AgentState_AGENT_STATE_LIMITED: 0, v1.AgentState_AGENT_STATE_WORKING: 1, v1.AgentState_AGENT_STATE_IDLE: 1} {
+	for state, want := range map[v1.AgentState]int{v1.AgentState_AGENT_STATE_LIMITED: 0, v1.AgentState_AGENT_STATE_EXITED: 0, v1.AgentState_AGENT_STATE_RETIRED: 0, v1.AgentState_AGENT_STATE_WORKING: 1, v1.AgentState_AGENT_STATE_IDLE: 1} {
 		put(state)
 		if n, err := workerRoundsUsed(st.Read(ctx), "w1", "https://github.com/o/r/pull/7", ""); err != nil || n != want {
 			t.Errorf("state %v: %d rounds used (%v), want %d", state, n, err, want)
@@ -81,27 +83,10 @@ func TestAReviewerAtALimitUsesNoRound(t *testing.T) {
 	}
 }
 
-// Step 1 of a relay is another CLI than the author's, of another family when one is there; a slot entry that names a
-// model moves by its kind.
-func TestFirstOtherPickAndNamedSlotEntries(t *testing.T) {
-	all := []reviewerPick{newPick("claude", "sonnet", false), newPick("opencode", "opencode/deepseek-v4.1-flash-free", false), newPick("agy", "", false)}
-	for _, c := range []struct {
-		author reviewerAuthor
-		want   string
-	}{
-		{reviewerAuthor{Kind: "claude", Model: "sonnet"}, "opencode"},
-		{reviewerAuthor{Kind: "opencode", Model: "opencode/deepseek-v4.1-flash"}, "claude"},
-		{reviewerAuthor{}, "claude"},
-	} {
-		if got := firstOtherPick(all, c.author); got.Kind != c.want {
-			t.Errorf("author %v: step 1 is %v, want %s", c.author, got, c.want)
-		}
-	}
-	// On OpenCode, authored by a Claude Code worker on a Go DeepSeek model: OpenCode's DeepSeek is the author's family.
+// A slot entry that names a model moves by its kind, and the author's family is what a model of its own family is.
+func TestNamedSlotEntriesAndTheAuthorsFamily(t *testing.T) {
+	t.Parallel()
 	au := reviewerAuthor{Kind: "claude", Model: "opencode-go/deepseek-v4.1-flash"}
-	if got := firstOtherPick(all[1:2], au); got.Kind != "opencode" {
-		t.Errorf("a single pick is the pick: %v", got)
-	}
 	if au.family() != "deepseek" {
 		t.Errorf("author family %q", au.family())
 	}

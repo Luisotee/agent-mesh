@@ -16,6 +16,7 @@ import (
 // close() waits for every goroutine started with goBG, and returns once they saw the daemon stop; none starts
 // after it began, so none can read a store that is closed or write a state dir that is gone.
 func TestCloseWaitsForBackgroundWorkAndReturnsOnceItSawTheStop(t *testing.T) {
+	t.Parallel()
 	d, err := New(Config{StateDir: filepath.Join(t.TempDir(), "s"), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
@@ -49,6 +50,7 @@ func TestCloseWaitsForBackgroundWorkAndReturnsOnceItSawTheStop(t *testing.T) {
 // A doorbell run (deliverSoon) is in bgWG and ends with the daemon's stop, so a poll that rings one can't outlive
 // the store it reads.
 func TestStopCtxEndsWithTheDaemon(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{stopping: make(chan struct{})}
 	ctx, cancel := d.stopCtx()
 	defer cancel()
@@ -65,6 +67,7 @@ func TestStopCtxEndsWithTheDaemon(t *testing.T) {
 
 // A context made after the stop is already ended: nothing that runs on it starts its work.
 func TestStopCtxIsEndedWhenTheDaemonAlreadyStopped(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{stopping: make(chan struct{})}
 	close(d.stopping)
 	ctx, cancel := d.stopCtx()
@@ -77,6 +80,7 @@ func TestStopCtxIsEndedWhenTheDaemonAlreadyStopped(t *testing.T) {
 // A retire that finishes during shutdown sweeps nothing: after close() no goroutine starts (goBG refuses) and a
 // sweep on an ended context returns before it reads the store, which is closed by then.
 func TestASweepAfterCloseReadsNoStore(t *testing.T) {
+	t.Parallel()
 	var logs bytes.Buffer
 	d, err := New(Config{StateDir: filepath.Join(t.TempDir(), "s"), Logger: slog.New(slog.NewTextHandler(&logs, nil))})
 	if err != nil {

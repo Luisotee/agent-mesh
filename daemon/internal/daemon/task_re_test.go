@@ -34,6 +34,7 @@ func (a *acct) taskID(body string) string {
 
 // A report is stamped with the task it answers, named or not; a task, an info or a report to a child is not.
 func TestAReportIsStampedWithTheTaskItAnswers(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	task := a.taskID("do it")
 	for _, typ := range []v1.MessageType{v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_QUESTION} {
@@ -57,6 +58,7 @@ func TestAReportIsStampedWithTheTaskItAnswers(t *testing.T) {
 
 // A report for an older task is refused, and says which task is current; the current one goes through.
 func TestAReportForAnOlderTaskIsRefused(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	old := a.taskID("first job")
 	cur := a.taskID("second job")
@@ -79,6 +81,7 @@ func TestAReportForAnOlderTaskIsRefused(t *testing.T) {
 // A second done or failed for a task already reported is refused when it names the task; a new task or an answer
 // opens it again, and a report that names no task is as before.
 func TestARepeatedDoneIsRefusedUntilAnAnswerOrTask(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	task := a.taskID("do it")
 	if _, err := a.sendRe(a.workerTok, "parent", v1.MessageType_MESSAGE_TYPE_DONE, "x", task); err != nil {
@@ -106,6 +109,7 @@ func TestARepeatedDoneIsRefusedUntilAnAnswerOrTask(t *testing.T) {
 
 // No report follows a done for its task, not even a question or a plan: an intervening one doesn't hide the done.
 func TestNoReportFollowsADoneForTheTaskNotEvenAfterAQuestion(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	task := a.taskID("do it")
 	if _, err := a.sendRe(a.workerTok, "parent", v1.MessageType_MESSAGE_TYPE_FAILED, "flaky", task); err != nil {
@@ -130,6 +134,7 @@ func TestNoReportFollowsADoneForTheTaskNotEvenAfterAQuestion(t *testing.T) {
 
 // --re belongs to a report to the parent: on anything else it is an error, not silently dropped.
 func TestReOnAnythingButAReportToTheParentIsRefused(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	task := a.taskID("do it")
 	for _, typ := range []v1.MessageType{v1.MessageType_MESSAGE_TYPE_INFO, v1.MessageType_MESSAGE_TYPE_WAIT} {
@@ -148,6 +153,7 @@ func TestReOnAnythingButAReportToTheParentIsRefused(t *testing.T) {
 
 // A done may follow a failed for the task (the work was finished after all); a failed may not follow a failed.
 func TestADoneMayFollowAFailedForTheSameTask(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	task := a.taskID("do it")
 	if _, err := a.sendRe(a.workerTok, "parent", v1.MessageType_MESSAGE_TYPE_FAILED, "flaky step", task); err != nil {
@@ -163,6 +169,7 @@ func TestADoneMayFollowAFailedForTheSameTask(t *testing.T) {
 
 // A replay of a report by its mutation id returns the stored message, with its re.
 func TestAReplayedReportKeepsItsTask(t *testing.T) {
+	t.Parallel()
 	a := newAcct(t)
 	task := a.taskID("do it")
 	send := func() *v1.Message {

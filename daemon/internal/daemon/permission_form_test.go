@@ -32,6 +32,7 @@ func (w *reviewWorld) decideForm(c interface {
 // A question for the user is read into the prompt (typed questions, options, previews), tells no agent, and is
 // answered from a device: the CLI gets the answers as the hook's updated input.
 func TestAQuestionForTheUserIsAnsweredFromADevice(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.typeInto(w.lead, "/question\r")
 	p := w.pendingKind(t, w.lead.Id, v1.PermissionKind_PERMISSION_KIND_QUESTION)
@@ -84,6 +85,7 @@ func TestAQuestionForTheUserIsAnsweredFromADevice(t *testing.T) {
 
 // Dismissing the question denies it with a reason the agent reads.
 func TestAQuestionDismissedIsDeniedWithAReason(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.typeInto(w.lead, "/question\r")
 	p := w.pendingKind(t, w.lead.Id, v1.PermissionKind_PERMISSION_KIND_QUESTION)
@@ -98,6 +100,7 @@ func TestAQuestionDismissedIsDeniedWithAReason(t *testing.T) {
 
 // A plan to approve: the plan is read into the prompt; approving it echoes the input back and may set the mode.
 func TestAPlanIsApprovedWithAModeOrSentBack(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.typeInto(w.lead, "/exitplan\r")
 	p := w.pendingKind(t, w.lead.Id, v1.PermissionKind_PERMISSION_KIND_PLAN)
@@ -135,6 +138,7 @@ func TestAPlanIsApprovedWithAModeOrSentBack(t *testing.T) {
 // A root's own tool prompt, and the outward ones a parent is never asked, are the user's: held, listed for a device,
 // told to no agent.
 func TestAnOutwardPromptIsHeldForTheUser(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	wk := w.worker(t, "wk")
 	w.typeInto(wk, "/perm Bash git push origin main\r")
@@ -173,6 +177,7 @@ func TestAnOutwardPromptIsHeldForTheUser(t *testing.T) {
 // Answered at the terminal first: the CLI reports the call's end (its tool_use_id), the prompt ends, and the app's
 // late answer finds nothing. A prompt of another call is left.
 func TestAQuestionAnsweredAtTheTerminalEndsByItsToolUseID(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.typeInto(w.lead, "/question\r")
@@ -202,6 +207,7 @@ func TestAQuestionAnsweredAtTheTerminalEndsByItsToolUseID(t *testing.T) {
 // A form the daemon can't read (a CLI whose shape changed), or no hold for the user: nothing is held, the dialog stays
 // with the person at the terminal.
 func TestAFormThatCantBeReadIsLeftToTheTerminal(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	for name, req := range map[string]*v1.RequestPermissionRequest{

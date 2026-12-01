@@ -31,6 +31,7 @@ func agentClient(t *testing.T, w *reopenWorld, a *v1.Agent) agentmeshv1connect.M
 }
 
 func TestRootCrossRunReadsAndFollowUpResume(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true}
@@ -244,6 +245,7 @@ func TestRootCrossRunReadsAndFollowUpResume(t *testing.T) {
 }
 
 func TestCrossRunResumeClosedRunsOnlyAndClosedBeforeOpenSearch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true}

@@ -19,6 +19,7 @@ func setProfile(t *testing.T, w *reopenWorld, name, js string) {
 }
 
 func TestASpawnByProfileRunsItsChainAndStoresIt(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -57,6 +58,7 @@ func TestASpawnByProfileRunsItsChainAndStoresIt(t *testing.T) {
 }
 
 func TestSpawnByProfileRefusesConflicts(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -92,6 +94,7 @@ func TestSpawnByProfileRefusesConflicts(t *testing.T) {
 }
 
 func TestApproveByProfile(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -128,6 +131,7 @@ func TestApproveByProfile(t *testing.T) {
 }
 
 func TestARoundRefusesAProfile(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -141,6 +145,7 @@ func TestARoundRefusesAProfile(t *testing.T) {
 }
 
 func TestADeletedProfileLeavesARunningAgentOnIt(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -165,6 +170,7 @@ func TestADeletedProfileLeavesARunningAgentOnIt(t *testing.T) {
 }
 
 func TestResolveModelByProfile(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	setProfile(t, w, "quick", `{"note":"x","kind":"claude","tier":"mid","model":["haiku","sonnet"],"effort":"low"}`)
 	setProfile(t, w, "gem", `{"note":"x","kind":"agy","tier":"strong"}`)

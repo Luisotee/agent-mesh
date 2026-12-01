@@ -160,6 +160,7 @@ func pbInt(num, val uint64) []byte {
 }
 
 func TestCostColdResumesAndCopyDedupAndUnstoppedRunCap(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	var now atomic.Int64
 	now.Store(costT0.UnixNano())
@@ -241,6 +242,7 @@ func TestCostColdResumesAndCopyDedupAndUnstoppedRunCap(t *testing.T) {
 }
 
 func TestCostComprehensiveAttributionAndWindows(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	var now atomic.Int64
 	now.Store(costT0.UnixNano())
@@ -615,6 +617,7 @@ func TestCostComprehensiveAttributionAndWindows(t *testing.T) {
 
 // A root reads any run and a --since window (bin/mesh parity); a worker only its own run.
 func TestCostRootIsNotScopedToItsRunButAWorkerIs(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	ctx := context.Background()
 	if err := h.d.Store().Write(ctx, nil, "", func(tx *store.Tx) error {
@@ -645,6 +648,7 @@ func TestCostRootIsNotScopedToItsRunButAWorkerIs(t *testing.T) {
 // A Claude agent's tokens are filed under the effort it ran at then: the spawn's, and a reopen's that changes only
 // the effort (the same model), so `mesh cost` can compare the same model at two efforts.
 func TestCostFilesAClaudeAgentsTokensUnderTheEffortItRanAt(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	var now atomic.Int64
 	now.Store(costT0.UnixNano())

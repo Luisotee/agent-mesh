@@ -39,6 +39,7 @@ func connectCode(err error) connect.Code {
 }
 
 func TestInstallPluginFromAFolderCopiesItAndListsIt(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	d := newPluginDaemon(t, state, share)
@@ -88,6 +89,7 @@ func TestInstallPluginFromAFolderCopiesItAndListsIt(t *testing.T) {
 }
 
 func TestRemovePluginDeletesOnlyAnInstalledOne(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writePlugin(t, filepath.Join(share, "plugins", "bundled"), "bundled", []string{"skills"}, true)
@@ -124,6 +126,7 @@ func TestRemovePluginDeletesOnlyAnInstalledOne(t *testing.T) {
 }
 
 func TestInstallPluginRefusesUnsupportedAndUnsafeSources(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	writePlugin(t, filepath.Join(share, "plugins", "bundled"), "bundled", []string{"skills"}, true)
@@ -201,6 +204,7 @@ func TestInstallPluginRefusesUnsupportedAndUnsafeSources(t *testing.T) {
 }
 
 func TestInstallPluginFromAGitURLIsPinnedToTheResolvedCommit(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	d := newPluginDaemon(t, state, share)
@@ -238,6 +242,7 @@ func TestInstallPluginFromAGitURLIsPinnedToTheResolvedCommit(t *testing.T) {
 }
 
 func TestInstallPluginRefusesPastTheCapAndAnExpiredRequest(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	d := newPluginDaemon(t, state, share)
@@ -262,6 +267,7 @@ func TestInstallPluginRefusesPastTheCapAndAnExpiredRequest(t *testing.T) {
 func MaxPluginsForTest() int { return plugin.MaxCount }
 
 func TestAGitCloneWithASymlinkIsRefused(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	d := newPluginDaemon(t, state, share)
@@ -281,6 +287,7 @@ func TestAGitCloneWithASymlinkIsRefused(t *testing.T) {
 }
 
 func TestRedactedSourceStripsURLCredentials(t *testing.T) {
+	t.Parallel()
 	for src, want := range map[string]string{
 		"https://user:token@example.com/x.git": "https://example.com/x.git",
 		"https://example.com/x.git":            "https://example.com/x.git",
@@ -294,6 +301,7 @@ func TestRedactedSourceStripsURLCredentials(t *testing.T) {
 }
 
 func TestAFailingCloneDoesNotEchoCredentials(t *testing.T) {
+	t.Parallel()
 	state, share := pluginState(t)
 	writePlugin(t, share, "agent-mesh", []string{"skills"}, true)
 	d := newPluginDaemon(t, state, share)

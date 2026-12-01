@@ -92,6 +92,7 @@ func (rw *resetWorld) resetEvents(t *testing.T, run, agent string) []string {
 }
 
 func TestAResetRelaunchesTheRootFreshAndTellsItToRunBrief(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -159,6 +160,7 @@ func TestAResetRelaunchesTheRootFreshAndTellsItToRunBrief(t *testing.T) {
 }
 
 func TestAResetWithRelaunchOffClearsTheSameProcess(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	w.setSetting(t, "root_reset.relaunch", false)
@@ -183,6 +185,7 @@ func TestAResetWithRelaunchOffClearsTheSameProcess(t *testing.T) {
 }
 
 func TestACompactingResetTypesCompactAndKeepsTheConversation(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -206,6 +209,7 @@ func TestACompactingResetTypesCompactAndKeepsTheConversation(t *testing.T) {
 }
 
 func TestAResetRefusesWhileAPlanWaitsAndCancelsOneThatArrives(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -246,6 +250,7 @@ func TestAResetRefusesWhileAPlanWaitsAndCancelsOneThatArrives(t *testing.T) {
 }
 
 func TestAResetGivesUpWhenTheRootNeverGoesQuiet(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	w.setSetting(t, "root_reset.wait", 0.5)
@@ -277,6 +282,7 @@ func TestAResetGivesUpWhenTheRootNeverGoesQuiet(t *testing.T) {
 }
 
 func TestAFreshLaunchThatFailsResumesTheOldSessionSoTheRootKeepsAProcess(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -304,6 +310,7 @@ func TestAFreshLaunchThatFailsResumesTheOldSessionSoTheRootKeepsAProcess(t *test
 }
 
 func TestAFreshLaunchTooSlowToReachItsPromptIsStoppedAndTheOldSessionResumed(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{Confirm: 800 * time.Millisecond})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -352,6 +359,7 @@ func TestAFreshLaunchTooSlowToReachItsPromptIsStoppedAndTheOldSessionResumed(t *
 }
 
 func TestAClearedRootThatEndsIsNotHeldByItsReset(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	w.setSetting(t, "root_reset.relaunch", false)
@@ -373,6 +381,7 @@ func TestAClearedRootThatEndsIsNotHeldByItsReset(t *testing.T) {
 }
 
 func TestABootstrapHeldBackByUserTypingIsGivenUpAndSaidSo(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	w.setSetting(t, "root_reset.relaunch", false)
@@ -417,6 +426,7 @@ func TestABootstrapHeldBackByUserTypingIsGivenUpAndSaidSo(t *testing.T) {
 }
 
 func TestTheKeeperResetsABigIdleRootAndNotASmallOneOrOneWithMail(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{Every: 100 * time.Millisecond, Quiet: 300 * time.Millisecond, UserQuiet: 600 * time.Millisecond, Backoff: time.Hour})
 	ctx := context.Background()
 	spawnLive := func(asRoot agentmeshv1connect.MeshServiceClient) {
@@ -470,6 +480,7 @@ func TestTheKeeperResetsABigIdleRootAndNotASmallOneOrOneWithMail(t *testing.T) {
 }
 
 func TestTheKeeperSkipsARunWithNoLiveWorkers(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{Every: 100 * time.Millisecond, Quiet: 200 * time.Millisecond, UserQuiet: 300 * time.Millisecond, Backoff: time.Hour})
 	ctx := context.Background()
 
@@ -516,6 +527,7 @@ func TestTheKeeperSkipsARunWithNoLiveWorkers(t *testing.T) {
 }
 
 func TestTheKeeperWaitsLessAfterATurnMeshStarted(t *testing.T) {
+	t.Parallel()
 	// Quiet is 300 ms after a turn a doorbell started and 30 s otherwise: only the root a worker's report woke is
 	// reset within a second.
 	w := startReset(t, daemon.ResetTimings{Every: 100 * time.Millisecond, Quiet: 300 * time.Millisecond, UserQuiet: 30 * time.Second})
@@ -558,6 +570,7 @@ func TestTheKeeperWaitsLessAfterATurnMeshStarted(t *testing.T) {
 }
 
 func TestARootCommandCarriesTheContextHintAndNobodyElsesDoes(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -607,6 +620,7 @@ func TestARootCommandCarriesTheContextHintAndNobodyElsesDoes(t *testing.T) {
 }
 
 func TestACompactingResetFailsWhenTheCompactionNeverStartsAndTypesNoBootstrap(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{}, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_COMPACT"] = "none" })
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -639,6 +653,7 @@ func (rw *resetWorld) putReset(t *testing.T, id string, f func(a *v1.Agent, pr *
 }
 
 func TestARelaunchReplacedByAnotherReopenIsNotToldItsContextIsGone(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	run := startRun(t, w.device.Mesh, "")
 	lead, _ := w.root(t, run.Id)
@@ -657,6 +672,7 @@ func TestARelaunchReplacedByAnotherReopenIsNotToldItsContextIsGone(t *testing.T)
 }
 
 func TestACompactingResetTypesNoBootstrapIntoABusyRoot(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	run := startRun(t, w.device.Mesh, "")
 	lead, _ := w.root(t, run.Id)
@@ -678,6 +694,7 @@ func TestACompactingResetTypesNoBootstrapIntoABusyRoot(t *testing.T) {
 }
 
 func TestAResetCapturesTheOldSessionWhenItBegins(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	w.setSetting(t, "root_reset.relaunch", false)
 	run := startRun(t, w.device.Mesh, "")
@@ -692,6 +709,7 @@ func TestAResetCapturesTheOldSessionWhenItBegins(t *testing.T) {
 }
 
 func TestAResetWaitsOnATerminalHostThatKeepsFailingAndThenGivesUp(t *testing.T) {
+	t.Parallel()
 	var down atomic.Bool
 	w := startReset(t, daemon.ResetTimings{}, daemon.FlakyTerminalList(&down))
 	w.setSetting(t, "root_reset.wait", 1.0)
@@ -709,6 +727,7 @@ func TestAResetWaitsOnATerminalHostThatKeepsFailingAndThenGivesUp(t *testing.T) 
 }
 
 func TestAResetsNextAndFocusAreOneLine(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -723,6 +742,7 @@ func TestAResetsNextAndFocusAreOneLine(t *testing.T) {
 }
 
 func TestAResetWithAModelRelaunchesTheRootOnItAndTheBriefSaysSo(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -757,6 +777,7 @@ func TestAResetWithAModelRelaunchesTheRootOnItAndTheBriefSaysSo(t *testing.T) {
 }
 
 func TestAResetWithAModelAndRelaunchOffTypesModelAfterClearBeforeTheBootstrap(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	w.setSetting(t, "root_reset.relaunch", false)
@@ -778,6 +799,7 @@ func TestAResetWithAModelAndRelaunchOffTypesModelAfterClearBeforeTheBootstrap(t 
 }
 
 func TestAResetRefusesAModelThatIsNoClaudeFamilyOrGoesWithCompact(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -799,6 +821,7 @@ func TestAResetRefusesAModelThatIsNoClaudeFamilyOrGoesWithCompact(t *testing.T) 
 }
 
 func TestAnAutomaticResetKeepsTheRootsModel(t *testing.T) {
+	t.Parallel()
 	w := startReset(t, daemon.ResetTimings{Every: 100 * time.Millisecond, Quiet: 300 * time.Millisecond, UserQuiet: 600 * time.Millisecond, Backoff: time.Hour})
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

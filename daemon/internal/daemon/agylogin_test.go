@@ -28,6 +28,7 @@ func probeCount(t *testing.T, log string) int {
 // agy is left alone until its token file changes (before, it was probed again every two minutes, opening the
 // login each time).
 func TestAnAgyThatWantsALoginIsCaughtReportedAndLeftAlone(t *testing.T) {
+	t.Parallel()
 	probeLog := filepath.Join(t.TempDir(), "probes")
 	home := t.TempDir()
 	w := startReviews(t, func(c *daemon.AgentConfig) {

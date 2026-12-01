@@ -1,6 +1,7 @@
 package daemon_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -39,7 +40,8 @@ var bins string
 
 func TestMain(m *testing.M) {
 	cleanenv.Agent()
-	shortdir.Sweep(3 * time.Hour) // what a killed or timed-out run left: its cleanups never ran
+	os.Setenv("SHELL", "/bin/bash") // the shell tests type bash syntax, whatever shell the developer uses; set once here, since t.Setenv blocks t.Parallel
+	shortdir.Sweep(3 * time.Hour)   // what a killed or timed-out run left: its cleanups never ran
 	dir, err := os.MkdirTemp("", "meshd-bins-")
 	if err != nil {
 		panic(err)
@@ -107,7 +109,7 @@ func startWithAgents(t *testing.T, state, home string, tweak ...func(*daemon.Age
 	for _, f := range tweak {
 		f(&cfg)
 	}
-	d, err := daemon.New(daemon.Config{StateDir: state, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	d, err := newMeshd(daemon.Config{StateDir: state, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Agents: cfg})
 	if err != nil {
 		t.Fatal(err)
@@ -273,6 +275,7 @@ func stateChanges(t *testing.T, s *connect.ServerStreamForClient[v1.SubscribeEve
 }
 
 func TestSpawnRunsTheAgentAndItsHooksDriveItsState(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir())
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -441,6 +444,19 @@ func (h *agentsHarness) typeInto(a *v1.Agent, text string) {
 	if err := s.Input(ctx, []byte(text)); err != nil {
 		h.t.Fatal(err)
 	}
+	// A draft (text with no Enter and no slash command) must be drawn in the box before the test goes on: the daemon
+	// reads the box from the screen, and under load the fake had not drawn it yet when a prompt looked.
+	if words := strings.Fields(text); len(words) > 0 && !strings.HasSuffix(text, "\r") && !strings.HasPrefix(text, "/") {
+		var seen []byte
+		for last := words[len(words)-1]; !bytes.Contains(seen, []byte(last)); {
+			f, err := s.Recv(ctx)
+			if err != nil {
+				break // not drawn within the stream's time: go on, as before
+			}
+			seen = append(seen, f.GetOutput().GetData()...)
+			seen = append(seen, f.GetScreen().GetData()...)
+		}
+	}
 	// The host drops a closed stream's client a moment after the close: until it has, the terminal counts as having someone
 	// typing in it (`InputClients`), which holds a prompt as "typing" instead of reading the box. Wait for it, so what the
 	// test does next sees the terminal as the user left it.
@@ -487,6 +503,7 @@ func (h *agentsHarness) openTerminal(ctx context.Context, a *v1.Agent, input boo
 }
 
 func TestTheTerminalSurvivesADaemonRestartAndSpooledHooksApply(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	home := t.TempDir()
 	h := startWithAgents(t, state, home)
@@ -588,6 +605,7 @@ func TestTheTerminalSurvivesADaemonRestartAndSpooledHooksApply(t *testing.T) {
 }
 
 func TestAnAgentWhoseTerminalVanishedIsMarkedLost(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	home := t.TempDir()
 	h := startWithAgents(t, state, home)
@@ -623,6 +641,7 @@ func TestAnAgentWhoseTerminalVanishedIsMarkedLost(t *testing.T) {
 }
 
 func TestAStopRecordedForAProcessAlreadyGoneIsStoredAsStopped(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir())
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -639,6 +658,7 @@ func TestAStopRecordedForAProcessAlreadyGoneIsStoredAsStopped(t *testing.T) {
 }
 
 func TestACLIThatExitsAtOnceIsRecordedExited(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir(), func(c *daemon.AgentConfig) { c.Binaries["claude"] = "/bin/false" })
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -651,6 +671,7 @@ func TestACLIThatExitsAtOnceIsRecordedExited(t *testing.T) {
 }
 
 func TestAFailedLaunchFreesItsSlug(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir(), func(c *daemon.AgentConfig) { c.Binaries["claude"] = "/nonexistent/claude" })
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -677,11 +698,13 @@ func TestAFailedLaunchFreesItsSlug(t *testing.T) {
 }
 
 func TestAdoptAcknowledgesTheTerminalOfAnAgentAlreadyRecordedExited(t *testing.T) {
+	t.Parallel()
 	// The host's watch replays exited terminals, which acknowledges this one too, so this passes either way...
 	adoptAcknowledgesAnExitedTerminal(t)
 }
 
 func TestOnlyAdoptAcknowledgesTheTerminalOfAnAgentAlreadyRecordedExited(t *testing.T) {
+	t.Parallel()
 	// ...and with the watch left out, only adopt can.
 	adoptAcknowledgesAnExitedTerminal(t, func(c *daemon.AgentConfig) { c.NoTerminalWatch = true })
 }
@@ -737,6 +760,7 @@ func adoptAcknowledgesAnExitedTerminal(t *testing.T, tweak ...func(*daemon.Agent
 // The tool an agent's hooks report changes no state, so it writes no event; a live subscriber gets it as an
 // ephemeral frame, and a resumed one gets no replay of it.
 func TestToolActivityReachesLiveSubscribersAsEphemeralFrames(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir())
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -778,6 +802,7 @@ func TestToolActivityReachesLiveSubscribersAsEphemeralFrames(t *testing.T) {
 // AgentSpawned is written before the terminal exists, so the stream says which terminal it is once the launch recorded
 // it: an app learns it from the event, not from the next listing of the agents.
 func TestALaunchTellsTheStreamWhichTerminalTheAgentGot(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir())
 	t.Cleanup(func() { stopTermHost(t, state) })
@@ -816,6 +841,7 @@ func recvIdle(t *testing.T, stream *connect.ServerStreamForClient[v1.SubscribeEv
 }
 
 func TestHelloNamesTheCLIsTheHostCanLaunch(t *testing.T) {
+	t.Parallel()
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir(), func(c *daemon.AgentConfig) {
 		c.Binaries["agy"] = "/nonexistent/agy"
@@ -833,6 +859,7 @@ func TestHelloNamesTheCLIsTheHostCanLaunch(t *testing.T) {
 }
 
 func TestLoadScaleStretchesWaitsWithTheHostsLoad(t *testing.T) {
+	t.Parallel()
 	read := func(s string) func(string) ([]byte, error) {
 		return func(string) ([]byte, error) { return []byte(s), nil }
 	}

@@ -11,6 +11,7 @@ import (
 )
 
 func TestResolveLoginPathReadsSentinelOverNoisyProfileAndAddsFallbacks(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	localBin := filepath.Join(home, ".local", "bin")
 	customBin := filepath.Join(home, "custom-node", "bin")
@@ -46,6 +47,7 @@ func TestResolveLoginPathReadsSentinelOverNoisyProfileAndAddsFallbacks(t *testin
 }
 
 func TestResolveLoginPathFallsBackWhenShellFailsOrTimesOut(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	localBin := filepath.Join(home, ".local", "bin")
 	os.MkdirAll(localBin, 0o755)

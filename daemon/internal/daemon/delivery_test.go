@@ -115,6 +115,7 @@ func (w *reopenWorld) sendToParent(t *testing.T, from *v1.Agent, typ v1.MessageT
 }
 
 func TestEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -148,6 +149,7 @@ func TestEveryReportReachesTheRootAndRingsItsDoorbell(t *testing.T) {
 }
 
 func TestAReportSentWhileTheRootIsWorkingRingsAtItsNextIdle(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -177,6 +179,7 @@ func TestAReportSentWhileTheRootIsWorkingRingsAtItsNextIdle(t *testing.T) {
 // A worker resumed into planning by a follow-up task (the case the herdr mesh lost) reports its plan to the root,
 // and it is rung like any report.
 func TestAPlanFromAWorkerResumedIntoPlanningReachesTheRoot(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -214,6 +217,7 @@ func TestAPlanFromAWorkerResumedIntoPlanningReachesTheRoot(t *testing.T) {
 // The fake claude draws Claude Code's placeholder after its prompt, and nobody types: the doorbell rings at once,
 // well inside the time a typing user would hold it (TypingQuiet), at the agent's first idle and later.
 func TestAFreshPanesPlaceholderNeverHoldsADoorbell(t *testing.T) {
+	t.Parallel()
 	typingQuiet := 3 * time.Second
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKECLAUDE_PLACEHOLDER"] = "1"

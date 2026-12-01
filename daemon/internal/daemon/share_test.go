@@ -44,6 +44,7 @@ func fakeShare(t *testing.T, plugin bool) string {
 // The share folder reaches an agent three ways: $AGENT_MESH_SHARE, a Claude launch's --plugin-dir (the skills,
 // for this session only), and the first doorbell of each process, which names the protocol file to read.
 func TestAgentsGetTheShareFolderTheSkillsAndTheProtocolInTheirFirstDoorbell(t *testing.T) {
+	t.Parallel()
 	share := fakeShare(t, true)
 	envLog := filepath.Join(t.TempDir(), "env.jsonl")
 	w := startReopen(t, func(c *daemon.AgentConfig) {
@@ -96,6 +97,7 @@ func TestAgentsGetTheShareFolderTheSkillsAndTheProtocolInTheirFirstDoorbell(t *t
 
 // No share folder, or no plugin manifest in it: no --plugin-dir, and the doorbell is the plain one.
 func TestWithoutAShareFolderOrItsManifestNothingIsAdded(t *testing.T) {
+	t.Parallel()
 	for name, share := range map[string]string{"none": "", "no plugin": fakeShare(t, false)} {
 		w := startReopen(t, func(c *daemon.AgentConfig) { c.Share = share })
 		run := startRun(t, w.device.Mesh, "")

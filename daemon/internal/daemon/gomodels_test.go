@@ -19,6 +19,7 @@ func goModelsListed(c *daemon.AgentConfig) { c.Env["FAKEOPENCODE_GO"] = "1" }
 // spawn or switch that names another Go model is refused, and a tier chain skips it, so a pick falls to the next
 // model. Free models and other CLIs are as before.
 func TestGoModelsRefusedUnlessListed(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass, goModelsListed)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -79,6 +80,7 @@ func TestGoModelsRefusedUnlessListed(t *testing.T) {
 // An agent already on a Go model the host allowed then stops, and later no longer allows, is not resumed onto it: a
 // resume that keeps its model is refused with the reason, and the agent stays stopped.
 func TestGoModelsResumeRefusedWhenNoLongerListed(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass, goModelsListed)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -108,6 +110,7 @@ func TestGoModelsResumeRefusedWhenNoLongerListed(t *testing.T) {
 // An asker and a reviewer pick skip a disallowed Go model in their list, and an asker resumed onto one the host no
 // longer allows is refused.
 func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, fastPass, goModelsListed)
 	ctx := context.Background()
 	w.set(t, "roles.asker.kinds", []any{"opencode"})
@@ -151,6 +154,7 @@ func TestGoModelsAskerAndReviewerSkipDisallowed(t *testing.T) {
 // A peer asker (and a plain one) named onto a Go model the host doesn't allow is refused: a worker spawning an
 // asker with --model opencode-go/kimi-… never starts it.
 func TestGoModelsPeerAskerRefused(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	up := newUpstream(t, "alpha")
 	p := w.add(t, &v1.AddPeerRequest{Meta: meta(""), Source: up.url(), Group: "g"})
@@ -168,6 +172,7 @@ func TestGoModelsPeerAskerRefused(t *testing.T) {
 
 // Retiring a worker retires the peer askers it spawned, and a retired parent's asker is never revived by hand.
 func TestRetiringAWorkerRetiresItsPeerAskersAndTheyStayRetired(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -194,6 +199,7 @@ func TestRetiringAWorkerRetiresItsPeerAskersAndTheyStayRetired(t *testing.T) {
 
 // A quota move whose chain ends in a disallowed Go model has nowhere to go: it is refused, never landing on it.
 func TestGoModelNextRefusedAtTheEndOfTheChain(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass, goModelsListed)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -220,6 +226,7 @@ func TestGoModelNextRefusedAtTheEndOfTheChain(t *testing.T) {
 // A task sent to a stopped agent on a Go model the host no longer allows is stored (not lost to a failed write), and
 // the send says why it stayed stopped.
 func TestGoModelSendToAStoppedAgentStoresTheTaskAndTheReason(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, fastPass, goModelsListed)
 	ctx := context.Background()
 	w.set(t, "opencode.go_models", []any{"opencode-go/glm-5.3"})
