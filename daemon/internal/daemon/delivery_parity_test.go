@@ -231,11 +231,14 @@ func TestADoorbellTheAgentDroppedIsTypedAgainWithANewToken(t *testing.T) {
 	if a, b := tokenOf(t, rung[0]), tokenOf(t, rung[1]); a == b || len(a) != 6 {
 		t.Errorf("tokens %q and %q: the retry needs a fresh one", a, b)
 	}
-	if got := w.deliveries(t, run.Id, msg.Id); len(got) != 1 || got[0].Tries != 2 || got[0].Via != "turn" {
-		t.Errorf("delivery events %+v, want one via turn after 2 tries", got)
+	if got := w.deliveries(t, run.Id, msg.Id); len(got) != 1 || got[0].Tries != 2 || (got[0].Via != "turn" && got[0].Via != "screen") {
+		// Typing a doorbell now waits to read the box, so the turn may be over when the ring is looked at: the ref above the box confirms it.
+		t.Errorf("delivery events %+v, want one via turn or screen after 2 tries", got)
 	}
 }
 
+// The Enter the agent swallowed is pressed again by the typing itself, which reads the box after it (delivered on the
+// first try), and what was typed is never a second doorbell fused to the first.
 func TestADoorbellLeftInTheBoxIsSubmittedWithEnterAlone(t *testing.T) {
 	t.Parallel()
 	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_STUCK": "1"})
@@ -244,17 +247,13 @@ func TestADoorbellLeftInTheBoxIsSubmittedWithEnterAlone(t *testing.T) {
 	_, asLead := w.root(t, run.Id)
 	worker := w.spawnUnder(t, asLead, "stuck", &v1.SpawnAgentRequest{About: "test worker"})
 	msg := send(t, asLead, worker.Id, v1.MessageType_MESSAGE_TYPE_INFO, "fyi")
-	waitFor(t, "the doorbell left in the box", func() bool { return strings.Contains(w.screen(t, worker), "📬") })
-	if !w.deliveredAt(t, worker.Id, msg.Id).IsZero() {
-		t.Fatal("a doorbell Enter didn't submit counted as delivered")
-	}
 	waitFor(t, "the delivery", func() bool { return !w.deliveredAt(t, worker.Id, msg.Id).IsZero() })
 	// One doorbell was typed: the retry sent Enter, not a second doorbell fused to the first.
 	waitLines(t, log, 1)
 	if rung := doorbells(lines(t, log)); len(rung) != 1 {
 		t.Errorf("doorbells typed: %q", rung)
 	}
-	if got := w.deliveries(t, run.Id, msg.Id); len(got) != 1 || got[0].Tries != 2 {
+	if got := w.deliveries(t, run.Id, msg.Id); len(got) != 1 || got[0].Tries != 1 {
 		t.Errorf("delivery events %+v", got)
 	}
 }

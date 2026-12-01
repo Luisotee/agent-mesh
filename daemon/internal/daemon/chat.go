@@ -17,7 +17,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
@@ -327,14 +326,17 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 		if err := d.typeLine(ctx, a.TerminalId, text); err != nil {
 			return err
 		}
-		return d.confirmBareSlash(ctx, a, text)
+		return d.confirmSubmitted(ctx, a, text)
 	}
 	if !d.rt.adapters.HasCapability(a.Kind, claude.CapBracketedPaste) {
 		flat := strings.ReplaceAll(text, "\t", " ")
 		if strings.Contains(flat, "\n") {
 			flat = strings.Join(strings.Fields(flat), " ")
 		}
-		return d.typeLine(ctx, a.TerminalId, flat)
+		if err := d.typeLine(ctx, a.TerminalId, flat); err != nil {
+			return err
+		}
+		return d.confirmSubmitted(ctx, a, flat)
 	}
 	if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
 		Data: []byte("\x1b[200~" + text + "\x1b[201~")})); err != nil {
@@ -351,23 +353,53 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 			err = fmt.Errorf("%w (part of the prompt may remain in its input box: clear it before sending again)", err)
 		}
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return d.confirmSubmitted(ctx, a, text)
 }
 
-// confirmBareSlash presses the second Enter OpenCode's `/` popup asks for. A prompt-template command typed bare
-// (`/init`, `/review`, a custom one) has its first Enter swallowed to complete the command into the box (live on
-// 1.19.6), so the box still reads the command: Enter again submits it. An action command runs on the first Enter and
-// leaves the box empty, and a command with an argument is no bare one.
-func (d *Daemon) confirmBareSlash(ctx context.Context, a *v1.Agent, text string) error {
-	if a.Kind != opencode.Kind || !strings.HasPrefix(text, "/") || strings.ContainsAny(text, " \t\n") {
+// submitTries is how many times a typed line's Enter is pressed again while the line still sits in the input box.
+const submitTries = 4
+
+// errNotSubmitted says a typed line is still in the input box after every try.
+var errNotSubmitted = errors.New("typed, but still in the input box after Enter was pressed again: it was not submitted")
+
+// confirmSubmitted reads the input box after a line was typed and its Enter pressed, and while the box still holds
+// that line (the Enter was swallowed: the CLI took the burst as a paste, was still starting after a /clear, or the
+// host was slow; or OpenCode's `/` popup, which asks a bare command for a second Enter) presses Enter again after
+// a growing wait. It presses nothing when the box is empty (submitted), holds other text (a person's draft) or can't
+// be read, so a second Enter never lands on a draft or a dialog. errNotSubmitted when the line is still there after
+// the last try; nil otherwise.
+func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string) error {
+	want := squeezed(text)
+	if want == "" {
 		return nil
 	}
-	time.Sleep(d.rt.cfg.DeliveryDelay)
-	box := d.readInputBox(ctx, a, "")
-	if box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || squeezed(box.GetText()) != text {
-		return nil
+	stuck := false
+	for try := 0; try <= submitTries; try++ {
+		time.Sleep(d.rt.cfg.DeliveryDelay << try)
+		box := d.readInputBox(ctx, a, "")
+		switch {
+		case box == nil:
+			continue // the screen can't say yet (a redraw): wait and read again
+		case box.GetBox() == adapterv1.InputBox_INPUT_BOX_EMPTY:
+			return nil
+		case box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || squeezed(box.GetText()) != want:
+			return nil
+		}
+		stuck = true
+		if try == submitTries {
+			break
+		}
+		if err := d.pressEnter(ctx, a.TerminalId); err != nil {
+			return err
+		}
 	}
-	return d.pressEnter(ctx, a.TerminalId)
+	if stuck {
+		return errNotSubmitted
+	}
+	return nil
 }
 
 // clearInputBox empties an agent's input box with Ctrl-U (which clears the line the cursor is on: a draft of several
