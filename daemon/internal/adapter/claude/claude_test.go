@@ -477,3 +477,23 @@ func TestARootCannotReadTheWholeProcedureFile(t *testing.T) {
 		t.Errorf("a worker's launch denies the file: %q", w)
 	}
 }
+
+// A launch's extra arguments come last, after the flags the mesh owns, in a normal and a standalone launch.
+func TestPlanLaunchAppendsExtraArgsLast(t *testing.T) {
+	a := New()
+	a.NewSessionID = func() string { return "sid-1" }
+	for _, standalone := range []bool{false, true} {
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			Binary: "/opt/claude", Model: "opus", SkipPermissions: true, Standalone: standalone, ResumeSessionId: "conv-9",
+			HookArgv:  []string{"/bin/mesh", "hook", "claude"},
+			ExtraArgs: []string{"--chrome", "--add-dir", "/x"},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		argv := res.Msg.Argv
+		if got := strings.Join(argv[len(argv)-3:], " "); got != "--chrome --add-dir /x" {
+			t.Errorf("standalone=%v: argv ends %q: %v", standalone, got, argv)
+		}
+	}
+}

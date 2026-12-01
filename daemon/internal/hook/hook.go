@@ -221,7 +221,7 @@ func printFallback(o Options, payload []byte) {
 		return
 	}
 	fmt.Fprintf(o.Stdout, "agent-mesh reminder (%s): the daemon wasn't reachable, so this is all it can say now. Your earlier context may be gone: "+
-		"run `mesh whoami`, then `mesh inbox` (a root: `mesh brief`).\n", p.Source)
+		"run `mesh whoami`, then `mesh inbox` (a root that leads a run, not a plain agent: `mesh brief`).\n", p.Source)
 }
 
 // reportQuick is report for a hook the CLI's tool call waits on: it never drains, and spools at once when another

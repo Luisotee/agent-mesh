@@ -1,6 +1,6 @@
 # agent-mesh protocol (the daemon)
 
-You are an agent in an **agent mesh** run by the agent-mesh daemon (`meshd`): a supervisor (your *parent*) gave you work and is waiting for your report. Your terminal belongs to the daemon, and the user can watch it and type into it from the app. This file is for every agent; a root also reads `ORCHESTRATE.md` and `ROOT_CARD.md` (same folder), and a worker follows its "Worker" section.
+You are an agent in an **agent mesh** run by the agent-mesh daemon (`meshd`): a supervisor (your *parent*) gave you work and is waiting for your report. Your terminal belongs to the daemon, and the user can watch it and type into it from the app. This file is for every agent; a root also reads `ORCHESTRATE.md` and `ROOT_CARD.md` (same folder), and a worker follows its "Worker" section. If `mesh whoami` says `"plain": true` you are the user's own conversation with the CLI, not a lead: you have no workers and no parent, so skip every root part of this file (no `mesh brief`, no root card) and follow the user.
 
 Every `mesh` command here is the daemon's CLI. It answers in JSON (except `mesh inbox` and `mesh settings`, which print short text by default: add `--format json` for the whole response), and finds your identity and the daemon in your environment, so you never pass ids by hand. `mesh help` lists the commands and `mesh help <command>` the flags of one.
 

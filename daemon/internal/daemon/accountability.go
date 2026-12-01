@@ -331,7 +331,9 @@ func (d *Daemon) accountability(ctx context.Context) {
 			if inputAfter > 0 && a.LastActivity != nil && d.now().Sub(a.LastActivity.AsTime()) >= inputAfter {
 				err = d.alertOnce(ctx, r, a, "input", func(ctx context.Context) string {
 					return fmt.Sprintf("%s is waiting at a prompt for a person (%s). It can't go on until it is answered: "+
-						"tell the user, who answers it in its terminal (the app lists it as waiting).", a.Name, orDash(a.StateDetail))
+						"a plan or question for the user, a push, merge, deploy or publish, or a write outside its worktree is the user's: tell them. "+
+						"Any other dialog (a Claude permission or startup dialog) you unstick yourself (ORCHESTRATE Root step 5, \"Unstick it yourself\"), "+
+						"then tell the user.", a.Name, orDash(a.StateDetail))
 				})
 			}
 		default:
