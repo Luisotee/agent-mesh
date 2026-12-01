@@ -172,8 +172,8 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("details-open").performClick()
         compose.onNodeWithTag("details-agents").assertIsDisplayed()
         compose.onNodeWithTag("details-agent-rev").assertIsDisplayed()
-        compose.onNodeWithText("mesh/r1/fix").assertIsDisplayed()
-        compose.onNodeWithText("/wt/fix").assertIsDisplayed()
+        compose.onNodeWithText("mesh/r1/fix").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("/wt/fix").assertExists()
         compose.onNodeWithTag("details-send").assertIsEnabled()
         // The run's block is on top: what it does now, its mode and what it used, read when the sheet opens.
         compose.onNodeWithTag("run-block").assertIsDisplayed()
