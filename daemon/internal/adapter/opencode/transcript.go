@@ -225,7 +225,11 @@ func messageEntries(db *sql.DB, m rowMessage) ([]*agentmeshv1.TranscriptEntry, e
 				add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, Text: strings.TrimSpace(p.Text)})
 			}
 		case p.Type == "tool" && msg.Role == "assistant":
-			add(0, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: p.Tool, ToolInput: transcript.Summarize(p.State.Input), ToolUseId: p.CallID})
+			e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: p.Tool, ToolInput: transcript.Summarize(p.State.Input), ToolUseId: p.CallID}
+			if p.Tool == ToolQuestion {
+				e.Questions = ParseQuestions(p.State.Input)
+			}
+			add(0, e)
 			switch p.State.Status {
 			case "completed":
 				add(1, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT, Text: p.State.Output, ToolUseId: p.CallID})

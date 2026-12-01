@@ -1,9 +1,9 @@
 import { isShellTab, shellTabId } from './shells'
-import { approveAgent, renameRun, retireAgent, ringAgent, startRun, stopAgent, switchToNextModel } from './actions'
+import { approveAgent, renameRun, resumeAgent, retireAgent, ringAgent, startRun, stopAgent, switchToNextModel } from './actions'
 import { canPair } from './components/pair-panel'
 import { stepSidebar } from './components/project-sidebar'
 import { TERMINAL_SEARCH } from './keys'
-import { joinWaiting, ROLE_LABEL, statusSentence, type Waiting } from './derive'
+import { joinWaiting, roleLabel, statusSentence, type Waiting } from './derive'
 import { AgentRole, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 import { shownTabs, type AgentTab, type AppModel, type HostRuntime } from './model'
 import { DEFAULT_KEYS, appKeys, type KeyedCommand } from './prefs'
@@ -95,7 +95,8 @@ export function keyedCommands(app: AppModel): Record<KeyedCommand, () => void> {
       const { hostId, agentId, hosts } = st()
       const shell = hostId && isShellTab(agentId) ? st().shells[hostId]?.find((x) => shellTabId(x.id) === agentId) : undefined
       const repo = shell?.repo ?? (hostId && agentId ? hosts.find((h) => h.info.id === hostId)?.store.getState().agents[agentId]?.repo : undefined)
-      app.openWorkspace(true, undefined, hostId && repo ? { hostId, repo } : undefined)
+      const at = hostId ?? hosts[0]?.info.id
+      if (at) app.openDraft(at, { role: 'lead', repo })
     },
     tab_reopen: () => app.reopenTab(),
     tab_1: () => goToTab(app, 0),
@@ -205,7 +206,7 @@ export function buildCommands(app: AppModel): Command[] {
       confirm: `Remove ${selected.info.name} from the app? Its saved token is deleted; the daemon and its agents are untouched.`,
       run: () => app.removeHost(selected.info.id),
     })
-    out.push({ id: 'new-workspace', title: 'New workspace…', group: 'Actions', detail: `${selected.info.name} project worktree branch pull request`, run: () => app.openWorkspace(true) })
+    out.push({ id: 'new-lead', title: 'New lead', group: 'Actions', detail: `${selected.info.name} project worktree branch pull request`, run: () => app.openDraft(selected.info.id, { role: 'lead' }) })
     out.push({
       id: 'start-run',
       title: 'Start a run…',
@@ -230,12 +231,11 @@ export function buildCommands(app: AppModel): Command[] {
       if (run.status !== RunStatus.CLOSED) {
         out.push({
           id: `add-agent:${h.info.id}/${run.id}`,
-          title: `Add an agent to run ${run.title || run.id}…`,
+          title: `Add an agent to run ${run.title || run.id}`,
           group: 'Actions',
           detail: [run.id, many ? h.info.name : '', 'spawn worker workspace'].join(' '),
           run: () => {
-            app.selectHost(h.info.id)
-            app.openWorkspace(true, run.id)
+            app.openDraft(h.info.id, { role: 'worker', runId: run.id, repo: lead?.repo })
           },
         })
       }
@@ -265,11 +265,15 @@ export function buildCommands(app: AppModel): Command[] {
 }
 
 function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, runTitle: string, hasPlan: boolean): Command[] {
-  const detail = [ROLE_LABEL[a.role], a.about, statusSentence(a, h.store.getState().agentWaits[a.id]), runTitle, a.repo.split('/').pop(), many ? h.info.name : ''].filter(Boolean).join(' · ')
+  const detail = [roleLabel(a), a.about, statusSentence(a, h.store.getState().agentWaits[a.id]), runTitle, a.repo.split('/').pop(), many ? h.info.name : ''].filter(Boolean).join(' · ')
   const cmds: Command[] = [{ id: `agent:${h.info.id}/${a.id}`, title: `Go to ${a.name}`, group: 'Agents', detail, run: () => app.selectAgent(h.info.id, a.id) }]
   const st = app.store.getState()
   const shown = (st.hostId === h.info.id && st.agentId === a.id) || st.side.some((p) => p.hostId === h.info.id && p.agentId === a.id)
   if (st.agentId && !shown && st.side.length < MAX_SIDE_PANES) cmds.push({ id: `split:${h.info.id}/${a.id}`, title: `Show ${a.name} beside the open agent`, group: 'Actions', detail, run: () => app.pinSplit(h.info.id, a.id) })
+  // A retired agent is off the sidebar and the dock, so the palette is where it is found and brought back, as it was.
+  if (a.state === AgentState.RETIRED) {
+    cmds.push({ id: `resume:${h.info.id}/${a.id}`, title: `Resume ${a.name}${many ? ` (${h.info.name})` : ''}`, group: 'Actions', detail, run: async () => { await resumeAgent(h.client, a.id); app.selectAgent(h.info.id, a.id) } })
+  }
   if (!alive(a)) return cmds
   const on = many ? ` (${h.info.name})` : ''
   const act = (verb: string, run: (c: HostRuntime['client'], id: string) => Promise<unknown>, extra: Partial<Command> = {}): Command => ({
