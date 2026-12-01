@@ -380,3 +380,41 @@ func TestTheClaudeAutoCompactWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestThePrivateFilesLeafTakesPathsAboutAndKindsOnly(t *testing.T) {
+	s, err := NewSchema(DefaultLeaves())
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, ok := s.Lookup("private.files")
+	if !ok {
+		t.Fatal("no private.files leaf")
+	}
+	if list, _ := l.Default.([]any); len(list) != 0 {
+		t.Errorf("the generic install ships private files: %v", l.Default)
+	}
+	good := []any{map[string]any{"path": "~/projects/CLAUDE.md", "about": "my servers", "kinds": []any{"claude", "opencode"}}, map[string]any{"path": "/etc/x"}}
+	if _, err := Check(l, good); err != nil {
+		t.Errorf("a good list: %v", err)
+	}
+	for name, bad := range map[string]any{
+		"not a list":    "~/x",
+		"not an object": []any{"~/x"},
+		"relative path": []any{map[string]any{"path": "x/y"}},
+		"no path":       []any{map[string]any{"about": "a"}},
+		"extra field":   []any{map[string]any{"path": "/x", "secret": "hunter2"}},
+		"multi-line":    []any{map[string]any{"path": "/x", "about": "a\nb"}},
+		"unknown kind":  []any{map[string]any{"path": "/x", "kinds": []any{"gemini"}}},
+		"empty kinds":   []any{map[string]any{"path": "/x", "kinds": []any{}}},
+		"home alone":    []any{map[string]any{"path": "~"}},
+		"root alone":    []any{map[string]any{"path": "/"}},
+		"newline path":  []any{map[string]any{"path": "/x\ny"}},
+	} {
+		if _, err := Check(l, bad); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if p, ok := s.Lookup("preferences.file"); !ok || p.Default != DefaultPreferencesFile {
+		t.Errorf("preferences.file: %v %v", p, ok)
+	}
+}

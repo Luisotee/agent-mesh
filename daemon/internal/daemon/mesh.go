@@ -988,7 +988,16 @@ func (d *Daemon) SubscribeEvents(ctx context.Context, req *connect.Request[v1.Su
 	// (requireHostDevice).
 	deviceEvents := actor != nil && actor.Id == localDeviceID
 	isDevice := actor != nil && !IsAgent(actor.Class)
-	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, restrictedViewer(actor), d.stopping, stream.Send)
+	send := stream.Send
+	if !d.seesPrivateFiles(ctx) {
+		send = func(r *v1.SubscribeEventsResponse) error {
+			if ev := r.GetEvent(); ev != nil {
+				r = &v1.SubscribeEventsResponse{Frame: &v1.SubscribeEventsResponse_Event{Event: redactPrivateEvent(ev)}}
+			}
+			return stream.Send(r)
+		}
+	}
+	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, restrictedViewer(actor), d.stopping, send)
 }
 
 // parseWaitUntil reads a wait's `until`: a duration from now (`45m`) or an RFC 3339 time, in the future. It is
