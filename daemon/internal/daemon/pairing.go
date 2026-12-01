@@ -102,6 +102,15 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		}
 		class = v1.ActorClass_ACTOR_CLASS_HOST
 	}
+	if req.Msg.Owned {
+		// Owning a host is the user's word about their own machine, never an agent's: only the host's own device.
+		if !req.Msg.ForHost {
+			return nil, invalid("--owned goes with --for-host: only a host link can be owned")
+		}
+		if err := requireHostDevice(ctx, "mark a host as owned"); err != nil {
+			return nil, err
+		}
+	}
 	relayURL := strings.TrimSpace(req.Msg.RelayUrl)
 	cfgRelayURL := strings.TrimSpace(d.cfg.Relay.URL)
 	var relayTCP string
@@ -179,6 +188,7 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 			DeviceID:   devID,
 			MutationID: req.Msg.Meta.GetMutationId(),
 			CreatedBy:  tx.Actor,
+			Owned:      req.Msg.Owned,
 		}); err != nil {
 			return err
 		}
@@ -292,6 +302,7 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 			Class:     rec.Class,
 			SubjectID: devID,
 			Name:      name,
+			Owned:     rec.Owned,
 		}); err != nil {
 			return err
 		}
@@ -307,6 +318,7 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 			Name:      name,
 			Class:     rec.Class,
 			CreatedAt: tsOf(now),
+			Owned:     rec.Owned,
 		}
 		tx.Actor = &v1.Actor{Class: rec.Class, Id: devID, Name: name}
 		if _, err := tx.AppendEvent(&v1.Event{

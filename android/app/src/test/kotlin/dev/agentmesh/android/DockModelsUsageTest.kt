@@ -2,6 +2,8 @@ package dev.agentmesh.android
 
 import dev.agentmesh.android.derive.COST_WINDOWS
 import dev.agentmesh.android.derive.DockHost
+import dev.agentmesh.android.derive.QuotaLine
+import dev.agentmesh.android.derive.quotaWorst
 import dev.agentmesh.android.derive.dockTilesAcross
 import dev.agentmesh.android.derive.activityAgo
 import dev.agentmesh.android.derive.ago
@@ -194,5 +196,15 @@ class DockModelsUsageTest {
         val a = DockHost("h1", "Home", skewMs = 0, runs = mapOf("r1" to run("r1")), agents = mapOf("z" to ag("z")), messages = emptyMap())
         val b = DockHost("h2", "Work", skewMs = 3_600_000, runs = mapOf("r1" to run("r1")), agents = mapOf("a" to ag("a")), messages = emptyMap())
         assertEquals(listOf("a", "z"), dockTilesAcross(listOf(a, b)).map { it.agent.name })
+    }
+
+    @Test
+    fun `a provider is drawn from its worst window the way the desktop does`() {
+        fun line(label: String, used: Double, atReserve: Boolean = false, reviewsOnly: Boolean = false) = QuotaLine(label, label, used, atReserve, 90, reviewsOnly = reviewsOnly)
+        assertEquals("7d", quotaWorst(listOf(line("5h", 20.0), line("7d", 40.0)))?.label)
+        assertEquals("5h", quotaWorst(listOf(line("5h", 60.0, atReserve = true), line("7d", 70.0)))?.label) // past the reserve beats fuller
+        assertEquals("5h", quotaWorst(listOf(line("5h", 30.0, reviewsOnly = true), line("7d", 60.0)))?.label)
+        assertEquals("5h", quotaWorst(listOf(line("5h", 100.0, atReserve = true), line("7d", 95.0, atReserve = true)))?.label)
+        assertEquals(null, quotaWorst(emptyList()))
     }
 }

@@ -2,6 +2,7 @@ package dev.agentmesh.android
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -246,7 +247,7 @@ class SidebarTest {
         compose.onNodeWithTag("host-offline").assertIsDisplayed()
     }
 
-    @Test fun `the quota footer is a meter per window, amber at the reserve, and opens that host's usage`() {
+    @Test fun `the quota footer is one meter per provider, its fullest window, every window in its description, and opens that host's usage`() {
         api = RecordingApi().apply {
             usage = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
                 .setClaude(
@@ -262,12 +263,12 @@ class SidebarTest {
         drawer()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("quota-footer").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("quota-section-Claude", useUnmergedTree = true).assertIsDisplayed()
-        // One row per provider, its tightest window: 7d (92%) stands for Claude, so the 5h one is not listed.
-        compose.onNodeWithText("7d", useUnmergedTree = true).assertIsDisplayed()
-        assertEquals(0, compose.onAllNodesWithText("5h", useUnmergedTree = true).fetchSemanticsNodes().size)
+        // One row per provider, named, with its fullest window: 7d (92%) stands for Claude; both windows are in the row's description.
+        compose.onNodeWithText("Claude", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("92%", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("quota-section-Claude", useUnmergedTree = true).assertContentDescriptionContains("5 h", substring = true).assertContentDescriptionContains("7 d", substring = true)
         compose.onNodeWithTag("quota-section-agy", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Pro", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("agy", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("quota-wsl").performClick()
         assertEquals(listOf(Triple("usage", rt.hostId, Tab.Chat)), opened)
     }
@@ -407,6 +408,21 @@ class SidebarTest {
         compose.onNodeWithTag("sidebar-search").performTextInput("web")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("group-fleet").fetchSemanticsNodes().isNotEmpty() && compose.onAllNodesWithTag("project-shop-api").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("project-web").assertExists()
+    }
+
+    @Test fun `a super project's own run hangs off its header, with no project row for its scratch folder`() {
+        api = RecordingApi().apply {
+            settings = listOf(dev.agentmesh.gen.agentmesh.v1.Setting.newBuilder().setKey("projects.groups").setIsSet(true)
+                .setValue(kotlinx.serialization.json.Json.parseToJsonElement("""{"fleet":["$shop"]}""").toValue()).build())
+        }
+        NotificationsTest.api = api
+        host("wsl", listOf(run("g1", "plan the fleet")), listOf(a("g", "fleet-lead", "/state/groups/fleet", run = "g1", role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_WORKING)))
+        drawer()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("lead-g1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("group-fleet").assertExists()
+        // The scratch folder is not a project row: only the member repo has one.
+        compose.onAllNodesWithTag("project-fleet").assertCountEquals(0)
+        compose.onNodeWithTag("project-shop-api").assertExists()
     }
 
     @Test fun `ending a terminal from the drawer asks first, then ends it on the host`() {
