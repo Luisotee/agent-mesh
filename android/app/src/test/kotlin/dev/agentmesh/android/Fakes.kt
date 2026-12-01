@@ -200,7 +200,7 @@ class RecordingApi : MeshApi {
         return "/v1/shell/$shell?ticket=s${shellTickets.size}"
     }
 
-    override suspend fun openShell(repo: String): dev.agentmesh.gen.agentmesh.v1.Shell {
+    override suspend fun openShell(repo: String, group: String): dev.agentmesh.gen.agentmesh.v1.Shell {
         shellError?.let { throw it }
         opened += repo
         val s = dev.agentmesh.gen.agentmesh.v1.Shell.newBuilder().setId("sh${opened.size}").setRepo(repo).build()

@@ -184,6 +184,68 @@ describe('the sidebar rows', () => {
   })
 })
 
+describe('the sidebar tree', () => {
+  /** A host with a super project `shop` of two repos that no run is in, and a plain project that has one. */
+  const withGroup = () => {
+    const f = fixture()
+    const jsonSetting = (key: string, v: unknown) => create(SettingDescriptor, { key, value: fromJson(ValueSchema, v as never), isSet: true })
+    f.host.store.setState({
+      daemon: { capabilities: ['clis'], clis: ['claude', 'agy'] } as never,
+      settings: { 'projects.groups': jsonSetting('projects.groups', { shop: ['/p/web', '/p/api'] }) },
+    })
+    return f
+  }
+
+  it('says nothing for an empty repo and gives it the three buttons', async () => {
+    const { wrap, model } = withGroup()
+    render(wrap(<ProjectSidebar />))
+    expect(screen.queryByText(/No runs here yet/)).toBeNull()
+    const web = screen.getByRole('listitem', { name: 'web' })
+    const open = vi.spyOn(model, 'openDraft')
+    await userEvent.click(within(web).getByRole('button', { name: /Lead/ }))
+    expect(open).toHaveBeenCalledWith('h1', { role: 'lead', repo: '/p/web' })
+  })
+
+  it("gives a super project's row its own Agent, Lead and Terminal, starting on the group", async () => {
+    const { wrap, model } = withGroup()
+    const shell = vi.spyOn(model, 'newShell').mockResolvedValue()
+    const open = vi.spyOn(model, 'openDraft')
+    render(wrap(<ProjectSidebar />))
+    const group = screen.getByRole('listitem', { name: 'Super project shop' })
+    await userEvent.click(within(group).getAllByRole('button', { name: /Agent/ })[0]!)
+    expect(open).toHaveBeenLastCalledWith('h1', { role: 'agent', kind: 'claude', group: 'shop' })
+    await userEvent.click(within(group).getAllByRole('button', { name: /Lead/ })[0]!)
+    expect(open).toHaveBeenLastCalledWith('h1', { role: 'lead', group: 'shop' })
+    await userEvent.click(within(group).getAllByRole('button', { name: /Terminal/ })[0]!)
+    expect(shell).toHaveBeenCalledWith('h1', '', 'shop')
+  })
+
+  it('finds a project taken off the sidebar while filtering, in its place', async () => {
+    const { wrap, model } = withGroup()
+    model.store.setState({ hidden: { h1: ['/p/app'] } })
+    render(wrap(<ProjectSidebar />))
+    expect(screen.queryByRole('listitem', { name: 'app' })).toBeNull()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter projects' }), 'app')
+    expect(screen.getByRole('listitem', { name: 'app' })).toBeInTheDocument()
+  })
+
+  it('filters the projects and the repos of a super project as one types, and Esc clears it', async () => {
+    const { wrap } = withGroup()
+    render(wrap(<ProjectSidebar />))
+    const box = screen.getByRole('searchbox', { name: 'Filter projects' })
+    await userEvent.type(box, 'api')
+    expect(screen.getByRole('listitem', { name: 'api' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'web' })).toBeNull()
+    expect(screen.queryByRole('listitem', { name: 'app' })).toBeNull()
+    await userEvent.clear(box)
+    await userEvent.type(box, 'zzz')
+    expect(screen.getByText('Nothing matches.')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(box).toHaveValue('')
+    expect(screen.getByRole('listitem', { name: 'web' })).toBeInTheDocument()
+  })
+})
+
 describe('renaming a run', () => {
   it('edits the title in place on F2, of the focused row\'s run and not the open agent\'s: Enter saves it through the registry', async () => {
     const { host, model, client, wrap } = fixture()
