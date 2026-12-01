@@ -8,7 +8,7 @@ const working = (n: number) => Array.from({ length: n }, (_, i) => create(Overvi
 
 describe('runSummary', () => {
   it("says the lead's headline, with how stale it is and the counts beside it", () => {
-    const s = runSummary(create(RunOverviewSchema, { headline: 'Parser fixed, tests next', eventsSinceHeadline: 3, working: working(2), needsYou: [create(WaitingSchema)] }), undefined, undefined)
+    const s = runSummary(create(RunOverviewSchema, { headline: 'Parser fixed, tests next', eventsSinceHeadline: 3, working: working(2), needsYou: [create(WaitingSchema, { forUser: true })] }), undefined, undefined)
     expect(s.headline).toBe('Parser fixed, tests next')
     expect(s.stale).toBe('3 events since the headline')
     expect(s.counts).toBe('2 working · 1 needs you')

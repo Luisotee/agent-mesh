@@ -31,7 +31,8 @@ const val MAX_NOW = 3
 
 fun runSummary(o: RunOverview, sinceAt: Long?, since: OverviewSince? = if (o.hasSince()) o.since else null): RunSummary {
     val merged = o.donePrsList.count { it.pullRequest.state == "merged" }
-    val counts = countsLine(o.workingCount, merged, o.troubleCount, o.needsYouCount)
+    val needs = o.needsYouList.count { it.forUser }
+    val counts = countsLine(o.workingCount, merged, o.troubleCount, needs)
     val headline = o.headline.trim()
     val first = { s: String -> s.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty() }
     return RunSummary(
@@ -40,7 +41,7 @@ fun runSummary(o: RunOverview, sinceAt: Long?, since: OverviewSince? = if (o.has
         counts = if (headline.isNotEmpty()) counts else "",
         working = o.workingList.take(MAX_NOW).map { NowLine(it.agentId, it.name, first(it.now.ifEmpty { it.about })) },
         more = maxOf(0, o.workingCount - MAX_NOW),
-        needs = o.needsYouCount,
+        needs = needs,
         since = if (since != null) sinceText(since, sinceAt) else "",
     )
 }
