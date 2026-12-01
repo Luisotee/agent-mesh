@@ -136,7 +136,11 @@ step "go test -race"
 # past go test's default 10-minute timeout, hence -timeout. The race detector's pointer checks (checkptr) are off for
 # modernc.org/..., the SQLite driver transpiled from C, which this code does not own and which spent a fifth of the CPU on
 # them; the code of this repo is still checked, and the race detector itself runs everywhere.
-run go -C "$daemon_dir" test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -timeout 20m ./...
+# -parallel 8, not the default (GOMAXPROCS, 3 here): the daemon's tests spend most of their time waiting for a process, a
+# poll or a timer, so three at a time left the cores idle between them. Measured on this host at load 10-15 (the other
+# gates): 3m20 twice at 8, 4m33 at 3 at load 5, 5m08 at 6 and 7m09 at 16 (both with a flaky test timing out at that load:
+# past 8 the tests only crowd each other). GO_TEST_PARALLEL overrides it.
+run go -C "$daemon_dir" test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -timeout 20m -parallel "${GO_TEST_PARALLEL:-8}" ./...
 
 if [ -z "${SKIP_PYTEST:-}" ]; then
   step "python suite"

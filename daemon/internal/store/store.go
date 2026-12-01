@@ -74,7 +74,11 @@ func OpenAt(path string, now func() time.Time) (*Store, error) {
 		w.Close()
 		return nil, err
 	}
+	// Idle as many as may be open: database/sql keeps two by default, so a burst of readers closed the others and the
+	// next burst opened them again (SQLite parses its schema and runs the pragmas on each open, and every cached
+	// statement is prepared again on a connection that has not seen it).
 	r.SetMaxOpenConns(4)
+	r.SetMaxIdleConns(4)
 	s := &Store{path: path, w: w, r: r, rc: newStmtCache(r), now: now}
 	if err := s.loadGeneration(); err != nil {
 		s.Close()
