@@ -13,7 +13,7 @@ BASH = shutil.which("bash") or "bash"
 RELEASE = ROOT / "scripts" / "release.sh"
 
 # A go that writes a shell stand-in for each ./cmd/<name> into the -o folder, printing `mesh <version>` from the
-# -ldflags the release passes (as a real stamped binary would).
+# -ldflags the release passes (as a real stamped binary would, with the commit and its time after the version).
 GO_STUB = r'''#!/bin/sh
 out=""; prev=""; ld=""
 for a in "$@"; do
@@ -23,7 +23,7 @@ for a in "$@"; do
     ./cmd/*)
       name="${a#./cmd/}"
       v="${ld##*version.Version=}"; v="${v%% *}"
-      printf '#!/bin/sh\necho "mesh %s"\n' "$v" > "$out/$name"
+      printf '#!/bin/sh\necho "mesh %s (abc123def456, 2026-12-01T10:00:00-03:00)"\n' "$v" > "$out/$name"
       chmod +x "$out/$name"
       ;;
   esac

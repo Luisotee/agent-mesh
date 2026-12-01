@@ -80,7 +80,7 @@ verify() {
     tar -xzf "$tgz" -C "$tmp"
     local bin; bin=$(find "$tmp" -maxdepth 3 -path '*/bin/mesh' -type f | head -1)
     [[ -n "$bin" ]] || { echo "release.sh: $tgz has no bin/mesh" >&2; exit 1; }
-    local got; got=$("$bin" version)
+    local got; got=$("$bin" version); got="${got%% (*}" # the commit and its time follow the version, in brackets
     local want; want=$(basename "$tgz"); want="${want#agent-mesh_}"; want="${want%%_linux_*}"
     [[ "$got" == "mesh $want" ]] || { echo "release.sh: the archive says '$got', its name says 'mesh $want'" >&2; exit 1; }
     echo "smoke: $got ($arch)"
