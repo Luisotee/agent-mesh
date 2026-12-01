@@ -317,9 +317,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
     // A search keeps the Setup chat only when it matched; the row that starts one is not a result.
     if (!searching || sec.setup != null) item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a) }
     sec.groups.forEach { g ->
-        val open = searching || g.projects.any { it.runs.isNotEmpty() || it.shells.isNotEmpty() } != (g.key in flipped)
+        val open = searching || (listOfNotNull(g.own) + g.projects).any { it.runs.isNotEmpty() || it.shells.isNotEmpty() } != (g.key in flipped)
         item(key = "g:${g.key}", contentType = "group") { GroupHeader(g, host, open, readOnly, a) { flip(g.key) } }
-        if (open) g.projects.forEach { p -> projectItems(p, model, current, a, searching, flipped, flip, endedOpen, flipEnded, inset = 12) }
+        if (open) {
+            // The group's own runs come straight after its header, then its repos (each folded while it has no run).
+            g.own?.let { projectBody(it, model, current, a, searching, flipped, flip, endedOpen, flipEnded) }
+            g.projects.forEach { p -> projectItems(p, model, current, a, searching, flipped, flip, endedOpen, flipEnded, inset = 12) }
+        }
     }
     sec.projects.filter { searching || it.needs > 0 || it.key !in hidden }.forEach { p -> projectItems(p, model, current, a, searching, flipped, flip, endedOpen, flipEnded) }
 }
@@ -397,7 +401,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.projectItems(
     // Open by default while something in it lives; a search shows what it found.
     val open = searching || ((p.runs.isNotEmpty() || p.shells.isNotEmpty()) != (p.key in flipped))
     item(key = "p:${p.key}", contentType = "project") { ProjectHeader(p, model, open, a, inset) { flip(p.key) } }
-    if (!open) return
+    if (open) projectBody(p, model, current, a, searching, flipped, flip, endedOpen, flipEnded)
+}
+
+/** A project's body: its shells, its runs as their leads, then the folded "Also working here" and "Earlier". A super project's own runs hang off its header with this. */
+private fun androidx.compose.foundation.lazy.LazyListScope.projectBody(
+    p: ProjectRow, model: SidebarModel, current: Pair<String, String>?, a: SidebarActions,
+    searching: Boolean, flipped: Set<String>, flip: (String) -> Unit,
+    endedOpen: Set<String>, flipEnded: (String) -> Unit,
+) {
     p.shells.forEachIndexed { i, sh -> item(key = "s:${p.key}:${sh.id}", contentType = "shell") { ShellItem(p.hostId, sh, shellLabel(sh, p.shells.size > 1, i), current, a, canAct = model.hosts.none { it.hostId == p.hostId && it.readOnly }) } }
     p.runs.forEach { r -> leadItems(r, p, current, a, model, endedOpen, flipEnded) }
     if (p.also.isNotEmpty()) foldItems("Also working here", "also:${p.key}", p.also, p, current, a, model, searching, flipped, flip, endedOpen, flipEnded)
