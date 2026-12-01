@@ -262,3 +262,27 @@ func ScheduleSlug(name string) string                             { return sched
 func (d *Daemon) LostAfterRestart(ctx context.Context, id string, why error) {
 	d.lostAfterRestart(ctx, id, why)
 }
+
+// MirrorOnceForTest runs one mirror pass for a guest run, as the mirror loop does.
+func (d *Daemon) MirrorOnceForTest(ctx context.Context, hostID, runID string) error {
+	l, err := d.remoteRunLinkFile(hostID, runID)
+	if err != nil {
+		return err
+	}
+	after := ""
+	return d.mirrorOnce(ctx, l, &after)
+}
+
+// ImportRemoteMessageForTest runs the mirror import of one message from a guest run's worker, as the mirror loop does.
+func (d *Daemon) ImportRemoteMessageForTest(ctx context.Context, runID, hostID, mirrorID string, msg *v1.Message) error {
+	r := d.store.Read(ctx)
+	h, err := r.GetHostByHostID(hostID)
+	if err != nil {
+		return err
+	}
+	mirror, err := r.GetAgent(mirrorID)
+	if err != nil {
+		return err
+	}
+	return d.importRemoteMessage(ctx, r, h, runID, mirror, msg)
+}

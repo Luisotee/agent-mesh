@@ -189,4 +189,26 @@ public interface MessageOrBuilder extends
    */
   com.google.protobuf.ByteString
       getReBytes();
+
+  /**
+   * <pre>
+   * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+   * and there is the same message. Empty for a local one.
+   * </pre>
+   *
+   * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+   * @return The remoteId.
+   */
+  java.lang.String getRemoteId();
+  /**
+   * <pre>
+   * The message's id on the paired host it was forwarded to or from (`Agent.remote_id`), so a message read here
+   * and there is the same message. Empty for a local one.
+   * </pre>
+   *
+   * <code>string remote_id = 13 [json_name = "remoteId"];</code>
+   * @return The bytes for remoteId.
+   */
+  com.google.protobuf.ByteString
+      getRemoteIdBytes();
 }

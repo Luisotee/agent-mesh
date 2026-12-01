@@ -158,6 +158,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		out = append(out, "", d.rootCard(), "")
 	}
 	out = append(out, "policy (tiers, reviewers, rounds, reserve): `mesh settings`")
+	if me != nil {
+		out = append(out, d.knowledgeBriefLines(r, me)...) // the user's preferences file and, if this agent may see them, their private files
+	}
 	if isRoot {
 		out = append(out, d.modeLine(r, run.Id)...)
 		mode, _ := d.modeFor(r, run.Id, "")
