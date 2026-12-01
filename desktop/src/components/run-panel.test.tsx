@@ -6,7 +6,7 @@ import type { DesktopApi } from '../../shared/api'
 import { AppContext } from '@/context'
 import { createHostStore } from '@/store'
 import { createAppModel, type HostRuntime } from '@/model'
-import { ActorSchema } from '@/gen/agentmesh/v1/actor_pb'
+import { ActorClass, ActorSchema } from '@/gen/agentmesh/v1/actor_pb'
 import { AgentSchema, AgentRole, AgentState, RunDecisionSchema, RunSchema, RunStatus } from '@/gen/agentmesh/v1/types_pb'
 import { BacklogItemSchema, GetRunOverviewResponseSchema, ListBacklogResponseSchema, OverviewAgentSchema, RunOverviewSchema, SetModeResponseSchema, SetReserveResponseSchema } from '@/gen/agentmesh/v1/mesh_pb'
 import { GetCostResponseSchema, PlanCostSchema, RoleCostSchema } from '@/gen/agentmesh/v1/report_pb'
@@ -127,6 +127,17 @@ describe('RunPanel', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(screen.queryByTestId('backlog-b1')).toBeNull())
     expect(client.removeBacklogItem).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' }))
+  })
+
+  it('lists the held work to a read-only device with no buttons, and does not ask the host for the reserve', async () => {
+    const { host, client, wrap, held } = fixture()
+    host.store.setState({ daemon: { actor: { class: ActorClass.READ_ONLY_DEVICE } } as never })
+    held.items.push(create(BacklogItemSchema, { id: 'b1', runId: 'r1', repo: '/w/app', body: 'Split the parser' }))
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    expect(await screen.findByTestId('backlog-b1')).toHaveTextContent('Split the parser')
+    expect(within(screen.getByTestId('backlog-b1')).queryByRole('button')).toBeNull()
+    expect(screen.queryByText('Quota reserve')).toBeNull()
+    expect(client.setReserve).not.toHaveBeenCalled()
   })
 
   it('shows no held-work section while nothing is held', async () => {

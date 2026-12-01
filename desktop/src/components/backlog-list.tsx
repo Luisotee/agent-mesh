@@ -40,7 +40,7 @@ export function useBacklog(host: HostRuntime, runId: string) {
  * What the lead holds for later, with a way to ask for a piece now (the lead is told and starts it or not) or to drop it.
  * Nothing shows while nothing is held.
  */
-export function BacklogList({ host, runId }: { host: HostRuntime; runId: string }) {
+export function BacklogList({ host, runId, readOnly = false }: { host: HostRuntime; runId: string; readOnly?: boolean }) {
   const { items, error, reload } = useBacklog(host, runId)
   const now = useNow(60_000)
   const [failed, setFailed] = useState('')
@@ -70,14 +70,14 @@ export function BacklogList({ host, runId }: { host: HostRuntime; runId: string 
                 {asked > 0 && <Chip className="text-primary">Asked to start {ago(asked, now)} ago</Chip>}
               </Chips>
               {it.why && <p className="mt-1 text-muted-foreground">{it.why}</p>}
-              <div className="mt-1 flex items-center gap-1">
+              {!readOnly && <div className="mt-1 flex items-center gap-1">
                 <Button size="sm" variant="outline" disabled={asked > 0} onClick={() => void start(it.id)}>Start now</Button>
                 <Tip label="Remove from the backlog">
                   <Button size="icon" variant="ghost" className="size-7" aria-label={`Remove: ${it.body.slice(0, 40)}`} onClick={() => setDropping(it)}>
                     <Trash2 />
                   </Button>
                 </Tip>
-              </div>
+              </div>}
             </li>
           )
         })}

@@ -75,7 +75,7 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
         UsageSection(runtime, runId)
-        ReserveSection(runtime, runId, canAct)
+        if (canAct) ReserveSection(runtime, runId, canAct)
         DecisionsSection(overview?.decisionsList.orEmpty(), skew)
     }
 }

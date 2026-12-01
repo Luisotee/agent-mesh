@@ -8,6 +8,7 @@ import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
 import { Segment, Segments } from '@/components/ui/toggle-group'
 import { Tip } from '@/components/ui/tooltip'
 import { useApp, useHostState } from '@/context'
+import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { RunOverview, SetModeResponse, SetReserveResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
 import type { HostRuntime } from '@/model'
@@ -28,14 +29,16 @@ import { VendorIcon } from './vendor-icon'
  */
 export function RunPanel({ host, runId, repo }: { host: HostRuntime; runId: string; repo: string }) {
   const setup = useHostState(host, (s) => !!s.runs[runId]?.setup)
+  // A read-only device may list the held work but neither act on it nor read the reserve (`SetReserve` refuses it).
+  const readOnly = useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
   const read = useRunOverview(host, runId)
   return (
     <>
       <Now host={host} read={read} />
-      <BacklogList host={host} runId={runId} />
+      <BacklogList host={host} runId={runId} readOnly={readOnly} />
       {!setup && <ModeSection host={host} runId={runId} repo={repo} />}
       <Usage host={host} runId={runId} />
-      <Reserve host={host} runId={runId} />
+      {!readOnly && <Reserve host={host} runId={runId} />}
       <Decisions overview={read.overview} />
     </>
   )

@@ -7,6 +7,8 @@ import { ConfirmDialog } from '@/components/ui/confirm'
 import { Input } from '@/components/ui/input'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
+import { useHostState } from '@/context'
+import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { Plugin } from '@/gen/agentmesh/v1/plugin_pb'
 import type { HostRuntime } from '@/model'
 
@@ -17,6 +19,7 @@ const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\
  * is pinned to, an install from a folder or a git URL, and a remove for the installed ones (a built-in one stays).
  */
 export function PluginsPanel({ host }: { host: HostRuntime }) {
+  const readOnly = useHostState(host, (st) => st.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
   const [plugins, setPlugins] = useState<Plugin[]>()
   const [error, setError] = useState('')
   const [again, setAgain] = useState(0)
@@ -60,8 +63,8 @@ export function PluginsPanel({ host }: { host: HostRuntime }) {
       <h2 className="border-b px-4 py-2.5 text-[13px] font-semibold">
         Plugins {plugins && <span className="font-normal text-muted-foreground">({plugins.length})</span>}
       </h2>
-      <p className="px-4 pt-2.5 text-xs text-muted-foreground">Skills and profiles the host loads into every agent it launches. Install from a folder on the host or from a git URL.</p>
-      <form
+      <p className="px-4 pt-2.5 text-xs text-muted-foreground">Skills and profiles the host loads into every agent it launches. {!readOnly && ' Install from a folder on the host or from a git URL.'}</p>
+      {!readOnly && <form
         className="flex flex-wrap items-center gap-2 px-4 py-2.5"
         onSubmit={(e) => {
           e.preventDefault()
@@ -71,7 +74,7 @@ export function PluginsPanel({ host }: { host: HostRuntime }) {
         <Input aria-label="Plugin source" className="min-w-64 flex-1" placeholder="A git URL or a folder path" value={source} onChange={(e) => setSource(e.target.value)} />
         <Input aria-label="Plugin ref" className="w-40" placeholder="Branch, tag or commit" value={ref} onChange={(e) => setRef(e.target.value)} />
         <Button type="submit" disabled={busy || !source.trim()}>Install</Button>
-      </form>
+      </form>}
       {error && <p role="alert" className="px-4 pb-2.5 text-xs text-destructive">{error}</p>}
       {!plugins ? (
         !error && <div className="px-4 pb-3"><SkeletonLines label="Reading the plugins" lines={3} /></div>
@@ -92,7 +95,7 @@ export function PluginsPanel({ host }: { host: HostRuntime }) {
                 {p.error && <p className="mt-1 text-destructive">Not loaded: {p.error}</p>}
                 {p.warnings.map((w) => <p key={w} className="mt-1 text-state-needs">{w}</p>)}
               </div>
-              {!p.builtin && (
+              {!p.builtin && !readOnly && (
                 <Tip label="Remove the plugin">
                   <Button size="icon" variant="ghost" className="size-7" aria-label={`Remove ${p.name}`} onClick={() => setRemoving(p)}>
                     <Trash2 />
