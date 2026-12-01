@@ -155,6 +155,10 @@ private fun rowIsUsed(r: AgyRow, tiers: List<AgyTier>): Boolean {
     }
 }
 
+/** The window a provider's footer row is drawn from: one used up, then one at the reserve or kept for reviews, then the fullest (as the desktop's `quotaWorst`). */
+fun quotaWorst(lines: List<QuotaLine>): QuotaLine? =
+    lines.maxWithOrNull(compareBy<QuotaLine>({ if (it.used >= 100) 2 else if (it.atReserve || it.reviewsOnly) 1 else 0 }, { it.used }))
+
 /**
  * What the drawer's footer shows of the quota, a section per provider (the desktop's `quotaSections`): Claude's short
  * windows ("5h", "7d"; its Opus and Sonnet windows wait until one is at the reserve or reviews-only) and the agy rows a

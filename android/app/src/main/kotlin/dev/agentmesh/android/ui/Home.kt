@@ -45,6 +45,7 @@ import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.hueOf
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 
@@ -129,7 +130,8 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
         colors = CardDefaults.cardColors(containerColor = if (attention) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id]), size = 22.dp)
+            val busy = r.workersBusy(waits)
+            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id], busy), size = 22.dp, workers = busy)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -137,7 +139,7 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
                     style = MaterialTheme.typography.labelMedium, color = hue, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    r.run.headline.ifEmpty { lead?.let { statusSentence(it, waits[it.id]) } ?: "No agent yet" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    (if (busy > 0) "" else r.run.headline).ifEmpty { lead?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (attention) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val counts = countsLine(r.working, r.merged, r.trouble, r.needs)
