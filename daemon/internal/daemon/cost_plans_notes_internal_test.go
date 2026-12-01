@@ -28,6 +28,15 @@ func TestPlanRowsSayHowTheirTokensAreKnown(t *testing.T) {
 	}
 }
 
+// A Go model runs under OpenCode or under Claude Code, so Go's token note names neither alone.
+func TestGoTokensNoteSaysEitherCLICountedThem(t *testing.T) {
+	ct := &costTally{plans: map[planRoleKey]int64{{planOpenCodeGo, "worker"}: 30}}
+	rows := planRows(ct)
+	if len(rows) != 1 || !strings.Contains(rows[0].TokensNote, "Claude Code") || !strings.Contains(rows[0].TokensNote, "OpenCode") {
+		t.Errorf("Go tokens note: %+v", rows)
+	}
+}
+
 // Go's weekly window is a pool of its own, sized from its meter readings against the Go tokens the report counts.
 func TestGoWeeklyPoolIsSizedFromItsReadingsAndTheGoPlanTokens(t *testing.T) {
 	st, err := store.Open(t.TempDir() + "/s.db")
