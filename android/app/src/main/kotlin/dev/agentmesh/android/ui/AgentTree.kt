@@ -30,6 +30,7 @@ import dev.agentmesh.android.derive.anyWorking
 import dev.agentmesh.android.derive.helpersLabel
 import dev.agentmesh.android.derive.isActive
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 
@@ -102,12 +103,13 @@ fun TreeStrip(
     ) {
         agents.forEach { a ->
             val here = a.id == current.id
+            val busy = if (a.id == row.lead?.id) row.workersBusy(waits) else 0
             Surface(
                 shape = CircleShape, color = if (here) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.clickable(enabled = !here) { onOpen(a) }.semantics { contentDescription = "${a.name}, ${statusSentence(a, waits[a.id])}" }.testTag("tree-${a.id}"),
+                modifier = Modifier.clickable(enabled = !here) { onOpen(a) }.semantics { contentDescription = "${a.name}, ${statusSentence(a, waits[a.id], busy)}" }.testTag("tree-${a.id}"),
             ) {
                 Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, waits[a.id]), size = 14.dp)
+                    StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, waits[a.id], busy), size = 14.dp, workers = busy)
                     Column {
                         Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // What the agent is for, as its row in the sidebar and the overview show it.

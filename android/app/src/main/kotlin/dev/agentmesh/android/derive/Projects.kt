@@ -168,6 +168,9 @@ private fun flat(rows: List<WorkerRow>): List<Agent> = rows.flatMap { listOf(it.
 /** Every agent of a lead row: the lead, its workers, their helpers and the ended ones folded away. */
 fun LeadRow.agents(): List<Agent> = listOfNotNull(lead) + helpers + flat(workers) + ended
 
+/** How many agents of this run its lead waits on ([workersBusy]); 0 for a run with no lead. */
+fun LeadRow.workersBusy(waits: Map<String, AgentWait>): Int = lead?.let { workersBusy(it, agents(), waits) } ?: 0
+
 /** The workers of a lead row, at any depth. */
 fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(it) + allWorkers(it.workers) }
 

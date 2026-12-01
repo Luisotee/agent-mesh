@@ -2,6 +2,8 @@ package dev.agentmesh.android
 
 import dev.agentmesh.android.derive.COST_WINDOWS
 import dev.agentmesh.android.derive.DockHost
+import dev.agentmesh.android.derive.QuotaLine
+import dev.agentmesh.android.derive.quotaWorst
 import dev.agentmesh.android.derive.dockTilesAcross
 import dev.agentmesh.android.derive.activityAgo
 import dev.agentmesh.android.derive.ago
@@ -16,6 +18,7 @@ import dev.agentmesh.android.derive.runsOn
 import dev.agentmesh.android.derive.sentLabel
 import dev.agentmesh.android.derive.tokens
 import dev.agentmesh.android.derive.usageView
+import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgyTierPick
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
@@ -167,6 +170,14 @@ class DockModelsUsageTest {
         assertEquals("", sentAgo(message("m1", from = "w1", to = "lead", type = MessageType.MESSAGE_TYPE_INFO).toBuilder().clearCreatedAt().build(), 0, now))
     }
 
+    @Test fun `an idle lead's tile says how many workers it waits on, and no other tile does`() {
+        val lead = agent("lead", role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_IDLE)
+        val worker = agent("w1", state = AgentState.AGENT_STATE_WORKING)
+        val idleWorker = agent("w2", state = AgentState.AGENT_STATE_IDLE)
+        val host = DockHost("h1", "Home", skewMs = 0, runs = mapOf("r1" to run("r1")), agents = listOf(lead, worker, idleWorker).associateBy { it.id }, messages = emptyMap())
+        assertEquals(mapOf("lead" to 1, "w1" to 0, "w2" to 0), dockTilesAcross(listOf(host)).associate { it.agent.id to it.workers })
+    }
+
     @Test fun `the dock of every host merges the tiles, the ones that need you first, then the latest activity on the phone's clock`() {
         fun ag(id: String, st: AgentState, at: Long, name: String = id) = agent(id, state = st, name = name).toBuilder().setLastActivity(ts(at)).build()
         val home = DockHost("h1", "Home", skewMs = 0, runs = mapOf("r1" to run("r1")), agents = listOf(ag("a", AgentState.AGENT_STATE_WORKING, 10_000), ag("b", AgentState.AGENT_STATE_WORKING, 5_000)).associateBy { it.id }, messages = emptyMap())
@@ -185,5 +196,15 @@ class DockModelsUsageTest {
         val a = DockHost("h1", "Home", skewMs = 0, runs = mapOf("r1" to run("r1")), agents = mapOf("z" to ag("z")), messages = emptyMap())
         val b = DockHost("h2", "Work", skewMs = 3_600_000, runs = mapOf("r1" to run("r1")), agents = mapOf("a" to ag("a")), messages = emptyMap())
         assertEquals(listOf("a", "z"), dockTilesAcross(listOf(a, b)).map { it.agent.name })
+    }
+
+    @Test
+    fun `a provider is drawn from its worst window the way the desktop does`() {
+        fun line(label: String, used: Double, atReserve: Boolean = false, reviewsOnly: Boolean = false) = QuotaLine(label, label, used, atReserve, 90, reviewsOnly = reviewsOnly)
+        assertEquals("7d", quotaWorst(listOf(line("5h", 20.0), line("7d", 40.0)))?.label)
+        assertEquals("5h", quotaWorst(listOf(line("5h", 60.0, atReserve = true), line("7d", 70.0)))?.label) // past the reserve beats fuller
+        assertEquals("5h", quotaWorst(listOf(line("5h", 30.0, reviewsOnly = true), line("7d", 60.0)))?.label)
+        assertEquals("5h", quotaWorst(listOf(line("5h", 100.0, atReserve = true), line("7d", 95.0, atReserve = true)))?.label)
+        assertEquals(null, quotaWorst(emptyList()))
     }
 }
