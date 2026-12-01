@@ -83,6 +83,7 @@ import dev.agentmesh.android.derive.hueOf
 import dev.agentmesh.android.derive.QuotaSection
 import dev.agentmesh.android.derive.quotaSections
 import dev.agentmesh.android.derive.quotaTip
+import dev.agentmesh.android.derive.quotaWorst
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -681,9 +682,10 @@ private fun HelperChip(helpers: List<Agent>) {
 private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 
 /**
- * One row per provider of each host, read every minute while the host is up: the provider's mark and its tightest window as
- * a meter (green, amber from the reserve, red when used up). A host that is up shows a skeleton row until its first reading,
- * so the list above never jumps when it lands; the rest of the windows are on Usage and cost, which a tap opens.
+ * One row per provider of each host, read every minute while the host is up: the provider's mark and name and its fullest window
+ * as a meter (green, amber from the reserve, red when used up). Every window, its reset and the reserve are in the row's
+ * description for a screen reader; Usage and cost, which a tap opens, has them all. A host that is up shows a skeleton row until
+ * its first reading, so the list above never jumps when it lands.
  */
 @Composable
 private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) -> Unit) {
@@ -722,14 +724,16 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
                 if (model.many) Text(h.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (sections == null) SkeletonLines("Reading the quotas", Modifier.testTag("quota-skeleton"), lines = 1)
                 else sections.forEach { section ->
-                    val r = section.lines.maxByOrNull { it.used } ?: return@forEach
+                    val r = quotaWorst(section.lines) ?: return@forEach
                     val color = when (r.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
                     Row(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.testTag("quota-section-${section.name}").semantics { contentDescription = "${section.name}: " + quotaTip(r, System.currentTimeMillis()) { quotaDayAndTime.format(Date(it)) } },
+                        modifier = Modifier.testTag("quota-section-${section.name}").semantics {
+                            contentDescription = "${section.name}: " + section.lines.joinToString("; ") { quotaTip(it, System.currentTimeMillis()) { ms -> quotaDayAndTime.format(Date(ms)) } }
+                        },
                     ) {
                         VendorIcon(kind = section.vendor, size = 14.dp)
-                        Text(r.label, Modifier.width(56.dp).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(section.name, Modifier.width(84.dp).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth((r.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
                             // The reserve: where the host starts nothing new.

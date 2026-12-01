@@ -75,45 +75,25 @@ fun unseenCount(entries: List<Entry>, seenLast: String?, stick: Boolean): Int {
 /** Whether the place the reader was at the end for is gone from the list, so the pill must count from the new tail. */
 fun reanchor(entries: List<Entry>, seenLast: String?): Boolean = seenLast != null && indexOfEntry(entries, seenLast) < 0
 
-/** Start a new group of the timeline after this long a pause. */
-const val GROUP_GAP_MS = 5 * 60_000L
-
-/**
- * The ids of the entries that carry a time label: the first of the timeline with a time, and each one that comes
- * [GROUP_GAP_MS] or more after the last one labelled, so a quick exchange has one label and a pause starts a new one.
- */
-fun stamped(entries: List<Entry>): Set<String> {
-    val out = HashSet<String>()
-    var last = -1L
-    for (e in entries) {
-        val at = e.at
-        if (at <= 0) continue
-        if (last < 0 || at - last >= GROUP_GAP_MS) { out.add(e.id); last = at }
-    }
-    return out
-}
-
 /** When an entry happened, in ms; 0 when it has no time. */
 fun entryTime(e: Entry): Long = e.at
 
-/** "just now", "12 min ago", "3 h ago", "Yesterday 14:05", "Mon 14:05" within a week, or a date: a label's wording, by [nowMs] and the zone's calendar. */
-fun ago(thenMs: Long, nowMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String {
-    val d = nowMs - thenMs
+/**
+ * When a message was said, compact: the time of day ("14:32") for today, the day and time ("Nov 30, 14:32") for an earlier one,
+ * with the year when it isn't this one; by [nowMs] and the zone's calendar.
+ */
+fun messageTime(thenMs: Long, nowMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String {
     val time = DateFormat.getTimeInstance(DateFormat.SHORT, locale).apply { timeZone = zone }.format(Date(thenMs))
-    if (d < 60_000) return "just now"
-    if (d < 3_600_000) return "${d / 60_000} min ago"
     val a = Calendar.getInstance(zone).apply { timeInMillis = thenMs }
     val b = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
-    val days = dayNumber(b) - dayNumber(a)
-    return when {
-        days == 0L -> "${d / 3_600_000} h ago"
-        days == 1L -> "Yesterday $time"
-        days < 7 -> "${java.text.SimpleDateFormat("EEE", locale).apply { timeZone = zone }.format(Date(thenMs))} $time"
-        else -> DateFormat.getDateInstance(DateFormat.MEDIUM, locale).apply { timeZone = zone }.format(Date(thenMs))
-    }
+    if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)) return time
+    val day = java.text.SimpleDateFormat(if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR)) "MMM d" else "MMM d, yyyy", locale).apply { timeZone = zone }.format(Date(thenMs))
+    return "$day, $time"
 }
 
-private fun dayNumber(c: Calendar): Long = java.time.Instant.ofEpochMilli(c.timeInMillis).atZone(c.timeZone.toZoneId()).toLocalDate().toEpochDay()
+/** A message's full date and time, for a long press. */
+fun messageDateTime(thenMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale).apply { timeZone = zone }.format(Date(thenMs))
 
 /** [text] as a Markdown quote to open a reply with: each line marked, then a blank line to type under. */
 fun quoteReply(text: String): String = text.trim().lines().joinToString("\n") { "> $it".trimEnd() } + "\n\n"
