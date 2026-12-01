@@ -64,11 +64,11 @@ test('a run is renamed in place, a held permission prompt is allowed from the ap
   expect((await host.client().listPermissions({})).permissions).toEqual([])
 
   // An agent asks the app to show a view: a toast the user opens (it never switches their view by itself).
-  const told = await asLead.openView({ view: 'agent', target: 'repo-fix' })
+  const told = await asLead.openView({ view: 'agent', target: 'repo-lead' })
   expect(told.delivered).toBeGreaterThan(0)
   const toast = page.getByRole('status').filter({ hasText: 'wants to show you' })
   await toast.waitFor({ timeout: 20_000 })
-  expect(await toast.innerText()).toContain("repo-fix's chat")
+  expect(await toast.innerText()).toContain("repo-lead's chat")
   await toast.getByRole('button', { name: 'Open' }).click()
-  await page.getByRole('article', { name: 'repo-fix' }).waitFor({ timeout: 20_000 })
+  await page.getByRole('article', { name: 'repo-lead' }).waitFor({ timeout: 20_000 })
 })
