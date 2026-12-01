@@ -119,8 +119,18 @@ func (d *Daemon) pickIn(r store.Reader, repo, freeOff, kind, tier, model, effort
 		return "", "", invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	if model != "" {
-		if kind == opencode.Kind && !d.goAllowed(r, model) {
+		if !d.goAllowed(r, model) {
 			return "", "", d.goRefusal(r, model)
+		}
+		if kind == claude.Kind && goModel(kind, model) {
+			// Naming a Go model is no way around a Go lockout, its 429 or the canary hold: the chain walk skips these,
+			// and a launch on a held model would fail or bypass the update check.
+			if until, _, err := d.goEntryHold(r, kind, model, d.now()); err != nil {
+				return "", "", err
+			} else if !until.IsZero() {
+				return "", "", invalid("%s is held until %s (the Go meter, its 429 or the Claude Code canary): pick another model or wait for the reset",
+					model, until.UTC().Format(time.RFC3339))
+			}
 		}
 		if effort == "" && !(kind == opencode.Kind && model == opencode.FreeFamily) {
 			effort = d.rt.adapters.ModelEffort(context.Background(), kind, model)
@@ -755,7 +765,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 		case m.Model != "":
 			model = m.Model
-			if a.Kind == opencode.Kind && !d.goAllowed(tx.Reader, model) {
+			if !d.goAllowed(tx.Reader, model) {
 				return d.goRefusal(tx.Reader, model)
 			}
 			// A repo set against free models (freemodels.go) is moved onto none, named or by the `free` family.

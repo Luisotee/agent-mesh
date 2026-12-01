@@ -220,7 +220,15 @@ func main() {
 			f.Close()
 		}
 	}
-	source, printMode, streamIn := "startup", false, false
+	if len(args) == 1 && args[0] == "--version" {
+		v := os.Getenv("FAKECLAUDE_VERSION")
+		if v == "" {
+			v = "2.1.332 (fake)"
+		}
+		fmt.Println(v)
+		return
+	}
+	source, printMode, streamIn, model := "startup", false, false, ""
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "-p":
@@ -243,7 +251,10 @@ func main() {
 		case "--setting-sources":
 			i++
 			sources = args[i]
-		case "--model", "--effort":
+		case "--model":
+			i++
+			model = args[i]
+		case "--effort":
 			i++
 		case "--disallowedTools":
 			// Several values, up to the next flag.
@@ -258,9 +269,23 @@ func main() {
 	}
 	if printMode {
 		prompt := args[len(args)-1]
+		if fail := os.Getenv("FAKECLAUDE_FAIL_MODEL"); fail != "" && fail == model {
+			fmt.Fprintf(os.Stderr, "fakeclaude: model %s failed\n", model)
+			os.Exit(1)
+		}
 		if strings.HasPrefix(prompt, "/compact") {
 			boundary()
 			fmt.Printf("compacted: %s\n", prompt)
+		}
+		if strings.Contains(prompt, "canary-ok") {
+			window := int64(1_000_000)
+			if v := os.Getenv("FAKECLAUDE_WINDOW"); v != "" {
+				window, _ = strconv.ParseInt(v, 10, 64)
+			} else if v := os.Getenv("CLAUDE_CODE_MAX_CONTEXT_TOKENS"); v != "" {
+				window, _ = strconv.ParseInt(v, 10, 64)
+			}
+			fmt.Printf(`{"type":"result","is_error":false,"result":"canary-ok","modelUsage":{%q:{"contextWindow":%d}}}`+"\n", model, window)
+			return
 		}
 		if os.Getenv("FAKECLAUDE_PRINT_FAIL") != "" {
 			fmt.Fprintln(os.Stderr, "fakeclaude: print mode failed")
@@ -543,6 +568,10 @@ func run(line string, next func() string) {
 			hook("PostToolUse", map[string]any{"tool_name": "Bash"})
 		}
 		hook("Stop", map[string]any{"stop_hook_active": false})
+		prompt()
+		return
+	}
+	if strings.HasPrefix(line, "/model ") { // switches the model with no turn, as Claude Code's does
 		prompt()
 		return
 	}

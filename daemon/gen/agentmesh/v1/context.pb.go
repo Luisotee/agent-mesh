@@ -303,8 +303,14 @@ type RootReset struct {
 	// Since when the bootstrap line has been due but not typeable (a user typing): the reset fails after
 	// `root_reset.wait`, so the root is never held for good.
 	BootstrapWaitedSince *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=bootstrap_waited_since,json=bootstrapWaitedSince,proto3" json:"bootstrap_waited_since,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+	// model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+	Model string `protobuf:"bytes,18,opt,name=model,proto3" json:"model,omitempty"`
+	Why   string `protobuf:"bytes,19,opt,name=why,proto3" json:"why,omitempty"`
+	// When `/model <family>` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+	ModelTypedAt  *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=model_typed_at,json=modelTypedAt,proto3" json:"model_typed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RootReset) Reset() {
@@ -452,6 +458,27 @@ func (x *RootReset) GetFocus() string {
 func (x *RootReset) GetBootstrapWaitedSince() *timestamppb.Timestamp {
 	if x != nil {
 		return x.BootstrapWaitedSince
+	}
+	return nil
+}
+
+func (x *RootReset) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *RootReset) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+func (x *RootReset) GetModelTypedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ModelTypedAt
 	}
 	return nil
 }
@@ -656,7 +683,7 @@ const file_agentmesh_v1_context_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x123\n" +
 	"\adone_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x06doneAt\x12=\n" +
 	"\fwaited_since\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vwaitedSince\x12#\n" +
-	"\rtokens_before\x18\r \x01(\x03R\ftokensBefore\"\xcc\x04\n" +
+	"\rtokens_before\x18\r \x01(\x03R\ftokensBefore\"\xb6\x05\n" +
 	"\tRootReset\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03via\x18\x02 \x01(\tR\x03via\x12\x12\n" +
@@ -680,7 +707,10 @@ const file_agentmesh_v1_context_proto_rawDesc = "" +
 	"\x05noted\x18\x0e \x01(\bR\x05noted\x12\x12\n" +
 	"\x04mode\x18\x0f \x01(\tR\x04mode\x12\x14\n" +
 	"\x05focus\x18\x10 \x01(\tR\x05focus\x12P\n" +
-	"\x16bootstrap_waited_since\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x14bootstrapWaitedSince\"\x96\x01\n" +
+	"\x16bootstrap_waited_since\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x14bootstrapWaitedSince\x12\x14\n" +
+	"\x05model\x18\x12 \x01(\tR\x05model\x12\x10\n" +
+	"\x03why\x18\x13 \x01(\tR\x03why\x12@\n" +
+	"\x0emodel_typed_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\fmodelTypedAt\"\x96\x01\n" +
 	"\x0eAgentCompacted\x12\x10\n" +
 	"\x03why\x18\x01 \x01(\tR\x03why\x12\x10\n" +
 	"\x03via\x18\x02 \x01(\tR\x03via\x12#\n" +
@@ -728,13 +758,14 @@ var file_agentmesh_v1_context_proto_depIdxs = []int32{
 	6,  // 7: agentmesh.v1.RootReset.typed_at:type_name -> google.protobuf.Timestamp
 	6,  // 8: agentmesh.v1.RootReset.finished_at:type_name -> google.protobuf.Timestamp
 	6,  // 9: agentmesh.v1.RootReset.bootstrap_waited_since:type_name -> google.protobuf.Timestamp
-	2,  // 10: agentmesh.v1.RootResetRequested.root_reset:type_name -> agentmesh.v1.RootReset
-	2,  // 11: agentmesh.v1.RootResetFinished.root_reset:type_name -> agentmesh.v1.RootReset
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	6,  // 10: agentmesh.v1.RootReset.model_typed_at:type_name -> google.protobuf.Timestamp
+	2,  // 11: agentmesh.v1.RootResetRequested.root_reset:type_name -> agentmesh.v1.RootReset
+	2,  // 12: agentmesh.v1.RootResetFinished.root_reset:type_name -> agentmesh.v1.RootReset
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_context_proto_init() }

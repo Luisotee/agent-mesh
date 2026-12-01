@@ -543,12 +543,17 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	model, effort := compactTarget(a)
 	env := d.cliBaseEnv()
+	if a.Kind == claude.Kind && goModel(a.Kind, model) {
+		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), model, env); err != nil {
+			return false, d.endCompaction(ctx, a, pc, "preparing the OpenCode Go compaction: "+err.Error(), usage.Tokens, 0)
+		}
+	}
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
 		return false, d.endCompaction(ctx, a, pc, "planning its lean session failed: "+err.Error(), usage.Tokens, 0)
 	}
 	req := &adapterv1.PlanCompactRequest{Binary: d.rt.cfg.Binaries[a.Kind], SessionId: a.SessionId, Cwd: a.Worktree,
-		Env: env, Model: model, Effort: effort, Focus: pc.Focus, Lean: lean}
+		Env: env, Model: claudeGoModel(a.Kind, model), Effort: effort, Focus: pc.Focus, Lean: lean}
 	if a.Kind == claude.Kind {
 		if adapter.ReadOnly(a.Role) || a.DenyEdits {
 			req.DenyTools = claude.DenyRules(a.Worktree, a.Repo)

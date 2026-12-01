@@ -61,7 +61,10 @@ type openCodeRuntime struct {
 	costs map[string]string
 	// prices is each listed model's input and output price per 1M tokens (opencode.ModelInfo.Cost), for the Go
 	// "or cheaper than DeepSeek" rule; nil until a listing was read.
-	prices       map[string]goPrice
+	prices map[string]goPrice
+	// windows is each listed model's context window (`opencode.ModelInfo.Limit.Context`): a Claude agent on a Go
+	// model gets it as its window. nil until a listing was read.
+	windows      map[string]int
 	lastWarmFail time.Time
 	lastWarmErr  string
 }
@@ -154,7 +157,11 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 		// What OpenCode reports as each model's cost, for `repos.no_free_models` (freemodels.go).
 		d.rt.openCode.costs = opencode.CostClasses(listing)
 		prices := make(map[string]goPrice, len(listing))
+		windows := make(map[string]int, len(listing))
 		for m, info := range listing {
+			if info.Limit.Context > 0 {
+				windows[m] = info.Limit.Context
+			}
 			if info.Cost.Input != nil && info.Cost.Output != nil {
 				p := goPrice{in: *info.Cost.Input, out: *info.Cost.Output}
 				if info.Cost.Cache.Read != nil {
@@ -168,6 +175,7 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 			}
 		}
 		d.rt.openCode.prices = prices
+		d.rt.openCode.windows = windows
 		if len(listing) > 0 { // an empty listing keeps the last good one
 			d.rt.openCode.listed = make(map[string]bool, len(listing))
 			for m := range listing {

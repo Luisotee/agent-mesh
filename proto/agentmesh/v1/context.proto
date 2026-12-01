@@ -88,6 +88,12 @@ message RootReset {
   // Since when the bootstrap line has been due but not typeable (a user typing): the reset fails after
   // `root_reset.wait`, so the root is never held for good.
   google.protobuf.Timestamp bootstrap_waited_since = 17;
+  // The model family `mesh reset --model` asked for, and why; empty for an automatic reset and a command with no
+  // model (the root keeps its own). Once the reset is finished, `model` is what the root actually runs on.
+  string model = 18;
+  string why = 19;
+  // When `/model <family>` was typed after a `/clear` (a relaunch passes the model on the command line instead).
+  google.protobuf.Timestamp model_typed_at = 20;
 }
 
 // A compaction ran for an agent (live or on a stopped conversation before its reopen).

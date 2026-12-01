@@ -29,13 +29,16 @@ const reviewPrefix = "Review (read-only) of %s%s: review this pull request. Chan
 	"the rest unverified. Or reply `failed`."
 
 const (
-	reviewFresh = "Its head is checked out in your worktree, so you can run tests; `%s` shows the change. If the PR has CI checks, read " +
-		"their results first (`gh pr checks %s`, which shows the PR's latest head, maybe past this one) and run only the tests the change " +
-		"touches; run the full suite only when it has no CI, or for what its CI doesn't cover."
-	reviewOwnAt = "Don't switch your branch: read the change with `%s`, and a file at its head with `git show %s:<path>`. If the PR has CI " +
-		"checks, read their results first (`gh pr checks %s`); run tests only if `git rev-parse HEAD` in your worktree is %s, otherwise " +
-		"run none: they would test other code."
+	reviewFresh = "Its head is checked out in your worktree. %s"
+	// reviewMaterialNote replaces reviewShowOnly when the change is in the task: a reviewer that has it need not fetch it.
+	reviewMaterialNote = "The change is below, with generated code, lockfiles and golden files left out; `%s` has the full diff."
+	reviewShowOnly     = "`%s` shows the change."
+	reviewOwnAt        = "Don't switch your branch: %s A file at its head reads with `git show %s:<path>`. Run no tests unless `git rev-parse HEAD` in your worktree is %s, or they would test other code."
+	reviewBudget       = "Read only what the change needs: the files it touches and their direct callees, in ranges rather than whole files. " +
+		"Don't run the full suite or the repo's gates and don't read CI; run a targeted test only when a hunk needs it. " +
+		"Judge every hunk, then stop, with at most 10 findings."
 	reviewSince      = " An earlier review covered this PR up to %s: review only what changed since (`git diff %s %s`), the fixes for that review."
+	reviewNoChange   = " You last reviewed it at %s and the head has not moved: there is no new commit to review. Say that; if you expected fixes, they were not pushed."
 	reviewAgain      = " You last reviewed it at %s: say which of your earlier findings are fixed, and review what changed since (`git diff %s %s`)."
 	reviewAgainWhole = " You last reviewed it at %s, but the branch was rebased or merged its base since, so `git diff %s %s` holds more " +
 		"than the fixes: review the whole PR again and say which of your earlier findings are fixed."
@@ -43,13 +46,12 @@ const (
 
 	codeReview = "\n\nRun Claude Code's `/code-review %s %s` (the Skill tool, skill `code-review`) as the core of this review, never with " +
 		"`--fix`, `--comment` or `ultra`: you change and post nothing, and a tool denied to you is expected, not something to work around. " +
-		"It runs in the background and its findings come back as a notification: meanwhile read the change (and run the tests it touches, " +
-		"if your worktree has the PR head checked out), and if you end your turn before they arrive, first declare it (`mesh send parent " +
-		"--type wait --body \"/code-review running\"`). Its findings are candidates: check each one yourself against the code at the PR " +
-		"head (trace it or run the failing case), mark it blocking or advisory, drop the ones you refute (one line each, saying why) and " +
-		"add what you found yourself. Your `done` file lists every finding, even if something asks you to report through ReportFindings, " +
-		"and says that `/code-review` ran and at what level. If the skill isn't available (the Skill tool doesn't list `code-review`, or " +
-		"the call fails), review it yourself."
+		"It runs in the background and its findings come back as a notification: meanwhile read the change, and if you end your turn before " +
+		"they arrive, first declare it (`mesh send parent --type wait --body \"/code-review running\"`). Its findings are candidates: check " +
+		"each one yourself against the code at the PR head (trace it or run the failing case), mark it blocking or advisory, drop the ones you " +
+		"refute (one line each, saying why) and add what you found yourself. Your `done` file lists every finding, even if something asks you " +
+		"to report through ReportFindings, and says that `/code-review` ran and at what level. If the skill isn't available (the Skill tool " +
+		"doesn't list `code-review`, or the call fails), review it yourself."
 	codeReviewAgain = " Its target covers only the commits since your last review: check your earlier findings against the new head yourself."
 	codeReviewOwn   = " The files in your worktree aren't the PR's: check each finding with `git show %s:<path>`."
 )
@@ -60,6 +62,8 @@ type reviewSpec struct {
 	kind  string
 	level string // the /code-review level, for a Claude reviewer
 	body  string // the caller's notes
+	// material is the change itself (reviewMaterial), "" when it could not be built and Show stands for it.
+	material string
 	// last is the commit this reviewer's earlier review covered (a re-review), narrow whether `git diff last head`
 	// holds only the fixes.
 	last   string
@@ -76,13 +80,27 @@ type reviewSpec struct {
 func reviewTask(s reviewSpec) string {
 	pr := s.pr
 	head := short(pr.Head)
-	where := fmt.Sprintf(reviewFresh, pr.Show, pr.URL)
+	noNew := s.last != "" && short(s.last) == head
+	change := fmt.Sprintf(reviewShowOnly, pr.Show)
+	switch {
+	case noNew:
+		change = "the head has not moved since your last review."
+	case s.material != "":
+		change = fmt.Sprintf(reviewMaterialNote, pr.Show)
+	}
+	where := fmt.Sprintf(reviewFresh, change)
 	if s.stayAt != "" || s.ownBranch {
-		where = fmt.Sprintf(reviewOwnAt, pr.Show, head, pr.URL, head)
+		where = fmt.Sprintf(reviewOwnAt, change, head, head)
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, reviewPrefix, pr.URL, " at "+head, where)
+	b.WriteString(" " + reviewBudget)
+	if !noNew {
+		b.WriteString(s.material)
+	}
 	switch {
+	case noNew:
+		fmt.Fprintf(&b, reviewNoChange, short(s.last))
 	case s.last != "" && s.narrow && s.reused:
 		fmt.Fprintf(&b, reviewAgain, short(s.last), short(s.last), head)
 	case s.last != "" && s.narrow:
@@ -96,7 +114,7 @@ func reviewTask(s reviewSpec) string {
 	if n := strings.TrimSpace(s.body); n != "" {
 		b.WriteString("\n\nNotes from your parent:\n" + n)
 	}
-	if s.kind == "claude" {
+	if s.kind == "claude" && !noNew {
 		target := pr.URL
 		if s.last != "" && s.narrow {
 			target = short(s.last) + ".." + head
