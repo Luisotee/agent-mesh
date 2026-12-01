@@ -225,4 +225,30 @@ public interface ListToolsResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAddedBytes(int index);
+
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorInfo> 
+      getConnectorsList();
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.ConnectorInfo getConnectors(int index);
+  /**
+   * <pre>
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
+   */
+  int getConnectorsCount();
 }

@@ -56,4 +56,45 @@ public interface AddToolsResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAddedBytes(int index);
+
+  /**
+   * <pre>
+   * What the add did beyond the names, e.g. that claude.ai connectors load together.
+   * </pre>
+   *
+   * <code>repeated string notes = 4 [json_name = "notes"];</code>
+   * @return A list containing the notes.
+   */
+  java.util.List<java.lang.String>
+      getNotesList();
+  /**
+   * <pre>
+   * What the add did beyond the names, e.g. that claude.ai connectors load together.
+   * </pre>
+   *
+   * <code>repeated string notes = 4 [json_name = "notes"];</code>
+   * @return The count of notes.
+   */
+  int getNotesCount();
+  /**
+   * <pre>
+   * What the add did beyond the names, e.g. that claude.ai connectors load together.
+   * </pre>
+   *
+   * <code>repeated string notes = 4 [json_name = "notes"];</code>
+   * @param index The index of the element to return.
+   * @return The notes at the given index.
+   */
+  java.lang.String getNotes(int index);
+  /**
+   * <pre>
+   * What the add did beyond the names, e.g. that claude.ai connectors load together.
+   * </pre>
+   *
+   * <code>repeated string notes = 4 [json_name = "notes"];</code>
+   * @param index The index of the element to return.
+   * @return The notes at the given index.
+   */
+  com.google.protobuf.ByteString
+      getNotesBytes(int index);
 }
