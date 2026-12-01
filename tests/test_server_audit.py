@@ -146,6 +146,46 @@ def test_changes_nothing_and_calls_no_write_command(host):
     assert any(line.startswith("apt-get -s ") for line in recorded)
 
 
+def test_a_failed_nft_is_not_checked_not_empty(tmp_path, host):
+    """A command that fails (no root) says so: an empty section must never read as 'no rules'."""
+    run, _ = host
+    failing = tmp_path / "failing"
+    failing.mkdir()
+    for tool in PLAIN:
+        real = shutil.which(tool)
+        if real:
+            (failing / tool).symlink_to(real)
+    (failing / "nft").write_text("#!/bin/sh\nexit 1\n")
+    (failing / "nft").chmod(0o755)
+    out = run({"PATH": str(failing)}).stdout
+    assert re.search(r"-- nft\n\(needs root\)", out)
+
+
+def test_sbin_is_searched_for_commands():
+    """A non-root ssh session lacks /usr/sbin in PATH: the script adds it, so sshd or ufw there are found."""
+    assert re.search(r'^\[ -n "\$\{COLLECT_ROOT:-\}" \] \|\| PATH="\$PATH:/usr/local/sbin:/usr/sbin:/sbin"', COLLECT.read_text(), re.M)
+
+
+def test_a_cut_list_says_so(tmp_path, host):
+    """More setuid files than the cap: the list is cut and says so, never looks complete."""
+    run, _ = host
+    usr = tmp_path / "root" / "usr" / "bin"
+    usr.mkdir(parents=True)
+    for i in range(85):
+        f = usr / f"su{i}"
+        f.write_text("")
+        f.chmod(0o4755)
+    assert "(truncated at 80 lines)" in run().stdout
+
+
+def test_non_root_run_names_the_sections_it_could_not_read(host):
+    run, _ = host
+    if os.getuid() == 0:
+        pytest.skip("this test needs a non-root user")
+    out = run().stdout
+    assert out.count("needs root") >= 4  # keys, logins, tls, filesystem at least
+
+
 def test_skips_what_it_cannot_run_and_says_so(tmp_path, host):
     """With none of the optional tools installed, every section still prints and names what is missing."""
     run, calls = host
@@ -171,7 +211,7 @@ def test_script_has_no_write_or_network_commands():
     text = "\n".join(l for l in COLLECT.read_text().splitlines() if not l.lstrip().startswith("#"))
     for banned in (r"\bcurl\b", r"\bwget\b", r"\bnc\b", r"\bscp\b", r"(?m)(^\s*|[;|&]\s*)ssh\s", r"\brm\s", r"\bchmod\b", r"\bchown\b",
                    r"systemctl\s+(start|stop|restart|enable|disable)", r"apt-get\s+(install|upgrade|remove)",
-                   r"docker\s+(run|exec|rm|stop|kill)", r"sysctl\s+-w", r"\btee\b"):
+                   r"docker\s+(run|exec|rm|stop|kill)", r"sysctl\s+-w", r"\btee\b", r"-delete\b", r"-exec\b", r"sed\s+-i"):
         assert not re.search(banned, text), banned
     # the only apt-get is the simulated dist-upgrade
     assert all(" -s " in l for l in text.splitlines() if "apt-get" in l and "have apt-get" not in l)
