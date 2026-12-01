@@ -520,12 +520,8 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 		return nil, err
 	}
 	if forwarded {
+		d.refreshKnowledgeSoon() // the home's store may have just become (non-)empty: learn it now, not in ten minutes
 		return connect.NewResponse(out), nil
-	}
-	if h, _ := r.ListKnowledgeHosts(); len(h) >= knowledgeMaxHosts {
-		if _, err := r.GetKnowledgeHost(name); err != nil {
-			return nil, failedPrecondition("the knowledge store holds %d hosts already", knowledgeMaxHosts)
-		}
 	}
 	out = &v1.SetKnowledgeHostResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetKnowledgeHostProcedure, out, func(t *store.Tx) error {
@@ -534,6 +530,8 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 		// The secret that holds the host's ssh key belongs to the secrets feature: an edit keeps it.
 		if old, err := t.Reader.GetKnowledgeHost(name); err == nil {
 			h.SshSecret = old.SshSecret
+		} else if all, _ := t.Reader.ListKnowledgeHosts(); len(all) >= knowledgeMaxHosts {
+			return failedPrecondition("the knowledge store holds %d hosts already", knowledgeMaxHosts)
 		}
 		if err := t.PutKnowledgeHost(h); err != nil {
 			return err
@@ -570,6 +568,7 @@ func (d *Daemon) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v
 		return nil, err
 	}
 	if forwarded {
+		d.refreshKnowledgeSoon() // the home's store may have just become (non-)empty: learn it now, not in ten minutes
 		return connect.NewResponse(out), nil
 	}
 	out = &v1.DeleteKnowledgeHostResponse{Name: name}
@@ -622,15 +621,16 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 		return nil, err
 	}
 	if forwarded {
+		d.refreshKnowledgeSoon() // the home's store may have just become (non-)empty: learn it now, not in ten minutes
 		return connect.NewResponse(out), nil
-	}
-	if n, _ := r.ListKnowledgeNotes(); len(n) >= knowledgeMaxNotes {
-		if _, err := r.GetKnowledgeNote(name); err != nil {
-			return nil, failedPrecondition("the knowledge store holds %d notes already", knowledgeMaxNotes)
-		}
 	}
 	out = &v1.SetKnowledgeNoteResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetKnowledgeNoteProcedure, out, func(t *store.Tx) error {
+		if _, err := t.Reader.GetKnowledgeNote(name); err != nil {
+			if all, _ := t.Reader.ListKnowledgeNotes(); len(all) >= knowledgeMaxNotes {
+				return failedPrecondition("the knowledge store holds %d notes already", knowledgeMaxNotes)
+			}
+		}
 		n := &v1.KnowledgeNote{Name: name, About: strings.TrimSpace(m.About), Body: m.Body, Kinds: kinds, UpdatedAt: tsOf(t.Now())}
 		if err := t.PutKnowledgeNote(n); err != nil {
 			return err
@@ -667,6 +667,7 @@ func (d *Daemon) DeleteKnowledgeNote(ctx context.Context, req *connect.Request[v
 		return nil, err
 	}
 	if forwarded {
+		d.refreshKnowledgeSoon() // the home's store may have just become (non-)empty: learn it now, not in ten minutes
 		return connect.NewResponse(out), nil
 	}
 	out = &v1.DeleteKnowledgeNoteResponse{Name: name}
