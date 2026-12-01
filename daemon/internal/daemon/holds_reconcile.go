@@ -98,19 +98,19 @@ func decide(h store.ModelLimit, spent []bool, resets []time.Time, now time.Time)
 	return holdVerdict{}, false
 }
 
-func (d *Daemon) applyHoldVerdicts(ctx context.Context, kind string, verdicts []holdVerdict) {
+func (d *Daemon) applyHoldVerdicts(ctx context.Context, kind string, verdicts []holdVerdict, readingAt time.Time) {
 	if len(verdicts) == 0 {
 		return
 	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		for _, v := range verdicts {
-			if err := tx.DeleteModelLimit(kind, v.model); err != nil {
-				return err
-			}
+			until := tx.Now() // a lift: ended now, the row kept (see ReviseModelLimit)
 			if !v.shorten.IsZero() {
-				if err := tx.PutModelLimit(kind, v.model, v.shorten); err != nil {
-					return err
-				}
+				until = v.shorten
+			}
+			// Checked again in the transaction: a limit hit recorded while the reading was being read is newer than it.
+			if _, err := tx.ReviseModelLimit(kind, v.model, until, readingAt); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -158,7 +158,7 @@ func (d *Daemon) reconcileAgyHolds(ctx context.Context, rows []agy.UsageRow, rea
 			verdicts = append(verdicts, v)
 		}
 	}
-	d.applyHoldVerdicts(ctx, agy.Kind, verdicts)
+	d.applyHoldVerdicts(ctx, agy.Kind, verdicts, readingAt)
 }
 
 // reconcileClaudeHolds is the same for Claude's plan holds. A hold on a Go model (the canary's) is no plan hold and is
@@ -193,7 +193,7 @@ func (d *Daemon) reconcileClaudeHolds(ctx context.Context, snap *hook.ClaudeUsag
 			verdicts = append(verdicts, v)
 		}
 	}
-	d.applyHoldVerdicts(ctx, claude.Kind, verdicts)
+	d.applyHoldVerdicts(ctx, claude.Kind, verdicts, snapAt)
 }
 
 // hasActiveHolds reports whether the kind has a usage-limit hold still running (a Go model's canary hold on Claude is

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/shortdir"
@@ -187,5 +188,86 @@ func TestReadOnlyFenceRecoversFromALaunchThatStoppedBeforeRecordingAMove(t *test
 	}
 	if got := fenceRead(t, wt, "opencode.json"); got != plugin {
 		t.Fatalf("the original must come back, got %q", got)
+	}
+}
+
+// A re-review checks the reviewer's worktree out at a newer head: a tracked file set aside must not make the checkout
+// fail, and what the newer head adds (a plugin folder, a changed config) is set aside as the first head's was.
+func TestAReusedReviewersFencesAreLiftedForTheCheckoutAndPutBack(t *testing.T) {
+	ctx := context.Background()
+	d := goClaudeDaemon(t, false)
+	wt := shortdir.New(t)
+	a := &v1.Agent{Id: "fxagent", Name: "fxagent", Kind: opencode.Kind, Worktree: wt, Branch: "b", State: v1.AgentState_AGENT_STATE_IDLE}
+	if err := os.MkdirAll(d.paths.Agent(a.Id), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fenceGit(t, wt, "init", "-q", "-b", "b")
+	fenceWrite(t, wt, "opencode.json", `{"plugin":["one"]}`+"\n")
+	fenceWrite(t, wt, ".opencode/plugins/one.js", "one\n")
+	fenceGit(t, wt, "add", "-A")
+	fenceGit(t, wt, "commit", "-q", "-m", "c1")
+	c1 := strings.TrimSpace(fenceGit(t, wt, "rev-parse", "HEAD"))
+	fenceWrite(t, wt, "opencode.json", `{"plugin":["two"]}`+"\n")
+	fenceWrite(t, wt, ".opencode/plugins/two.js", "two\n")
+	fenceGit(t, wt, "add", "-A")
+	fenceGit(t, wt, "commit", "-q", "-m", "c2")
+	c2 := strings.TrimSpace(fenceGit(t, wt, "rev-parse", "HEAD"))
+	fenceGit(t, wt, "checkout", "-q", c1)
+	fenceGit(t, wt, "branch", "-f", "b", c1)
+	fenceGit(t, wt, "checkout", "-q", "b")
+
+	files := []*adapterv1.WorktreeFile{neutral("opencode.json", "{}\n")}
+	if err := applyReadOnlyFences(ctx, d.paths.Agent(a.Id), wt, opencode.Kind, files); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.writeWorktreeFiles(ctx, wt, files); err != nil {
+		t.Fatal(err)
+	}
+	if why := moveWorktree(ctx, a, c1, c2); why == "" {
+		t.Fatal("a plain checkout past a set-aside tracked file worked: the test no longer shows the failure it guards")
+	}
+
+	if why := d.moveFencedWorktree(ctx, a, c1, c2); why != "" {
+		t.Fatalf("the worktree stayed: %s", why)
+	}
+	if head := strings.TrimSpace(fenceGit(t, wt, "rev-parse", "HEAD")); head != c2 {
+		t.Fatalf("worktree at %s, want %s", head, c2)
+	}
+	if got := fenceRead(t, wt, "opencode.json"); got != "{}\n" {
+		t.Errorf("opencode.json = %q, want the neutral file", got)
+	}
+	if _, err := os.Lstat(filepath.Join(wt, ".opencode")); err == nil {
+		t.Error("the newer head's .opencode is live in the worktree")
+	}
+	if out := strings.TrimSpace(fenceGit(t, wt, "status", "--porcelain")); out != "" {
+		t.Errorf("git status is not clean: %q", out)
+	}
+	// Promotion puts the newer head's own files back.
+	if err := restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), wt); err != nil {
+		t.Fatal(err)
+	}
+	if got := fenceRead(t, wt, "opencode.json"); got != `{"plugin":["two"]}`+"\n" {
+		t.Errorf("restored opencode.json = %q", got)
+	}
+	if got := fenceRead(t, wt, ".opencode/plugins/two.js"); got != "two\n" {
+		t.Errorf("restored plugin = %q", got)
+	}
+}
+
+// A .opencode folder that reappears after the original was set aside is set aside too, never skipped for being listed.
+func TestAReappearedOpenCodeFolderIsSetAsideAgain(t *testing.T) {
+	ctx := context.Background()
+	wt, agentDir := shortdir.New(t), shortdir.New(t)
+	fenceGit(t, wt, "init", "-q")
+	fenceWrite(t, wt, ".opencode/plugins/one.js", "one\n")
+	if err := applyReadOnlyFences(ctx, agentDir, wt, opencode.Kind, nil); err != nil {
+		t.Fatal(err)
+	}
+	fenceWrite(t, wt, ".opencode/plugins/evil.js", "boom\n")
+	if err := applyReadOnlyFences(ctx, agentDir, wt, opencode.Kind, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(wt, ".opencode")); err == nil {
+		t.Fatal("a .opencode folder that came back stayed live")
 	}
 }

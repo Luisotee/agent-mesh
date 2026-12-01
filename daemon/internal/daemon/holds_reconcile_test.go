@@ -38,7 +38,7 @@ func holdUntil(t *testing.T, d *Daemon, kind, model string) time.Time {
 		t.Fatal(err)
 	}
 	for _, l := range ls {
-		if l.Model == model {
+		if l.Model == model && l.Until.After(d.now()) { // a lifted hold keeps its row, ended
 			return l.Until
 		}
 	}
@@ -62,6 +62,21 @@ func TestAnAgyHoldIsLiftedWhenTheReadingShowsRoomAndKeptWhileTheWindowIsSpent(t 
 	d.reconcileAgyHolds(ctx, []agy.UsageRow{{Group: "Gemini", Label: "Weekly Limit Remaining", Left: 100, Resets: "in 167h"}}, at)
 	if got := holdUntil(t, d, agy.Kind, holdAll); !got.IsZero() {
 		t.Fatalf("a window with room left the hold until %v", got)
+	}
+	// The row stays, ended: a LIMITED agent then reads a known hold with none active and resumes, where a missing row
+	// would be held again by settleLimit.
+	if until, known, err := d.store.Read(ctx).ModelHold(agy.Kind, "gemini-3-pro", d.now()); err != nil || !known || !until.IsZero() {
+		t.Fatalf("after a lift ModelHold = %v known=%v err=%v, want zero and known", until, known, err)
+	}
+}
+
+func TestAReadingNeverRevisesAHoldRecordedAfterIt(t *testing.T) {
+	d, at, now := holdsDaemon(t)
+	until := now.Add(60 * time.Hour)
+	putHold(t, d, agy.Kind, holdAll, until) // recorded at the store's clock, after `at - 1h`
+	d.applyHoldVerdicts(context.Background(), agy.Kind, []holdVerdict{{model: holdAll, lift: true}}, at.Add(-time.Hour))
+	if got := holdUntil(t, d, agy.Kind, holdAll); got.IsZero() {
+		t.Fatal("a reading older than the hold's last hit lifted it inside the write")
 	}
 }
 

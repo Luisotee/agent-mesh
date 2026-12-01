@@ -324,6 +324,9 @@ const repoWrite = (command, cwd, repo, allow) => {
       // `chmod MODE path…` and `chown OWNER path…` name their first word no path (unless a `--reference` stands for it).
       const paths = (cmd === "chmod" || cmd === "chown") && plain.length >= 2 && !flag(/^--reference(=|$)/) ? plain.slice(1) : plain
       hit = paths.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+      // `mv -t DIR a b` moves into DIR, which the words after the flags never name.
+      const t = cmd === "mv" ? targetDir(args) : undefined
+      if (!hit && t) hit = [resolve(t, dir, known)].find(inRepo) || ""
     }
     return hit ? cmd + " " + hit : ""
   })

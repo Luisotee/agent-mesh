@@ -285,7 +285,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			extra["enabledPlugins"] = merged
 		}
 	}
-	if ReadOnly(m.Role) && adapter.IsolatedWorktree(m.Cwd, m.Repo) { // never the user's own checkout: its rules are trusted
+	if ReadOnly(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo, m.Env) { // never the user's own checkout: its rules are trusted
 		if ex := claudeMdExcludes(m.Cwd, m.Repo); len(ex) > 0 {
 			extra["claudeMdExcludes"] = ex
 		}

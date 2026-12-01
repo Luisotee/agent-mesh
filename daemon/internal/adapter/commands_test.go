@@ -57,3 +57,15 @@ func TestMergeCommandsDoesNotLetALaterNameShadowAnEarlierAlias(t *testing.T) {
 		t.Errorf("%v", out)
 	}
 }
+
+func TestFencedWorktreeSkipsTheMainCheckoutAndAPeersSharedOne(t *testing.T) {
+	if !FencedWorktree("/wt", "/repo", nil) {
+		t.Error("a worktree of its own is fenced")
+	}
+	if FencedWorktree("/repo", "/repo", nil) {
+		t.Error("the user's main checkout is never fenced")
+	}
+	if FencedWorktree("/peers/x", "/clone", map[string]string{TrustedCheckoutEnv: "1"}) {
+		t.Error("a peer's checkout, shared by its askers, is not fenced")
+	}
+}
