@@ -68,6 +68,9 @@ export function buildTrees(runs: Record<string, Run>, agents: Record<string, Age
 
 const runTime = (r: Run) => Number(r.createdAt?.seconds ?? 0n)
 
+/** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
+export const isLead = (a: Pick<Agent, 'role' | 'plain'>) => a.role === AgentRole.ROOT && !a.plain
+
 export const ROLE_LABEL: Record<AgentRole, string> = {
   [AgentRole.UNSPECIFIED]: 'agent',
   [AgentRole.ROOT]: 'lead',
@@ -75,6 +78,9 @@ export const ROLE_LABEL: Record<AgentRole, string> = {
   [AgentRole.ASKER]: 'asker',
   [AgentRole.REVIEWER]: 'reviewer',
 }
+
+/** What an agent is, in a word: a plain agent is an "agent", not a "lead". */
+export const roleLabel = (a: Pick<Agent, 'role' | 'plain'>): string => (a.plain ? 'agent' : (ROLE_LABEL[a.role] ?? 'agent'))
 
 /** A plain sentence for what an agent is doing, for the tree row. */
 export type ExitKind = 'finished' | 'stopped' | 'failed'

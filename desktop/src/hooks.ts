@@ -3,9 +3,9 @@ import type { AgentWait } from './gen/agentmesh/v1/mesh_pb'
 import type { HostView } from './dock'
 import type { HostRuntime } from './model'
 import { joinWaiting } from './derive'
-import type { SidebarHost } from './sidebar'
+import { groupsOf, type SidebarHost } from './sidebar'
 import type { HostState } from './store'
-import { appKeys, type KeyedCommand } from './prefs'
+import { appKeys, jsonOf, type KeyedCommand } from './prefs'
 
 /** The current time, ticking every `everyMs`, for a label like "12 s ago". */
 export function useNow(everyMs = 10_000): number {
@@ -57,7 +57,7 @@ function sidebarHost(h: HostRuntime, s: HostState, prev?: { from: HostState; out
   const down = up ? undefined : `${h.info.name} is ${CONN_WORD[s.conn.kind] ?? s.conn.kind}${s.conn.kind === 'reconnecting' || s.conn.kind === 'stopped' ? `: ${'error' in s.conn ? s.conn.error : s.conn.message}` : ''}`
   const loading = !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready')
   const here = h.info.kind === 'state-dir' || !!h.info.here
-  if (prev && f && prev.out.here === here && prev.out.loading === loading && f.runs === s.runs && f.agents === s.agents && f.waiting === s.waiting && prev.out.up === up && prev.out.down === down && prev.out.hostName === h.info.name) return prev.out
+  if (prev && f && prev.out.here === here && prev.out.loading === loading && f.runs === s.runs && f.agents === s.agents && f.waiting === s.waiting && f.settings === s.settings && prev.out.up === up && prev.out.down === down && prev.out.hostName === h.info.name) return prev.out
   return {
     hostId: h.info.id,
     hostName: h.info.name,
@@ -68,6 +68,7 @@ function sidebarHost(h: HostRuntime, s: HostState, prev?: { from: HostState; out
     runs: s.runs,
     agents: s.agents,
     waiting: new Set(joinWaiting(s.waiting, s.runs, s.agents).map((w) => w.agent.id)),
+    groups: groupsOf(jsonOf(s.settings['projects.groups'])),
   }
 }
 

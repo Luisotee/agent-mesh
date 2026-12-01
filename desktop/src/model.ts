@@ -21,7 +21,12 @@ import { LAYOUT_KEY, layoutOf, parseLayout, pruneHost, restoreOf } from './layou
 import { agentProject } from './sidebar'
 import { repoName, type JumpTarget } from './derive'
 import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } from './shells'
-import { closeShell as callCloseShell, listShells, openShell, spawnAgent, startRun, stopRun } from './actions'
+import { closeShell as callCloseShell, listShells, openShell, promptAgent, setSetting, spawnAgent, startRun, stopRun } from './actions'
+import { draftProject, draftTabId, isDraftTab, slugOf, titleOf, type Draft, type DraftRole, type DraftSend } from './drafts'
+import { groupsOf } from './sidebar'
+import { refusal } from './models'
+import { jsonOf } from './prefs'
+import type { JsonValue } from '@bufbuild/protobuf'
 import type { Shell } from './gen/agentmesh/v1/mesh_pb'
 import type { DockNewAgents } from './prefs'
 
@@ -160,13 +165,10 @@ export interface AppState extends WorkspaceState {
   messageTo?: { hostId: string; agentId: string }
   /** The Rewind dialog, for this agent (its chat shows it: the prompts are the chat's). */
   rewindFor?: { hostId: string; agentId: string }
-  /** The New workspace dialog is open. */
-  workspaceOpen: boolean
-  /** The run the New workspace dialog opens on (the palette's "Add an agent to the run"); unset: a new run. */
-  workspaceRun?: string
-  /** The project the New workspace dialog opens on (a project's "New lead here"), and its host (unset: the selected one). */
-  workspaceRepo?: string
-  workspaceHost?: string
+  /** The chats not started yet (`drafts.ts`), by their tab's agent id: device-local, nothing is on a host until the first message. */
+  drafts: Record<string, Draft>
+  /** The New super project dialog is open for this project (it starts the group). */
+  superFor?: { hostId: string; repo: string }
   /** What the settings screen is filtered by when it opens (the palette's "Keyboard shortcuts"). */
   settingsQuery: string
   /** A queued prompt taken back to edit, for its agent's composer to take (and clear). */
@@ -214,10 +216,20 @@ export interface AppModel {
   /** Starts a shell in a project's folder and opens its tab. */
   newShell(hostId: string, repo: string): Promise<void>
   /**
-   * Starts a plain agent in a project: the CLI as the user's own conversation, like running it in a terminal (a run of its
-   * own, a root with no task, in a worktree on a branch of its own), and opens its chat. The host says why it can't.
+   * Opens an empty chat as a tab: a lead, a plain agent (the CLI as the user's own conversation, like running it in a terminal)
+   * or one more worker of a run. Nothing is created on the host until `sendDraft`.
    */
-  newAgent(hostId: string, repo: string, kind: string): Promise<void>
+  openDraft(hostId: string, at: { role: DraftRole; kind?: string; repo?: string; group?: string; runId?: string }): void
+  /**
+   * The first message of a draft: starts the run (a worker's has one) and the agent with the choices made by the composer, then
+   * the tab becomes the agent's chat. The host says why it can't (the draft stays), and a run made for it is stopped again.
+   */
+  sendDraft(draftId: string, send: DraftSend): Promise<void>
+  /** Opens (or, undefined, closes) the dialog that makes a super project of repos, starting with this one. */
+  openSuperProject(hostId: string, repo: string): void
+  closeSuperProject(): void
+  /** Takes a super project off the host's `projects.groups` (its repos stay projects). */
+  removeSuperProject(hostId: string, name: string): Promise<void>
   /** Ends a shell (the host stops it) and closes its tab. */
   endShell(hostId: string, shellId: string): Promise<void>
   /** Answers the close question: `keep` closes the tab and leaves the shell running; else the question goes away. */
@@ -260,8 +272,6 @@ export interface AppModel {
   openMessage(to: { hostId: string; agentId: string } | undefined): void
   /** Opens (or, undefined, closes) the Rewind dialog of an agent. */
   openRewind(of: { hostId: string; agentId: string } | undefined): void
-  /** Opens the New workspace dialog: on a run (to add an agent to it) or a project (to start a lead there), on a host. */
-  openWorkspace(open: boolean, runId?: string, at?: { hostId: string; repo: string }): void
   openPairing(open: boolean): void
   /** Shows or hides the grid of every live agent. */
   openWatch(open: boolean): void
@@ -301,6 +311,7 @@ export interface Notice {
 
 let viewSeq = 0
 let noticeSeq = 0
+let draftSeq = 0
 
 /**
  * An agent or the CLI asked the app to show a view. It never switches the user's view by itself: it is a toast they open or
@@ -380,7 +391,7 @@ export function setupMessage(e: unknown): string {
 
 /** The app's own state: which hosts, and what is selected. Everything else lives on a host. */
 export function createAppModel(api: DesktopApi): AppModel {
-  const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, hidden: {}, closedTabs: [], panelOpen: true, workspaceOpen: false, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
+  const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, usageOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, hidden: {}, closedTabs: [], panelOpen: true, drafts: {}, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
   const set = store.setState
   // What the tray shows: how many things wait on the user across the hosts, and what closing the window does
   // (the first host's `app.tray.close_to_tray`: the tray is the app's, not one host's).
@@ -564,7 +575,15 @@ export function createAppModel(api: DesktopApi): AppModel {
     setPanel: (panelOpen) => set({ panelOpen }),
     openMessage: (messageTo) => set({ messageTo }),
     openRewind: (rewindFor) => set({ rewindFor }),
-    openWorkspace: (workspaceOpen, runId, at) => set({ workspaceOpen, workspaceRun: workspaceOpen ? runId : undefined, workspaceRepo: workspaceOpen ? at?.repo : undefined, workspaceHost: workspaceOpen ? at?.hostId : undefined }),
+    openSuperProject: (hostId, repo) => set({ superFor: { hostId, repo } }),
+    closeSuperProject: () => set({ superFor: undefined }),
+    removeSuperProject: async (hostId, name) => {
+      const h = store.getState().hosts.find((x) => x.info.id === hostId)
+      if (!h) return
+      const groups = groupsOf(jsonOf(h.store.getState().settings['projects.groups']))
+      const { [name]: _gone, ...rest } = groups
+      await setSetting(h.client, 'projects.groups', rest as JsonValue)
+    },
     openPairing: (open) => set({ pairOpen: open, settingsOpen: false, watchOpen: false, usageOpen: false }),
     openWatch: (open) => set({ watchOpen: open, settingsOpen: false, pairOpen: false, usageOpen: false }),
     openUsage: (open) => set({ usageOpen: open, settingsOpen: false, pairOpen: false, watchOpen: false }),
@@ -602,20 +621,58 @@ export function createAppModel(api: DesktopApi): AppModel {
       set((s) => ({ shells: { ...s.shells, [hostId]: [...(s.shells[hostId] ?? []).filter((x) => x.id !== shell.id), shell] } }))
       model.selectAgent(hostId, shellTabId(shell.id))
     },
-    newAgent: async (hostId, repo, kind) => {
-      const h = store.getState().hosts.find((x) => x.info.id === hostId)
-      if (!h) throw new Error('That host is gone')
-      const run = await startRun(h.client, `${kind} in ${repoName(repo)}`)
-      if (!run.run) throw new Error('the host started no run')
+    openDraft: (hostId, at) => {
+      const id = draftTabId(++draftSeq)
+      const draft: Draft = { id, hostId, role: at.role, kind: at.kind ?? '', repo: at.repo ?? '', group: at.group ?? '', runId: at.runId ?? '' }
+      set((s) => ({ drafts: { ...s.drafts, [id]: draft } }))
+      model.selectAgent(hostId, id, 'chat')
+    },
+    sendDraft: async (draftId, send) => {
+      const d = store.getState().drafts[draftId]
+      const h = d && store.getState().hosts.find((x) => x.info.id === d.hostId)
+      if (!d || !h) throw new Error('That chat is gone')
+      const text = send.text.trim()
+      if (!text) return
+      const kind = send.kind || d.kind
+      const plain = d.role === 'agent'
+      // A worker joins its run; a lead or a plain agent makes one, titled by the host from the first message once it has read it.
+      const run = d.role === 'worker' ? undefined : await startRun(h.client, titleOf(text), undefined, true)
+      const runId = d.role === 'worker' ? d.runId : run?.run?.id
+      if (!runId) throw new Error('the host started no run')
+      let started = false
       try {
-        const res = await spawnAgent(h.client, { runId: run.run.id, repo, slug: kind, role: AgentRole.ROOT, kind, tier: '', model: '', effort: '', task: '', plain: true })
+        const role = plain ? AgentRole.ROOT : d.role === 'lead' ? AgentRole.ROOT : AgentRole.WORKER
+        const res = await spawnAgent(h.client, {
+          runId,
+          repo: d.repo,
+          group: d.group || undefined,
+          slug: plain ? kind : d.role === 'lead' ? 'lead' : slugOf(text, 'worker'),
+          role,
+          kind,
+          tier: '',
+          model: send.model ?? '',
+          effort: send.effort ?? '',
+          task: plain ? '' : text,
+          plain,
+          base: send.base,
+          launch: send.launch,
+        })
         if (!res.agent) throw new Error('the host started no agent')
         // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
-        if (res.agent.runId && res.agent.runId !== run.run.id) await stopRun(h.client, run.run.id).catch(() => {})
-        model.selectAgent(hostId, res.agent.id, 'chat')
+        if (run?.run && res.agent.runId && res.agent.runId !== run.run.id) await stopRun(h.client, run.run.id).catch(() => {})
+        started = true
+        // Put them in the host's state now, so the tab doesn't say "not on this host" until the event arrives.
+        const agent = res.agent
+        h.store.setState((st) => ({ agents: { ...st.agents, [agent.id]: agent }, runs: run?.run ? { ...st.runs, [run.run.id]: run.run } : st.runs }))
+        model.selectAgent(d.hostId, res.agent.id, 'chat')
+        model.closeTab({ hostId: d.hostId, agentId: draftId }, true)
+        // A plain agent has no task: its first message is a prompt, which the host queues until the CLI is up. The agent is
+        // running by now, so a refusal is told, not undone (stopping its run would kill it, and a retry would start a second).
+        if (plain) await promptAgent(h.client, res.agent.id, text).catch((e: unknown) => model.notify(`The agent started, but its first message was not sent: ${refusal(e)}`, 'error'))
       } catch (e) {
-        // A run with no agent is nothing to keep: a refused spawn (a cap, a missing terminal host) must not leave one behind per click.
-        await stopRun(h.client, run.run.id).catch(() => {})
+        if (started) throw e
+        // A run with no agent is nothing to keep: a refused spawn (a cap, a missing terminal host) must not leave one behind per try.
+        if (run?.run) await stopRun(h.client, run.run.id).catch(() => {})
         throw e
       }
     },
@@ -655,7 +712,13 @@ export function createAppModel(api: DesktopApi): AppModel {
         set({ closingShell: ref })
         return
       }
-      set((s) => ({ ...closeTab(s, ref, projectOfTab(s)), closedTabs: s.tabs.some((t) => tabKey(t) === tabKey(ref)) ? [...s.closedTabs.filter((t) => tabKey(t) !== tabKey(ref)), ref].slice(-20) : s.closedTabs }))
+      set((s) => {
+        const draft = isDraftTab(ref.agentId)
+        const { [ref.agentId]: _draft, ...drafts } = s.drafts
+        // A draft closed is gone (there is nothing on a host to open again); any other tab can be reopened.
+        const closed = !draft && s.tabs.some((t) => tabKey(t) === tabKey(ref)) ? [...s.closedTabs.filter((t) => tabKey(t) !== tabKey(ref)), ref].slice(-20) : s.closedTabs
+        return { ...closeTab(s, ref, projectOfTab(s)), closedTabs: closed, drafts: draft ? drafts : s.drafts }
+      })
     },
     moveTab: (ref, to) =>
       set((s) => {
@@ -716,6 +779,8 @@ export function createAppModel(api: DesktopApi): AppModel {
 function projectOfTab(s: AppState): (t: TabRef) => string | undefined {
   const agentsOf = (hostId: string) => s.hosts.find((h) => h.info.id === hostId)?.store.getState().agents
   return (t) => {
+    const draft = s.drafts[t.agentId]
+    if (draft) return draftProject(draft)
     if (!isShellTab(t.agentId)) return agentProject(t.hostId, agentsOf(t.hostId), t.agentId)
     const shell = s.shells[t.hostId]?.find((x) => x.id === shellIdOf(t.agentId))
     return shell ? shellProject(t.hostId, shell) : undefined
