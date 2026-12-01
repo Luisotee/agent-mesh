@@ -742,6 +742,9 @@ func TestMatchPaneLimitAndQuotedNonMatches(t *testing.T) {
 		{"   ■■⬝⬝⬝⬝⬝⬝ Free usage exceeded, subscribe to Go [retrying in 5h 27m attempt #1]                         esc interrupt", false, "5h27m0s"},
 		{"   ■⬝⬝⬝⬝⬝⬝⬝ Error: Too Many Requests [retrying in 5s attempt #3]   esc interrupt", true, "10m0s"},
 		{"  ┃  Upstream request failed: Model is unavailable.", false, "5h0m0s"},
+		// The Go plan's weekly window, shown as a retry banner (reviewers sat WORKING for 1.5 h on it): a limit, not a stall.
+		{"   ■■⬝⬝⬝⬝⬝⬝ Weekly usage limit reached [retrying in 2d 3h attempt #1]   esc interrupt", false, "51h0m0s"},
+		{"  ┃  Go weekly usage limit reached. It will reset in 3 days [retrying in 5s attempt #2]", false, "72h0m0s"},
 	}
 	for _, c := range cases {
 		hit, ok := MatchPaneLimit([]string{c.line})

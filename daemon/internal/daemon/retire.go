@@ -269,7 +269,8 @@ const retireQuiet = 10 * time.Second
 // re-review or a follow-up ask resumes the same conversation). Not: a root; one with a reopen pending; one with
 // unread mail (work is coming, or a doorbell was lost); one whose newest report since its last task or answer isn't
 // done or failed (a plan or question waits on its parent); or one a client with input rights is attached to (the
-// viewer rule: someone is looking).
+// viewer rule: someone is looking); nor one that declared a wait to its parent after its report (`mesh send parent
+// --type wait`: it is still at work on a gate or a review, and a retire would end that).
 func (d *Daemon) retireIdle(ctx context.Context) {
 	if d.rt.term == nil {
 		return
@@ -304,6 +305,9 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 			(report.Type != v1.MessageType_MESSAGE_TYPE_DONE && report.Type != v1.MessageType_MESSAGE_TYPE_FAILED) {
 			continue
 		}
+		if waitedSince(r, a, report) {
+			continue
+		}
 		after := afterWork
 		if a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER {
 			after = afterReview
@@ -330,6 +334,21 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 			d.log.Warn("idle retire", "agent", a.Name, "err", err)
 		}
 	}
+}
+
+// waitedSince reports whether the agent declared a wait to its parent after its report (a worker that said `done` and
+// then went back to work, waiting on a gate slot or a review): it is not idle, whatever its report says.
+func waitedSince(r store.Reader, a *v1.Agent, report *v1.Message) bool {
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	if err != nil {
+		return true // can't tell: leave it open
+	}
+	for _, m := range msgs {
+		if m.From.GetId() == a.Id && m.ToId == a.ParentId && m.Type == v1.MessageType_MESSAGE_TYPE_WAIT && m.CreatedAt.AsTime().After(report.CreatedAt.AsTime()) {
+			return true
+		}
+	}
+	return false
 }
 
 // viewedTerminals are the terminals a client with input rights is attached to.
@@ -368,7 +387,7 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 			return nil
 		}
 		report, err := lastReport(tx.Reader, a)
-		if err != nil || report == nil || report.Id != reportID {
+		if err != nil || report == nil || report.Id != reportID || waitedSince(tx.Reader, a, report) {
 			return err
 		}
 		// A turn since the pass looked (a person typing into it makes no message) keeps it open.

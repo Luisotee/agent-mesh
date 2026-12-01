@@ -17,6 +17,7 @@ import (
 // it. Before, a host one place short started the first slot's reviewer and left the second as "not asked: at the
 // limit", which the root saw only in the answers file.
 func TestAReviewRoundIsNeverCutShortByTheCap(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "the feature")
@@ -42,6 +43,7 @@ func TestAReviewRoundIsNeverCutShortByTheCap(t *testing.T) {
 // A host with no room for even the first reviewer refuses the round when it is asked, with the cap named, and
 // starts nobody.
 func TestAReviewRoundOnAFullHostIsRefusedUpFront(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	w.set(t, "caps.agents", 1) // the root alone fills it
@@ -109,6 +111,7 @@ func TestAReviewRoundOnAFullHostWaitsForRoom(t *testing.T) {
 // A retry of a round that was cut off while it started (its ask stored, `Starting`) is not held for room: it
 // finds the ask and goes on with the members it left, whatever room there is, and is not told it waited.
 func TestARetryOfAHalfStartedRoundDoesNotWaitForRoom(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	w.pr.push(t, "the feature")
 	req := func() *v1.AskRequest {
@@ -172,6 +175,7 @@ func TestAReviewRoundThatNeverGetsRoomIsRefusedAfterWaitRoom(t *testing.T) {
 // A round whose every slot has a reviewer running to reuse starts no process, so a host short of memory is no reason
 // to hold it (the wait is for the first reviewer a round has to launch).
 func TestAReReviewOfRunningReviewersDoesNotWaitForRoom(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mem := writeProc(t, dir, "meminfo", meminfoText(12000, 0, 16000, 0))
 	w := startReviews(t, func(c *daemon.AgentConfig) { c.MeminfoPath = mem })
@@ -198,6 +202,7 @@ func TestAReReviewOfRunningReviewersDoesNotWaitForRoom(t *testing.T) {
 // A re-review resumes the earlier round's retired reviewers through SendMessage, which checks the cap inside its
 // own write: the second resume must pass it as the first did.
 func TestAReReviewResumesTheWholeRoundUnderTheCap(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "round 1")
@@ -234,6 +239,7 @@ func TestAReReviewResumesTheWholeRoundUnderTheCap(t *testing.T) {
 // slot has to be resumed while a later slot's reviewer is still running used to count that running one against
 // the cap and refuse the first.
 func TestAReReviewAdmitsItsRunningReviewerWhicheverSlotComesFirst(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "round 1")
@@ -272,6 +278,7 @@ func TestAReReviewAdmitsItsRunningReviewerWhicheverSlotComesFirst(t *testing.T) 
 // ask would count it as started and let the round share the cap with an agent that isn't in it), and the task
 // stored with the refusal is marked read, not left for the next resume.
 func TestAReReviewsRefusedReuseIsNotAStartedMember(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
 	w.pr.push(t, "round 1")
@@ -321,6 +328,7 @@ func TestAReReviewsRefusedReuseIsNotAStartedMember(t *testing.T) {
 // A running reviewer the round meant to ask again but couldn't (its reserve refused it) is not part of the
 // round: it counts against `caps.agents` again, so the next slot's spawn can't take the host past the cap.
 func TestAReviewerThatCouldNotBeAskedAgainLeavesTheRoundsCapPlace(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, func(c *daemon.AgentConfig) { c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true} })
 	ctx := context.Background()
 	w.pr.push(t, "round 1")

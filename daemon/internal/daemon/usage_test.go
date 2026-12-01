@@ -21,6 +21,7 @@ import (
 )
 
 func TestModelLimitsPersistAcrossDaemonRestart(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	state := shortdir.State(t)
 	home := t.TempDir()
@@ -65,6 +66,7 @@ func TestModelLimitsPersistAcrossDaemonRestart(t *testing.T) {
 }
 
 func TestClaudeStatusLineFeedsReserveGuardGetUsageAndSetReserve(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true}
@@ -213,6 +215,7 @@ func TestClaudeStatusLineFeedsReserveGuardGetUsageAndSetReserve(t *testing.T) {
 }
 
 func TestClaudeCacheAndOAuthFallbacks(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var oauthCalls atomic.Int32
 	w := startReopen(t, func(c *daemon.AgentConfig) {
@@ -258,6 +261,7 @@ func TestClaudeCacheAndOAuthFallbacks(t *testing.T) {
 }
 
 func TestClaudeUsageStaleBoundAndFamilyWindowMatching(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Usage = &daemon.UsageOps{
@@ -334,6 +338,7 @@ func TestClaudeUsageStaleBoundAndFamilyWindowMatching(t *testing.T) {
 }
 
 func TestClaudeReserveAlertsOnlyToRunsWithLiveClaudeAgent(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	reset := time.Now().Add(3 * time.Hour).UTC().Format(time.RFC3339)
 	var atReserve atomic.Bool
@@ -424,6 +429,7 @@ func TestClaudeReserveAlertsOnlyToRunsWithLiveClaudeAgent(t *testing.T) {
 }
 
 func TestAgyUsageReserveSkipsSpentModelsOnChain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKEAGY_USAGE"] = strings.Join([]string{
@@ -478,6 +484,7 @@ func TestAgyUsageReserveSkipsSpentModelsOnChain(t *testing.T) {
 }
 
 func TestPeriodicReserveAlertPostedOnceToRunLead(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	reset := time.Now().Add(3 * time.Hour).UTC().Format(time.RFC3339)
 	var atReserve atomic.Bool
@@ -532,6 +539,7 @@ func TestPeriodicReserveAlertPostedOnceToRunLead(t *testing.T) {
 }
 
 func TestAgyStaleUsageAndFailedModelLookupRecovery(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var usageResp atomic.Value
 	var usageFail atomic.Bool
@@ -594,6 +602,7 @@ func TestAgyStaleUsageAndFailedModelLookupRecovery(t *testing.T) {
 }
 
 func TestWarmUsageSkipsAgyWhenQuotaStopDisabledAndRunInvalid(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var agyUsageCalls atomic.Int32
 	w := startReopen(t, func(c *daemon.AgentConfig) {
@@ -665,6 +674,7 @@ func TestWarmUsageSkipsAgyWhenQuotaStopDisabledAndRunInvalid(t *testing.T) {
 // An agy model at the reserve is told once per window even when each reading words the reset differently (the
 // estimate of when it resets then moves from pass to pass): the lead had the same alert every half hour.
 func TestAnAgyReserveAlertIsSentOncePerWindowWhateverTheResetEstimate(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	var reads atomic.Int32
 	var spent atomic.Bool // the agent is started while the model has quota left

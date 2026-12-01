@@ -68,6 +68,7 @@ func settingString(t *testing.T, d *Daemon, key, value string) {
 // A Go model launched by Claude Code gets the Go key and base URL, no inherited Anthropic credentials, every tier
 // variable on the bare id, and the model's window when it is under 1M.
 func TestClaudeGoEnv(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	d.rt.openCode.windows = map[string]int{canaryModel: 200000}
 	ctx := context.Background()
@@ -106,6 +107,7 @@ func TestClaudeGoEnv(t *testing.T) {
 
 // DeepSeek's own 1M window needs no variables, and an inherited pair is dropped rather than shrinking it.
 func TestClaudeGoEnvLeavesAOneMillionWindowAlone(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	d.rt.openCode.windows = map[string]int{canaryModel: 1_000_000}
 	env := map[string]string{"CLAUDE_CODE_MAX_CONTEXT_TOKENS": "200000", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"}
@@ -126,6 +128,7 @@ func TestClaudeGoEnvLeavesAOneMillionWindowAlone(t *testing.T) {
 
 // The fallback window comes from `claude.go.window`, and the address from `claude.go.base_url`.
 func TestClaudeGoEnvFallbacks(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	settingString(t, d, "claude.go.window", "131072")
 	settingString(t, d, "claude.go.base_url", `"https://go.example/anthropic"`)
@@ -143,6 +146,7 @@ func TestClaudeGoEnvFallbacks(t *testing.T) {
 
 // Only the Claude adapter gets the bare id: an OpenCode agent keeps the prefixed id it lists and prices by.
 func TestClaudeGoModelStripsOnlyForClaude(t *testing.T) {
+	t.Parallel()
 	if got := claudeGoModel(claude.Kind, canaryModel); got != "deepseek-v4.1-flash" {
 		t.Errorf("claude %q, want the bare id", got)
 	}
@@ -157,6 +161,7 @@ func TestClaudeGoModelStripsOnlyForClaude(t *testing.T) {
 // A Go turn in a Claude worker's transcript is priced from the Go listing into provider_usd, not at Opus rates, and
 // with the bare id as its by-model row.
 func TestAGoTurnOnAClaudeWorkerIsProviderPriced(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	ct := newCostTally(true)
 	ct.goPrice = func(model string) (goPrice, bool) {
@@ -186,6 +191,7 @@ func TestAGoTurnOnAClaudeWorkerIsProviderPriced(t *testing.T) {
 // A Go entry in a Claude chain is skipped under the Go lockout, a canary hold or a spent Go reserve, but not under a
 // hold on the Claude plan; without a key it falls through too.
 func TestGoEntriesInAClaudeChain(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	d := goClaudeDaemon(t, true)
 	r := d.store.Read(ctx)
@@ -246,6 +252,7 @@ func TestGoEntriesInAClaudeChain(t *testing.T) {
 // A fresh daemon with no OpenCode agent has never read the listing, and a Claude launch on a Go model must read it
 // itself: otherwise it sizes a 1M model at claude.go.window's 200000.
 func TestClaudeGoEnvWarmsTheListingForItsWindow(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	ad, err := d.rt.adapters.Get(opencode.Kind)
 	if err != nil {
@@ -272,6 +279,7 @@ func TestClaudeGoEnvWarmsTheListingForItsWindow(t *testing.T) {
 // Bedrock, Vertex and the subscription's OAuth token are other routes to Claude: a Go launch must drop them so the
 // inherited environment cannot send the turn past the Go base URL and key.
 func TestClaudeGoEnvDropsProviderRoutes(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	d.rt.openCode.windows = map[string]int{canaryModel: 1_000_000}
 	env := map[string]string{}
@@ -291,6 +299,7 @@ func TestClaudeGoEnvDropsProviderRoutes(t *testing.T) {
 // A Go agent at a limit keeps the hold on the Go keys: a Claude hold on the Go model would read as a canary failure
 // and never stop the Go entry.
 func TestAGoLimitIsNotWrittenAsAClaudeHold(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	a := &v1.Agent{Id: "w", RunId: "r", Name: "w", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: claude.Kind,
 		Model: canaryModel, State: v1.AgentState_AGENT_STATE_LIMITED, SessionId: "s", Worktree: t.TempDir()}
@@ -323,6 +332,7 @@ func TestAGoLimitIsNotWrittenAsAClaudeHold(t *testing.T) {
 
 // Naming a held Go model is no way around the canary or the Go meter; a named Claude model keeps its old behaviour.
 func TestNamedHeldGoModelIsRefusedOnClaude(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	ctx := context.Background()
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
@@ -341,6 +351,7 @@ func TestNamedHeldGoModelIsRefusedOnClaude(t *testing.T) {
 
 // A profile's own Claude Go chain is canaried too, not only the tier chains.
 func TestCanaryCoversAProfileGoChain(t *testing.T) {
+	t.Parallel()
 	d := goClaudeDaemon(t, true)
 	settingString(t, d, "profiles", `{"go-prof":{"name":"go-prof","note":"test","kind":"claude","tier":"mid","model":["`+canaryModel+`"]}}`)
 	models := d.claudeGoModels(d.store.Read(context.Background()))

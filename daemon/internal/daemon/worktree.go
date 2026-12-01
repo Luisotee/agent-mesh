@@ -93,7 +93,7 @@ func (d *Daemon) CreateWorktree(ctx context.Context, req *connect.Request[v1.Cre
 	if err := os.MkdirAll(filepath.Dir(wtPath), 0o700); err != nil {
 		return nil, err
 	}
-	if _, err := git(ctx, top, "worktree", "add", "-b", branch, wtPath, baseCommit); err != nil {
+	if _, err := addWorktree(ctx, top, "-b", branch, wtPath, baseCommit); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	d.includeInto(ctx, top, wtPath)

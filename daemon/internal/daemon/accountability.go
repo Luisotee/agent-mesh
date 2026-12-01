@@ -286,6 +286,7 @@ func (t *waitTracker) woke(a *v1.Agent, wait time.Time) bool {
 // accountability is the periodic pass: for each agent that has a parent, its state says what to tell whom.
 func (d *Daemon) accountability(ctx context.Context) {
 	d.settleOverdueAsks(ctx)
+	d.replaceStuckReviewers(ctx)
 	// One read of each run's messages for the whole pass: every idle, quiet or limited agent judges from them.
 	r := d.store.Read(ctx).WithMessageCache()
 	nudgeAfter, err := d.Setting(r, "accountability.nudge_after")

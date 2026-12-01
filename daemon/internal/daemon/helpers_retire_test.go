@@ -35,6 +35,7 @@ func (w *reopenWorld) hasTerminal(t *testing.T, id string) bool {
 // The reviewers a worker spawned end with it, and the root may retire any agent of its run (a reviewer's parent is
 // the worker, so the root was refused).
 func TestRetiringAWorkerRetiresItsReviewersAndTheRootMayRetireAnyAgentOfItsRun(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -83,6 +84,7 @@ func TestRetiringAWorkerRetiresItsReviewersAndTheRootMayRetireAnyAgentOfItsRun(t
 
 // A reviewer ends when its PR merges or closes, once it is idle with nothing unread.
 func TestAReviewerIsRetiredWhenItsPRMerges(t *testing.T) {
+	t.Parallel()
 	w := startPR(t)
 	ctx := context.Background()
 	const url = "https://github.com/acme/demo/pull/12"

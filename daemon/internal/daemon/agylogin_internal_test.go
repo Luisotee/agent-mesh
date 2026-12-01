@@ -66,6 +66,7 @@ func loginDaemon(t *testing.T, now func() time.Time) *Daemon {
 // A second probe that wants a login while the first record holds leaves the record alone: its time is the hold
 // and the alert's key, and rewriting it would push both back every time.
 func TestARecordedLoginIsNotRewrittenWhileItHolds(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	d := loginDaemon(t, func() time.Time { return now })
 	d.noteAgyLogin()
@@ -88,6 +89,7 @@ func TestARecordedLoginIsNotRewrittenWhileItHolds(t *testing.T) {
 // With nothing recorded the alert pass reads no clock and does nothing (it runs every pass, in every test and
 // every meshd).
 func TestTheLoginAlertPassWithNothingRecordedReadsNoClock(t *testing.T) {
+	t.Parallel()
 	d := loginDaemon(t, func() time.Time { t.Error("the clock was read"); return time.Time{} })
 	d.agyLoginAlertPass(context.Background())
 }
@@ -173,6 +175,7 @@ func loginAlerts(t *testing.T, d *Daemon, lead *v1.Agent) int {
 // agy stays logged out for hours: the record is renewed every half hour (each probe that wants a login after the
 // hold), and the root is still told once, not once per renewal. Logging in and then out again tells it anew.
 func TestTheRootIsToldOnceWhileAgyStaysLoggedOut(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	d, lead := loginWorld(t, func() time.Time { return now })
 	ctx := context.Background()
@@ -200,6 +203,7 @@ func TestTheRootIsToldOnceWhileAgyStaysLoggedOut(t *testing.T) {
 
 // Two passes at once (the background pass and the one a usage call runs) tell the root once.
 func TestTwoLoginAlertPassesAtOnceTellTheRootOnce(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	d, lead := loginWorld(t, func() time.Time { return now })
 	d.noteAgyLogin()
@@ -281,6 +285,7 @@ func TestTheAgyAdaptersModelsAreHeldWhileALoginIsRecorded(t *testing.T) {
 // The user logs in (the token file changes): the old record is stale. No note, no alert, no hold, until a fresh probe
 // of agy fails again; and a probe that does fail writes a fresh record.
 func TestARecordFromBeforeTheLoginSaysNothing(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	d, lead := loginWorld(t, func() time.Time { return now })
 	d.noteAgyLogin()

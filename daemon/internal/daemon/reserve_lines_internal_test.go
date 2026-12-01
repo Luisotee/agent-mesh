@@ -14,6 +14,7 @@ import (
 )
 
 func TestAWindowIsHeldAtItsReserveForEveryoneAndAtTheReviewsOnlyLineForAllButAReviewer(t *testing.T) {
+	t.Parallel()
 	type res struct {
 		line float64
 		ro   bool
@@ -74,6 +75,7 @@ func TestAWindowIsHeldAtItsReserveForEveryoneAndAtTheReviewsOnlyLineForAllButARe
 }
 
 func TestATierPickSkipsAnAgyModelAtTheReviewsOnlyLineForATaskNotForAReviewer(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	st, err := store.Open(filepath.Join(dir, "state.db"))

@@ -23,6 +23,8 @@ pnpm install --frozen-lockfile
 step "generated TypeScript is current"
 before=$(mktemp -d)
 trap 'rm -rf "$before"' EXIT
+source "$desktop_dir/../scripts/gate-record.sh"
+gate_record_begin desktop "${SKIP_E2E:+partial}" # the done marker and, after a full pass, the record (scripts/gate-record.sh)
 cp -r src/gen/. "$before"
 pnpm gen
 if ! diff -r "$before" src/gen >/dev/null; then

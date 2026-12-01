@@ -78,6 +78,7 @@ func (w *reopenWorld) mailStarting(t *testing.T, agentID, prefix string) []*v1.M
 // died with the machine; a worker that had reported stays stopped; the parent is told once that a worker is back, and not
 // that it was lost.
 func TestAMachineRestartResumesTheRunRootFirstAndTellsEachWhatDied(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, quickRestart)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -116,6 +117,7 @@ func TestAMachineRestartResumesTheRunRootFirstAndTellsEachWhatDied(t *testing.T)
 
 // With the setting off nothing is resumed, and the parent hears of the loss as it did.
 func TestAMachineRestartResumesNothingWhenTheSettingIsOff(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, quickRestart)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
@@ -135,6 +137,7 @@ func TestAMachineRestartResumesNothingWhenTheSettingIsOff(t *testing.T) {
 
 // A reviewer lost in a restart is resumed with its round still open, and the round finishes when it answers.
 func TestAReviewerLostInARestartIsResumedAndItsRoundStillFinishes(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, quickRestart)
 	w.pr.push(t, "the feature")
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"})
@@ -167,6 +170,7 @@ func TestAReviewerLostInARestartIsResumedAndItsRoundStillFinishes(t *testing.T) 
 // A member the restart lost and that cannot be resumed (here the host's cap is 1, and the root took its place) reads
 // `lost`, not `settled`, and its asker is told in the round's message, which says how to bring it back.
 func TestAReviewerThatCannotBeResumedAfterARestartSettlesLostAndItsAskerIsTold(t *testing.T) {
+	t.Parallel()
 	w := startReviews(t, quickRestart)
 	w.pr.push(t, "the feature")
 	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude,agy"})
@@ -203,6 +207,7 @@ func TestAReviewerThatCannotBeResumedAfterARestartSettlesLostAndItsAskerIsTold(t
 // What is still waiting to be resumed when the daemon stops is told to its parent as lost, since the hold on its alert is in
 // memory: a daemon started again finds the agent stopped and would never tell.
 func TestWhatIsNotResumedWhenTheDaemonStopsIsToldToItsParent(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.RestartGap, c.RestartRetry, c.RestartWindow = 50*time.Millisecond, 100*time.Millisecond, time.Hour
 	})
@@ -239,6 +244,7 @@ func TestWhatIsNotResumedWhenTheDaemonStopsIsToldToItsParent(t *testing.T) {
 
 // A worker resumed by hand while the pass has not reached it is no longer held: when it exits again its parent is told.
 func TestAWorkerResumedByHandBeforeThePassReachesItIsNotHeldSilent(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, func(c *daemon.AgentConfig) {
 		c.RestartGap, c.RestartRetry, c.RestartWindow = time.Hour, time.Hour, time.Hour // the pass resumes the root and waits
 	})

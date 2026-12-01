@@ -15,6 +15,7 @@ import (
 // A root's inbox shows a long plan and a long done as summaries (with the file each is kept in), a short one
 // whole; --full and --id print the stored text whole; another caller always gets whole bodies.
 func TestARootsInboxSummarisesLongPlansAndReports(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")

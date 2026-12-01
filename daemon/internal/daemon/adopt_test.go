@@ -108,6 +108,7 @@ func adoptWorld(t *testing.T) (*reopenWorld, string) {
 // state dir), a worker's report is written into its inbox socket and counts as delivered, and when the process
 // ends the agent is exited and the identity is gone.
 func TestAnAdoptedSessionIsTheRootAndIsRungThroughItsSocket(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -191,6 +192,7 @@ func TestAnAdoptedSessionIsTheRootAndIsRungThroughItsSocket(t *testing.T) {
 // A run that already has a root of its own gives it up to the adopted session: same agent, name, mailbox and
 // workers; its process is stopped.
 func TestAdoptingTakesOverTheRunsOwnRoot(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -250,6 +252,7 @@ func TestAdoptingTakesOverTheRunsOwnRoot(t *testing.T) {
 }
 
 func TestAdoptingRefusesWhatCannotBeRung(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -305,6 +308,7 @@ func TestAdoptingRefusesWhatCannotBeRung(t *testing.T) {
 // A repeated `mesh adopt` (the reply was lost; the same mutation id) answers what the first call did and changes
 // nothing: the row stays the session's, its token and identity file stand.
 func TestAReplayedAdoptionChangesNothing(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -344,6 +348,7 @@ func TestAReplayedAdoptionChangesNothing(t *testing.T) {
 // A first call whose identity file never got written (a full disk: the store's write had committed) is repaired by the
 // same mutation id: the replay writes a new token to the file, and the lost one stops working.
 func TestAReplayedAdoptionRewritesAMissingIdentityFile(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -392,6 +397,7 @@ func TestAReplayedAdoptionRewritesAMissingIdentityFile(t *testing.T) {
 // Two sessions adopting one run at the same moment: one becomes the root, the other is refused (it sees the first's
 // adoption), and the run is left with one root.
 func TestTwoSessionsAdoptingOneRunAtOnceLeaveOneRoot(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -430,6 +436,7 @@ func TestTwoSessionsAdoptingOneRunAtOnceLeaveOneRoot(t *testing.T) {
 // An adoption that is refused inside its write (here: past its expiry) leaves the run's own root as it was: still
 // running, its token good. The root is retired only by the write that makes the session its successor.
 func TestAFailedAdoptionLeavesTheRunsRootRunning(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -453,6 +460,7 @@ func TestAFailedAdoptionLeavesTheRunsRootRunning(t *testing.T) {
 
 // An adopted session is rung only through its socket, so adopting with `delivery.socket` off is refused.
 func TestAdoptingNeedsTheSocketDeliveryOn(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	run := startRun(t, w.device.Mesh, "")
 	w.set(t, "delivery.socket", false)
@@ -465,6 +473,7 @@ func TestAdoptingNeedsTheSocketDeliveryOn(t *testing.T) {
 // A session started in a folder under the repo is rung under the policy of that folder (as adopt checked it), not
 // of the repo's top: a repo setting of `hold` above it doesn't reach it, and one in its own folder is told.
 func TestAnAdoptedSessionIsRungUnderItsOwnFoldersPolicy(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -506,6 +515,7 @@ func TestAnAdoptedSessionIsRungUnderItsOwnFoldersPolicy(t *testing.T) {
 // A session that adopts the row an earlier session left is introduced to the protocol again on its first
 // doorbell, as the first was.
 func TestASecondSessionOnTheSameRowGetsTheProtocolPointer(t *testing.T) {
+	t.Parallel()
 	w, cfg := adoptWorld(t)
 	run := startRun(t, w.device.Mesh, "")
 	ring := func(sess *userSession, body string) {

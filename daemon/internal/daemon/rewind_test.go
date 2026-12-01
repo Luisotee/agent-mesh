@@ -36,6 +36,7 @@ func (h *agentsHarness) promptEntry(agent, text string) *v1.TranscriptEntry {
 }
 
 func TestRewindReopensTheAgentOnItsConversationCutBeforeThePrompt(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	for _, p := range []string{"one", "two"} {
 		if err := h.promptWhenReady(a.Id, p); err != nil {
@@ -88,6 +89,7 @@ func TestRewindReopensTheAgentOnItsConversationCutBeforeThePrompt(t *testing.T) 
 }
 
 func TestRewindRefusesAnAgentAtWork(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	if err := h.promptWhenReady(a.Id, "one"); err != nil {
 		t.Fatal(err)
@@ -104,6 +106,7 @@ func TestRewindRefusesAnAgentAtWork(t *testing.T) {
 }
 
 func TestRewindWaitsForAPendingCompaction(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	if err := h.promptWhenReady(a.Id, "one"); err != nil {
 		t.Fatal(err)
@@ -128,6 +131,7 @@ func TestRewindWaitsForAPendingCompaction(t *testing.T) {
 }
 
 func TestAddAttachmentKeepsAnImageOrAFileInTheRunFolder(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, nil)
 	add := func(name string, data []byte, mid string) (string, error) {
 		res, err := h.device.Mesh.AddAttachment(context.Background(), connect.NewRequest(&v1.AddAttachmentRequest{Meta: meta(mid), Agent: a.Id, Name: name, Data: data}))

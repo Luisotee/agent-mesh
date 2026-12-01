@@ -34,6 +34,7 @@ func (w *reviewWorld) nudges(t *testing.T, a *v1.Agent) int {
 // A Claude worker that ends its turn while a background command runs is waiting on it, whether or not it said so:
 // no nudge while the command runs, and the usual one once it has ended and the worker still reported nothing.
 func TestAWorkerWithABackgroundCommandRunningIsNotNudged(t *testing.T) {
+	t.Parallel()
 	stop := filepath.Join(t.TempDir(), "stop")
 	w := startReviews(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKECLAUDE_BG_STOP"] = stop

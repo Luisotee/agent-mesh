@@ -43,6 +43,7 @@ func startSetup(t *testing.T, h *agentsHarness) *v1.StartSetupResponse {
 }
 
 func TestStartSetupStartsOnceAndResumes(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	h := startWithAgents(t, shortdir.State(t), t.TempDir(), func(c *daemon.AgentConfig) { c.Share = share })
 	ctx := context.Background()
@@ -95,6 +96,7 @@ func TestStartSetupStartsOnceAndResumes(t *testing.T) {
 }
 
 func TestStartSetupNeedsItsInstructions(t *testing.T) {
+	t.Parallel()
 	// No share folder at all.
 	h := startWithAgents(t, shortdir.State(t), t.TempDir())
 	_, err := h.device.Mesh.StartSetup(context.Background(), connect.NewRequest(&v1.StartSetupRequest{Meta: meta("s1")}))
@@ -117,6 +119,7 @@ func TestStartSetupNeedsItsInstructions(t *testing.T) {
 }
 
 func TestOnlyDevicesStartSetup(t *testing.T) {
+	t.Parallel()
 	h := start(t, "")
 	run := startRun(t, h.device.Mesh, "r")
 	tok := h.seedAgent(run.Id, "a-root", "lead", "", v1.AgentRole_AGENT_ROLE_ROOT)
@@ -127,6 +130,7 @@ func TestOnlyDevicesStartSetup(t *testing.T) {
 }
 
 func TestSetupRootMayPairButOthersMayNot(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	h := startWithAgents(t, shortdir.State(t), t.TempDir(), func(c *daemon.AgentConfig) { c.Share = share })
 	ctx := context.Background()
@@ -192,6 +196,7 @@ func TestSetupRootMayPairButOthersMayNot(t *testing.T) {
 
 // The setup agent is a root, but its first doorbell names SETUP.md, not the root card.
 func TestSetupAgentFirstDoorbellNamesItsInstructions(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	w := startReopen(t, func(c *daemon.AgentConfig) { c.Share = share })
 	res, err := w.device.Mesh.StartSetup(context.Background(), connect.NewRequest(&v1.StartSetupRequest{Meta: meta("setup-bell")}))
@@ -210,6 +215,7 @@ func TestSetupAgentFirstDoorbellNamesItsInstructions(t *testing.T) {
 // A scratch repo left with no commit (a first try cut off after `git init`, or whose commit a hook or a signing setting
 // refused) is finished by the next StartSetup, not handed to SpawnAgent as it is.
 func TestStartSetupFinishesAHalfMadeScratchRepo(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	state := shortdir.State(t)
 	scratch := filepath.Join(state, "setup")
@@ -233,6 +239,7 @@ func TestStartSetupFinishesAHalfMadeScratchRepo(t *testing.T) {
 // With no kind named, StartSetup picks the first CLI that can run, not the first with an adapter: claude and agy
 // always have one.
 func TestStartSetupPicksACLIThatIsInstalled(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	h := startWithAgents(t, shortdir.State(t), t.TempDir(), func(c *daemon.AgentConfig) {
 		c.Share = share
@@ -246,6 +253,7 @@ func TestStartSetupPicksACLIThatIsInstalled(t *testing.T) {
 }
 
 func TestStartSetupWithNoCLIInstalledSaysSo(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	h := startWithAgents(t, shortdir.State(t), t.TempDir(), func(c *daemon.AgentConfig) {
 		c.Share = share
@@ -263,6 +271,7 @@ func TestStartSetupWithNoCLIInstalledSaysSo(t *testing.T) {
 // A scratch folder with no .git of its own, inside a repo that has commits (a dotfiles repo around the state dir),
 // is not ready: the setup worktree must not be made in the enclosing repo.
 func TestStartSetupDoesNotUseAnEnclosingRepo(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	outer := shortdir.New(t)
 	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "outer"}} {
@@ -288,6 +297,7 @@ func TestStartSetupDoesNotUseAnEnclosingRepo(t *testing.T) {
 
 // The setup agent's reminder follows the root's rule: silent while its reset is typing.
 func TestTheSetupAgentsReminderIsSilentWhileItsResetTypes(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	h := startWithAgents(t, shortdir.State(t), t.TempDir(), func(c *daemon.AgentConfig) { c.Share = share })
 	ctx := context.Background()
@@ -310,6 +320,7 @@ func TestTheSetupAgentsReminderIsSilentWhileItsResetTypes(t *testing.T) {
 // conversation with none of its rights or instructions; one that is gone comes back, and a spawn elsewhere is
 // untouched.
 func TestAChatOpenedInTheSetupProjectIsTheSetupAgent(t *testing.T) {
+	t.Parallel()
 	share := shareWithSetup(t)
 	state := shortdir.State(t)
 	h := startWithAgents(t, state, t.TempDir(), func(c *daemon.AgentConfig) { c.Share = share })

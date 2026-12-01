@@ -55,6 +55,7 @@ func pairAgents(t *testing.T, a, b *agentsHarness) *v1.Host {
 // TestRemoteSpawnMirrorsAndForwards starts a worker on B from A: A keeps a mirror agent, the task reaches B, a
 // message to the mirror reaches the worker there, and a stop reaches it too.
 func TestRemoteSpawnMirrorsAndForwards(t *testing.T) {
+	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())
 	b := startAgentDaemon(t, t.TempDir())
 	host := pairAgents(t, a, b)
@@ -226,6 +227,7 @@ func stoppedState(s v1.AgentState) bool {
 // TestRemoteApproveReachesTheHost: a mirror has no conversation here, so approving it must go to B as the guest
 // run's root; a local approval would fail on the empty session id every time.
 func TestRemoteApproveReachesTheHost(t *testing.T) {
+	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())
 	b := startAgentDaemon(t, t.TempDir())
 	host := pairAgents(t, a, b)
@@ -264,6 +266,7 @@ func TestRemoteApproveReachesTheHost(t *testing.T) {
 // TestRemoteStopRunClosesTheGuestRun: stopping the local run must stop B's workers and close B's guest run, and a
 // later mirror pass must not put a retired mirror back to WORKING.
 func TestRemoteStopRunClosesTheGuestRun(t *testing.T) {
+	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())
 	b := startAgentDaemon(t, t.TempDir())
 	host := pairAgents(t, a, b)
@@ -317,6 +320,7 @@ func TestRemoteStopRunClosesTheGuestRun(t *testing.T) {
 // TestRemoveHostClosesItsGuestRuns: forgetting a host deletes its remote-run rows, so the guest runs it led there
 // must be listed before the delete or they stay open on B with live bridge tokens.
 func TestRemoveHostClosesItsGuestRuns(t *testing.T) {
+	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())
 	b := startAgentDaemon(t, t.TempDir())
 	host := pairAgents(t, a, b)
@@ -345,6 +349,7 @@ func TestRemoveHostClosesItsGuestRuns(t *testing.T) {
 // TestRemoteForwardKeepsSenderChecks: a worker cannot reach a sibling on a paired host, nor send it back to
 // planning, even though the sibling is a mirror row here and the local write (which refuses both) is skipped.
 func TestRemoteForwardKeepsSenderChecks(t *testing.T) {
+	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())
 	b := startAgentDaemon(t, t.TempDir())
 	host := pairAgents(t, a, b)
@@ -378,6 +383,7 @@ func TestRemoteForwardKeepsSenderChecks(t *testing.T) {
 // TestRemoteWorkerCannotSpawnOnAPairedHost: a worker may start a read-only asker here, but doing so on a paired
 // host would let it approve that asker there into a writer, past its own read-only role.
 func TestRemoteWorkerCannotSpawnOnAPairedHost(t *testing.T) {
+	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())
 	b := startAgentDaemon(t, t.TempDir())
 	host := pairAgents(t, a, b)
@@ -401,6 +407,7 @@ func TestRemoteWorkerCannotSpawnOnAPairedHost(t *testing.T) {
 // TestRemoteParallelSpawnsShareOneGuestRun: two spawns racing in one local run must not mint two guest runs (their
 // mirrors would split over two bridge roots, so tasks and stops would reach the wrong one).
 func TestRemoteParallelSpawnsShareOneGuestRun(t *testing.T) {
+	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())
 	b := startAgentDaemon(t, t.TempDir())
 	host := pairAgents(t, a, b)

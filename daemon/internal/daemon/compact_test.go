@@ -149,6 +149,7 @@ const (
 )
 
 func TestResumeCompactsABigStoppedConversationBeforeItsReopen(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	run, before := w.stopped(t, "back", "", v1.AgentRole_AGENT_ROLE_WORKER, 400000, hour, 0)
 	after := w.resume(t, before, &v1.ResumeAgentRequest{Task: "add the feature\n\nwith tests"})
@@ -190,6 +191,7 @@ func TestResumeCompactsABigStoppedConversationBeforeItsReopen(t *testing.T) {
 }
 
 func TestResumeLeavesASmallConversationAlone(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	run, before := w.stopped(t, "small", "", v1.AgentRole_AGENT_ROLE_WORKER, 250000, hour, 0)
 	w.resume(t, before, &v1.ResumeAgentRequest{Task: "more"})
@@ -202,6 +204,7 @@ func TestResumeLeavesASmallConversationAlone(t *testing.T) {
 }
 
 func TestAColdCacheLowersTheThreshold(t *testing.T) {
+	t.Parallel()
 	// 250k is under compact.claude (300k) but over compact.claude_cold (200k): only a cold conversation compacts.
 	w := startCompact(t)
 	_, warm := w.stopped(t, "warm", "", v1.AgentRole_AGENT_ROLE_WORKER, 250000, five, time.Minute)
@@ -223,6 +226,7 @@ func TestAColdCacheLowersTheThreshold(t *testing.T) {
 }
 
 func TestAReadOnlyAgentGetsTwiceTheThreshold(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	_, asker := w.stopped(t, "ask", "", v1.AgentRole_AGENT_ROLE_ASKER, 400000, hour, 0)
 	w.resume(t, asker, &v1.ResumeAgentRequest{Task: "Question (read-only): and now?"})
@@ -237,6 +241,7 @@ func TestAReadOnlyAgentGetsTwiceTheThreshold(t *testing.T) {
 }
 
 func TestCompactYesAndNoOverrideTheSizeAndFocusIsTheCallers(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	_, small := w.stopped(t, "yes", "", v1.AgentRole_AGENT_ROLE_WORKER, 1000, hour, 0)
 	w.resume(t, small, &v1.ResumeAgentRequest{Task: "more", Compact: "yes", Focus: "Keep only the branch name"})
@@ -255,6 +260,7 @@ func TestCompactYesAndNoOverrideTheSizeAndFocusIsTheCallers(t *testing.T) {
 }
 
 func TestACompactionThatFailsStillResumesTheAgent(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	w.runFails = true
 	run, before := w.stopped(t, "fail", "", v1.AgentRole_AGENT_ROLE_WORKER, 500000, hour, 0)
@@ -272,6 +278,7 @@ func TestACompactionThatFailsStillResumesTheAgent(t *testing.T) {
 }
 
 func TestAHeadlessCompactionStartedBeforeARestartIsNotRunAgain(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	run, before := w.stopped(t, "restart", "", v1.AgentRole_AGENT_ROLE_WORKER, 500000, hour, 0)
 	// What meshd left in the store when it died with the compaction's CLI running: the request, marked started.
@@ -304,6 +311,7 @@ func TestAHeadlessCompactionStartedBeforeARestartIsNotRunAgain(t *testing.T) {
 }
 
 func TestACompactionThatCannotBeTypedEndsInsteadOfRetrying(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	run, worker, _, _ := followUpWorld(t, w)
 	w.size(t, worker, 400000, hour, 0)
@@ -333,6 +341,7 @@ func TestACompactionThatCannotBeTypedEndsInsteadOfRetrying(t *testing.T) {
 
 // Approving a planner that sent no plan: the compaction's focus names no plan file (there is none to keep).
 func TestApproveWithNoPlanCompactsWithoutNamingAPlanFile(t *testing.T) {
+	t.Parallel()
 	var log string
 	w := startCompact(t, func(c *daemon.AgentConfig) {
 		log = filepath.Join(filepath.Dir(c.Env["HOME"]), "focus.log")
@@ -361,6 +370,7 @@ func TestApproveWithNoPlanCompactsWithoutNamingAPlanFile(t *testing.T) {
 }
 
 func TestApproveCompactsALivePlannerInItsTerminalBeforeTheReopen(t *testing.T) {
+	t.Parallel()
 	var log string
 	w := startCompact(t, func(c *daemon.AgentConfig) {
 		log = filepath.Join(filepath.Dir(c.Env["HOME"]), "focus.log")
@@ -443,6 +453,7 @@ func transcriptEnds(w *compactWorld, a *v1.Agent) string {
 // stops the process, so a compaction reported done at the hook was lost whenever the stop came first: found live,
 // two approves at once both left their workers whole (the "left a worker at 215k tokens" of bin/mesh).
 func TestApproveWaitsForTheCompactedTranscriptBeforeItStopsTheProcess(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKECLAUDE_BOUNDARY_DELAY"] = "700ms"
 		c.CompactSettle = 10 * time.Second
@@ -461,6 +472,7 @@ func TestApproveWaitsForTheCompactedTranscriptBeforeItStopsTheProcess(t *testing
 // A compaction the CLI reports and the transcript never shows is not "done": the agent goes on after the settle
 // time, and the event says so.
 func TestAReportedCompactionThatNeverReachesTheTranscriptIsNotDone(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t, func(c *daemon.AgentConfig) {
 		c.Env["FAKECLAUDE_BOUNDARY_DELAY"] = "1h"
 		c.CompactSettle = 700 * time.Millisecond
@@ -476,6 +488,7 @@ func TestAReportedCompactionThatNeverReachesTheTranscriptIsNotDone(t *testing.T)
 // An approve that reopens nothing (a pinned agent, which has no phase and no deny list) asks for no compaction:
 // the compaction is the reopen's, and without a reopen the conversation just goes on with the answer.
 func TestApproveWithoutAReopenCompactsNothing(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
@@ -524,6 +537,7 @@ func followUpWorld(t *testing.T, w *compactWorld) (*v1.Run, *v1.Agent, agentmesh
 }
 
 func TestAFollowUpRoundCompactsAFinishedWorkerBeforeTheMessageRings(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	ctx := context.Background()
 	run, worker, asLead, asWorker := followUpWorld(t, w)
@@ -570,6 +584,7 @@ func TestAFollowUpRoundCompactsAFinishedWorkerBeforeTheMessageRings(t *testing.T
 }
 
 func TestALiveCompactionThatNeverStartsIsGivenUp(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_COMPACT"] = "none" })
 	ctx := context.Background()
 	run, worker, asLead, asWorker := followUpWorld(t, w)
@@ -591,6 +606,7 @@ func TestALiveCompactionThatNeverStartsIsGivenUp(t *testing.T) {
 }
 
 func TestATaskForAWorkerThatHasNotReportedIsNeverCompacted(t *testing.T) {
+	t.Parallel()
 	w := startCompact(t)
 	ctx := context.Background()
 	run, worker, asLead, _ := followUpWorld(t, w)
@@ -610,6 +626,7 @@ func TestATaskForAWorkerThatHasNotReportedIsNeverCompacted(t *testing.T) {
 // the compaction's goroutine (it is in bgWG) instead of closing the store under it, and the stop is not a
 // reason to wait the compaction's own timeout.
 func TestAHeadlessCompactionStillRunningWhenMeshdStopsIsEndedByTheStop(t *testing.T) {
+	t.Parallel()
 	started, ended := make(chan struct{}), make(chan error, 1)
 	var once sync.Once
 	w := startCompact(t, func(c *daemon.AgentConfig) {

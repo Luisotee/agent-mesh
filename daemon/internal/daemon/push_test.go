@@ -178,6 +178,7 @@ func startPush(t *testing.T, retry ...time.Duration) *harness {
 }
 
 func TestPushCarriesTheNoticeEncryptedToEachPhone(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
 	srv := newFakePush(t)
@@ -261,6 +262,7 @@ func TestPushCarriesTheNoticeEncryptedToEachPhone(t *testing.T) {
 // A phone that chose its own list is pushed by it, one that didn't by the host's app.notify.events, and a kind no
 // device knows is refused.
 func TestAPhonesOwnListOfKindsDecidesWhatIsPushedToIt(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
 	srvA, srvB := newFakePush(t), newFakePush(t)
@@ -334,6 +336,7 @@ func setPushSetting(t *testing.T, h *harness, key string, v any) {
 }
 
 func TestPushRetriesThenForgetsAGoneEndpoint(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
 	srv := newFakePush(t, 503, 429, http.StatusCreated, http.StatusGone)
@@ -364,6 +367,7 @@ func TestPushRetriesThenForgetsAGoneEndpoint(t *testing.T) {
 }
 
 func TestPushRegistrationsBelongToTheirDevice(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
 	srv := newFakePush(t)
@@ -422,6 +426,7 @@ func TestPushRegistrationsBelongToTheirDevice(t *testing.T) {
 }
 
 func TestPushReportsALaunchThatFailedAndDeletedItsAgent(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
 	srv := newFakePush(t)
@@ -456,6 +461,7 @@ func TestPushReportsALaunchThatFailedAndDeletedItsAgent(t *testing.T) {
 }
 
 func TestTestPushIsRecordedOnlyOnceTaken(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
 	srv := newFakePush(t, http.StatusBadRequest)
@@ -502,6 +508,7 @@ func (b bodyWriter) WriteHeader(code int) {
 }
 
 func TestNoPushGoesToARevokedDevice(t *testing.T) {
+	t.Parallel()
 	h := startPush(t, 300*time.Millisecond)
 	ctx := context.Background()
 	srv := newFakePush(t, http.StatusServiceUnavailable)
@@ -527,6 +534,7 @@ func TestNoPushGoesToARevokedDevice(t *testing.T) {
 }
 
 func TestPushToANewEndpointDoesNotWaitForTheOldOnesRetries(t *testing.T) {
+	t.Parallel()
 	h := startPush(t, time.Hour)
 	ctx := context.Background()
 	old := newFakePush(t, http.StatusServiceUnavailable)
@@ -557,6 +565,7 @@ func TestPushToANewEndpointDoesNotWaitForTheOldOnesRetries(t *testing.T) {
 }
 
 func TestTestPushSendsNothingForAnExpiredOrReusedRequest(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ctx := context.Background()
 	srv := newFakePush(t)
@@ -579,6 +588,7 @@ func TestTestPushSendsNothingForAnExpiredOrReusedRequest(t *testing.T) {
 }
 
 func TestAReplayedRegisterPushLeavesTheCurrentSenderAlone(t *testing.T) {
+	t.Parallel()
 	h := startPush(t, 300*time.Millisecond)
 	ctx := context.Background()
 	old, cur := newFakePush(t), newFakePush(t, http.StatusServiceUnavailable)
@@ -638,6 +648,7 @@ func plans(t *testing.T, h *harness, prefix string, n int) {
 }
 
 func TestAGoneEndpointsQueueGoesWithItsSender(t *testing.T) {
+	t.Parallel()
 	h := startPush(t, time.Hour)
 	srv, first, release, hits := heldPush(t, http.StatusGone)
 	ph := pairPhone(t, h, "pixel", false)
@@ -653,6 +664,7 @@ func TestAGoneEndpointsQueueGoesWithItsSender(t *testing.T) {
 }
 
 func TestShutdownStartsNoSenderForWhatWasQueued(t *testing.T) {
+	t.Parallel()
 	// A few times: a sender woken by the shutdown with jobs queued may see either first.
 	for range 5 {
 		h := startPush(t, time.Hour)
@@ -671,6 +683,7 @@ func TestShutdownStartsNoSenderForWhatWasQueued(t *testing.T) {
 }
 
 func TestNewKeysForTheSameEndpointDropWhatTheOldOnesEncrypted(t *testing.T) {
+	t.Parallel()
 	h := startPush(t, 300*time.Millisecond)
 	srv := newFakePush(t, http.StatusServiceUnavailable)
 	ph := pairPhone(t, h, "pixel", false)
@@ -691,6 +704,7 @@ func TestNewKeysForTheSameEndpointDropWhatTheOldOnesEncrypted(t *testing.T) {
 }
 
 func TestTestPushThatExpiresDuringThePostIsStillRecorded(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	var posts atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -713,6 +727,7 @@ func TestTestPushThatExpiresDuringThePostIsStillRecorded(t *testing.T) {
 }
 
 func TestTestPushToAGoneEndpointStopsItsWaitingSender(t *testing.T) {
+	t.Parallel()
 	h := startPush(t, time.Hour)
 	srv := newFakePush(t, http.StatusServiceUnavailable, http.StatusGone)
 	ph := pairPhone(t, h, "pixel", false)
@@ -726,6 +741,7 @@ func TestTestPushToAGoneEndpointStopsItsWaitingSender(t *testing.T) {
 }
 
 func TestAFailedPushNeverShowsTheEndpointsPath(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close() // nothing listens: a network error
@@ -747,6 +763,7 @@ func TestAFailedPushNeverShowsTheEndpointsPath(t *testing.T) {
 }
 
 func TestPushesGoOnlyToPublicAddressesByDefault(t *testing.T) {
+	t.Parallel()
 	h := startWith(t, "", func(cfg *daemon.Config) { cfg.Push.Retry = []time.Duration{5 * time.Millisecond} })
 	srv := newFakePush(t)
 	ph := pairPhone(t, h, "pixel", true) // a read-only device keeps its push
@@ -763,6 +780,7 @@ func TestPushesGoOnlyToPublicAddressesByDefault(t *testing.T) {
 }
 
 func TestOnlyTheHostMayLetPushesIntoItsNetwork(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	ph := pairPhone(t, h, "pixel", false)
 	ctx := context.Background()
@@ -821,6 +839,7 @@ func TestASenderWhoseEndpointCameBackKeepsItsQueue(t *testing.T) {
 }
 
 func TestATestPushThatWentOutIsRecordedThoughTheCallerLeft(t *testing.T) {
+	t.Parallel()
 	h := startPush(t)
 	var posts atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

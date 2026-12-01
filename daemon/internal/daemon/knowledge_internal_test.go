@@ -10,6 +10,7 @@ import (
 )
 
 func TestThePrivateBlockIsReplacedAppendedAndRemovedLeavingTheRestAlone(t *testing.T) {
+	t.Parallel()
 	block := privateBegin + "\n- /a\n" + privateEnd + "\n"
 	user := "# mine\n\nsome rule\n"
 	with := setPrivateBlock(user, block)
@@ -36,6 +37,7 @@ func TestThePrivateBlockIsReplacedAppendedAndRemovedLeavingTheRestAlone(t *testi
 }
 
 func TestAnEntrysKindsDefaultToTheUsersThree(t *testing.T) {
+	t.Parallel()
 	def := privateFile{Path: "/x"}
 	for kind, want := range map[string]bool{"claude": true, "agy": true, "opencode": true, "copilot": false} {
 		if got := def.allows(kind); got != want {
@@ -49,6 +51,7 @@ func TestAnEntrysKindsDefaultToTheUsersThree(t *testing.T) {
 }
 
 func TestACopyOfTheRulesForAnAgentThatMayNotSeeThemLosesEveryLineNamingAPrivateFile(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{}
 	files := []privateFile{{Path: "~/projects/CLAUDE.md"}, {Path: "/srv/keys.md"}}
 	text := "rule one\n- servers: ~/projects/CLAUDE.md\nrule two\nsee /srv/keys.md now\n" + privateBegin + "\n- /srv/keys.md\n" + privateEnd + "\n"
@@ -62,6 +65,7 @@ func TestACopyOfTheRulesForAnAgentThatMayNotSeeThemLosesEveryLineNamingAPrivateF
 }
 
 func TestTheFreeRefusalNamesTheListingOrThePrivateFiles(t *testing.T) {
+	t.Parallel()
 	if got := freeCause("shop-api", "/x/shop-api"); !strings.Contains(got, "repos.no_free_models") {
 		t.Errorf("listing: %q", got)
 	}
@@ -71,12 +75,14 @@ func TestTheFreeRefusalNamesTheListingOrThePrivateFiles(t *testing.T) {
 }
 
 func TestTheFreeRefusalOfAnAgentWithNoRepoReadsAsASentence(t *testing.T) {
+	t.Parallel()
 	if got := freeCause("", privateHolderListed); !strings.HasPrefix(got, "this agent was told") {
 		t.Errorf("%q", got)
 	}
 }
 
 func TestAPrivateFilesChangeEventLosesItsValuesForAnAgentAndOtherEventsPass(t *testing.T) {
+	t.Parallel()
 	v := structpb.NewStringValue("/srv/servers.md")
 	ev := &v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{Key: "private.files", Value: v, Previous: v}}}
 	got := redactPrivateEvent(ev).GetSettingChanged()
@@ -93,6 +99,7 @@ func TestAPrivateFilesChangeEventLosesItsValuesForAnAgentAndOtherEventsPass(t *t
 }
 
 func TestABlockWithoutItsEndMarkerIsLeftAsItIs(t *testing.T) {
+	t.Parallel()
 	text := "# mine\n\n" + privateBegin + "\n- /old\n\nmy own line after the cut end\n"
 	block := privateBegin + "\n- /new\n" + privateEnd + "\n"
 	if got := setPrivateBlock(text, block); got != text {

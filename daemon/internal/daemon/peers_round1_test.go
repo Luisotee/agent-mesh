@@ -15,6 +15,7 @@ import (
 )
 
 func TestRemovingAPeerDeletesItsCloneOnlyWhenAskedAndWhenTheDaemonMadeIt(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -55,6 +56,7 @@ func TestRemovingAPeerDeletesItsCloneOnlyWhenAskedAndWhenTheDaemonMadeIt(t *test
 // A peer's conversation has one process: while run 2's agent continues it, run 1's retired agent for it can't be
 // brought back by a message, and a third ask from run 1 is refused the same way.
 func TestARetiredPeerAgentIsNotResumedWhileAnotherRunsHoldsItsConversation(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	ctx := context.Background()
 	up := newUpstream(t, "alpha")
@@ -97,6 +99,7 @@ func TestARetiredPeerAgentIsNotResumedWhileAnotherRunsHoldsItsConversation(t *te
 }
 
 func TestImportingAPeerWithAnOddGroupOrAnUpstreamThatReadsAsAnOptionLeavesWhatIsUnsafe(t *testing.T) {
+	t.Parallel()
 	w := startPeers(t)
 	up := newUpstream(t, "alpha")
 	clone := filepath.Join(t.TempDir(), "alpha")

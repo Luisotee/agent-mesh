@@ -47,6 +47,7 @@ func hasLine(list []string, s string) bool {
 }
 
 func TestAPromptMidTurnIsQueuedAndTypedAtTheNextIdle(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "in.log")
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_INPUT_LOG": log})
 	ctx := context.Background()
@@ -95,6 +96,7 @@ func indexOf(list []string, s string) int {
 }
 
 func TestAQueuedPromptIsWithdrawnUntilTyped(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "in.log")
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_INPUT_LOG": log})
 	h.typeInto(a, "/hold\r")
@@ -139,6 +141,7 @@ func TestAQueuedPromptIsWithdrawnUntilTyped(t *testing.T) {
 // The delivery claims a prompt before typing it and the withdrawal takes it only while queued: whichever runs first
 // wins, and the prompt is typed exactly when the withdrawal failed.
 func TestWithdrawRacingDeliveryEndsInOneOfThem(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "in.log")
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_INPUT_LOG": log})
 	for i := 0; i < 6; i++ {
@@ -178,6 +181,7 @@ func TestWithdrawRacingDeliveryEndsInOneOfThem(t *testing.T) {
 }
 
 func TestInterruptStopsAClaudeTurnAndTheQueueGoesOn(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "in.log")
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_ESC": "1", "FAKECLAUDE_INPUT_LOG": log})
 	ctx := context.Background()
@@ -249,6 +253,7 @@ func (h *agentsHarness) heldByDraft(agent string) *v1.QueuedPrompt {
 }
 
 func TestASendOverAConfirmedDraftClearsItAndTypesThePrompt(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_BOX": "1"})
 	h.typeInto(a, "half a   thou")
 	res, err := h.device.Mesh.PromptAgent(context.Background(), connect.NewRequest(&v1.PromptAgentRequest{Meta: meta("p-over"), Agent: a.Id, Text: "hello there"}))
@@ -285,6 +290,7 @@ func TestASendOverAConfirmedDraftClearsItAndTypesThePrompt(t *testing.T) {
 }
 
 func TestASendOverADraftThatChangedIsRefusedAndTheDraftKept(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_BOX": "1"})
 	h.typeInto(a, "half a thou")
 	if err := h.prompt(a.Id, "hello"); err != nil {
@@ -302,6 +308,7 @@ func TestASendOverADraftThatChangedIsRefusedAndTheDraftKept(t *testing.T) {
 }
 
 func TestASendOverADraftWhileSomeoneTypesAndOtherRefusals(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_BOX": "1"})
 	ctx := context.Background()
 	h.typeInto(a, "half a thou")
@@ -358,6 +365,7 @@ func TestASendOverADraftWhileSomeoneTypesAndOtherRefusals(t *testing.T) {
 }
 
 func TestASendOverADraftIsForTheOldestPromptAndNotForALongDraft(t *testing.T) {
+	t.Parallel()
 	h, a := chatDaemon(t, map[string]string{"FAKECLAUDE_BOX": "1"})
 	h.typeInto(a, "half a thou")
 	for _, text := range []string{"first", "second"} {

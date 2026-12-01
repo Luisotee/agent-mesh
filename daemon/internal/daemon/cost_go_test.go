@@ -15,6 +15,7 @@ import (
 // mesh cost carries an OpenCode row's provider dollars: the reported cost, or an estimate from the listed prices when
 // OpenCode reports 0. Its `usd` stays Claude's (0 here).
 func TestCostCarriesOpenCodeProviderDollars(t *testing.T) {
+	t.Parallel()
 	w := startReopen(t, fastPass, func(c *daemon.AgentConfig) {
 		c.Env["FAKEOPENCODE_TOKENS"] = "1000000,100000"
 		c.Env["FAKEOPENCODE_COST"] = "0" // OpenCode 2.2+: priced from the listing

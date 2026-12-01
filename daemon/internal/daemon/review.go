@@ -404,8 +404,8 @@ func authorLast(chain []string, author string) []string {
 // with its first available entry (a kind, or a `kind:model`) whose family is not in the round yet, the author's kind
 // moved last; "all" every installed kind; otherwise a comma list of entries. A re-review asks the reviewers of the
 // last round again, except the kinds in `review.re_review.skip` (a size's `keep` list brings one back). It also
-// returns what was left out, one line each.
-func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author reviewerAuthor, earlier []reviewerPick, top, lean string) (picks []reviewerPick, notes []string, err error) {
+// returns what was left out, one line each. inRound are the reviewers a running round already has: a pick is of another family than theirs.
+func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author reviewerAuthor, earlier []reviewerPick, top, lean string, inRound ...reviewerPick) (picks []reviewerPick, notes []string, err error) {
 	key := sizeKey(size)
 	// A repo set against free models (freemodels.go) gets OpenCode only through a paid model of its tier.
 	off := d.freeModelsOff(r, top)
@@ -418,6 +418,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 		return false
 	}
 	taken := map[string]bool{} // the families in the round
+	for _, p := range inRound {
+		taken[p.Family] = true // a replacement for a member of a running round: a family the round has is not asked again
+	}
 	add := func(p reviewerPick) bool {
 		if taken[p.Family] {
 			return false

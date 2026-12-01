@@ -7,6 +7,7 @@ import (
 
 // A plugin skill is hidden under both its spellings, and adding either brings both back.
 func TestAddingEitherSpellingOfAPluginSkillUnhidesBoth(t *testing.T) {
+	t.Parallel()
 	hidden := []string{"delegate", "agent-mesh:delegate", "other"}
 	for _, added := range []string{"delegate", "agent-mesh:delegate"} {
 		if got := filterAdded(hidden, []string{added}, true); !slices.Equal(got, []string{"other"}) {
