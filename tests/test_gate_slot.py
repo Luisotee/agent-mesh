@@ -36,6 +36,7 @@ class Host:
             "GATE_PSI": str(self.psi),
             "GATE_VMSTAT": str(self.vmstat),
             "GATE_SWAP_SAMPLE": "0.2",
+            "GATE_TMP_FREE_MB": "100000",
             "GATE_NEED_MB_DAEMON": "1000",
             "GATE_NEED_MB_DESKTOP": "1000",
             "GATE_NEED_MB_ANDROID": "1000",
@@ -207,6 +208,25 @@ def test_the_swap_brake_can_be_turned_off_and_never_holds_the_first_gate(host):
     finally:
         stop.set()
         t.join()
+
+
+def test_a_full_tmp_holds_a_further_gate_but_never_the_first(host):
+    """/tmp is a tmpfs (memory) on this host: at 99% an install failed with "no space left on device" (2026-12-01)."""
+    host.env["GATE_TMP_FREE_MB"] = "200"
+    a = host.start("daemon")
+    assert host.got(a), "the first gate must never wait"
+    b = host.start("daemon")
+    out = host.until(b, "checks again")
+    assert "/tmp has 200 MB free" in out and "needs 1500 MB" in out, out
+    assert not host.got(b, 1), "a gate was admitted while /tmp was full"
+
+
+def test_the_tmp_brake_can_be_turned_off(host):
+    host.env["GATE_TMP_FREE_MB"] = "200"
+    a = host.start("daemon")
+    assert host.got(a)
+    b = host.start("desktop", {"GATE_TMP_MIN_MB": "0"})
+    assert host.got(b, 8), "GATE_TMP_MIN_MB=0 turns the brake off"
 
 
 def test_a_backstop_caps_the_gates_whatever_the_memory(host):

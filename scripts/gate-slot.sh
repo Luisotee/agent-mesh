@@ -39,6 +39,9 @@
 #                    the release build: Gradle daemon 1.9 GB and test JVM 1.4 GB)
 #   GATE_PSI_MAX     the memory pressure (percent, `full avg10`) from which no further gate is admitted; default 5
 #   GATE_SWAP_MAX    swap traffic (MB/s, in plus out) from which no further gate is admitted; default 40; 0 turns it off
+#   GATE_TMP_MIN_MB  free space (MB) /tmp must have for a further gate to be admitted; default 1500; 0 turns it off. /tmp
+#                    is a tmpfs on this host, so it is RAM: go-build dirs (150 to 350 MB each) and test scratch filled it
+#                    to 99% on 2026-12-01 and an install failed with "no space left on device". GATE_TMP names another dir
 #   GATE_DIR         the slot dir; default $XDG_RUNTIME_DIR/agent-mesh-gates, else /tmp/agent-mesh-gates-<uid>
 #   GATE_WAIT_MAX    seconds to wait before giving up with exit 75; default 0 (as long as it takes)
 #   GATE_POLL        seconds between tries; default 5 (a test knob)
@@ -95,6 +98,16 @@ gate_avail_mb() {
 gate_psi() {
   awk '/^full/ { for (i = 1; i <= NF; i++) if ($i ~ /^avg10=/) { sub("avg10=", "", $i); print $i; found = 1 } }
        END { if (!found) print 0 }' "${GATE_PSI:-/proc/pressure/memory}" 2>/dev/null || echo 0
+}
+
+# gate_tmp_free_mb prints the free space of /tmp (GATE_TMP) in MB, nothing when it can't be read. GATE_TMP_FREE_MB is a
+# test knob that stands in for it.
+gate_tmp_free_mb() {
+  if [ -n "${GATE_TMP_FREE_MB:-}" ]; then
+    printf '%s\n' "$GATE_TMP_FREE_MB"
+    return
+  fi
+  df -Pm "${GATE_TMP:-/tmp}" 2>/dev/null | awk 'NR == 2 { print $4 }'
 }
 
 # gate_swap_pages prints pswpin + pswpout of /proc/vmstat, in pages (nothing when it can't be read).
@@ -196,7 +209,7 @@ gate_reserve_mb() {
 
 # gate_try_locked DIR MAX NEED PART: with the admission lock held, takes a slot (on fd 9) or sets gate_why and fails.
 gate_try_locked() {
-  local dir=$1 max=$2 need=$3 part=$4 holders nheld free i avail reserve psi ahead swap swap_max
+  local dir=$1 max=$2 need=$3 part=$4 holders nheld free i avail reserve psi ahead swap swap_max tmp_min tmp_free
   gate_why=
   # Nothing started here keeps the admission lock (fd 8) open: a helper that hangs must not stall every gate.
   ahead=$(gate_tickets "$dir" 8>&- | awk -v me="$$" '$2 == me { exit } { n++ } END { print n + 0 }' || true)
@@ -226,6 +239,14 @@ gate_try_locked() {
       swap=$(gate_swap_rate "$dir" 8>&-)
       if ! awk -v a="$swap" -v m="$swap_max" 'BEGIN { exit !(a + 0 < m + 0) }'; then
         gate_why="the host is swapping ${swap} MB/s (the limit is ${swap_max} MB/s)"
+        return 1
+      fi
+    fi
+    tmp_min=$(gate_whole GATE_TMP_MIN_MB 1500)
+    if [ "$tmp_min" -gt 0 ]; then
+      tmp_free=$(gate_tmp_free_mb 8>&-)
+      if [ -n "$tmp_free" ] && [ "$tmp_free" -lt "$tmp_min" ]; then
+        gate_why="${GATE_TMP:-/tmp} has ${tmp_free} MB free (a tmpfs is memory; it needs ${tmp_min} MB)"
         return 1
       fi
     fi
@@ -340,7 +361,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
       fi
       reserve=0
       [ -z "$holders" ] || reserve=$(gate_reserve_mb "$holders")
-      echo "  memory: $(gate_avail_mb) MB available, $reserve MB still expected from the running gates, pressure $(gate_psi)% (limit $(gate_whole GATE_PSI_MAX 5)%), swap traffic $(gate_swap_rate "$dir") MB/s (limit $(gate_whole GATE_SWAP_MAX 40) MB/s)"
+      echo "  memory: $(gate_avail_mb) MB available, $reserve MB still expected from the running gates, pressure $(gate_psi)% (limit $(gate_whole GATE_PSI_MAX 5)%), swap traffic $(gate_swap_rate "$dir") MB/s (limit $(gate_whole GATE_SWAP_MAX 40) MB/s), ${GATE_TMP:-/tmp} $(gate_tmp_free_mb) MB free (needs $(gate_whole GATE_TMP_MIN_MB 1500) MB)"
       ;;
     *) echo "usage: gate-slot.sh status" >&2; exit 2 ;;
   esac
