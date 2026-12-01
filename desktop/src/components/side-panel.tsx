@@ -11,7 +11,7 @@ import { Fold } from '@/components/ui/collapsible'
 import { Tip } from '@/components/ui/tooltip'
 import { ModelControl } from './model-control'
 import { RunPanel } from './run-panel'
-import { Changes, Progress, WorktreeActions } from './agent-work'
+import { Progress, WorktreeActions } from './agent-work'
 import { AgentStateIcon } from './state-icon'
 import { MessageType, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { useApp, useAppState, useHostState } from '@/context'
@@ -22,7 +22,7 @@ import { usePolled } from '@/polled'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { leadRows, type WorkerRow } from '@/sidebar'
-import { historyRows, isLead, prRows, type PrRow } from '@/side-panel'
+import { isLead, prRows, type PrRow } from '@/side-panel'
 
 /**
  * Beside the open agent: its whole tree first (the lead, its workers and their reviewers and askers; a click opens
@@ -78,9 +78,7 @@ function ForAgent({ host, agentId }: { host: HostRuntime; agentId: string }) {
       <AgentTree host={host} agent={agent} />
       <PullRequests prs={prs} lead={lead} host={host} />
       <Progress host={host} agent={agent} />
-      <Changes host={host} agent={agent} />
       <div className="border-b px-3 pb-2.5 empty:hidden"><WorktreeActions key={agent.id} host={host} agent={agent} /></div>
-      <ModelHistory host={host} agent={agent} />
       <Details host={host} agent={agent} />
     </>
   )
@@ -97,10 +95,6 @@ function AgentTree({ host, agent }: { host: HostRuntime; agent: Agent }) {
   const waitingAll = useHostState(host, (s) => s.waitingAll)
   const agentWaits = useHostState(host, (s) => s.agentWaits)
   const newTiles = useAppState((s) => s.newTiles)
-  // Asking for the resting ones holds for this run only: another run or host starts folded again.
-  const scope = `${host.info.id}/${agent.runId}`
-  const [asked, setAsked] = useState({ scope: '', on: false })
-  const showResting = asked.on && asked.scope === scope
   const row = useMemo(() => {
     if (!runRecord) return undefined
     const runs = { [runRecord.id]: runRecord }
@@ -109,13 +103,13 @@ function AgentTree({ host, agent }: { host: HostRuntime; agent: Agent }) {
   }, [runRecord, agents, waiting, host.info.id, host.info.name])
   const waits = useMemo(() => new Set([...waitingAll, ...waiting].map((w) => w.agentId)), [waitingAll, waiting])
   if (!row) return null
-  // Live agents only; the idle and finished ones rest behind a count. A parent of a live agent stays, so the tree keeps its shape.
+  // Live agents only; the idle and finished ones are left out, with no count or toggle. A parent of a live agent stays, so the tree keeps its shape.
   // A worker that just started stays, as in the dock (its new mark).
   const isNew = (a: Agent) => { const at = newTiles[tabKey({ hostId: host.info.id, agentId: a.id })]; return at !== undefined && Date.now() - at < NEW_FOR_MS }
   const live = (a: Agent) => isActive(a, { waiting: waits.has(a.id), wait: agentWaits[a.id], keep: a.id === agent.id || isNew(a) })
   const workerLive = (w: WorkerRow): boolean => live(w.agent) || w.helpers.some(live) || w.workers.some(workerLive)
-  const shown = (w: WorkerRow) => showResting || workerLive(w)
-  const helpers = (hs: Agent[]) => (showResting ? hs : hs.filter(live))
+  const shown = workerLive
+  const helpers = (hs: Agent[]) => hs.filter(live)
   const rendered: Array<[Agent, number]> = []
   const walk = (w: WorkerRow, depth: number) => {
     rendered.push([w.agent, depth])
@@ -125,17 +119,9 @@ function AgentTree({ host, agent }: { host: HostRuntime; agent: Agent }) {
   if (row.lead) rendered.push([row.lead, 0])
   for (const h of helpers(row.helpers)) rendered.push([h, 1])
   for (const w of row.workers.filter(shown)) walk(w, 1)
-  const total = (w: WorkerRow): number => 1 + w.helpers.length + w.workers.reduce((n, c) => n + total(c), 0)
-  const hidden = (row.lead ? 1 : 0) + row.helpers.length + row.workers.reduce((n, w) => n + total(w), 0) - rendered.length
   return (
     <Section title="Agent tree">
       <ul aria-label="Agent tree">{rendered.map(([a, depth]) => <TreeRow key={a.id} hostId={host.info.id} agent={a} depth={depth} current={a.id === agent.id} />)}</ul>
-      {(hidden > 0 || showResting) && (
-        <button type="button" aria-pressed={showResting} onClick={() => setAsked({ scope, on: !showResting })} className="mt-1 flex items-center gap-1 rounded px-1 py-0.5 text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-          <ChevronRight className={cn('size-3 transition-transform motion-reduce:transition-none', showResting && 'rotate-90')} />
-          {showResting ? 'Hide resting' : `${hidden} resting`}
-        </button>
-      )}
     </Section>
   )
 }
@@ -338,25 +324,5 @@ function PrItem({ pr, showAgent, host }: { pr: PrRow; showAgent: boolean; host: 
       {holdError && <p role="alert" className="px-1 text-xs text-destructive">{holdError}</p>}
       {commenting && <CommentBox host={host} pr={pr} onDone={() => setCommenting(false)} />}
     </li>
-  )
-}
-
-/** The models the agent ran on, oldest first: read from the host (`GetAgent`) when the agent is shown and again when its model or effort changes. */
-function ModelHistory({ host, agent }: { host: HostRuntime; agent: Agent }) {
-  const got = usePolled(async () => getAgent(host.client, agent.id), `${host.info.id}/${agent.id}/${agent.model}/${agent.effort}`, 120_000)
-  const rows = historyRows(got.value?.modelHistory ?? [])
-  // Older hosts keep none; one row is no history (the model is shown above).
-  if (rows.length < 2) return null
-  return (
-    <Fold title="Model history" summary={String(rows.length)}>
-      <ol aria-label="Model history" className="space-y-0.5 text-xs">
-        {rows.map((r, i) => (
-          <li key={i} className="flex justify-between gap-2">
-            <span className="truncate">{r.text}</span>
-            <span className="shrink-0 text-muted-foreground" title={r.at ? new Date(r.at).toLocaleString() : undefined}>{r.why}</span>
-          </li>
-        ))}
-      </ol>
-    </Fold>
   )
 }

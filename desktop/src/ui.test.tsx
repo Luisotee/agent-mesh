@@ -1217,12 +1217,10 @@ describe('SidePanel', () => {
     host.store.setState((s) => ({ agents: { ...s.agents, rv: agent('rv', { role: AgentRole.REVIEWER, name: 'rev', parentId: 'w1' }) } }))
     render(wrap(<SidePanel host={host} agentId="lead" />))
     const tree = screen.getByRole('list', { name: 'Agent tree' })
-    // Live agents only: the idle reviewer rests behind a count (the idle worker shows because its plan waits).
+    // Live agents only: the idle reviewer is left out, with no count or toggle (the idle worker shows because its plan waits).
     expect(within(tree).getAllByRole('button').map((b) => b.textContent)).toEqual(['app-leadlead', 'app-fixworker'])
     expect(within(tree).getByRole('button', { name: /app-lead/ })).toHaveAttribute('aria-current', 'true')
-    await userEvent.click(screen.getByRole('button', { name: '1 resting' }))
-    expect(within(tree).getAllByRole('button').map((b) => b.textContent)).toEqual(['app-leadlead', 'app-fixworker', 'revreviewer'])
-    await userEvent.click(screen.getByRole('button', { name: 'Hide resting' }))
+    expect(screen.queryByRole('button', { name: /resting/ })).toBeNull()
     const prs = screen.getByRole('region', { name: 'Pull requests' })
     expect(prs).toHaveTextContent('#12')
     expect(within(prs).getByRole('img', { name: 'Checks failing' })).toBeInTheDocument()

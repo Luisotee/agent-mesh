@@ -311,21 +311,17 @@ class AgentChatScreenTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("backlog-b1").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("backlog-start-b1").assertCountEquals(0)
         compose.onAllNodesWithTag("backlog-remove-b1").assertCountEquals(0)
-        compose.onAllNodesWithTag("run-reserve").assertCountEquals(0)
     }
 
-    @Test fun `the details show nothing for an empty backlog, and say where the reserve stands and flip it`() {
+    @Test fun `the details show nothing for an empty backlog, and no quota reserve block`() {
         fresh()
         val rt = host(lead, worker)
         show(rt)
         compose.onNodeWithTag("details-open").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("reserve-summary").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("run-block").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("run-backlog").assertCountEquals(0)
-        compose.onNodeWithText("reserve on: new tasks stop at claude 80%/90%").assertIsDisplayed()
-        compose.onNodeWithTag("reserve-flip").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("reserve off: new tasks allowed past the plan reserves").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(listOf("reserve r1 off"), api.lifecycle.toList())
-        compose.onNodeWithText("Hold to the reserve").assertExists()
+        compose.onAllNodesWithText("Quota reserve").assertCountEquals(0)
+        assertEquals(emptyList<String>(), api.lifecycle.toList())
     }
 
     @Test fun `the lead's decisions are listed read-only once opened`() {

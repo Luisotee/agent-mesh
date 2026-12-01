@@ -25,7 +25,7 @@ import type { HostRuntime } from '@/model'
 import { buildHosts, filterSections, groupsOf, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
-import { SidebarFooter } from './sidebar-footer'
+import { showUsage, SidebarFooter } from './sidebar-footer'
 import { cliKinds, cliName, hostClis } from '@/cli'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
@@ -557,6 +557,7 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
       : []),
     { label: 'Rename', onSelect: () => app.renameRun({ hostId: row.hostId, runId: row.run.id }), hint: 'F2' },
     { label: 'Add an agent', onSelect: () => app.openDraft(row.hostId, { role: 'worker', runId: row.run.id, repo: lead?.repo }) },
+    { label: 'Quota reserve…', onSelect: () => showUsage(app, row.hostId) },
     { label: 'Copy run id', onSelect: () => app.copyText(row.run.id, 'the run id') },
     { label: 'Stop run…', onSelect: () => setDialog({ kind: 'stoprun', runId: row.run.id, title }), disabled: row.run.status !== RunStatus.OPEN, destructive: true },
     ...(canDelete(app, row.hostId) ? [{ label: 'Delete…', onSelect: () => setDialog({ kind: 'delete', runIds: [row.run.id], title }), disabled: !rowEnded(row), destructive: true }] : []),
