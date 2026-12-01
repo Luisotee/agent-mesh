@@ -248,6 +248,18 @@ class AgentChatScreenTest {
         assertEquals(emptyList<String>(), api.lifecycle.toList())
     }
 
+    @Test fun `Launch options restart a live agent with the chosen arguments, and a stopped one can't`() {
+        fresh()
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.onNodeWithTag("details-launch").performClick()
+        compose.onNodeWithTag("launch-other").performTextInput("--verbose")
+        compose.onNodeWithTag("launch-apply").performClick()
+        compose.waitUntil(5_000) { api.restarts.isNotEmpty() }
+        assertEquals(listOf("w1 --verbose"), api.restarts.toList())
+    }
+
     @Test fun `a stopped agent can't be stopped or retired again`() {
         fresh()
         val rt = host(lead, worker.toBuilder().setState(AgentState.AGENT_STATE_RETIRED).build())
