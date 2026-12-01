@@ -531,6 +531,18 @@ func DefaultLeaves() []Leaf {
 				Summary: who + "the effort of a fresh reviewer on this tier, unless the review names one (a relay step takes `review.effort.relay`)"},
 			Leaf{Key: p + "note", Label: name + "when to pick it", Group: GroupAgents, Advanced: true, Type: String, Default: noteOf(t.tier, t.note), Summary: who + "when the root should pick it"})
 	}
+	for _, k := range AgentKinds {
+		kind := k
+		ls = append(ls, Leaf{Key: "launch.args." + kind, Label: "Launch arguments, " + kind, Group: GroupAgents, Type: Strings, Default: []any{},
+			Summary: "extra command-line arguments every " + kind + " agent starts with, kept on the agent so a resume and a reopen carry them (for example `--chrome` for claude); a project's `launch.projects` entry replaces them for its repo. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
+			Validate: func(v any) error {
+				args, err := LaunchArgsOf(v)
+				if err != nil {
+					return err
+				}
+				return CheckLaunchArgs(kind, args)
+			}})
+	}
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})
@@ -595,6 +607,16 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "mode.projects", Label: "Mode by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
 			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `budget`, `balanced` or `quality`; it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
 			Validate: checkModeProjects},
+		Leaf{Key: "launch.projects", Label: "Launch options by project", Group: GroupProjects, Type: JSON, Default: map[string]any{},
+			Summary:  "a repo's own extra command-line arguments per CLI: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to an object from a CLI to a list of arguments, for example `{\"~/web\": {\"claude\": [\"--chrome\"]}}`; it beats `launch.args.<cli>`, and a spawn's own `--launch` beats both. The daemon refuses flags it sets itself (the model, effort, session, permission, plugin and MCP flags)",
+			Validate: checkLaunchProjects},
+		Leaf{Key: "projects.groups", Label: "Super projects", Group: GroupProjects, Type: JSON, Default: map[string]any{},
+			Summary:  "super projects: a JSON object from a group's name to the repos it holds (absolute paths, at least two), shown as one tree in the apps; an agent started in a group runs in a folder of its own that names each repo and loads their rules, skills and subagents where its CLI can (`--add-dir`)",
+			Validate: checkProjectGroups},
+		Leaf{Key: "titles.model", Label: "Run titles", Group: GroupAgents, Type: String, Default: "auto",
+			Summary: "who names a run from its first message when the user gave it no title: `auto` is DeepSeek V4.1 Flash on OpenCode Go when the host has a Go key, else Claude Haiku; `off` keeps the first line of the message; any other value is a Claude model id"},
+		Leaf{Key: "retired.archive_after_hours", Label: "Archive retired workers after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 72.0,
+			Summary: "a retired worker's worktree is removed (its branch and conversation stay, and it can still be resumed, which makes the worktree again) this many hours after it retired, unless it holds uncommitted changes or commits not pushed; 0 never removes one"},
 		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
 			Default: chain(opencodeGoFirst...),
 			Summary: "the OpenCode Go models the host treats as cheaper than DeepSeek V4.1 Flash (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below DeepSeek's): today's shipped reading of the user's DeepSeek-or-cheaper rule, with `opencode.go_models`"},

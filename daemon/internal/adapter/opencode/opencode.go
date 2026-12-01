@@ -955,6 +955,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			argv = append(argv, "-m", model)
 		}
 		argv = append(argv, "-s", m.ResumeSessionId)
+		argv = append(argv, m.ExtraArgs...)
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env}), nil
 	}
 	if adapter.ReadOnly(m.Role) {
@@ -986,6 +987,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.SkipPermissions {
 		argv = append(argv, "--auto")
 	}
+	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{
 		Argv: argv,
 		Env:  env,

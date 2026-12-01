@@ -258,6 +258,9 @@ func (d *Daemon) ScheduleReconcile(ctx context.Context) { d.reconcileSchedules(c
 func ScheduleNext(s *v1.Schedule, t time.Time) (time.Time, error) { return scheduleNextFire(s, t) }
 func ScheduleSlug(name string) string                             { return scheduleSlug(name) }
 
+// ArchiveRetiredAt is the retired-worker TTL pass as of a time.
+func (d *Daemon) ArchiveRetiredAt(ctx context.Context, now time.Time) { d.archiveRetiredAt(ctx, now) }
+
 // LostAfterRestart runs what the restart pass does for an agent it could not bring back.
 func (d *Daemon) LostAfterRestart(ctx context.Context, id string, why error) {
 	d.lostAfterRestart(ctx, id, why)
