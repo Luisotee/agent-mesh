@@ -545,8 +545,8 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			applyErr = d.applyOpenCodeEvents(ctx, a.Id, a.TerminalId, events)
 			if applyErr == nil {
 				for _, ev := range events {
-					if ev.GetTurnEnded() != nil {
-						d.endedPermissions(d.perms.endFor(a.Id, "", "", "")) // the turn is over: no prompt of it is open
+					if ev.GetTurnEnded() != nil || ev.GetTurnFailed() != nil || ev.GetRateLimited() != nil {
+						d.endedPermissions(d.perms.endFor(a.Id, "", "", "")) // the turn is over, failed or limited: no prompt of it is open
 						break
 					}
 				}

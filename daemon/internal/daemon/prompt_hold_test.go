@@ -117,6 +117,13 @@ func TestAnOpenCodeAgentAtAHeldPromptNeedsInputUntilItIsAnswered(t *testing.T) {
 		t.Errorf("a prompt of an ended turn got %v", r)
 	}
 	stateIs(v1.AgentState_AGENT_STATE_IDLE)
+
+	// The terminal's answer to that prompt reported after the turn ended (an abort) doesn't make the agent work again.
+	hook("permission-ended", `{"event":"permission-ended","requestID":"per_3"}`)
+	time.Sleep(300 * time.Millisecond)
+	if st := w.agent(worker.Id).State; st != v1.AgentState_AGENT_STATE_IDLE {
+		t.Fatalf("a late permission-ended moved the idle agent to %s", st)
+	}
 }
 
 // agy's ask_question is a question for the user, held until a device answers it (the hook then prints the answers as a
