@@ -2634,6 +2634,41 @@ describe('ChatView', () => {
     expect(await screen.findByText(/hasn't stopped yet/)).toBeInTheDocument()
   })
 
+  it('sends now ahead of a working agent turn with the button or Ctrl+Enter, and never for Copilot or an idle agent', async () => {
+    const c = chat({ agent: { state: AgentState.WORKING } })
+    render(c.ui)
+    const box = await screen.findByRole('textbox', { name: 'Prompt' })
+    expect(screen.getByRole('button', { name: 'Send now' })).toBeDisabled() // nothing written
+    await userEvent.type(box, 'urgent')
+    await userEvent.click(screen.getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(c.promptAgent).toHaveBeenLastCalledWith(expect.objectContaining({ agent: 'w1', text: 'urgent', sendNow: true })))
+    await waitFor(() => expect(box).toHaveValue(''))
+    await userEvent.type(box, 'again{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(c.promptAgent).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'again', sendNow: true })))
+    // The plain Queue keeps the old call.
+    await userEvent.type(box, 'later')
+    await userEvent.click(screen.getByRole('button', { name: 'Queue' }))
+    await waitFor(() => expect(c.promptAgent).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'later', sendNow: false })))
+    // A refusal shows and leaves the text.
+    c.promptAgent.mockRejectedValueOnce(new Error("[failed_precondition] draft: app-fix's input box holds a draft"))
+    await userEvent.type(box, 'kept')
+    await userEvent.click(screen.getByRole('button', { name: 'Send now' }))
+    expect(await screen.findByText(/holds a draft/)).toBeInTheDocument()
+    expect(box).toHaveValue('kept')
+  })
+
+  it('offers no Send now to an idle agent or a Copilot one', async () => {
+    const idle = chat()
+    const { unmount } = render(idle.ui)
+    await screen.findByRole('textbox', { name: 'Prompt' })
+    expect(screen.queryByRole('button', { name: 'Send now' })).not.toBeInTheDocument()
+    unmount()
+    const co = chat({ agent: { state: AgentState.WORKING, kind: 'copilot' } })
+    render(co.ui)
+    await screen.findByRole('textbox', { name: 'Prompt' })
+    expect(screen.queryByRole('button', { name: 'Send now' })).not.toBeInTheDocument()
+  })
+
   it('editing a queued prompt puts it after what is being written, never over it', async () => {
     const c = chat({ agent: { state: AgentState.WORKING } })
     const q = create(QueuedPromptSchema, { id: 'q1', agentId: 'w1', text: 'old idea', held: 'working' })

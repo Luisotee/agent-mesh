@@ -42,9 +42,11 @@ class Outgoing(
     /** When it was typed ([OutState.Sent]): the record has until [SENT_SHOWN_MS] after that to show it. */
     val sentMs: Long = 0,
     val seen: Seen? = null,
+    /** Sent ahead of the agent's turn (`PromptAgent.send_now`): the host types it at once or refuses it, and never queues it. */
+    val sendNow: Boolean = false,
 ) {
-    fun with(state: OutState = this.state, error: String = this.error, sentMs: Long = this.sentMs, seen: Seen? = this.seen) =
-        Outgoing(id, agentId, text, atMs, state, error, sentMs, seen)
+    fun with(state: OutState = this.state, error: String = this.error, sentMs: Long = this.sentMs, seen: Seen? = this.seen, sendNow: Boolean = this.sendNow) =
+        Outgoing(id, agentId, text, atMs, state, error, sentMs, seen, sendNow)
 }
 
 /** A call to the host with no answer after this long is not waited for: its prompt is marked not sent (it may or may not have it). */
@@ -79,7 +81,7 @@ fun settleSent(list: List<Outgoing>, blocks: List<Block>, nowMs: Long): List<Out
 /** A prompt as kept on the device while it is unsent (not [OutState.Sent]: the host has it). */
 fun outgoingToJson(list: List<Outgoing>): String {
     val arr = JSONArray()
-    for (o in list) if (o.state != OutState.Sent) arr.put(JSONObject().put("id", o.id).put("agent", o.agentId).put("text", o.text).put("at", o.atMs).put("state", o.state.name).put("error", o.error))
+    for (o in list) if (o.state != OutState.Sent) arr.put(JSONObject().put("id", o.id).put("agent", o.agentId).put("text", o.text).put("at", o.atMs).put("state", o.state.name).put("error", o.error).put("now", o.sendNow))
     return arr.toString()
 }
 
@@ -98,6 +100,6 @@ fun outgoingFromJson(json: String?): List<Outgoing> = runCatching {
             OutState.Sending -> OutState.Failed to "The app closed while this was being sent: look in the chat before sending it again."
             else -> OutState.Failed to o.optString("error")
         }
-        Outgoing(o.getString("id"), o.getString("agent"), text, o.getLong("at"), state, error)
+        Outgoing(o.getString("id"), o.getString("agent"), text, o.getLong("at"), state, error, sendNow = o.optBoolean("now"))
     }
 }.getOrDefault(emptyList())
