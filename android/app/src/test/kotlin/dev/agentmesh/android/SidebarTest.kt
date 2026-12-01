@@ -39,6 +39,7 @@ import dev.agentmesh.gen.agentmesh.v1.WaitingKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import dev.agentmesh.android.net.toValue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -73,7 +74,7 @@ class SidebarTest {
     private val actions = SidebarActions(
         openAgent = { h, ag, t -> opened += Triple(h, ag, t) }, home = {}, settings = {}, live = {}, usage = { opened += Triple("usage", it, Tab.Chat) },
         newLead = { _, _ -> }, addAgent = { _, _ -> }, addProject = {}, newAgent = { h, r, k -> newAgents += Triple(h, r, k) },
-        openShell = { h, s -> shellsOpened += h to s }, newShell = { h, r -> shellsStarted += h to r },
+        openShell = { h, s -> shellsOpened += h to s }, newShell = { h, r, g -> shellsStarted += h to (if (g.isEmpty()) r else "group:$g") },
     )
     private val shellsOpened = mutableListOf<Pair<String, String>>()
     private val shellsStarted = mutableListOf<Pair<String, String>>()
@@ -174,6 +175,13 @@ class SidebarTest {
         // It is still reachable: a tap opens it.
         compose.onNodeWithTag("ended-w2").performClick()
         assertEquals("w2", opened.last().second)
+    }
+
+    @Test fun `a host with no project says so and points at the new button`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        host("wsl", emptyList(), emptyList())
+        drawer()
+        waitForText("No projects yet. Start a lead with +.")
     }
 
     @Test fun `search narrows the drawer to what matches`() {
@@ -381,6 +389,24 @@ class SidebarTest {
         assertEquals(listOf(rt.hostId to "sh1"), shellsOpened)
         compose.onNodeWithTag("new-shell-shop-api").performClick()
         assertEquals(listOf(rt.hostId to shop), shellsStarted)
+    }
+
+    @Test fun `a super project has a terminal button that starts a shell in the group, and an empty project says nothing`() {
+        api = RecordingApi().apply {
+            settings = listOf(dev.agentmesh.gen.agentmesh.v1.Setting.newBuilder().setKey("projects.groups").setIsSet(true)
+                .setValue(kotlinx.serialization.json.Json.parseToJsonElement("""{"fleet":["$shop","/home/u/web"]}""").toValue()).build())
+        }
+        NotificationsTest.api = api
+        val rt = host("wsl", runs, team)
+        drawer()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("group-new-shell-fleet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("group-new-shell-fleet").performClick()
+        assertEquals(listOf(rt.hostId to "group:fleet"), shellsStarted)
+        compose.onAllNodesWithText("No runs yet").assertCountEquals(0)
+        // A search keeps a member under its super project.
+        compose.onNodeWithTag("sidebar-search").performTextInput("web")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("group-fleet").fetchSemanticsNodes().isNotEmpty() && compose.onAllNodesWithTag("project-shop-api").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("project-web").assertExists()
     }
 
     @Test fun `ending a terminal from the drawer asks first, then ends it on the host`() {

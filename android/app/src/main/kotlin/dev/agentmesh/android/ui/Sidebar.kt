@@ -87,7 +87,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import dev.agentmesh.android.derive.repoName
-import dev.agentmesh.android.derive.searchProjects
+import dev.agentmesh.android.derive.searchHosts
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.derive.tone
@@ -202,7 +202,8 @@ class SidebarActions(
     val activity: () -> Unit = {},
     /** A project's shell: open it, or start one in a folder (ending one is asked in a dialog, like stopping an agent). */
     val openShell: (hostId: String, shellId: String) -> Unit = { _, _ -> },
-    val newShell: (hostId: String, repo: String) -> Unit = { _, _ -> },
+    /** [group] (a super project's name) instead of [repo]: the shell opens in the group's own folder. */
+    val newShell: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },
 )
 
 private val stringSet = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
@@ -217,8 +218,8 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
     // The projects whose default fold the user flipped; a search opens everything it finds.
     var flipped by rememberSaveable(stateSaver = stringSet) { mutableStateOf(emptySet<String>()) }
     val searching = query.isNotBlank()
-    val found = remember(model.projects, query) { searchProjects(model.projects, query) }
-    val (shown, hiddenRows) = remember(found, hidden) { if (searching) found to emptyList() else visibleProjects(found, hidden) }
+    val found = remember(model.sections, query) { searchHosts(model.sections, query) }
+    val hiddenRows = remember(model.projects, hidden) { if (searching) emptyList() else visibleProjects(model.projects, hidden).second }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     // A run whose ended agents the user opened: device-local, keyed by host and run.
     var endedOpen by rememberSaveable(stateSaver = stringSet) { mutableStateOf(emptySet<String>()) }
@@ -257,11 +258,10 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
                 item(key = "waiting-divider") { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
             }
             if (model.loading) item(key = "loading") { SkeletonRows("Loading the projects", Modifier.padding(horizontal = 16.dp), rows = 4) }
-            else if (shown.isEmpty() && hiddenRows.isEmpty() && model.hosts.isNotEmpty() && (searching || model.sections.all { it.groups.isEmpty() && it.projects.isEmpty() })) item(key = "none") {
+            else if ((if (searching) found.isEmpty() else model.sections.all { it.groups.isEmpty() && it.projects.isEmpty() }) && hiddenRows.isEmpty() && model.hosts.isNotEmpty()) item(key = "none") {
                 Text(if (searching) "Nothing matches." else "No projects yet. Start a lead with +.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!searching) model.sections.forEach { sec -> sectionItems(sec, model, current, a, hidden, flipped, { k -> flipped = if (k in flipped) flipped - k else flipped + k }, endedOpen, { k -> endedOpen = if (k in endedOpen) endedOpen - k else endedOpen + k }) }
-            else shown.forEach { p -> projectItems(p, model, current, a, searching, flipped, { k -> flipped = if (k in flipped) flipped - k else flipped + k }, endedOpen, { k -> endedOpen = if (k in endedOpen) endedOpen - k else endedOpen + k }) }
+            found.forEach { sec -> sectionItems(sec, model, current, a, hidden, flipped, { k -> flipped = if (k in flipped) flipped - k else flipped + k }, endedOpen, { k -> endedOpen = if (k in endedOpen) endedOpen - k else endedOpen + k }, searching) }
             if (hiddenRows.isNotEmpty()) {
                 item(key = "hidden") {
                     TextButton(onClick = { showHidden = !showHidden }, Modifier.padding(horizontal = 8.dp).testTag("hidden-fold")) { Text("${if (showHidden) "▾" else "▸"} Hidden projects (${hiddenRows.size})") }
@@ -310,18 +310,19 @@ private fun NewMenuItems(h: HostStatus, many: Boolean, a: SidebarActions, dismis
 /** One host in the drawer: its name (always), an offline chip and its + menu, the Setup chat, its super projects as trees, then its other projects. */
 private fun androidx.compose.foundation.lazy.LazyListScope.sectionItems(
     sec: HostSection, model: SidebarModel, current: Pair<String, String>?, a: SidebarActions, hidden: Set<String>,
-    flipped: Set<String>, flip: (String) -> Unit, endedOpen: Set<String>, flipEnded: (String) -> Unit,
+    flipped: Set<String>, flip: (String) -> Unit, endedOpen: Set<String>, flipEnded: (String) -> Unit, searching: Boolean = false,
 ) {
     val host = model.hosts.firstOrNull { it.hostId == sec.hostId }
     val readOnly = host?.readOnly == true
     item(key = "host:${sec.hostId}", contentType = "host") { HostHeader(sec, host, model.many, readOnly, a) }
-    item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a) }
+    // A search keeps the Setup chat only when it matched; the row that starts one is not a result.
+    if (!searching || sec.setup != null) item(key = "setup:${sec.hostId}", contentType = "setup") { SetupRow(sec, model.many, current, readOnly, a) }
     sec.groups.forEach { g ->
-        val open = g.projects.any { it.runs.isNotEmpty() || it.shells.isNotEmpty() } != (g.key in flipped)
+        val open = searching || g.projects.any { it.runs.isNotEmpty() || it.shells.isNotEmpty() } != (g.key in flipped)
         item(key = "g:${g.key}", contentType = "group") { GroupHeader(g, host, open, readOnly, a) { flip(g.key) } }
-        if (open) g.projects.forEach { p -> projectItems(p, model, current, a, false, flipped, flip, endedOpen, flipEnded, inset = 12) }
+        if (open) g.projects.forEach { p -> projectItems(p, model, current, a, searching, flipped, flip, endedOpen, flipEnded, inset = 12) }
     }
-    sec.projects.filter { it.needs > 0 || it.key !in hidden }.forEach { p -> projectItems(p, model, current, a, false, flipped, flip, endedOpen, flipEnded) }
+    sec.projects.filter { searching || it.needs > 0 || it.key !in hidden }.forEach { p -> projectItems(p, model, current, a, searching, flipped, flip, endedOpen, flipEnded) }
 }
 
 @Composable
@@ -346,7 +347,7 @@ private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, Stri
     Row(
         Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
             .clickable(enabled = lead != null || (!readOnly && sec.up)) { if (lead != null) a.openAgent(sec.hostId, lead.id, Tab.Chat) else a.startSetup(sec.hostId) }
-            .padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 8.dp).testTag("setup-${sec.hostName}"),
+            .padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("setup-${sec.hostName}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, null), size = 18.dp)
@@ -361,7 +362,7 @@ private fun SetupRow(sec: HostSection, many: Boolean, current: Pair<String, Stri
 private fun GroupHeader(g: GroupRow, host: HostStatus?, open: Boolean, readOnly: Boolean, a: SidebarActions, onToggle: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).testTag("group-${g.name}"),
+        Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).testTag("group-${g.name}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(if (open) "▾" else "▸", Modifier.width(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -372,6 +373,10 @@ private fun GroupHeader(g: GroupRow, host: HostStatus?, open: Boolean, readOnly:
                 style = MaterialTheme.typography.bodySmall, color = if (g.needs > 0) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        // A terminal in the group's own folder, like a project's.
+        if (!readOnly && host != null && host.up) IconButton(onClick = { a.newShell(g.hostId, "", g.name) }, Modifier.testTag("group-new-shell-${g.name}")) {
+            Text(">_", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+        }
         if (!readOnly && host != null) Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Menu of ${g.name}") }
             DropdownMenu(menu, { menu = false }) {
@@ -379,6 +384,7 @@ private fun GroupHeader(g: GroupRow, host: HostStatus?, open: Boolean, readOnly:
                 host.clis.forEach { kind ->
                     DropdownMenuItem(text = { Text("New ${cliName(kind)} agent here") }, onClick = { menu = false; a.newInGroup(g.hostId, g.name, kind) }, modifier = Modifier.testTag("group-new-agent-${g.name}-$kind"))
                 }
+                if (host.up) DropdownMenuItem(text = { Text("New terminal here") }, onClick = { menu = false; a.newShell(g.hostId, "", g.name) }, modifier = Modifier.testTag("group-new-shell-menu-${g.name}"))
             }
         }
     }
@@ -397,7 +403,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.projectItems(
     p.runs.forEach { r -> leadItems(r, p, current, a, model, endedOpen, flipEnded) }
     if (p.also.isNotEmpty()) foldItems("Also working here", "also:${p.key}", p.also, p, current, a, model, searching, flipped, flip, endedOpen, flipEnded)
     if (p.earlier.isNotEmpty()) foldItems("Earlier", "earlier:${p.key}", p.earlier, p, current, a, model, searching, flipped, flip, endedOpen, flipEnded)
-    if (p.empty) item(key = "empty:${p.key}") { Text("No runs yet", Modifier.padding(start = 64.dp, bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.foldItems(
@@ -408,7 +413,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.foldItems(
     // Closed unless flipped (or searching).
     val open = searching || key in flipped
     item(key = "fold:$key", contentType = "fold") {
-        Row(Modifier.fillMaxWidth().clickable { flip(key) }.padding(start = 64.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("fold-$title"), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { flip(key) }.padding(start = 64.dp, end = 16.dp, top = 4.dp, bottom = 4.dp).testTag("fold-$title"), verticalAlignment = Alignment.CenterVertically) {
             Text("${if (open) "▾" else "▸"} $title (${rows.size})", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -452,7 +457,7 @@ private fun ProjectHeader(p: ProjectRow, model: SidebarModel, open: Boolean, a: 
     val live = p.runs.size
     val readOnly = model.hosts.any { it.hostId == p.hostId && it.readOnly }
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(start = (16 + inset).dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
+        Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = { menu = true }).padding(start = (16 + inset).dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .testTag("project-${p.name}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -476,7 +481,7 @@ private fun ProjectHeader(p: ProjectRow, model: SidebarModel, open: Boolean, a: 
         }
         Text(if (open) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
         // A terminal in this folder: one tap, as the desktop's project row has.
-        if (!readOnly && p.repo.isNotEmpty() && p.up) IconButton(onClick = { a.newShell(p.hostId, p.repo) }, Modifier.testTag("new-shell-${p.name}")) {
+        if (!readOnly && p.repo.isNotEmpty() && p.up) IconButton(onClick = { a.newShell(p.hostId, p.repo, "") }, Modifier.testTag("new-shell-${p.name}")) {
             Text(">_", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
         }
         Box {
@@ -492,7 +497,7 @@ private fun ProjectHeader(p: ProjectRow, model: SidebarModel, open: Boolean, a: 
                 }
                 if (clis.isNotEmpty()) HorizontalDivider()
                 DropdownMenuItem(text = { Text("New lead here") }, enabled = !readOnly && p.repo.isNotEmpty(), onClick = { menu = false; a.newLead(p.hostId, p.repo) })
-                DropdownMenuItem(text = { Text("New terminal here") }, enabled = !readOnly && p.repo.isNotEmpty() && p.up, onClick = { menu = false; a.newShell(p.hostId, p.repo) })
+                DropdownMenuItem(text = { Text("New terminal here") }, enabled = !readOnly && p.repo.isNotEmpty() && p.up, onClick = { menu = false; a.newShell(p.hostId, p.repo, "") })
                 DropdownMenuItem(text = { Text(if (p.pinned) "Unpin" else "Pin to the top") }, enabled = p.repo.isNotEmpty(), onClick = { menu = false; if (p.pinned) container.prefs.unpin(p.hostId, p.repo) else container.prefs.pin(p.hostId, p.repo) })
                 DropdownMenuItem(text = { Text(if (p.key in hidden) "Show again" else "Hide") }, enabled = p.repo.isNotEmpty(), onClick = { menu = false; if (p.key in hidden) container.prefs.unhide(p.key) else container.prefs.hide(p.key) })
                 DropdownMenuItem(text = { Text("Copy the path") }, enabled = p.repo.isNotEmpty(), onClick = { menu = false; copy(context, p.repo) })
