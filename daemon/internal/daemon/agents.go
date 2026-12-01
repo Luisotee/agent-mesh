@@ -1489,8 +1489,10 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 		} else {
 			err = restoreReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree)
 		}
-		if err != nil {
+		if err != nil && adapter.ReadOnly(a.Role) { // a read-only agent never starts unfenced
 			return "", fmt.Errorf("fencing %s's worktree: %w", a.Name, err)
+		} else if err != nil { // a worker starts anyway: the original stays in the quarantine, as `mesh open` leaves it
+			d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
 		}
 	}
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, plan.WorktreeFiles); err != nil {

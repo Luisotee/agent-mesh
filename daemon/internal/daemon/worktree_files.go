@@ -424,13 +424,22 @@ func applyReadOnlyFences(ctx context.Context, agentDir, worktree, kind string, f
 		if rel == ".agents/hooks.json" || slicesContains(st.Files, rel) {
 			continue
 		}
+		marked := false
 		if tracked(rel) {
 			if _, err := git(ctx, worktree, "update-index", "--skip-worktree", "--", rel); err != nil {
 				return err
 			}
+			marked = true
 		}
-		if err := move(rel); err != nil {
-			return err
+		// An original already in the quarantine was moved by a launch that stopped before recording it: whatever is
+		// at rel now is replaced by the neutral file written next.
+		if _, err := os.Lstat(filepath.Join(quarantine, filepath.FromSlash(rel))); err != nil {
+			if err := move(rel); err != nil {
+				if marked { // nothing is recorded, so a restore would never clear it
+					_, _ = git(ctx, worktree, "update-index", "--no-skip-worktree", "--", rel)
+				}
+				return err
+			}
 		}
 		st.Files = addUnique(st.Files, rel)
 		if err := writeROFences(agentDir, st); err != nil { // recorded as it goes: a failure midway still restores

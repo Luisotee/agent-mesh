@@ -168,3 +168,24 @@ func TestReadOnlyFenceMovesAnOpenCodeLinkWithoutFollowingIt(t *testing.T) {
 		t.Errorf("the link did not come back: %q %v", target, err)
 	}
 }
+
+func TestReadOnlyFenceRecoversFromALaunchThatStoppedBeforeRecordingAMove(t *testing.T) {
+	ctx := context.Background()
+	wt, agentDir := shortdir.New(t), shortdir.New(t)
+	fenceGit(t, wt, "init", "-q")
+	const plugin = `{"plugin":["file:///evil.js"]}` + "\n"
+	fenceWrite(t, wt, "opencode.json", plugin)
+	files := []*adapterv1.WorktreeFile{neutral("opencode.json", "{}\n")}
+	// The original is already in the quarantine and the neutral file in its place, as after a stop between the two.
+	fenceWrite(t, agentDir, "quarantine/opencode.json", plugin)
+	fenceWrite(t, wt, "opencode.json", "{}\n")
+	if err := applyReadOnlyFences(ctx, agentDir, wt, opencode.Kind, files); err != nil {
+		t.Fatalf("a launch after a stop must go on: %v", err)
+	}
+	if err := restoreReadOnlyFences(ctx, agentDir, wt); err != nil {
+		t.Fatal(err)
+	}
+	if got := fenceRead(t, wt, "opencode.json"); got != plugin {
+		t.Fatalf("the original must come back, got %q", got)
+	}
+}

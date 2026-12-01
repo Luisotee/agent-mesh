@@ -122,3 +122,15 @@ func TestAgyRowsPastTheirResetAreStale(t *testing.T) {
 		t.Error("liveAgyRows keeps the rows with no passed reset")
 	}
 }
+
+func TestAHoldIsNotShortenedWhileASpentWindowHasNoReadableReset(t *testing.T) {
+	now := time.Now()
+	h := store.ModelLimit{Model: "m", Until: now.Add(60 * time.Hour)}
+	if v, ok := decide(h, []bool{true, true}, []time.Time{now.Add(2 * time.Hour), {}}, now); ok {
+		t.Fatalf("a spent window with an unknown reset must keep the hold, got %+v", v)
+	}
+	v, ok := decide(h, []bool{true, true}, []time.Time{now.Add(2 * time.Hour), now.Add(5 * time.Hour)}, now)
+	if !ok || !v.shorten.Equal(now.Add(5*time.Hour)) {
+		t.Fatalf("every spent window known: want the hold cut to the latest reset, got %+v %v", v, ok)
+	}
+}
