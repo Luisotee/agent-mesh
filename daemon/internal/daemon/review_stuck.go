@@ -74,9 +74,7 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || !a.Collected || a.Starting || ctx.Err() != nil {
 			continue
 		}
-		if replacedIn(a) >= stuckReplacements {
-			continue
-		}
+		capped := replacedIn(a) >= stuckReplacements // a stuck member waits for the timeout; a limited one is settled
 		for _, m := range a.Members {
 			if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING || m.AgentId == "" {
 				continue
@@ -89,7 +87,7 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 			switch {
 			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
 				why = "limited"
-			case after > 0 && stuckMember(ag, m, a, after, now):
+			case !capped && after > 0 && stuckMember(ag, m, a, after, now):
 				why = "stuck"
 			default:
 				continue
@@ -137,6 +135,10 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why string, a
 		if ring != nil && d.notify != nil {
 			d.notify(ring.ToId)
 		}
+	}
+	if replacedIn(a) >= stuckReplacements {
+		giveUp() // the ask's replacements are used up
+		return
 	}
 	caller, err := d.getAgent(r, a.CallerId)
 	if err != nil {
