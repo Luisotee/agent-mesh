@@ -633,6 +633,10 @@ func (d *Daemon) protocolPointer(a *v1.Agent) string {
 	if !filepath.IsAbs(share) {
 		return ""
 	}
+	return d.protocolPointerOf(a, share) + d.knowledgePointer(a)
+}
+
+func (d *Daemon) protocolPointerOf(a *v1.Agent, share string) string {
 	protocol := filepath.Join(share, "protocol")
 	// A plain agent is the user's own conversation: a mesh message brought to it is read by the messaging rules, never the root's card.
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !a.Plain {

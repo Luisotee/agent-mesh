@@ -344,6 +344,47 @@ public  final class CreatePairingRequest extends
 
   }
 
+  public static final int FOR_HOST_FIELD_NUMBER = 7;
+  private boolean forHost_;
+  /**
+   * <pre>
+   * Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+   * create a guest run here. Cannot be combined with `read_only`.
+   * </pre>
+   *
+   * <code>bool for_host = 7 [json_name = "forHost"];</code>
+   * @return The forHost.
+   */
+  @java.lang.Override
+  public boolean getForHost() {
+    return forHost_;
+  }
+  /**
+   * <pre>
+   * Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+   * create a guest run here. Cannot be combined with `read_only`.
+   * </pre>
+   *
+   * <code>bool for_host = 7 [json_name = "forHost"];</code>
+   * @param value The forHost to set.
+   */
+  private void setForHost(boolean value) {
+    
+    forHost_ = value;
+  }
+  /**
+   * <pre>
+   * Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+   * create a guest run here. Cannot be combined with `read_only`.
+   * </pre>
+   *
+   * <code>bool for_host = 7 [json_name = "forHost"];</code>
+   */
+  private void clearForHost() {
+
+    forHost_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.CreatePairingRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -775,6 +816,49 @@ public  final class CreatePairingRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+     * create a guest run here. Cannot be combined with `read_only`.
+     * </pre>
+     *
+     * <code>bool for_host = 7 [json_name = "forHost"];</code>
+     * @return The forHost.
+     */
+    @java.lang.Override
+    public boolean getForHost() {
+      return instance.getForHost();
+    }
+    /**
+     * <pre>
+     * Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+     * create a guest run here. Cannot be combined with `read_only`.
+     * </pre>
+     *
+     * <code>bool for_host = 7 [json_name = "forHost"];</code>
+     * @param value The forHost to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForHost(boolean value) {
+      copyOnWrite();
+      instance.setForHost(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
+     * create a guest run here. Cannot be combined with `read_only`.
+     * </pre>
+     *
+     * <code>bool for_host = 7 [json_name = "forHost"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForHost() {
+      copyOnWrite();
+      instance.clearForHost();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CreatePairingRequest)
   }
   @java.lang.Override
@@ -798,10 +882,11 @@ public  final class CreatePairingRequest extends
             "ttlSeconds_",
             "directUrl_",
             "relayUrl_",
+            "forHost_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0007\u0004\u0002\u0005\u0208\u0006\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0007\u0004\u0002\u0005\u0208\u0006\u0208\u0007\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

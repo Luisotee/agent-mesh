@@ -36,15 +36,22 @@ func TestURIRoundTrip(t *testing.T) {
 }
 
 func TestParseURIValidation(t *testing.T) {
+	sum := sha256.Sum256([]byte("cert"))
+	fp := hex.EncodeToString(sum[:])
 	bad := []string{
 		"https://example.com/pair",
 		"agentmesh://other?v=1&h=a&t=b&fp=00",
 		"agentmesh://pair?v=2&h=a&t=b&fp=" + string(make([]byte, 64)),
 		"agentmesh://pair?v=1&h=a&fp=bad",
+		// A direct address must be HTTPS: plain http would point a pinned client at a cleartext endpoint.
+		"agentmesh://pair?v=1&h=a&t=b&fp=" + fp + "&d=http%3A%2F%2F127.0.0.1%3A1",
 	}
 	for _, raw := range bad {
 		if _, err := ParseURI(raw); err == nil {
 			t.Errorf("expected error for %q", raw)
 		}
+	}
+	if _, err := EncodeURI(Payload{HostID: "a", Token: "b", CertFingerprint: fp, DirectURL: "http://127.0.0.1:1"}); err == nil {
+		t.Error("EncodeURI accepted a plain-http direct address")
 	}
 }

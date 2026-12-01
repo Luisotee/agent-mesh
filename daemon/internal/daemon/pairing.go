@@ -96,6 +96,12 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 	if req.Msg.ReadOnly {
 		class = v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE
 	}
+	if req.Msg.ForHost {
+		if req.Msg.ReadOnly {
+			return nil, invalid("a host link cannot be read-only")
+		}
+		class = v1.ActorClass_ACTOR_CLASS_HOST
+	}
 	relayURL := strings.TrimSpace(req.Msg.RelayUrl)
 	cfgRelayURL := strings.TrimSpace(d.cfg.Relay.URL)
 	var relayTCP string
@@ -110,12 +116,23 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 		ourRelay = d.cfg.Relay.Token != ""
 	}
 	directURL := strings.TrimSpace(req.Msg.DirectUrl)
+	if directURL != "" {
+		if err := pairing.CheckDirectURL(directURL); err != nil {
+			return nil, invalid("%v", err)
+		}
+	}
 	if directURL == "" {
 		directURL = d.tailnetDirectURL(ctx)
 	}
 	if directURL == "" && d.info.Listen != "" {
 		if host, _, err := net.SplitHostPort(d.info.Listen); err == nil && host != "" && host != "0.0.0.0" && host != "::" {
 			directURL = "https://" + d.info.Listen
+		}
+	}
+	if directURL != "" {
+		// Only the caller's own value is its mistake (above); an address this host derived is a host problem.
+		if err := pairing.CheckDirectURL(directURL); err != nil {
+			return nil, failedPrecondition("this host's own address is unusable for a link: %v", err)
 		}
 	}
 	if relayURL == "" && directURL == "" {
@@ -147,6 +164,7 @@ func (d *Daemon) CreatePairing(ctx context.Context, req *connect.Request[v1.Crea
 			RelayClientToken: relayClientTok,
 			DirectURL:        directURL,
 			DeviceName:       name,
+			ForHost:          req.Msg.ForHost,
 		})
 		if err != nil {
 			return err
@@ -368,11 +386,14 @@ func (d *Daemon) RevokeSelf(ctx context.Context, req *connect.Request[v1.RevokeS
 }
 
 // revokeDevice revokes device id's tokens, records DeviceRevoked, tells the relay and closes the device's streams.
+// A paired host also lands its guests: the bridge ROOT tokens it minted are revoked with it, or the host would keep
+// root rights on this machine after the user revoked it.
 // out is the response the write records for a retry; set puts the revoked device into it, inside the write.
 func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedure, id string, out proto.Message, set func(*v1.Device)) error {
 	if id == localDeviceID {
 		return invalid("cannot revoke the host's local device")
 	}
+	var guests []string
 	_, err := d.write(ctx, meta, procedure, out, func(tx *store.Tx) error {
 		dev, err := tx.GetDevice(id)
 		if errors.Is(err, store.ErrNotFound) {
@@ -385,16 +406,47 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 			if err := tx.RevokeTokens(id); err != nil {
 				return err
 			}
+			if dev.Class == v1.ActorClass_ACTOR_CLASS_HOST {
+				// A guest run's CreatedBy is the host actor, and its bridge ROOT token's subject is the bridge
+				// agent: revoking the host alone would leave those tokens live.
+				runs, err := tx.Reader.ListRuns(true)
+				if err != nil {
+					return err
+				}
+				for _, run := range runs {
+					if run.CreatedBy.GetId() != id {
+						continue
+					}
+					agents, err := tx.Reader.ListAgents(run.Id)
+					if err != nil {
+						return err
+					}
+					for _, a := range agents {
+						if !a.Bridge {
+							continue
+						}
+						if err := tx.RevokeTokens(a.Id); err != nil {
+							return err
+						}
+						guests = append(guests, a.Id)
+					}
+				}
+			}
 			if _, err := tx.DeletePush(id, ""); err != nil {
 				return err
 			}
 			// What the device queued for later (held tasks) goes with its token: it would be sent in its name.
+			// A guest run's bridge root queued them in the host's name too, so its held tasks go as well.
+			revoked := map[string]bool{id: true}
+			for _, g := range guests {
+				revoked[g] = true
+			}
 			held, err := tx.Reader.HeldTasks("")
 			if err != nil {
 				return err
 			}
 			for _, h := range held {
-				if h.From.GetId() == id {
+				if revoked[h.From.GetId()] {
 					if err := tx.DeleteHeldTask(h.Id); err != nil {
 						return err
 					}
@@ -415,6 +467,9 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 	}
 	d.relayTokensChanged()
 	d.disconnectActor(id)
+	for _, g := range guests {
+		d.disconnectActor(g)
+	}
 	d.push.stop(id, "")
 	return nil
 }

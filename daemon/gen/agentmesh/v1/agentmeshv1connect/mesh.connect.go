@@ -257,6 +257,20 @@ const (
 	// MeshServiceListScheduleRunsProcedure is the fully-qualified name of the MeshService's
 	// ListScheduleRuns RPC.
 	MeshServiceListScheduleRunsProcedure = "/agentmesh.v1.MeshService/ListScheduleRuns"
+	// MeshServiceAddHostProcedure is the fully-qualified name of the MeshService's AddHost RPC.
+	MeshServiceAddHostProcedure = "/agentmesh.v1.MeshService/AddHost"
+	// MeshServiceListHostsProcedure is the fully-qualified name of the MeshService's ListHosts RPC.
+	MeshServiceListHostsProcedure = "/agentmesh.v1.MeshService/ListHosts"
+	// MeshServiceRemoveHostProcedure is the fully-qualified name of the MeshService's RemoveHost RPC.
+	MeshServiceRemoveHostProcedure = "/agentmesh.v1.MeshService/RemoveHost"
+	// MeshServicePingHostProcedure is the fully-qualified name of the MeshService's PingHost RPC.
+	MeshServicePingHostProcedure = "/agentmesh.v1.MeshService/PingHost"
+	// MeshServiceCreateGuestRunProcedure is the fully-qualified name of the MeshService's
+	// CreateGuestRun RPC.
+	MeshServiceCreateGuestRunProcedure = "/agentmesh.v1.MeshService/CreateGuestRun"
+	// MeshServiceCloseGuestRunProcedure is the fully-qualified name of the MeshService's CloseGuestRun
+	// RPC.
+	MeshServiceCloseGuestRunProcedure = "/agentmesh.v1.MeshService/CloseGuestRun"
 	// MeshServiceGetCostProcedure is the fully-qualified name of the MeshService's GetCost RPC.
 	MeshServiceGetCostProcedure = "/agentmesh.v1.MeshService/GetCost"
 	// MeshServiceCheckModelsProcedure is the fully-qualified name of the MeshService's CheckModels RPC.
@@ -568,6 +582,23 @@ type MeshServiceClient interface {
 	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
 	// A schedule's run history, newest first.
 	ListScheduleRuns(context.Context, *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error)
+	// Pair another host from its host link (`mesh pair --for-host` on that host): redeem the link, keep its route
+	// and bootstrap token in this daemon's state (never in its database), and let this host create guest runs there.
+	AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error)
+	// The hosts paired to this one, newest first, with the last ping's result.
+	ListHosts(context.Context, *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error)
+	// Forget a paired host and its token here. The other host keeps its own record of this one.
+	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
+	// Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
+	PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error)
+	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
+	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
+	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
+	CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error)
+	// Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+	// StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+	// stops, so workers there are not left running (a bridge root token may not call StopRun).
+	CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -1176,6 +1207,42 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ListScheduleRuns")),
 			connect.WithClientOptions(opts...),
 		),
+		addHost: connect.NewClient[v1.AddHostRequest, v1.AddHostResponse](
+			httpClient,
+			baseURL+MeshServiceAddHostProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AddHost")),
+			connect.WithClientOptions(opts...),
+		),
+		listHosts: connect.NewClient[v1.ListHostsRequest, v1.ListHostsResponse](
+			httpClient,
+			baseURL+MeshServiceListHostsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListHosts")),
+			connect.WithClientOptions(opts...),
+		),
+		removeHost: connect.NewClient[v1.RemoveHostRequest, v1.RemoveHostResponse](
+			httpClient,
+			baseURL+MeshServiceRemoveHostProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RemoveHost")),
+			connect.WithClientOptions(opts...),
+		),
+		pingHost: connect.NewClient[v1.PingHostRequest, v1.PingHostResponse](
+			httpClient,
+			baseURL+MeshServicePingHostProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("PingHost")),
+			connect.WithClientOptions(opts...),
+		),
+		createGuestRun: connect.NewClient[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse](
+			httpClient,
+			baseURL+MeshServiceCreateGuestRunProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CreateGuestRun")),
+			connect.WithClientOptions(opts...),
+		),
+		closeGuestRun: connect.NewClient[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse](
+			httpClient,
+			baseURL+MeshServiceCloseGuestRunProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CloseGuestRun")),
+			connect.WithClientOptions(opts...),
+		),
 		getCost: connect.NewClient[v1.GetCostRequest, v1.GetCostResponse](
 			httpClient,
 			baseURL+MeshServiceGetCostProcedure,
@@ -1391,6 +1458,12 @@ type meshServiceClient struct {
 	disableSchedule     *connect.Client[v1.DisableScheduleRequest, v1.DisableScheduleResponse]
 	deleteSchedule      *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
 	listScheduleRuns    *connect.Client[v1.ListScheduleRunsRequest, v1.ListScheduleRunsResponse]
+	addHost             *connect.Client[v1.AddHostRequest, v1.AddHostResponse]
+	listHosts           *connect.Client[v1.ListHostsRequest, v1.ListHostsResponse]
+	removeHost          *connect.Client[v1.RemoveHostRequest, v1.RemoveHostResponse]
+	pingHost            *connect.Client[v1.PingHostRequest, v1.PingHostResponse]
+	createGuestRun      *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
+	closeGuestRun       *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
 	getCost             *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
 	checkModels         *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel        *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
@@ -1863,6 +1936,36 @@ func (c *meshServiceClient) ListScheduleRuns(ctx context.Context, req *connect.R
 	return c.listScheduleRuns.CallUnary(ctx, req)
 }
 
+// AddHost calls agentmesh.v1.MeshService.AddHost.
+func (c *meshServiceClient) AddHost(ctx context.Context, req *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error) {
+	return c.addHost.CallUnary(ctx, req)
+}
+
+// ListHosts calls agentmesh.v1.MeshService.ListHosts.
+func (c *meshServiceClient) ListHosts(ctx context.Context, req *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error) {
+	return c.listHosts.CallUnary(ctx, req)
+}
+
+// RemoveHost calls agentmesh.v1.MeshService.RemoveHost.
+func (c *meshServiceClient) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
+	return c.removeHost.CallUnary(ctx, req)
+}
+
+// PingHost calls agentmesh.v1.MeshService.PingHost.
+func (c *meshServiceClient) PingHost(ctx context.Context, req *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
+	return c.pingHost.CallUnary(ctx, req)
+}
+
+// CreateGuestRun calls agentmesh.v1.MeshService.CreateGuestRun.
+func (c *meshServiceClient) CreateGuestRun(ctx context.Context, req *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {
+	return c.createGuestRun.CallUnary(ctx, req)
+}
+
+// CloseGuestRun calls agentmesh.v1.MeshService.CloseGuestRun.
+func (c *meshServiceClient) CloseGuestRun(ctx context.Context, req *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
+	return c.closeGuestRun.CallUnary(ctx, req)
+}
+
 // GetCost calls agentmesh.v1.MeshService.GetCost.
 func (c *meshServiceClient) GetCost(ctx context.Context, req *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
 	return c.getCost.CallUnary(ctx, req)
@@ -2220,6 +2323,23 @@ type MeshServiceHandler interface {
 	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
 	// A schedule's run history, newest first.
 	ListScheduleRuns(context.Context, *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error)
+	// Pair another host from its host link (`mesh pair --for-host` on that host): redeem the link, keep its route
+	// and bootstrap token in this daemon's state (never in its database), and let this host create guest runs there.
+	AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error)
+	// The hosts paired to this one, newest first, with the last ping's result.
+	ListHosts(context.Context, *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error)
+	// Forget a paired host and its token here. The other host keeps its own record of this one.
+	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
+	// Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
+	PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error)
+	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
+	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
+	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
+	CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error)
+	// Close the guest run this host created for a paired host: its agents are retired and it is closed, like
+	// StopRun. Only the HOST token that created the run may call it. The leading host calls this when its own run
+	// stops, so workers there are not left running (a bridge root token may not call StopRun).
+	CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error)
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
@@ -2824,6 +2944,42 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ListScheduleRuns")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceAddHostHandler := connect.NewUnaryHandler(
+		MeshServiceAddHostProcedure,
+		svc.AddHost,
+		connect.WithSchema(meshServiceMethods.ByName("AddHost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListHostsHandler := connect.NewUnaryHandler(
+		MeshServiceListHostsProcedure,
+		svc.ListHosts,
+		connect.WithSchema(meshServiceMethods.ByName("ListHosts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRemoveHostHandler := connect.NewUnaryHandler(
+		MeshServiceRemoveHostProcedure,
+		svc.RemoveHost,
+		connect.WithSchema(meshServiceMethods.ByName("RemoveHost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServicePingHostHandler := connect.NewUnaryHandler(
+		MeshServicePingHostProcedure,
+		svc.PingHost,
+		connect.WithSchema(meshServiceMethods.ByName("PingHost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceCreateGuestRunHandler := connect.NewUnaryHandler(
+		MeshServiceCreateGuestRunProcedure,
+		svc.CreateGuestRun,
+		connect.WithSchema(meshServiceMethods.ByName("CreateGuestRun")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceCloseGuestRunHandler := connect.NewUnaryHandler(
+		MeshServiceCloseGuestRunProcedure,
+		svc.CloseGuestRun,
+		connect.WithSchema(meshServiceMethods.ByName("CloseGuestRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceGetCostHandler := connect.NewUnaryHandler(
 		MeshServiceGetCostProcedure,
 		svc.GetCost,
@@ -3126,6 +3282,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceDeleteScheduleHandler.ServeHTTP(w, r)
 		case MeshServiceListScheduleRunsProcedure:
 			meshServiceListScheduleRunsHandler.ServeHTTP(w, r)
+		case MeshServiceAddHostProcedure:
+			meshServiceAddHostHandler.ServeHTTP(w, r)
+		case MeshServiceListHostsProcedure:
+			meshServiceListHostsHandler.ServeHTTP(w, r)
+		case MeshServiceRemoveHostProcedure:
+			meshServiceRemoveHostHandler.ServeHTTP(w, r)
+		case MeshServicePingHostProcedure:
+			meshServicePingHostHandler.ServeHTTP(w, r)
+		case MeshServiceCreateGuestRunProcedure:
+			meshServiceCreateGuestRunHandler.ServeHTTP(w, r)
+		case MeshServiceCloseGuestRunProcedure:
+			meshServiceCloseGuestRunHandler.ServeHTTP(w, r)
 		case MeshServiceGetCostProcedure:
 			meshServiceGetCostHandler.ServeHTTP(w, r)
 		case MeshServiceCheckModelsProcedure:
@@ -3533,6 +3701,30 @@ func (UnimplementedMeshServiceHandler) DeleteSchedule(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) ListScheduleRuns(context.Context, *connect.Request[v1.ListScheduleRunsRequest]) (*connect.Response[v1.ListScheduleRunsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListScheduleRuns is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AddHost(context.Context, *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddHost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListHosts(context.Context, *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListHosts is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RemoveHost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.PingHost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CreateGuestRun is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CloseGuestRun(context.Context, *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CloseGuestRun is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {

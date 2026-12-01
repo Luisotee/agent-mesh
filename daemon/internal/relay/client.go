@@ -148,7 +148,8 @@ func NewTCPHTTPClient(relayTCPAddr, hostID, clientToken, certFingerprint string,
 }
 
 // NewDirectHTTPClient returns an *http.Client for direct HTTPS connections to `meshd --listen`, pinned to
-// certFingerprint. Set http2=false for WebSocket upgrades (/v1/term/{agent}).
+// certFingerprint. Set http2=false for WebSocket upgrades (/v1/term/{agent}). It follows no redirects: a paired
+// host answers where its link said, and a redirect must not move a pinned connection to another address.
 func NewDirectHTTPClient(certFingerprint string, http2 bool) (*http.Client, error) {
 	protos := []string{"http/1.1"}
 	if http2 {
@@ -164,5 +165,7 @@ func NewDirectHTTPClient(certFingerprint string, http2 bool) (*http.Client, erro
 		DialContext:         DialTCPNoDelay,
 		MaxIdleConnsPerHost: 4,
 	}
-	return &http.Client{Transport: tr}, nil
+	return &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}, nil
 }
