@@ -12,7 +12,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { ModelControl } from './model-control'
 import { RunPanel } from './run-panel'
 import { Changes, Progress, WorktreeActions } from './agent-work'
-import { StateIcon } from './state-icon'
+import { AgentStateIcon } from './state-icon'
 import { MessageType, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { useApp, useAppState, useHostState } from '@/context'
 import { NEW_FOR_MS, tabKey } from '@/workspace'
@@ -152,7 +152,7 @@ const TreeRow = memo(function TreeRow({ hostId, agent: a, depth, current }: { ho
         style={{ paddingLeft: `${0.25 + depth * 0.875}rem` }}
         className={cn('flex w-full items-center gap-1.5 rounded py-1 pr-1 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', current && 'bg-accent font-medium', a.needsInput > 0 && 'text-glow')}
       >
-        <StateIcon agent={a} className="size-3.5" />
+        <AgentStateIcon hostId={hostId} agent={a} className="size-3.5" />
         <span className="min-w-0 flex-1 truncate">{a.name}</span>
         <Chip>{roleLabel(a)}</Chip>
       </button>

@@ -29,7 +29,7 @@ import { ContextMeter, useAgentWait } from './agent-work'
 import { LaunchOptions } from './launch-options'
 import { ModelPicker } from './model-picker'
 import { Markdown } from './markdown'
-import { useNow } from '@/hooks'
+import { useNow, useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import { Tip } from '@/components/ui/tooltip'
@@ -183,6 +183,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
   const app = useApp()
   const agent = useHostState(host, (s) => s.agents[agentId])
   const wait = useAgentWait(host, agent, active)
+  const workers = useWorkersBusy(host.info.id, agent)
   const readOnly = useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
   // Whether the reader is at the end of the conversation: the transcript drops old entries only while they follow it.
   const stick = useRef(true)
@@ -463,7 +464,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
       )}
       </div>
       <p role="status" data-testid="chat-status" className="truncate text-xs text-muted-foreground">
-        {agent.state === AgentState.WORKING && agent.stateDetail ? `Working: ${agent.stateDetail}` : statusSentence(agent, wait)}
+        {agent.state === AgentState.WORKING && agent.stateDetail ? `Working: ${agent.stateDetail}` : statusSentence(agent, wait, workers)}
       </p>
       <Composer host={host} agentId={agentId} readOnly={readOnly} active={active} dropper={dropper} onSending={sentNow} onSent={afterSend} openTerminal={onTerminal ?? (() => app.setTab('terminal'))} />
       {!readOnly && <RewindDialog host={host} agentId={agentId} blocks={blocks} messages={mine} />}

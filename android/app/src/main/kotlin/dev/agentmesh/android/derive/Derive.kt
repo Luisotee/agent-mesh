@@ -130,6 +130,19 @@ fun holdsOnItsOwn(w: AgentWait?): Boolean =
     w != null && (w.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND || w.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED)
 
 /**
+ * How many of [agents] (a run's) a lead is waiting on: 0 unless [lead] is a run's lead and idle. One counts while it works
+ * or starts, or is idle on a background command (a gate) or a wait it declared; one that waits for a message, an answer,
+ * or has reported owes nothing. An idle lead with this above 0 is not paused: it waits on its workers (the desktop's `workersBusy`).
+ */
+fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, AgentWait>): Int {
+    if (lead.role != AgentRole.AGENT_ROLE_ROOT || lead.plain || lead.state != AgentState.AGENT_STATE_IDLE) return 0
+    return agents.count { a ->
+        a.id != lead.id && a.runId == lead.runId &&
+            (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || (a.state == AgentState.AGENT_STATE_IDLE && holdsOnItsOwn(waits[a.id])))
+    }
+}
+
+/**
  * Whether an agent is live, for the drawer's tree and the strip: working, starting, needing input, limited, in error or
  * unknown; an idle one only when something waits on it, it owes an answer, or it holds on its own; a run's lead and the
  * open agent always. A finished or stopped agent is resting. The desktop's `isActive`.
@@ -144,9 +157,9 @@ fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boole
 }
 
 /** A plain sentence for what an agent is doing, for the tree row (the desktop's `statusSentence`); an idle one says what it waits on when known. */
-fun statusSentence(a: Agent, wait: AgentWait? = null): String = when (a.state) {
+fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String = when (a.state) {
     AgentState.AGENT_STATE_STARTING -> "Starting up"
-    AgentState.AGENT_STATE_IDLE -> wait?.let(::waitSentence) ?: "Idle, waiting for a message"
+    AgentState.AGENT_STATE_IDLE -> if (workers > 0) "Waiting on $workers ${if (workers == 1) "worker" else "workers"}" else wait?.let(::waitSentence) ?: "Idle, waiting for a message"
     AgentState.AGENT_STATE_WORKING -> "Working"
     AgentState.AGENT_STATE_NEEDS_INPUT -> {
         val why = if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""

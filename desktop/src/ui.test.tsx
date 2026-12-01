@@ -124,6 +124,23 @@ describe('ProjectSidebar', () => {
     expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1' })
   })
 
+  it('shows an idle lead whose worker works as waiting on it (an hourglass), not as paused', () => {
+    const { host, wrap } = fixture()
+    render(wrap(<ProjectSidebar />))
+    const lead = within(screen.getByRole('listitem', { name: 'app' })).getByRole('button', { name: 'ship it, lead app-lead' })
+    // The worker needs the user: the lead owes it nothing, so it is idle.
+    expect(lead).toHaveTextContent('Idle, waiting for a message')
+    expect(within(lead).getByLabelText('idle')).toBeInTheDocument()
+    const w1 = host.store.getState().agents['w1']!
+    act(() => host.store.setState({ agents: { ...host.store.getState().agents, w1: { ...w1, state: AgentState.WORKING } } }))
+    expect(lead).toHaveTextContent('Waiting on 1 worker')
+    expect(within(lead).getByLabelText('waiting on workers')).toBeInTheDocument()
+    expect(within(lead).queryByLabelText('idle')).toBeNull()
+    act(() => host.store.setState({ agents: { ...host.store.getState().agents, w1: { ...w1, state: AgentState.EXITED } } }))
+    expect(lead).toHaveTextContent('Idle, waiting for a message')
+    expect(within(lead).getByLabelText('idle')).toBeInTheDocument()
+  })
+
   it('words an idle agent by what the host says it waits on, and redraws that row only', async () => {
     const { host, wrap } = fixture()
     render(wrap(<ProjectSidebar />))

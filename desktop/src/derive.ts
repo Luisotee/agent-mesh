@@ -1,3 +1,4 @@
+import { holdsOnItsOwn } from './active'
 import { compareMessages } from './order'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { AgentWaitKind, WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
@@ -68,6 +69,21 @@ export function buildTrees(runs: Record<string, Run>, agents: Record<string, Age
 
 const runTime = (r: Run) => Number(r.createdAt?.seconds ?? 0n)
 
+/**
+ * How many agents of a lead's run it is waiting on: 0 unless the lead itself is idle. An agent counts while it works or
+ * starts, or is idle on a background command (a gate) or a wait it declared; one that waits for a message, an answer, or
+ * has reported owes nothing. A lead that is idle with this above 0 is not paused: it is waiting on its workers.
+ */
+export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' | 'state'>, agents: Record<string, Agent>, waits: Record<string, AgentWait>): number {
+  if (!isLead(lead) || lead.state !== AgentState.IDLE) return 0
+  let n = 0
+  for (const a of Object.values(agents)) {
+    if (a.id === lead.id || a.runId !== lead.runId) continue
+    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && holdsOnItsOwn(waits[a.id]))) n++
+  }
+  return n
+}
+
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 export const isLead = (a: Pick<Agent, 'role' | 'plain'>) => a.role === AgentRole.ROOT && !a.plain
 
@@ -124,11 +140,12 @@ export function waitSentence(w: AgentWait): string {
 }
 
 /** One plain sentence for an agent's state; an idle one says what it waits on when the host's `wait` is known. */
-export function statusSentence(a: Agent, wait?: AgentWait): string {
+export function statusSentence(a: Agent, wait?: AgentWait, workers = 0): string {
   switch (a.state) {
     case AgentState.STARTING:
       return 'Starting up'
     case AgentState.IDLE:
+      if (workers > 0) return `Waiting on ${workers} ${workers === 1 ? 'worker' : 'workers'}`
       return wait ? waitSentence(wait) : 'Idle, waiting for a message'
     case AgentState.WORKING:
       return 'Working'

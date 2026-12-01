@@ -118,6 +118,18 @@ class SidebarTest {
         assertEquals(listOf(Triple(container.hosts.hosts.value.single().id, "w1", Tab.Chat)), opened)
     }
 
+    @Test fun `an idle lead whose worker works says it waits on it, not that it idles`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        host("wsl", listOf(run("r1", "Fix the typo")), listOf(
+            a("lead", "shop-lead", shop, role = AgentRole.AGENT_ROLE_ROOT, state = AgentState.AGENT_STATE_IDLE),
+            a("w1", "shop-fix", shop, parent = "lead", state = AgentState.AGENT_STATE_WORKING, at = 2_000),
+        ))
+        drawer()
+        waitForText("shop-api")
+        compose.onNodeWithText("Waiting on 1 worker").assertIsDisplayed()
+        compose.onAllNodesWithText("Idle, waiting for a message").assertCountEquals(0)
+    }
+
     @Test fun `what waits on the user is a section of its own, answered in place`() {
         api = RecordingApi(); NotificationsTest.api = api
         val plan = message("p1", from = "w1", to = "lead", type = MessageType.MESSAGE_TYPE_PLAN, body = "Change the typo", at = 10_000)
