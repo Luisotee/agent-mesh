@@ -27,7 +27,7 @@ check() { # check <what> <want> <got>
 mkdir -p "$work/home" "$work/w" "$work/run" "$work/tmp"
 
 # 1. The command reader, through node.
-node --input-type=module - "$guard" <<'JS' || fail=1
+AGENT_MESH_REPO=/home/u/proj/repo HOME=/home/u node --input-type=module - "$guard" <<'JS' || fail=1
 const guard = process.argv[2]
 const m = await import("file://" + guard)
 const h = await m.EditGuard({ directory: "/w/tree" })
@@ -56,6 +56,16 @@ const cases = [
   ["echo \"x\" > /home/ubuntu/f", "refused"],
   ["echo x > \"$HOME/x\"", "allowed"],
   ["ls 2>&1 && echo ok", "allowed"],
+  // the shell fence against the repo's main checkout ($AGENT_MESH_REPO, set for this node run below)
+  ["cd && echo x > f", "refused"],
+  ["cd $SOMEWHERE && git -C /home/u/proj/repo checkout -- .", "refused"],
+  ["cp -t/home/u/proj/repo a b", "refused"],
+  ["mv -t/home/u/proj/repo a b", "refused"],
+  ["mv --target-directory=/home/u/proj/repo a b", "refused"],
+  ["mv -t /w/tree/sub a b", "allowed"],
+  ["cd /home/u/proj/repo && ln -s /w/tree/f", "refused"],
+  ["(cd /home/u/proj/repo && git diff) && rm f", "allowed"],
+  ["cd /home/u/proj/repo && chmod 644 /w/tree/f", "allowed"],
 ]
 let bad = 0
 for (const [cmd, want] of cases) {

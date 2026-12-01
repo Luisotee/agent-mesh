@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -88,16 +89,18 @@ class WideDrawerNavTest : DrawerNavBase() {
         assertEquals(listOf("home"), stack())
     }
 
-    @Test fun `a refused plain agent is said in a dialog and opens nothing`() {
+    @Test fun `a plain agent opens a draft, and the host's refusal of its first message is said there and opens nothing`() {
         start()
         (NotificationsTest.api as RecordingApi).failSpawn = IllegalStateException("unknown CLI")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("project-shop-api").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Menu of shop-api").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-agent-claude").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("new-agent-claude").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-agent-problem").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Couldn't start the agent").assertExists()
-        assertEquals(listOf("home"), stack())
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("draft").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("draft-text").performTextInput("hello")
+        compose.onNodeWithTag("draft-send").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("draft-error").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("draft").assertExists()
     }
 
     @Test fun `settings use the whole window`() {

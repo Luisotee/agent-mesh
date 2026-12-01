@@ -421,6 +421,10 @@ class RecordingApi : MeshApi {
     val runsStarted = java.util.Collections.synchronizedList(mutableListOf<String>())
     @Volatile var failStartRun: Exception? = null
 
+    /** Whether each StartRun asked for a title of the host's own making. */
+    val autoTitles = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+    override suspend fun startRun(title: String, autoTitle: Boolean): dev.agentmesh.gen.agentmesh.v1.Run { autoTitles += autoTitle; return startRun(title) }
+
     override suspend fun startRun(title: String): dev.agentmesh.gen.agentmesh.v1.Run {
         failStartRun?.let { throw it }
         runsStarted += title
@@ -432,6 +436,15 @@ class RecordingApi : MeshApi {
     val spawnProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
     val switchProfiles = java.util.Collections.synchronizedList(mutableListOf<String>())
     @Volatile var failSpawn: Exception? = null
+    /** Each SpawnAgent whole, with the effort, base, launch and group `spawns` leaves out. */
+    val specs = java.util.Collections.synchronizedList(mutableListOf<dev.agentmesh.android.net.SpawnSpec>())
+    override suspend fun spawn(s: dev.agentmesh.android.net.SpawnSpec): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse { specs += s; return super.spawn(s) }
+
+    /** Each restart with new launch arguments: "<agent> <args…>". */
+    val restarts = java.util.Collections.synchronizedList(mutableListOf<String>())
+    override suspend fun restartWith(agent: String, launch: List<String>): dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse {
+        restarts += (listOf(agent) + launch).joinToString(" "); return dev.agentmesh.gen.agentmesh.v1.SwitchAgentResponse.getDefaultInstance()
+    }
 
     @Volatile var profiles: List<dev.agentmesh.gen.agentmesh.v1.Profile> = emptyList()
     override suspend fun listProfiles(): List<dev.agentmesh.gen.agentmesh.v1.Profile> = profiles

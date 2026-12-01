@@ -45,8 +45,7 @@ class HostRuntimeSyncTest {
         assertEquals(2, api.listCalls.count { it.first == "r1" })
     }
 
-    @Test fun `a plain agent is its own run and a taskless root, and a refused spawn stops that run`() = runTest {
-        val api = RecordingApi()
+    private suspend fun kotlinx.coroutines.test.TestScope.ready(api: dev.agentmesh.android.net.MeshApi): HostRuntime {
         val repo = HostRepository(tmp.newFile("hosts.json").also { it.delete() }, Plain)
         val host = repo.add("Home", listOf(Route.Direct("http://127.0.0.1:1")), "t")
         val rt = HostRuntime(host.id, repo, { _, _ -> api }, backgroundScope)
@@ -54,34 +53,74 @@ class HostRuntimeSyncTest {
         rt.onState(ConnState.Ready(HelloResponse.getDefaultInstance()))
         rt.onFrame(snapshot(listOf(run("r1")), emptyList()))
         runCurrent()
-        val a = rt.newPlainAgent("/home/u/shop-api", "claude")
-        assertEquals(listOf("claude in shop-api"), api.runsStarted.toList())
-        assertEquals(listOf(true), api.plains.toList())
-        // run, repo, slug, role, kind, tier, model, task: a root with nothing to do.
-        assertEquals(listOf("run-1", "/home/u/shop-api", "claude", "AGENT_ROLE_ROOT", "claude", "", "", ""), api.spawns.single())
-        assertEquals("run-1", a.runId)
-        // A refused spawn stops the run it made, so a failing click leaves nothing behind.
-        api.failSpawn = dev.agentmesh.android.net.ApiException(com.connectrpc.Code.UNAVAILABLE, "no terminals")
-        assertTrue(runCatching { rt.newPlainAgent("/home/u/shop-api", "agy") }.exceptionOrNull() is dev.agentmesh.android.net.ApiException)
-        assertEquals(listOf("stop-run run-2"), api.lifecycle.toList())
+        return rt
     }
 
-    @Test fun `a plain agent the host puts in another run stops the run this click made`() = runTest {
+    private val draftChoice = dev.agentmesh.android.derive.DraftChoice("claude", "mid", "", "high")
+
+    @Test fun `a plain draft starts a run titled from the first message, a taskless root, then prompts it`() = runTest {
+        val api = RecordingApi()
+        val rt = ready(api)
+        val d = dev.agentmesh.android.derive.DraftSpec("h", dev.agentmesh.android.derive.DraftRole.Agent, kind = "claude", repo = "/home/u/shop-api")
+        val s = rt.startDraft(d, "fix the login\nit loops", draftChoice)
+        assertEquals(listOf("fix the login"), api.runsStarted.toList())
+        assertEquals(listOf(true), api.autoTitles.toList())
+        // run, repo, slug, role, kind, tier, model, task: a root with nothing to do, then its words as a prompt.
+        assertEquals(listOf("run-1", "/home/u/shop-api", "claude", "AGENT_ROLE_ROOT", "claude", "mid", "", ""), api.spawns.single())
+        assertEquals(listOf(true), api.plains.toList())
+        assertEquals("high", api.specs.single().effort)
+        assertEquals("run-1", s.agent.runId)
+        assertEquals(null, s.promptError)
+        assertEquals(listOf("spawned-1" to "fix the login\nit loops"), api.prompts.toList())
+    }
+
+    @Test fun `a lead draft is a root named lead with the message as its task, and a worker joins the run it names`() = runTest {
+        val api = RecordingApi()
+        val rt = ready(api)
+        rt.startDraft(dev.agentmesh.android.derive.DraftSpec("h", dev.agentmesh.android.derive.DraftRole.Lead, repo = "/home/u/shop-api", group = ""), "Plan the checkout work", draftChoice)
+        assertEquals(listOf("run-1", "/home/u/shop-api", "lead", "AGENT_ROLE_ROOT", "claude", "mid", "", "Plan the checkout work"), api.spawns.last())
+        assertEquals(listOf(false), api.plains.toList())
+        rt.startDraft(dev.agentmesh.android.derive.DraftSpec("h", dev.agentmesh.android.derive.DraftRole.Worker, repo = "/home/u/shop-api", runId = "r1"), "Add the retry tests", draftChoice)
+        // No run is made for a worker, and its name is its message's slug.
+        assertEquals(1, api.runsStarted.size)
+        assertEquals(listOf("r1", "/home/u/shop-api", "add-the-retry-tests", "AGENT_ROLE_WORKER", "claude", "mid", "", "Add the retry tests"), api.spawns.last())
+    }
+
+    @Test fun `a super project draft and launch arguments reach the host, and none means unset`() = runTest {
+        val api = RecordingApi()
+        val rt = ready(api)
+        rt.startDraft(dev.agentmesh.android.derive.DraftSpec("h", dev.agentmesh.android.derive.DraftRole.Lead, group = "shop"), "Plan", draftChoice.copy(launch = listOf("--chrome"), base = "main"))
+        rt.startDraft(dev.agentmesh.android.derive.DraftSpec("h", dev.agentmesh.android.derive.DraftRole.Lead, repo = "/a"), "Plan", draftChoice)
+        assertEquals("shop", api.specs[0].group)
+        assertEquals(listOf("--chrome"), api.specs[0].launch)
+        assertEquals("main", api.specs[0].base)
+        assertEquals(null, api.specs[1].launch)
+    }
+
+    @Test fun `a refused spawn stops the run the draft made, and a refused first prompt keeps the agent`() = runTest {
+        val api = RecordingApi()
+        val rt = ready(api)
+        val d = dev.agentmesh.android.derive.DraftSpec("h", dev.agentmesh.android.derive.DraftRole.Agent, kind = "agy", repo = "/home/u/shop-api")
+        api.failSpawn = dev.agentmesh.android.net.ApiException(com.connectrpc.Code.UNAVAILABLE, "no terminals")
+        assertTrue(runCatching { rt.startDraft(d, "hello", draftChoice) }.exceptionOrNull() is dev.agentmesh.android.net.ApiException)
+        assertEquals(listOf("stop-run run-1"), api.lifecycle.toList())
+        // The agent is up and only its first message was refused: told, not undone.
+        api.failSpawn = null
+        api.failPrompt = dev.agentmesh.android.net.ApiException(com.connectrpc.Code.UNAVAILABLE, "not ready")
+        val s = rt.startDraft(d, "hello", draftChoice)
+        assertTrue(s.promptError!!.isNotEmpty())
+        assertEquals(listOf("stop-run run-1"), api.lifecycle.toList())
+    }
+
+    @Test fun `a chat in the setup project is the setup agent, and the run this draft made is stopped`() = runTest {
         val api = RecordingApi()
         val other = object : dev.agentmesh.android.net.MeshApi by api {
-            override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: dev.agentmesh.gen.agentmesh.v1.AgentRole, kind: String, tier: String, model: String, task: String, profile: String, plain: Boolean): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse =
+            override suspend fun spawn(s: dev.agentmesh.android.net.SpawnSpec): dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse =
                 dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse.newBuilder().setAgent(agent("setup", runId = "setup-run")).build()
         }
-        val repo = HostRepository(tmp.newFile("hosts.json").also { it.delete() }, Plain)
-        val host = repo.add("Home", listOf(Route.Direct("http://127.0.0.1:1")), "t")
-        val rt = HostRuntime(host.id, repo, { _, _ -> other }, backgroundScope)
-        rt.start(); runCurrent()
-        rt.onState(ConnState.Ready(HelloResponse.getDefaultInstance()))
-        rt.onFrame(snapshot(listOf(run("r1")), emptyList()))
-        runCurrent()
-        val a = rt.newPlainAgent("/home/u/setup", "claude")
-        // A chat in the setup project is the setup agent, with its own run: the click's empty run is stopped.
-        assertEquals("setup-run", a.runId)
+        val rt = ready(other)
+        val s = rt.startDraft(dev.agentmesh.android.derive.DraftSpec("h", dev.agentmesh.android.derive.DraftRole.Agent, kind = "claude", repo = "/home/u/setup"), "hi", draftChoice)
+        assertEquals("setup-run", s.agent.runId)
         assertEquals(listOf("stop-run run-1"), api.lifecycle.toList())
     }
 

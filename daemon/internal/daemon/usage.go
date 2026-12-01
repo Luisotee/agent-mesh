@@ -463,6 +463,14 @@ func fetchClaudeOAuthUsage(ctx context.Context, credsPath string, now time.Time)
 // `mesh statusline` or a previous live fetch), then the OAuth usage endpoint when `network` is true, then
 // a stale file or ~/.claude.json `cachedUsageUtilization`.
 func (d *Daemon) claudeUsage(ctx context.Context, network, force bool) *hook.ClaudeUsageSnapshot {
+	snap := d.claudeUsageReading(ctx, network, force)
+	if network && snap != nil {
+		d.reconcileClaudeHolds(ctx, snap)
+	}
+	return snap
+}
+
+func (d *Daemon) claudeUsageReading(ctx context.Context, network, force bool) *hook.ClaudeUsageSnapshot {
 	now := d.now()
 	usageFile := d.paths.ClaudeUsage()
 	failedFile := d.paths.ClaudeUsageFailed()
@@ -561,6 +569,14 @@ func (d *Daemon) cachedAgyUsageRows(now time.Time) ([]agy.UsageRow, time.Time) {
 // cached rows are absent/stale) by running `agy -p /usage`. Never spawns `agy` when allowExec is false, and
 // ignores readings older than agyUsageMaxAge.
 func (d *Daemon) agyUsageRows(ctx context.Context, allowExec, force bool) ([]agy.UsageRow, time.Time) {
+	rows, at := d.agyUsageReading(ctx, allowExec, force)
+	if allowExec && len(rows) > 0 {
+		d.reconcileAgyHolds(ctx, rows, at)
+	}
+	return rows, at
+}
+
+func (d *Daemon) agyUsageReading(ctx context.Context, allowExec, force bool) ([]agy.UsageRow, time.Time) {
 	now := d.now()
 	usageFile := d.paths.AgyUsage()
 	failedFile := d.paths.AgyUsageFailed()
@@ -568,7 +584,8 @@ func (d *Daemon) agyUsageRows(ctx context.Context, allowExec, force bool) ([]agy
 	if !force {
 		if b, err := os.ReadFile(usageFile); err == nil && len(bytes.TrimSpace(b)) > 0 {
 			if st, serr := os.Stat(usageFile); serr == nil && now.Sub(st.ModTime()) <= agyUsageTTL {
-				if rows := agy.ParseUsage(string(b)); len(rows) > 0 {
+				// A window whose reset passed since the reading (the weekly one, say) is full again: read afresh.
+				if rows := agy.ParseUsage(string(b)); len(rows) > 0 && (!allowExec || !agyRowsExpired(rows, st.ModTime(), now)) {
 					d.rt.usage.mu.Lock()
 					d.rt.usage.agyRows = rows
 					d.rt.usage.agyFetched = st.ModTime()
@@ -683,6 +700,16 @@ func (d *Daemon) warmUsage(ctx context.Context, r store.Reader, kind string, ext
 		d.goUsage(ctx, true, false)
 	}
 	if d.reserveLimits(r, kind).off() {
+		// No reserve to check, but a hold recorded at a limit (a 429 at a window the plan has since reset early) is
+		// only lifted by a fresh reading: take one while one is held.
+		if d.hasActiveHolds(r, kind) {
+			switch kind {
+			case "claude":
+				d.claudeUsage(ctx, true, false)
+			case "agy":
+				d.agyUsageRows(ctx, true, false)
+			}
+		}
 		return
 	}
 	switch kind {
@@ -752,7 +779,7 @@ func (d *Daemon) agyModelAtReserveCached(model, effort string, lim reserveLimits
 		return nil
 	}
 	id, disp := d.resolveAgyModelDisplay(context.Background(), model, effort, false)
-	return agyHitOf(rows, fetchedAt, id, disp, lim, reviewer)
+	return agyHitOf(rows, fetchedAt, d.now(), id, disp, lim, reviewer)
 }
 
 func (d *Daemon) agyModelAtReserve(ctx context.Context, model, effort string, lim reserveLimits, reviewer, allowExec bool) *agyReserveHit {
@@ -764,11 +791,11 @@ func (d *Daemon) agyModelAtReserve(ctx context.Context, model, effort string, li
 		return nil
 	}
 	id, disp := d.resolveAgyModelDisplay(ctx, model, effort, allowExec)
-	return agyHitOf(rows, fetchedAt, id, disp, lim, reviewer)
+	return agyHitOf(rows, fetchedAt, d.now(), id, disp, lim, reviewer)
 }
 
-func agyHitOf(rows []agy.UsageRow, fetchedAt time.Time, id, disp string, lim reserveLimits, reviewer bool) *agyReserveHit {
-	q, line, ro, ok := agyRowHit(agy.ModelRows(id, disp, rows), lim, reviewer)
+func agyHitOf(rows []agy.UsageRow, fetchedAt, now time.Time, id, disp string, lim reserveLimits, reviewer bool) *agyReserveHit {
+	q, line, ro, ok := agyRowHit(liveAgyRows(agy.ModelRows(id, disp, rows), fetchedAt, now), lim, reviewer)
 	if !ok {
 		return nil
 	}
@@ -1013,15 +1040,18 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	}
 	for _, row := range rows {
 		line := alimits.stopLine(row.Weekly())
-		atReserve := line < 100 && row.Left <= int(math.Round(100-line))
+		stale := !agyAt.IsZero() && agyRowStale(row, agyAt, d.now()) // its window reset since the reading: full again
+		atReserve := !stale && line < 100 && row.Left <= int(math.Round(100-line))
 		ar := &v1.AgyUsageRow{
 			Group:       row.Group,
 			Label:       row.Label,
 			Left:        int32(row.Left),
 			Resets:      row.Resets,
 			AtReserve:   atReserve,
-			ReviewsOnly: !atReserve && alimits.reviews < 100 && row.Left <= int(math.Round(100-alimits.reviews)),
-			Worth:       d.worth(r, agyPool(row), float64(row.Left)),
+			ReviewsOnly: !stale && !atReserve && alimits.reviews < 100 && row.Left <= int(math.Round(100-alimits.reviews)),
+		}
+		if !stale { // a window that reset since the reading is worth nothing more than it read
+			ar.Worth = d.worth(r, agyPool(row), float64(row.Left))
 		}
 		if at := agyAt; !at.IsZero() {
 			if rt, ok := parseAgyReset(row.Resets, at); ok {
