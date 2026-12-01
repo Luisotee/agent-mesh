@@ -35,7 +35,7 @@ public interface WaitingOrBuilder extends
 
   /**
    * <pre>
-   * The agent that wrote the plan or question, or is stopped at a prompt.
+   * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
    * </pre>
    *
    * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -44,7 +44,7 @@ public interface WaitingOrBuilder extends
   java.lang.String getAgentId();
   /**
    * <pre>
-   * The agent that wrote the plan or question, or is stopped at a prompt.
+   * The agent that wrote the plan or question, is stopped at a prompt, or owns the pull request.
    * </pre>
    *
    * <code>string agent_id = 3 [json_name = "agentId"];</code>
@@ -74,7 +74,7 @@ public interface WaitingOrBuilder extends
 
   /**
    * <pre>
-   * For a prompt, why the agent is stopped (its state detail).
+   * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
    * </pre>
    *
    * <code>string detail = 5 [json_name = "detail"];</code>
@@ -83,7 +83,7 @@ public interface WaitingOrBuilder extends
   java.lang.String getDetail();
   /**
    * <pre>
-   * For a prompt, why the agent is stopped (its state detail).
+   * For a prompt, why the agent is stopped (its state detail); for a pull request, its number and title as "#12".
    * </pre>
    *
    * <code>string detail = 5 [json_name = "detail"];</code>
@@ -95,12 +95,33 @@ public interface WaitingOrBuilder extends
   /**
    * <pre>
    * The user is the one to act on it: a plan where the user approves plans, a question or plan the lead sent to
-   * the user, or an agent at a prompt. Not set for a worker's plan or question to a root that decides it: the run's own
-   * view and Activity still show it.
+   * the user, an agent at a prompt, or a pull request the user merges. Not set for what a root can do itself: a worker's
+   * plan or question to a root that decides it, or a worker's tool prompt held for its root. The run's own view and Activity
+   * still show it.
    * </pre>
    *
    * <code>bool for_user = 6 [json_name = "forUser"];</code>
    * @return The forUser.
    */
   boolean getForUser();
+
+  /**
+   * <pre>
+   * The pull request's link, for `WAITING_KIND_PR`.
+   * </pre>
+   *
+   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   * @return The prUrl.
+   */
+  java.lang.String getPrUrl();
+  /**
+   * <pre>
+   * The pull request's link, for `WAITING_KIND_PR`.
+   * </pre>
+   *
+   * <code>string pr_url = 7 [json_name = "prUrl"];</code>
+   * @return The bytes for prUrl.
+   */
+  com.google.protobuf.ByteString
+      getPrUrlBytes();
 }

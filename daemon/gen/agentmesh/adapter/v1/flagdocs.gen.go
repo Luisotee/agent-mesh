@@ -31,6 +31,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.adapter.v1.PlanLaunchRequest.compact_at":        "Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.deny_edits":        "Deny edits under cwd and repo, and publishing, whatever the role: a planner not yet approved. A read-only role is denied either way.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.env":               "The environment to start from: the daemon's allowlist plus the agent's identity.",
+	"agentmesh.adapter.v1.PlanLaunchRequest.extra_args":        "The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The daemon has already refused the flags the adapter owns.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.hook_argv":         "The command every hook runs, as argv; the adapter appends its own arguments (the event name).",
 	"agentmesh.adapter.v1.PlanLaunchRequest.lean":              "A lean session (Claude only): what it starts without. Unset, the CLI loads the user's full set.",
 	"agentmesh.adapter.v1.PlanLaunchRequest.plan_mode":         "The agent is a worker in its plan phase: start the CLI in its own plan mode too (Claude `--permission-mode plan`), on top of the deny list, which stays the enforcement. An adapter with no plan mode ignores it.",

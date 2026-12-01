@@ -582,6 +582,20 @@ func TestPairingsAndDevicesRoundTrip(t *testing.T) {
 	if all, _ := s.Read(ctx).ListDevices(true, "device-local"); len(all) != 1 || all[0].RevokedAt == nil {
 		t.Errorf("includeRevoked = %+v", all)
 	}
+
+	// A paired host's HOST token is listed and revocable like a device: the relay keeps accepting it until then.
+	if err := s.Write(ctx, by, "", func(tx *Tx) error {
+		return tx.PutToken("hhost", TokenRecord{Class: v1.ActorClass_ACTOR_CLASS_HOST, SubjectID: "host-1", Name: "host B"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	hosts, err := s.Read(ctx).ListDevices(false, "device-local")
+	if err != nil || len(hosts) != 1 || hosts[0].Id != "host-1" || hosts[0].Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		t.Fatalf("ListDevices with a paired host = %+v, %v", hosts, err)
+	}
+	if d, err := s.Read(ctx).GetDevice("host-1"); err != nil || d.Name != "host B" {
+		t.Fatalf("GetDevice(host-1) = %+v, %v", d, err)
+	}
 }
 
 func TestVersionFourDatabaseGainsModelLimitsTableAndRoundTrips(t *testing.T) {
@@ -799,6 +813,33 @@ func TestWaitingIsWhatNoAnswerHasFollowed(t *testing.T) {
 	}
 	if got := waitingIDs(t, s, "w1"); len(got) != 0 {
 		t.Errorf("another agent's waiting: %v", got)
+	}
+}
+
+// The user speaking to a lead closes what that lead asked them, and nothing else: not another lead's question to
+// them, not a worker's plan waiting on the lead.
+func TestClearAskedUserClosesOnlyThatLeadsQuestions(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	put := func(m *v1.Message) {
+		t.Helper()
+		if err := s.Write(ctx, nil, "", func(tx *Tx) error { return tx.PutMessage(m) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const plan, q = v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_QUESTION
+	put(waitingMsg("u1", q, "lead", "user", fixed))
+	put(waitingMsg("u2", plan, "lead", "user", fixed.Add(-time.Second)))
+	put(waitingMsg("u3", q, "other", "user", fixed))
+	put(waitingMsg("w1", plan, "w", "lead", fixed))
+	if err := s.Write(ctx, nil, "", func(tx *Tx) error { return tx.ClearAskedUser("lead") }); err != nil {
+		t.Fatal(err)
+	}
+	if got := waitingIDs(t, s, "user"); len(got) != 1 || got[0] != "u3" {
+		t.Errorf("the user's waiting = %v, want only the other lead's u3", got)
+	}
+	if got := waitingIDs(t, s, "lead"); len(got) != 1 || got[0] != "w1" {
+		t.Errorf("the lead's waiting = %v, want the worker's plan", got)
 	}
 }
 

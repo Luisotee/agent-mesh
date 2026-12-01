@@ -21,6 +21,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -49,7 +50,7 @@ func (d *Daemon) wantsBootResume(r store.Reader, a *v1.Agent) (bool, int) {
 	if on, err := d.Setting(r, "restart.resume"); err != nil || on != true {
 		return false, 0
 	}
-	if isAdopted(a) || a.SessionId == "" || a.State == v1.AgentState_AGENT_STATE_RETIRED {
+	if isAdopted(a) || a.Bridge || a.RemoteId != "" || a.SessionId == "" || a.State == v1.AgentState_AGENT_STATE_RETIRED {
 		return false, 0
 	}
 	if run, err := r.GetRun(a.RunId); err != nil || run.Status != v1.RunStatus_RUN_STATUS_OPEN {
@@ -270,6 +271,7 @@ func (d *Daemon) lostAfterRestart(ctx context.Context, id string, why error) {
 		reason = ce.Message()
 	}
 	var ring *v1.Message
+	var tellUser *v1.Agent
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(id)
 		if errors.Is(err, store.ErrNotFound) || err == nil && !stopped(cur) {
@@ -279,7 +281,10 @@ func (d *Daemon) lostAfterRestart(ctx context.Context, id string, why error) {
 			return err
 		}
 		if !owesParent(cur) {
-			return nil // a root has no parent to tell: it stays stopped, and `mesh resume` brings it back
+			// A root has no parent to tell: it stays stopped, and `mesh resume` brings it back. The user is told, since
+			// the "lost" notice was held for this resume (`decide`).
+			tellUser = cur
+			return nil
 		}
 		text := fmt.Sprintf("%s lost its terminal in a machine restart and could not be resumed (%s). Resume it (`mesh resume %s`) or reassign the work.",
 			cur.Name, reason, cur.Name)
@@ -293,5 +298,10 @@ func (d *Daemon) lostAfterRestart(ctx context.Context, id string, why error) {
 	}
 	if ring != nil && d.notify != nil {
 		d.notify(ring.ToId)
+	}
+	if tellUser != nil && d.push != nil {
+		d.push.announce(ctx, &v1.Event{RunId: tellUser.RunId, AgentId: tellUser.Id}, &notice.Notice{Kind: notice.Failed,
+			Title: tellUser.Name + " was lost and could not be resumed", Body: notice.Brief(reason), AgentID: tellUser.Id,
+			Tab: notice.TabTerminal, ForUser: true, Tag: tellUser.Id})
 	}
 }

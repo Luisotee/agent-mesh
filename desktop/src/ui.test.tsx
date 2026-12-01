@@ -108,7 +108,8 @@ describe('ProjectSidebar', () => {
   })
 
   it('shows a project with its run as the lead, the workers folded under it, and opens an agent on click', async () => {
-    const { wrap, model } = fixture()
+    const { host, wrap, model } = fixture()
+    host.store.setState({ waiting: [create(WaitingSchema, { kind: WaitingKind.INPUT, runId: 'r1', agentId: 'w1', forUser: true })] })
     render(wrap(<ProjectSidebar />))
     const project = screen.getByRole('listitem', { name: 'app' })
     expect(within(project).getByLabelText('1 waiting on you')).toBeInTheDocument()
@@ -353,7 +354,8 @@ describe('ProjectSidebar', () => {
   })
 
   it('keeps a hidden project that came back hidden when its menu says so, and shows it again by Keep', async () => {
-    const { wrap, model } = fixture()
+    const { host, wrap, model } = fixture()
+    host.store.setState({ waiting: [create(WaitingSchema, { kind: WaitingKind.INPUT, runId: 'r1', agentId: 'w1', forUser: true })] })
     model.toggleHidden('h1', '/p/app', true)
     model.toggleHidden('h1', '/p/app', true)
     expect(model.store.getState().hidden).toEqual({ h1: ['/p/app'] })

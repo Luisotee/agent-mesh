@@ -598,6 +598,13 @@ func (t *Tx) trackWaiting(m *v1.Message) error {
 	return nil
 }
 
+// ClearAskedUser closes what a lead put to the user (`mesh send user`) before now: the user spoke to the lead after it, so
+// the lead has what it asked for, whatever form the reply took. The lead's mail to its own lead, or from others, stays.
+func (t *Tx) ClearAskedUser(leadID string) error {
+	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM waiting WHERE to_id = 'user' AND from_id = ? AND created_at <= ?`, leadID, t.Now().UnixNano())
+	return err
+}
+
 // Waiting returns the plans and questions sent to an agent that no answer to their author has followed, oldest
 // first.
 func (r Reader) Waiting(toID string) ([]*v1.Message, error) {
@@ -983,16 +990,18 @@ func (t *Tx) PrunePairings(before time.Time) (int64, error) {
 	return res.RowsAffected()
 }
 
-// ListDevices lists device tokens (excluding excludeSubjectID, such as the host's own local device).
+// ListDevices lists device tokens (excluding excludeSubjectID, such as the host's own local device). A paired host
+// is one: its HOST token is how another daemon reaches this one, and it is revoked the same way.
 func (r Reader) ListDevices(includeRevoked bool, excludeSubjectID string) ([]*v1.Device, error) {
 	query := `SELECT subject_id, name, class, created_at, revoked_at FROM tokens
-		WHERE class IN (?, ?) AND subject_id != ?`
+		WHERE class IN (?, ?, ?) AND subject_id != ?`
 	if !includeRevoked {
 		query += ` AND revoked_at IS NULL`
 	}
 	query += ` ORDER BY created_at, subject_id`
 	rows, err := r.q.QueryContext(r.ctx, query,
-		int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE), excludeSubjectID)
+		int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE),
+		int32(v1.ActorClass_ACTOR_CLASS_HOST), excludeSubjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -1011,8 +1020,9 @@ func (r Reader) ListDevices(includeRevoked bool, excludeSubjectID string) ([]*v1
 // GetDevice returns one device by subject_id.
 func (r Reader) GetDevice(id string) (*v1.Device, error) {
 	d, err := scanDevice(r.q.QueryRowContext(r.ctx, `SELECT subject_id, name, class, created_at, revoked_at
-		FROM tokens WHERE subject_id = ? AND class IN (?, ?) ORDER BY created_at DESC LIMIT 1`,
-		id, int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE)))
+		FROM tokens WHERE subject_id = ? AND class IN (?, ?, ?) ORDER BY created_at DESC LIMIT 1`,
+		id, int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE),
+		int32(v1.ActorClass_ACTOR_CLASS_HOST)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
