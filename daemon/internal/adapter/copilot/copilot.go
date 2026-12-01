@@ -139,6 +139,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			return nil, errors.New("standalone launch requires resume_session_id")
 		}
 		argv := append([]string{bin, "--session-id", sid}, ModelArgs(m.Model, m.Effort)...)
+		argv = append(argv, m.ExtraArgs...)
 		env := map[string]string{}
 		for k, v := range m.Env {
 			env[k] = v
@@ -162,6 +163,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	if m.SkipPermissions {
 		argv = append(argv, "--yolo")
 	}
+	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
 	env := map[string]string{}
 	for k, v := range m.Env {
 		env[k] = v
