@@ -786,6 +786,8 @@ func TestAResetRefusesAModelThatIsNoClaudeFamilyOrGoesWithCompact(t *testing.T) 
 		{Model: "claude-sonnet-5-5"}, // an id, never a family
 		{Model: "gpt-9"},
 		{Model: "sonnet", Compact: true},
+		{Why: "a reason with no model"},
+		{Model: "opencode-go/deepseek-v4.1-flash"}, // a Go model's endpoint is fixed at launch
 	} {
 		if _, err := asLead.ResetRoot(ctx, connect.NewRequest(req)); code(err) != connect.CodeInvalidArgument {
 			t.Errorf("%v: %v", req, err)

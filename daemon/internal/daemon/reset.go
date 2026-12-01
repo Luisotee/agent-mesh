@@ -245,6 +245,9 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 			return failedPrecondition("the run's root is your own Claude Code session: it resets itself (/clear, then `mesh brief`)")
 		}
 		rootID = root.Id
+		if m.Why != "" && m.Model == "" {
+			return invalid("--why says why the model changes: give --model too")
+		}
 		if m.Model != "" {
 			if err := d.checkRootFamily(tx.Reader, root, m); err != nil {
 				return err
@@ -263,7 +266,7 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 	return connect.NewResponse(out), nil
 }
 
-// claudeFamilies are the model families the `tiers.claude.*` chains name: the names a root can be reset onto.
+// claudeFamilies are the Anthropic model families the `tiers.claude.*` chains name (not their Go models): the names a root can be reset onto.
 func (d *Daemon) claudeFamilies(r store.Reader) ([]string, error) {
 	var out []string
 	seen := map[string]bool{}
@@ -277,6 +280,9 @@ func (d *Daemon) claudeFamilies(r store.Reader) ([]string, error) {
 			return nil, err
 		}
 		for _, m := range chain {
+			if goModel(claude.Kind, m) {
+				continue // a Go model's endpoint is fixed in the process's launch env: /model can't move a root onto or off it
+			}
 			if !seen[m] {
 				seen[m] = true
 				out = append(out, m)
@@ -295,6 +301,9 @@ func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRoot
 	}
 	if m.Compact {
 		return invalid("--model does not go with --compact: a compaction keeps the conversation (and its model)")
+	}
+	if goModel(claude.Kind, root.Model) {
+		return invalid("%s runs on a Go model (%s), whose endpoint is fixed at launch: switch it with `mesh switch`, not a reset", root.Name, root.Model)
 	}
 	fams, err := d.claudeFamilies(r)
 	if err != nil {
@@ -472,7 +481,11 @@ func (d *Daemon) typeModel(ctx context.Context, a *v1.Agent, pr *v1.RootReset, s
 	}
 	quiet, err := d.quietToType(ctx, a)
 	if err != nil || !quiet {
-		// The same bounded wait as the bootstrap's: someone is typing into the root.
+		// The same bounded wait as the bootstrap's.
+		blocked := "someone was typing into it"
+		if err != nil {
+			blocked = "the terminal host did not answer"
+		}
 		if pr.BootstrapWaitedSince == nil {
 			return true, d.updateReset(ctx, a.Id, pr.Id, func(_ *v1.Agent, p *v1.RootReset) { p.BootstrapWaitedSince = timestamppb.New(now) })
 		}
@@ -481,7 +494,7 @@ func (d *Daemon) typeModel(ctx context.Context, a *v1.Agent, pr *v1.RootReset, s
 			return true, werr
 		}
 		if secs, _ := wait.(float64); now.Sub(pr.BootstrapWaitedSince.AsTime()) > time.Duration(secs*float64(time.Second)) {
-			return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was cleared, but the model change was not typed: someone was typing into it. Run `mesh brief` yourself", a.SessionId)
+			return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was cleared, but the model change was not typed: "+blocked+". Run `mesh brief` yourself", a.SessionId)
 		}
 		return true, err
 	}
