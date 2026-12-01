@@ -1210,6 +1210,29 @@ func (r Reader) ModelHold(kind, model string, now time.Time) (until time.Time, k
 	return until, known, rows.Err()
 }
 
+// ModelHoldExact returns the latest active hold end for exactly (kind, model), zero if none, and whether any hold
+// record (active or expired) exists. It counts neither a kind-wide "*" hold nor the model's provider group: a Claude
+// agent on a Go model must not be stopped by a hold on the Claude plan, only by its own canary hold.
+func (r Reader) ModelHoldExact(kind, model string, now time.Time) (until time.Time, known bool, err error) {
+	rows, err := r.q.QueryContext(r.ctx, `SELECT until FROM model_limits WHERE kind = ? AND model = ?`, kind, model)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u int64
+		if err := rows.Scan(&u); err != nil {
+			return time.Time{}, false, err
+		}
+		known = true
+		t := time.Unix(0, u)
+		if t.After(now) && t.After(until) {
+			until = t
+		}
+	}
+	return until, known, rows.Err()
+}
+
 // ModelLimits returns all recorded holds for kind (or every kind when empty).
 func (r Reader) ModelLimits(kind string) ([]ModelLimit, error) {
 	query := `SELECT kind, model, until, updated_at FROM model_limits ORDER BY kind, model`

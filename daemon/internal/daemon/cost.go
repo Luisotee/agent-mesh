@@ -22,6 +22,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -1017,6 +1018,8 @@ type costTally struct {
 	agentProfiles map[agentKey]agentProfilePair
 	clis          map[string]*tallyBucket
 	priced        bool
+	goBare        map[string]bool                    // bare ids of the Go models a run ran: their calls are provider-priced
+	goPrice       func(model string) (goPrice, bool) // the OpenCode listing's price for a Go model
 }
 
 func newCostTally(priced bool) *costTally {
@@ -1028,13 +1031,49 @@ func newCostTally(priced bool) *costTally {
 		profileAgents: map[profilePhaseKey]map[agentKey]bool{},
 		agentProfiles: map[agentKey]agentProfilePair{},
 		clis:          map[string]*tallyBucket{},
+		goBare:        map[string]bool{},
 		priced:        priced,
 	}
 }
 
+// learnGo records the Go models the run's agents ran, from their recorded models: a Claude worker on one writes
+// DeepSeek ids into its transcript, which would otherwise be priced at Claude's Opus rates.
+func (ct *costTally) learnGo(segments map[string][]*costSegment) {
+	for _, segs := range segments {
+		for _, seg := range segs {
+			for _, m := range seg.models {
+				if goModel(seg.kind, m.model) {
+					ct.goBare[bareGoModel(m.model)] = true
+				}
+			}
+		}
+	}
+}
+
 func (ct *costTally) add(session string, call costCall, kind string, ag agentKey, phase string, sub, cold, first bool, overrideModel, effort, profile, execProfile string) {
+	modelName := overrideModel
+	if modelName == "" {
+		modelName = call.model
+	}
+	if kind == claude.Kind && goModel(kind, modelName) {
+		modelName = bareGoModel(modelName) // a Claude worker on Go reports the bare id
+	}
 	usd := call.usd
-	if ct.priced {
+	var providerUSD float64
+	if call.cli == "" && ct.goBare[bareGoModel(modelName)] && ct.goPrice != nil {
+		// A Claude worker on a Go model is billed by OpenCode, not Anthropic: it is priced from the Go listing into
+		// provider_usd, never Claude's Opus rates, and kept out of Claude's dollars.
+		if p, ok := ct.goPrice(opencodeGoPrefix + bareGoModel(modelName)); ok {
+			cacheRead := p.cacheRead
+			if !p.hasCache {
+				// A listing with no cache prices prices cached tokens as input rather than at 0.
+				cacheRead = p.in
+			}
+			providerUSD = (float64(call.input+call.w5+call.w1)*p.in +
+				float64(call.read)*cacheRead + float64(call.output)*p.out) / 1e6
+		}
+		usd = 0
+	} else if ct.priced {
 		usd = claudeCallCost(call.model, call.input, call.w5, call.w1, call.read, call.output)
 	}
 	kindKey := kind
@@ -1045,10 +1084,6 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 	if kb == nil {
 		kb = newBucket(kindKey)
 		ct.kinds[kindKey] = kb
-	}
-	modelName := overrideModel
-	if modelName == "" {
-		modelName = call.model
 	}
 	mp := modelPhaseKey{model: costModelFamily(modelName), phase: phase, effort: effort}
 	mb := ct.models[mp]
@@ -1093,6 +1128,7 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 	}
 	if sub {
 		ab.subUSD += usd
+		ab.providerUSD += providerUSD
 		// The subagent's tokens are the agent's work: they count in its total, so agent rows add up to total_tokens.
 		// Its calls, context and cold flags stay out of the agent's row, as its dollars do (sub $).
 		ab.input += call.input
@@ -1108,6 +1144,7 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 		b.sessions[session] = true
 		b.calls++
 		b.usd += usd
+		b.providerUSD += providerUSD
 		b.ctx += ctx
 		b.input += call.input
 		b.w5 += call.w5
@@ -1389,6 +1426,9 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	tally := newCostTally(true)
 	tokenTally := newCostTally(false)
+	tally.goPrice, tokenTally.goPrice = d.openCodePrice, d.openCodePrice
+	tally.learnGo(segments)
+	tokenTally.learnGo(segments)
 	reviewed := map[string]map[string]bool{}
 	seenClaudeIDs := map[string]bool{}
 

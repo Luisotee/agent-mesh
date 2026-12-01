@@ -126,8 +126,8 @@ How it was run: `claude -p --resume <session> --model kimi-k3.1-pro`, with
 - A model switch empties the cache: Kimi's first turn took about 28K uncached tokens.
 
 **Claude Code with models it doesn't know** (G, checked where noted):
-- **Context window:** Claude Code assumes 200K for an unknown model (#68522, closed, filed against 2.1.177). DeepSeek's own Claude Code guide sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW`.
-- **Thinking:** at `high` and `xhigh` effort, Claude Code sends `thinking: {type: adaptive}`; some gateways hang or return 400 on it (#68551, closed, against 2.1.177, LiteLLM-style gateways). Go handled it in the tests above. Whether Go translates `--effort` into each model's own reasoning level is unknown.
+- **Context window:** Claude Code 2.1.332 assumes 1M for an unknown model (2.1.177 assumed 200K, #68522); `CLAUDE_CODE_MAX_CONTEXT_TOKENS` or `CLAUDE_CODE_DISABLE_1M_CONTEXT` sets 200K, and `CLAUDE_CODE_AUTO_COMPACT_WINDOW` moves the real compaction trigger without changing the reported window. The build sets both window variables to the model's size (`claude/go.window`).
+- **Thinking:** at `high` and `xhigh` effort, Claude Code sends `thinking: {type: adaptive}`; some gateways hang or return 400 on it (#68551, closed, against 2.1.177, LiteLLM-style gateways). Go handled it in the tests above. `--effort` reaches the request as `output_config.effort` and Go accepts every level; its visible effect is only low versus medium and above, so run Go models at `high`.
 - **Tier variables:** map all of them (`ANTHROPIC_DEFAULT_*_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL`); Moonshot warns that a partial mapping fails silently.
 
 **Harness: Claude Code or OpenCode.**
@@ -196,7 +196,7 @@ The trigger is the **pace** (will this pool run out before its reset?), never ra
 
 ## 8. Effort
 
-Section 4 of `docs/model-routing-research.md` still holds. For Go models in Claude Code, `--effort` reaches the model as Anthropic's effort setting, and whether Go translates it per model is unknown. Until the experiment shows otherwise, run Go models at `high` and never `xhigh` (#68551).
+Section 4 of `docs/model-routing-research.md` still holds. Claude Code 2.1.332 sends `--effort` as `output_config.effort` (default `high`), and Go accepts low, medium, high, xhigh and max; the visible effect is only low versus medium and above. Run Go models at `high`, never `xhigh` (#68551).
 
 ## 9. What to build
 
@@ -209,14 +209,14 @@ The user's words: a "budget" for a project and/or a lead (run): a **savings** op
 - how a project's setting and a run's setting combine;
 - what "savings" picks role by role, using sections 3, 4 and 7.
 
-### 9.2 Go models in Claude workers
+### 9.2 Go models in Claude workers — built
 
-A Claude worker's tier chains can name Go models. Moving to one reopens the conversation with:
-- `ANTHROPIC_BASE_URL` and the Go key;
-- every tier variable mapped;
-- `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set to the model's real window.
+A Claude worker's tier chains can name Go models (`goclaude.go`). Moving to one reopens the conversation with:
+- `ANTHROPIC_BASE_URL` (`claude.go.base_url`) and the Go key as `ANTHROPIC_AUTH_TOKEN`, never in argv, events or the store; inherited `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` are dropped;
+- every tier variable mapped to the bare model id;
+- `CLAUDE_CODE_MAX_CONTEXT_TOKENS` and `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set to the model's window (`claude.go.window`, else OpenCode's listed `limit.context`, else 200K), after deleting inherited values.
 
-Moving back to a Claude model reopens without them. The reopen starts from a compacted planner or a fresh session with the plan file (section 5); the experiment in section 10 picks which. `mesh cost` prices these turns at Go's prices.
+Moving back to a Claude model reopens without them. Go models are held by the Go meter (the shared group at a 429), the canary (9.7) and the Go reserve; a hold on the Claude plan never stops a Go entry. `mesh cost` prices these turns at Go's prices from the token counts Claude Code reports (`providerUSD`), leaving `usd` at 0. A stopped Claude worker on a Go model cannot be opened in a standalone terminal (`mesh open`): the daemon owns the key, and the CLI refuses it, naming the Go key. The live checks for this build are in `daemon/README.md` "Live checks".
 
 ### 9.3 Meters
 
@@ -241,9 +241,11 @@ The lean follows each pool's pace in both directions (section 7), instead of onl
 
 Askers and peers already start on OpenCode's free models, then Sonnet (`roles.asker.kinds`; a peers ask takes `--kind`). What's missing is a way for the root to send a question that needs understanding to a strong model (Sonnet, Neon, Kimi) instead (section 7), and a record of how askers' answers held up, like the reviewers' records.
 
-### 9.7 A canary after Claude Code updates
+### 9.7 A canary after Claude Code updates — built
 
-When Claude Code's version changes, run one tiny task on each Go model through Claude Code, and hold Go routing if it fails.
+`canary.go` runs one tiny turn on each Go model through Claude Code after its version changes (`claude --version`), in a throwaway `CLAUDE_CONFIG_DIR`, and checks the exit, the answer and the reported `contextWindow`. A failed model is held from Claude routing until `canary.claude.retry` (1h), the run's leads are told once per version, and a model passes again on a later run. It is gated by `canary.claude.enabled` and waits while the Go meter is locked. A Claude kind with no Go models in its chains probes nothing.
+
+The experiment found the window behaviour changed between 2.1.177 and 2.1.332: the canary re-runs the window probe (with and without `CLAUDE_CODE_MAX_CONTEXT_TOKENS`) after each update, so a new assumption is caught.
 
 ### 9.8 Docs
 

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -56,9 +57,19 @@ type goMeter struct {
 	Source string `json:"-"`
 }
 
-// goModel reports whether kind/model is an OpenCode Go model (kind opencode, model "opencode-go/…").
+// goModel reports whether kind/model is an OpenCode Go model: a model with the Go prefix in an OpenCode agent or,
+// through Claude Code's gateway, in a Claude agent. Both draw the same shared allowance, so the same allow-list,
+// reserve, meter and holds apply.
 func goModel(kind, model string) bool {
-	return kind == opencode.Kind && strings.HasPrefix(model, opencodeGoPrefix)
+	return (kind == opencode.Kind || kind == claude.Kind) && strings.HasPrefix(model, opencodeGoPrefix)
+}
+
+// bareGoModel strips the Go provider prefix: the id OpenCode Go and Claude Code's transcript use.
+func bareGoModel(model string) string {
+	if id, ok := strings.CutPrefix(model, opencodeGoPrefix); ok {
+		return id
+	}
+	return model
 }
 
 // goUsageWindow reports whether a limit message names a Go usage window (five-hour, weekly or monthly), as opposed
@@ -367,7 +378,7 @@ type goReserveHit struct {
 // goModelAtReserveCached reads the cached meter (no network) and says whether a Go model is at its plan's reserve:
 // the rolling window at the short line, or the weekly or monthly window at the weekly line.
 func (d *Daemon) goModelAtReserveCached(model string, lim reserveLimits, reviewer bool) *goReserveHit {
-	if !goModel(opencode.Kind, model) || lim.off() {
+	if !strings.HasPrefix(model, opencodeGoPrefix) || lim.off() {
 		return nil
 	}
 	m, ok := readGoMeter(d.paths.GoUsage())
