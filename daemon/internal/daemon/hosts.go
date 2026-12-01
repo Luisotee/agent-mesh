@@ -1,0 +1,481 @@
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+	"google.golang.org/protobuf/proto"
+)
+
+// hostLinkFile is one paired host's link as kept beside the state dir: the device token this daemon holds for the
+// other host, and the route it was paired over. Never in the database and never in a list response.
+type hostLinkFile struct {
+	HostID           string `json:"host_id"`
+	Token            string `json:"token"`
+	CertFingerprint  string `json:"cert_fingerprint"`
+	DirectURL        string `json:"direct_url,omitempty"`
+	RelayURL         string `json:"relay_url,omitempty"`
+	RelayTCP         string `json:"relay_tcp,omitempty"`
+	RelayClientToken string `json:"relay_client_token,omitempty"`
+}
+
+func (d *Daemon) putHostLink(f hostLinkFile) error {
+	if err := os.MkdirAll(d.paths.Hosts(), 0o700); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	return fsutil.WriteAtomic(d.paths.HostLink(f.HostID), append(b, '\n'), 0o600)
+}
+
+func (d *Daemon) hostLink(hostID string) (hostLinkFile, error) {
+	var f hostLinkFile
+	b, err := os.ReadFile(d.paths.HostLink(hostID))
+	if err != nil {
+		return f, err
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		return f, fmt.Errorf("host link for %s: %w", hostID, err)
+	}
+	return f, nil
+}
+
+// hostRoute is the stored row plus the secret beside it, ready to dial.
+func (d *Daemon) hostRoute(h *v1.Host) (remote.Route, string, error) {
+	f, err := d.hostLink(h.HostId)
+	if err != nil {
+		return remote.Route{}, "", failedPrecondition("no link for host %s: %v", h.Name, err)
+	}
+	return remote.Route{
+		HostID:           h.HostId,
+		DirectURL:        h.DirectUrl,
+		RelayURL:         h.RelayUrl,
+		RelayTCP:         h.RelayTcp,
+		RelayClientToken: f.RelayClientToken,
+		CertFingerprint:  h.CertFingerprint,
+	}, f.Token, nil
+}
+
+// hostByRef resolves a paired host by its record id or its name; a name must be unique.
+func hostByRef(r store.Reader, ref string) (*v1.Host, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return nil, invalid("no host given")
+	}
+	h, err := r.GetHost(ref)
+	if err == nil {
+		return h, nil
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	same, err := r.HostsNamed(ref)
+	if err != nil {
+		return nil, err
+	}
+	switch len(same) {
+	case 0:
+		return nil, notFound("no host %q", ref)
+	case 1:
+		return same[0], nil
+	}
+	return nil, invalid("more than one host is named %q: use its id", ref)
+}
+
+// AddHost redeems a host link (`mesh pair --for-host` on the other host) and records that host here.
+func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error) {
+	if err := requireHostDevice(ctx, "pair a host"); err != nil {
+		return nil, err
+	}
+	// A retry of an applied add must replay its answer without redeeming the one-time link again: the token is
+	// spent by then, so the network work would fail before the write could find the stored response.
+	if replay, done, err := d.replayedMutation(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceAddHostProcedure); err != nil {
+		return nil, err
+	} else if done {
+		out := &v1.AddHostResponse{}
+		if err := proto.Unmarshal(replay, out); err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
+	p, err := pairing.ParseURI(strings.TrimSpace(req.Msg.Uri))
+	if err != nil {
+		return nil, invalid("%v", err)
+	}
+	if !p.ForHost {
+		return nil, invalid("that is a device link, not a host link: mint it with `mesh pair --for-host`")
+	}
+	if p.HostID == d.daemonID {
+		return nil, invalid("that link is this host's own")
+	}
+	if p.CertFingerprint == "" {
+		return nil, invalid("the host link has no certificate fingerprint")
+	}
+	route := remote.FromPayload(p)
+	agent, err := remote.Redeem(ctx, route, p.Token)
+	if err != nil {
+		return nil, failedPrecondition("cannot reach host %s: %v", p.HostName, err)
+	}
+	name := strings.TrimSpace(req.Msg.Name)
+	if name == "" {
+		name = strings.TrimSpace(agent.HostName)
+	}
+	if name == "" {
+		name = agent.HostID
+	}
+	if agent.HostID != p.HostID {
+		return nil, failedPrecondition("host %s answered as %s: remove it and pair again", name, agent.HostID)
+	}
+	if !validHostID(agent.HostID) {
+		return nil, failedPrecondition("host %s answered with an unusable daemon id %q", name, agent.HostID)
+	}
+	if cert := agent.CertFingerprint; cert != "" && cert != p.CertFingerprint {
+		return nil, failedPrecondition("host %s answered with a different certificate than its link names", name)
+	}
+	if agent.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		return nil, failedPrecondition("host %s answered as %s, not as a host: remove it and pair again", name, agent.Class)
+	}
+	now := d.now()
+	h := &v1.Host{
+		Id:              ids.New("ho", 10),
+		HostId:          agent.HostID,
+		Name:            name,
+		CertFingerprint: p.CertFingerprint,
+		DirectUrl:       p.DirectURL,
+		RelayUrl:        p.RelayURL,
+		RelayTcp:        p.RelayTCP,
+		AddedAt:         tsOf(now),
+		LastSeenAt:      tsOf(now),
+		Version:         "",
+	}
+	link := hostLinkFile{HostID: agent.HostID, Token: agent.DeviceToken, CertFingerprint: p.CertFingerprint,
+		DirectURL: p.DirectURL, RelayURL: p.RelayURL, RelayTCP: p.RelayTCP, RelayClientToken: p.RelayClientToken}
+	// Keep the link in step with the row: a second pairing of the same host rewrites both, and a failed write must
+	// leave the link this state dir already had (the row it belongs to was not changed either).
+	prev, prevErr := os.ReadFile(d.paths.HostLink(agent.HostID))
+	if err := d.putHostLink(link); err != nil {
+		return nil, err
+	}
+	out := &v1.AddHostResponse{}
+	_, werr := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceAddHostProcedure, out, func(t *store.Tx) error {
+		if old, err := t.GetHostByHostID(agent.HostID); err == nil {
+			h.Id = old.Id
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		if err := t.PutHost(h); err != nil {
+			return err
+		}
+		out.Host = h
+		return nil
+	})
+	if werr != nil {
+		if prevErr == nil {
+			_ = os.WriteFile(d.paths.HostLink(agent.HostID), prev, 0o600)
+		} else {
+			_ = os.Remove(d.paths.HostLink(agent.HostID))
+		}
+		return nil, werr
+	}
+	return connect.NewResponse(out), nil
+}
+
+// validHostID keeps a daemon id from a link safe as a file name under the state dir.
+func validHostID(id string) bool {
+	if id == "" || len(id) > 128 {
+		return false
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// ListHosts lists the paired hosts, newest first. It carries no secret.
+func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error) {
+	if err := requireHostDevice(ctx, "list paired hosts"); err != nil {
+		return nil, err
+	}
+	hosts, err := d.store.Read(ctx).ListHosts()
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.ListHostsResponse{Hosts: hosts}), nil
+}
+
+// RemoveHost forgets a paired host and its link. The other host keeps this one's device until it is revoked there.
+func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
+	if err := requireHostDevice(ctx, "remove a paired host"); err != nil {
+		return nil, err
+	}
+	// Looked up inside the write only: a replay after the removal must get its stored answer, not NotFound.
+	var found *v1.Host
+	var rrs []*v1.RemoteRun // listed before DeleteHost, which deletes the host's remote runs with it
+	out := &v1.RemoveHostResponse{}
+	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
+		h, err := hostByRef(t.Reader, req.Msg.Host)
+		if err != nil {
+			return err
+		}
+		found = h
+		all, err := t.ListRemoteRuns()
+		if err != nil {
+			return err
+		}
+		for _, rr := range all {
+			if rr.HostId == h.Id {
+				rrs = append(rrs, rr)
+			}
+		}
+		if err := t.DeleteHost(h.Id); err != nil {
+			return err
+		}
+		out.HostId = h.HostId
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if replayed {
+		// A replay's side effects ran with the first call: the link and guest runs may already be a new pairing.
+		return connect.NewResponse(out), nil
+	}
+	// Close the guest runs this daemon led there and drop their bridge tokens: a ROOT token left on disk is a
+	// live credential even after the host row is gone. Best effort: the link may already be unreachable.
+	if route, token, err := d.hostRoute(found); err == nil {
+		if c, err := remote.Dial(ctx, route, token); err == nil {
+			for _, rr := range rrs {
+				if rr.HostId == found.Id {
+					_, _ = c.Mesh.CloseGuestRun(ctx, connect.NewRequest(&v1.CloseGuestRunRequest{RunId: rr.RunId}))
+				}
+			}
+			c.HTTP.CloseIdleConnections()
+		}
+	}
+	for _, rr := range rrs {
+		if rr.HostId == found.Id {
+			_ = os.Remove(d.paths.RemoteRunLink(found.HostId, rr.RunId))
+		}
+	}
+	_ = os.Remove(d.paths.HostLink(out.HostId))
+	if paths, err := filepath.Glob(filepath.Join(d.paths.Hosts(), "remote-"+out.HostId+"-*.json")); err == nil {
+		for _, p := range paths {
+			_ = os.Remove(p)
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+// PingHost checks a paired host and records what it answered. A host that does not answer is reported as
+// unreachable with why and the call fails with the same reason; the failure is stored on the host but not under
+// the mutation id, so a retry dials again instead of replaying the failure.
+func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
+	if err := requireHostDevice(ctx, "ping a paired host"); err != nil {
+		return nil, err
+	}
+	read := d.store.Read(ctx)
+	h, err := hostByRef(read, req.Msg.Host)
+	if err != nil {
+		return nil, err
+	}
+	route, token, err := d.hostRoute(h)
+	if err != nil {
+		return nil, err
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 20e9)
+	defer cancel()
+	hello, pingErr := remote.Hello(pingCtx, route, token)
+	out := &v1.PingHostResponse{Host: h}
+	if pingErr == nil {
+		if c := hello.GetActor().GetClass(); c != v1.ActorClass_ACTOR_CLASS_HOST {
+			pingErr = failedPrecondition("host %s answers as %s, not a paired host", h.Name, c)
+		}
+	}
+	if pingErr != nil {
+		// Record why, with a plain write (no mutation id): a retry with the same id must dial again rather than
+		// replay the failure, but the host list must still show it unreachable.
+		_, _ = d.write(ctx, nil, agentmeshv1connect.MeshServicePingHostProcedure, &v1.PingHostResponse{},
+			func(t *store.Tx) error {
+				stored, err := t.GetHost(h.Id)
+				if err != nil {
+					return err
+				}
+				stored.Unreachable = true
+				stored.LastError = pingErr.Error()
+				return t.PutHost(stored)
+			})
+		return nil, failedPrecondition("host %s is unreachable: %v", h.Name, pingErr)
+	} else {
+		out.Host.Unreachable = false
+		out.Host.LastError = ""
+		out.Host.LastSeenAt = tsOf(d.now())
+		out.Host.Version = hello.GetVersion()
+		out.ServerTime = hello.GetServerTime()
+		out.ProtocolVersion = hello.GetProtocolVersion()
+		out.Version = hello.GetVersion()
+		if id := hello.GetDaemonId(); id != "" && id != h.HostId {
+			return nil, failedPrecondition("host %s now answers with daemon id %s: remove it and pair again", h.Name, id)
+		}
+	}
+	_, werr := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServicePingHostProcedure, out, func(t *store.Tx) error {
+		stored, err := t.GetHost(h.Id)
+		if err != nil {
+			return err
+		}
+		stored.Unreachable = out.Host.Unreachable
+		stored.LastError = out.Host.LastError
+		if !out.Host.Unreachable {
+			stored.LastSeenAt = out.Host.LastSeenAt
+			stored.Version = out.Host.Version
+		}
+		if err := t.PutHost(stored); err != nil {
+			return err
+		}
+		out.Host = stored
+		return nil
+	})
+	if werr != nil {
+		return nil, werr
+	}
+	return connect.NewResponse(out), nil
+}
+
+// CreateGuestRun starts a run on this host for the paired host that called it, with a bridge ROOT agent and a
+// run-scoped token for it: the caller then acts as that root, under the same run scope as any root here.
+func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		return nil, denied("only a paired host may create a guest run")
+	}
+	title := strings.TrimSpace(req.Msg.Title)
+	if title == "" {
+		title = "guest run"
+	}
+	if r := []rune(title); len(r) > maxRunTitle {
+		title = string(r[:maxRunTitle])
+	}
+	token := auth.NewToken()
+	out := &v1.CreateGuestRunResponse{}
+	replayed, err := d.writeRedacted(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateGuestRunProcedure, out, func(t *store.Tx) error {
+		var run *v1.Run
+		for try := 0; ; try++ {
+			run = &v1.Run{Id: ids.New("r", 6), Title: title, Status: v1.RunStatus_RUN_STATUS_OPEN,
+				CreatedAt: tsOf(t.Now()), CreatedBy: t.Actor}
+			err := t.PutRun(run)
+			if err == nil {
+				break
+			}
+			if !errors.Is(err, store.ErrExists) || try == 5 {
+				return err
+			}
+		}
+		if err := d.ensureRunDir(run.Id); err != nil {
+			return err
+		}
+		base := strings.TrimSpace(req.Msg.Name)
+		if base == "" {
+			base = "bridge"
+		}
+		name, err := uniqueAgentName(t.Reader, run.Id, base)
+		if err != nil {
+			return err
+		}
+		now := t.Now()
+		agent := &v1.Agent{Id: ids.New("a", 10), RunId: run.Id, Name: name,
+			Role: v1.AgentRole_AGENT_ROLE_ROOT, Bridge: true, State: v1.AgentState_AGENT_STATE_IDLE,
+			About: strings.TrimSpace(req.Msg.About), AboutSource: "host", CreatedAt: tsOf(now), LastActivity: tsOf(now)}
+		if err := t.PutAgent(agent); err != nil {
+			return err
+		}
+		if err := t.PutToken(auth.Hash(token), store.TokenRecord{Class: v1.ActorClass_ACTOR_CLASS_ROOT,
+			SubjectID: agent.Id, Name: agent.Name, RunID: run.Id}); err != nil {
+			return err
+		}
+		if _, err := t.AppendEvent(&v1.Event{RunId: run.Id,
+			Payload: &v1.Event_RunStarted{RunStarted: &v1.RunStarted{Run: run}}}); err != nil {
+			return err
+		}
+		if _, err := t.AppendEvent(&v1.Event{RunId: run.Id, AgentId: agent.Id,
+			Payload: &v1.Event_AgentSpawned{AgentSpawned: &v1.AgentSpawned{Agent: agent}}}); err != nil {
+			return err
+		}
+		out.Run, out.Agent, out.Token = run, agent, token
+		out.HostId, out.HostName = d.daemonID, d.hostName
+		return nil
+	}, func(m proto.Message) proto.Message {
+		// The bridge root token is a secret: keep the idempotency record, not the token, as CreatePairing does.
+		r := proto.Clone(m).(*v1.CreateGuestRunResponse)
+		r.Token = ""
+		return r
+	})
+	if err != nil {
+		return nil, err
+	}
+	if replayed && out.Token == "" {
+		return nil, failedPrecondition("the guest run was already created: its token cannot be issued again")
+	}
+	return connect.NewResponse(out), nil
+}
+
+// CloseGuestRun closes a guest run for the host that created it, with StopRun's worktree removal. The bridge root
+// token a leading host holds is a ROOT token and may not stop runs; this HOST-only call is how it closes its run.
+func (d *Daemon) CloseGuestRun(ctx context.Context, req *connect.Request[v1.CloseGuestRunRequest]) (*connect.Response[v1.CloseGuestRunResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	if actor == nil || actor.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+		return nil, denied("only the host that created a guest run may close it")
+	}
+	run, err := d.store.Read(ctx).GetRun(req.Msg.RunId)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, notFound("no run %q", req.Msg.RunId)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if run.CreatedBy.GetClass() != v1.ActorClass_ACTOR_CLASS_HOST || run.CreatedBy.GetId() != actor.Id {
+		return nil, denied("run %q was not created by this host", req.Msg.RunId)
+	}
+	if _, _, err := d.stopRun(ctx, connect.NewRequest(&v1.StopRunRequest{RunId: run.Id}), false); err != nil {
+		return nil, err
+	}
+	run.Status = v1.RunStatus_RUN_STATUS_CLOSED
+	return connect.NewResponse(&v1.CloseGuestRunResponse{Run: run}), nil
+}
+
+// replayedMutation returns the stored response of an applied write by this actor and whether it was found.
+func (d *Daemon) replayedMutation(ctx context.Context, meta *v1.RequestMeta, procedure string) ([]byte, bool, error) {
+	actor := auth.ActorFrom(ctx)
+	mid := meta.GetMutationId()
+	if actor == nil || mid == "" {
+		return nil, false, nil
+	}
+	proc, raw, err := d.store.Read(ctx).Mutation(actor.Id, mid)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if proc != procedure {
+		return nil, false, reusedMutation(mid, proc)
+	}
+	return raw, true, nil
+}

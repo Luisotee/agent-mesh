@@ -147,10 +147,13 @@ type Daemon struct {
 	streams     map[string]map[uint64]context.CancelFunc
 	nextStream  uint64
 	bgWG        sync.WaitGroup
-	titled      sync.Map   // run id -> true: a run an AI title was tried for in this process
-	archiveTold sync.Map   // agent id -> true: a retired worker the TTL could not archive, logged once
-	bgMu        sync.Mutex // guards bgClosed: no goBG once close() waits
-	bgClosed    bool
+	titled      sync.Map // run id -> true: a run an AI title was tried for in this process
+	archiveTold sync.Map // agent id -> true: a retired worker the TTL could not archive, logged once
+
+	remoteSpawnsMu sync.Mutex     // guards remoteSpawns
+	remoteSpawns   map[string]int // local run id -> remote spawns in flight (remote.go)
+	bgMu           sync.Mutex     // guards bgClosed: no goBG once close() waits
+	bgClosed       bool
 
 	// tailnetErr is why meshd isn't serving on the tailnet (Listen or Serve failed), for TailnetStatus.
 	tailnetErr atomic.Pointer[string]
@@ -261,6 +264,7 @@ func New(cfg Config) (*Daemon, error) {
 		return nil, err
 	}
 	d.importPolicyAtStart(context.Background())
+	d.syncRulesBlocks(context.Background()) // the private-files block in the user's rules files follows the setting
 	ok = true
 	return d, nil
 }
