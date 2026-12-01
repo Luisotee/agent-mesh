@@ -430,19 +430,22 @@ class HostRuntime(
         val kind = c.kind.ifEmpty { d.kind }
         val run = if (worker) null else api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
         val runId = if (worker) d.runId else run?.id.orEmpty()
+        var started = false
         try {
             val role = if (worker) dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_WORKER else dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT
             val slug = if (plain) kind else if (worker) dev.agentmesh.android.derive.draftSlug(msg) else "lead"
             val agent = api.spawn(
                 dev.agentmesh.android.net.SpawnSpec(runId, d.repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group),
             ).agent
+            started = true
             // A chat in the setup project is the setup agent, which has a run of its own: the one made for this try is empty.
             if (run != null && agent.runId.isNotEmpty() && agent.runId != run.id) runCatching { api.stopRun(run.id) }
             var promptError: String? = null
             if (plain) try { api.promptAgent(agent.id, msg) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { promptError = dev.agentmesh.android.chat.say(e) }
             return dev.agentmesh.android.derive.DraftStart(agent, promptError)
         } catch (e: Exception) {
-            if (run != null) runCatching { api.stopRun(run.id) }
+            // Only an agent that never started leaves an empty run to stop; a cancelled first prompt leaves the agent running.
+            if (run != null && !started) runCatching { api.stopRun(run.id) }
             throw e
         }
     }
