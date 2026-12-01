@@ -89,6 +89,7 @@ import java.util.Locale
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.searchProjects
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.derive.tone
 import dev.agentmesh.android.derive.visibleProjects
 import dev.agentmesh.android.derive.waitingFor
@@ -558,7 +559,8 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
                 .padding(start = 28.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("lead-${r.run.id}"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id]), size = 18.dp) else Box(Modifier.size(18.dp))
+            val busy = r.workersBusy(waits)
+            if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id], busy), size = 18.dp, workers = busy) else Box(Modifier.size(18.dp))
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(r.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -567,7 +569,7 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        lead?.let { statusSentence(it, waits[it.id]) } ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        lead?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                         color = if (r.needs > 0) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     HelperChip(r.helpers)
