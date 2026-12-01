@@ -257,3 +257,8 @@ func (d *Daemon) ScheduleReconcile(ctx context.Context) { d.reconcileSchedules(c
 // ScheduleNext exposes scheduleNextFire, and ScheduleSlug scheduleSlug.
 func ScheduleNext(s *v1.Schedule, t time.Time) (time.Time, error) { return scheduleNextFire(s, t) }
 func ScheduleSlug(name string) string                             { return scheduleSlug(name) }
+
+// LostAfterRestart runs what the restart pass does for an agent it could not bring back.
+func (d *Daemon) LostAfterRestart(ctx context.Context, id string, why error) {
+	d.lostAfterRestart(ctx, id, why)
+}

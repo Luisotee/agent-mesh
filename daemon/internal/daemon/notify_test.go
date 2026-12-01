@@ -2,6 +2,7 @@ package daemon_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -489,6 +490,19 @@ func TestALostLeadThatIsBackIsNoNotice(t *testing.T) {
 		if n.AgentId == "l-root" && n.Kind == "failed" {
 			t.Fatalf("a resumed lead's loss notified: %+v", n)
 		}
+	}
+}
+
+// A lead the restart could not resume is stopped for good: its "lost" notice was held for the resume, so the user is told now.
+func TestALeadTheRestartCouldNotResumeIsToldToTheUser(t *testing.T) {
+	h := start(t, "")
+	run := startRun(t, h.device.Mesh, "")
+	h.seedAgent(run.Id, "l-stuck", "stuck", "", v1.AgentRole_AGENT_ROLE_ROOT)
+	setState(t, h, "l-stuck", v1.AgentState_AGENT_STATE_EXITED)
+	h.d.LostAfterRestart(context.Background(), "l-stuck", errors.New("no room"))
+	n := noticeOf(t, h, run.Id, "failed", "l-stuck")
+	if !n.ForUser || !strings.Contains(n.Title, "could not be resumed") || !strings.Contains(n.Body, "no room") {
+		t.Fatalf("the user was told %+v", n)
 	}
 }
 
