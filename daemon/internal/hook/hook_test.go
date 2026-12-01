@@ -397,6 +397,27 @@ func TestAPermissionRequestForAPlanOrAQuestionAsksTheDaemon(t *testing.T) {
 	}
 }
 
+// A PermissionRequest that finds the daemon down dials again for PermissionRedial (a restart), then fails without printing an
+// answer (Claude's own dialog opens); a negative PermissionRedial gives up at once.
+func TestAPermissionRequestDialsAgainWhileTheDaemonIsDown(t *testing.T) {
+	t.Parallel()
+	_, o := setup(t)
+	o.Event = "PermissionRequest"
+	run := func(redial time.Duration) (time.Duration, error, string) {
+		var out bytes.Buffer
+		o.Stdin, o.Stdout, o.PermissionRedial, o.PermissionRedialEvery = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"t1"}`), &out, redial, 20*time.Millisecond
+		start := time.Now()
+		err := Run(o)
+		return time.Since(start), err, out.String()
+	}
+	if took, err, out := run(400 * time.Millisecond); err == nil || out != "" || took < 400*time.Millisecond {
+		t.Errorf("with a redial window: %s, err %v, printed %q", took, err, out)
+	}
+	if took, err, out := run(-1); err == nil || out != "" || took > 350*time.Millisecond {
+		t.Errorf("without one: %s, err %v, printed %q", took, err, out)
+	}
+}
+
 // A kill by pattern is refused for every agent, the ones with no deny rule too, with the daemon down; a person's
 // own session (check-only) and a payload it can't read pass (it fails open, unlike the read-only rules).
 func TestAPatternKillIsDeniedForEveryAgent(t *testing.T) {
