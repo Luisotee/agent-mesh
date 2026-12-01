@@ -329,7 +329,7 @@ func TestRemoveHostClosesItsGuestRuns(t *testing.T) {
 		t.Fatalf("A SpawnAgent on B: %v", err)
 	}
 	if _, err := a.device.Mesh.RemoveHost(context.Background(), connect.NewRequest(&v1.RemoveHostRequest{
-		Meta: meta("remote-remove-host"), Host: host.Id,
+		Meta: meta("remote-remove-host-rm"), Host: host.Id,
 	})); err != nil {
 		t.Fatalf("RemoveHost: %v", err)
 	}
