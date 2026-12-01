@@ -561,7 +561,7 @@ func (d *Daemon) importRemoteMessage(ctx context.Context, r store.Reader, h *v1.
 		toName = p.Name
 	}
 	from := &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_WORKER, Id: mirror.Id, RunId: runID, Name: mirror.Name}
-	return d.store.Write(ctx, from, "", func(tx *store.Tx) error {
+	err := d.store.Write(ctx, from, "", func(tx *store.Tx) error {
 		local := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: from, ToId: toID, ToName: toName,
 			Type: msg.Type, Body: msg.Body, CreatedAt: msg.CreatedAt, Re: re, RemoteId: msg.Id}
 		if local.CreatedAt == nil {
@@ -575,10 +575,10 @@ func (d *Daemon) importRemoteMessage(ctx context.Context, r store.Reader, h *v1.
 		return err
 	})
 	// A local send rings its recipient at once; a report from B must too, or the root waits for the next tick.
-	if d.notify != nil && toID != "" {
+	if err == nil && d.notify != nil && toID != "" {
 		d.notify(toID)
 	}
-	return nil
+	return err
 }
 
 // importRemoteRootMessage keeps the host's trace of an answer or task the bridge root on B sent to a mirror.
