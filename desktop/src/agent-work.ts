@@ -60,7 +60,6 @@ export function ignoredLines(c: GetAgentChangesResponse): { lines: { path: strin
   return { lines: c.ignored.map((e: IgnoredEntry) => ({ path: e.path, size: size(e.bytes, e.partial) })), more: c.ignoredMore }
 }
 
-export const STATUS_MARK: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', untracked: '?' }
 
 /**
  * What archiving this agent needs the user to know: `blocked` when the host would refuse whatever is chosen (uncommitted

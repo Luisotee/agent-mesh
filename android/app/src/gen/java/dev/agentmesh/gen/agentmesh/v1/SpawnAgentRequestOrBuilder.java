@@ -254,6 +254,8 @@ public interface SpawnAgentRequestOrBuilder extends
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
    * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
+   * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
+   * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -266,6 +268,8 @@ public interface SpawnAgentRequestOrBuilder extends
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
    * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
+   * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
+   * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -277,6 +281,8 @@ public interface SpawnAgentRequestOrBuilder extends
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
    * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
+   * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
+   * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -289,6 +295,8 @@ public interface SpawnAgentRequestOrBuilder extends
    * Names of the user's MCP servers the agent loads besides the always-loaded ones (the claude.mcp_keep setting),
    * such as "playwright" for a frontend worker. A Claude or an OpenCode agent; a Claude one only while the
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
+   * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
+   * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>

@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/tools.proto.
  */
 export const file_agentmesh_v1_tools: GenFile = /*@__PURE__*/
-  fileDesc("ChhhZ2VudG1lc2gvdjEvdG9vbHMucHJvdG8SDGFnZW50bWVzaC52MSIhChBMaXN0VG9vbHNSZXF1ZXN0Eg0KBWFnZW50GAEgASgJIs0BChFMaXN0VG9vbHNSZXNwb25zZRIMCgRsZWFuGAEgASgIEg0KBXRvb2xzGAIgAygJEg4KBnNraWxscxgDIAMoCRIPCgdwbHVnaW5zGAQgAygJEhcKD2NsYXVkZWFpX3NraWxscxgFIAEoCRIQCghtY3BfbW9kZRgGIAEoCRISCgptY3BfbG9hZGVkGAcgAygJEg8KB21jcF9jdXQYCCADKAkSGwoTY2xhdWRlYWlfY29ubmVjdG9ycxgJIAEoCRINCgVhZGRlZBgKIAMoCSJmCg9BZGRUb29sc1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVhZ2VudBgCIAEoCRINCgVuYW1lcxgDIAMoCRIMCgRuZXh0GAQgASgJImsKEEFkZFRvb2xzUmVzcG9uc2USIgoFYWdlbnQYASABKAsyEy5hZ2VudG1lc2gudjEuQWdlbnQSJAoGcmVvcGVuGAIgASgLMhQuYWdlbnRtZXNoLnYxLlJlb3BlbhINCgVhZGRlZBgDIAMoCSIvChVMaXN0TUNQU2VydmVyc1JlcXVlc3QSFgoEcmVwbxgBIAEoCUIImLUYAaC1GAEibwoNTUNQU2VydmVySW5mbxIMCgRuYW1lGAEgASgJEg0KBXNjb3BlGAIgASgJEg0KBWFib3V0GAMgASgJEg4KBmFsd2F5cxgEIAEoCBIRCglleGNsdXNpdmUYBSABKAgSDwoHaGVsZF9ieRgGIAEoCSJGChZMaXN0TUNQU2VydmVyc1Jlc3BvbnNlEiwKB3NlcnZlcnMYASADKAsyGy5hZ2VudG1lc2gudjEuTUNQU2VydmVySW5mb2IGcHJvdG8z", [file_agentmesh_v1_options, file_agentmesh_v1_types]);
+  fileDesc("ChhhZ2VudG1lc2gvdjEvdG9vbHMucHJvdG8SDGFnZW50bWVzaC52MSIhChBMaXN0VG9vbHNSZXF1ZXN0Eg0KBWFnZW50GAEgASgJIv4BChFMaXN0VG9vbHNSZXNwb25zZRIMCgRsZWFuGAEgASgIEg0KBXRvb2xzGAIgAygJEg4KBnNraWxscxgDIAMoCRIPCgdwbHVnaW5zGAQgAygJEhcKD2NsYXVkZWFpX3NraWxscxgFIAEoCRIQCghtY3BfbW9kZRgGIAEoCRISCgptY3BfbG9hZGVkGAcgAygJEg8KB21jcF9jdXQYCCADKAkSGwoTY2xhdWRlYWlfY29ubmVjdG9ycxgJIAEoCRINCgVhZGRlZBgKIAMoCRIvCgpjb25uZWN0b3JzGAsgAygLMhsuYWdlbnRtZXNoLnYxLkNvbm5lY3RvckluZm8iLAoNQ29ubmVjdG9ySW5mbxIMCgRuYW1lGAEgASgJEg0KBWFib3V0GAIgASgJImYKD0FkZFRvb2xzUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEg0KBW5hbWVzGAMgAygJEgwKBG5leHQYBCABKAkiegoQQWRkVG9vbHNSZXNwb25zZRIiCgVhZ2VudBgBIAEoCzITLmFnZW50bWVzaC52MS5BZ2VudBIkCgZyZW9wZW4YAiABKAsyFC5hZ2VudG1lc2gudjEuUmVvcGVuEg0KBWFkZGVkGAMgAygJEg0KBW5vdGVzGAQgAygJIi8KFUxpc3RNQ1BTZXJ2ZXJzUmVxdWVzdBIWCgRyZXBvGAEgASgJQgiYtRgBoLUYASJvCg1NQ1BTZXJ2ZXJJbmZvEgwKBG5hbWUYASABKAkSDQoFc2NvcGUYAiABKAkSDQoFYWJvdXQYAyABKAkSDgoGYWx3YXlzGAQgASgIEhEKCWV4Y2x1c2l2ZRgFIAEoCBIPCgdoZWxkX2J5GAYgASgJIkYKFkxpc3RNQ1BTZXJ2ZXJzUmVzcG9uc2USLAoHc2VydmVycxgBIAMoCzIbLmFnZW50bWVzaC52MS5NQ1BTZXJ2ZXJJbmZvYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types]);
 
 /**
  * @generated from message agentmesh.v1.ListToolsRequest
@@ -93,6 +93,13 @@ export type ListToolsResponse = Message<"agentmesh.v1.ListToolsResponse"> & {
    * @generated from field: repeated string added = 10;
    */
   added: string[];
+
+  /**
+   * The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+   *
+   * @generated from field: repeated agentmesh.v1.ConnectorInfo connectors = 11;
+   */
+  connectors: ConnectorInfo[];
 };
 
 /**
@@ -101,6 +108,32 @@ export type ListToolsResponse = Message<"agentmesh.v1.ListToolsResponse"> & {
  */
 export const ListToolsResponseSchema: GenMessage<ListToolsResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_tools, 1);
+
+/**
+ * @generated from message agentmesh.v1.ConnectorInfo
+ */
+export type ConnectorInfo = Message<"agentmesh.v1.ConnectorInfo"> & {
+  /**
+   * As Claude names it, e.g. "claude.ai Gmail".
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * One line: the user's own (claude.mcp_about) or a built-in one for a well-known connector; empty otherwise.
+   *
+   * @generated from field: string about = 2;
+   */
+  about: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.ConnectorInfo.
+ * Use `create(ConnectorInfoSchema)` to create a new message.
+ */
+export const ConnectorInfoSchema: GenMessage<ConnectorInfo> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_tools, 2);
 
 /**
  * @generated from message agentmesh.v1.AddToolsRequest
@@ -119,7 +152,7 @@ export type AddToolsRequest = Message<"agentmesh.v1.AddToolsRequest"> & {
   agent: string;
 
   /**
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    *
    * @generated from field: repeated string names = 3;
    */
@@ -138,7 +171,7 @@ export type AddToolsRequest = Message<"agentmesh.v1.AddToolsRequest"> & {
  * Use `create(AddToolsRequestSchema)` to create a new message.
  */
 export const AddToolsRequestSchema: GenMessage<AddToolsRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 2);
+  messageDesc(file_agentmesh_v1_tools, 3);
 
 /**
  * @generated from message agentmesh.v1.AddToolsResponse
@@ -158,6 +191,13 @@ export type AddToolsResponse = Message<"agentmesh.v1.AddToolsResponse"> & {
    * @generated from field: repeated string added = 3;
    */
   added: string[];
+
+  /**
+   * What the add did beyond the names, e.g. that claude.ai connectors load together.
+   *
+   * @generated from field: repeated string notes = 4;
+   */
+  notes: string[];
 };
 
 /**
@@ -165,7 +205,7 @@ export type AddToolsResponse = Message<"agentmesh.v1.AddToolsResponse"> & {
  * Use `create(AddToolsResponseSchema)` to create a new message.
  */
 export const AddToolsResponseSchema: GenMessage<AddToolsResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 3);
+  messageDesc(file_agentmesh_v1_tools, 4);
 
 /**
  * @generated from message agentmesh.v1.ListMCPServersRequest
@@ -184,7 +224,7 @@ export type ListMCPServersRequest = Message<"agentmesh.v1.ListMCPServersRequest"
  * Use `create(ListMCPServersRequestSchema)` to create a new message.
  */
 export const ListMCPServersRequestSchema: GenMessage<ListMCPServersRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 4);
+  messageDesc(file_agentmesh_v1_tools, 5);
 
 /**
  * @generated from message agentmesh.v1.MCPServerInfo
@@ -226,7 +266,7 @@ export type MCPServerInfo = Message<"agentmesh.v1.MCPServerInfo"> & {
  * Use `create(MCPServerInfoSchema)` to create a new message.
  */
 export const MCPServerInfoSchema: GenMessage<MCPServerInfo> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 5);
+  messageDesc(file_agentmesh_v1_tools, 6);
 
 /**
  * @generated from message agentmesh.v1.ListMCPServersResponse
@@ -243,5 +283,5 @@ export type ListMCPServersResponse = Message<"agentmesh.v1.ListMCPServersRespons
  * Use `create(ListMCPServersResponseSchema)` to create a new message.
  */
 export const ListMCPServersResponseSchema: GenMessage<ListMCPServersResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_tools, 6);
+  messageDesc(file_agentmesh_v1_tools, 7);
 

@@ -81,8 +81,10 @@ type ListToolsResponse struct {
 	// Set ("claude.ai") when claude.ai connectors are disabled, else empty.
 	ClaudeaiConnectors string   `protobuf:"bytes,9,opt,name=claudeai_connectors,json=claudeaiConnectors,proto3" json:"claudeai_connectors,omitempty"`
 	Added              []string `protobuf:"bytes,10,rep,name=added,proto3" json:"added,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
+	Connectors    []*ConnectorInfo `protobuf:"bytes,11,rep,name=connectors,proto3" json:"connectors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListToolsResponse) Reset() {
@@ -185,12 +187,73 @@ func (x *ListToolsResponse) GetAdded() []string {
 	return nil
 }
 
+func (x *ListToolsResponse) GetConnectors() []*ConnectorInfo {
+	if x != nil {
+		return x.Connectors
+	}
+	return nil
+}
+
+type ConnectorInfo struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As Claude names it, e.g. "claude.ai Gmail".
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// One line: the user's own (claude.mcp_about) or a built-in one for a well-known connector; empty otherwise.
+	About         string `protobuf:"bytes,2,opt,name=about,proto3" json:"about,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectorInfo) Reset() {
+	*x = ConnectorInfo{}
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorInfo) ProtoMessage() {}
+
+func (x *ConnectorInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorInfo.ProtoReflect.Descriptor instead.
+func (*ConnectorInfo) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ConnectorInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ConnectorInfo) GetAbout() string {
+	if x != nil {
+		return x.About
+	}
+	return ""
+}
+
 type AddToolsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	// An agent id or name; empty defaults to the calling agent (a worker or read-only agent may only add to itself).
 	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
-	// Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+	// Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
 	Names []string `protobuf:"bytes,3,rep,name=names,proto3" json:"names,omitempty"`
 	// Optional instruction appended to the post-reopen message telling the agent what to continue with.
 	Next          string `protobuf:"bytes,4,opt,name=next,proto3" json:"next,omitempty"`
@@ -200,7 +263,7 @@ type AddToolsRequest struct {
 
 func (x *AddToolsRequest) Reset() {
 	*x = AddToolsRequest{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[2]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -212,7 +275,7 @@ func (x *AddToolsRequest) String() string {
 func (*AddToolsRequest) ProtoMessage() {}
 
 func (x *AddToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[2]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -225,7 +288,7 @@ func (x *AddToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddToolsRequest.ProtoReflect.Descriptor instead.
 func (*AddToolsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{2}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AddToolsRequest) GetMeta() *RequestMeta {
@@ -257,17 +320,19 @@ func (x *AddToolsRequest) GetNext() string {
 }
 
 type AddToolsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
-	Reopen        *Reopen                `protobuf:"bytes,2,opt,name=reopen,proto3" json:"reopen,omitempty"`
-	Added         []string               `protobuf:"bytes,3,rep,name=added,proto3" json:"added,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Agent  *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	Reopen *Reopen                `protobuf:"bytes,2,opt,name=reopen,proto3" json:"reopen,omitempty"`
+	Added  []string               `protobuf:"bytes,3,rep,name=added,proto3" json:"added,omitempty"`
+	// What the add did beyond the names, e.g. that claude.ai connectors load together.
+	Notes         []string `protobuf:"bytes,4,rep,name=notes,proto3" json:"notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AddToolsResponse) Reset() {
 	*x = AddToolsResponse{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[3]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +344,7 @@ func (x *AddToolsResponse) String() string {
 func (*AddToolsResponse) ProtoMessage() {}
 
 func (x *AddToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[3]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +357,7 @@ func (x *AddToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddToolsResponse.ProtoReflect.Descriptor instead.
 func (*AddToolsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{3}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AddToolsResponse) GetAgent() *Agent {
@@ -316,6 +381,13 @@ func (x *AddToolsResponse) GetAdded() []string {
 	return nil
 }
 
+func (x *AddToolsResponse) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
 type ListMCPServersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional git repository whose local and project MCP config is included: a path, or a bare name of a folder of the repos.dir setting.
@@ -326,7 +398,7 @@ type ListMCPServersRequest struct {
 
 func (x *ListMCPServersRequest) Reset() {
 	*x = ListMCPServersRequest{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[4]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -338,7 +410,7 @@ func (x *ListMCPServersRequest) String() string {
 func (*ListMCPServersRequest) ProtoMessage() {}
 
 func (x *ListMCPServersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[4]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -351,7 +423,7 @@ func (x *ListMCPServersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMCPServersRequest.ProtoReflect.Descriptor instead.
 func (*ListMCPServersRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{4}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListMCPServersRequest) GetRepo() string {
@@ -375,7 +447,7 @@ type MCPServerInfo struct {
 
 func (x *MCPServerInfo) Reset() {
 	*x = MCPServerInfo{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -387,7 +459,7 @@ func (x *MCPServerInfo) String() string {
 func (*MCPServerInfo) ProtoMessage() {}
 
 func (x *MCPServerInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -400,7 +472,7 @@ func (x *MCPServerInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MCPServerInfo.ProtoReflect.Descriptor instead.
 func (*MCPServerInfo) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{5}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MCPServerInfo) GetName() string {
@@ -454,7 +526,7 @@ type ListMCPServersResponse struct {
 
 func (x *ListMCPServersResponse) Reset() {
 	*x = ListMCPServersResponse{}
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +538,7 @@ func (x *ListMCPServersResponse) String() string {
 func (*ListMCPServersResponse) ProtoMessage() {}
 
 func (x *ListMCPServersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_tools_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_tools_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +551,7 @@ func (x *ListMCPServersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMCPServersResponse.ProtoReflect.Descriptor instead.
 func (*ListMCPServersResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{6}
+	return file_agentmesh_v1_tools_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListMCPServersResponse) GetServers() []*MCPServerInfo {
@@ -495,7 +567,7 @@ const file_agentmesh_v1_tools_proto_rawDesc = "" +
 	"\n" +
 	"\x18agentmesh/v1/tools.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\"(\n" +
 	"\x10ListToolsRequest\x12\x14\n" +
-	"\x05agent\x18\x01 \x01(\tR\x05agent\"\xb2\x02\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\"\xef\x02\n" +
 	"\x11ListToolsResponse\x12\x12\n" +
 	"\x04lean\x18\x01 \x01(\bR\x04lean\x12\x14\n" +
 	"\x05tools\x18\x02 \x03(\tR\x05tools\x12\x16\n" +
@@ -508,16 +580,23 @@ const file_agentmesh_v1_tools_proto_rawDesc = "" +
 	"\amcp_cut\x18\b \x03(\tR\x06mcpCut\x12/\n" +
 	"\x13claudeai_connectors\x18\t \x01(\tR\x12claudeaiConnectors\x12\x14\n" +
 	"\x05added\x18\n" +
-	" \x03(\tR\x05added\"\x80\x01\n" +
+	" \x03(\tR\x05added\x12;\n" +
+	"\n" +
+	"connectors\x18\v \x03(\v2\x1b.agentmesh.v1.ConnectorInfoR\n" +
+	"connectors\"9\n" +
+	"\rConnectorInfo\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05about\x18\x02 \x01(\tR\x05about\"\x80\x01\n" +
 	"\x0fAddToolsRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x14\n" +
 	"\x05names\x18\x03 \x03(\tR\x05names\x12\x12\n" +
-	"\x04next\x18\x04 \x01(\tR\x04next\"\x81\x01\n" +
+	"\x04next\x18\x04 \x01(\tR\x04next\"\x97\x01\n" +
 	"\x10AddToolsResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12,\n" +
 	"\x06reopen\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12\x14\n" +
-	"\x05added\x18\x03 \x03(\tR\x05added\"5\n" +
+	"\x05added\x18\x03 \x03(\tR\x05added\x12\x14\n" +
+	"\x05notes\x18\x04 \x03(\tR\x05notes\"5\n" +
 	"\x15ListMCPServersRequest\x12\x1c\n" +
 	"\x04repo\x18\x01 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\"\x9e\x01\n" +
 	"\rMCPServerInfo\x12\x12\n" +
@@ -544,29 +623,31 @@ func file_agentmesh_v1_tools_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_tools_proto_rawDescData
 }
 
-var file_agentmesh_v1_tools_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_agentmesh_v1_tools_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_agentmesh_v1_tools_proto_goTypes = []any{
 	(*ListToolsRequest)(nil),       // 0: agentmesh.v1.ListToolsRequest
 	(*ListToolsResponse)(nil),      // 1: agentmesh.v1.ListToolsResponse
-	(*AddToolsRequest)(nil),        // 2: agentmesh.v1.AddToolsRequest
-	(*AddToolsResponse)(nil),       // 3: agentmesh.v1.AddToolsResponse
-	(*ListMCPServersRequest)(nil),  // 4: agentmesh.v1.ListMCPServersRequest
-	(*MCPServerInfo)(nil),          // 5: agentmesh.v1.MCPServerInfo
-	(*ListMCPServersResponse)(nil), // 6: agentmesh.v1.ListMCPServersResponse
-	(*RequestMeta)(nil),            // 7: agentmesh.v1.RequestMeta
-	(*Agent)(nil),                  // 8: agentmesh.v1.Agent
-	(*Reopen)(nil),                 // 9: agentmesh.v1.Reopen
+	(*ConnectorInfo)(nil),          // 2: agentmesh.v1.ConnectorInfo
+	(*AddToolsRequest)(nil),        // 3: agentmesh.v1.AddToolsRequest
+	(*AddToolsResponse)(nil),       // 4: agentmesh.v1.AddToolsResponse
+	(*ListMCPServersRequest)(nil),  // 5: agentmesh.v1.ListMCPServersRequest
+	(*MCPServerInfo)(nil),          // 6: agentmesh.v1.MCPServerInfo
+	(*ListMCPServersResponse)(nil), // 7: agentmesh.v1.ListMCPServersResponse
+	(*RequestMeta)(nil),            // 8: agentmesh.v1.RequestMeta
+	(*Agent)(nil),                  // 9: agentmesh.v1.Agent
+	(*Reopen)(nil),                 // 10: agentmesh.v1.Reopen
 }
 var file_agentmesh_v1_tools_proto_depIdxs = []int32{
-	7, // 0: agentmesh.v1.AddToolsRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	8, // 1: agentmesh.v1.AddToolsResponse.agent:type_name -> agentmesh.v1.Agent
-	9, // 2: agentmesh.v1.AddToolsResponse.reopen:type_name -> agentmesh.v1.Reopen
-	5, // 3: agentmesh.v1.ListMCPServersResponse.servers:type_name -> agentmesh.v1.MCPServerInfo
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	2,  // 0: agentmesh.v1.ListToolsResponse.connectors:type_name -> agentmesh.v1.ConnectorInfo
+	8,  // 1: agentmesh.v1.AddToolsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	9,  // 2: agentmesh.v1.AddToolsResponse.agent:type_name -> agentmesh.v1.Agent
+	10, // 3: agentmesh.v1.AddToolsResponse.reopen:type_name -> agentmesh.v1.Reopen
+	6,  // 4: agentmesh.v1.ListMCPServersResponse.servers:type_name -> agentmesh.v1.MCPServerInfo
+	5,  // [5:5] is the sub-list for method output_type
+	5,  // [5:5] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_tools_proto_init() }
@@ -582,7 +663,7 @@ func file_agentmesh_v1_tools_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_tools_proto_rawDesc), len(file_agentmesh_v1_tools_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
