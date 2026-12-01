@@ -16,7 +16,8 @@
 //	              enough messages" and fires nothing
 //	/hold         UserPromptSubmit and PreToolUse, then waits for a line (a long turn); then PostToolUse and
 //	              Stop. With $FAKECLAUDE_ESC set, a lone Esc instead ends the turn with no Stop hook, as
-//	              interrupting the real one does
+//	              interrupting the real one does, and Ctrl+X Ctrl+S (send now) sends the line typed, ends the turn
+//	              with "1 shell · in the background" and takes that line as the next turn at once
 //	/perm <Tool> <command or path>
 //	              UserPromptSubmit, then a PermissionRequest hook the daemon answers (`permission: allow`, `deny <why>`,
 //	              or `pane` when nobody does), PostToolUse on an allow, and Stop
@@ -368,19 +369,7 @@ func main() {
 			continue
 		}
 		line := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(raw))
-		if log := os.Getenv("FAKECLAUDE_INPUT_LOG"); log != "" && line != "" {
-			if f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
-				f.WriteString(line + "\n")
-				f.Close()
-			}
-		}
-		if log := os.Getenv("FAKECLAUDE_LINES_LOG"); log != "" && line != "" {
-			if f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
-				b, _ := json.Marshal(line)
-				f.Write(append(b, '\n'))
-				f.Close()
-			}
-		}
+		logInput(line)
 		if box && line != "" || box && pending != "" {
 			switch {
 			case dialog:
@@ -415,6 +404,23 @@ func main() {
 		}
 		run(line, next)
 		turnMu.Unlock()
+	}
+}
+
+// logInput records a line typed, in the files $FAKECLAUDE_INPUT_LOG and $FAKECLAUDE_LINES_LOG (JSON) when set.
+func logInput(line string) {
+	if log := os.Getenv("FAKECLAUDE_INPUT_LOG"); log != "" && line != "" {
+		if f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+			f.WriteString(line + "\n")
+			f.Close()
+		}
+	}
+	if log := os.Getenv("FAKECLAUDE_LINES_LOG"); log != "" && line != "" {
+		if f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+			b, _ := json.Marshal(line)
+			f.Write(append(b, '\n'))
+			f.Close()
+		}
 	}
 }
 
@@ -603,10 +609,24 @@ func run(line string, next func() string) {
 		hook("UserPromptSubmit", map[string]any{"prompt": line})
 		hook("PreToolUse", map[string]any{"tool_name": "Bash"})
 		say("holding\r\n")
-		if next() == "\x1b" {
+		if box {
+			drawBox() // the working TUI shows an empty box, ready for the next prompt to be typed or sent now
+		}
+		got := next()
+		if got == "\x1b" {
 			// Interrupted (Esc, with $FAKECLAUDE_ESC): Claude Code fires no Stop hook for a turn the user interrupts.
 			say("Interrupted by user\r\n")
 			break
+		}
+		if strings.HasPrefix(got, "\x13") {
+			// Send now (Ctrl+X Ctrl+S, with $FAKECLAUDE_ESC): the running command goes to the background and the typed
+			// prompt is taken at once, as the turn that follows.
+			say("1 shell · in the background\r\n")
+			hook("PostToolUse", map[string]any{"tool_name": "Bash"})
+			now := strings.TrimSpace(strings.NewReplacer("\x1b[200~", "", "\x1b[201~", "").Replace(strings.TrimPrefix(got, "\x13")))
+			logInput(now)
+			run(now, next)
+			return
 		}
 		hook("PostToolUse", map[string]any{"tool_name": "Bash"})
 		hook("Stop", map[string]any{"stop_hook_active": false})
@@ -973,11 +993,13 @@ func readKeys(lines chan<- string) {
 	fd := int(os.Stdin.Fd())
 	if t, err := unix.IoctlGetTermios(fd, unix.TCGETS); err == nil {
 		t.Lflag &^= unix.ICANON
+		t.Iflag &^= unix.IXON // Ctrl-S is a key (the send-now chord), not flow control, as in the real TUI's raw mode
 		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
 		unix.IoctlSetTermios(fd, unix.TCSETS, t)
 	}
 	buf := make([]byte, 4096)
 	var line []byte
+	armed := false // Ctrl-X seen: a Ctrl-S next is the send-now chord, which sends the line typed at once
 	for {
 		n, err := os.Stdin.Read(buf)
 		if err != nil || n == 0 {
@@ -990,7 +1012,13 @@ func readKeys(lines chan<- string) {
 			continue
 		}
 		for _, b := range chunk {
+			wasArmed := armed
+			armed = b == 0x18
 			switch {
+			case b == 0x18:
+			case b == 0x13 && wasArmed:
+				lines <- "\x13" + string(line)
+				line = line[:0]
 			case (b == '\r' || b == '\n') && bytes.Contains(line, []byte("\x1b[200~")) && !bytes.Contains(line, []byte("\x1b[201~")):
 				line = append(line, '\n') // inside a paste: one prompt of several lines
 			case b == '\r' || b == '\n':
