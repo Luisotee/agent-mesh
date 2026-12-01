@@ -114,7 +114,7 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
   - `Route.Relay(relayTcpHostPort, hostId, relayClientToken, pinSha256)`: OkHttp `SocketFactory` subclass whose `createSocket()` opens a TCP `Socket` with `tcpNoDelay = true`, writes `MESH1 <hostId> <relayClientToken>\n`, reads a line expecting `OK`, and returns that connected `Socket` to OkHttp's `SSLSocketFactory` + the same pinning `TrustManager` (use HTTP/2 for ConnectRPC and HTTP/1.1 for terminal WebSockets).
 - **Desktop (`desktop/`):** done. On the host's own device (`device-local`, a state-dir host) the "Pair a device" screen calls `CreatePairing` (name, read-only, lifetime, direct address), shows the link as a QR code and text, lists `ListDevices` and revokes with `RevokeDevice`, following `DevicePaired` and `DeviceRevoked`. Another machine adds the host by pasting the link: main (`electron/route.ts`, `electron/pair.ts`) parses and checks it, redeems the one-time token as Connect JSON over the link's route, and keeps `{host id, device id, token, pin, direct address, relay}`. Every request and terminal stream then goes over TLS pinned to the link's fingerprint: direct (`d`) first, the relay's raw TCP route (`MESH1`, `OK`) when direct can't be reached (and for a minute after), never an unpinned connection. A paired app is refused `CreatePairing`, `ListDevices`, `RevokeDevice` and `TailnetStatus` by the host, so it has no Pair a device screen. On the host's own device that screen also shows the built-in Tailscale node (`TailnetStatus`: state, login link and QR code, addresses) and fills the pairing form's address from it; the Android app labels a tailnet route (`100.64.0.0/10`, `*.ts.net`) and says the Tailscale app must be on the phone. `desktop/e2e/pairing.e2e.ts` runs both routes against a real `meshd` and `mesh-relay`.
 
-## Deploying `mesh-relay` to the Oracle ARM VPS
+## Deploying `mesh-relay` to a VPS
 
 1. **Build or prepare the artifact locally:**
    - Binary: run `daemon/packaging/relay/build-arm64.sh` to produce `daemon/bin/mesh-relay-linux-arm64` (~10 MB static binary), or use `daemon/packaging/relay/Dockerfile` + `daemon/packaging/relay/compose.yaml` via Dockge.
@@ -129,7 +129,7 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
 3. **Open both ports (required):**
    - **Port `443` (via `nginx-proxy-manager`):** create a Proxy Host (e.g. `relay.example.com`) forwarding to `127.0.0.1:8080` (or `agent-mesh-relay:8080` on NPM's Docker network). Enable **WebSockets Support** and SSL, and in the Advanced tab set `proxy_read_timeout 3600s; proxy_send_timeout 3600s;` so idle control/stream WebSockets are not closed every 60 s.
    - **Port `8443/tcp` (raw TCP client stream):** because native clients run end-to-end pinned TLS directly over TCP port `8443` without NPM terminating TLS, open **TCP 8443** in **both**:
-     1. The Oracle Cloud VCN **Security List** (Ingress Rule: Source `0.0.0.0/0`, IP Protocol `TCP`, Destination Port Range `8443`).
+     1. Your cloud provider's firewall (on Oracle Cloud, the VCN **Security List**; Ingress Rule: Source `0.0.0.0/0`, IP Protocol `TCP`, Destination Port Range `8443`).
      2. The VPS host firewall (`iptables` / `ufw`, e.g. `sudo iptables -I INPUT -p tcp --dport 8443 -j ACCEPT` or `sudo ufw allow 8443/tcp` and save rules).
 4. **Start `meshd` on your home machine:**
    ```bash

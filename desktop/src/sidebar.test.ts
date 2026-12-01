@@ -162,12 +162,12 @@ describe('buildHosts', () => {
     host(
       [
         agent('s', { role: AgentRole.ROOT, runId: 'rs', repo: '/state/setup' }),
-        agent('c', { role: AgentRole.ROOT, runId: 'r1', repo: '/p/curupira' }),
-        agent('k', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/castanha' }),
+        agent('c', { role: AgentRole.ROOT, runId: 'r1', repo: '/p/shop-api' }),
+        agent('k', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/shop-web' }),
         agent('o', { role: AgentRole.ROOT, runId: 'r3', repo: '/p/other' }),
       ],
       [setupRun, run('r1', { createdAt: timestampFromMs(100) }), run('r2', { createdAt: timestampFromMs(200) }), run('r3', { createdAt: timestampFromMs(300) })],
-      { groups: { fleet: ['/p/curupira', '/p/castanha', '/p/fleetview'] } },
+      { groups: { fleet: ['/p/shop-api', '/p/shop-web', '/p/admin-web'] } },
     ),
   ]
 
@@ -181,15 +181,15 @@ describe('buildHosts', () => {
     const [h] = buildHosts(hosts(), {})
     expect(h!.groups).toHaveLength(1)
     expect(h!.groups[0]!.name).toBe('fleet')
-    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['curupira', 'castanha', 'fleetview'])
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['shop-api', 'shop-web', 'admin-web'])
     expect(h!.groups[0]!.projects[2]!.runs).toEqual([])
     expect(h!.groups[0]!.newest).toBe(200)
   })
 
   it("heads a super project's tree with the runs its own agents lead from the scratch folder", () => {
-    const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/curupira', '/p/castanha'] } })]
+    const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/shop-api', '/p/shop-web'] } })]
     const [h] = buildHosts(hs, {})
-    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['fleet', 'curupira', 'castanha'])
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['fleet', 'shop-api', 'shop-web'])
     expect(h!.groups[0]!.projects[0]!.runs).toHaveLength(1)
     expect(h!.projects).toEqual([])
   })
