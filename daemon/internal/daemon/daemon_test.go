@@ -2,6 +2,7 @@ package daemon_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"log/slog"
@@ -25,6 +26,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/testutil/shortdir"
+	_ "modernc.org/sqlite"
 )
 
 type harness struct {
@@ -72,6 +74,15 @@ func seedDB(state string) {
 			return
 		}
 		s.Close()
+		// The event log's generation is made at a database's first open: leave it out of the template, so each daemon
+		// still gets a generation of its own (a cursor from another daemon must not resume).
+		if raw, err := sql.Open("sqlite", "file:"+path); err == nil {
+			_, derr := raw.Exec(`DELETE FROM meta WHERE key = 'generation'`)
+			raw.Close()
+			if derr != nil {
+				return
+			}
+		}
 		if _, err := os.Stat(path + "-wal"); err == nil {
 			return // not checkpointed: the file alone would not be the database
 		}
@@ -715,5 +726,14 @@ func TestStartRunMakesTheRunsFolders(t *testing.T) {
 		if st, err := os.Stat(filepath.Join(dir, f)); err != nil || !st.IsDir() {
 			t.Errorf("%s/%s: %v", dir, f, err)
 		}
+	}
+}
+
+func TestSeededDaemonsEachGetTheirOwnEventGeneration(t *testing.T) {
+	t.Parallel()
+	a, b := startWith(t, "", nil), startWith(t, "", nil)
+	ga, gb := a.d.Store().Generation(), b.d.Store().Generation()
+	if ga == "" || ga == gb {
+		t.Fatalf("generations %q and %q", ga, gb)
 	}
 }
