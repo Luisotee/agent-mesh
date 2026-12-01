@@ -33,8 +33,11 @@ export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // The checkbox is the dialog's own until Apply: Cancel leaves the draft's choice as it was.
+  const [keep, setKeep] = useState(false)
   const show = (v: boolean) => {
     if (v) {
+      setKeep(remember?.on ?? false)
       setToggled(value.filter((a) => flags.some((f) => f.flag === a)))
       setText(joinArgs(value.filter((a) => !flags.some((f) => f.flag === a))))
       setError('')
@@ -48,6 +51,7 @@ export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember
     setError('')
     try {
       await onApply([...toggled, ...rest])
+      remember?.set(keep)
       setOpen(false)
     } catch (e) {
       setError(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
@@ -91,7 +95,7 @@ export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember
             )}
             {remember && (
               <label className="flex items-center gap-2 text-sm">
-                <Checkbox checked={remember.on} onCheckedChange={(on) => remember.set(!!on)} />
+                <Checkbox checked={keep} onCheckedChange={(on) => setKeep(!!on)} />
                 <span>Use these for every {kind} agent in this project</span>
               </label>
             )}

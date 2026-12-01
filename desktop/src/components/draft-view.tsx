@@ -36,8 +36,8 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
   const saved = useMemo(() => loadChoice(project), [project])
   const first = saved.kind && kinds.includes(saved.kind) ? saved.kind : (kinds[0] ?? 'claude')
   const [kind, setKind] = useState(draft?.kind || first)
-  const [model, setModel] = useState(draft?.kind || saved.kind === kind ? (saved.model ?? '') : '')
-  const [effort, setEffort] = useState(draft?.kind || saved.kind === kind ? (saved.effort ?? '') : '')
+  const [model, setModel] = useState(saved.kind === kind ? (saved.model ?? '') : '')
+  const [effort, setEffort] = useState(saved.kind === kind ? (saved.effort ?? '') : '')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -100,7 +100,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             onSend={() => void send()}
           />
           <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
-            <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined) }} onModel={setModel} onEffort={setEffort} />
+            <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
             <LaunchOptions
               kind={kind}
               value={inForce}
