@@ -661,3 +661,17 @@ func TestTerminalTicketStoreErrorIs503(t *testing.T) {
 		t.Fatalf("GET /v1/term with the store closed: status %d, want 503", res.StatusCode)
 	}
 }
+
+// TestCreatePairingRefusesANonHTTPSDirectURL: a caller's direct address that is not https is the caller's mistake,
+// reported as InvalidArgument and stored as nothing.
+func TestCreatePairingRefusesANonHTTPSDirectURL(t *testing.T) {
+	h := start(t, "")
+	for _, bad := range []string{"http://100.64.0.7:8443", "ftp://x", "https://user:pw@host:1"} {
+		_, err := h.device.Mesh.CreatePairing(context.Background(), connect.NewRequest(&v1.CreatePairingRequest{
+			DirectUrl: bad, Meta: meta("bad-direct"), Name: "x",
+		}))
+		if code(err) != connect.CodeInvalidArgument {
+			t.Fatalf("DirectUrl %q: got %v, want InvalidArgument", bad, err)
+		}
+	}
+}

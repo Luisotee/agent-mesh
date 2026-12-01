@@ -49,7 +49,7 @@ func (d *Daemon) wantsBootResume(r store.Reader, a *v1.Agent) (bool, int) {
 	if on, err := d.Setting(r, "restart.resume"); err != nil || on != true {
 		return false, 0
 	}
-	if isAdopted(a) || a.SessionId == "" || a.State == v1.AgentState_AGENT_STATE_RETIRED {
+	if isAdopted(a) || a.Bridge || a.RemoteId != "" || a.SessionId == "" || a.State == v1.AgentState_AGENT_STATE_RETIRED {
 		return false, 0
 	}
 	if run, err := r.GetRun(a.RunId); err != nil || run.Status != v1.RunStatus_RUN_STATUS_OPEN {
