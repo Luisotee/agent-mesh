@@ -13,6 +13,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
+	"github.com/Luisotee/agent-mesh/daemon/internal/version"
 )
 
 // fakeGitHub answers the daemon's `gh` calls: issues kept in memory, and what was posted.
@@ -396,5 +397,39 @@ func TestSearchListsTheMatchingIssues(t *testing.T) {
 		if strings.Contains(c, "repo:other/x") || strings.Contains(c, `"lost"`) {
 			t.Errorf("the query was not neutralised: %s", c)
 		}
+	}
+}
+
+// A closed issue gets a comment when this build is newer than its close: the bug is back. It sets the package's build
+// stamp, so it stays serial (no t.Parallel).
+func TestAClosedMatchGetsACommentWhenThisBuildIsNewerThanTheClose(t *testing.T) {
+	old := version.CommitTime
+	version.CommitTime = "2026-12-01T10:00:00-03:00"
+	t.Cleanup(func() { version.CommitTime = old })
+	w := startBugs(t)
+	probe := w.report(t, &v1.ReportBugRequest{Command: "mesh y", Error: "back again", DryRun: true})
+	w.gh.seed(9, "[auto] daemon: back again", "mesh-bug-signature: "+probe.Signature+"\n", "closed", "2026-11-01T00:00:00Z")
+	res := w.report(t, &v1.ReportBugRequest{Command: "mesh y", Error: "back again"})
+	if res.Action != "commented" || res.Issue != 9 {
+		t.Errorf("newer build: %+v", res)
+	}
+	w.gh.seed(10, "[auto] daemon: stale", "mesh-bug-signature: "+w.report(t, &v1.ReportBugRequest{Command: "mesh z", Error: "stale", DryRun: true}).Signature+"\n", "closed", "2026-12-02T00:00:00Z")
+	if res := w.report(t, &v1.ReportBugRequest{Command: "mesh z", Error: "stale"}); res.Action != "known" || res.Issue != 10 {
+		t.Errorf("older build: %+v", res)
+	}
+}
+
+func TestOnlyAgentMeshsOwnPathsAndAddressesSurviveRedaction(t *testing.T) {
+	t.Parallel()
+	w := startBugs(t)
+	res := w.report(t, &v1.ReportBugRequest{Command: "mesh a", DryRun: true,
+		Error: "call /agentmesh.v1.MeshService/ReportBug failed reading ~/.config/agent-mesh/PROTOCOL.md and /srv/private/data and https://github.com/Luisotee/agent-mesh/issues/3"})
+	for _, keep := range []string{"/agentmesh.v1.MeshService/ReportBug", "~/.config/agent-mesh/PROTOCOL.md", "https://github.com/Luisotee/agent-mesh/issues/3"} {
+		if !strings.Contains(res.Text, keep) {
+			t.Errorf("redaction removed %q:\n%s", keep, res.Text)
+		}
+	}
+	if strings.Contains(res.Text, "/srv/private") || !strings.Contains(res.Text, "[path]") {
+		t.Errorf("a private path survived:\n%s", res.Text)
 	}
 }

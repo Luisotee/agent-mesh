@@ -87,11 +87,14 @@ var (
 )
 
 // bugKeepPaths are the places of agent-mesh's own install that may stay in a report: they say nothing of the user.
-var bugKeepPaths = []string{"~/.local/lib/agent-mesh", "~/.config/agent-mesh", "~/.claude", "~/.gemini", "/agentmesh."}
+var bugKeepPaths = []string{"~/.local/lib/agent-mesh", "~/.config/agent-mesh", "~/.claude", "~/.gemini"}
 
 func bugKeepPath(p string) bool {
+	if strings.HasPrefix(p, "/agentmesh.v1.") { // an API procedure, `/agentmesh.v1.MeshService/ReportBug`
+		return true
+	}
 	for _, k := range bugKeepPaths {
-		if p == k || strings.HasPrefix(p, k+"/") || strings.HasPrefix(p, k+".") && strings.HasPrefix(k, "/") {
+		if p == k || strings.HasPrefix(p, k+"/") {
 			return true
 		}
 	}
