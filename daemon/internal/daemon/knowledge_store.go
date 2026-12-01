@@ -1,0 +1,729 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// The knowledge store is what the user's agents should know about the user's servers and how they work: hosts
+// (how to reach one, what runs there) and notes. It is kept on ONE home host per user, the host `knowledge.home`
+// names (empty: this host), and every other host of the user reaches it over its host link (hosts.go). Nothing in
+// it is secret (a key or password never goes in a note: the scan, scan.go, hides them from an importing agent).
+//
+// A host may use another host's store only when that host's owner says so: the home marks a paired host's link as
+// owned (`mesh host own`, `mesh pair --for-host --owned`, an app's toggle), off by default. A host the user links
+// but does not own gets nothing: no pointer, no entries, no rules block.
+
+const (
+	knowledgeCheckEvery = 10 * time.Minute
+	knowledgeCheckWait  = 8 * time.Second
+
+	knowledgeMaxHosts    = 200
+	knowledgeMaxNotes    = 200
+	knowledgeMaxServices = 32
+	knowledgeMaxNotesLen = 16 << 10
+	knowledgeMaxAbout    = 300
+)
+
+// knowledgeKinds are the CLIs an entry may name.
+var knowledgeKinds = []string{claude.Kind, "agy", opencode.Kind, "copilot"}
+
+// knowledgeDefaultKinds are the CLIs an entry is shown to when it names none: the user's own three. Copilot only
+// when an entry names it.
+var knowledgeDefaultKinds = []string{claude.Kind, "agy", opencode.Kind}
+
+// kindAllowed reports whether an entry that names kinds is shown to a CLI of this kind ("" is a person's own view:
+// every entry).
+func kindAllowed(kinds []string, kind string) bool {
+	if kind == "" {
+		return true
+	}
+	if len(kinds) == 0 {
+		return slices.Contains(knowledgeDefaultKinds, kind)
+	}
+	return slices.Contains(kinds, kind)
+}
+
+// knowledgeState is this host's last reading of its home host's store: whether the home lets this host use it,
+// and whether the home answered. In memory only: a restart reads it again.
+type knowledgeState struct {
+	mu        sync.Mutex
+	checked   bool
+	hasStore  bool
+	reachable bool
+	lastSeen  time.Time
+	reason    string
+}
+
+// knowledgeHome resolves `knowledge.home`: local when the store is on this host, else the paired host that holds it.
+func (d *Daemon) knowledgeHome(r store.Reader) (local bool, h *v1.Host, err error) {
+	v, err := d.Setting(r, "knowledge.home")
+	if err != nil {
+		return false, nil, err
+	}
+	ref, _ := v.(string)
+	if strings.TrimSpace(ref) == "" {
+		return true, nil, nil
+	}
+	h, err = hostByRef(r, ref)
+	if err != nil {
+		return false, nil, failedPrecondition("knowledge.home is %q, which is no paired host here (`mesh host list`): %v", ref, err)
+	}
+	return false, h, nil
+}
+
+// knowledgeCounts is how many hosts and notes the local store holds.
+func knowledgeCounts(r store.Reader) (hosts, notes int) {
+	hs, _ := r.ListKnowledgeHosts()
+	ns, _ := r.ListKnowledgeNotes()
+	return len(hs), len(ns)
+}
+
+// hasKnowledgeStore reports whether this host has a knowledge store its agents may be told of: it is the home and
+// the store is not empty, or the home told this host (at the last check) that it may use a store that is not.
+func (d *Daemon) hasKnowledgeStore(r store.Reader) bool {
+	local, _, err := d.knowledgeHome(r)
+	if err != nil {
+		return false
+	}
+	if local {
+		h, n := knowledgeCounts(r)
+		return h+n > 0
+	}
+	d.kstate.mu.Lock()
+	defer d.kstate.mu.Unlock()
+	return d.kstate.hasStore
+}
+
+// knowledgeKnown reports whether this host knows what its store is: it is the home, or the home has answered once.
+// Until then nothing is withdrawn from an agent's rules file.
+func (d *Daemon) knowledgeKnown(r store.Reader) bool {
+	local, _, err := d.knowledgeHome(r)
+	if err != nil {
+		return false
+	}
+	if local {
+		return true
+	}
+	d.kstate.mu.Lock()
+	defer d.kstate.mu.Unlock()
+	return d.kstate.checked
+}
+
+// knowledgeUnreachable is the refusal for a home host that does not answer.
+func (d *Daemon) knowledgeUnreachable(h *v1.Host, cause error) error {
+	seen := d.kstate.lastSeenOr(h)
+	when := "never seen"
+	if !seen.IsZero() {
+		when = "last seen " + d.now().Sub(seen).Round(time.Minute).String() + " ago"
+	}
+	return failedPrecondition("home host %s unreachable (%s): knowledge and secrets need it (%v)", h.Name, when, cause)
+}
+
+func (s *knowledgeState) lastSeenOr(h *v1.Host) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.lastSeen
+	if h != nil && h.LastSeenAt != nil && h.LastSeenAt.AsTime().After(t) && !h.Unreachable {
+		t = h.LastSeenAt.AsTime()
+	}
+	return t
+}
+
+func (s *knowledgeState) seen(now time.Time) {
+	s.mu.Lock()
+	s.lastSeen, s.reachable = now, true
+	s.mu.Unlock()
+}
+
+// knowledgeStatusInfo is this host's own view of its store.
+func (d *Daemon) knowledgeStatusInfo(r store.Reader) *v1.KnowledgeStatusInfo {
+	local, h, err := d.knowledgeHome(r)
+	if err != nil {
+		return &v1.KnowledgeStatusInfo{Reason: err.Error()}
+	}
+	if local {
+		hs, ns := knowledgeCounts(r)
+		return &v1.KnowledgeStatusInfo{Home: d.hostName, IsHome: true, HasStore: hs+ns > 0, Reachable: true,
+			Hosts: int32(hs), Notes: int32(ns)}
+	}
+	d.kstate.mu.Lock()
+	defer d.kstate.mu.Unlock()
+	info := &v1.KnowledgeStatusInfo{Home: h.Name, HasStore: d.kstate.hasStore, Reachable: d.kstate.reachable, Reason: d.kstate.reason}
+	if !d.kstate.checked {
+		info.Reason = "the home host has not been asked yet"
+	}
+	if !d.kstate.lastSeen.IsZero() {
+		info.LastSeenAt = tsOf(d.kstate.lastSeen)
+	}
+	return info
+}
+
+// refreshKnowledgeState asks the home host whether this host may use its store, and keeps the answer. An unreachable
+// home leaves the last answer alone (a short outage does not withdraw what agents were told) and says why.
+func (d *Daemon) refreshKnowledgeState(ctx context.Context) {
+	r := d.store.Read(ctx)
+	local, h, err := d.knowledgeHome(r)
+	changed := false
+	set := func(f func(s *knowledgeState)) {
+		d.kstate.mu.Lock()
+		before := d.kstate.hasStore
+		f(&d.kstate)
+		d.kstate.checked = true
+		changed = before != d.kstate.hasStore
+		d.kstate.mu.Unlock()
+	}
+	switch {
+	case err != nil:
+		set(func(s *knowledgeState) { s.hasStore, s.reachable, s.reason = false, false, err.Error() })
+	case local:
+		set(func(s *knowledgeState) { s.hasStore, s.reachable, s.reason = false, true, "" })
+	default:
+		cctx, cancel := context.WithTimeout(ctx, knowledgeCheckWait)
+		var resp *connect.Response[v1.KnowledgeStatusResponse]
+		var cerr error
+		route, token, rerr := d.hostRoute(h)
+		if rerr != nil {
+			cerr = rerr
+		} else if c, derr := remote.Dial(cctx, route, token); derr != nil {
+			cerr = derr
+		} else {
+			resp, cerr = c.Mesh.KnowledgeStatus(cctx, connect.NewRequest(&v1.KnowledgeStatusRequest{Local: true}))
+			c.HTTP.CloseIdleConnections()
+		}
+		cancel()
+		if cerr != nil {
+			set(func(s *knowledgeState) { s.reachable, s.reason = false, d.knowledgeUnreachable(h, cerr).Error() })
+		} else {
+			st := resp.Msg.GetStatus()
+			now := d.now()
+			set(func(s *knowledgeState) {
+				s.hasStore, s.reachable, s.reason, s.lastSeen = st.GetHasStore(), true, st.GetReason(), now
+			})
+		}
+	}
+	if changed {
+		d.syncRulesBlocks(ctx)
+	}
+}
+
+// refreshKnowledgeSoon reads the home host's answer again in the background (a setting changed).
+func (d *Daemon) refreshKnowledgeSoon() {
+	d.goBG(func() {
+		ctx, cancel := d.stopCtx()
+		defer cancel()
+		d.refreshKnowledgeState(ctx)
+	})
+}
+
+// watchKnowledge keeps the state fresh until the daemon stops: at start, and every knowledgeCheckEvery.
+func (d *Daemon) watchKnowledge(ctx context.Context) {
+	t := time.NewTicker(knowledgeCheckEvery)
+	defer t.Stop()
+	for {
+		d.refreshKnowledgeState(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// kcaller is who is asking the knowledge store, as the checks below resolved it.
+type kcaller struct {
+	kind string // the CLI an agent runs on: entries are cut to what it may be told; "" for a person or a paired host
+	host bool   // a paired host the home owns, asking on behalf of its own agents or user
+}
+
+// knowledgeCaller decides whether the actor may use the store at all. A person's device may; a paired host may when
+// this host is the home and marks it owned; a root or worker only under the holder rule (and a write only the setup
+// agent's root). It says nothing about where the store is.
+func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool) (kcaller, error) {
+	a := auth.ActorFrom(ctx)
+	if a == nil {
+		return kcaller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("no actor"))
+	}
+	switch a.Class {
+	case v1.ActorClass_ACTOR_CLASS_DEVICE, v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE:
+		return kcaller{}, nil
+	case v1.ActorClass_ACTOR_CLASS_HOST:
+		local, _, err := d.knowledgeHome(r)
+		if err != nil || !local {
+			return kcaller{}, denied("this host is not the home of the knowledge store")
+		}
+		if owned, _ := r.HostOwned(a.Id); !owned {
+			return kcaller{}, denied("host %s is not marked as owned on this host, so it may not use its knowledge (`mesh host own`)", a.Name)
+		}
+		return kcaller{host: true}, nil
+	case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER:
+		me, err := r.GetAgent(a.Id)
+		if err != nil || me == nil {
+			return kcaller{}, denied("no agent %s", a.Id)
+		}
+		if !d.knowledgeHolder(r, me) {
+			return kcaller{}, denied("this agent may not be told the user's knowledge: only a root or worker on a paid model may (askers, reviewers and free models never)")
+		}
+		if write && !(a.Class == v1.ActorClass_ACTOR_CLASS_ROOT && d.isSetupRun(r, a.RunId)) {
+			return kcaller{}, denied("only the user and the setup agent change the knowledge store: ask the user to add it (`mesh knowledge host-set`, or the app)")
+		}
+		d.markTold(r, me)
+		return kcaller{kind: me.Kind}, nil
+	}
+	return kcaller{}, denied("%s may not use the knowledge store", a.Class)
+}
+
+// withHome runs fn against the home host's client when the store is elsewhere, and reports ok=false (so the
+// caller serves the call here) when it is on this host. A host that does not answer is the "unreachable" refusal.
+func (d *Daemon) withHome(ctx context.Context, r store.Reader, fn func(c *remote.Client) error) (forwarded bool, err error) {
+	local, h, err := d.knowledgeHome(r)
+	if err != nil {
+		return false, err
+	}
+	if local {
+		return false, nil
+	}
+	route, token, err := d.hostRoute(h)
+	if err != nil {
+		return true, d.knowledgeUnreachable(h, err)
+	}
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	c, err := remote.Dial(cctx, route, token)
+	if err != nil {
+		return true, d.knowledgeUnreachable(h, err)
+	}
+	defer c.HTTP.CloseIdleConnections()
+	if err := fn(c); err != nil {
+		var ce *connect.Error
+		if errors.As(err, &ce) && (ce.Code() == connect.CodeUnavailable || ce.Code() == connect.CodeDeadlineExceeded) {
+			return true, d.knowledgeUnreachable(h, err)
+		}
+		return true, err
+	}
+	d.kstate.seen(d.now())
+	return true, nil
+}
+
+// ListKnowledge reads the store: here when this host is the home, else at the home over the host link.
+func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.ListKnowledgeRequest]) (*connect.Response[v1.ListKnowledgeResponse], error) {
+	r := d.store.Read(ctx)
+	who, err := d.knowledgeCaller(ctx, r, false)
+	if err != nil {
+		return nil, err
+	}
+	kind := strings.TrimSpace(req.Msg.Kind)
+	if who.kind != "" {
+		kind = who.kind // an agent is shown what its own CLI may be told, whatever it asks
+	}
+	name := strings.TrimSpace(req.Msg.Name)
+	var out *v1.ListKnowledgeResponse
+	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+		resp, err := c.Mesh.ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{Name: name, Kind: kind}))
+		if err != nil {
+			return err
+		}
+		out = resp.Msg
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if forwarded {
+		out.Status = d.knowledgeStatusInfo(r)
+		return connect.NewResponse(out), nil
+	}
+	hosts, err := r.ListKnowledgeHosts()
+	if err != nil {
+		return nil, err
+	}
+	notes, err := r.ListKnowledgeNotes()
+	if err != nil {
+		return nil, err
+	}
+	out = &v1.ListKnowledgeResponse{Status: d.knowledgeStatusInfo(r)}
+	for _, h := range hosts {
+		if (name == "" || h.Name == name) && kindAllowed(h.Kinds, kind) {
+			out.Hosts = append(out.Hosts, h)
+		}
+	}
+	for _, n := range notes {
+		if (name == "" || n.Name == name) && kindAllowed(n.Kinds, kind) {
+			out.Notes = append(out.Notes, n)
+		}
+	}
+	if name != "" && len(out.Hosts)+len(out.Notes) == 0 {
+		return nil, notFound("no host or note %q in the knowledge store (`mesh knowledge` lists them)", name)
+	}
+	out.Markdown = knowledgeMarkdown(out.Hosts, out.Notes)
+	return connect.NewResponse(out), nil
+}
+
+// knowledgeMarkdown is the entries as the text an agent reads.
+func knowledgeMarkdown(hosts []*v1.KnowledgeHost, notes []*v1.KnowledgeNote) string {
+	var b strings.Builder
+	if len(hosts) == 0 && len(notes) == 0 {
+		return "The knowledge store has nothing for you.\n"
+	}
+	if len(hosts) > 0 {
+		b.WriteString("# Hosts\n")
+		for _, h := range hosts {
+			b.WriteString("\n## " + h.Name)
+			if h.About != "" {
+				b.WriteString(": " + h.About)
+			}
+			b.WriteString("\n")
+			if h.Address != "" {
+				reach := h.Address
+				if h.User != "" {
+					reach = h.User + "@" + reach
+				}
+				port := ""
+				if h.Port != 0 && h.Port != 22 {
+					port = fmt.Sprintf(" -p %d", h.Port)
+				}
+				b.WriteString("- ssh: `" + reach + port + "`\n")
+			}
+			for _, s := range h.Services {
+				b.WriteString("- " + s.Name)
+				switch {
+				case s.Url != "":
+					b.WriteString(" at " + s.Url)
+				case s.Port != 0:
+					b.WriteString(fmt.Sprintf(" on port %d", s.Port))
+				}
+				if s.About != "" {
+					b.WriteString(": " + s.About)
+				}
+				b.WriteString("\n")
+			}
+			if strings.TrimSpace(h.Notes) != "" {
+				b.WriteString("\n" + strings.TrimSpace(h.Notes) + "\n")
+			}
+		}
+	}
+	if len(notes) > 0 {
+		if len(hosts) > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString("# Notes\n")
+		for _, n := range notes {
+			b.WriteString("\n## " + n.Name)
+			if n.About != "" {
+				b.WriteString(": " + n.About)
+			}
+			b.WriteString("\n")
+			if strings.TrimSpace(n.Body) != "" {
+				b.WriteString("\n" + strings.TrimSpace(n.Body) + "\n")
+			}
+		}
+	}
+	return b.String()
+}
+
+// KnowledgeStatus says where the store is and whether this host may use it. A paired host asks it with `local`:
+// the home then answers about that host's standing (the caller), which is how a host learns it is owned.
+func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.KnowledgeStatusRequest]) (*connect.Response[v1.KnowledgeStatusResponse], error) {
+	a := auth.ActorFrom(ctx)
+	r := d.store.Read(ctx)
+	if a != nil && a.Class == v1.ActorClass_ACTOR_CLASS_HOST {
+		local, _, err := d.knowledgeHome(r)
+		if err != nil || !local {
+			return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: &v1.KnowledgeStatusInfo{
+				Reason: "this host is not the home of the knowledge store (its `knowledge.home` is set)"}}), nil
+		}
+		owned, _ := r.HostOwned(a.Id)
+		hs, ns := knowledgeCounts(r)
+		st := &v1.KnowledgeStatusInfo{Home: d.hostName, IsHome: true, Reachable: true}
+		switch {
+		case !owned:
+			st.Reason = "this host is not marked as owned on " + d.hostName + ": run `mesh host own` there (or pair it again with --owned) to let it use the knowledge"
+		case hs+ns == 0:
+			st.Reason = "the knowledge store on " + d.hostName + " is empty"
+		default:
+			st.HasStore, st.Hosts, st.Notes = true, int32(hs), int32(ns)
+		}
+		return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: st}), nil
+	}
+	if local, _, _ := d.knowledgeHome(r); !local && !req.Msg.Local {
+		d.refreshKnowledgeState(ctx)
+	}
+	return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: d.knowledgeStatusInfo(r)}), nil
+}
+
+func checkKnowledgeKinds(kinds []string) ([]string, error) {
+	var out []string
+	for _, k := range kinds {
+		k = strings.ToLower(strings.TrimSpace(k))
+		if k == "" || slices.Contains(out, k) {
+			continue
+		}
+		if !slices.Contains(knowledgeKinds, k) {
+			return nil, invalid("kind %q: one of %s", k, strings.Join(knowledgeKinds, ", "))
+		}
+		out = append(out, k)
+	}
+	return out, nil
+}
+
+// SetKnowledgeHost adds or replaces a host of the store.
+func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error) {
+	m := req.Msg
+	r := d.store.Read(ctx)
+	if _, err := d.knowledgeCaller(ctx, r, true); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(m.Name)
+	if !slugRE.MatchString(name) {
+		return nil, invalid("name %q: lowercase letters, digits and dashes", m.Name)
+	}
+	if m.Port < 0 || m.Port > 65535 {
+		return nil, invalid("port %d: 0 (22) to 65535", m.Port)
+	}
+	if len(m.About) > knowledgeMaxAbout || len(m.Notes) > knowledgeMaxNotesLen || len(m.Services) > knowledgeMaxServices {
+		return nil, invalid("an entry is at most %d characters of about, %d of notes and %d services", knowledgeMaxAbout, knowledgeMaxNotesLen, knowledgeMaxServices)
+	}
+	kinds, err := checkKnowledgeKinds(m.Kinds)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range m.Services {
+		if strings.TrimSpace(s.Name) == "" {
+			return nil, invalid("a service needs a name")
+		}
+	}
+	var out *v1.SetKnowledgeHostResponse
+	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+		resp, err := c.Mesh.SetKnowledgeHost(ctx, connect.NewRequest(m))
+		if err != nil {
+			return err
+		}
+		out = resp.Msg
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if forwarded {
+		return connect.NewResponse(out), nil
+	}
+	if h, _ := r.ListKnowledgeHosts(); len(h) >= knowledgeMaxHosts {
+		if _, err := r.GetKnowledgeHost(name); err != nil {
+			return nil, failedPrecondition("the knowledge store holds %d hosts already", knowledgeMaxHosts)
+		}
+	}
+	out = &v1.SetKnowledgeHostResponse{}
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetKnowledgeHostProcedure, out, func(t *store.Tx) error {
+		h := &v1.KnowledgeHost{Name: name, Address: strings.TrimSpace(m.Address), Port: m.Port, User: strings.TrimSpace(m.User),
+			About: strings.TrimSpace(m.About), Services: m.Services, Notes: m.Notes, Kinds: kinds, UpdatedAt: tsOf(t.Now())}
+		// The secret that holds the host's ssh key belongs to the secrets feature: an edit keeps it.
+		if old, err := t.Reader.GetKnowledgeHost(name); err == nil {
+			h.SshSecret = old.SshSecret
+		}
+		if err := t.PutKnowledgeHost(h); err != nil {
+			return err
+		}
+		out.Host = h
+		_, err := t.AppendEvent(&v1.Event{Payload: &v1.Event_KnowledgeChanged{KnowledgeChanged: &v1.KnowledgeChanged{Kind: "host", Name: name}}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	d.syncRulesBlocks(ctx)
+	return connect.NewResponse(out), nil
+}
+
+// DeleteKnowledgeHost removes a host of the store.
+func (d *Daemon) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error) {
+	m := req.Msg
+	r := d.store.Read(ctx)
+	if _, err := d.knowledgeCaller(ctx, r, true); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(m.Name)
+	var out *v1.DeleteKnowledgeHostResponse
+	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+		resp, err := c.Mesh.DeleteKnowledgeHost(ctx, connect.NewRequest(m))
+		if err != nil {
+			return err
+		}
+		out = resp.Msg
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if forwarded {
+		return connect.NewResponse(out), nil
+	}
+	out = &v1.DeleteKnowledgeHostResponse{Name: name}
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceDeleteKnowledgeHostProcedure, out, func(t *store.Tx) error {
+		ok, err := t.DeleteKnowledgeHost(name)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return notFound("no host %q in the knowledge store", name)
+		}
+		_, err = t.AppendEvent(&v1.Event{Payload: &v1.Event_KnowledgeChanged{KnowledgeChanged: &v1.KnowledgeChanged{Kind: "host", Name: name, Deleted: true}}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	d.syncRulesBlocks(ctx)
+	return connect.NewResponse(out), nil
+}
+
+// SetKnowledgeNote adds or replaces a note of the store.
+func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error) {
+	m := req.Msg
+	r := d.store.Read(ctx)
+	if _, err := d.knowledgeCaller(ctx, r, true); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(m.Name)
+	if !slugRE.MatchString(name) {
+		return nil, invalid("name %q: lowercase letters, digits and dashes", m.Name)
+	}
+	if len(m.About) > knowledgeMaxAbout || len(m.Body) > knowledgeMaxNotesLen {
+		return nil, invalid("a note is at most %d characters of about and %d of body", knowledgeMaxAbout, knowledgeMaxNotesLen)
+	}
+	kinds, err := checkKnowledgeKinds(m.Kinds)
+	if err != nil {
+		return nil, err
+	}
+	var out *v1.SetKnowledgeNoteResponse
+	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+		resp, err := c.Mesh.SetKnowledgeNote(ctx, connect.NewRequest(m))
+		if err != nil {
+			return err
+		}
+		out = resp.Msg
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if forwarded {
+		return connect.NewResponse(out), nil
+	}
+	if n, _ := r.ListKnowledgeNotes(); len(n) >= knowledgeMaxNotes {
+		if _, err := r.GetKnowledgeNote(name); err != nil {
+			return nil, failedPrecondition("the knowledge store holds %d notes already", knowledgeMaxNotes)
+		}
+	}
+	out = &v1.SetKnowledgeNoteResponse{}
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetKnowledgeNoteProcedure, out, func(t *store.Tx) error {
+		n := &v1.KnowledgeNote{Name: name, About: strings.TrimSpace(m.About), Body: m.Body, Kinds: kinds, UpdatedAt: tsOf(t.Now())}
+		if err := t.PutKnowledgeNote(n); err != nil {
+			return err
+		}
+		out.Note = n
+		_, err := t.AppendEvent(&v1.Event{Payload: &v1.Event_KnowledgeChanged{KnowledgeChanged: &v1.KnowledgeChanged{Kind: "note", Name: name}}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	d.syncRulesBlocks(ctx)
+	return connect.NewResponse(out), nil
+}
+
+// DeleteKnowledgeNote removes a note of the store.
+func (d *Daemon) DeleteKnowledgeNote(ctx context.Context, req *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error) {
+	m := req.Msg
+	r := d.store.Read(ctx)
+	if _, err := d.knowledgeCaller(ctx, r, true); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(m.Name)
+	var out *v1.DeleteKnowledgeNoteResponse
+	forwarded, err := d.withHome(ctx, r, func(c *remote.Client) error {
+		resp, err := c.Mesh.DeleteKnowledgeNote(ctx, connect.NewRequest(m))
+		if err != nil {
+			return err
+		}
+		out = resp.Msg
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if forwarded {
+		return connect.NewResponse(out), nil
+	}
+	out = &v1.DeleteKnowledgeNoteResponse{Name: name}
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceDeleteKnowledgeNoteProcedure, out, func(t *store.Tx) error {
+		ok, err := t.DeleteKnowledgeNote(name)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return notFound("no note %q in the knowledge store", name)
+		}
+		_, err = t.AppendEvent(&v1.Event{Payload: &v1.Event_KnowledgeChanged{KnowledgeChanged: &v1.KnowledgeChanged{Kind: "note", Name: name, Deleted: true}}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	d.syncRulesBlocks(ctx)
+	return connect.NewResponse(out), nil
+}
+
+// SetHostOwned marks a paired host's link as one the user owns (or not). Only the host's own device may: it is the
+// user's word about their own machines, never an agent's.
+func (d *Daemon) SetHostOwned(ctx context.Context, req *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {
+	if err := requireHostDevice(ctx, "say which paired hosts are owned"); err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(req.Msg.Device)
+	if id == "" {
+		return nil, invalid("no device given (`mesh devices` lists the paired hosts' links)")
+	}
+	out := &v1.SetHostOwnedResponse{}
+	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSetHostOwnedProcedure, out, func(t *store.Tx) error {
+		dev, err := t.GetDevice(id)
+		if errors.Is(err, store.ErrNotFound) {
+			return notFound("no device %s", id)
+		}
+		if err != nil {
+			return err
+		}
+		if dev.Class != v1.ActorClass_ACTOR_CLASS_HOST {
+			return invalid("%s is a %s, not a paired host's link: only a host link can be owned", id, dev.Class)
+		}
+		if dev.RevokedAt != nil {
+			return failedPrecondition("%s is revoked", id)
+		}
+		if _, err := t.SetOwned(id, req.Msg.Owned); err != nil {
+			return err
+		}
+		dev.Owned = req.Msg.Owned
+		out.Device = dev
+		_, err = t.AppendEvent(&v1.Event{Payload: &v1.Event_HostOwnedChanged{HostOwnedChanged: &v1.HostOwnedChanged{
+			DeviceId: dev.Id, DeviceName: dev.Name, Owned: dev.Owned}}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
