@@ -62,4 +62,16 @@ public interface PromptAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTextBytes();
+
+  /**
+   * <pre>
+   * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+   * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+   * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+   * </pre>
+   *
+   * <code>bool send_now = 4 [json_name = "sendNow"];</code>
+   * @return The sendNow.
+   */
+  boolean getSendNow();
 }

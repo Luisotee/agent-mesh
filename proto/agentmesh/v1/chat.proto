@@ -98,6 +98,10 @@ message PromptAgentRequest {
   // What to type; several lines are pasted as one prompt. Control characters other than newline and tab are
   // dropped, so a prompt can't carry keystrokes.
   string text = 3;
+  // Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+  // prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+  // types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+  bool send_now = 4;
 }
 
 message PromptAgentResponse {

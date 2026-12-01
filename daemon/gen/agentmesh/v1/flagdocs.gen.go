@@ -452,6 +452,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ProjectPullRequest.cross_repository":      "The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be started from by it.",
 	"agentmesh.v1.ProjectPullRequest.head_ref":              "The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).",
 	"agentmesh.v1.PromptAgentRequest.agent":                 "Agent id or name.",
+	"agentmesh.v1.PromptAgentRequest.send_now":              "Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone types or a draft is in the box, at a dialog or a start, and for a CLI with neither.",
 	"agentmesh.v1.PromptAgentRequest.text":                  "What to type; several lines are pasted as one prompt. Control characters other than newline and tab are dropped, so a prompt can't carry keystrokes.",
 	"agentmesh.v1.PromptAgentResponse.queued":               "Set when the prompt was queued instead of typed (the agent worked, started, waited at a prompt or had a draft in its box): it is typed at the agent's next idle, and may be withdrawn until then.",
 	"agentmesh.v1.PromptAnswer.labels":                      "The labels chosen: one for a single choice, any number for a multi-select; none when `other` is the answer.",

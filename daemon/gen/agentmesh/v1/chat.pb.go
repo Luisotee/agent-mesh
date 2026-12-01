@@ -579,7 +579,11 @@ type PromptAgentRequest struct {
 	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
 	// What to type; several lines are pasted as one prompt. Control characters other than newline and tab are
 	// dropped, so a prompt can't carry keystrokes.
-	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
+	// prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
+	// types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+	SendNow       bool `protobuf:"varint,4,opt,name=send_now,json=sendNow,proto3" json:"send_now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -633,6 +637,13 @@ func (x *PromptAgentRequest) GetText() string {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *PromptAgentRequest) GetSendNow() bool {
+	if x != nil {
+		return x.SendNow
+	}
+	return false
 }
 
 type PromptAgentResponse struct {
@@ -1653,11 +1664,12 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\fstart_offset\x18\x04 \x01(\x03R\vstartOffset\x12\x1d\n" +
 	"\n" +
 	"end_offset\x18\x05 \x01(\x03R\tendOffset\x12\x19\n" +
-	"\bat_start\x18\x06 \x01(\bR\aatStart\"m\n" +
+	"\bat_start\x18\x06 \x01(\bR\aatStart\"\x88\x01\n" +
 	"\x12PromptAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"I\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x19\n" +
+	"\bsend_now\x18\x04 \x01(\bR\asendNow\"I\n" +
 	"\x13PromptAgentResponse\x122\n" +
 	"\x06queued\x18\x01 \x01(\v2\x1a.agentmesh.v1.QueuedPromptR\x06queued\"*\n" +
 	"\x12ListPromptsRequest\x12\x14\n" +
