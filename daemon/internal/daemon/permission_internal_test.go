@@ -3,7 +3,10 @@ package daemon
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
 // A deploying command's subcommand is found wherever it stands in its shell segment: after the global flags of
@@ -73,5 +76,98 @@ func TestNeverForwardFailsClosedOnAWriteThatCantBePlaced(t *testing.T) {
 			// UserHomeDir may fall back to the passwd entry: then the path is outside the worktree anyway.
 			t.Error("a ~ path with no HOME was forwarded")
 		}
+	}
+}
+
+// OpenCode's permission names and its multi-line path summaries are held to the same rules as Claude's tools: a
+// command is read as a shell command, and every path of a write must be the worktree's or the run dir's.
+func TestNeverForwardKnowsOpenCodesPermissionNames(t *testing.T) {
+	wt := t.TempDir()
+	run := t.TempDir()
+	for _, tc := range []struct {
+		name, tool, summary string
+		kept                bool
+	}{
+		{"a push", "bash", "git push origin main", true},
+		{"a deploy", "bash", "make deploy", true},
+		{"a build", "bash", "go test ./...", false},
+		{"an edit inside", "edit", "internal/x.go", false},
+		{"an edit outside", "edit", "/etc/hosts", true},
+		{"a patch of two files, one outside", "patch", "a.go\n../elsewhere/b.go", true},
+		{"a patch of two files inside", "patch", "a.go\nsub/b.go", false},
+		{"a write into the run dir", "write", filepath.Join(run, "reports", "w.md"), false},
+		{"a folder inside the worktree", "external_directory", filepath.Join(wt, "sub") + "/*", false},
+		{"a folder beside the worktree", "external_directory", filepath.Join(filepath.Dir(wt), "other") + "/*", true},
+		{"a folder under the home", "external_directory", "~/.ssh/*", true},
+		{"no folder", "external_directory", "", true},
+		{"a tool it doesn't know", "webfetch", "https://example.com", false},
+	} {
+		if got := neverForward(wt, run, tc.tool, tc.summary); (got != "") != tc.kept {
+			t.Errorf("%s: neverForward(%q, %q) = %q, kept = %v", tc.name, tc.tool, tc.summary, got, tc.kept)
+		}
+	}
+}
+
+// The question tool of OpenCode and agy makes a QUESTION prompt, read with that CLI's own shape; Claude's tool of
+// the same job is still Claude's; a shape that can't be read is not forwarded.
+func TestAQuestionToolMakesAQuestionPromptReadWithItsCLIsShape(t *testing.T) {
+	oc := `{"questions":[{"question":"Q?","header":"H","options":[{"label":"A","description":"a"},{"label":"B","description":"b"}]}]}`
+	agy := `{"questions":[{"question":"Q?","is_multi_select":true,"options":["A","B"]}]}`
+	for _, tc := range []struct {
+		kind, tool, input string
+		want              v1.PermissionKind
+		ok, multi         bool
+	}{
+		{"opencode", "question", oc, v1.PermissionKind_PERMISSION_KIND_QUESTION, true, false},
+		{"agy", "ask_question", agy, v1.PermissionKind_PERMISSION_KIND_QUESTION, true, true},
+		{"opencode", "question", agy, v1.PermissionKind_PERMISSION_KIND_QUESTION, false, false},
+		{"opencode", "bash", "", v1.PermissionKind_PERMISSION_KIND_TOOL, true, false},
+		{"opencode", "AskUserQuestion", oc, v1.PermissionKind_PERMISSION_KIND_TOOL, true, false},
+		{"claude", "question", oc, v1.PermissionKind_PERMISSION_KIND_TOOL, true, false},
+	} {
+		p := &v1.PendingPermission{Kind: promptKind(tc.kind, tc.tool)}
+		if p.Kind != tc.want {
+			t.Errorf("%s %s: kind %v, want %v", tc.kind, tc.tool, p.Kind, tc.want)
+			continue
+		}
+		if ok := readForm(tc.kind, p, tc.input); ok != tc.ok {
+			t.Errorf("%s %s: readForm = %v, want %v (%v)", tc.kind, tc.tool, ok, tc.ok, p.Questions)
+		}
+		if tc.ok && tc.want == v1.PermissionKind_PERMISSION_KIND_QUESTION && (len(p.Questions) != 1 || p.Questions[0].MultiSelect != tc.multi) {
+			t.Errorf("%s %s: questions %v", tc.kind, tc.tool, p.Questions)
+		}
+	}
+}
+
+// A prompt is ended by the CLI's own id for the call (an OpenCode request id, an agy tool call id), only for its agent.
+func TestAPromptIsEndedByItsCallIDForItsAgentOnly(t *testing.T) {
+	var tab permTable
+	mk := func(id, agent, call string) *pendingPermission {
+		p := &pendingPermission{ch: make(chan permDecision, 1)}
+		p.Id, p.AgentId, p.ToolUseId = id, agent, call
+		tab.add(p)
+		return p
+	}
+	a, b, c := mk("p1", "a1", "per_1"), mk("p2", "a1", "per_2"), mk("p3", "a2", "per_1")
+	if !tab.hasFor("a1") || !tab.hasFor("a2") || tab.hasFor("a3") {
+		t.Fatal("hasFor")
+	}
+	if got := tab.endCall("a1", ""); len(got) != 0 {
+		t.Errorf("an empty call id ended %v", got)
+	}
+	if got := tab.endCall("a1", "per_1"); len(got) != 1 || got[0] != a {
+		t.Fatalf("ended %v, want the first prompt of a1", got)
+	}
+	if got := tab.endCall("a1", "per_1"); len(got) != 0 {
+		t.Errorf("ended twice: %v", got)
+	}
+	if _, ok := tab.get("p3"); !ok {
+		t.Error("another agent's prompt of the same call id was ended")
+	}
+	if d := <-a.ch; d.decision != "" {
+		t.Errorf("an ended prompt got the decision %q", d.decision)
+	}
+	if !strings.Contains(strings.Join([]string{b.Id, c.Id}, ","), "p2,p3") || !tab.hasFor("a1") {
+		t.Error("the other prompts are gone")
 	}
 }

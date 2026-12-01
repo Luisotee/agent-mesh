@@ -91,6 +91,29 @@ func SkillCmds(dir, prefix, source string) []Cmd {
 	return out
 }
 
+// MarkdownCmds reads the markdown files directly under dir (`<dir>/<name>.md`) as commands named by the file's stem
+// (not recursing: a subfolder's namespace is the CLI's own business). The front matter's `description` is optional.
+func MarkdownCmds(dir, source string) []Cmd {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []Cmd
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ".md")
+		if !ok || name == "" || e.IsDir() {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		_, desc := SkillFrontMatter(string(b))
+		out = append(out, Cmd{Name: name, Desc: desc, Source: source})
+	}
+	return out
+}
+
 // SkillFrontMatter reads `name` and `description` from a SKILL.md's front matter: a value on its line or folded
 // or literal under `>`/`|` (indented lines joined by spaces).
 func SkillFrontMatter(text string) (name, desc string) {
