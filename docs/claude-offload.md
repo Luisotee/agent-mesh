@@ -229,7 +229,7 @@ The root and the budget mode read these.
 
 ### 9.4 Pace-based lean
 
-The lean follows each pool's pace in both directions (section 7), instead of only the fixed `tier_lean`. `mesh brief` prints it.
+The lean follows each pool's pace in both directions (section 7), instead of only the fixed `mode` (`mode.go`: `budget`, `balanced`, `quality`). `mesh brief` prints both.
 
 ### 9.5 Reviews by model family
 

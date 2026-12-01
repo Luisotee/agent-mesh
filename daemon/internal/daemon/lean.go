@@ -443,6 +443,7 @@ func (d *Daemon) opencodeConfigDir(a *v1.Agent, env map[string]string) (string, 
 	if err := os.MkdirAll(cfg, 0o700); err != nil {
 		return "", err
 	}
+	d.seedOpenCodeDeps(cfg)
 	xdg := env["XDG_CONFIG_HOME"]
 	if xdg == "" && home != "" {
 		xdg = filepath.Join(home, ".config")

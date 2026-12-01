@@ -648,6 +648,25 @@ func (t *Tx) MarkDelivered(id string) error {
 	return t.PutMessage(m)
 }
 
+// UndeliverUnread takes the delivered mark off an agent's messages that are still unread and were marked delivered
+// at or after since: the process that took their doorbell is gone (it exited, or was replaced) before it read them,
+// so the next process must be rung for them. A message read since, or delivered earlier, is left as it is. It
+// returns how many it changed.
+func (t *Tx) UndeliverUnread(agentID string, since time.Time) (int, error) {
+	msgs, err := scanAll(t.Reader, `SELECT data FROM messages WHERE to_id = ? AND delivered_at >= ? AND read_at IS NULL
+		ORDER BY created_at, id`, []any{agentID, since.UnixNano()}, func() *v1.Message { return &v1.Message{} })
+	if err != nil {
+		return 0, err
+	}
+	for _, m := range msgs {
+		m.DeliveredAt = nil
+		if err := t.PutMessage(m); err != nil {
+			return 0, err
+		}
+	}
+	return len(msgs), nil
+}
+
 // Inbox returns an agent's messages, oldest first: unread ones, or all.
 func (r Reader) Inbox(agentID string, all bool) ([]*v1.Message, error) {
 	query := `SELECT data FROM messages WHERE to_id = ? AND read_at IS NULL ORDER BY created_at, id`

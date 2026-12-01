@@ -742,6 +742,11 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	before := reducer.Of(a)
 	s := before
 	for _, ev := range evs {
+		if ev.GetProcessExited() != nil {
+			if err := undeliverLost(tx, a.Id); err != nil {
+				return err
+			}
+		}
 		prevID := s.SessionID
 		if bad := ev.GetDecodeError(); bad != nil {
 			if _, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_HookDecodeFailed{
@@ -975,6 +980,9 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	env["AGENT_MESH_AGENT"], env["AGENT_MESH_RUN"] = a.Id, a.RunId
 	env["AGENT_MESH_ROLE"] = roleEnvName(a.Role)
 	env[client.RunDirEnv] = d.paths.RunDir(a.RunId)
+	if filepath.IsAbs(a.Repo) && a.Worktree != "" && filepath.Clean(a.Repo) != filepath.Clean(a.Worktree) {
+		env[client.RepoEnv] = a.Repo // an agent in the checkout itself has no main checkout to keep clear of
+	}
 	if s := d.rt.cfg.Share; filepath.IsAbs(s) {
 		env[client.ShareEnv] = s
 	}

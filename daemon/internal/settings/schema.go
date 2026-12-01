@@ -170,7 +170,7 @@ func (l Leaf) rule() string {
 	case Chain:
 		return "a non-empty list of model names"
 	case Slots:
-		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ")
+		return "a list of slots, each a non-empty list of " + strings.Join(l.kinds(), ", ") + ", or kind:model to name a model (opencode:opencode/hy4-flash-free)"
 	case Kinds:
 		return "a list of " + strings.Join(l.kinds(), ", ")
 	case MBOrAuto:
@@ -271,7 +271,7 @@ func Check(l Leaf, v any) (any, error) {
 		}
 	case Slots:
 		slot := func(x any) bool {
-			return list(x, func(k any) bool { return oneOf(k, l.kinds()) }) && len(x.([]any)) > 0
+			return list(x, func(k any) bool { return slotEntry(k, l.kinds()) }) && len(x.([]any)) > 0
 		}
 		if !list(v, slot) {
 			return bad()
@@ -306,6 +306,26 @@ func Check(l Leaf, v any) (any, error) {
 		}
 	}
 	return v, nil
+}
+
+// Modes are the values of the `mode` setting, a run's mode and a repo's.
+var Modes = []string{"budget", "balanced", "quality"}
+
+// checkModeProjects is the `mode.projects` leaf's check: an object from a non-empty repo to a mode.
+func checkModeProjects(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("mode.projects must be a JSON object from a repo to a mode")
+	}
+	for k, x := range m {
+		if strings.TrimSpace(k) == "" {
+			return fmt.Errorf("mode.projects has an empty repo name")
+		}
+		if s, ok := x.(string); !ok || !slices.Contains(Modes, s) {
+			return fmt.Errorf("mode.projects[%q] is %v: one of %s", k, x, strings.Join(Modes, ", "))
+		}
+	}
+	return nil
 }
 
 // checkProfiles is the `profiles` leaf's extra check: an object from name to a profile, each passing its static
@@ -479,7 +499,7 @@ func DefaultLeaves() []Leaf {
 	}
 	ls = append(ls,
 		Leaf{Key: "review.reviewers.small", Label: "Reviewers of a small PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")}, Choices: AgentKinds,
-			Summary: "reviewer slots of a small PR (up to about 10 hand-written files, never judged by lines): each takes its first available kind not picked yet (one slot: a free model first, then Claude, then agy, whose plan is small)"},
+			Summary: "reviewer slots of a small PR (up to about 10 hand-written files, never judged by lines): each takes its first available entry whose model family is not in the round yet: a kind, or `kind:model` to name a model (one slot: a free model first, then Claude, then agy, whose plan is small)"},
 		Leaf{Key: "review.reviewers.large", Label: "Reviewers of a large PR", Group: GroupReviews, Type: Slots, Default: []any{chain("opencode", "claude", "agy")},
 			Choices: AgentKinds,
 			Summary: "reviewer slots of a large PR (more than about 10 hand-written files): one slot like a small PR, because risk, not size, buys a second family (one slot: a free model first, then Claude, then agy, whose plan is small); a risky PR gets a relay instead, which is where a second family comes in"},
@@ -515,8 +535,11 @@ func DefaultLeaves() []Leaf {
 			Summary: "things the root asks the user before doing, in every run and at every level (for example `migrations`, `deploys`, `pushes to the default branch`, `deletes outside a worktree`, `a run costing over $20`): each is a line of the root's brief"},
 		Leaf{Key: "repos.no_free_models", Label: "Repos kept from free models", Group: GroupProjects, Type: Strings, Default: []any{},
 			Summary: "top folders of repos whose code must not go to OpenCode's free models (some of their providers keep prompts or train on them): nothing there is started on, switched to or picked as a reviewer on a zero-cost model; a zero-cost model is one OpenCode itself lists at no cost, and one it lists no cost for is refused too; a paid OpenCode model is not held back (absolute folders; a leading ~ is the daemon's home: a relative entry matches nothing). Agents already running keep their model; one stopped is not resumed onto a free model, and a root names its model"},
-		Leaf{Key: "tier_lean", Label: "How the root leans", Group: GroupAgents, Type: String, Default: "balanced", Choices: []string{"quality", "balanced", "thrifty"},
-			Summary: "how the root leans when a task could go either way (guidance in `mesh brief` and ORCHESTRATE \"Tiers\", not enforced): quality takes the stronger tier or the higher effort, thrifty the cheaper one and raises it when the work shows it needs more, balanced has no lean: the root judges each task"},
+		Leaf{Key: "mode", Label: "Mode", Group: GroupAgents, Type: String, Default: "balanced", Choices: Modes,
+			Summary: "how the host spends its plans, for every run and repo that sets none of its own (a run sets its own with `mesh mode`, a repo with `mesh mode --repo`, or `mode.projects`): budget keeps free and cheap models first (lookup askers on free OpenCode models only, understanding askers on agy first, reviews no higher than mid, Claude last in the reviewer slots) and tells the root to lean on the cheaper tier, balanced changes nothing, quality takes the stronger tier on a close call (reviews one tier up, Claude first in the reviewer slots). A named --kind, --model, --tier or reviewer list always wins"},
+		Leaf{Key: "mode.projects", Label: "Mode by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
+			Summary:  "a repo's own mode: a JSON object from a repo (an absolute path, a leading ~ is the daemon's home, or a bare name of its folder) to `budget`, `balanced` or `quality`; it beats `mode` and is beaten by a run's own (`mesh mode --repo <repo> <mode>` edits it)",
+			Validate: checkModeProjects},
 		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
 			Default: chain(opencodeGoFirst...),
 			Summary: "the OpenCode Go models the host treats as cheaper than DeepSeek V4.1 Flash (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below DeepSeek's): today's shipped reading of the user's DeepSeek-or-cheaper rule, with `opencode.go_models`"},
@@ -837,4 +860,17 @@ func Default() *Schema {
 		panic(err)
 	}
 	return s
+}
+
+// slotEntry is a reviewer slot's entry: a kind, or `kind:model` naming the model it runs on.
+func slotEntry(v any, kinds []string) bool {
+	s, ok := v.(string)
+	if !ok {
+		return false
+	}
+	kind, model, named := strings.Cut(s, ":")
+	if !named {
+		return slices.Contains(kinds, kind)
+	}
+	return slices.Contains(kinds, kind) && strings.TrimSpace(model) == model && model != ""
 }
