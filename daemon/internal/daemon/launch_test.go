@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -34,6 +35,22 @@ func (w *reopenWorld) lastLaunch(t *testing.T, session string) []string {
 		t.Fatalf("no launch of %s", session)
 	}
 	return all[len(all)-1]
+}
+
+// exitAgent types /exit until the agent has exited: a resumed agent shows idle a moment before its box takes input, and
+// the first /exit can land in that gap.
+func (w *reopenWorld) exitAgent(t *testing.T, a *v1.Agent) {
+	t.Helper()
+	for try := 0; try < 6; try++ {
+		w.typeInto(a, "/exit\r")
+		for i := 0; i < 30; i++ {
+			if w.agent(a.Id).State == v1.AgentState_AGENT_STATE_EXITED {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	w.waitState(a.Id, v1.AgentState_AGENT_STATE_EXITED)
 }
 
 func TestAnAgentKeepsItsLaunchArgumentsThroughASwitchAndAResume(t *testing.T) {
@@ -82,8 +99,7 @@ func TestAnAgentKeepsItsLaunchArgumentsThroughASwitchAndAResume(t *testing.T) {
 
 	// A resume keeps them, and replaces them when it names some (an empty list clears them).
 	waitFor(t, "the restart message delivered", func() bool { return w.delivered(t, a.Id, sw.Msg.Message.Id) })
-	w.typeInto(c, "/exit\r")
-	w.waitState(a.Id, v1.AgentState_AGENT_STATE_EXITED)
+	w.exitAgent(t, c)
 	rr, err := w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id}))
 	if err != nil {
 		t.Fatal(err)
@@ -95,8 +111,7 @@ func TestAnAgentKeepsItsLaunchArgumentsThroughASwitchAndAResume(t *testing.T) {
 	if !slices.Equal(d.LaunchArgs, []string{"--chrome"}) || w.lastLaunch(t, a.SessionId)[len(w.lastLaunch(t, a.SessionId))-1] != "--chrome" {
 		t.Errorf("after the resume %v", d.LaunchArgs)
 	}
-	w.typeInto(d, "/exit\r")
-	w.waitState(a.Id, v1.AgentState_AGENT_STATE_EXITED)
+	w.exitAgent(t, d)
 	if _, err := w.device.Mesh.ResumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Agent: a.Id, Launch: &v1.LaunchArgs{}})); err != nil {
 		t.Fatal(err)
 	}
