@@ -64,6 +64,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
   /agentmesh.v1.MeshService/SetRunHeadline
@@ -249,6 +250,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
   /agentmesh.v1.MeshService/SetRunHeadline

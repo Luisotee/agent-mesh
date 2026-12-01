@@ -974,6 +974,19 @@ service MeshService {
     };
   }
 
+  // Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
+  rpc SetMode(SetModeRequest) returns (SetModeResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "mode"
+      summary: "Read or set the mode (budget, balanced or quality) of a run or a repo"
+    };
+  }
+
   // Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
   // again; a round of reviewers is collected into one answers file and one message to you.
   rpc Ask(AskRequest) returns (AskResponse) {
@@ -2303,6 +2316,12 @@ message ResetRootRequest {
   string run_id = 4;
   // What a compacting reset keeps; empty is the CLI's own default.
   string focus = 5;
+  // The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
+  // such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
+  // per model. Empty keeps the current model. Not with `compact`.
+  string model = 6;
+  // Why, for `mesh brief`'s "root on <family> since …, because …".
+  string why = 7;
 }
 
 message ResetRootResponse {
@@ -2869,6 +2888,29 @@ message SetReserveResponse {
   string summary = 4;
 }
 
+message SetModeRequest {
+  RequestMeta meta = 1;
+  // `budget`, `balanced` or `quality` sets it; `inherit` drops the run's (or the repo's) own value so the next level
+  // applies (run, then repo, then the host's `mode`); empty only reads.
+  string mode = 2;
+  // Run id (defaults to the caller's own run for a root; required for a device that sets or reads a run's mode).
+  string run_id = 3;
+  // Set (or read) this repo's mode instead of a run's, for every run: its top folder, or a bare name in `repos.dir`.
+  string repo = 4 [(path) = true, (repo_name) = true];
+}
+
+message SetModeResponse {
+  // The run (unset when a repo was named and no run).
+  Run run = 1;
+  // The effective mode for the run (and repo): `budget`, `balanced` or `quality`.
+  string mode = 2;
+  // Where it comes from: `run`, `project <repo>` or `host`.
+  string source = 3;
+  // The repo's own mode, empty when it has none.
+  string project_mode = 4;
+  string summary = 5;
+}
+
 message RequestPermissionRequest {
   // The tool the CLI is about to run and what it would do: a command, or a path. Never file contents.
   string tool = 1;
@@ -3018,6 +3060,8 @@ message Project {
   bool in_repos_dir = 6;
   // When an agent last worked in it, if one did.
   google.protobuf.Timestamp last_used = 7;
+  // The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+  string mode = 8;
 }
 
 message ListProjectsResponse {

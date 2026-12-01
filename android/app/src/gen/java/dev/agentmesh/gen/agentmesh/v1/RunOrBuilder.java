@@ -157,4 +157,26 @@ public interface RunOrBuilder extends
    * @return The headlineSeq.
    */
   long getHeadlineSeq();
+
+  /**
+   * <pre>
+   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * repo's own mode, else the host's `mode` setting.
+   * </pre>
+   *
+   * <code>string mode = 12 [json_name = "mode"];</code>
+   * @return The mode.
+   */
+  java.lang.String getMode();
+  /**
+   * <pre>
+   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * repo's own mode, else the host's `mode` setting.
+   * </pre>
+   *
+   * <code>string mode = 12 [json_name = "mode"];</code>
+   * @return The bytes for mode.
+   */
+  com.google.protobuf.ByteString
+      getModeBytes();
 }

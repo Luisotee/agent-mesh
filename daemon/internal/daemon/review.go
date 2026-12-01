@@ -334,84 +334,78 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 	return true, ""
 }
 
-// prAuthorKind is the CLI kind of the agent that wrote the PR: the newest worker of this repo whose branch is
-// the PR's head ref, else the newest whose series it is (`<slug>-N`) or whose worktree has it checked out (it opened its PR from a branch it moved to).
-// A reviewer of another CLI is worth more, so it goes last in a slot's choices.
-func prAuthorKind(ctx context.Context, r store.Reader, top, headRef string) string {
+// prAuthorAgent is the agent that wrote the PR: the newest worker of this repo whose branch is the PR's head ref,
+// else the newest whose series it is (`<slug>-N`) or whose worktree has it checked out (it opened its PR from a
+// branch it moved to). nil when none. A reviewer of another CLI or family is worth more, so the author goes last.
+func prAuthorAgent(ctx context.Context, r store.Reader, top, headRef string) *v1.Agent {
 	if headRef == "" {
-		return ""
+		return nil
 	}
 	agents, err := r.ListAgents("")
 	if err != nil {
-		return ""
+		return nil
 	}
 	for i := len(agents) - 1; i >= 0; i-- {
 		if sameDir(agents[i].Repo, top) && agents[i].Branch == headRef && agents[i].Role == v1.AgentRole_AGENT_ROLE_WORKER {
-			return agents[i].Kind
+			return agents[i]
 		}
 	}
 	for i := len(agents) - 1; i >= 0; i-- {
 		if a := agents[i]; sameDir(a.Repo, top) && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (inSeriesOf(a.Branch, headRef) || worktreeBranch(ctx, a) == headRef) {
-			return a.Kind
+			return a
 		}
 	}
-	return ""
+	return nil
 }
 
-// reviewAuthorKind is prAuthorKind, or the asking worker's own kind when no worker's branch says whose the PR is: a
-// worker is let ask rounds only on its own PR (`workerGuard`), including one from a branch of its run it made a worktree
-// for, which no agent's branch names.
-func (d *Daemon) reviewAuthorKind(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) string {
-	if kind := prAuthorKind(ctx, r, top, headRef); kind != "" {
-		return kind
-	}
-	if self := d.selfWorker(r, actor); self != nil {
-		return self.Kind
+// prAuthorKind is the CLI kind of the agent that wrote the PR ("" when none).
+func prAuthorKind(ctx context.Context, r store.Reader, top, headRef string) string {
+	if a := prAuthorAgent(ctx, r, top, headRef); a != nil {
+		return a.Kind
 	}
 	return ""
 }
 
-// authorLast moves the PR author's kind later in a slot's chain: the author is removed and reinserted right
+// authorLast moves the PR author's CLI later in a slot's chain: the author is removed and reinserted right
 // after the slot's last non-OpenCode kind, so the order is the other CLIs, then the author's CLI in a fresh
 // session, with OpenCode wherever the slot put it relative to them (first for a small PR, last for a large one).
+// An entry is a kind or `kind:model`; the kind is what it moves by.
 func authorLast(chain []string, author string) []string {
 	if author == "" {
 		return chain
 	}
-	found := false
-	out := make([]string, 0, len(chain))
-	for _, k := range chain {
-		if k == author {
-			found = true
+	var mine, out []string
+	for _, e := range chain {
+		if k, _ := splitSlot(e); k == author {
+			mine = append(mine, e)
 			continue
 		}
-		out = append(out, k)
+		out = append(out, e)
 	}
-	if !found {
+	if len(mine) == 0 {
 		return chain
 	}
 	at := len(out)
 	last := -1
-	for i, k := range out {
-		if k != opencode.Kind {
+	for i, e := range out {
+		if k, _ := splitSlot(e); k != opencode.Kind {
 			last = i
 		}
 	}
 	if last >= 0 {
 		at = last + 1
 	}
-	out = append(out, "")
-	copy(out[at+1:], out[at:])
-	out[at] = author
-	return out
+	res := append([]string(nil), out[:at]...)
+	res = append(res, mine...)
+	return append(res, out[at:]...)
 }
 
-// pickReviewers chooses the kinds of a round (bin/mesh's pick_reviewers): "auto" fills the size's slots, each
-// with its first installed kind not picked yet and the author's kind moved last; "all" every installed kind;
-// otherwise a comma list. A re-review asks the kinds of the last round again, except those in
-// `review.re_review.skip` (a size's `keep` list brings one back). It also returns what was left out, one
-// line each.
-func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier, author string, earlier []string, top string) (kinds, notes []string, err error) {
+// pickReviewers chooses the reviewers of a round (bin/mesh's pick_reviewers): "auto" fills the size's slots, each
+// with its first available entry (a kind, or a `kind:model`) whose family is not in the round yet, the author's kind
+// moved last; "all" every installed kind; otherwise a comma list of entries. A re-review asks the reviewers of the
+// last round again, except the kinds in `review.re_review.skip` (a size's `keep` list brings one back). It also
+// returns what was left out, one line each.
+func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author reviewerAuthor, earlier []reviewerPick, top, lean string) (picks []reviewerPick, notes []string, err error) {
 	key := sizeKey(size)
 	// A repo set against free models (freemodels.go) gets OpenCode only through a paid model of its tier.
 	off := d.freeModelsOff(r, top)
@@ -423,10 +417,31 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier, author string, 
 		}
 		return false
 	}
-	add := func(k string) {
-		if !has(kinds, k) {
-			kinds = append(kinds, k)
+	taken := map[string]bool{} // the families in the round
+	add := func(p reviewerPick) bool {
+		if taken[p.Family] {
+			return false
 		}
+		taken[p.Family] = true
+		picks = append(picks, p)
+		return true
+	}
+	// available is whether a kind has a model to start on now; why says what held it ("" when nothing is worth saying).
+	available := func(k string) (bool, string) {
+		if k == opencode.Kind || k == copilot.Kind || k == "agy" {
+			return d.kindAvailable(r, k, tier, top, off)
+		}
+		return true, ""
+	}
+	// entry resolves a named entry of a slot or a list: `kind:model` as named, a kind to its pick.
+	entry := func(e string) (reviewerPick, bool, string) {
+		k, model := splitSlot(e)
+		if model != "" {
+			p, why := d.pinnedPick(r, k, model, top, off)
+			return p, why == "", why
+		}
+		p, ok := d.resolvePick(r, k, tier, top, off, taken, author)
+		return p, ok, ""
 	}
 	fill := func(left []string) error {
 		v, err := d.Setting(r, "review.reviewers."+key)
@@ -439,29 +454,37 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier, author string, 
 			for _, x := range sl.([]any) {
 				chain = append(chain, x.(string))
 			}
-			chain = authorLast(chain, author)
+			chain = authorLast(modeSlot(lean, chain), author.Kind)
 			picked := false
 			var missing, held []string
-			for _, k := range chain {
+			for _, e := range chain {
+				k, model := splitSlot(e)
 				if !d.installed(k) {
 					missing = append(missing, k)
 					continue
 				}
-				if k == opencode.Kind || k == copilot.Kind || k == "agy" {
-					if ok, why := d.kindAvailable(r, k, tier, top, off); !ok {
+				if model == "" {
+					if ok, why := available(k); !ok {
 						if why != "" {
 							held = append(held, why)
 						}
 						continue
 					}
 				}
-				if !has(kinds, k) && !has(left, k) {
-					kinds, picked = append(kinds, k), true
+				if has(left, k) {
+					continue
+				}
+				p, ok, why := entry(e)
+				if why != "" {
+					held = append(held, why)
+				}
+				if ok && add(p) {
+					picked = true
 					if len(missing) > 0 {
-						notes = append(notes, fmt.Sprintf("%s is not installed here: slot %d takes %s", strings.Join(missing, ", "), i+1, k))
+						notes = append(notes, fmt.Sprintf("%s is not installed here: slot %d takes %s", strings.Join(missing, ", "), i+1, e))
 					}
 					for _, h := range held {
-						notes = append(notes, fmt.Sprintf("%s: slot %d takes %s", h, i+1, k))
+						notes = append(notes, fmt.Sprintf("%s: slot %d takes %s", h, i+1, e))
 					}
 					break
 				}
@@ -479,33 +502,44 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier, author string, 
 			if !d.installed(k) {
 				continue
 			}
-			if k == opencode.Kind || k == copilot.Kind {
-				if ok, why := d.kindAvailable(r, k, tier, top, off); !ok {
-					if why != "" {
-						notes = append(notes, why+": not asked")
-					}
-					continue
+			if ok, why := available(k); !ok {
+				if why != "" {
+					notes = append(notes, why+": not asked")
 				}
+				continue
 			}
-			add(k)
+			if p, ok := d.resolvePick(r, k, tier, top, off, taken, author); ok {
+				add(p)
+			}
 		}
 	case mode != "auto" && mode != "":
-		for _, k := range strings.Split(mode, ",") {
-			k = strings.TrimSpace(k)
+		for _, e := range strings.Split(mode, ",") {
+			e = strings.TrimSpace(e)
+			k, model := splitSlot(e)
 			switch {
-			case k == "":
+			case e == "":
 			case !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
+			case model != "":
+				if p, ok, why := entry(e); !ok {
+					notes = append(notes, why+": not asked")
+				} else {
+					add(p)
+				}
 			case k == opencode.Kind || k == copilot.Kind:
-				if ok, why := d.kindAvailable(r, k, tier, top, off); !ok {
+				if ok, why := available(k); !ok {
 					if why != "" {
 						notes = append(notes, why+": not asked")
 					}
 					continue
 				}
-				add(k)
+				if p, ok, _ := entry(e); ok {
+					add(p)
+				}
 			default:
-				add(k)
+				if p, ok, _ := entry(e); ok {
+					add(p)
+				}
 			}
 		}
 	case len(earlier) > 0:
@@ -517,26 +551,27 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier, author string, 
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, k := range earlier {
+		for _, ep := range earlier {
+			k := ep.Kind
 			switch {
 			case has(skip, k) && !has(keep, k):
 				notes = append(notes, fmt.Sprintf("%s reviewed it once and is not asked again (review.re_review.skip)", k))
 			case !d.installed(k):
 				notes = append(notes, fmt.Sprintf("%s is not installed here: not asked", k))
 			case k == opencode.Kind || k == copilot.Kind:
-				if ok, why := d.kindAvailable(r, k, tier, top, off); !ok {
+				if ok, why := available(k); !ok {
 					if why != "" {
 						notes = append(notes, why+": not asked")
 					}
 					continue
 				}
-				add(k)
+				add(ep)
 			default:
-				add(k)
+				add(ep)
 			}
 		}
 		// Nobody left of the earlier round (all skipped or gone): the slots fill again without the skipped kinds.
-		if len(kinds) == 0 {
+		if len(picks) == 0 {
 			var left []string
 			for _, k := range skip {
 				if !has(keep, k) {
@@ -552,11 +587,11 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier, author string, 
 			return nil, nil, err
 		}
 	}
-	if len(kinds) == 0 {
+	if len(picks) == 0 {
 		return nil, notes, connect.NewError(connect.CodeFailedPrecondition,
 			fmt.Errorf("no reviewer to ask (%s)", strings.Join(notes, "; ")))
 	}
-	return kinds, notes, nil
+	return picks, notes, nil
 }
 
 // roundsOf is a PR's earlier rounds: the ones that finished with at least one review answered, oldest first.

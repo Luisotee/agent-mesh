@@ -387,4 +387,28 @@ public interface AskRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getProfileBytes();
+
+  /**
+   * <pre>
+   * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * </pre>
+   *
+   * <code>string question = 21 [json_name = "question"];</code>
+   * @return The question.
+   */
+  java.lang.String getQuestion();
+  /**
+   * <pre>
+   * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
+   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
+   * </pre>
+   *
+   * <code>string question = 21 [json_name = "question"];</code>
+   * @return The bytes for question.
+   */
+  com.google.protobuf.ByteString
+      getQuestionBytes();
 }

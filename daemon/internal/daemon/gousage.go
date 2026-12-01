@@ -346,17 +346,6 @@ func goWindowElapsed(w goWindow, now time.Time) float64 {
 	return elapsed
 }
 
-// goPace says whether a window's use runs ahead of its elapsed time or well under it.
-func goPace(used, elapsed float64) string {
-	if used >= 30 && used-elapsed >= 15 {
-		return "ahead"
-	}
-	if elapsed >= 50 && elapsed > 0 && used/elapsed*100 <= 60 {
-		return "under"
-	}
-	return ""
-}
-
 // goResetIn is the duration until Go's rolling window resets, for a RateLimited event.
 func goResetIn(m goMeter, now time.Time) string {
 	if w, ok := goWindowOf(m, "rolling"); ok && !w.ResetsAt.IsZero() {

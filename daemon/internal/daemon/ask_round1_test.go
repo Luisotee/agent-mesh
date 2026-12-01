@@ -185,7 +185,7 @@ func TestARetriedRoundReplaysAReviewerSpawnedBeforeItCrashedWhateverTheReserveSa
 // A kind in review.re_review.keep stays asked when every earlier kind is gone and the slots fill again.
 func TestAReReviewKeepsAKeptKindWhenTheSlotsFillAgain(t *testing.T) {
 	w := startReviews(t)
-	w.set(t, "review.reviewers.large", []any{[]any{"opencode", "claude", "agy"}, []any{"opencode", "claude", "agy"}})
+	w.set(t, "review.reviewers.large", []any{[]any{"opencode", "claude", "agy"}, []any{"claude", "agy"}})
 	w.set(t, "review.re_review.skip", []any{"claude"})
 	w.set(t, "review.re_review.keep.large", []any{"claude"})
 	w.pr.push(t, "the feature")
