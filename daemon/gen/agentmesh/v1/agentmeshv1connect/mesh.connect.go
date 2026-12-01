@@ -265,6 +265,30 @@ const (
 	MeshServiceRemoveHostProcedure = "/agentmesh.v1.MeshService/RemoveHost"
 	// MeshServicePingHostProcedure is the fully-qualified name of the MeshService's PingHost RPC.
 	MeshServicePingHostProcedure = "/agentmesh.v1.MeshService/PingHost"
+	// MeshServiceListKnowledgeProcedure is the fully-qualified name of the MeshService's ListKnowledge
+	// RPC.
+	MeshServiceListKnowledgeProcedure = "/agentmesh.v1.MeshService/ListKnowledge"
+	// MeshServiceKnowledgeStatusProcedure is the fully-qualified name of the MeshService's
+	// KnowledgeStatus RPC.
+	MeshServiceKnowledgeStatusProcedure = "/agentmesh.v1.MeshService/KnowledgeStatus"
+	// MeshServiceSetKnowledgeHostProcedure is the fully-qualified name of the MeshService's
+	// SetKnowledgeHost RPC.
+	MeshServiceSetKnowledgeHostProcedure = "/agentmesh.v1.MeshService/SetKnowledgeHost"
+	// MeshServiceDeleteKnowledgeHostProcedure is the fully-qualified name of the MeshService's
+	// DeleteKnowledgeHost RPC.
+	MeshServiceDeleteKnowledgeHostProcedure = "/agentmesh.v1.MeshService/DeleteKnowledgeHost"
+	// MeshServiceSetKnowledgeNoteProcedure is the fully-qualified name of the MeshService's
+	// SetKnowledgeNote RPC.
+	MeshServiceSetKnowledgeNoteProcedure = "/agentmesh.v1.MeshService/SetKnowledgeNote"
+	// MeshServiceDeleteKnowledgeNoteProcedure is the fully-qualified name of the MeshService's
+	// DeleteKnowledgeNote RPC.
+	MeshServiceDeleteKnowledgeNoteProcedure = "/agentmesh.v1.MeshService/DeleteKnowledgeNote"
+	// MeshServiceScanKnowledgeFileProcedure is the fully-qualified name of the MeshService's
+	// ScanKnowledgeFile RPC.
+	MeshServiceScanKnowledgeFileProcedure = "/agentmesh.v1.MeshService/ScanKnowledgeFile"
+	// MeshServiceSetHostOwnedProcedure is the fully-qualified name of the MeshService's SetHostOwned
+	// RPC.
+	MeshServiceSetHostOwnedProcedure = "/agentmesh.v1.MeshService/SetHostOwned"
 	// MeshServiceCreateGuestRunProcedure is the fully-qualified name of the MeshService's
 	// CreateGuestRun RPC.
 	MeshServiceCreateGuestRunProcedure = "/agentmesh.v1.MeshService/CreateGuestRun"
@@ -591,6 +615,24 @@ type MeshServiceClient interface {
 	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
 	// Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
 	PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error)
+	// The user's knowledge store (hosts and notes), kept on one home host: this host's own when `knowledge.home` is
+	// empty, else the paired host that setting names, reached over its link. A worker or root is answered only when its
+	// CLI and model may be told (askers, reviewers and free models never are); a paired host only when the home owns it.
+	ListKnowledge(context.Context, *connect.Request[v1.ListKnowledgeRequest]) (*connect.Response[v1.ListKnowledgeResponse], error)
+	// Where this host stands on the knowledge store: its home, whether the home answers and lets this host use it.
+	KnowledgeStatus(context.Context, *connect.Request[v1.KnowledgeStatusRequest]) (*connect.Response[v1.KnowledgeStatusResponse], error)
+	// Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+	SetKnowledgeHost(context.Context, *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error)
+	DeleteKnowledgeHost(context.Context, *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error)
+	// Add or replace a note in the knowledge store.
+	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
+	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
+	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
+	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
+	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
+	// default. Only the host's own device may call it.
+	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
 	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
@@ -1231,6 +1273,54 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("PingHost")),
 			connect.WithClientOptions(opts...),
 		),
+		listKnowledge: connect.NewClient[v1.ListKnowledgeRequest, v1.ListKnowledgeResponse](
+			httpClient,
+			baseURL+MeshServiceListKnowledgeProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListKnowledge")),
+			connect.WithClientOptions(opts...),
+		),
+		knowledgeStatus: connect.NewClient[v1.KnowledgeStatusRequest, v1.KnowledgeStatusResponse](
+			httpClient,
+			baseURL+MeshServiceKnowledgeStatusProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("KnowledgeStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		setKnowledgeHost: connect.NewClient[v1.SetKnowledgeHostRequest, v1.SetKnowledgeHostResponse](
+			httpClient,
+			baseURL+MeshServiceSetKnowledgeHostProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetKnowledgeHost")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteKnowledgeHost: connect.NewClient[v1.DeleteKnowledgeHostRequest, v1.DeleteKnowledgeHostResponse](
+			httpClient,
+			baseURL+MeshServiceDeleteKnowledgeHostProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeHost")),
+			connect.WithClientOptions(opts...),
+		),
+		setKnowledgeNote: connect.NewClient[v1.SetKnowledgeNoteRequest, v1.SetKnowledgeNoteResponse](
+			httpClient,
+			baseURL+MeshServiceSetKnowledgeNoteProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetKnowledgeNote")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteKnowledgeNote: connect.NewClient[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse](
+			httpClient,
+			baseURL+MeshServiceDeleteKnowledgeNoteProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeNote")),
+			connect.WithClientOptions(opts...),
+		),
+		scanKnowledgeFile: connect.NewClient[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse](
+			httpClient,
+			baseURL+MeshServiceScanKnowledgeFileProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ScanKnowledgeFile")),
+			connect.WithClientOptions(opts...),
+		),
+		setHostOwned: connect.NewClient[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse](
+			httpClient,
+			baseURL+MeshServiceSetHostOwnedProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetHostOwned")),
+			connect.WithClientOptions(opts...),
+		),
 		createGuestRun: connect.NewClient[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse](
 			httpClient,
 			baseURL+MeshServiceCreateGuestRunProcedure,
@@ -1462,6 +1552,14 @@ type meshServiceClient struct {
 	listHosts           *connect.Client[v1.ListHostsRequest, v1.ListHostsResponse]
 	removeHost          *connect.Client[v1.RemoveHostRequest, v1.RemoveHostResponse]
 	pingHost            *connect.Client[v1.PingHostRequest, v1.PingHostResponse]
+	listKnowledge       *connect.Client[v1.ListKnowledgeRequest, v1.ListKnowledgeResponse]
+	knowledgeStatus     *connect.Client[v1.KnowledgeStatusRequest, v1.KnowledgeStatusResponse]
+	setKnowledgeHost    *connect.Client[v1.SetKnowledgeHostRequest, v1.SetKnowledgeHostResponse]
+	deleteKnowledgeHost *connect.Client[v1.DeleteKnowledgeHostRequest, v1.DeleteKnowledgeHostResponse]
+	setKnowledgeNote    *connect.Client[v1.SetKnowledgeNoteRequest, v1.SetKnowledgeNoteResponse]
+	deleteKnowledgeNote *connect.Client[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse]
+	scanKnowledgeFile   *connect.Client[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse]
+	setHostOwned        *connect.Client[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse]
 	createGuestRun      *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
 	closeGuestRun       *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
 	getCost             *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
@@ -1956,6 +2054,46 @@ func (c *meshServiceClient) PingHost(ctx context.Context, req *connect.Request[v
 	return c.pingHost.CallUnary(ctx, req)
 }
 
+// ListKnowledge calls agentmesh.v1.MeshService.ListKnowledge.
+func (c *meshServiceClient) ListKnowledge(ctx context.Context, req *connect.Request[v1.ListKnowledgeRequest]) (*connect.Response[v1.ListKnowledgeResponse], error) {
+	return c.listKnowledge.CallUnary(ctx, req)
+}
+
+// KnowledgeStatus calls agentmesh.v1.MeshService.KnowledgeStatus.
+func (c *meshServiceClient) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.KnowledgeStatusRequest]) (*connect.Response[v1.KnowledgeStatusResponse], error) {
+	return c.knowledgeStatus.CallUnary(ctx, req)
+}
+
+// SetKnowledgeHost calls agentmesh.v1.MeshService.SetKnowledgeHost.
+func (c *meshServiceClient) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error) {
+	return c.setKnowledgeHost.CallUnary(ctx, req)
+}
+
+// DeleteKnowledgeHost calls agentmesh.v1.MeshService.DeleteKnowledgeHost.
+func (c *meshServiceClient) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error) {
+	return c.deleteKnowledgeHost.CallUnary(ctx, req)
+}
+
+// SetKnowledgeNote calls agentmesh.v1.MeshService.SetKnowledgeNote.
+func (c *meshServiceClient) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error) {
+	return c.setKnowledgeNote.CallUnary(ctx, req)
+}
+
+// DeleteKnowledgeNote calls agentmesh.v1.MeshService.DeleteKnowledgeNote.
+func (c *meshServiceClient) DeleteKnowledgeNote(ctx context.Context, req *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error) {
+	return c.deleteKnowledgeNote.CallUnary(ctx, req)
+}
+
+// ScanKnowledgeFile calls agentmesh.v1.MeshService.ScanKnowledgeFile.
+func (c *meshServiceClient) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error) {
+	return c.scanKnowledgeFile.CallUnary(ctx, req)
+}
+
+// SetHostOwned calls agentmesh.v1.MeshService.SetHostOwned.
+func (c *meshServiceClient) SetHostOwned(ctx context.Context, req *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {
+	return c.setHostOwned.CallUnary(ctx, req)
+}
+
 // CreateGuestRun calls agentmesh.v1.MeshService.CreateGuestRun.
 func (c *meshServiceClient) CreateGuestRun(ctx context.Context, req *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {
 	return c.createGuestRun.CallUnary(ctx, req)
@@ -2332,6 +2470,24 @@ type MeshServiceHandler interface {
 	RemoveHost(context.Context, *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error)
 	// Hello on a paired host over its stored route: whether it answers, its version, and its clock next to this one's.
 	PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error)
+	// The user's knowledge store (hosts and notes), kept on one home host: this host's own when `knowledge.home` is
+	// empty, else the paired host that setting names, reached over its link. A worker or root is answered only when its
+	// CLI and model may be told (askers, reviewers and free models never are); a paired host only when the home owns it.
+	ListKnowledge(context.Context, *connect.Request[v1.ListKnowledgeRequest]) (*connect.Response[v1.ListKnowledgeResponse], error)
+	// Where this host stands on the knowledge store: its home, whether the home answers and lets this host use it.
+	KnowledgeStatus(context.Context, *connect.Request[v1.KnowledgeStatusRequest]) (*connect.Response[v1.KnowledgeStatusResponse], error)
+	// Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+	SetKnowledgeHost(context.Context, *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error)
+	DeleteKnowledgeHost(context.Context, *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error)
+	// Add or replace a note in the knowledge store.
+	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
+	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
+	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
+	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
+	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
+	// default. Only the host's own device may call it.
+	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
 	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
@@ -2968,6 +3124,54 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("PingHost")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListKnowledgeHandler := connect.NewUnaryHandler(
+		MeshServiceListKnowledgeProcedure,
+		svc.ListKnowledge,
+		connect.WithSchema(meshServiceMethods.ByName("ListKnowledge")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceKnowledgeStatusHandler := connect.NewUnaryHandler(
+		MeshServiceKnowledgeStatusProcedure,
+		svc.KnowledgeStatus,
+		connect.WithSchema(meshServiceMethods.ByName("KnowledgeStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetKnowledgeHostHandler := connect.NewUnaryHandler(
+		MeshServiceSetKnowledgeHostProcedure,
+		svc.SetKnowledgeHost,
+		connect.WithSchema(meshServiceMethods.ByName("SetKnowledgeHost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDeleteKnowledgeHostHandler := connect.NewUnaryHandler(
+		MeshServiceDeleteKnowledgeHostProcedure,
+		svc.DeleteKnowledgeHost,
+		connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeHost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetKnowledgeNoteHandler := connect.NewUnaryHandler(
+		MeshServiceSetKnowledgeNoteProcedure,
+		svc.SetKnowledgeNote,
+		connect.WithSchema(meshServiceMethods.ByName("SetKnowledgeNote")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDeleteKnowledgeNoteHandler := connect.NewUnaryHandler(
+		MeshServiceDeleteKnowledgeNoteProcedure,
+		svc.DeleteKnowledgeNote,
+		connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeNote")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceScanKnowledgeFileHandler := connect.NewUnaryHandler(
+		MeshServiceScanKnowledgeFileProcedure,
+		svc.ScanKnowledgeFile,
+		connect.WithSchema(meshServiceMethods.ByName("ScanKnowledgeFile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetHostOwnedHandler := connect.NewUnaryHandler(
+		MeshServiceSetHostOwnedProcedure,
+		svc.SetHostOwned,
+		connect.WithSchema(meshServiceMethods.ByName("SetHostOwned")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceCreateGuestRunHandler := connect.NewUnaryHandler(
 		MeshServiceCreateGuestRunProcedure,
 		svc.CreateGuestRun,
@@ -3290,6 +3494,22 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRemoveHostHandler.ServeHTTP(w, r)
 		case MeshServicePingHostProcedure:
 			meshServicePingHostHandler.ServeHTTP(w, r)
+		case MeshServiceListKnowledgeProcedure:
+			meshServiceListKnowledgeHandler.ServeHTTP(w, r)
+		case MeshServiceKnowledgeStatusProcedure:
+			meshServiceKnowledgeStatusHandler.ServeHTTP(w, r)
+		case MeshServiceSetKnowledgeHostProcedure:
+			meshServiceSetKnowledgeHostHandler.ServeHTTP(w, r)
+		case MeshServiceDeleteKnowledgeHostProcedure:
+			meshServiceDeleteKnowledgeHostHandler.ServeHTTP(w, r)
+		case MeshServiceSetKnowledgeNoteProcedure:
+			meshServiceSetKnowledgeNoteHandler.ServeHTTP(w, r)
+		case MeshServiceDeleteKnowledgeNoteProcedure:
+			meshServiceDeleteKnowledgeNoteHandler.ServeHTTP(w, r)
+		case MeshServiceScanKnowledgeFileProcedure:
+			meshServiceScanKnowledgeFileHandler.ServeHTTP(w, r)
+		case MeshServiceSetHostOwnedProcedure:
+			meshServiceSetHostOwnedHandler.ServeHTTP(w, r)
 		case MeshServiceCreateGuestRunProcedure:
 			meshServiceCreateGuestRunHandler.ServeHTTP(w, r)
 		case MeshServiceCloseGuestRunProcedure:
@@ -3717,6 +3937,38 @@ func (UnimplementedMeshServiceHandler) RemoveHost(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) PingHost(context.Context, *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.PingHost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListKnowledge(context.Context, *connect.Request[v1.ListKnowledgeRequest]) (*connect.Response[v1.ListKnowledgeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListKnowledge is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) KnowledgeStatus(context.Context, *connect.Request[v1.KnowledgeStatusRequest]) (*connect.Response[v1.KnowledgeStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.KnowledgeStatus is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetKnowledgeHost(context.Context, *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetKnowledgeHost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DeleteKnowledgeHost(context.Context, *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteKnowledgeHost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetKnowledgeNote is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteKnowledgeNote is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ScanKnowledgeFile is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetHostOwned is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {

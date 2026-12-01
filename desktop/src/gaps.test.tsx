@@ -201,6 +201,9 @@ describe('the sidebar tree', () => {
     render(wrap(<ProjectSidebar />))
     expect(screen.queryByText(/No runs here yet/)).toBeNull()
     const web = screen.getByRole('listitem', { name: 'web' })
+    // A super project's repo with no run starts folded; opening it gives the buttons.
+    expect(within(web).queryByRole('button', { name: /Lead/ })).toBeNull()
+    await userEvent.click(within(web).getByRole('button', { name: 'web' }))
     const open = vi.spyOn(model, 'openDraft')
     await userEvent.click(within(web).getByRole('button', { name: /Lead/ }))
     expect(open).toHaveBeenCalledWith('h1', { role: 'lead', repo: '/p/web' })
@@ -218,6 +221,34 @@ describe('the sidebar tree', () => {
     expect(open).toHaveBeenLastCalledWith('h1', { role: 'lead', group: 'shop' })
     await userEvent.click(within(group).getAllByRole('button', { name: /Terminal/ })[0]!)
     expect(shell).toHaveBeenCalledWith('h1', '', 'shop')
+  })
+
+  it("hangs a super project's own runs straight off its header, with no row for its scratch folder, and its repos after them", () => {
+    const { wrap, host } = withGroup()
+    host.store.setState({
+      runs: { ...host.store.getState().runs, g1: create(RunSchema, { id: 'g1', title: 'plan the fleet', status: RunStatus.OPEN }) },
+      agents: { ...host.store.getState().agents, g: agent('g', { role: AgentRole.ROOT, name: 'shop-lead', runId: 'g1', repo: '/state/groups/shop' }) },
+    })
+    render(wrap(<ProjectSidebar />))
+    const group = screen.getByRole('listitem', { name: 'Super project shop' })
+    expect(within(group).getByText('plan the fleet')).toBeInTheDocument()
+    // The runs hang off the group: the scratch folder is no project row, and the "start" buttons give way to them.
+    expect(within(group).queryByRole('listitem', { name: 'shop' })).toBeNull()
+    expect(within(group).queryByRole('button', { name: /Terminal/ })).toBeNull()
+    const rows = within(group).getAllByRole('listitem').map((li) => li.getAttribute('aria-label') ?? li.textContent)
+    expect(rows.findIndex((r) => r?.includes('plan the fleet'))).toBeLessThan(rows.indexOf('web'))
+  })
+
+  it("opens a super project's repo by itself when a run starts in it", async () => {
+    const { wrap, host } = withGroup()
+    render(wrap(<ProjectSidebar />))
+    const web = screen.getByRole('listitem', { name: 'web' })
+    expect(within(web).getByRole('button', { name: 'web' })).toHaveAttribute('aria-expanded', 'false')
+    act(() => host.store.setState({
+      runs: { ...host.store.getState().runs, w1: create(RunSchema, { id: 'w1', title: 'fix the web', status: RunStatus.OPEN }) },
+      agents: { ...host.store.getState().agents, wl: agent('wl', { role: AgentRole.ROOT, name: 'web-lead', runId: 'w1', repo: '/p/web' }) },
+    }))
+    expect(await within(screen.getByRole('listitem', { name: 'web' })).findByText('fix the web')).toBeInTheDocument()
   })
 
   it('finds a project taken off the sidebar while filtering, in its place', async () => {
@@ -317,23 +348,13 @@ describe('a new run with autonomy of its own', () => {
 })
 
 describe('the side panel', () => {
-  it('lists the models the agent ran on, once it ran on more than one', async () => {
+  it('has no Model history or Files changed section, and never reads the history', async () => {
     const { host, client, wrap } = fixture()
     client.getAgent.mockResolvedValue(create(GetAgentResponseSchema, { modelHistory: [create(ModelSwapSchema, { model: 'opus', effort: 'high', why: 'spawned' }), create(ModelSwapSchema, { model: 'sonnet', effort: 'medium', why: 'plan approved' })] }))
     render(wrap(<SidePanel host={host} agentId="w1" />))
-    // Folded to its count until opened.
-    await userEvent.click(await screen.findByRole('button', { name: /Model history/ }))
-    const history = await screen.findByRole('list', { name: 'Model history' })
-    expect(within(history).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['opus · highspawned', 'sonnet · mediumplan approved'])
-    expect(lastReq(client.getAgent)).toMatchObject({ agent: 'w1' })
-  })
-
-  it('shows no history for a single model', async () => {
-    const { host, client, wrap } = fixture()
-    client.getAgent.mockResolvedValue(create(GetAgentResponseSchema, { modelHistory: [create(ModelSwapSchema, { model: 'opus', why: 'spawned' })] }))
-    render(wrap(<SidePanel host={host} agentId="w1" />))
-    await waitFor(() => expect(client.getAgent).toHaveBeenCalled())
-    expect(screen.queryByRole('list', { name: 'Model history' })).toBeNull()
+    await screen.findByRole('button', { name: /Details/ })
+    expect(screen.queryByRole('button', { name: /Model history/ })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Files changed' })).toBeNull()
   })
 })
 

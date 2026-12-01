@@ -111,4 +111,15 @@ public interface CreatePairingRequestOrBuilder extends
    * @return The forHost.
    */
   boolean getForHost();
+
+  /**
+   * <pre>
+   * With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+   * (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+   * </pre>
+   *
+   * <code>bool owned = 8 [json_name = "owned"];</code>
+   * @return The owned.
+   */
+  boolean getOwned();
 }

@@ -56,11 +56,9 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   await lead.click()
   const side = page.getByRole('complementary', { name: 'Side panel' })
   const tree = side.getByRole('list', { name: 'Agent tree' })
-  // The idle worker rests behind a count (the tree lists live agents); a worker still starting is in it.
-  const resting = side.getByRole('button', { name: /^\d+ resting$/ })
-  await resting.or(tree.getByRole('button', { name: /repo-fix/ })).first().waitFor()
-  if (await resting.isVisible()) await resting.click()
+  // The tree lists live agents only, with no resting count; a worker still starting is in it.
   await tree.getByRole('button', { name: /repo-fix/ }).waitFor()
+  expect(await side.getByRole('button', { name: /resting/ }).count()).toBe(0)
   // The run's part on top: what it does now, its mode, and what it used of each subscription (a fake CLI may use none).
   await expect.poll(() => side.getByRole('region', { name: 'Usage' }).innerText(), { timeout: 20_000 }).toMatch(/Nothing used yet|tokens|%/)
   await side.getByRole('group', { name: 'Mode of this run' }).waitFor()

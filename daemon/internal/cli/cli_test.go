@@ -808,9 +808,11 @@ func TestTwoWordToolsDispatchAndRenderers(t *testing.T) {
 		McpLoaded:          []string{"context7"},
 		McpCut:             []string{"playwright"},
 		ClaudeaiConnectors: "claude.ai",
+		Connectors:         []*v1.ConnectorInfo{{Name: "claude.ai Gmail", About: "read, search and draft email"}, {Name: "claude.ai Devflow"}},
 		Added:              []string{"sentry"},
 	}, &out)
-	for _, want := range []string{"tools cut: Edit", "skills cut: delegate-agy", "mcp (repo): loaded [context7]; cut [playwright]", "connectors cut: claude.ai", "added back: sentry"} {
+	for _, want := range []string{"tools cut: Edit", "skills cut: delegate-agy", "mcp (repo): loaded [context7]; cut [playwright]", "connectors cut: claude.ai",
+		"  claude.ai Gmail: read, search and draft email\n", "  claude.ai Devflow\n", "loads all of them", "added back: sentry"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("renderTools missing %q in:\n%s", want, out.String())
 		}
