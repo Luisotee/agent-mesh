@@ -27,7 +27,7 @@ export interface Edit {
   selEnd: number
 }
 
-export type Outcome = { kind: 'edit'; edit: Edit } | { kind: 'send' } | undefined
+export type Outcome = { kind: 'edit'; edit: Edit } | { kind: 'send' } | { kind: 'sendNow' } | undefined
 
 /** A list item's start: its indent, its marker (`-`, `*`, `+`, `1.`, `1)`) and a task box (`[ ]`, `[x]`). */
 const ITEM = /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?/
@@ -129,6 +129,8 @@ export const FIELD_LETTERS = new Set(['B', 'I', 'E', 'K'])
 /** What a key does in a markdown field, or undefined to leave it to the field. `sends` is a field that sends on Enter. */
 export function composerKey(f: Field, k: KeyPress, sends: boolean): Outcome {
   if (k.alt) return undefined
+  // Ctrl (Cmd) + Enter sends now, ahead of the agent's turn; a field that doesn't send leaves it alone.
+  if (k.mod && !k.shift && k.key === 'Enter') return sends ? { kind: 'sendNow' } : undefined
   if (k.mod && !k.shift) {
     switch (k.key.toUpperCase()) {
       case 'B':

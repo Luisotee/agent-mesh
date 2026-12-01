@@ -123,8 +123,12 @@ export const listAgentCommands = (c: MeshClient, agent: string) => c.listAgentCo
 /** The prompt Claude Code suggests next (grey text in its empty box); empty when there is none or the CLI has no such feature. */
 export const getPromptSuggestion = (c: MeshClient, agent: string) => c.getPromptSuggestion({ agent })
 
-/** Types a prompt into the agent's running CLI as the user would (the chat composer): one process, one conversation. */
-export const promptAgent = (c: MeshClient, agent: string, text: string) => c.promptAgent({ meta: meta(), agent, text })
+/**
+ * Types a prompt into the agent's running CLI as the user would (the chat composer): one process, one conversation.
+ * `sendNow` puts it in ahead of the turn at once instead of queueing it (Claude: its send-now chord; agy and OpenCode
+ * interrupt the turn first); the host refuses it over a draft, at a prompt, or for a CLI that can do neither, and never queues it.
+ */
+export const promptAgent = (c: MeshClient, agent: string, text: string, sendNow = false) => c.promptAgent({ meta: meta(), agent, text, sendNow })
 
 /** The prompts sent to an agent's chat that wait to be typed at its next idle, oldest first, with what they wait for. */
 export const listPrompts = (c: MeshClient, agent: string) => c.listPrompts({ agent })

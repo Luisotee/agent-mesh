@@ -16,11 +16,12 @@ function show(f: Field): string {
   return f.value.slice(0, f.start) + '«' + f.value.slice(f.start, f.end) + '»' + f.value.slice(f.end)
 }
 const k = (key: string, o: Partial<KeyPress> = {}): KeyPress => ({ key, shift: false, mod: false, alt: false, ...o })
-function press(s: string, key: KeyPress, sends = true): string | 'send' | undefined {
+function press(s: string, key: KeyPress, sends = true): string | 'send' | 'sendNow' | undefined {
   const f = field(s)
   const out = composerKey(f, key, sends)
   if (!out) return undefined
   if (out.kind === 'send') return 'send'
+  if (out.kind === 'sendNow') return 'sendNow'
   return show(applyEdit(f, out.edit))
 }
 
@@ -29,6 +30,13 @@ describe('composerKey', () => {
     expect(press('hello|', k('Enter'))).toBe('send')
     expect(press('hello|', k('Enter', { shift: true }))).toBeUndefined()
     expect(press('hello|', k('Enter'), false)).toBeUndefined()
+  })
+
+  it('sends now on Ctrl+Enter (Cmd), only in a field that sends', () => {
+    expect(press('hello|', k('Enter', { mod: true }))).toBe('sendNow')
+    expect(press('- one|', k('Enter', { mod: true }))).toBe('sendNow')
+    expect(press('hello|', k('Enter', { mod: true }), false)).toBeUndefined()
+    expect(press('hello|', k('Enter', { mod: true, shift: true }))).toBeUndefined()
   })
 
   it('continues a list on Enter: the same bullet, the next number, an empty task box; an empty item ends the list', () => {
