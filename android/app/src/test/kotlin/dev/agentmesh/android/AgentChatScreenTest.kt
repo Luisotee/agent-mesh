@@ -2,6 +2,10 @@ package dev.agentmesh.android
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.and
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -323,7 +327,7 @@ class AgentChatScreenTest {
         compose.onAllNodesWithText("Keep the old parser").assertCountEquals(0)
         compose.onNodeWithTag("decisions-toggle").performScrollTo().performClick()
         compose.onNodeWithText("Keep the old parser").assertIsDisplayed()
-        compose.onNodeWithText("shop-lead").assertExists()
+        compose.onNode(hasText("shop-lead") and hasAnyAncestor(hasTestTag("decision-1"))).assertExists()
     }
 
     @Test fun `the terminal toggle swaps the chat for the terminal and back`() {
