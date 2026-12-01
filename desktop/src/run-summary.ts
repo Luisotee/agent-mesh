@@ -40,7 +40,7 @@ export function runSummary(o: RunOverview, since: RunOverview['since'], sinceAt:
     counts: o.headline.trim() ? counts : '',
     working,
     more: Math.max(0, o.working.length - MAX_NOW),
-    needs: o.needsYou.length,
+    needs: o.needsYou.filter((w) => w.forUser).length,
     since: sinceText(since, sinceAt),
   }
 }

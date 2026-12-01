@@ -21,7 +21,7 @@ class RunSummaryTest {
     private fun working(n: Int) = (0 until n).map { OverviewAgent.newBuilder().setAgentId("w$it").setName("fix-$it").setNow("step $it\nmore").build() }
     private fun overview(headline: String = "", working: Int = 0, needs: Int = 0, stale: Int = 0) =
         RunOverview.newBuilder().setHeadline(headline).setEventsSinceHeadline(stale).addAllWorking(working(working))
-            .apply { repeat(needs) { addNeedsYou(Waiting.getDefaultInstance()) } }.build()
+            .apply { repeat(needs) { addNeedsYou(Waiting.newBuilder().setForUser(true)) } }.build()
 
     @Test fun `says the lead's headline, how stale it is and the counts beside it`() {
         val s = runSummary(overview("Parser fixed, tests next", working = 2, needs = 1, stale = 3), null)
