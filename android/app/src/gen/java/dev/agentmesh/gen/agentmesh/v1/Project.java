@@ -20,6 +20,7 @@ public  final class Project extends
     defaultBranch_ = "";
     branches_ = emptyProtobufList();
     pullRequests_ = emptyProtobufList();
+    mode_ = "";
   }
   private int bitField0_;
   public static final int PATH_FIELD_NUMBER = 1;
@@ -602,6 +603,73 @@ public  final class Project extends
   private void clearLastUsed() {
     lastUsed_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int MODE_FIELD_NUMBER = 8;
+  private java.lang.String mode_;
+  /**
+   * <pre>
+   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @return The mode.
+   */
+  @java.lang.Override
+  public java.lang.String getMode() {
+    return mode_;
+  }
+  /**
+   * <pre>
+   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @return The bytes for mode.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getModeBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(mode_);
+  }
+  /**
+   * <pre>
+   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @param value The mode to set.
+   */
+  private void setMode(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    mode_ = value;
+  }
+  /**
+   * <pre>
+   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   */
+  private void clearMode() {
+
+    mode_ = getDefaultInstance().getMode();
+  }
+  /**
+   * <pre>
+   * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+   * </pre>
+   *
+   * <code>string mode = 8 [json_name = "mode"];</code>
+   * @param value The bytes for mode to set.
+   */
+  private void setModeBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    mode_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Project parseFrom(
@@ -1306,6 +1374,75 @@ public  final class Project extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+     * </pre>
+     *
+     * <code>string mode = 8 [json_name = "mode"];</code>
+     * @return The mode.
+     */
+    @java.lang.Override
+    public java.lang.String getMode() {
+      return instance.getMode();
+    }
+    /**
+     * <pre>
+     * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+     * </pre>
+     *
+     * <code>string mode = 8 [json_name = "mode"];</code>
+     * @return The bytes for mode.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getModeBytes() {
+      return instance.getModeBytes();
+    }
+    /**
+     * <pre>
+     * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+     * </pre>
+     *
+     * <code>string mode = 8 [json_name = "mode"];</code>
+     * @param value The mode to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMode(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setMode(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+     * </pre>
+     *
+     * <code>string mode = 8 [json_name = "mode"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMode() {
+      copyOnWrite();
+      instance.clearMode();
+      return this;
+    }
+    /**
+     * <pre>
+     * The repo's own mode (`budget`, `balanced` or `quality`), empty when it follows the host's `mode` (`SetMode`).
+     * </pre>
+     *
+     * <code>string mode = 8 [json_name = "mode"];</code>
+     * @param value The bytes for mode to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModeBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setModeBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Project)
   }
   @java.lang.Override
@@ -1331,10 +1468,11 @@ public  final class Project extends
             dev.agentmesh.gen.agentmesh.v1.ProjectPullRequest.class,
             "inReposDir_",
             "lastUsed_",
+            "mode_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u021a\u0005\u001b\u0006\u0007\u0007\u1009\u0000";
+              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u021a\u0005\u001b\u0006\u0007\u0007\u1009\u0000\b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

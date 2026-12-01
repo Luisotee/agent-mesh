@@ -248,9 +248,9 @@ func TestAnAgentCannotBriefAnotherAgent(t *testing.T) {
 	}
 }
 
-// The root's brief says how it leans on tier picks (`tier_lean`), and follows the setting; a worker's brief, which
-// has nothing to pick, doesn't.
-func TestTheBriefSaysHowTheRootLeansOnTiers(t *testing.T) {
+// The root's brief says the mode (`mode`) and what it means for its tier picks, and follows the setting and the run's
+// own mode; a worker's brief, which has nothing to pick, doesn't.
+func TestTheBriefSaysTheModeToTheRoot(t *testing.T) {
 	w := startReviews(t)
 	ctx := context.Background()
 	brief := func(c interface {
@@ -262,21 +262,30 @@ func TestTheBriefSaysHowTheRootLeansOnTiers(t *testing.T) {
 		}
 		return res.Msg.Text
 	}
-	if got := brief(w.asRoot); !strings.Contains(got, "tier lean (`tier_lean`: quality, balanced, thrifty): balanced: no lean either way") {
+	if got := brief(w.asRoot); !strings.Contains(got, "mode (`mesh mode`; budget, balanced, quality): balanced (host): no lean either way") {
 		t.Errorf("default brief:\n%s", got)
 	}
-	for lean, want := range map[string]string{
-		"thrifty": "thrifty: when a task could go either way, take the cheaper tier",
-		"quality": "quality: when a task could go either way, take the stronger tier",
+	for mode, want := range map[string]string{
+		"budget":  "budget (host): keep the cheap models first",
+		"quality": "quality (host): when a task could go either way, take the stronger tier",
 	} {
-		w.set(t, "tier_lean", lean)
+		w.set(t, "mode", mode)
 		if got := brief(w.asRoot); !strings.Contains(got, want) {
-			t.Errorf("brief with tier_lean=%s lacks %q:\n%s", lean, want, got)
+			t.Errorf("brief with mode=%s lacks %q:\n%s", mode, want, got)
 		}
 	}
+	// The run's own mode beats the host's, and a repo with a mode of its own is listed.
+	if _, err := w.asRoot.SetMode(ctx, connect.NewRequest(&v1.SetModeRequest{Mode: "balanced"})); err != nil {
+		t.Fatal(err)
+	}
+	w.set(t, "mode.projects", map[string]any{"web": "budget"})
+	got := brief(w.asRoot)
+	if !strings.Contains(got, "balanced (run): no lean either way") || !strings.Contains(got, "repos with a mode of their own") || !strings.Contains(got, "web budget") {
+		t.Errorf("brief with a run mode:\n%s", got)
+	}
 	wk := w.worker(t, "wk")
-	if got := brief(w.as(w.token(t, wk.Id))); strings.Contains(got, "tier lean") {
-		t.Errorf("a worker's brief carries the tier lean:\n%s", got)
+	if got := brief(w.as(w.token(t, wk.Id))); strings.Contains(got, "mode (`mesh mode`") {
+		t.Errorf("a worker's brief carries the mode:\n%s", got)
 	}
 }
 

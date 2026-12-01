@@ -18,6 +18,7 @@ public  final class Run extends
     id_ = "";
     title_ = "";
     headline_ = "";
+    mode_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -570,6 +571,78 @@ public  final class Run extends
   private void clearHeadlineSeq() {
 
     headlineSeq_ = 0L;
+  }
+
+  public static final int MODE_FIELD_NUMBER = 12;
+  private java.lang.String mode_;
+  /**
+   * <pre>
+   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * repo's own mode, else the host's `mode` setting.
+   * </pre>
+   *
+   * <code>string mode = 12 [json_name = "mode"];</code>
+   * @return The mode.
+   */
+  @java.lang.Override
+  public java.lang.String getMode() {
+    return mode_;
+  }
+  /**
+   * <pre>
+   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * repo's own mode, else the host's `mode` setting.
+   * </pre>
+   *
+   * <code>string mode = 12 [json_name = "mode"];</code>
+   * @return The bytes for mode.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getModeBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(mode_);
+  }
+  /**
+   * <pre>
+   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * repo's own mode, else the host's `mode` setting.
+   * </pre>
+   *
+   * <code>string mode = 12 [json_name = "mode"];</code>
+   * @param value The mode to set.
+   */
+  private void setMode(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    mode_ = value;
+  }
+  /**
+   * <pre>
+   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * repo's own mode, else the host's `mode` setting.
+   * </pre>
+   *
+   * <code>string mode = 12 [json_name = "mode"];</code>
+   */
+  private void clearMode() {
+
+    mode_ = getDefaultInstance().getMode();
+  }
+  /**
+   * <pre>
+   * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+   * repo's own mode, else the host's `mode` setting.
+   * </pre>
+   *
+   * <code>string mode = 12 [json_name = "mode"];</code>
+   * @param value The bytes for mode to set.
+   */
+  private void setModeBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    mode_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Run parseFrom(
@@ -1247,6 +1320,80 @@ public  final class Run extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * repo's own mode, else the host's `mode` setting.
+     * </pre>
+     *
+     * <code>string mode = 12 [json_name = "mode"];</code>
+     * @return The mode.
+     */
+    @java.lang.Override
+    public java.lang.String getMode() {
+      return instance.getMode();
+    }
+    /**
+     * <pre>
+     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * repo's own mode, else the host's `mode` setting.
+     * </pre>
+     *
+     * <code>string mode = 12 [json_name = "mode"];</code>
+     * @return The bytes for mode.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getModeBytes() {
+      return instance.getModeBytes();
+    }
+    /**
+     * <pre>
+     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * repo's own mode, else the host's `mode` setting.
+     * </pre>
+     *
+     * <code>string mode = 12 [json_name = "mode"];</code>
+     * @param value The mode to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMode(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setMode(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * repo's own mode, else the host's `mode` setting.
+     * </pre>
+     *
+     * <code>string mode = 12 [json_name = "mode"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMode() {
+      copyOnWrite();
+      instance.clearMode();
+      return this;
+    }
+    /**
+     * <pre>
+     * The run's mode, `budget`, `balanced` or `quality`, when the user set one for this run (`mesh mode`); empty follows the
+     * repo's own mode, else the host's `mode` setting.
+     * </pre>
+     *
+     * <code>string mode = 12 [json_name = "mode"];</code>
+     * @param value The bytes for mode to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModeBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setModeBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Run)
   }
   @java.lang.Override
@@ -1275,11 +1422,12 @@ public  final class Run extends
             "headline_",
             "headlineAt_",
             "headlineSeq_",
+            "mode_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002" +
-              "\t\u0208\n\u1009\u0003\u000b\u0002";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\f" +
+              "\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002\t\u0208" +
+              "\n\u1009\u0003\u000b\u0002\f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

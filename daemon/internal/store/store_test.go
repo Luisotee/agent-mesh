@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -898,5 +899,54 @@ func TestPRKeysAreBackfilledFromAnOlderDatabase(t *testing.T) {
 	got, err := s.Read(ctx).PRsByURL("https://github.com/o/r/pull/7")
 	if err != nil || len(got) != 1 || got[0].AgentId != "a1" {
 		t.Fatalf("after the backfill: %v, %v", got, err)
+	}
+}
+
+// Migration 22 renames the `tier_lean` setting to `mode` (thrifty is budget) and keeps a `mode` already set.
+func TestMigrationRenamesTierLeanToMode(t *testing.T) {
+	type rows = map[string]string
+	for name, c := range map[string]struct{ have, want rows }{
+		"thrifty":      {rows{"tier_lean": `"thrifty"`}, rows{"mode": `"budget"`}},
+		"quality":      {rows{"tier_lean": `"quality"`}, rows{"mode": `"quality"`}},
+		"balanced":     {rows{"tier_lean": `"balanced"`}, rows{"mode": `"balanced"`}},
+		"mode is kept": {rows{"tier_lean": `"thrifty"`, "mode": `"quality"`}, rows{"mode": `"quality"`}},
+		"none":         {rows{"quota_stop": `70`}, rows{"quota_stop": `70`}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "meshd.db")
+			db, err := sql.Open("sqlite", "file:"+path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ms, err := migrations()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := migrateWith(db, path, clock, ms[:21]); err != nil {
+				t.Fatal(err)
+			}
+			for k, v := range c.have {
+				if _, err := db.Exec(`INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, 1, x'')`, k, v); err != nil {
+					t.Fatal(err)
+				}
+			}
+			db.Close()
+			s, err := OpenAt(path, clock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			recs, err := s.Read(context.Background()).Settings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := rows{}
+			for _, r := range recs {
+				got[r.Key] = r.Value
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("settings %v, want %v", got, c.want)
+			}
+		})
 	}
 }

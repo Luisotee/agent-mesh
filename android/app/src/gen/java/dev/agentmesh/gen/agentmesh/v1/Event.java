@@ -67,6 +67,7 @@ public  final class Event extends
     RUN_HEADLINE_CHANGED(44),
     AGENT_ABOUT_CHANGED(45),
     DECISION_RECORDED(46),
+    MODE_CHANGED(47),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -119,6 +120,7 @@ public  final class Event extends
         case 44: return RUN_HEADLINE_CHANGED;
         case 45: return AGENT_ABOUT_CHANGED;
         case 46: return DECISION_RECORDED;
+        case 47: return MODE_CHANGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2333,6 +2335,56 @@ public  final class Event extends
    */
   private void clearDecisionRecorded() {
     if (payloadCase_ == 46) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int MODE_CHANGED_FIELD_NUMBER = 47;
+  /**
+   * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasModeChanged() {
+    return payloadCase_ == 47;
+  }
+  /**
+   * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ModeChanged getModeChanged() {
+    if (payloadCase_ == 47) {
+       return (dev.agentmesh.gen.agentmesh.v1.ModeChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.ModeChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+   */
+  private void setModeChanged(dev.agentmesh.gen.agentmesh.v1.ModeChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 47;
+  }
+  /**
+   * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+   */
+  private void mergeModeChanged(dev.agentmesh.gen.agentmesh.v1.ModeChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 47 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.ModeChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.ModeChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.ModeChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 47;
+  }
+  /**
+   * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+   */
+  private void clearModeChanged() {
+    if (payloadCase_ == 47) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -4590,6 +4642,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasModeChanged() {
+      return instance.hasModeChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ModeChanged getModeChanged() {
+      return instance.getModeChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+     */
+    public Builder setModeChanged(dev.agentmesh.gen.agentmesh.v1.ModeChanged value) {
+      copyOnWrite();
+      instance.setModeChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+     */
+    public Builder setModeChanged(
+        dev.agentmesh.gen.agentmesh.v1.ModeChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setModeChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+     */
+    public Builder mergeModeChanged(dev.agentmesh.gen.agentmesh.v1.ModeChanged value) {
+      copyOnWrite();
+      instance.mergeModeChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ModeChanged mode_changed = 47 [json_name = "modeChanged"];</code>
+     */
+    public Builder clearModeChanged() {
+      copyOnWrite();
+      instance.clearModeChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -4653,15 +4753,16 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.RunHeadlineChanged.class,
             dev.agentmesh.gen.agentmesh.v1.AgentAboutChanged.class,
             dev.agentmesh.gen.agentmesh.v1.DecisionRecorded.class,
+            dev.agentmesh.gen.agentmesh.v1.ModeChanged.class,
           };
           java.lang.String info =
-              "\u0000,\u0001\u0001\u0001.,\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u0000-\u0001\u0001\u0001/-\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
-              "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000";
+              "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
