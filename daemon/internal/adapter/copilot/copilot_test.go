@@ -293,3 +293,12 @@ func TestPlanLaunchStandalone(t *testing.T) {
 		t.Error("expected error when resume_session_id is empty")
 	}
 }
+
+func TestPlanLaunchAppendsExtraArgsLast(t *testing.T) {
+	for _, standalone := range []bool{false, true} {
+		p := plan(t, &adapterv1.PlanLaunchRequest{Model: "auto", SkipPermissions: true, Standalone: standalone, ResumeSessionId: "conv-9", ExtraArgs: []string{"--add-dir", "/x"}})
+		if got := p.Argv[len(p.Argv)-2:]; !slices.Equal(got, []string{"--add-dir", "/x"}) {
+			t.Errorf("standalone=%v: argv %v", standalone, p.Argv)
+		}
+	}
+}

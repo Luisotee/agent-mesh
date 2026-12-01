@@ -111,6 +111,9 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	precondition := func(format string, args ...any) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(format, args...))
 	}
+	if found.Plain {
+		d.maybeTitleRun(found.RunId, text) // a plain agent's first message names its run, when it waits for an AI title
+	}
 	// With a doorbell, a reopen or a stop in flight the agent's terminal is not ours to type into.
 	mu := d.agentLock(found.Id)
 	mu.Lock()

@@ -596,6 +596,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		if resolvedModel != "" {
 			argv = append(argv, "--model", resolvedModel)
 		}
+		argv = append(argv, m.ExtraArgs...)
 		return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env}), nil
 	}
 	argv := []string{bin}
@@ -616,6 +617,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if m.SkipPermissions {
 		argv = append(argv, "--dangerously-skip-permissions")
 	}
+	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last
 	deny := adapter.ReadOnly(m.Role) || m.DenyEdits
 	hooksContent, err := HooksJSON(m.AgentId, m.HookArgv, deny, m.Cwd, m.Repo)
 	if err != nil {

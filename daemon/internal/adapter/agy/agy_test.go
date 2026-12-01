@@ -439,3 +439,24 @@ func TestPlanLaunchStandalone(t *testing.T) {
 		t.Error("expected error when resume_session_id is empty")
 	}
 }
+
+func TestPlanLaunchAppendsExtraArgsLast(t *testing.T) {
+	a := New()
+	a.ListModels = func(context.Context, string, map[string]string) (string, error) { return sampleListing, nil }
+	for _, standalone := range []bool{false, true} {
+		res, err := a.PlanLaunch(context.Background(), connect.NewRequest(&adapterv1.PlanLaunchRequest{
+			AgentId: "a1", Role: agentmeshv1.AgentRole_AGENT_ROLE_WORKER, Cwd: t.TempDir(), Repo: t.TempDir(),
+			Binary: "/opt/agy", Model: "hydrogen", Effort: "high", SkipPermissions: true, Standalone: standalone, ResumeSessionId: "conv-9",
+			HookArgv:  []string{"/bin/mesh", "hook", "agy"},
+			Env:       map[string]string{"PATH": "/bin", "ANTIGRAVITY_AGENT": "1", "ANTIGRAVITY_CSRF_TOKEN": "sec"},
+			ExtraArgs: []string{"--sandbox"},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		argv := res.Msg.Argv
+		if argv[len(argv)-1] != "--sandbox" {
+			t.Errorf("standalone=%v: argv %v", standalone, argv)
+		}
+	}
+}
