@@ -152,12 +152,24 @@ class RowMenuTest {
         assertEquals(listOf("retire w1"), api.lifecycle.toList())
     }
 
+    @Test fun `an exited worker's menu offers Resume in place of Shut down and Retire, and resumes it after asking`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        show(host(ActorClass.ACTOR_CLASS_DEVICE, lead, worker.toBuilder().setState(dev.agentmesh.gen.agentmesh.v1.AgentState.AGENT_STATE_EXITED).build()))
+        compose.onNodeWithTag("worker-w1").performTouchInput { longClick() }
+        for (t in listOf("menu-stop-agent", "menu-retire-agent")) compose.onAllNodesWithTag(t).assertCountEquals(0)
+        compose.onNodeWithTag("menu-resume-agent").performClick()
+        compose.onNodeWithText("Resume shop-fix?").assertIsDisplayed()
+        compose.onNodeWithTag("action-confirm").performClick()
+        waitUntil { api.lifecycle.isNotEmpty() }
+        assertEquals(listOf("resume w1"), api.lifecycle.toList())
+    }
+
     @Test fun `a read-only device's menu has only Open and Copy`() {
         setUp(ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)
         compose.onNodeWithTag("worker-w1").performTouchInput { longClick() }
         compose.onNodeWithTag("menu-open").assertIsDisplayed()
         compose.onNodeWithTag("menu-copy-worktree").assertIsDisplayed()
-        for (t in listOf("menu-terminal", "menu-stop-agent", "menu-retire-agent")) compose.onAllNodesWithTag(t).assertCountEquals(0)
+        for (t in listOf("menu-terminal", "menu-stop-agent", "menu-retire-agent", "menu-resume-agent")) compose.onAllNodesWithTag(t).assertCountEquals(0)
     }
 
     @Test fun `a refusal is shown in the dialog, which stays open`() {

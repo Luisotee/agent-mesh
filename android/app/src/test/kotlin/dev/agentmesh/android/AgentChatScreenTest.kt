@@ -311,7 +311,7 @@ class AgentChatScreenTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("backlog-b1").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("backlog-start-b1").assertCountEquals(0)
         compose.onAllNodesWithTag("backlog-remove-b1").assertCountEquals(0)
-        compose.onAllNodesWithTag("reserve-flip").assertCountEquals(0)
+        compose.onAllNodesWithTag("run-reserve").assertCountEquals(0)
     }
 
     @Test fun `the details show nothing for an empty backlog, and say where the reserve stands and flip it`() {

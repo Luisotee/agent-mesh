@@ -3,10 +3,14 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { InstallPluginResponseSchema, ListPluginsResponseSchema, PluginSchema } from '@/gen/agentmesh/v1/plugin_pb'
+import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { HostRuntime } from '@/model'
+import { createHostStore } from '@/store'
 import { PluginsPanel } from './plugins-panel'
 
-function fixture() {
+function fixture(actor: ActorClass = ActorClass.DEVICE) {
+  const store = createHostStore()
+  store.setState({ daemon: { actor: { class: actor } } as never })
   const state = {
     plugins: [
       create(PluginSchema, { name: 'agent-mesh', description: 'The mesh skills', builtin: true, skills: ['delegate', 'self-review'] }),
@@ -25,11 +29,19 @@ function fixture() {
       return { name: req.name }
     }),
   }
-  const host = { info: { id: 'h1', name: 'home' }, client } as unknown as HostRuntime
+  const host = { info: { id: 'h1', name: 'home' }, client, store } as unknown as HostRuntime
   return { host, client }
 }
 
 describe('PluginsPanel', () => {
+  it('lists the plugins to a read-only device with no install form and no remove', async () => {
+    const { host } = fixture(ActorClass.READ_ONLY_DEVICE)
+    render(<PluginsPanel host={host} />)
+    expect(await screen.findByTestId('plugin-extras')).toHaveTextContent('Not loaded: bad manifest')
+    expect(screen.queryByRole('button', { name: 'Install' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove extras' })).toBeNull()
+  })
+
   it('lists each plugin with what it adds and where it came from, and offers remove only for an installed one', async () => {
     const { host } = fixture()
     render(<PluginsPanel host={host} />)
