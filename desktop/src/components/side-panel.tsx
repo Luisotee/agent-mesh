@@ -2,7 +2,7 @@ import { CircleCheck, CircleX, Copy, ExternalLink, Hand, LoaderCircle, MessageSq
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { memo, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { getAgent, holdPullRequest, sendMessage } from '@/actions'
+import { holdPullRequest, sendMessage } from '@/actions'
 import { RUN_LEVEL_LABEL, runLevelOf } from '@/autonomy'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,7 +18,6 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { NEW_FOR_MS, tabKey } from '@/workspace'
 import { isActive } from '@/active'
 import { joinWaiting, repoName, roleLabel } from '@/derive'
-import { usePolled } from '@/polled'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { leadRows, type WorkerRow } from '@/sidebar'
@@ -26,7 +25,7 @@ import { isLead, prRows, type PrRow } from '@/side-panel'
 
 /**
  * Beside the open agent: its whole tree first (the lead, its workers and their reviewers and askers; a click opens
- * one), then the pull requests of the run (for a lead) or of the agent, what it is doing, its model history and its details.
+ * one), then the pull requests of the run (for a lead) or of the agent, what it is doing and its details.
  * On top, the run's part (`RunPanel`): what it does now, its mode and what it used of each subscription. What the host
  * derives is read from the host (`GetCost`, `ListPullRequests`). Autonomy is in the project's settings, the quota in the
  * sidebar's footer.
