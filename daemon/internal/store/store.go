@@ -743,6 +743,8 @@ type TokenRecord struct {
 	SubjectID string
 	Name      string
 	RunID     string
+	// Owned: a HOST token whose host the user owns (it may use the knowledge store). Read at every call.
+	Owned bool
 }
 
 // PutToken stores a token's hash. A token of an agent class names its run: without one it would read every run.
@@ -754,9 +756,36 @@ func (t *Tx) PutToken(hash string, rec TokenRecord) error {
 			return errors.New("a token for an agent needs a run id")
 		}
 	}
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO tokens (hash, class, subject_id, name, run_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, hash, int32(rec.Class), rec.SubjectID, rec.Name, rec.RunID, nanos(t.now))
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO tokens (hash, class, subject_id, name, run_id, created_at, owned)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, hash, int32(rec.Class), rec.SubjectID, rec.Name, rec.RunID, nanos(t.now), boolInt(rec.Owned))
 	return err
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// SetOwned sets whether the paired host behind a HOST token (by its subject id) is one the user owns. It reports
+// whether such a live token exists.
+func (t *Tx) SetOwned(subjectID string, owned bool) (bool, error) {
+	res, err := t.tx.ExecContext(t.ctx, `UPDATE tokens SET owned = ? WHERE subject_id = ? AND class = ? AND revoked_at IS NULL`,
+		boolInt(owned), subjectID, int32(v1.ActorClass_ACTOR_CLASS_HOST))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// HostOwned reports whether the HOST token of this subject is live and marked owned.
+func (r Reader) HostOwned(subjectID string) (bool, error) {
+	var n int
+	err := r.q.QueryRowContext(r.ctx, `SELECT COUNT(*) FROM tokens WHERE subject_id = ? AND class = ? AND owned = 1 AND revoked_at IS NULL`,
+		subjectID, int32(v1.ActorClass_ACTOR_CLASS_HOST)).Scan(&n)
+	return n > 0, err
 }
 
 // RevokeTokens revokes every token of a subject.
@@ -874,6 +903,8 @@ type PairingRecord struct {
 	DeviceID   string
 	MutationID string
 	CreatedBy  *v1.Actor
+	// Owned: the host that redeems this link (class HOST) is one the user owns.
+	Owned bool
 }
 
 // PutPairing stores a one-time pairing token hash.
@@ -885,9 +916,9 @@ func (t *Tx) PutPairing(rec PairingRecord) error {
 	if by == nil {
 		by = []byte{}
 	}
-	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pairings (hash, id, name, class, created_at, expires_at, device_id, mutation_id, created_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		rec.Hash, rec.ID, rec.Name, int32(rec.Class), nanos(rec.CreatedAt), nanos(rec.ExpiresAt), rec.DeviceID, rec.MutationID, by)
+	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO pairings (hash, id, name, class, created_at, expires_at, device_id, mutation_id, created_by, owned)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		rec.Hash, rec.ID, rec.Name, int32(rec.Class), nanos(rec.CreatedAt), nanos(rec.ExpiresAt), rec.DeviceID, rec.MutationID, by, boolInt(rec.Owned))
 	return err
 }
 
@@ -925,9 +956,10 @@ func (r Reader) Pairing(hash string) (PairingRecord, error) {
 	var created, expires int64
 	var used sql.NullInt64
 	var by []byte
-	err := r.q.QueryRowContext(r.ctx, `SELECT hash, id, name, class, created_at, expires_at, used_at, device_id, mutation_id, created_by
+	var owned int
+	err := r.q.QueryRowContext(r.ctx, `SELECT hash, id, name, class, created_at, expires_at, used_at, device_id, mutation_id, created_by, owned
 		FROM pairings WHERE hash = ?`, hash).
-		Scan(&rec.Hash, &rec.ID, &rec.Name, &class, &created, &expires, &used, &rec.DeviceID, &rec.MutationID, &by)
+		Scan(&rec.Hash, &rec.ID, &rec.Name, &class, &created, &expires, &used, &rec.DeviceID, &rec.MutationID, &by, &owned)
 	if errors.Is(err, sql.ErrNoRows) {
 		return rec, ErrNotFound
 	}
@@ -935,6 +967,7 @@ func (r Reader) Pairing(hash string) (PairingRecord, error) {
 		return rec, err
 	}
 	rec.Class = v1.ActorClass(class)
+	rec.Owned = owned == 1
 	rec.CreatedAt = time.Unix(0, created)
 	rec.ExpiresAt = time.Unix(0, expires)
 	if used.Valid {
@@ -999,7 +1032,7 @@ func (t *Tx) PrunePairings(before time.Time) (int64, error) {
 // ListDevices lists device tokens (excluding excludeSubjectID, such as the host's own local device). A paired host
 // is one: its HOST token is how another daemon reaches this one, and it is revoked the same way.
 func (r Reader) ListDevices(includeRevoked bool, excludeSubjectID string) ([]*v1.Device, error) {
-	query := `SELECT subject_id, name, class, created_at, revoked_at FROM tokens
+	query := `SELECT subject_id, name, class, created_at, revoked_at, owned FROM tokens
 		WHERE class IN (?, ?, ?) AND subject_id != ?`
 	if !includeRevoked {
 		query += ` AND revoked_at IS NULL`
@@ -1025,7 +1058,7 @@ func (r Reader) ListDevices(includeRevoked bool, excludeSubjectID string) ([]*v1
 
 // GetDevice returns one device by subject_id.
 func (r Reader) GetDevice(id string) (*v1.Device, error) {
-	d, err := scanDevice(r.q.QueryRowContext(r.ctx, `SELECT subject_id, name, class, created_at, revoked_at
+	d, err := scanDevice(r.q.QueryRowContext(r.ctx, `SELECT subject_id, name, class, created_at, revoked_at, owned
 		FROM tokens WHERE subject_id = ? AND class IN (?, ?, ?) ORDER BY created_at DESC LIMIT 1`,
 		id, int32(v1.ActorClass_ACTOR_CLASS_DEVICE), int32(v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE),
 		int32(v1.ActorClass_ACTOR_CLASS_HOST)))
@@ -1040,10 +1073,12 @@ func scanDevice(sc interface{ Scan(...any) error }) (*v1.Device, error) {
 	var class int32
 	var created int64
 	var revoked sql.NullInt64
-	if err := sc.Scan(&d.Id, &d.Name, &class, &created, &revoked); err != nil {
+	var owned int
+	if err := sc.Scan(&d.Id, &d.Name, &class, &created, &revoked, &owned); err != nil {
 		return nil, err
 	}
 	d.Class = v1.ActorClass(class)
+	d.Owned = owned == 1
 	d.CreatedAt = timestamppb.New(time.Unix(0, created))
 	if revoked.Valid {
 		d.RevokedAt = timestamppb.New(time.Unix(0, revoked.Int64))

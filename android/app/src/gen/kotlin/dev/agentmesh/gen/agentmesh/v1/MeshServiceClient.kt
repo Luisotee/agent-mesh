@@ -1496,6 +1496,124 @@ public class MeshServiceClient(
 
 
   /**
+   *  The user's knowledge store (hosts and notes), kept on one home host: this host's own when `knowledge.home` is
+   *  empty, else the paired host that setting names, reached over its link. A worker or root is answered only when its
+   *  CLI and model may be told (askers, reviewers and free models never are); a paired host only when the home owns it.
+   */
+  override suspend fun listKnowledge(request: ListKnowledgeRequest, headers: Headers): ResponseMessage<ListKnowledgeResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListKnowledge",
+      dev.agentmesh.gen.agentmesh.v1.ListKnowledgeRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListKnowledgeResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Where this host stands on the knowledge store: its home, whether the home answers and lets this host use it.
+   */
+  override suspend fun knowledgeStatus(request: KnowledgeStatusRequest, headers: Headers): ResponseMessage<KnowledgeStatusResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/KnowledgeStatus",
+      dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+   */
+  override suspend fun setKnowledgeHost(request: SetKnowledgeHostRequest, headers: Headers): ResponseMessage<SetKnowledgeHostResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetKnowledgeHost",
+      dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun deleteKnowledgeHost(request: DeleteKnowledgeHostRequest, headers: Headers): ResponseMessage<DeleteKnowledgeHostResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DeleteKnowledgeHost",
+      dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeHostRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeHostResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Add or replace a note in the knowledge store.
+   */
+  override suspend fun setKnowledgeNote(request: SetKnowledgeNoteRequest, headers: Headers): ResponseMessage<SetKnowledgeNoteResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetKnowledgeNote",
+      dev.agentmesh.gen.agentmesh.v1.SetKnowledgeNoteRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetKnowledgeNoteResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  override suspend fun deleteKnowledgeNote(request: DeleteKnowledgeNoteRequest, headers: Headers): ResponseMessage<DeleteKnowledgeNoteResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DeleteKnowledgeNote",
+      dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
+   *  (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+   */
+  override suspend fun scanKnowledgeFile(request: ScanKnowledgeFileRequest, headers: Headers): ResponseMessage<ScanKnowledgeFileResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ScanKnowledgeFile",
+      dev.agentmesh.gen.agentmesh.v1.ScanKnowledgeFileRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ScanKnowledgeFileResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
+   *  default. Only the host's own device may call it.
+   */
+  override suspend fun setHostOwned(request: SetHostOwnedRequest, headers: Headers): ResponseMessage<SetHostOwnedResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetHostOwned",
+      dev.agentmesh.gen.agentmesh.v1.SetHostOwnedRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetHostOwnedResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Create a run on this host for the paired host that called: a root agent row with no process, terminal or
    *  worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
    *  call this; the token it returns is how the other host leads the run, restricted by the usual run scope.

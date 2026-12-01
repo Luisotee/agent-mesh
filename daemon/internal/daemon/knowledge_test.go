@@ -13,15 +13,26 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 )
 
-// The user's server info is a pointer (`private.files`) that only agents allowed to see it are told of: workers and
-// roots on Claude, agy and a paid OpenCode model get the path in their brief, a free or unknown-cost model never does,
-// and an agent that was told is not moved onto a free model. Everything is under the test's own HOME.
-func TestPrivateFilesReachOnlyAgentsAllowedToSeeThem(t *testing.T) {
+// addKnowledgeHost puts a host in the world's knowledge store, as the user's device would.
+func addKnowledgeHost(t *testing.T, mesh interface {
+	SetKnowledgeHost(context.Context, *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error)
+}, name string) {
+	t.Helper()
+	_, err := mesh.SetKnowledgeHost(context.Background(), connect.NewRequest(&v1.SetKnowledgeHostRequest{Meta: meta("kh-" + name), Name: name,
+		Address: "10.0.0.7", User: "ops", About: "the " + name + " box", Services: []*v1.KnowledgeService{{Name: "web", Port: 8080}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The user's knowledge store is told only to agents allowed to be told: workers and roots on Claude, agy, copilot and
+// a paid OpenCode model get the commands in their brief, a free or unknown-cost model never does, and an agent that
+// was told is not moved onto a free model. Everything is under the test's own HOME.
+func TestKnowledgeReachesOnlyAgentsAllowedToBeTold(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
-	servers := filepath.Join(w.home, "projects", "CLAUDE.md")
-	w.set(t, "private.files", []any{map[string]any{"path": servers, "about": "how to reach my servers"}})
+	addKnowledgeHost(t, w.device.Mesh, "vps")
 
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -54,41 +65,58 @@ func TestPrivateFilesReachOnlyAgentsAllowedToSeeThem(t *testing.T) {
 		{"ag", "agy", "", true},
 		{"paid", "opencode", "opencode/gpt-paid", true},
 		{"free", "opencode", "opencode/beam-free", false},
-		{"cp", "copilot", "", false}, // copilot only when an entry names it
 	}
 	agents := map[string]*v1.Agent{}
 	for _, c := range cases {
 		agents[c.slug] = spawn(c.slug, c.kind, c.model)
-		got := strings.Contains(brief(agents[c.slug]), servers)
+		got := strings.Contains(brief(agents[c.slug]), "mesh knowledge")
 		if got != c.told {
 			t.Errorf("%s (%s %q): told = %v, want %v", c.slug, c.kind, c.model, got, c.told)
 		}
+		// What the brief carries is the command, never what the store holds.
+		if strings.Contains(brief(agents[c.slug]), "10.0.0.7") {
+			t.Errorf("%s: the brief carries the store's contents", c.slug)
+		}
 	}
-	if b := brief(agents["cl"]); !strings.Contains(b, "how to reach my servers") || !strings.Contains(b, "never copy") {
-		t.Errorf("the brief line lacks the about or the rule:\n%s", b)
+	if b := brief(agents["cl"]); !strings.Contains(b, "never copy") {
+		t.Errorf("the brief line lacks the rule:\n%s", b)
+	}
+
+	// The same rule answers `mesh knowledge`: a holder reads, a free model is refused.
+	read := func(a *v1.Agent) error {
+		_, err := w.as(w.token(t, a.Id)).ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{}))
+		return err
+	}
+	if err := read(agents["cl"]); err != nil {
+		t.Errorf("a claude worker reads the store: %v", err)
+	}
+	if err := read(agents["free"]); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("a free-model agent reads the store: %v", err)
 	}
 
 	// A paid OpenCode agent that was told keeps off free models (the switch needs a conversation to reopen).
 	agents["paid"] = w.opencodeTurn(t, agents["paid"], "hello")
 	agents["free"] = w.opencodeTurn(t, agents["free"], "hello")
 	_, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: agents["paid"].Id, Model: "opencode/beam-free"}))
-	if err == nil || !strings.Contains(err.Error(), "private.files") {
+	if err == nil || !strings.Contains(err.Error(), "knowledge") {
 		t.Errorf("a told agent moved onto a free model: %v", err)
 	}
-	// The free agent never got the pointer, so it may go on as before (and to a paid model too).
+	// The free agent was never told, so it may go on as before (and to a paid model too).
 	if _, err := w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: agents["free"].Id, Model: "opencode/gpt-paid"})); err != nil {
 		t.Errorf("a free agent to a paid model: %v", err)
 	}
 
-	// With no files listed, nobody is told.
-	w.set(t, "private.files", []any{})
-	if strings.Contains(brief(agents["cl"]), servers) {
-		t.Error("the brief still names the file after it was taken off the list")
+	// With the store empty, nobody is told.
+	if _, err := w.device.Mesh.DeleteKnowledgeHost(ctx, connect.NewRequest(&v1.DeleteKnowledgeHostRequest{Meta: meta("kd"), Name: "vps"})); err != nil {
+		t.Fatal(err)
 	}
-	// The agent that was told stays off free models though the list is empty now: what it read is in its conversation.
+	if strings.Contains(brief(agents["cl"]), "mesh knowledge") {
+		t.Error("the brief still names the store after it was emptied")
+	}
+	// The agent that was told stays off free models though the store is empty now: what it read is in its conversation.
 	_, err = w.device.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{Agent: agents["paid"].Id, Model: "opencode/beam-free"}))
-	if err == nil || !strings.Contains(err.Error(), "private.files") {
-		t.Errorf("a told agent moved onto a free model after the list was emptied: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "knowledge") {
+		t.Errorf("a told agent moved onto a free model after the store was emptied: %v", err)
 	}
 }
 
@@ -114,10 +142,10 @@ func TestAnAgentCannotSetPrivateFilesOrThePreferencesFile(t *testing.T) {
 	w.set(t, "private.files", []any{map[string]any{"path": "/etc/hosts"}})
 }
 
-// The daemon keeps a marked block naming the files in the user's own Claude and agy rules files, rewritten with the
-// setting and removed when it empties; the rest of the file is untouched, and a CLI that isn't installed (no folder)
-// gets none.
-func TestThePrivateFilesBlockFollowsTheSettingInTheUsersRulesFiles(t *testing.T) {
+// The daemon keeps a marked block in the user's own Claude and agy rules files while the host has a knowledge store,
+// removes it when the store empties, and replaces the older private-files block; the rest of the file is untouched,
+// and a CLI that isn't installed (no folder) gets none.
+func TestTheKnowledgeBlockFollowsTheStoreInTheUsersRulesFiles(t *testing.T) {
 	t.Parallel()
 	w := startReopen(t)
 	claudeMD := filepath.Join(w.home, ".claude", "CLAUDE.md")
@@ -125,37 +153,39 @@ func TestThePrivateFilesBlockFollowsTheSettingInTheUsersRulesFiles(t *testing.T)
 		t.Fatal(err)
 	}
 	mine := "# my rules\n\nkeep this line\n"
-	if err := os.WriteFile(claudeMD, []byte(mine), 0o600); err != nil {
+	old := "<!-- agent-mesh:private:begin (managed by meshd from the private.files setting) -->\n- /srv/old.md\n<!-- agent-mesh:private:end -->\n"
+	if err := os.WriteFile(claudeMD, []byte(mine+"\n"+old), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
 
-	w.set(t, "private.files", []any{
-		map[string]any{"path": "/srv/servers.md", "about": "my servers"},
-		map[string]any{"path": "/srv/agy-only.md", "kinds": []any{"agy"}},
-	})
+	addKnowledgeHost(t, w.device.Mesh, "vps")
 	got := read(claudeMD)
-	if !strings.HasPrefix(got, mine) || !strings.Contains(got, "- /srv/servers.md: my servers") || strings.Contains(got, "agy-only") {
+	if !strings.HasPrefix(got, mine) || strings.Count(got, "agent-mesh:knowledge:begin") != 1 || !strings.Contains(got, "`mesh knowledge`") ||
+		strings.Contains(got, "agent-mesh:private") || strings.Contains(got, "old.md") || strings.Contains(got, "10.0.0.7") {
 		t.Errorf("claude's rules file:\n%s", got)
 	}
 	if _, err := os.Stat(filepath.Join(w.home, ".gemini", "AGENTS.md")); err == nil {
 		t.Error("agy's rules file was created though its folder does not exist")
 	}
-
-	w.set(t, "private.files", []any{map[string]any{"path": "/srv/other.md"}})
-	if got := read(claudeMD); strings.Contains(got, "servers.md") || !strings.Contains(got, "/srv/other.md") || strings.Count(got, "agent-mesh:private:begin") != 1 {
-		t.Errorf("after a change:\n%s", got)
+	addKnowledgeHost(t, w.device.Mesh, "other")
+	if got := read(claudeMD); strings.Count(got, "agent-mesh:knowledge:begin") != 1 {
+		t.Errorf("a second entry doubled the block:\n%s", got)
 	}
 
-	w.set(t, "private.files", []any{})
+	for _, n := range []string{"vps", "other"} {
+		if _, err := w.device.Mesh.DeleteKnowledgeHost(context.Background(), connect.NewRequest(&v1.DeleteKnowledgeHostRequest{Meta: meta("d" + n), Name: n})); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if got := read(claudeMD); got != mine {
-		t.Errorf("an empty setting should leave the user's file as it was, got:\n%s", got)
+		t.Errorf("an empty store should leave the user's file as it was, got:\n%s", got)
 	}
 }
 
-// The first doorbell of a process names the user's preferences file when it exists and, for an agent allowed to see
-// them, the private files; a free OpenCode agent's copy of the user's rules never carries the block or a line naming
-// a private file.
+// The first doorbell of a process names the user's preferences file when it exists and, for an agent allowed to be
+// told, the knowledge command; a free OpenCode agent's copy of the user's rules never carries the block or a line
+// naming one of the older private files.
 func TestTheFirstDoorbellAndTheOpenCodeCopyFollowThePointers(t *testing.T) {
 	t.Parallel()
 	share := t.TempDir()
@@ -167,8 +197,7 @@ func TestTheFirstDoorbellAndTheOpenCodeCopyFollowThePointers(t *testing.T) {
 	if err := os.WriteFile(prefs, []byte("times in my local time\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	servers := filepath.Join(w.home, "projects", "CLAUDE.md")
-	w.set(t, "private.files", []any{map[string]any{"path": servers, "about": "my servers"}})
+	addKnowledgeHost(t, w.device.Mesh, "vps")
 	run := startRun(t, w.device.Mesh, "")
 	res, err := w.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
 		RunId: run.Id, Repo: gitRepo(t), Slug: "chat", Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: "claude", Plain: true}))
@@ -178,7 +207,7 @@ func TestTheFirstDoorbellAndTheOpenCodeCopyFollowThePointers(t *testing.T) {
 	send(t, w.device.Mesh, res.Msg.Agent.Id, v1.MessageType_MESSAGE_TYPE_INFO, "a note from the user")
 	waitFor(t, "the doorbell", func() bool { return len(doorbells(lines(t, log))) >= 1 })
 	d := doorbells(lines(t, log))[0]
-	for _, want := range []string{prefs, servers, "my servers", "never copy"} {
+	for _, want := range []string{prefs, "`mesh knowledge`", "never copy"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("the doorbell %q lacks %q", d, want)
 		}
@@ -197,7 +226,8 @@ func TestAFreeOpenCodeAgentsCopyOfTheUsersRulesLosesThePrivateFileLines(t *testi
 	if err := os.WriteFile(filepath.Join(w.home, ".claude", "CLAUDE.md"), []byte(rules), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	w.set(t, "private.files", []any{map[string]any{"path": servers}}) // also writes the block into ~/.claude/CLAUDE.md
+	w.set(t, "private.files", []any{map[string]any{"path": servers}}) // the older setting: only its lines are cut from a free agent's copy
+	addKnowledgeHost(t, w.device.Mesh, "vps")                         // also writes the block into ~/.claude/CLAUDE.md
 	ctx := context.Background()
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -216,16 +246,16 @@ func TestAFreeOpenCodeAgentsCopyOfTheUsersRulesLosesThePrivateFileLines(t *testi
 		return string(b)
 	}
 	free := copyOf("free", "opencode/beam-free")
-	if strings.Contains(free, servers) || strings.Contains(free, "agent-mesh:private") || !strings.Contains(free, "general rule") || !strings.Contains(free, "other rule") {
+	if strings.Contains(free, servers) || strings.Contains(free, "agent-mesh:") || !strings.Contains(free, "general rule") || !strings.Contains(free, "other rule") {
 		t.Errorf("a free agent's copy:\n%s", free)
 	}
 	paid := copyOf("paid", "opencode/gpt-paid")
-	if strings.Contains(paid, "agent-mesh:private") || !strings.Contains(paid, "general rule") {
+	if strings.Contains(paid, "agent-mesh:") || !strings.Contains(paid, "general rule") {
 		t.Errorf("a paid agent's copy keeps the daemon's block or loses the user's rules:\n%s", paid)
 	}
 }
 
-// The paths in `private.files` are shown to the user (and the setup agent) only: an agent that lists the settings gets
+// The paths in the older `private.files` are shown to the user (and the setup agent) only: an agent that lists the settings gets
 // the default, so a model that was never told a file's path can't read it there.
 func TestAnAgentListsPrivateFilesAsTheDefault(t *testing.T) {
 	t.Parallel()

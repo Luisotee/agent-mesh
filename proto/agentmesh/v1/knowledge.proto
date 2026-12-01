@@ -1,0 +1,188 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// The user's knowledge store: what agents should know about the user's servers and how they work, kept on one
+// home host per user (the `knowledge.home` setting; empty means this host). Nothing in it is secret: a key,
+// password or token never goes here.
+
+// One service that runs on a host.
+message KnowledgeService {
+  string name = 1;
+  // A port, or a URL when it is not a plain port.
+  int32 port = 2;
+  string url = 3;
+  string about = 4;
+}
+
+// A host the user's agents may need to reach: how to reach it and what runs there.
+message KnowledgeHost {
+  // A short slug (`vps`, `nas`).
+  string name = 1;
+  // A DNS name or an IP address.
+  string address = 2;
+  // The ssh port; 0 is 22.
+  int32 port = 3;
+  string user = 4;
+  // One line: what the host is for.
+  string about = 5;
+  repeated KnowledgeService services = 6;
+  // Free Markdown notes about the host.
+  string notes = 7;
+  // The name of the secret that holds the host's ssh key. Set by the secrets feature; empty until then.
+  string ssh_secret = 8;
+  // The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+  repeated string kinds = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+// A piece of guidance that is not a host: how the user wants something done, an account layout, a convention.
+message KnowledgeNote {
+  string name = 1;
+  string about = 2;
+  // Markdown.
+  string body = 3;
+  repeated string kinds = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// Where this host stands on the knowledge store, for the apps and the setup agent.
+message KnowledgeStatusInfo {
+  // The host that holds the store: this host's own name when it is the home, else the paired host's name.
+  string home = 1;
+  // True when this host is the home.
+  bool is_home = 2;
+  // True when this host has a store its agents may use: it is the home and the store is not empty, or the home
+  // lets this host use it. Agents are told of the store only then.
+  bool has_store = 3;
+  // True when the home answered (always true on the home itself).
+  bool reachable = 4;
+  // When the home was last reached, when it is not this host.
+  google.protobuf.Timestamp last_seen_at = 5;
+  // Why there is no store, or why the home is not reachable, in words.
+  string reason = 6;
+  int32 hosts = 7;
+  int32 notes = 8;
+}
+
+message KnowledgeStatusRequest {
+  // Ask the home host itself about the caller's standing (a paired host calls it): empty on a normal call.
+  bool local = 1;
+}
+
+message KnowledgeStatusResponse {
+  KnowledgeStatusInfo status = 1;
+}
+
+message ListKnowledgeRequest {
+  // One host or note by name: its entry only. Empty lists everything the caller may see.
+  string name = 1;
+  // Only the entries told to this CLI kind (`claude`, `agy`, `opencode`, `copilot`). Empty: every entry. An agent
+  // gets its own kind applied whatever it asks.
+  string kind = 2;
+}
+
+message ListKnowledgeResponse {
+  KnowledgeStatusInfo status = 1;
+  repeated KnowledgeHost hosts = 2;
+  repeated KnowledgeNote notes = 3;
+  // The same as Markdown, for an agent to read.
+  string markdown = 4;
+}
+
+// Add a host, or replace the whole entry of one that exists: give every field (read the entry first with
+// `mesh knowledge --name <host>`).
+message SetKnowledgeHostRequest {
+  RequestMeta meta = 1;
+  // A short slug: lowercase letters, digits and dashes.
+  string name = 2;
+  // A DNS name or an IP address.
+  string address = 3;
+  // The ssh port; 0 is 22.
+  int32 port = 4;
+  string user = 5;
+  // One line: what the host is for.
+  string about = 6;
+  repeated KnowledgeService services = 7;
+  // Free Markdown notes about the host.
+  string notes = 8;
+  // The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
+  repeated string kinds = 9;
+}
+
+message SetKnowledgeHostResponse {
+  KnowledgeHost host = 1;
+}
+
+message DeleteKnowledgeHostRequest {
+  RequestMeta meta = 1;
+  string name = 2;
+}
+
+message DeleteKnowledgeHostResponse {
+  string name = 1;
+}
+
+// Add a note, or replace the whole entry of one that exists.
+message SetKnowledgeNoteRequest {
+  RequestMeta meta = 1;
+  string name = 2;
+  string about = 3;
+  // Markdown.
+  string body = 4;
+  repeated string kinds = 5;
+}
+
+message SetKnowledgeNoteResponse {
+  KnowledgeNote note = 1;
+}
+
+message DeleteKnowledgeNoteRequest {
+  RequestMeta meta = 1;
+  string name = 2;
+}
+
+message DeleteKnowledgeNoteResponse {
+  string name = 1;
+}
+
+// A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
+// replaced by placeholders, so the agent (and its transcript) never holds them.
+message ScanKnowledgeFileRequest {
+  RequestMeta meta = 1;
+  // An absolute path, or one under the daemon's home (`~/...`).
+  string path = 2;
+}
+
+message ScanKnowledgeFileResponse {
+  // The scan's id: its candidates are kept in memory for 30 minutes.
+  string scan_id = 1;
+  // The file's text, each likely secret replaced by `[secret?:<scan id>:<n>]`.
+  string text = 2;
+  // What the placeholders stand for, without their values: n, what it looks like (`private key`, `password`, `token`, ...) and its line.
+  repeated ScanCandidate candidates = 3;
+  // True when the text was cut at the size limit.
+  bool truncated = 4;
+}
+
+message ScanCandidate {
+  int32 n = 1;
+  string kind = 2;
+  int32 line = 3;
+}
+
+// Mark a paired host's link as owned by the user: it may use this host's knowledge store (and, with secrets, use them
+// through this host), as the user's own machine does. Off by default: a host the user does not own gets nothing.
+message SetHostOwnedRequest {
+  RequestMeta meta = 1;
+  // The device id of the paired host's link here (`mesh devices`).
+  string device = 2;
+  bool owned = 3;
+}
+
+message SetHostOwnedResponse {
+  Device device = 1;
+}

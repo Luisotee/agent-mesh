@@ -9,29 +9,29 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
-func TestThePrivateBlockIsReplacedAppendedAndRemovedLeavingTheRestAlone(t *testing.T) {
+func TestAManagedBlockIsReplacedAppendedAndRemovedLeavingTheRestAlone(t *testing.T) {
 	t.Parallel()
 	block := privateBegin + "\n- /a\n" + privateEnd + "\n"
 	user := "# mine\n\nsome rule\n"
-	with := setPrivateBlock(user, block)
+	with := setBlock(user, privateBegin, privateEnd, block)
 	if !strings.HasPrefix(with, user) || !strings.HasSuffix(with, block) {
 		t.Fatalf("appended block: %q", with)
 	}
-	again := setPrivateBlock(with, block)
+	again := setBlock(with, privateBegin, privateEnd, block)
 	if again != with {
 		t.Errorf("a second sync changed the file:\n%q\n%q", with, again)
 	}
 	other := privateBegin + "\n- /b\n" + privateEnd + "\n"
-	if got := setPrivateBlock(with, other); !strings.Contains(got, "- /b") || strings.Contains(got, "- /a") || !strings.HasPrefix(got, user) {
+	if got := setBlock(with, privateBegin, privateEnd, other); !strings.Contains(got, "- /b") || strings.Contains(got, "- /a") || !strings.HasPrefix(got, user) {
 		t.Errorf("replaced block: %q", got)
 	}
-	if got := setPrivateBlock(with, ""); got != "# mine\n\nsome rule\n" {
+	if got := setBlock(with, privateBegin, privateEnd, ""); got != "# mine\n\nsome rule\n" {
 		t.Errorf("removed block left %q", got)
 	}
-	if got := setPrivateBlock(block, ""); got != "" {
+	if got := setBlock(block, privateBegin, privateEnd, ""); got != "" {
 		t.Errorf("a file of only the block should end empty, got %q", got)
 	}
-	if got := setPrivateBlock("", ""); got != "" {
+	if got := setBlock("", privateBegin, privateEnd, ""); got != "" {
 		t.Errorf("nothing to remove: %q", got)
 	}
 }
@@ -64,12 +64,12 @@ func TestACopyOfTheRulesForAnAgentThatMayNotSeeThemLosesEveryLineNamingAPrivateF
 	}
 }
 
-func TestTheFreeRefusalNamesTheListingOrThePrivateFiles(t *testing.T) {
+func TestTheFreeRefusalNamesTheListingOrTheKnowledge(t *testing.T) {
 	t.Parallel()
 	if got := freeCause("shop-api", "/x/shop-api"); !strings.Contains(got, "repos.no_free_models") {
 		t.Errorf("listing: %q", got)
 	}
-	if got := freeCause("shop-api", privateHolderListed); !strings.Contains(got, "private.files") || strings.Contains(got, "repos.no_free_models") {
+	if got := freeCause("shop-api", privateHolderListed); !strings.Contains(got, "knowledge") || strings.Contains(got, "repos.no_free_models") {
 		t.Errorf("private: %q", got)
 	}
 }
@@ -102,10 +102,26 @@ func TestABlockWithoutItsEndMarkerIsLeftAsItIs(t *testing.T) {
 	t.Parallel()
 	text := "# mine\n\n" + privateBegin + "\n- /old\n\nmy own line after the cut end\n"
 	block := privateBegin + "\n- /new\n" + privateEnd + "\n"
-	if got := setPrivateBlock(text, block); got != text {
+	if got := setBlock(text, privateBegin, privateEnd, block); got != text {
 		t.Errorf("an unterminated block was rewritten:\n%q", got)
 	}
-	if got := setPrivateBlock(text, ""); got != text {
+	if got := setBlock(text, privateBegin, privateEnd, ""); got != text {
 		t.Errorf("an unterminated block was cut:\n%q", got)
+	}
+}
+
+// A one-line field of the store is written into a code span or a heading of the text an agent reads: a backtick, a
+// line break or a control character would break out of it.
+func TestCheckLineRefusesWhatWouldBreakOutOfAMarkdownLine(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{"a`b", "a\nb", "a\rb", "a\x00b", strings.Repeat("x", 256)} {
+		if err := checkLine("address", v, 255); err == nil {
+			t.Errorf("%q passed", v)
+		}
+	}
+	for _, v := range []string{"", "10.0.0.7", "web.example.com", "the box in the closet (ARM)"} {
+		if err := checkLine("address", v, 255); err != nil {
+			t.Errorf("%q refused: %v", v, err)
+		}
 	}
 }

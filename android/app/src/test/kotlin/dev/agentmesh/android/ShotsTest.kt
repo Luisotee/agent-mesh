@@ -271,6 +271,12 @@ class ShotsTest {
         })
     }
 
+    /** A new lead's draft: the one chip for the CLI, model and effort (its two-page sheet is a window of its own, which the capture can't reach). */
+    @Test fun draft() {
+        val rt = runtime()
+        both("draft", { dev.agentmesh.android.ui.DraftScreen(rt, dev.agentmesh.android.derive.DraftSpec(rt.hostId, dev.agentmesh.android.derive.DraftRole.Lead), {}, { _, _ -> }) })
+    }
+
     /** The details sheet (it is a window of its own: the picture shows the screen behind it when the capture can't reach it). */
     @Test fun agentDetails() {
         val rt = runtime()

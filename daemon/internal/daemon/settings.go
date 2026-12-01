@@ -174,8 +174,11 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 		return err
 	})
 	if err == nil && l.Key == "private.files" {
-		d.syncRulesBlocks(ctx)
+		d.syncRulesBlocks(ctx) // removes the older block
 		d.markSetupTold(ctx)
+	}
+	if err == nil && l.Key == "knowledge.home" {
+		d.refreshKnowledgeSoon()
 	}
 	return connect.NewResponse(out), err
 }
@@ -198,6 +201,9 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	if err == nil && l.Key == "private.files" {
 		d.syncRulesBlocks(ctx)
 	}
+	if err == nil && l.Key == "knowledge.home" {
+		d.refreshKnowledgeSoon()
+	}
 	return connect.NewResponse(out), err
 }
 
@@ -217,7 +223,8 @@ var agentBarredSettings = map[string]bool{
 // userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by
 // another agent: they decide what every agent is told to read, and what a model is shown of the user's servers.
 var userOnlySettings = map[string]bool{
-	"private.files":    true, // the files naming the user's servers or credentials (knowledge.go)
+	"private.files":    true, // the files naming the user's servers or credentials, an import source now (knowledge.go)
+	"knowledge.home":   true, // which host keeps the user's knowledge store (knowledge_store.go): an agent that could set it could point every host at a host of its own
 	"preferences.file": true, // the file every agent is told to read as the user's preferences
 }
 

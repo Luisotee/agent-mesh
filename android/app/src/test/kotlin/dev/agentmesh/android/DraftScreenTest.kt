@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -134,6 +135,34 @@ class DraftScreenTest {
         assertEquals(listOf(true), api.plains.toList())
         assertEquals("opencode", api.spawns.single()[4])
         assertEquals("hello", api.prompts.single().second)
+    }
+
+    @Test fun `the model chip opens a sheet of the CLIs, a CLI opens its models, and the pick sets the CLI the draft starts on`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        host(ActorClass.ACTOR_CLASS_DEVICE)
+        show()
+        compose.onNodeWithTag("new-run").performClick()
+        compose.onNodeWithTag("draft-model").performClick()
+        // The first page: the CLIs and the effort; the models are a page away.
+        compose.onNodeWithTag("model-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("kind-claude").assertIsDisplayed()
+        compose.onNodeWithTag("kind-opencode").assertIsDisplayed()
+        compose.onNodeWithTag("effort-high").assertIsDisplayed()
+        compose.onNodeWithTag("kind-opencode").performClick()
+        waitUntil { compose.onAllNodesWithTag("model-default").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("kind-claude").assertCountEquals(0)
+        compose.onNodeWithTag("model-default").performClick()
+        waitUntil { compose.onAllNodesWithTag("model-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("draft-model-text", useUnmergedTree = true).assertTextEquals("OpenCode")
+        // The effort is on the first page and closes the sheet too.
+        compose.onNodeWithTag("draft-model").performClick()
+        compose.onNodeWithTag("effort-high").performClick()
+        waitUntil { compose.onAllNodesWithTag("model-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("draft-model-text", useUnmergedTree = true).assertTextEquals("OpenCode · high")
+        compose.onNodeWithTag("draft-text").performTextInput("hello")
+        compose.onNodeWithTag("draft-send").performClick()
+        waitUntil { api.spawns.isNotEmpty() }
+        assertEquals("opencode", api.spawns.single()[4])
     }
 
     @Test fun `offline the draft says so and can't send`() {

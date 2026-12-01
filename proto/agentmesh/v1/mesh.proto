@@ -7,6 +7,7 @@ import "agentmesh/v1/ask.proto";
 import "agentmesh/v1/chat.proto";
 import "agentmesh/v1/commands.proto";
 import "agentmesh/v1/context.proto";
+import "agentmesh/v1/knowledge.proto";
 import "agentmesh/v1/options.proto";
 import "agentmesh/v1/plugin.proto";
 import "agentmesh/v1/pr.proto";
@@ -1262,6 +1263,98 @@ service MeshService {
       write: true
       cli: "host-ping"
       summary: "Check that a paired host answers over its stored route"
+    };
+  }
+
+  // The user's knowledge store (hosts and notes), kept on one home host: this host's own when `knowledge.home` is
+  // empty, else the paired host that setting names, reached over its link. A worker or root is answered only when its
+  // CLI and model may be told (askers, reviewers and free models never are); a paired host only when the home owns it.
+  rpc ListKnowledge(ListKnowledgeRequest) returns (ListKnowledgeResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "knowledge"
+      summary: "Read the user's knowledge store: their hosts and notes"
+    };
+  }
+
+  // Where this host stands on the knowledge store: its home, whether the home answers and lets this host use it.
+  rpc KnowledgeStatus(KnowledgeStatusRequest) returns (KnowledgeStatusResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "knowledge-status"
+      summary: "Where the knowledge store is and whether this host may use it"
+    };
+  }
+
+  // Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+  rpc SetKnowledgeHost(SetKnowledgeHostRequest) returns (SetKnowledgeHostResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "knowledge-host-set"
+      summary: "Add or replace a host in the knowledge store"
+    };
+  }
+
+  rpc DeleteKnowledgeHost(DeleteKnowledgeHostRequest) returns (DeleteKnowledgeHostResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "knowledge-host-rm"
+      summary: "Remove a host from the knowledge store"
+    };
+  }
+
+  // Add or replace a note in the knowledge store.
+  rpc SetKnowledgeNote(SetKnowledgeNoteRequest) returns (SetKnowledgeNoteResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "knowledge-note-set"
+      summary: "Add or replace a note in the knowledge store"
+    };
+  }
+
+  rpc DeleteKnowledgeNote(DeleteKnowledgeNoteRequest) returns (DeleteKnowledgeNoteResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "knowledge-note-rm"
+      summary: "Remove a note from the knowledge store"
+    };
+  }
+
+  // Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
+  // (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+  rpc ScanKnowledgeFile(ScanKnowledgeFileRequest) returns (ScanKnowledgeFileResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "knowledge-scan"
+      summary: "Read a file for the knowledge store, with likely secrets hidden"
+    };
+  }
+
+  // Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
+  // default. Only the host's own device may call it.
+  rpc SetHostOwned(SetHostOwnedRequest) returns (SetHostOwnedResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "host-own"
+      summary: "Say whether a paired host's link is one you own (may use the knowledge store)"
     };
   }
 
@@ -2685,6 +2778,9 @@ message CreatePairingRequest {
   // Issue a host link (`mesh pair --for-host`): the redeemer gets a bootstrap HOST token that may only hello and
   // create a guest run here. Cannot be combined with `read_only`.
   bool for_host = 7;
+  // With `for_host`: the host that redeems the link is one the user owns, so it may use this host's knowledge store
+  // (`mesh pair --for-host --owned`). The same as `mesh host own` after the link is redeemed.
+  bool owned = 8;
 }
 
 message CreatePairingResponse {
