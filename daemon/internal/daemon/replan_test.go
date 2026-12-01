@@ -342,7 +342,7 @@ func TestAnExecutingWorkersExitPlanModeIsAllowedByTheDaemon(t *testing.T) {
 		_, asLead := w.root(t, run.Id)
 		worker := w.executingWorker(t, asLead)
 		all := w.launches(t, worker.SessionId)
-		if last := all[len(all)-1]; skip != hasPair(last, "--permission-mode", "bypassPermissions") || hasPair(last, "--permission-mode", "plan") {
+		if last := all[len(all)-1]; !hasPair(last, "--permission-mode", want) {
 			t.Errorf("skip=%v: the executing reopen's argv has no explicit mode: %v", skip, last)
 		}
 		w.typeInto(w.waitState(worker.Id, v1.AgentState_AGENT_STATE_IDLE), "/exitplan\r")

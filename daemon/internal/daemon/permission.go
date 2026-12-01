@@ -279,10 +279,11 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	p := &pendingPermission{ch: make(chan permDecision, 1)}
 	p.Id, p.RunId, p.AgentId, p.AgentName, p.Tool, p.Summary = ids.New("p", 8), a.RunId, a.Id, a.Name, tool, summary
 	p.Kind, p.ToolUseId = kind, cutLine(req.Msg.ToolUseId, 120)
-	// A worker past its plan phase calling ExitPlanMode: its resumed session restored Claude's plan mode, and the dialog
-	// that opens is no person's to answer. The daemon allows it at once and sets the mode the worker launches with.
+	// A worker whose plan was approved (phase EXECUTING) calling ExitPlanMode: its resumed session restored Claude's plan
+	// mode, and the dialog that opens is no person's to answer. The daemon allows it at once and sets the mode the worker
+	// launches with. A worker with no plan phase that entered plan mode itself keeps it as the user's.
 	if kind == v1.PermissionKind_PERMISSION_KIND_PLAN && a.Kind == claude.Kind && a.Role == v1.AgentRole_AGENT_ROLE_WORKER &&
-		a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING && !a.Plain && owesParent(a) {
+		a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && !a.Plain && owesParent(a) {
 		mode := "default"
 		if d.rt.cfg.SkipPermissions {
 			mode = "bypassPermissions"
