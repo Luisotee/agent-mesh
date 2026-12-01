@@ -52,7 +52,7 @@ import { AgentCostSchema, GetCostResponseSchema, PlanCostSchema, RoleCostSchema 
 import { GetRunOverviewResponseSchema, ListBacklogResponseSchema, RunOverviewSchema, SetModeResponseSchema, SetReserveResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { CheckModelsResponseSchema, KindModelsSchema, ModelFamilyEntrySchema } from './gen/agentmesh/v1/report_pb'
 import { ShellSchema, ListShellsResponseSchema, OpenShellResponseSchema, CloseShellResponseSchema } from './gen/agentmesh/v1/mesh_pb'
-import { type ListProjectsResponse, ClaudeUsageSchema, ClaudeUsageWindowSchema, GetUsageResponseSchema, ListProjectsResponseSchema, ProjectPullRequestSchema, ProjectSchema } from './gen/agentmesh/v1/mesh_pb'
+import { type ListProjectsResponse, ClaudeUsageSchema, ClaudeUsageWindowSchema, FreeModelLimitSchema, GetUsageResponseSchema, ListProjectsResponseSchema, ProjectPullRequestSchema, ProjectSchema } from './gen/agentmesh/v1/mesh_pb'
 
 // The terminal needs a real canvas and fonts: its mount is what is checked here, not xterm.
 vi.mock('./components/terminal-view', () => ({ TerminalView: ({ active }: { active: boolean }) => <div data-testid="terminal-view" hidden={!active} /> }))
@@ -1374,18 +1374,38 @@ describe('SidebarFooter', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Activity' })).not.toHaveTextContent('2'))
   })
 
-  it('shows the quota as meters, amber at the reserve, and opens Usage and cost on a click', async () => {
+  it('shows one row per CLI from its fullest window, amber at the reserve, and opens Usage and cost on a click', async () => {
     const { client, wrap, model } = fixture()
-    const usage = create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, claude: create(ClaudeUsageSchema, { windows: [create(ClaudeUsageWindowSchema, { label: '5h', used: 42 }), create(ClaudeUsageWindowSchema, { label: '7d', used: 95 })], atReserve: ['7d'] }) })
+    const usage = create(GetUsageResponseSchema, {
+      quotaStop: 90,
+      minQuota: 10,
+      claude: create(ClaudeUsageSchema, { windows: [create(ClaudeUsageWindowSchema, { label: '5h', used: 42 }), create(ClaudeUsageWindowSchema, { label: '7d', used: 95 })], atReserve: ['7d'] }),
+      // Free models have no percent: they are not drawn.
+      freeLimits: [create(FreeModelLimitSchema, { model: 'opencode/big-pickle-free', hits: 2 })],
+    })
     Object.assign(client, { getUsage: vi.fn(async () => usage) })
     render(wrap(<SidebarFooter />))
+    // One bar for Claude: the 7d window at 95%, with both windows in its value text.
     const meter = await screen.findByRole('meter', { name: 'Claude 7d' })
     expect(meter).toHaveAttribute('aria-valuenow', '95')
-    expect(screen.getByRole('meter', { name: 'Claude 5h' })).toHaveAttribute('aria-valuenow', '42')
-    // The reserve (quota_stop 90) is a line on each bar.
-    expect(screen.getAllByTestId('meter-mark').map((m) => m.style.left)).toEqual(['90%', '90%'])
+    expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('5h: 42% used'))
+    expect(screen.getAllByRole('meter')).toHaveLength(1)
+    expect(screen.getByRole('listitem')).toHaveTextContent('95%')
+    expect(screen.queryByText('Free models')).toBeNull()
+    // The reserve (quota_stop 90) is a line on the bar.
+    expect(screen.getAllByTestId('meter-mark').map((m) => m.style.left)).toEqual(['90%'])
     await userEvent.click(screen.getByRole('button', { name: /Quota: open usage and cost/ }))
     expect(model.store.getState().usageOpen).toBe(true)
+  })
+
+  it('lists every window of a CLI in the row\'s tip', async () => {
+    const { client, wrap } = fixture()
+    Object.assign(client, { getUsage: vi.fn(async () => create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, claude: create(ClaudeUsageSchema, { windows: [create(ClaudeUsageWindowSchema, { label: '5h', key: 'five_hour', used: 42 }), create(ClaudeUsageWindowSchema, { label: '7d', key: 'seven_day', used: 10 })] }) })) })
+    render(wrap(<SidebarFooter />))
+    const row = (await screen.findByRole('listitem'))
+    await userEvent.hover(row)
+    const tip = await screen.findByText(/Claude 7d: 10% used/)
+    expect(tip.parentElement).toHaveTextContent('Claude 5h: 42% used')
   })
 
   it('shows bars where the quota will be while the first reading is on its way, then the meters', async () => {
@@ -1411,11 +1431,11 @@ describe('SidebarFooter', () => {
     const { client, wrap, model } = fixture()
     Object.assign(client, { getUsage: vi.fn(async () => create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, agyRows: [create(AgyUsageRowSchema, { group: 'Gemini 4 Neon', label: 'Neon', left: 40, resets: '3h45m' }), create(AgyUsageRowSchema, { group: 'Gemini 4 Neon', label: 'Neon', left: 70, resets: '12:00' })], agyTiers: [{ tier: 'strong', model: 'neon', hasLeft: true, left: 40, notes: [] }] })) })
     const { unmount } = render(wrap(<SidebarFooter />))
-    const meters = await screen.findAllByRole('meter')
-    // Two bars of one label name their group.
-    expect(meters.map((m) => m.getAttribute('aria-label'))).toEqual(['agy Gemini 4 Neon Neon', 'agy Gemini 4 Neon Neon'])
-    expect(meters[0]).toHaveAttribute('aria-valuetext', expect.stringContaining('resets in 3h45m'))
-    expect(meters[1]).toHaveAttribute('aria-valuetext', expect.stringContaining('resets 12:00'))
+    // One bar, the fullest row (the 3h45m one, 60% used); both resets are in its value text.
+    const meter = await screen.findByRole('meter')
+    expect(meter).toHaveAttribute('aria-label', 'agy Gemini 4 Neon Neon')
+    expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('resets in 3h45m'))
+    expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('resets 12:00'))
     unmount()
     Object.assign(client, { getUsage: vi.fn(async () => { throw new Error('[unimplemented] no such action') }) })
     render(wrap(<SidebarFooter />))
@@ -1597,33 +1617,50 @@ describe('ModelControl and vendor icons', () => {
     const { host, a, wrap, client } = control()
     render(wrap(<ModelPicker host={host} agent={a} />))
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    // The provider's models and the efforts; the current ones are marked. One provider, so no provider row.
-    expect(await screen.findByRole('radio', { name: 'Sonnet' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('button', { name: 'high' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('group', { name: 'Provider' })).toBeNull()
-    await userEvent.click(screen.getByRole('radio', { name: 'Opus' }))
+    // One provider: its models are the top level, the current one marked; the effort is a submenu with its current one marked.
+    expect(await screen.findByRole('menuitemradio', { name: 'Sonnet' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitem', { name: /^Effort/ })).toHaveTextContent('high')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Opus' }))
     await waitFor(() => expect(client.switchAgent).toHaveBeenCalledTimes(1))
     expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ agent: 'c1', tier: '', model: 'opus', effort: '', next: false })
 
-    await userEvent.click(screen.getByRole('button', { name: 'low' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Effort/ }))
+    expect(await screen.findByRole('menuitemradio', { name: 'high' })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'low' }))
     await waitFor(() => expect(client.switchAgent).toHaveBeenCalledTimes(2))
     expect(client.switchAgent.mock.calls[1]![0]).toMatchObject({ tier: '', model: '', effort: 'low' })
     // The effort already chosen is not sent again.
-    await userEvent.click(screen.getByRole('button', { name: 'high' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Effort/ }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'high' }))
     expect(client.switchAgent).toHaveBeenCalledTimes(2)
   })
 
-  it('offers a provider row when the models come from more than one, and lists that provider\'s models', async () => {
+  it('opens a provider\'s models in a second menu when the models come from more than one', async () => {
     const { host, a, wrap, client } = control({ kind: 'agy', model: 'neon', effort: '' })
     client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: ['neon', 'hydrogen', 'opus'].map((family) => create(ModelFamilyEntrySchema, { family })) })] }))
     render(wrap(<ModelPicker host={host} agent={a} />))
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    const providers = await screen.findByRole('group', { name: 'Provider' })
-    expect(within(providers).getByRole('button', { name: 'Google Gemini' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(screen.getByRole('radiogroup', { name: 'Model' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Neon', 'Hydrogen'])
-    await userEvent.click(within(providers).getByRole('button', { name: 'Anthropic Claude' }))
-    expect(within(screen.getByRole('radiogroup', { name: 'Model' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Opus'])
-    await userEvent.click(screen.getByRole('radio', { name: 'Opus' }))
+    // The top level: a row per provider (the agent's own first, with its model as a hint), then the effort.
+    const gemini = await screen.findByRole('menuitem', { name: /Google Gemini/ })
+    expect(gemini).toHaveTextContent('Neon')
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
+    await userEvent.hover(gemini)
+    expect((await screen.findAllByRole('menuitemradio')).map((r) => r.textContent)).toEqual(['Neon', 'Hydrogen'])
+    expect(screen.getByRole('menuitemradio', { name: 'Neon' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('chooses a provider\'s model by the keyboard alone: open, Down to the provider (the second), Right into its models, Enter', async () => {
+    const { host, a, wrap, client } = control({ kind: 'agy', model: 'neon', effort: '' })
+    client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: ['neon', 'hydrogen', 'opus'].map((family) => create(ModelFamilyEntrySchema, { family })) })] }))
+    render(wrap(<ModelPicker host={host} agent={a} />))
+    screen.getByRole('button', { name: /^Model: / }).focus()
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('menuitem', { name: /Anthropic Claude/ })
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowRight}')
+    expect((await screen.findAllByRole('menuitemradio')).map((r) => r.textContent)).toEqual(['Opus'])
+    await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(client.switchAgent.mock.calls[0]![0]).toMatchObject({ model: 'opus' }))
   })
   it('"Other model…" asks for a model id the host does not list and switches to it', async () => {
@@ -1631,7 +1668,7 @@ describe('ModelControl and vendor icons', () => {
     client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [] }))
     render(wrap(<ModelPicker host={host} agent={a} />))
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Other model…' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Other model…' }))
     const send = await screen.findByRole('button', { name: 'Switch' })
     expect(send).toBeDisabled()
     await userEvent.type(screen.getByRole('textbox', { name: 'Model' }), ' claude-opus-5-5 ')
@@ -1666,8 +1703,8 @@ describe('ModelControl and vendor icons', () => {
     client.checkModels.mockResolvedValue(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'claude', listed: [create(ModelFamilyEntrySchema, { family: 'gpt-5' }), create(ModelFamilyEntrySchema, { family: 'gpt-5-codex' })] })] }))
     render(wrap(<ModelPicker host={host} agent={a} />))
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    expect(await screen.findByRole('radio', { name: 'GPT 5 Codex' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: 'GPT 5' })).toHaveAttribute('aria-checked', 'false')
+    expect(await screen.findByRole('menuitemradio', { name: 'GPT 5 Codex' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: 'GPT 5' })).toHaveAttribute('aria-checked', 'false')
   })
   it('reads the host\'s models when the chip is used, not before, and shows the host\'s refusal as a toast', async () => {
     const { host, a, wrap, client, model } = control()
@@ -1676,7 +1713,7 @@ describe('ModelControl and vendor icons', () => {
     expect(client.checkModels).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
     await waitFor(() => expect(client.checkModels).toHaveBeenCalledTimes(1))
-    await userEvent.click(await screen.findByRole('radio', { name: 'Opus' }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Opus' }))
     await waitFor(() => expect(model.store.getState().notices.map((n) => n.text)).toEqual(['app-c already runs on sonnet at high effort']))
   })
 
@@ -1689,10 +1726,10 @@ describe('ModelControl and vendor icons', () => {
     screen.getByRole('button', { name: /^Model: / }).focus()
     await userEvent.keyboard('{Enter}')
     expect(client.checkModels).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('status', { name: 'Reading the models' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
     resolve(kinds)
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Reading the models' })).toBeNull())
-    expect(await screen.findByRole('radio', { name: 'Opus' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull())
+    expect(await screen.findByRole('menuitemradio', { name: 'Opus' })).toBeInTheDocument()
   })
 
   it('ignores a models read whose key another read replaced before its answer came', async () => {
@@ -1713,15 +1750,15 @@ describe('ModelControl and vendor icons', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(screen.getByRole('status', { name: 'Reading the models' })).toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: 'Old Opus' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Reading the models' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'Old Opus' })).toBeNull()
     resolveNew(create(CheckModelsResponseSchema, { kinds: [create(KindModelsSchema, { kind: 'agy', listed: [create(ModelFamilyEntrySchema, { family: 'new-sonnet' })] })] }))
     await act(async () => {
       await Promise.resolve()
     })
-    expect(screen.queryByRole('status', { name: 'Reading the models' })).toBeNull()
-    expect(screen.getByRole('radio', { name: 'New Sonnet' })).toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: 'Old Opus' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Reading the models' })).toBeNull()
+    expect(screen.getByRole('menuitemradio', { name: 'New Sonnet' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio', { name: 'Old Opus' })).toBeNull()
   })
 
   it('asks the host for its models again when the first answer failed', async () => {
@@ -1730,7 +1767,7 @@ describe('ModelControl and vendor icons', () => {
     render(wrap(<ModelPicker host={host} agent={a} />))
     const chip = screen.getByRole('button', { name: /^Model: / })
     await userEvent.click(chip) // the hover's read fails; the click asks again
-    expect(await screen.findByRole('radio', { name: 'Opus' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitemradio', { name: 'Opus' })).toBeInTheDocument()
     expect(client.checkModels.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 
@@ -1740,8 +1777,8 @@ describe('ModelControl and vendor icons', () => {
     host.store.setState({ settings: { 'tiers.claude.strong.model': create(SettingDescriptor, { key: 'tiers.claude.strong.model', value: fromJson(ValueSchema, ['opus', 'sonnet']) }) } })
     render(wrap(<ModelPicker host={host} agent={a} />))
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    expect(await screen.findByRole('radio', { name: 'Opus' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Sonnet' })).toHaveAttribute('aria-checked', 'true')
+    expect(await screen.findByRole('menuitemradio', { name: 'Opus' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitemradio', { name: 'Sonnet' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('has no picker to use for a read-only device or a stopped agent', () => {
@@ -2213,7 +2250,7 @@ describe('ChatView', () => {
     render(ui)
     await userEvent.type(await screen.findByRole('textbox', { name: 'Prompt' }), 'a draft')
     await userEvent.click(screen.getByRole('button', { name: /^Model: / }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Other model…' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Other model…' }))
     await userEvent.type(await screen.findByRole('textbox', { name: 'Model' }), 'claude-opus-5-5{Enter}')
     await waitFor(() => expect(switchAgent).toHaveBeenCalledTimes(1))
     expect(promptAgent).not.toHaveBeenCalled()
@@ -2393,6 +2430,22 @@ describe('ChatView', () => {
     const event = within(list).getByText('Background command "go test" completed (exit code 0)')
     expect(event).toHaveAttribute('data-kind', 'event')
     expect(event.closest('[data-kind="user"]')).toBeNull()
+  })
+
+  it('shows when a prompt and a reply were said, muted and always, with the full date and time as its title', async () => {
+    const at = new Date()
+    at.setHours(14, 32, 0, 0)
+    const old = new Date(2024, 0, 5, 9, 15)
+    const read = vi.fn(async () => res([create(TranscriptEntrySchema, { id: 'u', kind: TranscriptKind.USER, text: 'fix it', time: timestampFromMs(old.getTime()) }), create(TranscriptEntrySchema, { id: 'a', kind: TranscriptKind.ASSISTANT, text: 'Done.', time: timestampFromMs(at.getTime()) })]))
+    const { ui } = chat({ read })
+    render(ui)
+    const list = await screen.findByRole('list', { name: 'Conversation' })
+    const reply = within(list).getByText('Done.').closest('[data-kind="assistant"]')! as HTMLElement
+    const today = reply.querySelector('time')!
+    expect(today).toHaveTextContent(/^0?2:32 PM$|^14:32$/)
+    expect(today).toHaveAttribute('title', at.toLocaleString())
+    const prompt = within(list).getByText('fix it').closest('[data-kind="user"]')! as HTMLElement
+    expect(prompt.querySelector('time')).toHaveTextContent(/Jan 5, 2024/)
   })
 
   it('quotes a reply into the composer, copies it, and shimmers a tool run the agent is still at', async () => {

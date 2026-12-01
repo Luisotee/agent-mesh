@@ -56,11 +56,15 @@ export const MODES: Array<{ id: Mode; label: string; hint: string }> = [
 
 export const isMode = (m: string): m is Mode => m === 'budget' || m === 'balanced' || m === 'quality'
 
-/** Where the effective mode comes from, in words: the host's `source` is `run`, `project <repo>` or `host`. */
-export function modeSourceText(source: string): string {
+/**
+ * Where the effective mode comes from, in words: the host's `source` is `run`, `project <repo>` or `host`. A run without a mode of
+ * its own says the value it follows and whose it is (`project` is the project's name).
+ */
+export function modeSourceText(source: string, mode = '', project = ''): string {
   if (source === 'run') return 'Set for this run'
-  if (source.startsWith('project')) return 'From the project'
-  return 'From the host default'
+  const value = MODES.find((m) => m.id === mode)?.label
+  const from = source.startsWith('project') ? `the ${project || 'project'} project's default` : 'the host default'
+  return value ? `${value}, from ${from}` : `From ${from}`
 }
 
 /** A project's own mode as the select's value (`inherit` for none). */
