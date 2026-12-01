@@ -1393,7 +1393,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err := d.mayLaunch(tx.Reader, "agent "+name, agent.Id, capShared(ctx)...); err != nil {
 			return err
 		}
-		if err := d.checkMCPLease(tx.Reader, agent.Mcp, agent.Id, tx.Actor); err != nil {
+		leaseServers, err := d.leaseNames(tx.Reader, agent.Mcp, agent.McpAll)
+		if err != nil {
+			return err
+		}
+		if err := d.checkMCPLease(tx.Reader, leaseServers, agent.Id, tx.Actor); err != nil {
 			return err
 		}
 		if err := tx.PutAgent(agent); err != nil {
