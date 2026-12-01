@@ -18,6 +18,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+	"google.golang.org/protobuf/proto"
 )
 
 // hostLinkFile is one paired host's link as kept beside the state dir: the device token this daemon holds for the
@@ -99,6 +100,20 @@ func hostByRef(r store.Reader, ref string) (*v1.Host, error) {
 
 // AddHost redeems a host link (`mesh pair --for-host` on the other host) and records that host here.
 func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error) {
+	if err := requireHostDevice(ctx, "pair a host"); err != nil {
+		return nil, err
+	}
+	// A retry of an applied add must replay its answer without redeeming the one-time link again: the token is
+	// spent by then, so the network work would fail before the write could find the stored response.
+	if replay, done, err := d.replayedMutation(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceAddHostProcedure); err != nil {
+		return nil, err
+	} else if done {
+		out := &v1.AddHostResponse{}
+		if err := proto.Unmarshal(replay, out); err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	p, err := pairing.ParseURI(strings.TrimSpace(req.Msg.Uri))
 	if err != nil {
 		return nil, invalid("%v", err)
@@ -196,6 +211,9 @@ func validHostID(id string) bool {
 
 // ListHosts lists the paired hosts, newest first. It carries no secret.
 func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error) {
+	if err := requireHostDevice(ctx, "list paired hosts"); err != nil {
+		return nil, err
+	}
 	hosts, err := d.store.Read(ctx).ListHosts()
 	if err != nil {
 		return nil, err
@@ -205,8 +223,11 @@ func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHost
 
 // RemoveHost forgets a paired host and its link. The other host keeps this one's device until it is revoked there.
 func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveHostRequest]) (*connect.Response[v1.RemoveHostResponse], error) {
+	if err := requireHostDevice(ctx, "remove a paired host"); err != nil {
+		return nil, err
+	}
 	out := &v1.RemoveHostResponse{}
-	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
+	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRemoveHostProcedure, out, func(t *store.Tx) error {
 		h, err := hostByRef(t.Reader, req.Msg.Host)
 		if err != nil {
 			return err
@@ -220,13 +241,19 @@ func (d *Daemon) RemoveHost(ctx context.Context, req *connect.Request[v1.RemoveH
 	if err != nil {
 		return nil, err
 	}
-	_ = os.Remove(d.paths.HostLink(out.HostId))
+	if !replayed {
+		_ = os.Remove(d.paths.HostLink(out.HostId))
+	}
 	return connect.NewResponse(out), nil
 }
 
-// PingHost checks a paired host and records what it answered. A host that does not answer is recorded as
-// unreachable with why, and the call fails with the same reason.
+// PingHost checks a paired host and records what it answered. A host that does not answer is reported as
+// unreachable with why and the call fails with the same reason; nothing is stored for a failure, so a retry
+// dials again instead of replaying the failure.
 func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostRequest]) (*connect.Response[v1.PingHostResponse], error) {
+	if err := requireHostDevice(ctx, "ping a paired host"); err != nil {
+		return nil, err
+	}
 	read := d.store.Read(ctx)
 	h, err := hostByRef(read, req.Msg.Host)
 	if err != nil {
@@ -248,6 +275,7 @@ func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostR
 	if pingErr != nil {
 		out.Host.Unreachable = true
 		out.Host.LastError = pingErr.Error()
+		return nil, failedPrecondition("host %s is unreachable: %v", h.Name, pingErr)
 	} else {
 		out.Host.Unreachable = false
 		out.Host.LastError = ""
@@ -280,9 +308,6 @@ func (d *Daemon) PingHost(ctx context.Context, req *connect.Request[v1.PingHostR
 	if werr != nil {
 		return nil, werr
 	}
-	if pingErr != nil {
-		return nil, failedPrecondition("host %s is unreachable: %v", h.Name, pingErr)
-	}
 	return connect.NewResponse(out), nil
 }
 
@@ -302,7 +327,7 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 	}
 	token := auth.NewToken()
 	out := &v1.CreateGuestRunResponse{}
-	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateGuestRunProcedure, out, func(t *store.Tx) error {
+	replayed, err := d.writeRedacted(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceCreateGuestRunProcedure, out, func(t *store.Tx) error {
 		var run *v1.Run
 		for try := 0; ; try++ {
 			run = &v1.Run{Id: ids.New("r", 6), Title: title, Status: v1.RunStatus_RUN_STATUS_OPEN,
@@ -348,9 +373,37 @@ func (d *Daemon) CreateGuestRun(ctx context.Context, req *connect.Request[v1.Cre
 		out.Run, out.Agent, out.Token = run, agent, token
 		out.HostId, out.HostName = d.daemonID, d.hostName
 		return nil
+	}, func(m proto.Message) proto.Message {
+		// The bridge root token is a secret: keep the idempotency record, not the token, as CreatePairing does.
+		r := proto.Clone(m).(*v1.CreateGuestRunResponse)
+		r.Token = ""
+		return r
 	})
 	if err != nil {
 		return nil, err
 	}
+	if replayed && out.Token == "" {
+		return nil, failedPrecondition("the guest run was already created: its token cannot be issued again")
+	}
 	return connect.NewResponse(out), nil
+}
+
+// replayedMutation returns the stored response of an applied write by this actor and whether it was found.
+func (d *Daemon) replayedMutation(ctx context.Context, meta *v1.RequestMeta, procedure string) ([]byte, bool, error) {
+	actor := auth.ActorFrom(ctx)
+	mid := meta.GetMutationId()
+	if actor == nil || mid == "" {
+		return nil, false, nil
+	}
+	proc, raw, err := d.store.Read(ctx).Mutation(actor.Id, mid)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if proc != procedure {
+		return nil, false, reusedMutation(mid, proc)
+	}
+	return raw, true, nil
 }

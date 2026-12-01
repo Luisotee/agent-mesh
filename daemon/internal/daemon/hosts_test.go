@@ -198,6 +198,17 @@ func TestGuestRunActsAsBridgeRootUnderItsScope(t *testing.T) {
 	if err != nil || len(agents.Msg.Agents) != 1 || !agents.Msg.Agents[0].Bridge {
 		t.Fatalf("guest run agents = %+v, %v", agents, err)
 	}
+	// A retry replays the stored response, whose token was scrubbed from the mutation record: the token is not
+	// handed out again, and no second guest run is created.
+	if _, err := asHost.CreateGuestRun(context.Background(), connect.NewRequest(&v1.CreateGuestRunRequest{
+		Meta: meta("guest-run"), Title: "remote work", Name: "bridge", About: "from A",
+	})); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("replayed CreateGuestRun = %v, want FailedPrecondition", err)
+	}
+	runsAgain, err := b.device.Mesh.ListRuns(context.Background(), connect.NewRequest(&v1.ListRunsRequest{}))
+	if err != nil || len(runsAgain.Msg.Runs) != len(runs.Msg.Runs) {
+		t.Fatalf("replay made a second guest run: %d, want %d (%v)", len(runsAgain.Msg.Runs), len(runs.Msg.Runs), err)
+	}
 }
 
 // Revoking a paired host must also revoke the guest-run ROOT tokens it minted: otherwise the host keeps root

@@ -425,12 +425,17 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 				return err
 			}
 			// What the device queued for later (held tasks) goes with its token: it would be sent in its name.
+			// A guest run's bridge root queued them in the host's name too, so its held tasks go as well.
+			revoked := map[string]bool{id: true}
+			for _, g := range guests {
+				revoked[g] = true
+			}
 			held, err := tx.Reader.HeldTasks("")
 			if err != nil {
 				return err
 			}
 			for _, h := range held {
-				if h.From.GetId() == id {
+				if revoked[h.From.GetId()] {
 					if err := tx.DeleteHeldTask(h.Id); err != nil {
 						return err
 					}
