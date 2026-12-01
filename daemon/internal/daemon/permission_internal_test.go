@@ -30,6 +30,15 @@ func TestNeverForwardFindsADeployingCommandsSubcommandAfterItsFlags(t *testing.T
 		{"helm -n prod list", false},
 		{"kubectl get pods; terraform plan", false},
 		{"go test ./...", false},
+		// A heredoc read as text is no command: a script that edits a test about "deploy" is no deploy.
+		{"python3 - <<'E'\nsrc = 'a deploy or publish'\nE\ngo test ./...", false},
+		{"cat > notes.md <<EOF\nwe publish on friday\nEOF", false},
+		{"cat <<-'X'\n\tdeploy\n\tX\n", false},
+		// What follows the heredoc still counts, and so does a heredoc a shell runs, or one never closed.
+		{"python3 - <<'E'\nprint(1)\nE\nnpm publish", true},
+		{"bash <<EOF\nnpm publish\nEOF", true},
+		{"ssh host <<EOF\nkubectl apply -f x\nEOF", true},
+		{"python3 - <<'E'\nsubprocess.run('deploy')", true},
 	} {
 		got := neverForward(wt, "", "Bash", tc.cmd)
 		if (got != "") != tc.kept {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -202,6 +203,56 @@ var deploySubcommands = map[string]map[string]bool{
 	"helm":      {"install": true, "upgrade": true, "uninstall": true},
 }
 
+var heredocStartRE = regexp.MustCompile(`<<(-?)\s*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([A-Za-z_][A-Za-z0-9_]*))`)
+
+// shellHeredocReaders are the commands whose heredoc is run, not read as text: its body stays in the scan.
+var shellHeredocReaders = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "ssh": true, "eval": true, "source": true, ".": true, "xargs": true}
+
+// withoutDataHeredocs drops the body of each heredoc whose command only reads it as text (a `python3 - <<'E'` script,
+// `cat <<EOF`), so a deploy word in the text (a test that names "deploy") is not a deploy. A heredoc fed to a shell is
+// run, so its body stays; so does one with no closing line (a body that can't be told from commands).
+func withoutDataHeredocs(cmd string) string {
+	if !strings.Contains(cmd, "<<") {
+		return cmd
+	}
+	lines := strings.Split(cmd, "\n")
+	var out []string
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
+		out = append(out, line)
+		m := heredocStartRE.FindStringSubmatch(line)
+		if m == nil || strings.Contains(line, "<<<") {
+			continue
+		}
+		tag := m[2] + m[3] + m[4]
+		end := -1
+		for j := i + 1; j < len(lines); j++ {
+			l := strings.TrimRight(lines[j], "\r")
+			if m[1] == "-" {
+				l = strings.TrimLeft(l, "\t")
+			}
+			if l == tag {
+				end = j
+				break
+			}
+		}
+		if end < 0 {
+			continue
+		}
+		run := false
+		for _, w := range strings.FieldsFunc(line[:strings.Index(line, "<<")], func(r rune) bool { return strings.ContainsRune(" \t;&|()\"'`$", r) }) {
+			if shellHeredocReaders[filepath.Base(w)] {
+				run = true
+			}
+		}
+		if run {
+			continue
+		}
+		i = end // the body and its closing line are text
+	}
+	return strings.Join(out, "\n")
+}
+
 // neverForward says why a prompt is never passed to the root, or "": the outward actions PROTOCOL's rule 11
 // keeps for the user (a push, a merge or another write to the remote, a deploy or a publish) and a file write
 // outside the agent's worktree (its run's own dir, where its reports, plans and notes go, is not outside). Those prompts stay on the agent's screen for the person there, whatever the
@@ -215,7 +266,7 @@ func neverForward(worktree, runDir, tool, summary string) string {
 		// Per shell segment: a deploying command and, anywhere after it in the segment, one of its subcommands
 		// (`kubectl -n prod apply`, `terraform -chdir=infra apply`): the safe side of a flag's value being the
 		// subcommand's name.
-		for _, seg := range strings.FieldsFunc(summary, func(r rune) bool { return strings.ContainsRune(";&|\n()", r) }) {
+		for _, seg := range strings.FieldsFunc(withoutDataHeredocs(summary), func(r rune) bool { return strings.ContainsRune(";&|\n()", r) }) {
 			words := strings.FieldsFunc(seg, func(r rune) bool { return strings.ContainsRune(" \t\r<>\"'`$", r) })
 			for i, w := range words {
 				base := filepath.Base(w)
