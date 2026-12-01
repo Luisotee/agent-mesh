@@ -275,3 +275,16 @@ export function waitingCount(rows: WaitingRow[], permissions: Array<{ agentId: s
   const items = joinWaiting(rows, runs, agents).filter((w) => !(w.kind === 'input' && held.has(w.agent.id)))
   return items.length + permissions.filter((p) => agents[p.agentId] && !heldForLead(p)).length
 }
+
+/**
+ * When a message was said, compact for the chat: the time of day ("14:32") for today, the day and time ("Nov 30, 14:32") for an
+ * earlier day, with the year when it is not this one. Local time, in the system's own format; the full date and time is the
+ * element's title.
+ */
+export function messageTime(at: number, now: number): string {
+  const d = new Date(at)
+  const n = new Date(now)
+  const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], time)
+  return d.toLocaleString([], { month: 'short', day: 'numeric', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }), ...time })
+}

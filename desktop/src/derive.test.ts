@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
-import { buildTrees, isLead, roleLabel, knownRepos, messagesOf, repoName, sameRepo, statusSentence, joinWaiting, waitingCount, waitingTarget } from './derive'
+import { buildTrees, isLead, roleLabel, knownRepos, messageTime, messagesOf, repoName, sameRepo, statusSentence, joinWaiting, waitingCount, waitingTarget } from './derive'
 import { AgentWaitKind, AgentWaitSchema, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import { AgentRole, AgentSchema, AgentState, MessageSchema, MessageType, RunSchema, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
 
@@ -165,5 +165,16 @@ describe('a plain agent', () => {
     const plain = a('p', { role: AgentRole.ROOT, plain: true })
     expect([isLead(root), isLead(plain), isLead(a('w', { role: AgentRole.WORKER }))]).toEqual([true, false, false])
     expect([roleLabel(root), roleLabel(plain)]).toEqual(['lead', 'agent'])
+  })
+})
+
+describe('messageTime', () => {
+  const now = new Date(2026, 11, 1, 18, 0).getTime()
+  it('is the time of day for today, the day and time for an earlier day, with the year for another year', () => {
+    expect(messageTime(new Date(2026, 11, 1, 14, 32).getTime(), now)).toMatch(/^0?2:32 PM$|^14:32$/)
+    const earlier = messageTime(new Date(2026, 10, 30, 9, 5).getTime(), now)
+    expect(earlier).toMatch(/Nov/)
+    expect(earlier).not.toMatch(/2026/)
+    expect(messageTime(new Date(2025, 11, 31, 23, 59).getTime(), now)).toMatch(/2025/)
   })
 })

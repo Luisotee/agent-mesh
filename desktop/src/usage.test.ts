@@ -1,9 +1,9 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
-import { AgyUsageRowSchema, ClaudeUsageSchema, ClaudeUsageWindowSchema, GetUsageResponseSchema } from './gen/agentmesh/v1/mesh_pb'
+import { AgyUsageRowSchema, ClaudeUsageSchema, ClaudeUsageWindowSchema, FreeModelLimitSchema, GetUsageResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { GetCostResponseSchema } from './gen/agentmesh/v1/report_pb'
-import { costView, quotaSections, resetText, tokens, usageView } from './usage'
+import { costView, quotaSections, quotaWorst, resetText, tokens, usageView, type QuotaLine } from './usage'
 
 const NOW = new Date('2026-11-26T12:00:00Z')
 
@@ -222,6 +222,20 @@ describe("the footer's quota sections", () => {
       agyTiers: [{ tier: 'light', model: 'flash', hasLeft: true, left: 70, group: 'Gemini Models', label: 'Weekly Limit Remaining', notes: [] }],
     })
     expect(quotaSections(real).sections.map((s) => [s.name, s.lines.map((l) => [l.label, l.used])])).toEqual([['agy', [['Weekly Limit Remaining', 30]]]])
+  })
+
+  it('leaves the free models out: they have no percent to draw', () => {
+    const u = base({ freeLimits: [create(FreeModelLimitSchema, { model: 'opencode/big-pickle-free', hits: 2 })] })
+    expect(quotaSections(u).sections.map((s) => s.name)).toEqual(['Claude', 'agy'])
+  })
+
+  it('draws a provider from its worst window: used up, then at the reserve or kept for reviews, then the fullest', () => {
+    const line = (label: string, used: number, over: Partial<QuotaLine> = {}): QuotaLine => ({ label, title: label, used, atReserve: false, reserve: 90, reviewsOnly: false, ...over })
+    expect(quotaWorst([line('5h', 20), line('7d', 40)]).label).toBe('7d')
+    expect(quotaWorst([line('5h', 20, { atReserve: true }), line('7d', 60)]).label).toBe('5h')
+    expect(quotaWorst([line('5h', 30, { reviewsOnly: true }), line('7d', 60)]).label).toBe('5h')
+    expect(quotaWorst([line('5h', 100, { atReserve: true }), line('7d', 95, { atReserve: true })]).label).toBe('5h')
+    expect(quotaWorst([line('only', 0)]).label).toBe('only')
   })
 
   it('has no sections when the host has no reading', () => {
