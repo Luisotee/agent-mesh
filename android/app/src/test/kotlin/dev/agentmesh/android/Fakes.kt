@@ -200,7 +200,7 @@ class RecordingApi : MeshApi {
         return "/v1/shell/$shell?ticket=s${shellTickets.size}"
     }
 
-    override suspend fun openShell(repo: String): dev.agentmesh.gen.agentmesh.v1.Shell {
+    override suspend fun openShell(repo: String, group: String): dev.agentmesh.gen.agentmesh.v1.Shell {
         shellError?.let { throw it }
         opened += repo
         val s = dev.agentmesh.gen.agentmesh.v1.Shell.newBuilder().setId("sh${opened.size}").setRepo(repo).build()
@@ -475,6 +475,37 @@ class RecordingApi : MeshApi {
     /** What each stop, retire, rename and run stop asked, in order ("stop a1", "retire a1", "rename r1 Title", "stop-run r1"). */
     val lifecycle = java.util.Collections.synchronizedList(mutableListOf<String>())
     @Volatile var failLifecycle: Exception? = null
+
+    /** The run's held work, the reserve and the plugins as the host would keep them; each change is also in [lifecycle]. */
+    @Volatile var backlog: List<dev.agentmesh.gen.agentmesh.v1.BacklogItem> = emptyList()
+    @Volatile var overReserve = false
+    @Volatile var plugins: List<dev.agentmesh.gen.agentmesh.v1.Plugin> = emptyList()
+    @Volatile var overview: dev.agentmesh.gen.agentmesh.v1.RunOverview = dev.agentmesh.gen.agentmesh.v1.RunOverview.getDefaultInstance()
+
+    override suspend fun getRunOverview(runId: String, sinceSeq: Long) = overview
+    override suspend fun listBacklog(runId: String) = backlog
+    override suspend fun removeBacklogItem(id: String) { failLifecycle?.let { throw it }; lifecycle += "backlog-remove $id"; backlog = backlog.filter { it.id != id } }
+    override suspend fun requestBacklogStart(id: String): dev.agentmesh.gen.agentmesh.v1.BacklogItem {
+        failLifecycle?.let { throw it }
+        lifecycle += "backlog-start $id"
+        backlog = backlog.map { if (it.id == id) it.toBuilder().setRequestedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(System.currentTimeMillis() / 1000)).build() else it }
+        return backlog.first { it.id == id }
+    }
+    override suspend fun setReserve(runId: String, mode: String): dev.agentmesh.gen.agentmesh.v1.SetReserveResponse {
+        if (mode.isNotEmpty()) { lifecycle += "reserve $runId $mode"; overReserve = mode == "off" }
+        return dev.agentmesh.gen.agentmesh.v1.SetReserveResponse.newBuilder().setOverReserve(overReserve)
+            .setSummary(if (overReserve) "reserve off: new tasks allowed past the plan reserves" else "reserve on: new tasks stop at claude 80%/90%").build()
+    }
+    override suspend fun listPlugins() = plugins
+    override suspend fun installPlugin(source: String, ref: String): dev.agentmesh.gen.agentmesh.v1.Plugin {
+        failLifecycle?.let { throw it }
+        lifecycle += "plugin-install $source $ref"
+        val p = dev.agentmesh.gen.agentmesh.v1.Plugin.newBuilder().setName("fresh").setSource(source).build()
+        plugins = plugins + p
+        return p
+    }
+    override suspend fun removePlugin(name: String) { failLifecycle?.let { throw it }; lifecycle += "plugin-remove $name"; plugins = plugins.filter { it.name != name } }
+    override suspend fun resumeAgent(agent: String) { failLifecycle?.let { throw it }; lifecycle += "resume $agent" }
 
     override suspend fun stopAgent(agent: String) { failLifecycle?.let { throw it }; lifecycle += "stop $agent" }
     override suspend fun retireAgent(agent: String) { failLifecycle?.let { throw it }; lifecycle += "retire $agent" }

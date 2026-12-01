@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AgentRole, AgentSchema, AgentState, RunSchema, RunStatus } from './gen/agentmesh/v1/types_pb'
-import { buildHosts, buildProjects, groupsOf, helpersLabel, leadRows, type SidebarHost } from './sidebar'
+import { buildHosts, buildProjects, filterSections, groupsOf, helpersLabel, leadRows, type SidebarHost } from './sidebar'
 
 const agent = (id: string, o: Parameters<typeof create<typeof AgentSchema>>[1] = {}) => create(AgentSchema, { id, name: id, runId: 'r1', repo: '/p/app', role: AgentRole.WORKER, state: AgentState.IDLE, createdAt: timestampFromMs(1000), ...o })
 const run = (id: string, o: Parameters<typeof create<typeof RunSchema>>[1] = {}) => create(RunSchema, { id, title: id, status: RunStatus.OPEN, ...o })
@@ -162,12 +162,12 @@ describe('buildHosts', () => {
     host(
       [
         agent('s', { role: AgentRole.ROOT, runId: 'rs', repo: '/state/setup' }),
-        agent('c', { role: AgentRole.ROOT, runId: 'r1', repo: '/p/curupira' }),
-        agent('k', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/castanha' }),
+        agent('c', { role: AgentRole.ROOT, runId: 'r1', repo: '/p/shop-api' }),
+        agent('k', { role: AgentRole.ROOT, runId: 'r2', repo: '/p/shop-web' }),
         agent('o', { role: AgentRole.ROOT, runId: 'r3', repo: '/p/other' }),
       ],
       [setupRun, run('r1', { createdAt: timestampFromMs(100) }), run('r2', { createdAt: timestampFromMs(200) }), run('r3', { createdAt: timestampFromMs(300) })],
-      { groups: { fleet: ['/p/curupira', '/p/castanha', '/p/fleetview'] } },
+      { groups: { fleet: ['/p/shop-api', '/p/shop-web', '/p/admin-web'] } },
     ),
   ]
 
@@ -181,15 +181,15 @@ describe('buildHosts', () => {
     const [h] = buildHosts(hosts(), {})
     expect(h!.groups).toHaveLength(1)
     expect(h!.groups[0]!.name).toBe('fleet')
-    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['curupira', 'castanha', 'fleetview'])
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['shop-api', 'shop-web', 'admin-web'])
     expect(h!.groups[0]!.projects[2]!.runs).toEqual([])
     expect(h!.groups[0]!.newest).toBe(200)
   })
 
   it("heads a super project's tree with the runs its own agents lead from the scratch folder", () => {
-    const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/curupira', '/p/castanha'] } })]
+    const hs = [host([agent('g', { role: AgentRole.ROOT, runId: 'r9', repo: '/state/groups/fleet' })], [run('r9', { createdAt: timestampFromMs(900) })], { groups: { fleet: ['/p/shop-api', '/p/shop-web'] } })]
     const [h] = buildHosts(hs, {})
-    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['fleet', 'curupira', 'castanha'])
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['fleet', 'shop-api', 'shop-web'])
     expect(h!.groups[0]!.projects[0]!.runs).toHaveLength(1)
     expect(h!.projects).toEqual([])
   })
@@ -204,6 +204,54 @@ describe('buildHosts', () => {
     expect(groupsOf({ a: ['/x', '/y'], b: 3, c: ['/z', 4] })).toEqual({ a: ['/x', '/y'], c: ['/z'] })
     expect(groupsOf('x')).toEqual({})
     expect(groupsOf(undefined)).toEqual({})
+  })
+})
+
+describe('filterSections', () => {
+  const sections = () =>
+    buildHosts(
+      [
+        host(
+          [
+            agent('s', { role: AgentRole.ROOT, runId: 'rs', repo: '/state/setup' }),
+            agent('c', { role: AgentRole.ROOT, runId: 'r1', repo: '/p/curupira', name: 'curupira-lead' }),
+            agent('o', { role: AgentRole.ROOT, runId: 'r3', repo: '/p/other', name: 'other-lead' }),
+          ],
+          [run('rs', { setup: true }), run('r1', { title: 'fix the cart', createdAt: timestampFromMs(100) }), run('r3', { title: 'ship', createdAt: timestampFromMs(300) })],
+          { groups: { fleet: ['/p/curupira', '/p/castanha'] } },
+        ),
+      ],
+      {},
+    )
+
+  it('keeps everything for an empty query', () => {
+    const all = sections()
+    expect(filterSections(all, '  ')).toBe(all)
+  })
+
+  it('keeps the projects whose name or path matches, and the members of a super project that match, under their group', () => {
+    const [h] = filterSections(sections(), 'cast')
+    expect(h!.groups.map((g) => [g.name, g.projects.map((p) => p.name)])).toEqual([['fleet', ['castanha']]])
+    expect(h!.projects).toEqual([])
+    expect(h!.setup).toBeUndefined()
+  })
+
+  it('keeps all of a super project whose name matches', () => {
+    const [h] = filterSections(sections(), 'fleet')
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['curupira', 'castanha'])
+  })
+
+  it("finds a project by a run's title, and drops the runs that don't match", () => {
+    const [h] = filterSections(sections(), 'cart')
+    expect(h!.groups[0]!.projects.map((p) => p.name)).toEqual(['curupira'])
+    expect(h!.projects).toEqual([])
+    const [o] = filterSections(sections(), 'ship')
+    expect(o!.projects.map((p) => p.name)).toEqual(['other'])
+  })
+
+  it('keeps the setup chat only for "setup", and drops a host nothing matches in', () => {
+    expect(filterSections(sections(), 'setup')[0]!.setup?.run.id).toBe('rs')
+    expect(filterSections(sections(), 'zzz')).toEqual([])
   })
 })
 

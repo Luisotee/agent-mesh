@@ -22,7 +22,7 @@ const setting = (key: string, type: string, def: unknown, value: unknown = def, 
 function fixture(list: Setting[]) {
   const store = createHostStore()
   store.setState({ settings: Object.fromEntries(list.map((s) => [s.key, s])) })
-  const client = { setSetting: vi.fn(async (_r: unknown) => ({})), resetSetting: vi.fn(async (_r: unknown) => ({})) }
+  const client = { setSetting: vi.fn(async (_r: unknown) => ({})), resetSetting: vi.fn(async (_r: unknown) => ({})), listPlugins: vi.fn(async () => ({ plugins: [] })) }
   const host = { info: { id: 'h', name: 'home', kind: 'state-dir', target: '/s' }, store, client, connection: { retryNow: vi.fn() } } as unknown as HostRuntime
   const model = createAppModel({ hosts: { list: async () => [], fixed: false }, shell: { notify: vi.fn(), setWaiting: vi.fn(), configure: vi.fn(), onNotificationClick: vi.fn(() => () => {}) } } as unknown as DesktopApi)
   const ui = <AppContext.Provider value={model}><SettingsPanel host={host} /></AppContext.Provider>
@@ -80,7 +80,7 @@ describe('SettingsPanel', () => {
     const { ui } = fixture(grouped())
     render(ui)
     const nav = screen.getByRole('navigation', { name: 'Setting groups' })
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Appearance1', 'Shortcuts1', 'Limits and quota2'])
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Appearance1', 'Shortcuts1', 'Limits and quota2', 'Plugins'])
     // The first group shows; another opens from the nav.
     expect(document.querySelector('[data-setting="app.theme"]')).not.toBeNull()
     expect(document.querySelector('[data-setting="quota_stop"]')).toBeNull()
@@ -88,6 +88,17 @@ describe('SettingsPanel', () => {
     const row = document.querySelector('[data-setting="quota_stop"]') as HTMLElement
     expect(within(row).getByText('Stop starting agents at quota')).toBeInTheDocument()
     expect(within(row).getByText('quota_stop')).toBeInTheDocument()
+  })
+
+  it('opens the plugins from the nav in place of a settings group, and a search brings the groups back', async () => {
+    const { ui, client } = fixture(list())
+    render(ui)
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Setting groups' })).getByRole('button', { name: 'Plugins' }))
+    expect(await screen.findByRole('region', { name: 'Plugins' })).toBeInTheDocument()
+    expect(client.listPlugins).toHaveBeenCalled()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter settings' }), 'sound')
+    expect(screen.queryByRole('region', { name: 'Plugins' })).toBeNull()
+    expect(document.querySelector('[data-setting="app.notify.sound"]')).not.toBeNull()
   })
 
   it('folds the advanced settings of a group, and shows them when a search names one', async () => {
