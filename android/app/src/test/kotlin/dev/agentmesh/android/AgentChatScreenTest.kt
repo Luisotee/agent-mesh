@@ -157,7 +157,7 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("tree-rev").assertIsDisplayed()
     }
 
-    @Test fun `the details hold the agents, the facts, a message and Stop, and the cost is read only when opened`() {
+    @Test fun `the details hold the run block, the agents, the facts, a message and Stop`() {
         fresh()
         api.cost = GetCostResponse.newBuilder().setScope("run r1").setTotalTokens(1_200_000).setUsd(4.5).build()
         val rt = host(lead, worker, reviewer)
@@ -168,11 +168,40 @@ class AgentChatScreenTest {
         compose.onNodeWithText("mesh/r1/fix").assertIsDisplayed()
         compose.onNodeWithText("/wt/fix").assertIsDisplayed()
         compose.onNodeWithTag("details-send").assertIsEnabled()
-        assertEquals("the cost is not read until it is opened", emptyList<Pair<String, String>>(), api.costCalls.toList())
-        compose.onNodeWithTag("details-cost").performClick()
+        // The run's block is on top: what it does now, its mode and what it used, read when the sheet opens.
+        compose.onNodeWithTag("run-block").assertIsDisplayed()
         compose.waitUntil(5_000) { api.costCalls.isNotEmpty() }
         assertEquals(listOf("r1" to ""), api.costCalls.toList())
-        compose.onNodeWithText("1.2M tokens · ≈ $4.50 at API prices").assertIsDisplayed()
+    }
+
+    @Test fun `the run block switches the run's mode and its project's, and a read-only device only sees them`() {
+        fresh()
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-quality").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("mode-quality").performScrollTo().performClick()
+        compose.waitUntil(5_000) { api.modeCalls.any { it.first == "quality" } }
+        assertEquals(Triple("quality", "r1", ""), api.modeCalls.single { it.first == "quality" })
+        // The run's own pick says so, and offers to follow the project again.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-inherit").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("mode-inherit").performScrollTo().performClick()
+        compose.waitUntil(5_000) { api.modeCalls.any { it.first == "inherit" } }
+        assertEquals(Triple("inherit", "r1", ""), api.modeCalls.single { it.first == "inherit" })
+        // The project's default is a pick of its own: it names the repo, not the run.
+        compose.onNodeWithTag("project-mode").performScrollTo().performClick()
+        compose.onNodeWithTag("project-mode-budget").performClick()
+        compose.waitUntil(5_000) { api.modeCalls.any { it.first == "budget" } }
+        assertEquals("", api.modeCalls.single { it.first == "budget" }.second)
+    }
+
+    @Test fun `a read-only device sees the run's mode and cannot change it`() {
+        fresh()
+        val rt = host(lead, worker, actor = ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mode-quality").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("mode-quality").performScrollTo().assertIsNotEnabled()
     }
 
     @Test fun `a read-only device sees the details and none of the actions`() {

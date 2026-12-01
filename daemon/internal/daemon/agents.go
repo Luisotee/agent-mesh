@@ -834,6 +834,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 		return nil, err
 	}
 	out := &v1.ReportHookResponse{}
+	// An agent that went on has no prompt waiting: ended first, so the hook that shows it (an OpenCode `permission-ended`,
+	// an agy tool call that ran) is not held back as activity of an agent still waiting on one.
+	d.permissionEnded(a.Id, req.EventName, req.Payload)
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {
@@ -844,6 +847,22 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			return nil
 		}
 		events := dec.Msg.Events
+		if a.Kind != claude.Kind && a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && d.perms.hasFor(a.Id) {
+			// The agent waits on a prompt the daemon holds (agy's tool-call hooks and OpenCode's events say it works on):
+			// only the end of the turn, a failure or a limit moves it off NEEDS_INPUT; the prompt's answer does the rest.
+			kept := make([]*adapterv1.AgentEvent, 0, len(events))
+			for _, ev := range events {
+				if ev.GetActivity() != nil || ev.GetTurnStarted() != nil {
+					continue
+				}
+				kept = append(kept, ev)
+			}
+			events = kept
+		}
+		if a.Kind == opencode.Kind && req.EventName == "permission-ended" && a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT && a.State != v1.AgentState_AGENT_STATE_WORKING {
+			// A prompt answered at the terminal, reported after its turn already ended (an abort): the agent is not working.
+			events = nil
+		}
 		if a.Kind == opencode.Kind && (a.State == v1.AgentState_AGENT_STATE_ERROR || a.State == v1.AgentState_AGENT_STATE_LIMITED) {
 			// A hook's turn end that arrives after its own terminal event (an error, a limit) is the same turn: the
 			// plugin suppresses it and this is the belt for an older one or a raced pair — a late idle never turns a
@@ -872,7 +891,6 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			out.Context = hookText(d.reminderText(ctx, cur, src))
 		}
 	}
-	d.permissionEnded(a.Id, req.EventName, req.Payload) // an agent that went on has no prompt waiting
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
 			// A worker that made its next branch itself: read with git, so after the reply, not before it.

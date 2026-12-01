@@ -1,0 +1,22 @@
+{
+  "id": "evt_0001",
+  "type": "permission.asked",
+  "properties": {
+    "id": "per_0001",
+    "sessionID": "ses_0001",
+    "permission": "bash",
+    "patterns": [
+      "echo perm-ok"
+    ],
+    "metadata": {
+      "command": "echo perm-ok"
+    },
+    "always": [
+      "echo *"
+    ],
+    "tool": {
+      "messageID": "msg_0001",
+      "callID": "call_0001"
+    }
+  }
+}
