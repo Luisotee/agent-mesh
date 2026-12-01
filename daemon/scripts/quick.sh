@@ -73,7 +73,7 @@ for p in "${pkgs[@]}"; do
   if [ "$p" = "$big" ] && [ -z "${QUICK_FULL:-}" ] && [ -z "${QUICK_ALL:-}" ]; then run_big=1; else rest+=("$p"); fi
 done
 failed=0
-if [ ${#rest[@]} -gt 0 ]; then go test "${rest[@]}" "$@" || failed=1; fi
+if [ ${#rest[@]} -gt 0 ]; then go test -parallel "${GO_TEST_PARALLEL:-8}" "${rest[@]}" "$@" || failed=1; fi
 if [ -n "$run_big" ]; then
   names=$({
     { printf '%s\n' "$changed" | grep -E '^internal/daemon/[^/]+\.go$' || true; } | while read -r f; do
@@ -82,7 +82,7 @@ if [ -n "$run_big" ]; then
     done
   } | sort -u | { xargs -r grep -h -o -E '^func Test[A-Za-z0-9_]+' || true; } | sed 's/^func //' | sort -u | paste -sd'|')
   if [ -n "$names" ]; then
-    go test "$big" -run "^($names)\$" "$@" || failed=1
+    go test -parallel "${GO_TEST_PARALLEL:-8}" "$big" -run "^($names)\$" "$@" || failed=1
   else
     echo "quick.sh: internal/daemon: no test file carries the changed files' names (or none changed): left to check.sh; QUICK_FULL=1 runs it whole"
   fi

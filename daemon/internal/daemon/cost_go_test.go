@@ -3,7 +3,6 @@ package daemon_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -31,13 +30,23 @@ func TestCostCarriesOpenCodeProviderDollars(t *testing.T) {
 	if a.Model != goDeepseek {
 		t.Fatalf("started on %q", a.Model)
 	}
-	time.Sleep(200 * time.Millisecond)
-	cost, err := w.device.Mesh.GetCost(ctx, connect.NewRequest(&v1.GetCostRequest{RunId: run.Id}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The row appears once the daemon's poll has read the turn's tokens: wait for it, not a fixed time.
+	var rows []*v1.ModelPhaseCost
+	waitFor(t, "the "+goDeepseek+" cost row", func() bool {
+		cost, err := w.device.Mesh.GetCost(ctx, connect.NewRequest(&v1.GetCostRequest{RunId: run.Id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows = cost.Msg.ByModel
+		for _, m := range rows {
+			if m.Model == goDeepseek {
+				return true
+			}
+		}
+		return false
+	})
 	found := false
-	for _, m := range cost.Msg.ByModel {
+	for _, m := range rows {
 		if m.Model == goDeepseek {
 			found = true
 			// 1M input at $0.15 + 100k output at $0.60 = $0.15 + $0.06.
@@ -47,6 +56,6 @@ func TestCostCarriesOpenCodeProviderDollars(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("no %s row in %v", goDeepseek, cost.Msg.ByModel)
+		t.Fatalf("no %s row in %v", goDeepseek, rows)
 	}
 }
