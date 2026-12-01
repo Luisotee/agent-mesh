@@ -300,10 +300,14 @@ class RecordingApi : MeshApi {
     /** Set it to hold the host's answer to a prompt until it is completed. */
     @Volatile var promptGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    override suspend fun promptAgent(agent: String, text: String): dev.agentmesh.gen.agentmesh.v1.QueuedPrompt? {
+    /** The prompts that were sent now (ahead of the turn), by their text. */
+    val sentNow = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+    override suspend fun promptAgent(agent: String, text: String, sendNow: Boolean): dev.agentmesh.gen.agentmesh.v1.QueuedPrompt? {
         promptGate?.await()
         failPrompt?.let { throw it }
         prompts += agent to text
+        if (sendNow) { sentNow += text; return null }
         val held = queueNext ?: return null
         queueNext = null
         val q = dev.agentmesh.gen.agentmesh.v1.QueuedPrompt.newBuilder().setId("q${prompts.size}").setAgentId(agent).setText(text).setHeld(held).build()

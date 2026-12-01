@@ -1,4 +1,4 @@
-import { ArrowDown, Check, ChevronRight, Clock, Copy, FileText, Paperclip, Pencil, Quote, Send, Square, X } from 'lucide-react'
+import { ArrowDown, Check, ChevronRight, Clock, Copy, FileText, Paperclip, Pencil, Quote, Send, Square, X, Zap } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { m } from 'motion/react'
 import { addAttachment, interruptAgent, listPrompts, promptAgent, readTranscript, sendPromptAnyway, withdrawPrompt } from '@/actions'
@@ -15,7 +15,7 @@ import { messagesOf, statusSentence } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { TranscriptEntry } from '@/gen/agentmesh/v1/chat_pb'
 import type { QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
-import { matches, parseChord } from '@/keys'
+import { isMac, matches, parseChord } from '@/keys'
 import { chatKeys } from '@/prefs'
 import { addPrompt, dropPrompt, setPrompts } from '@/store'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
@@ -666,6 +666,8 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   const working = agent.state === AgentState.WORKING || agent.state === AgentState.UNKNOWN || atPrompt
   // Only Claude Code's interrupt key is known to the host (`interrupt-esc`, TODO.md for the other CLIs).
   const canStop = agent.kind === 'claude'
+  // Send now: ahead of a running turn, for the CLIs the host can do it for (all but Copilot); never at a prompt the agent waits at.
+  const canSendNow = working && !atPrompt && agent.kind !== 'copilot'
   const noImages = imagesUnsupported(agent.kind)
   const uploading = images.some((i) => !i.path)
   const why = readOnly
@@ -717,8 +719,11 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   useEffect(() => {
     dropper.current = { allowed: !noImages && !why, attach: (files) => void attach(files) }
   })
-  /** Sends the box, or `confirmedText`: the command the user was asked about (the box may have changed since; it has no images). */
-  async function send(confirmedText?: string) {
+  /**
+   * Sends the box, or `confirmedText`: the command the user was asked about (the box may have changed since; it has no images).
+   * `now` sends it ahead of the agent's turn instead of queueing it (never queued: a refusal leaves the box as it is).
+   */
+  async function send(confirmedText?: string, now = false) {
     const typed = confirmedText ?? text.trim()
     const sent = confirmedText === undefined ? images.filter((i) => i.path) : []
     const refs = sent.map((i) => attachRef(i.path!))
@@ -739,7 +744,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
         setBusy(false)
         return
       }
-      const res = await promptAgent(host.client, agentId, body)
+      const res = await promptAgent(host.client, agentId, body, now)
       const dialog = !res.queued && !!cmd && opensDialog(cmd.command, cmd.args)
       // A queued prompt shows in the queue and a command that opens a dialog in the terminal: no bubble for either.
       onSending(body, !!res.queued || dialog)
@@ -842,6 +847,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
           placeholder={assist.suggestion ? assist.suggestion : why ? '' : working ? `Write to the agent: sent when its turn ends.${canStop ? ' Esc stops it.' : ''}` : 'Write to the agent. Enter sends, Shift+Enter adds a line.'}
           onValueChange={setText}
           onSend={() => void send()}
+          onSendNow={canSendNow ? () => void send(undefined, true) : undefined}
           onPaste={(e) => {
             const files = pastedFiles(e.clipboardData)
             if (files.length === 0 || noImages) return
@@ -897,6 +903,11 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
           {working && canStop && !why && (
             <Button type="button" size="sm" variant="outline" disabled={stopping} aria-label="Stop the agent" title={`Interrupt its turn${keys.interrupt ? ` (${keys.interrupt})` : ''}`} onClick={() => void stop()}>
               <Square /> Stop
+            </Button>
+          )}
+          {canSendNow && !why && (
+            <Button type="button" size="sm" variant="outline" aria-label="Send now" title={`Send ahead of its turn${agent.kind === 'claude' ? '' : ' (stops the turn first)'} (${isMac ? 'Cmd' : 'Ctrl'}+Enter)`} disabled={busy || uploading || (!text.trim() && !images.some((i) => i.path))} onClick={() => void send(undefined, true)}>
+              <Zap /> Send now
             </Button>
           )}
           <Button type="submit" size="sm" disabled={!!why || busy || uploading || (!text.trim() && !images.some((i) => i.path))}>

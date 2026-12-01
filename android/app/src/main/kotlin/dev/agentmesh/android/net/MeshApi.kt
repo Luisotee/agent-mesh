@@ -214,8 +214,11 @@ interface MeshApi {
     /**
      * Types [text] into the running agent as the user would. The host types it at once when the agent can take it, else
      * queues it (the answer: the queued prompt, typed at its next idle and withdrawable until then); null when typed.
+     * With [sendNow] it is never queued: the host puts it in ahead of the turn (Claude's send-now chord; agy and OpenCode
+     * interrupt the turn first) or refuses it (a draft in the box, someone typing, a prompt waiting, or a CLI that can do
+     * neither), and the text is left with the caller.
      */
-    suspend fun promptAgent(agent: String, text: String): QueuedPrompt?
+    suspend fun promptAgent(agent: String, text: String, sendNow: Boolean = false): QueuedPrompt?
 
     /** The prompts waiting to be typed into the agent, oldest first (the order they are typed in). */
     suspend fun listPrompts(agent: String): List<QueuedPrompt>
@@ -430,8 +433,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun readTranscript(agent: String, offset: Long, backward: Boolean): ReadTranscriptResponse =
         service.readTranscript(ReadTranscriptRequest.newBuilder().setAgent(agent).setOffset(offset).setBackward(backward).build()).ok()
 
-    override suspend fun promptAgent(agent: String, text: String): QueuedPrompt? {
-        val res = service.promptAgent(PromptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setText(text).build()).ok()
+    override suspend fun promptAgent(agent: String, text: String, sendNow: Boolean): QueuedPrompt? {
+        val res = service.promptAgent(PromptAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setText(text).setSendNow(sendNow).build()).ok()
         return if (res.hasQueued()) res.queued else null
     }
 

@@ -283,6 +283,31 @@ class AgentChatScreenTest {
         compose.onAllNodesWithTag("stop").assertCountEquals(0)
     }
 
+    @Test fun `while the agent works typing offers Send now beside Queue, which sends ahead of the turn`() {
+        fresh()
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onAllNodesWithTag("send-now").assertCountEquals(0) // nothing written
+        compose.onNodeWithTag("prompt").performTextInput("urgent")
+        compose.onNodeWithTag("send-now").assertIsDisplayed()
+        compose.onNodeWithTag("send-now").performClick()
+        compose.waitUntil(5_000) { api.sentNow.isNotEmpty() }
+        assertEquals(listOf("urgent"), api.sentNow.toList())
+        // Queue is the plain call.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("stop").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("prompt").performTextInput("later")
+        compose.onNodeWithTag("send").performClick()
+        compose.waitUntil(5_000) { api.prompts.size == 2 }
+        assertEquals(listOf("urgent"), api.sentNow.toList())
+    }
+
+    @Test fun `an idle agent has no Send now`() {
+        fresh()
+        show(host(lead, worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build()))
+        compose.onNodeWithTag("prompt").performTextInput("hello")
+        compose.onAllNodesWithTag("send-now").assertCountEquals(0)
+    }
+
     @Test fun `an agent waiting at a prompt has no Stop, as Esc there would deny the dialog`() {
         fresh()
         val rt = host(lead, worker.toBuilder().setState(AgentState.AGENT_STATE_NEEDS_INPUT).build())
