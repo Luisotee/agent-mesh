@@ -306,6 +306,9 @@ func (d *Daemon) interruptThenType(ctx context.Context, a *v1.Agent, text string
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s did not stop: send again, or stop it in its terminal", a.Name))
 	}
 	d.clearEsc(a.Id) // seen stopped: a later Esc is for a new turn
+	if err := d.recordInterrupted(ctx, a.Id); err != nil {
+		d.log.Warn("recording an interrupted turn", "agent", a.Name, "err", err)
+	}
 	h, err := d.whyNotToType(ctx, a)
 	if err != nil {
 		return err

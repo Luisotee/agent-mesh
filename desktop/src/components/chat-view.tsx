@@ -656,6 +656,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   // A command that ends the CLI's process asks first: the text waits here for the answer.
   const [confirming, setConfirming] = useState('')
+  const [confirmingNow, setConfirmingNow] = useState(false)
   const assist = useComposerAssist({
     host, agentId, kind: agent?.kind ?? '', state: agent?.state, text, setText, field: fieldRef,
     disabled: readOnly || !agent || agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || !agent.terminalId,
@@ -742,6 +743,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
       const unlisted = (known.length === 0 || !cmd) && /^\/(exit|quit|q|logout)(\s|$)/i.test(body)
       if ((cmd?.command.danger || unlisted) && confirmedText === undefined) {
         setConfirming(body)
+        setConfirmingNow(now)
         setBusy(false)
         return
       }
@@ -925,7 +927,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
         description={`${confirming.split(/\s/)[0]} ends or signs out of ${agent.name}'s session. Its terminal closes; you can resume it from its menu.`}
         action="Send"
         run={async () => {
-          await send(confirming)
+          await send(confirming, confirmingNow)
         }}
       />
       {why && <p className="text-xs text-muted-foreground">{why}</p>}

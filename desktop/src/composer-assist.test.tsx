@@ -169,6 +169,16 @@ describe('the composer\'s / popup', () => {
     await waitFor(() => expect(promptAgent).toHaveBeenCalledWith(expect.objectContaining({ text: '/exit' })))
   })
 
+  it('keeps "send now" through the question before a command that ends the session', async () => {
+    const { ui, promptAgent } = chat({ state: AgentState.WORKING })
+    render(ui)
+    await userEvent.type(field(), '/exit{Control>}{Enter}{/Control}')
+    const dialog = await screen.findByRole('dialog')
+    expect(promptAgent).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(promptAgent).toHaveBeenCalledWith(expect.objectContaining({ text: '/exit', sendNow: true })))
+  })
+
   it('stays out of the way while the host has no commands for this CLI', async () => {
     const { ui, client } = chat({ kind: 'agy' })
     client.listAgentCommands.mockResolvedValue(create(ListAgentCommandsResponseSchema, { supported: false }))

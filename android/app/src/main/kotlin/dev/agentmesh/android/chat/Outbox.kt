@@ -45,7 +45,7 @@ class Outgoing(
     /** Sent ahead of the agent's turn (`PromptAgent.send_now`): the host types it at once or refuses it, and never queues it. */
     val sendNow: Boolean = false,
 ) {
-    fun with(state: OutState = this.state, error: String = this.error, sentMs: Long = this.sentMs, seen: Seen? = this.seen) =
+    fun with(state: OutState = this.state, error: String = this.error, sentMs: Long = this.sentMs, seen: Seen? = this.seen, sendNow: Boolean = this.sendNow) =
         Outgoing(id, agentId, text, atMs, state, error, sentMs, seen, sendNow)
 }
 
