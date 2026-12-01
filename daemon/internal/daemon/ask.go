@@ -53,7 +53,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 				m.Repo = self.Repo
 			}
 		}
-		if sz, ok := sizes[m.Size]; ok && m.Tier == "" && m.Model == "" {
+		if sz, ok := sizes[m.Size]; ok && m.Tier == "" && m.Model == "" && !m.Relay { // a relay owns its tier (relayStep)
 			rd := d.store.Read(ctx)
 			t, err := d.reviewTier(rd, sz)
 			if err != nil {

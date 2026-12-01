@@ -146,3 +146,14 @@ func TestTheModeMovesAReviewsDefaultTierAndAnExplicitTierWins(t *testing.T) {
 		t.Errorf("an explicit tier: %v, %v", res.GetAsk().GetTier(), err)
 	}
 }
+
+// A relay keeps its own strong tier whatever the mode and the size named: the mode's default tier is for rounds.
+func TestARelaysTierIsNotTheModesDefault(t *testing.T) {
+	w := startReviews(t)
+	w.mode(t, &v1.SetModeRequest{Mode: "budget"})
+	w.pr.push(t, "the feature")
+	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Relay: true, Size: "large"})
+	if res.Ask.Tier != "strong" || res.Ask.RelayStep != 1 {
+		t.Errorf("relay step %d at tier %q, want step 1 at strong", res.Ask.RelayStep, res.Ask.Tier)
+	}
+}
