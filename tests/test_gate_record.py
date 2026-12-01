@@ -2,6 +2,7 @@
 
 import json
 import os
+import signal
 import subprocess
 from pathlib import Path
 
@@ -45,7 +46,8 @@ def repo(tmp_path):
 
 def run_gate(repo, part, rc=0, partial=""):
     """What a check script does: source the helper, begin, and exit with rc."""
-    script = f'source "{repo}/scripts/gate-record.sh"; gate_record_begin {part} {partial}; exit {rc}'
+    complete = "gate_record_complete; " if rc == 0 else ""
+    script = f'source "{repo}/scripts/gate-record.sh"; gate_record_begin {part} {partial}; {complete}exit {rc}'
     subprocess.run(["bash", "-c", script], cwd=repo, check=False)
 
 
@@ -69,6 +71,44 @@ def test_a_failed_gate_leaves_a_marker_with_its_exit_and_no_record(repo):
     assert json.loads((repo / ".git" / "gate-daemon.done").read_text())["exit"] == 3
     code, out = check(repo, "daemon")
     assert code == 1 and out.startswith("run"), out
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
+def test_a_gate_stopped_by_a_signal_never_records_a_pass(repo, sig):
+    """bash runs the EXIT trap with $? = 0 after a SIGTERM or SIGHUP to the script: that is not a pass."""
+    commit(repo, "desktop/a.ts", "x")
+    # `set -e` as the check scripts have it; the body is short sleeps, so the signal never waits on a long child.
+    script = (
+        f'set -euo pipefail; source "{repo}/scripts/gate-record.sh"; gate_record_begin desktop; '
+        'echo ready; while :; do sleep 0.1; done; gate_record_complete'
+    )
+    p = subprocess.Popen(["bash", "-c", script], cwd=repo, stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline().strip() == "ready"
+    p.send_signal(sig)
+    p.wait(timeout=20)
+    done = json.loads((repo / ".git" / "gate-desktop.done").read_text())
+    assert done["exit"] != 0
+    assert not list((repo / ".git" / "mesh-gates").glob("desktop/*.json"))
+    code, out = check(repo, "desktop")
+    assert code == 1 and out.startswith("run"), out
+
+
+def test_a_script_that_ends_with_status_0_before_its_last_step_records_no_pass(repo):
+    commit(repo, "daemon/a.go", "x")
+    script = f'source "{repo}/scripts/gate-record.sh"; gate_record_begin daemon; exit 0'
+    subprocess.run(["bash", "-c", script], cwd=repo, check=False)
+    assert json.loads((repo / ".git" / "gate-daemon.done").read_text())["exit"] != 0
+    assert check(repo, "daemon")[0] == 1
+
+
+@pytest.mark.parametrize("part", ["daemon", "desktop", "android"])
+def test_every_check_script_ends_by_declaring_the_pass(part):
+    """The record is a pass only after gate_record_complete: a script without it would never record one."""
+    text = (REPO / part / "scripts" / "check.sh").read_text()
+    assert "gate_record_begin" in text
+    last = [ln for ln in text.splitlines() if ln.strip()][-1]
+    assert "all passed" in last
+    assert text.rindex("gate_record_complete") < text.rindex("all passed")
 
 
 def test_a_partial_gate_is_never_reused(repo):

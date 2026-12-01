@@ -2,7 +2,6 @@ package dev.agentmesh.android
 
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.WorkerRow
-import dev.agentmesh.android.ui.restingCount
 import dev.agentmesh.android.ui.stripAgents
 import dev.agentmesh.android.ui.stripHelpers
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -12,7 +11,7 @@ import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The strip under the agent screen: live agents only, the resting ones behind a count. The desktop's tree rule. */
+/** The strip under the agent screen: live agents only, the resting ones left out (no count, no toggle). The desktop's tree rule. */
 class AgentTreeTest {
     private val declared = AgentWait.newBuilder().setKind(AgentWaitKind.AGENT_WAIT_KIND_DECLARED).setDetail("until noon").build()
     private val message = AgentWait.newBuilder().setKind(AgentWaitKind.AGENT_WAIT_KIND_MESSAGE).setFrom("lead").build()
@@ -38,30 +37,22 @@ class AgentTreeTest {
 
     @Test fun `only the live agents show, a worker on its own wait included`() {
         // asked waits on the user, so it is live; idle and its ended reviewer rest.
-        assertEquals(listOf("lead", "working", "own", "asked"), stripAgents(row, working, waits, showResting = false).map { it.id })
+        assertEquals(listOf("lead", "working", "own", "asked"), stripAgents(row, working, waits).map { it.id })
         // The open agent always stays, even when it is the resting one.
-        assertEquals(listOf("lead", "working", "idle", "own", "asked"), stripAgents(row, idle, waits, showResting = false).map { it.id })
+        assertEquals(listOf("lead", "working", "idle", "own", "asked"), stripAgents(row, idle, waits).map { it.id })
         // With nothing waiting on the user, an idle agent with nothing owed rests too.
-        assertEquals(listOf("lead", "working", "own"), stripAgents(row.copy(waiting = emptySet()), working, waits, showResting = false).map { it.id })
+        assertEquals(listOf("lead", "working", "own"), stripAgents(row.copy(waiting = emptySet()), working, waits).map { it.id })
     }
 
-    @Test fun `every agent shows when the resting ones are asked for`() {
-        assertEquals(listOf("lead", "working", "idle", "own", "asked"), stripAgents(row, working, waits, showResting = true).map { it.id })
-        // The reviewer is the chip's count always, whether it rests or not.
+    @Test fun `a reviewer is the chip's count always, whether it rests or not`() {
         assertEquals(listOf("rev"), stripHelpers(row).map { it.id })
     }
 
-    @Test fun `the resting count is what the strip keeps out`() {
-        // idle rests; the lead, the working one, own (its own wait) and asked (waits on the user) show; the reviewer is the chip.
-        assertEquals(1, restingCount(row, waits, working))
-    }
-
-    @Test fun `an open reviewer does not hide a resting worker from the count`() {
+    @Test fun `an open reviewer is shown as the open one, and a resting worker stays out`() {
         val other = WorkerRow(agent("resting", parent = "lead"), emptyList(), emptyList(), false)
         val withResting = row.copy(workers = row.workers + other)
-        // The open agent is the reviewer folded under a worker: it is shown as the open one, and the idle worker still counts.
-        assertEquals(2, restingCount(withResting, waits, rev))
-        val shown = stripAgents(withResting, rev, waits, showResting = false).map { it.id }
+        // The open agent is the reviewer folded under a worker: it is shown as the open one.
+        val shown = stripAgents(withResting, rev, waits).map { it.id }
         assert(shown.contains("rev"))
         assert(!shown.contains("resting"))
     }

@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # What a gate (daemon/, desktop/ and android/ `scripts/check.sh`) leaves behind, so nobody runs or waits for it twice.
 #
-# A check script sources this file and calls `gate_record_begin <part> [partial]` once its own EXIT trap is set (it chains
-# onto that trap). When the script ends, however it ends short of a SIGKILL:
+# A check script sources this file, calls `gate_record_begin <part> [partial]` once its own EXIT trap is set (it chains
+# onto that trap), and `gate_record_complete` as its last step, after every check passed. When the script ends, however it
+# ends short of a SIGKILL:
 #   - `<git-dir>/gate-<part>.done` is written, atomically: {"part","exit","head"}. It is removed when the gate starts, so a
 #     waiter waits for the file, never for a process (`pgrep -f` matches other agents' gates):
 #         until [ -s "$(scripts/gate-record.sh done-file daemon)" ]; do sleep 5; done
-#     A missing file once the gate's process is gone means it was killed (failed).
+#     A missing file once the gate's process is gone means it was killed (failed). A pass is earned: a script that ends
+#     without having called `gate_record_complete` leaves a nonzero exit even when its EXIT trap saw `$?` = 0, which is
+#     what bash reports after a SIGTERM or SIGHUP to the script (the trap runs, `$?` is 0, the process status is 143): a
+#     gate stopped mid-run (a reaped background shell, a `kill`) must never record a pass.
 #   - when it passed in full (`partial` not given: no SKIP_* part), a record is written under
 #     `<git-common-dir>/mesh-gates/<part>/<key>.json`: {"part","head","base","merge_tree","exit","at"}. The key is the tree
 #     `git merge-tree --write-tree <head> <base>` makes: what would land on main. A worktree's .git dir is per worktree, the
@@ -51,9 +55,14 @@ gate_touches() {
   return 1
 }
 
+# gate_record_complete: the script got to its end with every check passed; call it last. Without it no pass is recorded.
+gate_record_complete() { _GATE_RECORD_COMPLETE=1; }
+
 # gate_record_end PART PARTIAL EXIT_CODE REPO
 gate_record_end() {
   local part=$1 partial=$2 rc=$3 repo=$4 gitdir head base tree dir tmp
+  # An exit status of 0 from a script that never reached its end is a stop, not a pass (see the header).
+  if [ "$rc" = 0 ] && [ -z "${_GATE_RECORD_COMPLETE:-}" ]; then rc=1; fi
   gitdir=$(gate_git_dir "$repo") || return 0
   [ -n "$gitdir" ] || return 0
   head=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)
@@ -75,6 +84,7 @@ gate_record_end() {
 # gate_record_begin PART [partial]: remove an old done marker, and write the markers when the script ends.
 gate_record_begin() {
   local part=$1 partial=${2:-} repo gitdir old
+  _GATE_RECORD_COMPLETE=
   repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
   gitdir=$(gate_git_dir "$repo")
   [ -n "$gitdir" ] && rm -f "$gitdir/gate-$part.done"

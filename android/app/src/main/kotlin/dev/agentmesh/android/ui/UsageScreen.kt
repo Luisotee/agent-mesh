@@ -49,6 +49,8 @@ import dev.agentmesh.android.derive.resetText
 import dev.agentmesh.android.derive.tokens
 import dev.agentmesh.android.derive.usageView
 import dev.agentmesh.android.store.ConnState
+import dev.agentmesh.android.ui.chat.isReadOnlyDevice
+import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -128,6 +130,13 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
             SectionHeader("Quota")
             usage?.let { QuotaSection(it, now) } ?: if (usageError.isEmpty()) SkeletonLines("Reading the quotas", Modifier.padding(horizontal = 16.dp).testTag("usage-skeleton"), lines = 3) else Unit
             if (usageError.isNotEmpty()) Text("Couldn't read the quotas: $usageError", Modifier.padding(horizontal = 16.dp).testTag("usage-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            // The reserve is a switch per open run; the host refuses a read-only device, so it gets none.
+            val open = state.runs.values.filter { it.status == RunStatus.RUN_STATUS_OPEN }.sortedByDescending { it.createdAt.seconds }
+            if (open.isNotEmpty() && !isReadOnlyDevice(state)) {
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                SectionHeader("Quota reserve")
+                open.forEach { ReserveRow(runtime, it.id, it.title.ifEmpty { it.id }) }
+            }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             SectionHeader("Spend")
             SpendScope(scope, state.runs.values.sortedByDescending { it.createdAt.seconds }.map { it.id to it.title.ifEmpty { it.id } }, perAgent, { perAgent = it }) { scope = it }
