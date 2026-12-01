@@ -12,7 +12,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
@@ -811,6 +815,47 @@ class AgentChatScreenTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("attachments").fetchSemanticsNodes().isEmpty() }
     }
 
+    @Test fun `a queued prompt shows its file lines as chips, and taking it back restores them as staged files`() {
+        fresh()
+        api.queued["w1"] = listOf(queuedPrompt("p1", "w1", "[file: /a/notes.txt]\n[image: C:\\shots\\one.png]\nfix the typo", held = "working"))
+        val rt = host(lead, worker)
+        val files = androidx.compose.runtime.mutableStateOf(emptyList<Attached>())
+        compose.setContent {
+            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { ChatTab(rt, "w1", attachments = files) } }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("queued-p1").fetchSemanticsNodes().isNotEmpty() }
+        // Chips, not the raw lines: a Windows host's path is cut on its own separator too.
+        compose.onNodeWithText("file: notes.txt").assertIsDisplayed()
+        compose.onNodeWithText("image: one.png").assertIsDisplayed()
+        compose.onAllNodesWithText("[file: /a/notes.txt]", substring = true).assertCountEquals(0)
+        compose.onNodeWithTag("queued-edit-p1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("queued-p1").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("prompt").assertTextContains("fix the typo", substring = true)
+        assertEquals(listOf("/a/notes.txt", "C:\\shots\\one.png"), files.value.map { it.path })
+        assertEquals(listOf("notes.txt", "one.png"), files.value.map { it.name })
+        // The words in the box carry no ref line: the staged files do.
+        compose.onAllNodesWithText("[file:", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `a refused bubble with a file shows the chip, and Edit stages the file again`() {
+        fresh()
+        api.failPrompt = RuntimeException("no")
+        val rt = host(lead, worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build())
+        val files = androidx.compose.runtime.mutableStateOf(listOf(Attached("/a/notes.txt", "notes.txt")))
+        compose.setContent {
+            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { ChatTab(rt, "w1", attachments = files) } }
+        }
+        compose.onNodeWithTag("prompt").performTextInput("read it")
+        compose.onNodeWithTag("send").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("outgoing-failed").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(emptyList<Attached>(), files.value)
+        compose.onNodeWithText("file: notes.txt").assertIsDisplayed()
+        compose.onNodeWithTag("outgoing-edit").performClick()
+        compose.onAllNodesWithTag("outgoing-failed").assertCountEquals(0)
+        compose.onNodeWithTag("prompt").assertTextContains("read it", substring = true)
+        assertEquals(listOf("/a/notes.txt"), files.value.map { it.path })
+    }
+
     @Test fun `a prompt's file lines are chips above its words`() {
         api = RecordingApi().apply {
             transcript = { _, _, _ -> page(listOf(entry("1", TranscriptKind.TRANSCRIPT_KIND_USER, "[file: /a/notes.txt]\nfix the typo"))) }
@@ -844,6 +889,42 @@ class AgentChatScreenTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("use-suggestion").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("use-suggestion").performClick()
         compose.onNodeWithTag("prompt").assertTextContains("run the tests", substring = true)
+    }
+
+    @Test fun `the suggestion is dropped with its cross, and stays dropped for that idle`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
+        NotificationsTest.api = api
+        show(host(worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build()))
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("use-suggestion").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("dismiss-suggestion").performClick()
+        compose.onAllNodesWithTag("use-suggestion").assertCountEquals(0)
+        // Typing and clearing the box reads it again: the same words are still dropped.
+        compose.onNodeWithTag("prompt").performTextInput("x")
+        compose.onNodeWithTag("prompt").performTextClearance()
+        compose.waitUntil(10_000) { api.suggestionReads > 1 }
+        compose.onAllNodesWithTag("use-suggestion").assertCountEquals(0)
+    }
+
+    @Test fun `Tab takes the suggestion into the box`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
+        NotificationsTest.api = api
+        show(host(worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build()))
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("use-suggestion").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("prompt").performClick()
+        compose.onNodeWithTag("prompt").performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithTag("prompt").assertTextContains("run the tests", substring = true)
+        compose.onAllNodesWithTag("use-suggestion").assertCountEquals(0)
+    }
+
+    @Test fun `Esc drops the suggestion and leaves the box empty`() {
+        api = RecordingApi().apply { transcript = { _, _, _ -> page(emptyList()) }; suggestion = "run the tests" }
+        NotificationsTest.api = api
+        show(host(worker.toBuilder().setState(AgentState.AGENT_STATE_IDLE).build()))
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("use-suggestion").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("prompt").performClick()
+        compose.onNodeWithTag("prompt").performKeyInput { pressKey(Key.Escape) }
+        compose.onAllNodesWithTag("use-suggestion").assertCountEquals(0)
+        compose.onAllNodesWithText("run the tests", substring = true).assertCountEquals(0)
     }
 
     @Test fun `a task can be sent back to planning on a tier of the user's choice`() {

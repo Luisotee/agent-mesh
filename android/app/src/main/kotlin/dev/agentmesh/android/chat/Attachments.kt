@@ -64,3 +64,9 @@ fun splitRefs(text: String): Pair<List<String>, String> {
 
 /** What a prompt line names when it is an attachment line: its path, or null. */
 fun refPath(line: String): String? = REF.find(line.trim())?.groupValues?.get(1)
+
+/** The name a chip shows for a host path: its last part, split on `/` and `\\` (a Windows host's path). */
+fun attachBase(path: String): String = path.substringAfterLast('/').substringAfterLast('\\').ifEmpty { path }
+
+/** A prompt taken back: its attachment paths as the chips of the next prompt (the name a chip shows is the path's last part). */
+fun attachedOf(paths: List<String>): List<Attached> = paths.map { Attached(it, attachBase(it)) }
