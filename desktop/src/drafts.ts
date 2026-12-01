@@ -42,6 +42,9 @@ export const draftTabId = (n: number) => PREFIX + n
 export const isDraftTab = (agentId: string | undefined): agentId is string => !!agentId && agentId.startsWith(PREFIX)
 
 /** The project a draft tab is filed under in the sidebar (`sidebar.ts` `projectKey`): its folder, or its super project's. */
+/** A draft tab's label: what it will start. */
+export const draftTitle = (d: Draft): string => (d.role === 'worker' ? 'New worker' : d.role === 'lead' ? 'New lead' : 'New agent')
+
 export const draftProject = (d: Draft): string => projectKey(d.hostId, d.group ? `group:${d.group}` : d.repo)
 
 /** A run's agent name from a first message: lowercase words joined by dashes, short, valid for `--slug`. */
