@@ -721,3 +721,101 @@ func TestAResetsNextAndFocusAreOneLine(t *testing.T) {
 		t.Errorf("next %q focus %q", r.Next, r.Focus)
 	}
 }
+
+func TestAResetWithAModelRelaunchesTheRootOnItAndTheBriefSaysSo(t *testing.T) {
+	w := startReset(t, daemon.ResetTimings{})
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	lead, asLead := w.root(t, run.Id)
+	if lead.Model != "opus" {
+		t.Fatalf("the root's tier is strong: %q", lead.Model)
+	}
+	if _, err := asLead.ResetRoot(ctx, connect.NewRequest(&v1.ResetRootRequest{Model: "sonnet", Why: "routine supervision\nahead"})); err != nil {
+		t.Fatal(err)
+	}
+	after := w.waitReset(t, lead.Id, "done")
+	if after.Model != "sonnet" || after.LastReset.Model != "sonnet" || after.LastReset.Why != "routine supervision ahead" {
+		t.Fatalf("model %q, last reset %v", after.Model, after.LastReset)
+	}
+	launches := w.launches(t, after.SessionId)
+	if len(launches) != 1 {
+		t.Fatalf("launches %v", launches)
+	}
+	if f, _ := flags(launches[0]); f["--model"] != "sonnet" {
+		t.Errorf("the fresh root launches on the family, not an id: %v", launches[0])
+	}
+	if strings.Contains(w.typed(), "/model") {
+		t.Errorf("a relaunch passes the model on the command line, typing nothing: %q", w.typed())
+	}
+	brief, err := w.as(w.token(t, lead.Id)).GetBrief(ctx, connect.NewRequest(&v1.GetBriefRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(brief.Msg.Text, "root on sonnet since ") || !strings.Contains(brief.Msg.Text, ", because routine supervision ahead") {
+		t.Errorf("brief:\n%s", brief.Msg.Text)
+	}
+}
+
+func TestAResetWithAModelAndRelaunchOffTypesModelAfterClearBeforeTheBootstrap(t *testing.T) {
+	w := startReset(t, daemon.ResetTimings{})
+	ctx := context.Background()
+	w.setSetting(t, "root_reset.relaunch", false)
+	run := startRun(t, w.device.Mesh, "")
+	lead, asLead := w.root(t, run.Id)
+	before := w.agent(lead.Id)
+	if _, err := asLead.ResetRoot(ctx, connect.NewRequest(&v1.ResetRootRequest{Model: "sonnet", Why: "gates"})); err != nil {
+		t.Fatal(err)
+	}
+	after := w.waitReset(t, lead.Id, "done")
+	if after.TerminalId != before.TerminalId || after.Model != "sonnet" || after.LastReset.Model != "sonnet" || after.LastReset.ModelTypedAt == nil {
+		t.Fatalf("after %v", after)
+	}
+	typed := w.typed()
+	clear, model, boot := strings.Index(typed, "/clear\n"), strings.Index(typed, "/model sonnet\n"), strings.Index(typed, "mesh reset` just gave you a fresh session")
+	if clear < 0 || model < clear || boot < model {
+		t.Errorf("/clear, then /model, then the bootstrap: %q", typed)
+	}
+}
+
+func TestAResetRefusesAModelThatIsNoClaudeFamilyOrGoesWithCompact(t *testing.T) {
+	w := startReset(t, daemon.ResetTimings{})
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	lead, asLead := w.root(t, run.Id)
+	for _, req := range []*v1.ResetRootRequest{
+		{Model: "claude-sonnet-5-5"}, // an id, never a family
+		{Model: "gpt-9"},
+		{Model: "sonnet", Compact: true},
+	} {
+		if _, err := asLead.ResetRoot(ctx, connect.NewRequest(req)); code(err) != connect.CodeInvalidArgument {
+			t.Errorf("%v: %v", req, err)
+		}
+	}
+	if a := w.agent(lead.Id); a.PendingReset != nil {
+		t.Errorf("a refused reset left one pending: %v", a.PendingReset)
+	}
+}
+
+func TestAnAutomaticResetKeepsTheRootsModel(t *testing.T) {
+	w := startReset(t, daemon.ResetTimings{Every: 100 * time.Millisecond, Quiet: 300 * time.Millisecond, UserQuiet: 600 * time.Millisecond, Backoff: time.Hour})
+	ctx := context.Background()
+	run := startRun(t, w.device.Mesh, "")
+	lead, asLead := w.root(t, run.Id)
+	res, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker", Repo: gitRepo(t), Slug: "w", Tier: "mid", Task: "Direct task (no plan): work"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.waitState(res.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	w.size(t, w.agent(lead.Id), 200000, hour, 0)
+	after := w.waitReset(t, lead.Id, "done")
+	if after.LastReset.Via != "keeper" || after.Model != lead.Model || after.LastReset.Model != lead.Model || after.LastReset.Why != "" {
+		t.Errorf("the keeper keeps the model (%q): %v", lead.Model, after.LastReset)
+	}
+	launches := w.launches(t, after.SessionId)
+	if len(launches) != 1 {
+		t.Fatalf("launches %v", launches)
+	}
+	if f, _ := flags(launches[0]); f["--model"] != lead.Model {
+		t.Errorf("launch %v", launches[0])
+	}
+}
