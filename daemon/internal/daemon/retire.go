@@ -243,6 +243,8 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 	if err != nil {
 		return nil, err
 	}
+	// A bridge root has no process, so stopping it closes nothing: drop the host's Watch stream with the token.
+	d.disconnectActor(found.Id)
 	if replayed {
 		return connect.NewResponse(out), nil // what the first call answered, not the agent as it is now
 	}
@@ -514,6 +516,10 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 	// Close the guest run on every paired host too: its mirrors are retired here now, and a worker left running
 	// on B would spend that host's quota with no lead. Best effort, like the local stops below.
 	d.remoteStopRun(ctx, req.Msg.RunId)
+	// A bridge root has no process; its Watch stream is the resource stopping the run must close.
+	for _, a := range before {
+		d.disconnectActor(a.Id)
+	}
 	// Outside the transaction: stopping a process waits for it. All at once, so that the locks held meanwhile
 	// are held for one stop (StopWait at most), not one per agent.
 	notStopped := map[string]string{}

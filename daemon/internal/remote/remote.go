@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -59,6 +60,9 @@ func New(r Route, token string, direct bool) (*Client, error) {
 	if direct {
 		if r.DirectURL == "" {
 			return nil, errors.New("host link has no direct address")
+		}
+		if u, err := url.Parse(r.DirectURL); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			return nil, errors.New("host link's direct address must be an https:// URL")
 		}
 		var err error
 		hc, err = relay.NewDirectHTTPClient(r.CertFingerprint, true)
