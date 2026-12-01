@@ -391,6 +391,28 @@ class ParityScreensTest {
         assertEquals(1, api.usageCalls.snapshot().count { it })
     }
 
+    @Test fun `usage says where each open run stands on the quota reserve and flips it`() {
+        api = RecordingApi()
+        NotificationsTest.api = api
+        val rt = host(worker, runs = listOf(run("r1", "Fix the typo")))
+        show { UsageScreen(rt, onBack = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("reserve-summary").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("reserve on: new tasks stop at claude 80%/90%").assertExists()
+        compose.onNodeWithTag("reserve-flip").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("reserve off: new tasks allowed past the plan reserves").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("reserve r1 off"), api.lifecycle.toList())
+        compose.onNodeWithText("Hold to the reserve").assertExists()
+    }
+
+    @Test fun `a read-only device gets no quota reserve block on usage`() {
+        api = RecordingApi()
+        NotificationsTest.api = api
+        val rt = host(worker, actor = ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)
+        show { UsageScreen(rt, onBack = {}) }
+        waitForTag("cost-tokens")
+        compose.onAllNodesWithText("Quota reserve").assertCountEquals(0)
+    }
+
     @Test fun `the spend of one run is asked for by its id`() {
         api = RecordingApi()
         NotificationsTest.api = api

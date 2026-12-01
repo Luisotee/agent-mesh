@@ -1,5 +1,4 @@
 import type { Agent } from './gen/agentmesh/v1/types_pb'
-import type { ModelSwap } from './gen/agentmesh/v1/mesh_pb'
 import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
 import type { GetCostResponse } from './gen/agentmesh/v1/report_pb'
 
@@ -47,8 +46,3 @@ export function prRows(prs: Record<string, AgentPullRequests>, agents: Record<st
 }
 
 export { isLead } from './derive'
-
-/** One line of an agent's model history: what it ran on from when (the host's `ModelSwap`, oldest first). */
-export function historyRows(swaps: ModelSwap[]): Array<{ text: string; why: string; at?: number }> {
-  return swaps.map((m) => ({ text: [m.model, m.effort].filter(Boolean).join(' · ') || 'the CLI\'s default', why: m.why, at: m.time ? Number(m.time.seconds) * 1000 : undefined }))
-}

@@ -61,8 +61,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The run's part of the Details sheet, in a few lines: what it is doing now, which mode it runs in (and its project's), and
- * what it cost each subscription by role, the work the lead holds for later, whether the run may pass the quota reserve and what
- * the lead decided (read-only). Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`, `ListBacklog`, `SetReserve`), read
+ * what it cost each subscription by role, the work the lead holds for later and what the lead decided (read-only). (Whether
+ * the run may pass the quota reserve is on Usage and cost.) Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`, `ListBacklog`), read
  * again (debounced) when the run's events move it, never on a timer. A read-only device sees the mode but cannot change it.
  */
 @Composable
@@ -75,7 +75,6 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
         UsageSection(runtime, runId)
-        if (canAct) ReserveSection(runtime, runId, canAct)
         DecisionsSection(overview?.decisionsList.orEmpty(), skew)
     }
 }
