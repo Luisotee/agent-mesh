@@ -1,0 +1,10 @@
+┃  $ sleep 20
+┃  (no output)
+┃  <shell_metadata>
+┃  User aborted the command
+┃  </shell_metadata>
+▣  Mesh-7a712e · Hy4 flash Free · interrupted
+┃
+┃  Mesh-7a712e auto · Hy4 flash Free OpenCode · high
+╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+     /work/repo                                                tab agents  ctrl+p commands

@@ -1,0 +1,13 @@
+{
+  "id": "evt_0005",
+  "type": "question.replied",
+  "properties": {
+    "sessionID": "ses_0002",
+    "requestID": "que_0001",
+    "answers": [
+      [
+        "Apple"
+      ]
+    ]
+  }
+}
