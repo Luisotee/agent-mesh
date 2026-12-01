@@ -162,8 +162,12 @@ func TestPlanLaunchInPlanModeKeepsTheDenyListAndAllowsBypass(t *testing.T) {
 	if !has(only, "--permission-mode plan") || has(only, "--allow-dangerously-skip-permissions") || has(only, "--dangerously-skip-permissions") {
 		t.Errorf("plan mode: %v", only)
 	}
-	if off := launch(true, false); has(off, "--permission-mode plan") || !has(off, "--dangerously-skip-permissions") {
+	// Not in plan mode, a resumed session must not restore the planner's saved `plan` mode: the mode is passed explicitly.
+	if off := launch(true, false); has(off, "--permission-mode plan") || !has(off, "--dangerously-skip-permissions") || !has(off, "--permission-mode bypassPermissions") {
 		t.Errorf("no plan mode: %v", off)
+	}
+	if off := launch(false, false); has(off, "--permission-mode plan") || has(off, "--permission-mode bypassPermissions") {
+		t.Errorf("no plan mode, prompts on: %v", off)
 	}
 }
 

@@ -350,6 +350,10 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 		argv = append(argv, "--permission-mode", "plan")
 	case m.SkipPermissions:
 		argv = append(argv, "--dangerously-skip-permissions")
+		// A resumed session restores the mode it was in (a planner's `plan`) unless one is passed: name it.
+		if argv[1] == "--resume" {
+			argv = append(argv, "--permission-mode", "bypassPermissions")
+		}
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, ResumeMissing: resumeMissing}), nil
 }
