@@ -244,3 +244,19 @@ func (d *Daemon) hostOnly(ctx context.Context, key string) error {
 	}
 	return nil
 }
+
+// skipPermissions reports whether agents start with their CLI's permission prompts off: the `skip_permissions` setting
+// (default true) decides, and meshd's `--skip-permissions` flag forces it on. A dialog is nobody's to answer in a mesh
+// (the deny lists and the guards hold under it), and a resumed executing Claude worker names the mode it runs in, which
+// overrides the user's own `defaultMode`.
+func (d *Daemon) skipPermissions(r store.Reader) bool {
+	if d.rt != nil && d.rt.cfg.SkipPermissions {
+		return true
+	}
+	v, err := d.Setting(r, "skip_permissions")
+	if err != nil {
+		return true
+	}
+	on, ok := v.(bool)
+	return !ok || on
+}
