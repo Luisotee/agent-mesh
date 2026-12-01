@@ -43,7 +43,7 @@ public interface AddToolsRequestOrBuilder extends
 
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -53,7 +53,7 @@ public interface AddToolsRequestOrBuilder extends
       getNamesList();
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -62,7 +62,7 @@ public interface AddToolsRequestOrBuilder extends
   int getNamesCount();
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
@@ -72,7 +72,7 @@ public interface AddToolsRequestOrBuilder extends
   java.lang.String getNames(int index);
   /**
    * <pre>
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, or `claude.ai`.
+   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    * </pre>
    *
    * <code>repeated string names = 3 [json_name = "names"];</code>
