@@ -37,7 +37,10 @@ import dev.agentmesh.gen.agentmesh.v1.SendPromptAnywayRequest
 import dev.agentmesh.gen.agentmesh.v1.WithdrawPromptRequest
 import dev.agentmesh.gen.agentmesh.v1.SpawnAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.SpawnAgentResponse
+import dev.agentmesh.gen.agentmesh.v1.LaunchArgs
 import dev.agentmesh.gen.agentmesh.v1.StartRunRequest
+import dev.agentmesh.gen.agentmesh.v1.StartSetupRequest
+import dev.agentmesh.gen.agentmesh.v1.StartSetupResponse
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsRequest
 import dev.agentmesh.gen.agentmesh.v1.CheckModelsResponse
@@ -122,7 +125,7 @@ val UI_ACTIONS = listOf(
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
-    "startRun", "spawnAgent", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
+    "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "setMode",
 )
@@ -144,6 +147,13 @@ interface TerminalSocket {
     fun send(frame: TermFrame): Boolean
     fun close()
 }
+
+/** What a draft chat's first message starts: SpawnAgent's fields as the apps choose them. [launch] null is unset (the host's own), empty is none. */
+data class SpawnSpec(
+    val runId: String, val repo: String, val slug: String, val role: AgentRole, val kind: String,
+    val tier: String = "", val model: String = "", val effort: String = "", val task: String = "", val profile: String = "",
+    val plain: Boolean = false, val base: String = "", val launch: List<String>? = null, val group: String = "",
+)
 
 /** The calls themselves, so a test can stand in for a host. [ConnectMeshApi] is the real one. */
 interface MeshApi {
@@ -291,11 +301,23 @@ interface MeshApi {
     /** Opens a run with a title (a device may start one; its lead is spawned into it next). */
     suspend fun startRun(title: String): Run
 
+    /** [startRun] with the title left to the host: it names the run from the first message once it has read it (`auto_title`). */
+    suspend fun startRun(title: String, autoTitle: Boolean): Run = startRun(title)
+
+    /** Starts the first-run setup assistant, or says it already runs (`already_running`): its agent and run. */
+    suspend fun startSetup(): StartSetupResponse = error("not supported")
+
     /**
      * Starts an agent in a new git worktree of [repo] on a branch of [runId]: a lead or a worker, of [kind] (a CLI), on a [tier]
      * or a named [model] (a worker always has one of the two), given [task] as its first message once ready.
      */
     suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String = "", plain: Boolean = false): SpawnAgentResponse
+
+    /** [spawnAgent] with everything a draft chat chooses: effort, a branch to start from, launch arguments and a super project. */
+    suspend fun spawn(s: SpawnSpec): SpawnAgentResponse = spawnAgent(s.runId, s.repo, s.slug, s.role, s.kind, s.tier, s.model, s.task, s.profile, s.plain)
+
+    /** Restarts a live agent in the same conversation with these launch arguments (`SwitchAgent.launch`; empty clears them). */
+    suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse = error("not supported")
 
     /** The repos the host knows (its `repos.dir` folders and where agents worked), with their branches. */
     suspend fun listProjects(): List<Project>
@@ -496,6 +518,20 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.getCost(GetCostRequest.newBuilder().setRunId(runId).setSince(since).setAgents(agents).build()).ok()
 
     override suspend fun startRun(title: String): Run = service.startRun(StartRunRequest.newBuilder().setMeta(newMeta()).setTitle(title).build()).ok().run
+
+    override suspend fun startRun(title: String, autoTitle: Boolean): Run = service.startRun(StartRunRequest.newBuilder().setMeta(newMeta()).setTitle(title).setAutoTitle(autoTitle).build()).ok().run
+
+    override suspend fun startSetup(): StartSetupResponse = service.startSetup(StartSetupRequest.newBuilder().setMeta(newMeta()).build()).ok()
+
+    override suspend fun spawn(s: SpawnSpec): SpawnAgentResponse =
+        service.spawnAgent(
+            SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(s.runId).setRepo(s.repo).setSlug(s.slug).setRole(s.role).setKind(s.kind)
+                .setTier(s.tier).setModel(s.model).setEffort(s.effort).setTask(s.task).setProfile(s.profile).setPlain(s.plain).setBase(s.base).setGroup(s.group)
+                .also { b -> s.launch?.let { b.setLaunch(LaunchArgs.newBuilder().addAllArgs(it).build()) } }.build(),
+        ).ok()
+
+    override suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse =
+        service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setLaunch(LaunchArgs.newBuilder().addAllArgs(launch).build()).build()).ok()
 
     override suspend fun spawnAgent(runId: String, repo: String, slug: String, role: AgentRole, kind: String, tier: String, model: String, task: String, profile: String, plain: Boolean): SpawnAgentResponse =
         service.spawnAgent(

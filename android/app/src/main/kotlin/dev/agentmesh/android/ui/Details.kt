@@ -57,6 +57,7 @@ fun DetailsSheet(
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val waits = state.agentWaits
     var action by remember { mutableStateOf<AgentAction?>(null) }
+    var options by remember { mutableStateOf(false) }
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
@@ -85,6 +86,7 @@ fun DetailsSheet(
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onDismiss(); onSend() }, Modifier.fillMaxWidth().testTag("details-send")) { Text("Send a message…") }
+                    OutlinedButton(onClick = { options = true }, enabled = live, modifier = Modifier.fillMaxWidth().testTag("details-launch")) { Text("Launch options…") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { action = AgentAction.StopAgent(agent.id, agent.name) }, enabled = live, modifier = Modifier.weight(1f).testTag("details-stop")) { Text("Shut down…") }
                         OutlinedButton(onClick = { action = AgentAction.RetireAgent(agent.id, agent.name) }, enabled = live, modifier = Modifier.weight(1f).testTag("details-retire")) { Text("Retire") }
@@ -94,6 +96,11 @@ fun DetailsSheet(
         }
     }
     action?.let { a -> AgentActionDialog(runtime, a) { ok -> action = null; if (ok) onDismiss() } }
+    // The agent's own arguments (`Agent.launch_args`): applying restarts it in the same conversation.
+    if (options) LaunchOptionsSheet(
+        agent.kind, agent.launchArgsList, onDismiss = { options = false }, applyLabel = "Restart with these", note = "The agent restarts in the same conversation.",
+        onApply = { c -> try { runtime.restartWith(agent.id, c.args); null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { dev.agentmesh.android.chat.say(e) } },
+    )
 }
 
 /** The run's agents: the lead, its workers (nested as they were started), and each one's reviewers and askers under it. A tap opens one. */
