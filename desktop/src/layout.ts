@@ -29,10 +29,10 @@ export interface Layout {
 
 export const LAYOUT_KEY = 'agent-mesh.layout.v1'
 
-const VIEWS: readonly string[] = ['chat', 'terminal', 'run']
+const VIEWS: readonly string[] = ['chat', 'terminal']
 
 const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0
-// The overview view of an older version was the agent's own; any other unknown view opens as the chat.
+// The overview view of an older version is gone (it is the side panel's now); any unknown view opens as the chat.
 const view = (v: unknown): AgentTab => (VIEWS.includes(v as string) ? (v as AgentTab) : 'chat')
 const ref = (v: unknown): TabRef | undefined => {
   const o = v as Partial<TabRef> | null

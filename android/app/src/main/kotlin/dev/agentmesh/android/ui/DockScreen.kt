@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.DockHost
 import dev.agentmesh.android.derive.Tile
 import dev.agentmesh.android.derive.dockTilesAcross
@@ -55,7 +56,7 @@ internal fun TileCard(t: Tile, skewMs: Long, now: Long, onClick: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull(t.hostName.ifEmpty { null }, t.run?.title?.ifEmpty { t.run.id }, repoName(a.repo).ifEmpty { null }).joinToString(" · "),
+                        listOfNotNull(t.hostName.ifEmpty { null }, t.run?.title?.ifEmpty { t.run.id }, repoName(a.repo).ifEmpty { null }, modelLine(a)).joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
