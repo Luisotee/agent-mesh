@@ -214,7 +214,8 @@ export interface AppModel {
   /** Reads a host's project shells (on connect, and when the + menu opens). */
   loadShells(hostId: string): Promise<void>
   /** Starts a shell in a project's folder and opens its tab. */
-  newShell(hostId: string, repo: string): Promise<void>
+  /** A shell in a project's folder, or with a `group` (and no repo) in that super project's own folder. */
+  newShell(hostId: string, repo: string, group?: string): Promise<void>
   /**
    * Opens an empty chat as a tab: a lead, a plain agent (the CLI as the user's own conversation, like running it in a terminal)
    * or one more worker of a run. Nothing is created on the host until `sendDraft`.
@@ -612,10 +613,10 @@ export function createAppModel(api: DesktopApi): AppModel {
         set((s) => ({ shellsError: { ...s.shellsError, [hostId]: e instanceof ConnectError ? e.rawMessage : String(e) } }))
       }
     },
-    newShell: async (hostId, repo) => {
+    newShell: async (hostId, repo, group) => {
       const h = store.getState().hosts.find((x) => x.info.id === hostId)
       if (!h) return
-      const res = await openShell(h.client, repo)
+      const res = await openShell(h.client, repo, group)
       const shell = res.shell
       if (!shell) return
       set((s) => ({ shells: { ...s.shells, [hostId]: [...(s.shells[hostId] ?? []).filter((x) => x.id !== shell.id), shell] } }))
