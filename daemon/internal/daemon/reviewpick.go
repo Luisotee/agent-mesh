@@ -126,6 +126,13 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken 
 		return newPick(kind, m1, true), true
 	}
 	if taken[f0] {
+		// The round has the chain's first family; the author's own family may still be left in it, on a model of
+		// the author's own other than the author's.
+		if af != "" && !taken[af] {
+			if m3 := d.reviewerModel(r, kind, tier, top, off, func(m string) bool { return m == author.Model || modelFamily(kind, m) != af }); m3 != "" {
+				return newPick(kind, m3, true), true
+			}
+		}
 		return reviewerPick{}, false
 	}
 	if kind != author.Kind || m0 != author.Model {
