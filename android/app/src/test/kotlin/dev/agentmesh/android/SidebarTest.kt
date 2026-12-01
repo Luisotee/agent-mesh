@@ -165,6 +165,13 @@ class SidebarTest {
         assertEquals("w2", opened.last().second)
     }
 
+    @Test fun `a host with no project says so and points at the new button`() {
+        api = RecordingApi(); NotificationsTest.api = api
+        host("wsl", emptyList(), emptyList())
+        drawer()
+        waitForText("No projects yet. Start a lead with +.")
+    }
+
     @Test fun `search narrows the drawer to what matches`() {
         api = RecordingApi(); NotificationsTest.api = api
         host("wsl", runs, team)
