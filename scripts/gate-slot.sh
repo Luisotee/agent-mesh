@@ -17,8 +17,10 @@
 # A gate is admitted when no gate runs, or when all of these hold: it is the oldest waiter (first come, first served: a big
 # Android gate is not overtaken forever by small ones); fewer than GATE_SLOTS_MAX gates run; the memory available, less
 # what the running gates are still expected to grow by (their need minus what their process tree holds now), is at least
-# its own need; and the host's memory pressure (`/proc/pressure/memory`, `full avg10`) is under GATE_PSI_MAX. The daemon's
-# launch guard (daemon/internal/daemon/guard.go) reads the same two signals.
+# its own need; the host's memory pressure (`/proc/pressure/memory`, `full avg10`) is under GATE_PSI_MAX; and the host is not
+# swapping hard (swap traffic, `/proc/vmstat` pswpin + pswpout, under GATE_SWAP_MAX MB/s: with 16 GB of RAM and a big swap
+# the pressure stayed under 3% while 30 to 80 MB/s went through swap and gates timed out or were killed, 2026-12-01). The
+# daemon's launch guard (daemon/internal/daemon/guard.go) reads the first two signals.
 #
 # Why a script and not a daemon RPC: a gate is run by hand, by a worker's shell, by a root and by a reviewer, with or
 # without meshd (a plain checkout, a dev meshd, a machine with none), and the kernel's lock is released by any exit, a
@@ -32,13 +34,16 @@
 # Settings (environment):
 #   GATE_SLOTS_MAX   most gates running at once, a backstop; default 6; 0 turns the queue off
 #   GATE_NEED_MB_<PART>  memory a gate of the part (DAEMON, DESKTOP, ANDROID) is expected to peak at, in MB; defaults
-#                    1500, 1500 and 2500 (measured: a daemon gate about 0.8 GB per test run, the largest process 0.6 GB;
-#                    an Android gate 1.0 to 2.2 GB of Gradle and test JVMs; desktop estimated)
+#                    1500, 1500 and 3800 (measured 2026-12-01 as the resident memory of the gate's process tree: an Android
+#                    gate 3.7 GB while it ran the release build, Gradle daemon 1.9 GB and test JVM 1.4 GB; a daemon gate
+#                    about 0.8 GB per test run, the largest process 0.6 GB; desktop 0.5 to 0.65 GB mid-run)
 #   GATE_PSI_MAX     the memory pressure (percent, `full avg10`) from which no further gate is admitted; default 5
+#   GATE_SWAP_MAX    swap traffic (MB/s, in plus out) from which no further gate is admitted; default 40; 0 turns it off
 #   GATE_DIR         the slot dir; default $XDG_RUNTIME_DIR/agent-mesh-gates, else /tmp/agent-mesh-gates-<uid>
 #   GATE_WAIT_MAX    seconds to wait before giving up with exit 75; default 0 (as long as it takes)
 #   GATE_POLL        seconds between tries; default 5 (a test knob)
-#   GATE_MEMINFO, GATE_PSI   the files read for the memory numbers (test knobs; /proc/meminfo, /proc/pressure/memory)
+#   GATE_MEMINFO, GATE_PSI, GATE_VMSTAT   the files read for the memory numbers (test knobs; /proc/meminfo,
+#                    /proc/pressure/memory, /proc/vmstat); GATE_SWAP_SAMPLE seconds a first swap reading samples (default 2)
 
 # The agent's identity, kept for the wait message: a gate script unsets AGENT_MESH_* for its tests.
 if [ -z "${_GATE_MESH_CAPTURED:-}" ]; then
@@ -76,7 +81,7 @@ gate_slots_max() { gate_whole GATE_SLOTS_MAX 6; }
 
 gate_need_mb() {
   local def=1500 var
-  [ "$1" != android ] || def=2500
+  [ "$1" != android ] || def=3800
   var=GATE_NEED_MB_$(printf '%s' "$1" | tr '[:lower:]-' '[:upper:]_')
   gate_whole "$var" "$def"
 }
@@ -90,6 +95,41 @@ gate_avail_mb() {
 gate_psi() {
   awk '/^full/ { for (i = 1; i <= NF; i++) if ($i ~ /^avg10=/) { sub("avg10=", "", $i); print $i; found = 1 } }
        END { if (!found) print 0 }' "${GATE_PSI:-/proc/pressure/memory}" 2>/dev/null || echo 0
+}
+
+# gate_swap_pages prints pswpin + pswpout of /proc/vmstat, in pages (nothing when it can't be read).
+gate_swap_pages() {
+  awk '/^pswpin / { a = $2; ha = 1 } /^pswpout / { b = $2; hb = 1 } END { if (ha && hb) print a + b }' "${GATE_VMSTAT:-/proc/vmstat}" 2>/dev/null || true
+}
+
+# gate_swap_rate DIR prints the swap traffic in MB/s (in plus out, 4 KB pages) over the last seconds, 0 when it can't be
+# read. DIR/swap.last keeps the previous reading ("epoch pages rate"): one 2 to 30 seconds old gives the rate since it, one
+# under 2 seconds the rate stored with it, an older or missing one a fresh sample of GATE_SWAP_SAMPLE seconds.
+gate_swap_rate() {
+  local f=$1/swap.last p p2 now now2 t0='' p0='' r0='' dt rate sample=${GATE_SWAP_SAMPLE:-2}
+  p=$(gate_swap_pages) || true
+  [ -n "$p" ] || { echo 0; return 0; }
+  now=$(date +%s.%N)
+  if [ -s "$f" ]; then read -r t0 p0 r0 <"$f" || true; fi
+  if [ -n "$t0" ] && [ -n "$p0" ]; then
+    dt=$(awk -v a="$now" -v b="$t0" 'BEGIN { printf "%.3f", a - b }')
+    if awk -v d="$dt" 'BEGIN { exit !(d >= 0 && d < 2) }'; then
+      echo "${r0:-0}"
+      return 0
+    fi
+    if awk -v d="$dt" 'BEGIN { exit !(d >= 2 && d <= 30) }'; then
+      rate=$(awk -v p="$p" -v p0="$p0" -v d="$dt" 'BEGIN { x = (p - p0) * 4 / 1024 / d; printf "%.1f", (x < 0 ? 0 : x) }')
+      printf '%s %s %s\n' "$now" "$p" "$rate" >"$f" 2>/dev/null || true
+      echo "$rate"
+      return 0
+    fi
+  fi
+  sleep "$sample"
+  p2=$(gate_swap_pages) || true
+  now2=$(date +%s.%N)
+  rate=$(awk -v p="$p" -v p2="${p2:-$p}" -v a="$now" -v b="$now2" 'BEGIN { d = b - a; x = (d > 0 ? (p2 - p) * 4 / 1024 / d : 0); printf "%.1f", (x < 0 ? 0 : x) }')
+  printf '%s %s %s\n' "$now2" "${p2:-$p}" "$rate" >"$f" 2>/dev/null || true
+  echo "$rate"
 }
 
 # gate_starttime PID prints the start time (clock ticks since boot) of a live process: with the PID it names it, so a
@@ -156,7 +196,7 @@ gate_reserve_mb() {
 
 # gate_try_locked DIR MAX NEED PART: with the admission lock held, takes a slot (on fd 9) or sets gate_why and fails.
 gate_try_locked() {
-  local dir=$1 max=$2 need=$3 part=$4 holders nheld free i avail reserve psi ahead
+  local dir=$1 max=$2 need=$3 part=$4 holders nheld free i avail reserve psi ahead swap swap_max
   gate_why=
   # Nothing started here keeps the admission lock (fd 8) open: a helper that hangs must not stall every gate.
   ahead=$(gate_tickets "$dir" 8>&- | awk -v me="$$" '$2 == me { exit } { n++ } END { print n + 0 }' || true)
@@ -180,6 +220,14 @@ gate_try_locked() {
     if ! awk -v a="$psi" -v m="$(gate_whole GATE_PSI_MAX 5)" 'BEGIN { exit !(a + 0 < m + 0) }'; then
       gate_why="memory pressure ${psi}% (the limit is $(gate_whole GATE_PSI_MAX 5)%)"
       return 1
+    fi
+    swap_max=$(gate_whole GATE_SWAP_MAX 40)
+    if [ "$swap_max" -gt 0 ]; then
+      swap=$(gate_swap_rate "$dir" 8>&-)
+      if ! awk -v a="$swap" -v m="$swap_max" 'BEGIN { exit !(a + 0 < m + 0) }'; then
+        gate_why="the host is swapping ${swap} MB/s (the limit is ${swap_max} MB/s)"
+        return 1
+      fi
     fi
     avail=$(gate_avail_mb 8>&-)
     if [ -n "$avail" ]; then
@@ -292,7 +340,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
       fi
       reserve=0
       [ -z "$holders" ] || reserve=$(gate_reserve_mb "$holders")
-      echo "  memory: $(gate_avail_mb) MB available, $reserve MB still expected from the running gates, pressure $(gate_psi)% (limit $(gate_whole GATE_PSI_MAX 5)%)"
+      echo "  memory: $(gate_avail_mb) MB available, $reserve MB still expected from the running gates, pressure $(gate_psi)% (limit $(gate_whole GATE_PSI_MAX 5)%), swap traffic $(gate_swap_rate "$dir") MB/s (limit $(gate_whole GATE_SWAP_MAX 40) MB/s)"
       ;;
     *) echo "usage: gate-slot.sh status" >&2; exit 2 ;;
   esac
