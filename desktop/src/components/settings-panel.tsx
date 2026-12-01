@@ -10,6 +10,7 @@ import { Input, Select, Textarea } from '@/components/ui/input'
 import { useApp, useAppState, useHostState } from '@/context'
 import type { Setting } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
+import { PluginsPanel } from './plugins-panel'
 import { ShortcutField } from './shortcut-field'
 import { cleanPath, knownRepos, repoName, sameRepo } from '@/derive'
 import { PER_PROJECT, controlFor, fromText, labelOf, sectionsOf, toText, type Control, type Section } from '@/settings-form'
@@ -17,6 +18,8 @@ import { cn } from '@/lib/utils'
 import { themeByName, themeNames, themes } from '@/theme'
 
 const json = (v: Setting['value']): unknown => (v ? toJson(ValueSchema, v) : undefined)
+/** The nav entry for the plugins: not a setting group, a screen of its own. */
+const PLUGINS = 'Plugins'
 const show = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v))
 
 /**
@@ -39,6 +42,7 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
   // A search (or "only the ones I set") lists every group that has a match; otherwise one group at a time.
   const listing = query.trim() !== '' || changed
   const current = sections.find((x) => x.group === picked) ?? sections[0]
+  const onPlugins = picked === PLUGINS && !listing
   const shown = listing ? sections : current ? [current] : []
   const go = (group: string) => {
     setPicked(group)
@@ -65,10 +69,10 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
               <button
                 key={x.group}
                 type="button"
-                aria-current={!listing && x.group === current?.group ? 'true' : undefined}
+                aria-current={!listing && !onPlugins && x.group === current?.group ? 'true' : undefined}
                 className={cn(
                   'flex items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
-                  !listing && x.group === current?.group && 'bg-accent font-medium',
+                  !listing && !onPlugins && x.group === current?.group && 'bg-accent font-medium',
                 )}
                 onClick={() => go(x.group)}
               >
@@ -76,9 +80,22 @@ export function SettingsPanel({ host }: { host: HostRuntime }) {
                 <span className="text-xs tabular-nums text-muted-foreground">{x.count}</span>
               </button>
             ))}
+            <button
+              type="button"
+              aria-current={onPlugins ? 'true' : undefined}
+              className={cn('rounded-md px-2.5 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', onPlugins && 'bg-accent font-medium')}
+              onClick={() => {
+                setQuery('')
+                setChanged(false)
+                setPicked(PLUGINS)
+              }}
+            >
+              {PLUGINS}
+            </button>
           </nav>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-            {shown.map((x) => (
+            {onPlugins && <PluginsPanel host={host} />}
+            {!onPlugins && shown.map((x) => (
               <GroupSection key={x.group} host={host} section={x} repos={knownRepos(agents)} settings={settings} />
             ))}
           </div>
