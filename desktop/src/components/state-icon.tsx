@@ -1,33 +1,35 @@
-import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Gauge, LoaderCircle, Moon, OctagonAlert, OctagonX, Pause, Square } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, Gauge, Hourglass, LoaderCircle, Moon, OctagonAlert, OctagonX, Pause, Square } from 'lucide-react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { exitKind } from '@/derive'
+import { useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
 
 /**
  * An agent's state as an icon whose shape differs by state, so it reads without colour: a dashed circle starting,
  * a pause idle, a spinner working (still when the user prefers reduced motion), a warning needing you, a check
  * done, a square stopped by you, a crossed octagon failed, a question mark unknown, a moon retired (stopped on
- * purpose, a message wakes it), a gauge at its usage limit, an octagon with a mark its last turn ended in an error.
+ * purpose, a message wakes it), an hourglass a lead that is idle while its workers work (`workers`: how many it waits on), a gauge at its usage limit, an octagon with a mark its last turn ended in an error.
  * A changed state cross-fades: the new icon comes in as the old one goes, so a row shows the change instead of blinking.
  */
 /** What the icon needs of an agent: the overview rows carry the state only, the store's records the exit too. */
 type StateGlyph = Pick<Agent, 'state'> & Partial<Pick<Agent, 'exitCode' | 'stateDetail'>>
 
-export function StateIcon({ agent, className }: { agent: StateGlyph; className?: string }) {
+export function StateIcon({ agent, workers = 0, className }: { agent: StateGlyph; workers?: number; className?: string }) {
+  const waiting = agent.state === AgentState.IDLE && workers > 0
   const still = !!useReducedMotion()
   return (
     <span className={cn('relative inline-grid size-4 shrink-0 place-items-center', className)}>
       <AnimatePresence>
         <m.span
-          key={agent.state === AgentState.EXITED ? `exited:${exitKindOf(agent)}` : String(agent.state)}
+          key={waiting ? 'waiting-on-workers' : agent.state === AgentState.EXITED ? `exited:${exitKindOf(agent)}` : String(agent.state)}
           className="col-start-1 row-start-1 grid size-full place-items-center"
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.6 }}
           transition={{ duration: still ? 0 : 0.18 }}
         >
-          <Icon agent={agent} />
+          {waiting ? <Hourglass aria-label="waiting on workers" className={cn('size-full', 'text-state-working')} /> : <Icon agent={agent} />}
         </m.span>
       </AnimatePresence>
     </span>
@@ -65,4 +67,9 @@ function Icon({ agent }: { agent: StateGlyph }) {
     default:
       return <CircleHelp aria-label="unknown" className={cn(shape, 'text-state-unknown')} />
   }
+}
+
+/** A state icon that knows the host: a lead idle while its workers work shows the hourglass, not the pause. */
+export function AgentStateIcon({ hostId, agent, className }: { hostId: string; agent: Agent; className?: string }) {
+  return <StateIcon agent={agent} workers={useWorkersBusy(hostId, agent)} className={className} />
 }
