@@ -87,23 +87,22 @@ func (d *Daemon) openCodeCosts() (map[string]string, bool) {
 
 // freeRefusal is the error for a model a repo set against free models would have run on.
 func freeRefusal(repo, listed string) error {
-	return invalid("%s is set to keep its code from free models (`repos.no_free_models` lists %s): pick a paid OpenCode model, "+
-		"another kind, or take the repo off the list", repo, listed)
+	return invalid("%s: pick a paid OpenCode model, another kind, or %s", freeCause(repo, listed), freeLift(listed))
 }
 
 // freeRootRefusal is the error for an OpenCode root in a repo set against free models that names no tier or model: it
 // would run on the CLI's default model, which may be a free one.
 func freeRootRefusal(repo, listed string) error {
-	return invalid("%s is set to keep its code from free models (`repos.no_free_models` lists %s), and a root that names no tier or "+
-		"model runs on OpenCode's default model, which may be a free one: name a paid model, or take the repo off the list", repo, listed)
+	return invalid("%s, and a root that names no tier or model runs on OpenCode's default model, which may be a free one: "+
+		"name a paid model, or %s", freeCause(repo, listed), freeLift(listed))
 }
 
 // freeUnknown is the error when a repo set against free models names a model the daemon can't tell is paid: no
 // listing was read, or the listing gives no cost for it (model is "" for the first).
 func (d *Daemon) freeUnknown(repo, listed, model string) error {
 	if model != "" {
-		return invalid("%s is set to keep its code from free models (`repos.no_free_models` lists %s), and `opencode models` gives no cost "+
-			"for %s, so the daemon can't tell it is paid: pick a model with a listed price", repo, listed, model)
+		return invalid("%s, and `opencode models` gives no cost for %s, so the daemon can't tell it is paid: pick a model with a listed price",
+			freeCause(repo, listed), model)
 	}
 	d.rt.openCode.mu.Lock()
 	why := d.rt.openCode.lastWarmErr
@@ -111,8 +110,8 @@ func (d *Daemon) freeUnknown(repo, listed, model string) error {
 	if why == "" {
 		why = "`opencode models` gave no list"
 	}
-	return invalid("%s is set to keep its code from free models (`repos.no_free_models` lists %s), and the daemon can't tell which "+
-		"opencode models are free (%s): try again once `opencode models` answers", repo, listed, why)
+	return invalid("%s, and the daemon can't tell which opencode models are free (%s): try again once `opencode models` answers",
+		freeCause(repo, listed), why)
 }
 
 // checkNotFree refuses `model` (named, or `free` for the family) for a repo set against free models: only a model
@@ -175,7 +174,7 @@ func (d *Daemon) checkKept(r store.Reader, a *v1.Agent, model string) error {
 	if model != "" && !d.goAllowed(r, model) {
 		return failedPrecondition("%s", errMessage(d.goRefusal(r, model)))
 	}
-	off := d.freeOffFor(r, a.Kind, a.Repo)
+	off := d.freeOffAgent(r, a)
 	if off == "" {
 		return nil
 	}
@@ -213,7 +212,7 @@ func orDefaultModel(m string) string {
 
 // pickFor is pick for an agent already in a repo (a reopen, a switch, an approve): the repo's setting applies.
 func (d *Daemon) pickFor(r store.Reader, a *v1.Agent, tier, model, effort, what string) (string, string, error) {
-	off := d.freeOffFor(r, a.Kind, a.Repo)
+	off := d.freeOffAgent(r, a)
 	return d.pickIn(r, a.Repo, off, a.Kind, tier, model, effort, what, isReviewer(a))
 }
 

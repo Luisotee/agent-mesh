@@ -126,7 +126,7 @@ func (d *Daemon) ImportSettings(ctx context.Context, req *connect.Request[v1.Imp
 		if err != nil {
 			return invalid("%s is not a policy file: %v", path, err)
 		}
-		res, err := d.applyPolicy(r, t, vals, skips, m.Overwrite, func(key string) error { return hostOnly(ctx, key) })
+		res, err := d.applyPolicy(r, t, vals, skips, m.Overwrite, func(key string) error { return d.hostOnly(ctx, key) })
 		if err != nil {
 			return err
 		}

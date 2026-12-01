@@ -259,6 +259,7 @@ func New(cfg Config) (*Daemon, error) {
 		return nil, err
 	}
 	d.importPolicyAtStart(context.Background())
+	d.syncRulesBlocks(context.Background()) // the private-files block in the user's rules files follows the setting
 	ok = true
 	return d, nil
 }
