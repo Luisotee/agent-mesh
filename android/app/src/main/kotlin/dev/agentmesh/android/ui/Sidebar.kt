@@ -490,7 +490,7 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
     }
 }
 
-/** What an agent's row offers when held down: open it, open its terminal, stop or retire it (each asks first), copy its worktree path. */
+/** What an agent's row offers when held down: open it, open its terminal, stop or retire it, or resume it when it has ended (each asks first), copy its worktree path. */
 @Composable
 private fun AgentMenuItems(hostId: String, agent: Agent, canAct: Boolean, a: SidebarActions, dismiss: () -> Unit) {
     val act = LocalAgentAction.current
@@ -499,8 +499,12 @@ private fun AgentMenuItems(hostId: String, agent: Agent, canAct: Boolean, a: Sid
     DropdownMenuItem(text = { Text("Open") }, onClick = { dismiss(); a.openAgent(hostId, agent.id, Tab.Chat) }, modifier = Modifier.testTag("menu-open"))
     if (canAct) {
         DropdownMenuItem(text = { Text("Open its terminal") }, enabled = live && agent.terminalId.isNotEmpty(), onClick = { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }, modifier = Modifier.testTag("menu-terminal"))
-        DropdownMenuItem(text = { Text("Shut down ${agent.name}…") }, enabled = live, onClick = { dismiss(); act(hostId, AgentAction.StopAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-stop-agent"))
-        DropdownMenuItem(text = { Text("Retire ${agent.name}…") }, enabled = live, onClick = { dismiss(); act(hostId, AgentAction.RetireAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-retire-agent"))
+        if (live) {
+            DropdownMenuItem(text = { Text("Shut down ${agent.name}…") }, onClick = { dismiss(); act(hostId, AgentAction.StopAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-stop-agent"))
+            DropdownMenuItem(text = { Text("Retire ${agent.name}…") }, onClick = { dismiss(); act(hostId, AgentAction.RetireAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-retire-agent"))
+        } else {
+            DropdownMenuItem(text = { Text("Resume ${agent.name}…") }, onClick = { dismiss(); act(hostId, AgentAction.ResumeAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-resume-agent"))
+        }
     }
     DropdownMenuItem(text = { Text("Copy the worktree path") }, enabled = agent.worktree.isNotEmpty(), onClick = { dismiss(); copy(context, agent.worktree) }, modifier = Modifier.testTag("menu-copy-worktree"))
 }

@@ -61,16 +61,22 @@ import kotlinx.coroutines.launch
 
 /**
  * The run's part of the Details sheet, in a few lines: what it is doing now, which mode it runs in (and its project's), and
- * what it cost each subscription by role. Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`), read again
- * (debounced) when the run's events move it, never on a timer. A read-only device sees the mode but cannot change it.
+ * what it cost each subscription by role, the work the lead holds for later, whether the run may pass the quota reserve and what
+ * the lead decided (read-only). Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`, `ListBacklog`, `SetReserve`), read
+ * again (debounced) when the run's events move it, never on a timer. A read-only device sees the mode but cannot change it.
  */
 @Composable
 fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean, onOpen: (String) -> Unit) {
     val setup = runtime.state.collectAsStateWithLifecycleCompat().value.runs[runId]?.setup == true
+    val skew = runtime.state.collectAsStateWithLifecycleCompat().value.clockSkewMs
+    var overview by remember(runtime.hostId, runId) { mutableStateOf<RunOverview?>(null) }
     Column(Modifier.testTag("run-block")) {
-        NowSection(runtime, runId, onOpen)
+        NowSection(runtime, runId, onOpen) { overview = it }
+        BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
         UsageSection(runtime, runId)
+        ReserveSection(runtime, runId, canAct)
+        DecisionsSection(overview?.decisionsList.orEmpty(), skew)
     }
 }
 
@@ -78,7 +84,7 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
 private fun BlockHeader(title: String) = SectionHeader(title)
 
 @Composable
-private fun NowSection(runtime: HostRuntime, runId: String, onOpen: (String) -> Unit) {
+private fun NowSection(runtime: HostRuntime, runId: String, onOpen: (String) -> Unit, onRead: (RunOverview) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val container = LocalContainer.current
     val epoch = state.runEpoch[runId] ?: 0
@@ -99,6 +105,7 @@ private fun NowSection(runtime: HostRuntime, runId: String, onOpen: (String) -> 
             // Only the opening read says what happened since the last look.
             if (opening && seen != null && o.hasSince()) since = o.since
             overview = o
+            onRead(o)
             lastSeq = o.seq
             container.prefs.markOverviewSeen(runtime.hostId, runId, o.seq, System.currentTimeMillis())
             error = ""
