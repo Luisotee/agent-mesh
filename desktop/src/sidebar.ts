@@ -290,6 +290,36 @@ const emptyProject = (h: SidebarHost, repo: string, pins: Record<string, string[
   runs: [], earlier: [], also: [], needs: 0, last: 0, newest: 0, pinned: (pins[h.hostId] ?? []).includes(repo),
 })
 
+/**
+ * What the sidebar's filter keeps: the projects whose name or path has every word of the query, with all their runs, and else the runs
+ * (with the project around them) whose title, agents' names, CLIs or models have every word. A super project whose name matches keeps
+ * all its repos, else only the repos that match; a group with none left, and an empty host, drop out. Setup stays when "setup" matches.
+ * An empty query keeps all.
+ */
+export function filterSections(sections: HostSection[], query: string): HostSection[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return sections
+  const hit = (text: string) => words.every((w) => text.toLowerCase().includes(w))
+  const hitRow = (r: LeadRow) => hit([r.run.title, ...leadAgents(r).flatMap((a) => [a.name, a.kind, a.model])].join(' '))
+  const project = (p: ProjectRow): ProjectRow | undefined => {
+    if (hit(`${p.name} ${p.repo}`)) return p
+    const runs = p.runs.filter(hitRow)
+    const earlier = p.earlier.filter(hitRow)
+    const also = p.also.filter(hitRow)
+    return runs.length + earlier.length + also.length === 0 ? undefined : { ...p, runs, earlier, also }
+  }
+  return sections
+    .map((h): HostSection => {
+      const groups = h.groups.flatMap((g): GroupRow[] => {
+        if (hit(g.name)) return [g]
+        const projects = g.projects.flatMap((p) => project(p) ?? [])
+        return projects.length === 0 ? [] : [{ ...g, projects }]
+      })
+      return { ...h, setup: h.setup && hit('setup') ? h.setup : undefined, groups, projects: h.projects.flatMap((p) => project(p) ?? []) }
+    })
+    .filter((h) => h.setup || h.groups.length > 0 || h.projects.length > 0)
+}
+
 export const sameSetup = (a?: LeadRow, b?: LeadRow) => (a && b ? sameLead(a, b) : a === b)
 
 /** "2 reviews", "1 asker", "2 reviews, 1 asker": a worker's read-only agents as one chip, or nothing. */
