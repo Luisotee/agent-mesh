@@ -15,21 +15,20 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
-	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
 // What the user knows and prefers:
 //
-//   - `preferences.file`: the user's notes on how they work, a file they own. Every agent's first doorbell names it
-//     (when it exists), and the root's brief.
+//   - The user's guidance (guidance.go): how they work (the `all` scope, which replaced `preferences.file`) and their
+//     private notes per repo and super project, put into each session's context by the daemon at its start.
 //   - The knowledge store (knowledge_store.go): the user's hosts and notes, kept by agent-mesh on one home host. An
 //     agent that may be told (knowledgeHolder) learns that `mesh knowledge` reads it; the daemon never puts its
 //     contents into a prompt, an env var or a setting. A model that logs or trains on prompts (OpenCode's free
 //     models) must not learn where the user's servers are, and what a paid model read must not reach a free one in
 //     the same conversation (freeOffAgent keeps such an agent off free models).
-//   - `private.files` is the older way (paths to the user's own files) and stays only as an import source for the
-//     setup agent: it no longer tells any agent anything.
+//   - `private.files` and `preferences.file` are the older ways (paths to the user's own files) and stay only as import
+//     sources for the setup agent: they no longer tell any agent anything.
 
 // privateFile is one entry of `private.files`.
 type privateFile struct {
@@ -192,38 +191,15 @@ func freeLift(listed string) string {
 	return "take the repo off the list"
 }
 
-// preferencesFile is the path of the user's preferences file when it exists, else "".
-func (d *Daemon) preferencesFile(r store.Reader) string {
-	v, err := d.Setting(r, "preferences.file")
-	if err != nil {
-		return ""
-	}
-	p, _ := v.(string)
-	if p == "" {
-		p = settings.DefaultPreferencesFile
-	}
-	p = d.path(p)
-	if !filepath.IsAbs(p) {
-		return ""
-	}
-	if st, err := os.Stat(p); err != nil || st.IsDir() {
-		return ""
-	}
-	return p
-}
-
-// knowledgePointer is what the first doorbell of a process adds beyond the protocol: the user's preferences file
-// (every agent) and, for an agent allowed to be told and a host that has a store, how to read the knowledge. Commands
-// only, never contents.
+// knowledgePointer is what the first doorbell of a process adds beyond the protocol: the tools a lean agent runs
+// without and, for an agent allowed to be told and a host that has a store, how to read the knowledge. Commands only,
+// never contents. The user's guidance needs no pointer: it is in the session's context already.
 func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 	if d.store == nil {
 		return ""
 	}
 	r := d.store.Read(context.Background())
-	out := d.toolsPointer(r, a) // first: it is the line an agent most often misses
-	if p := d.preferencesFile(r); p != "" {
-		out += " The user's own preferences are in " + p + ": read it once."
-	}
+	out := d.toolsPointer(r, a) + guidancePointer(a) // tools first: it is the line an agent most often misses
 	if d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r) {
 		d.markTold(r, a)
 		out += " " + knowledgeHint
@@ -311,10 +287,7 @@ const knowledgeHint = "The user's servers and notes are in agent-mesh's knowledg
 
 // knowledgeBriefLines are the root's brief lines for the same, so a root after a reset still knows.
 func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
-	var out []string
-	if p := d.preferencesFile(r); p != "" {
-		out = append(out, "user's preferences (`preferences.file`): "+p+": read it, and add a lasting preference the user states to it in their words (or to the setting that holds it)")
-	}
+	out := []string{"user's guidance: their preferences (the `all` scope) and this project's notes are in your context from the session's start (`mesh guidance` shows them again); record a lasting preference the user states with `mesh guidance set --scope all --append --body \"…\"` in their words (how they work only: a project fact goes in `--scope repo` or `group:<name>`), or in the setting that holds it"}
 	if line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.workersCutLine(r, root)), "TOOLS:")); line != "" {
 		out = append(out, "tools: "+line)
 	}

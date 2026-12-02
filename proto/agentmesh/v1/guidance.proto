@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/options.proto";
+import "agentmesh/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// The user's guidance: what they want every agent to know, kept in the knowledge store on the home host, one text per
+// scope, and put into each session's context by the daemon at its start (and again after a compaction). Scopes:
+//
+//   - `all`: how the user works, delivered to every session (askers, reviewers and free models too), so it holds no
+//     host, address, private path, organisation or project fact: those go in a repo or group note.
+//   - `group:<name>`: a super project of `projects.groups`.
+//   - `repo:<key>`: one repo, keyed by its normalised `origin` URL (`github.com/owner/repo`), or `path:<main checkout>`
+//     for a repo with no remote.
+//
+// Repo and group notes reach only a root, worker, plain agent or asker on a paid model, and the user's own sessions.
+
+// The guidance of one scope.
+message GuidanceNote {
+  // `all`, `group:<name>` or `repo:<key>`.
+  string scope = 1;
+  // Markdown.
+  string body = 2;
+  google.protobuf.Timestamp updated_at = 3;
+  // Who made the last change: `user (<device>)` or `agent <name> (run <id>, <host>)`.
+  string updated_by = 4;
+  // The id of the version the body is (`mesh guidance log`).
+  int64 version = 5;
+}
+
+// One change of a scope's guidance.
+message GuidanceVersion {
+  int64 id = 1;
+  string scope = 2;
+  // The whole text after the change (empty: the scope was cleared).
+  string body = 3;
+  string by = 4;
+  google.protobuf.Timestamp at = 5;
+  // A line diff from the version before it.
+  string diff = 6;
+}
+
+// What a folder's sessions get: the `all` scope, and the repo's and its groups' notes when the caller may be told
+// them.
+message GetGuidanceRequest {
+  // The folder of the session (a worktree resolves to its repo). Empty: an agent's own worktree.
+  string dir = 1 [(path) = true];
+  // The CLI the session runs (`claude`, `opencode`, `agy`, `copilot`), for a hook of the user's own session.
+  string kind = 2;
+  // The session's model (`claude-opus-5-5`, `opencode/...`), for a hook of the user's own session: a free model gets
+  // only the `all` scope.
+  string model = 3;
+  // `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+  string part = 4;
+  // Set by a paired host that asks the home: the scopes it resolved and may be told. Nobody else sets it.
+  repeated string scopes = 5;
+  // Every scope of the store (the user only): `mesh guidance --list`.
+  bool list = 6;
+}
+
+message GetGuidanceResponse {
+  // The text a session gets, with its headers: empty when there is nothing for it.
+  string text = 1;
+  repeated GuidanceNote notes = 2;
+  // The scopes the folder resolved to, general first.
+  repeated string scopes = 3;
+  // True when the home host did not answer: the text is the one line saying so.
+  bool unreachable = 4;
+}
+
+// Set a scope's guidance (replace it, or append a paragraph to it). Every change is kept as a version.
+message SetGuidanceRequest {
+  RequestMeta meta = 1;
+  // `all`, `group:<name>`, `repo:<key>`, or `repo` for the repo of `dir`. The `all` scope reaches every agent, free
+  // models and reviewers included: only how the user works goes there, never a host, address, private path,
+  // organisation or project fact (those go in the repo or group note).
+  string scope = 2;
+  // Markdown. Empty (without append) clears the scope.
+  string body = 3;
+  // Add body as a new paragraph at the end instead of replacing the text: how one preference is recorded.
+  bool append = 4;
+  // The folder whose repo `repo` names. Empty: an agent's own worktree.
+  string dir = 5 [(path) = true];
+  // Set by a paired host that forwards an agent's change: who made it. Nobody else sets it.
+  string by = 6;
+}
+
+message SetGuidanceResponse {
+  GuidanceNote note = 1;
+  // False when the text was already that: no version was made.
+  bool changed = 2;
+}
+
+message GuidanceLogRequest {
+  // The scope (`all`, `group:<name>`, `repo:<key>`, or `repo` for the repo of `dir`).
+  string scope = 1;
+  string dir = 2 [(path) = true];
+  // How many versions, newest first; 0 is 20.
+  int32 limit = 3;
+}
+
+message GuidanceLogResponse {
+  repeated GuidanceVersion versions = 1;
+}
+
+// Put a scope back to an earlier version's text, as a new version.
+message RevertGuidanceRequest {
+  RequestMeta meta = 1;
+  // The version to go back to (`mesh guidance log`).
+  int64 version = 2;
+  // Set by a paired host that forwards an agent's change: who made it. Nobody else sets it.
+  string by = 3;
+  // The scope the version is of (`all`, `group:<name>`, `repo:<key>`, or `repo` for the repo of `dir`): a check, and
+  // what an agent may change.
+  string scope = 4;
+  string dir = 5 [(path) = true];
+}
+
+message RevertGuidanceResponse {
+  GuidanceNote note = 1;
+  // False when the scope's text was already that version's: no version was made.
+  bool changed = 2;
+}

@@ -120,6 +120,60 @@ sys.exit(0 if found else 1)
 PY
 }
 
+# The user's guidance (their preferences and each project's private notes) reaches the user's own Claude sessions through
+# a SessionStart hook: the agent-mesh plugin's (share/hooks/hooks.json) when it is installed, else these two commands in
+# ~/.claude/settings.json, marked by `guidance-hook claude --user`. A mesh agent has its own and skips them (--user).
+# claude_guidance_hook 1 puts them in (once), 0 takes them out; the file's other hooks and keys stay as they are.
+CLAUDE_SETTINGS="$HOME/.claude/settings.json"
+claude_guidance_hook() {
+  local add="$1"
+  [[ -f "$CLAUDE_SETTINGS" || "$add" == 1 ]] || return 0
+  [[ -d "$(dirname "$CLAUDE_SETTINGS")" ]] || return 0
+  python3 - "$CLAUDE_SETTINGS" "$add" "$BIN_DIR/mesh" <<'PY2'
+import json, os, shlex, sys, tempfile
+path, add, mesh = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
+mark = "guidance-hook claude --user"
+try:
+    doc = json.load(open(path)) if os.path.exists(path) else {}
+except ValueError:
+    print(f"skip: {path} is not valid JSON, so the guidance hook is not changed there")
+    sys.exit(0)
+hooks = doc.get("hooks") if isinstance(doc.get("hooks"), dict) else {}
+groups = hooks.get("SessionStart") if isinstance(hooks.get("SessionStart"), list) else []
+kept = []
+for g in groups:
+    if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+        g = dict(g, hooks=[h for h in g["hooks"] if not (isinstance(h, dict) and mark in str(h.get("command", "")))])
+        if not g["hooks"]:
+            continue
+    kept.append(g)
+if add:
+    kept.append({"hooks": [{"type": "command", "command": f"{shlex.quote(mesh)} guidance-hook claude --user --part {part}", "timeout": 15}
+                           for part in ("all", "project")]})
+if kept == groups:
+    sys.exit(0)
+if kept:
+    hooks["SessionStart"] = kept
+else:
+    hooks.pop("SessionStart", None)
+if hooks:
+    doc["hooks"] = hooks
+else:
+    doc.pop("hooks", None)
+target = os.path.realpath(path)  # through a symlink (a dotfiles repo)
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target))
+with os.fdopen(fd, "w") as f:
+    json.dump(doc, f, indent=2)
+    f.write("\n")
+os.chmod(tmp, os.stat(target).st_mode & 0o777 if os.path.exists(target) else 0o644)
+os.replace(tmp, target)
+print(("added" if add else "removed") + f" the guidance hook in {path}")
+PY2
+}
+
+# The user's own OpenCode sessions get the guidance from the share's plugin, linked into OpenCode's global plugins.
+OPENCODE_GUIDANCE="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-guidance.js"
+
 # ── the daemon ──
 # What a daemon install ships is installer-owned; a file under the installed share/ that it did not ship is the user's
 # (a token kept in ~/.config/agent-mesh, which links into share/protocol). share/.shipped lists each file an install
@@ -374,6 +428,8 @@ if [[ "$UNINSTALL" == 1 ]]; then
   unlink_if_into "$CONFIG_LINK" "$DAEMON_LIB"
   clean_old_world
   for file in "${RULE_FILES[@]}"; do set_block "$file" 0; remove_private_block "$file"; done
+  claude_guidance_hook 0
+  unlink_if_into "$OPENCODE_GUIDANCE" "$DAEMON_LIB"
   daemon_uninstall
   echo "agent-mesh uninstalled (run state in ~/.local/state/agent-mesh-daemon, and the bin/mesh era's in ~/.local/state/agent-mesh, is kept)"
   exit 0
@@ -407,5 +463,14 @@ for i in "${!SKILL_ROOTS[@]}"; do
     link "$(skill_source "$skill")" "$root/$skill"
   done
 done
+# The guidance hook of the user's own Claude sessions: the plugin's when the agent-mesh plugin is installed (or about to
+# be, --plugin), else ours in ~/.claude/settings.json. OpenCode's: the share's plugin, linked when OpenCode is here.
+if has claude; then
+  if [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope agent-mesh; then claude_guidance_hook 0; else claude_guidance_hook 1; fi
+fi
+if has opencode; then
+  mkdir -p "$(dirname "$OPENCODE_GUIDANCE")"
+  link "$DAEMON_LIB/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
+fi
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"

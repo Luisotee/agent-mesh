@@ -928,7 +928,8 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		// The mesh plugin reports a turn's end (and a failed one) through `mesh hook opencode` at once, and refuses the
 		// `question` tool: OpenCode has no hooks, and a worker's question is its parent's.
-		plugins := []string{guard("mesh-plugin.js"), guard("kill-guard.js")}
+		// guidance-plugin.js puts the user's guidance into the system prompt (the daemon decides what this agent may be told).
+		plugins := []string{guard("mesh-plugin.js"), guard("kill-guard.js"), guard("guidance-plugin.js")}
 		if adapter.ReadOnly(m.Role) || m.DenyEdits {
 			// A read-only or planning agent's bash is fenced by patterns; this closes what no pattern sees, a bare
 			// redirect (`> file`, `>> file`), which OpenCode 1.19.6 runs with no rule asked.

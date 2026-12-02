@@ -1597,6 +1597,72 @@ public class MeshServiceClient(
 
 
   /**
+   *  What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
+   *  groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
+   *  own session unless on a free model). Read on the home host, through the link when it is another. Its text is what
+   *  `mesh guidance-hook` puts into a session's context.
+   */
+  override suspend fun getGuidance(request: GetGuidanceRequest, headers: Headers): ResponseMessage<GetGuidanceResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetGuidance",
+      dev.agentmesh.gen.agentmesh.v1.GetGuidanceRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetGuidanceResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Set a scope's guidance, or append a paragraph to it. A root, worker or plain agent on a paid model may change the
+   *  `all` scope, its own repo's and its repo's groups'; the user any. Every change is a version (`mesh guidance log`),
+   *  and an agent's change is told to the user. The `all` scope reaches every agent, free models and reviewers
+   *  included: only how the user works goes there, never a host, address, private path, organisation or project fact.
+   */
+  override suspend fun setGuidance(request: SetGuidanceRequest, headers: Headers): ResponseMessage<SetGuidanceResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetGuidance",
+      dev.agentmesh.gen.agentmesh.v1.SetGuidanceRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetGuidanceResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The versions of a scope's guidance, newest first, each with its diff.
+   */
+  override suspend fun guidanceLog(request: GuidanceLogRequest, headers: Headers): ResponseMessage<GuidanceLogResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GuidanceLog",
+      dev.agentmesh.gen.agentmesh.v1.GuidanceLogRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GuidanceLogResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Put a scope's guidance back to an earlier version, as a new version.
+   */
+  override suspend fun revertGuidance(request: RevertGuidanceRequest, headers: Headers): ResponseMessage<RevertGuidanceResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RevertGuidance",
+      dev.agentmesh.gen.agentmesh.v1.RevertGuidanceRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RevertGuidanceResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
    *  (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
    */
