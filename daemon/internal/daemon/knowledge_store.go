@@ -423,6 +423,13 @@ func knowledgeMarkdown(hosts []*v1.KnowledgeHost, notes []*v1.KnowledgeNote) str
 				}
 				b.WriteString("\n")
 			}
+			for _, p := range h.Projects {
+				b.WriteString("- project `" + p.Repo + "`")
+				if p.Deploy != "" {
+					b.WriteString(": " + p.Deploy)
+				}
+				b.WriteString("\n")
+			}
 			if strings.TrimSpace(h.Notes) != "" {
 				b.WriteString("\n" + strings.TrimSpace(h.Notes) + "\n")
 			}
@@ -532,7 +539,7 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 		return nil, invalid("a host has at most %d projects", knowledgeMaxProjects)
 	}
 	for _, p := range m.Projects {
-		if strings.TrimSpace(p.Repo) == "" {
+		if p == nil || strings.TrimSpace(p.Repo) == "" {
 			return nil, invalid("a project needs a repo")
 		}
 		for _, f := range [][2]string{{"project repo", p.Repo}, {"project deploy", p.Deploy}} {

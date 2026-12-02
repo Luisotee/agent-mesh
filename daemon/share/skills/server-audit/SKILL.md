@@ -52,7 +52,7 @@ UDP: `open|filtered` is not open. When nmap cannot tell, say so and use the fire
 Connect with the key the store holds for the host, host key checked strictly (`mesh ssh` does not pass ssh options, so use `with-host`; the user and address come from the entry at run time and go nowhere else):
 
 ```bash
-SSH="mesh with-host --host <host> -- ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -l <user> <address>"
+SSH="mesh with-host --host <host> -- ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -p <port> -l <user> <address>"   # -p only when the entry names a port other than 22
 $SSH 'sudo -n env AUDIT_CONFIGS="<config paths of the services the entry names>" sh -s' < <this dir>/collect.sh \
   > "$(mesh dir)/reports/server-audit-<host>-<date>/inside.txt"
 ```
