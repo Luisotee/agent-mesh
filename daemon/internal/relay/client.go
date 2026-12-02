@@ -143,8 +143,17 @@ func NewTCPHTTPClient(relayTCPAddr, hostID, clientToken, certFingerprint string,
 			return DialRelayTCP(ctx, relayTCPAddr, hostID, clientToken, certFingerprint, protos...)
 		},
 		MaxIdleConnsPerHost: 4,
+		HTTP2:               healthCheckedHTTP2(),
 	}
 	return &http.Client{Transport: tr}, nil
+}
+
+// healthCheckedHTTP2 makes an HTTP/2 connection check that its peer still answers: a ping after 15 s with no frame
+// read, the connection closed when it gets no answer in 5 s or a write makes no progress for 10 s. A link that died
+// silently (a machine that slept, a relay that stopped forwarding) then fails the calls on it within about 20 s, a long
+// stream's too, where a live peer answers the ping and is never cut.
+func healthCheckedHTTP2() *http.HTTP2Config {
+	return &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 5 * time.Second, WriteByteTimeout: 10 * time.Second}
 }
 
 // NewDirectHTTPClient returns an *http.Client for direct HTTPS connections to `meshd --listen`, pinned to
@@ -164,6 +173,7 @@ func NewDirectHTTPClient(certFingerprint string, http2 bool) (*http.Client, erro
 		TLSClientConfig:     tlsCfg,
 		DialContext:         DialTCPNoDelay,
 		MaxIdleConnsPerHost: 4,
+		HTTP2:               healthCheckedHTTP2(),
 	}
 	return &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse

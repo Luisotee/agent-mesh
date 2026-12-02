@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -200,6 +201,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "meshd:", err)
 		os.Exit(1)
 	}
+	go dumpIfStopHangs(ctx)
 	err = d.Serve(ctx)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "meshd:", err)
@@ -268,4 +270,18 @@ func underServiceManager() bool {
 	}
 	comm, err := os.ReadFile(fmt.Sprintf("/proc/%d/comm", os.Getppid()))
 	return err == nil && strings.TrimSpace(string(comm)) == "systemd"
+}
+
+// stopDumpAfter is how long a stop may take before meshd writes every goroutine's stack to its log: under the
+// service's TimeoutStopSec (15 s), so the journal shows what held a stop the service manager then kills.
+const stopDumpAfter = 10 * time.Second
+
+// dumpIfStopHangs writes all goroutine stacks to stderr when meshd is still running stopDumpAfter after ctx ended. A
+// stop that ends in time exits the process first, and nothing is written.
+func dumpIfStopHangs(ctx context.Context) {
+	<-ctx.Done()
+	time.Sleep(stopDumpAfter)
+	buf := make([]byte, 16<<20)
+	n := runtime.Stack(buf, true)
+	fmt.Fprintf(os.Stderr, "meshd: still stopping after %s; every goroutine's stack follows\n%s\n", stopDumpAfter, buf[:n])
 }
