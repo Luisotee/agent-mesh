@@ -61,7 +61,7 @@ async function makeLink(page: Page, directUrl: string, deviceName: string): Prom
 /** A second app with a host list of its own, and the host added to it by `link`. */
 async function pairedApp(link: string, name: string): Promise<App> {
   const home = mkdtempSync(path.join(os.tmpdir(), 'amd-h2-'))
-  const app = await launchApp({ home })
+  const app = await launchApp({ home, ownsHome: true })
   others.push(app)
   const { page } = app
   // No host yet: the first-run screen looks for a daemon here (there is none, in a test's home), and the form is behind this.
@@ -121,7 +121,7 @@ test('a link whose direct address is dead falls back to the relay, and a used li
 
   // The token in a link works once: the same link in another app is refused by the host, and nothing is saved.
   const home = mkdtempSync(path.join(os.tmpdir(), 'amd-h3-'))
-  const fourth = await launchApp({ home })
+  const fourth = await launchApp({ home, ownsHome: true })
   others.push(fourth)
   await fourth.page.getByRole('button', { name: 'Connect another way' }).click()
   await fourth.page.getByLabel('How to reach it').selectOption('pair')
@@ -135,7 +135,7 @@ test('a link naming a certificate the host doesn\'t have is refused before anyth
   const link = (await makeLink(owner.page, `https://${listen}`, 'Wrong pin')).replace(/fp=sha256%3A[0-9a-f]{64}|fp=sha256:[0-9a-f]{64}/i, `fp=sha256:${'cd'.repeat(32)}`)
   expect(link).toContain('cdcdcd')
   const home = mkdtempSync(path.join(os.tmpdir(), 'amd-h4-'))
-  const app = await launchApp({ home })
+  const app = await launchApp({ home, ownsHome: true })
   others.push(app)
   await app.page.getByRole('button', { name: 'Connect another way' }).click()
   await app.page.getByLabel('How to reach it').selectOption('pair')
@@ -149,7 +149,7 @@ test('an app opened by a pairing link shows it filled in, pairs only when told, 
   // paired meanwhile by hand: only the pairing id can tell which one used the link.
   const link = await makeLink(owner.page, `https://${listen}`, 'Named on the host')
   const home = mkdtempSync(path.join(os.tmpdir(), 'amd-h5-'))
-  const opened = await launchApp({ home, args: [link] })
+  const opened = await launchApp({ home, ownsHome: true, args: [link] })
   others.push(opened)
   const { page } = opened
   await expect.poll(() => page.getByLabel('Pairing link').inputValue(), { timeout: 30_000 }).toBe(link)

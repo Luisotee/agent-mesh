@@ -1,14 +1,22 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { Hosts, type Redeemed, type Redeemer } from './hosts'
 import { Local, defaultStateDir, parseDistros, parseProbe, type LocalDeps, type RunResult } from './local'
 
 const FP = `sha256:${'cd'.repeat(32)}`
-const tmp = () => mkdtempSync(path.join(os.tmpdir(), 'amh-local-'))
+const made: string[] = []
+const tmp = () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'amh-local-'))
+  made.push(dir)
+  return dir
+}
+afterAll(() => {
+  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true })
+})
 const utf16 = (s: string) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(s, 'utf16le')])
 const out = (s: string): RunResult => ({ code: 0, stdout: Buffer.from(s) })
 const MESH = '@@MESH '
