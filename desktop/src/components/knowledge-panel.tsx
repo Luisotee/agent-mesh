@@ -1,0 +1,455 @@
+import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, listKnowledge, listSecrets, setKnowledgeHost, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
+import { Button } from '@/components/ui/button'
+import { Chip, Chips } from '@/components/ui/chip'
+import { ConfirmDialog } from '@/components/ui/confirm'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Input, Textarea } from '@/components/ui/input'
+import { Field } from '@/components/ui/label'
+import { SkeletonLines } from '@/components/ui/skeleton'
+import { Tip } from '@/components/ui/tooltip'
+import { useHostState } from '@/context'
+import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
+import type { KnowledgeHost, KnowledgeNote, KnowledgeService, KnowledgeStatusInfo } from '@/gen/agentmesh/v1/knowledge_pb'
+import type { SecretInfo } from '@/gen/agentmesh/v1/secrets_pb'
+import type { HostRuntime } from '@/model'
+
+const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
+const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
+const when = (t?: { seconds: bigint }) => (t ? new Date(Number(t.seconds) * 1000).toLocaleString() : '')
+const splitKinds = (s: string) => s.split(/[\s,]+/).filter(Boolean)
+
+/** A service as one line, `name | port or url | about`, and back. */
+function serviceLine(s: KnowledgeService): string {
+  const parts = [s.name, s.port ? String(s.port) : s.url, s.about]
+  while (parts.length > 1 && parts[parts.length - 1] === '') parts.pop()
+  return parts.join(' | ')
+}
+function parseService(line: string): { name: string; port: number; url: string; about: string } {
+  const [name = '', where = '', ...about] = line.split('|').map((x) => x.trim())
+  const port = /^\d+$/.test(where) ? Number(where) : 0
+  return { name, port, url: port ? '' : where, about: about.join(' | ') }
+}
+
+type Edit = { kind: 'host'; host?: KnowledgeHost } | { kind: 'note'; note?: KnowledgeNote } | { kind: 'secret'; secret?: SecretInfo } | { kind: 'policy'; secret: SecretInfo }
+type Gone = { kind: 'host' | 'note' | 'secret'; name: string }
+
+/**
+ * The user's knowledge store (the same as `mesh knowledge` and `mesh secret`): their hosts and notes, which agents are
+ * told of, and the secrets agents may use but never read. A secret's value is typed into a password field and never
+ * shown again: the host returns only what a secret is and what may use it. On a host that is not the store's home the
+ * calls go through to the home, and the screen says so.
+ */
+export function KnowledgePanel({ host }: { host: HostRuntime }) {
+  const readOnly = useHostState(host, (st) => st.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
+  const [status, setStatus] = useState<KnowledgeStatusInfo>()
+  const [hosts, setHosts] = useState<KnowledgeHost[]>([])
+  const [notes, setNotes] = useState<KnowledgeNote[]>([])
+  const [secrets, setSecrets] = useState<SecretInfo[]>([])
+  const [secretsError, setSecretsError] = useState('')
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+  const [again, setAgain] = useState(0)
+  const [edit, setEdit] = useState<Edit>()
+  const [gone, setGone] = useState<Gone>()
+  const reload = () => setAgain((n) => n + 1)
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const k = await listKnowledge(host.client)
+        if (!alive) return
+        setStatus(k.status)
+        setHosts(k.hosts)
+        setNotes(k.notes)
+        setError('')
+        // The secrets are the home's: a home that does not answer has none to list.
+        // Its failure belongs to the Secrets group alone: the hosts and notes stay editable.
+        setSecretsError('')
+        try {
+          setSecrets(k.status?.reachable ? (await listSecrets(host.client)).secrets : [])
+        } catch (e) {
+          if (!alive) return
+          setSecrets([])
+          setSecretsError(say(e))
+        }
+      } catch (e) {
+        if (alive) setError(say(e))
+      } finally {
+        if (alive) setLoaded(true)
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [host, again])
+  // An empty store is still one to fill: only a home that does not answer (its reason shows above) can't be edited.
+  const usable = !!status?.reachable
+  return (
+    <section aria-label="Knowledge" className="flex flex-col gap-4">
+      <div className="rounded-lg border bg-card px-4 py-3 text-xs text-muted-foreground">
+        <p className="text-[13px] font-semibold text-foreground">Knowledge and secrets</p>
+        <p className="mt-1">
+          What your agents are told of your servers, and the secrets they may use but never read.{' '}
+          {status && !status.isHome && status.home && <>Stored on <strong>{status.home}</strong>; edits go there.</>}
+        </p>
+        {status?.reason && <p className="mt-1 text-state-needs">{status.reason}</p>}
+        {error && <p role="alert" className="mt-1 text-destructive">{error}</p>}
+      </div>
+      {!loaded && !error && <SkeletonLines label="Reading the knowledge" lines={4} />}
+      {loaded && !error && (
+        <>
+          <Group title="Hosts" count={hosts.length} add={!readOnly && usable ? () => setEdit({ kind: 'host' }) : undefined}>
+            {hosts.length === 0 && <Empty>No host yet.</Empty>}
+            {hosts.map((h) => (
+              <li key={h.name} className="flex items-start gap-3 px-4 py-2.5" data-testid={`knowledge-host-${h.name}`}>
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="text-[13px] font-medium">{h.name}</p>
+                  <p className="text-muted-foreground">{h.about}</p>
+                  <Chips className="mt-1">
+                    <Chip>{[h.user && `${h.user}@`, h.address, h.port ? `:${h.port}` : ''].join('')}</Chip>
+                    {h.services.length > 0 && <Chip>{h.services.length} {h.services.length === 1 ? 'service' : 'services'}</Chip>}
+                    {h.sshSecret && <Chip>ssh key: {h.sshSecret}</Chip>}
+                  </Chips>
+                </div>
+                {!readOnly && <Row label={h.name} onEdit={() => setEdit({ kind: 'host', host: h })} onDelete={() => setGone({ kind: 'host', name: h.name })} />}
+              </li>
+            ))}
+          </Group>
+          <Group title="Notes" count={notes.length} add={!readOnly && usable ? () => setEdit({ kind: 'note' }) : undefined}>
+            {notes.length === 0 && <Empty>No note yet.</Empty>}
+            {notes.map((n) => (
+              <li key={n.name} className="flex items-start gap-3 px-4 py-2.5" data-testid={`knowledge-note-${n.name}`}>
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="text-[13px] font-medium">{n.name}</p>
+                  <p className="text-muted-foreground">{n.about}</p>
+                </div>
+                {!readOnly && <Row label={n.name} onEdit={() => setEdit({ kind: 'note', note: n })} onDelete={() => setGone({ kind: 'note', name: n.name })} />}
+              </li>
+            ))}
+          </Group>
+          <Group title="Secrets" count={secrets.length} add={!readOnly && usable && !secretsError ? () => setEdit({ kind: 'secret' }) : undefined}>
+            {secretsError && <li role="alert" className="px-4 py-2.5 text-xs text-destructive">{secretsError}</li>}
+            {secrets.length === 0 && !secretsError && <Empty>No secret yet.</Empty>}
+            {secrets.map((s) => (
+              <li key={s.name} className="flex items-start gap-3 px-4 py-2.5" data-testid={`knowledge-secret-${s.name}`}>
+                <KeyRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="text-[13px] font-medium">{s.name}</p>
+                  {s.about && <p className="text-muted-foreground">{s.about}</p>}
+                  <Chips className="mt-1">
+                    <Chip>{s.kind}</Chip>
+                    {s.sshHost && <Chip>{s.sshConfirmed ? `ssh to ${s.sshHost}` : `ssh to ${s.sshHost}: confirm again`}</Chip>}
+                    {s.allow.length > 0 && <Chip>{s.allow.join(', ')}</Chip>}
+                    {s.fingerprint && <Chip>{s.fingerprint}</Chip>}
+                  </Chips>
+                  {s.lastUsedAt && <p className="mt-1 text-muted-foreground">Last used {when(s.lastUsedAt)}{s.lastUsedBy && ` by ${s.lastUsedBy}`}</p>}
+                </div>
+                {!readOnly && (
+                  <>
+                    {s.kind !== 'ssh_key' && (
+                      <Tip label="Replace the value">
+                        <Button size="icon" variant="ghost" className="size-7" aria-label={`Replace the value of ${s.name}`} onClick={() => setEdit({ kind: 'secret', secret: s })}>
+                          <KeyRound />
+                        </Button>
+                      </Tip>
+                    )}
+                    {/* What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail. */}
+                    <Row label={s.name} onEdit={status?.isHome ? () => setEdit({ kind: 'policy', secret: s }) : undefined} onDelete={() => setGone({ kind: 'secret', name: s.name })} edit="Edit what may use it" />
+                  </>
+                )}
+              </li>
+            ))}
+          </Group>
+        </>
+      )}
+      {edit?.kind === 'host' && <HostForm host={host} initial={edit.host} onClose={() => setEdit(undefined)} onSaved={reload} />}
+      {edit?.kind === 'note' && <NoteForm host={host} initial={edit.note} onClose={() => setEdit(undefined)} onSaved={reload} />}
+      {edit?.kind === 'secret' && <SecretForm host={host} initial={edit.secret} onClose={() => setEdit(undefined)} onSaved={reload} />}
+      {edit?.kind === 'policy' && <PolicyForm host={host} secret={edit.secret} onClose={() => setEdit(undefined)} onSaved={reload} />}
+      <ConfirmDialog
+        open={!!gone}
+        onOpenChange={(o) => !o && setGone(undefined)}
+        title={`Delete ${gone?.name ?? 'the entry'}?`}
+        description={gone?.kind === 'secret' ? 'Its value is destroyed: agents can no longer use it, and it cannot be read back.' : 'Agents are no longer told of it.'}
+        action="Delete"
+        run={async () => {
+          if (!gone) return
+          if (gone.kind === 'host') await deleteKnowledgeHost(host.client, gone.name)
+          else if (gone.kind === 'note') await deleteKnowledgeNote(host.client, gone.name)
+          else await deleteSecret(host.client, gone.name)
+          reload()
+        }}
+      />
+    </section>
+  )
+}
+
+function Group({ title, count, add, children }: { title: string; count: number; add?: () => void; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className="rounded-lg border bg-card">
+      <div className="flex items-center gap-2 border-b px-4 py-2.5">
+        <h2 className="flex-1 text-[13px] font-semibold">
+          {title} <span className="font-normal text-muted-foreground">({count})</span>
+        </h2>
+        {add && (
+          <Button size="sm" variant="outline" onClick={add} aria-label={`Add to ${title}`}>
+            <Plus /> Add
+          </Button>
+        )}
+      </div>
+      <ul className="divide-y">{children}</ul>
+    </section>
+  )
+}
+
+const Empty = ({ children }: { children: React.ReactNode }) => <li className="px-4 py-2.5 text-xs text-muted-foreground">{children}</li>
+
+function Row({ label, onEdit, onDelete, edit = 'Edit' }: { label: string; onEdit?: () => void; onDelete: () => void; edit?: string }) {
+  return (
+    <>
+      {onEdit && (
+        <Tip label={edit}>
+          <Button size="icon" variant="ghost" className="size-7" aria-label={`${edit} ${label}`} onClick={onEdit}>
+            <Pencil />
+          </Button>
+        </Tip>
+      )}
+      <Tip label="Delete">
+        <Button size="icon" variant="ghost" className="size-7" aria-label={`Delete ${label}`} onClick={onDelete}>
+          <Trash2 />
+        </Button>
+      </Tip>
+    </>
+  )
+}
+
+/** A form in a dialog: Save runs `save`, and its failure shows in the dialog. */
+function FormDialog({ title, description, onClose, save, valid, children }: { title: string; description?: string; onClose: () => void; save: () => Promise<unknown>; valid: boolean; children: React.ReactNode }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function go() {
+    if (busy || !valid) return
+    setBusy(true)
+    setError('')
+    try {
+      await save()
+      onClose()
+    } catch (e) {
+      setError(say(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={title} description={description}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void go()
+          }}
+        >
+          {children}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={busy || !valid}>Save</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+type FormProps<T> = { host: HostRuntime; initial?: T; onClose: () => void; onSaved: () => void }
+
+function HostForm({ host, initial, onClose, onSaved }: FormProps<KnowledgeHost>) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [address, setAddress] = useState(initial?.address ?? '')
+  const [port, setPort] = useState(initial?.port ? String(initial.port) : '')
+  const [user, setUser] = useState(initial?.user ?? '')
+  const [about, setAbout] = useState(initial?.about ?? '')
+  const [services, setServices] = useState((initial?.services ?? []).map(serviceLine).join('\n'))
+  const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [kinds, setKinds] = useState((initial?.kinds ?? []).join(', '))
+  return (
+    <FormDialog
+      title={initial ? `Edit ${initial.name}` : 'Add a host'}
+      description="A server your agents may need to reach. No password or key goes here: those are secrets."
+      onClose={onClose}
+      valid={/^[a-z0-9-]+$/.test(name) && address.trim() !== '' && (port === '' || /^\d+$/.test(port))}
+      save={async () => {
+        await setKnowledgeHost(host.client, {
+          name,
+          address: address.trim(),
+          port: Number(port || 0),
+          user: user.trim(),
+          about: about.trim(),
+          services: lines(services).map(parseService),
+          notes,
+          kinds: splitKinds(kinds),
+        })
+        onSaved()
+      }}
+    >
+      <Field label="Name" hint="Lowercase letters, digits and dashes.">
+        <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!!initial} />
+      </Field>
+      <Field label="Address">
+        <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="A DNS name or an IP address" />
+      </Field>
+      <div className="flex gap-2">
+        <Field label="User">
+          <Input value={user} onChange={(e) => setUser(e.target.value)} />
+        </Field>
+        <Field label="Port" hint="Empty is 22.">
+          <Input value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" />
+        </Field>
+      </div>
+      <Field label="About" hint="One line: what the host is for.">
+        <Input value={about} onChange={(e) => setAbout(e.target.value)} />
+      </Field>
+      <Field label="Services" hint="One per line: name | port or URL | about.">
+        <Textarea value={services} onChange={(e) => setServices(e.target.value)} />
+      </Field>
+      <Field label="Notes" hint="Markdown.">
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+      <Field label="Told to" hint="CLIs, comma separated. Empty is claude, agy and opencode.">
+        <Input value={kinds} onChange={(e) => setKinds(e.target.value)} />
+      </Field>
+    </FormDialog>
+  )
+}
+
+function NoteForm({ host, initial, onClose, onSaved }: FormProps<KnowledgeNote>) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [about, setAbout] = useState(initial?.about ?? '')
+  const [body, setBody] = useState(initial?.body ?? '')
+  const [kinds, setKinds] = useState((initial?.kinds ?? []).join(', '))
+  return (
+    <FormDialog
+      title={initial ? `Edit ${initial.name}` : 'Add a note'}
+      description="Guidance that is not a host: how you want something done. No secret goes here."
+      onClose={onClose}
+      valid={/^[a-z0-9-]+$/.test(name) && body.trim() !== ''}
+      save={async () => {
+        await setKnowledgeNote(host.client, { name, about: about.trim(), body, kinds: splitKinds(kinds) })
+        onSaved()
+      }}
+    >
+      <Field label="Name" hint="Lowercase letters, digits and dashes.">
+        <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!!initial} />
+      </Field>
+      <Field label="About" hint="One line.">
+        <Input value={about} onChange={(e) => setAbout(e.target.value)} />
+      </Field>
+      <Field label="Note" hint="Markdown.">
+        <Textarea className="min-h-40" value={body} onChange={(e) => setBody(e.target.value)} />
+      </Field>
+      <Field label="Told to" hint="CLIs, comma separated. Empty is claude, agy and opencode.">
+        <Input value={kinds} onChange={(e) => setKinds(e.target.value)} />
+      </Field>
+    </FormDialog>
+  )
+}
+
+/** A new secret, or a new value for one that exists: the value goes to the host and is never shown again. */
+function SecretForm({ host, initial, onClose, onSaved }: FormProps<SecretInfo>) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [kind, setKind] = useState(initial?.kind || 'env')
+  const [about, setAbout] = useState(initial?.about ?? '')
+  const [value, setValue] = useState('')
+  return (
+    <FormDialog
+      title={initial ? `Replace the value of ${initial.name}` : 'Add a secret'}
+      description="The value is kept encrypted on the host that holds your knowledge and is never shown again. Agents use it through the host; they never read it."
+      onClose={onClose}
+      valid={/^[a-z0-9-]+$/.test(name) && value.length >= 8}
+      save={async () => {
+        await setSecret(host.client, name, kind, about.trim(), value)
+        setValue('')
+        onSaved()
+      }}
+    >
+      <Field label="Name" hint="Lowercase letters, digits and dashes.">
+        <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!!initial} />
+      </Field>
+      <Field label="Kind" hint="env: a value in an environment variable. file: a file the command is given the path of.">
+        <select className="h-8 w-full rounded-md border border-input bg-surface px-2 text-[13px]" value={kind} onChange={(e) => setKind(e.target.value)} disabled={!!initial}>
+          <option value="env">env</option>
+          <option value="file">file</option>
+        </select>
+      </Field>
+      <Field label="About">
+        <Input value={about} onChange={(e) => setAbout(e.target.value)} />
+      </Field>
+      <Field label="Value" hint="At least 8 characters. A passphrase-protected ssh key is imported with `mesh secret set`.">
+        {kind === 'file' ? (
+          <Textarea className="font-mono" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} />
+        ) : (
+          <Input type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
+        )}
+      </Field>
+    </FormDialog>
+  )
+}
+
+/**
+ * What may use a secret. The host replaces the whole policy at once, so every field is sent, and an ssh key keeps
+ * the host it is confirmed for only if it is left as it is.
+ */
+function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; secret: SecretInfo; onClose: () => void; onSaved: () => void }) {
+  const [about, setAbout] = useState(secret.about)
+  const [allow, setAllow] = useState(secret.allow.join('\n'))
+  const [env, setEnv] = useState(secret.env.join('\n'))
+  const [injectAs, setInjectAs] = useState(secret.injectAs)
+  const [reconfirm, setReconfirm] = useState(false)
+  const [kinds, setKinds] = useState(secret.kinds.join(', '))
+  const ssh = secret.kind === 'ssh_key'
+  return (
+    <FormDialog
+      title={`What may use ${secret.name}`}
+      description="Only the programs listed here, on the host that holds the secret, may be run with it."
+      onClose={onClose}
+      valid
+      save={async () => {
+        await setSecretPolicy(host.client, { name: secret.name, about: about.trim(), allow: lines(allow), env: lines(env), injectAs: injectAs.trim(), sshHost: reconfirm ? secret.sshHost : '', kinds: splitKinds(kinds) })
+        onSaved()
+      }}
+    >
+      <Field label="About">
+        <Input value={about} onChange={(e) => setAbout(e.target.value)} />
+      </Field>
+      {ssh ? (
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <p>{secret.sshHost ? `Confirmed for ${secret.sshHost}${secret.boundTo ? ` (${secret.boundTo})` : ''}.` : 'Not confirmed for a host yet: use `mesh secret policy --ssh-host` on the home host.'}</p>
+          {secret.sshHost && !secret.sshConfirmed && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={reconfirm} onChange={(e) => setReconfirm(e.target.checked)} />
+              The host's entry changed: confirm the key for it as it is now
+            </label>
+          )}
+        </div>
+      ) : (
+        <>
+          <Field label="Programs that may run with it" hint="One absolute path per line, on the host that holds the secret.">
+            <Textarea className="font-mono" value={allow} onChange={(e) => setAllow(e.target.value)} />
+          </Field>
+          <Field label="Environment variable of the value" hint="The variable that holds the value, or the path of a file with it.">
+            <Input value={injectAs} onChange={(e) => setInjectAs(e.target.value)} />
+          </Field>
+          <Field label="Other environment" hint="One NAME=value per line; not secret.">
+            <Textarea className="font-mono" value={env} onChange={(e) => setEnv(e.target.value)} />
+          </Field>
+        </>
+      )}
+      <Field label="Used by" hint="CLIs, comma separated. Empty is claude, agy and opencode.">
+        <Input value={kinds} onChange={(e) => setKinds(e.target.value)} />
+      </Field>
+    </FormDialog>
+  )
+}

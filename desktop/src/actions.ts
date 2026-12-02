@@ -2,7 +2,9 @@ import { create, fromJson, type JsonValue, type MessageInitShape } from '@bufbui
 import { ValueSchema, timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { createClient, type Client } from '@connectrpc/connect'
 import type { Transport } from '@connectrpc/connect'
+import type { SetKnowledgeHostRequestSchema, SetKnowledgeNoteRequestSchema } from './gen/agentmesh/v1/knowledge_pb'
 import { MeshService, type SpawnAgentRequest } from './gen/agentmesh/v1/mesh_pb'
+import type { SetSecretPolicyRequestSchema } from './gen/agentmesh/v1/secrets_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
 
 export type MeshClient = Client<typeof MeshService>
@@ -15,7 +17,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin'] as const
+export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'setKnowledgeHost', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -256,3 +258,29 @@ export const listPlugins = (c: MeshClient) => c.listPlugins({})
 export const installPlugin = (c: MeshClient, source: string, ref = '') => c.installPlugin({ meta: meta(), source, ref })
 
 export const removePlugin = (c: MeshClient, name: string) => c.removePlugin({ meta: meta(), name })
+
+/** The knowledge store (hosts and notes) of the host's home: the same as `mesh knowledge`. */
+export const listKnowledge = (c: MeshClient) => c.listKnowledge({})
+
+export const setKnowledgeHost = (c: MeshClient, h: Omit<MessageInitShape<typeof SetKnowledgeHostRequestSchema>, 'meta' | '$typeName'>) => c.setKnowledgeHost({ meta: meta(), ...h })
+
+export const deleteKnowledgeHost = (c: MeshClient, name: string) => c.deleteKnowledgeHost({ meta: meta(), name })
+
+export const setKnowledgeNote = (c: MeshClient, n: Omit<MessageInitShape<typeof SetKnowledgeNoteRequestSchema>, 'meta' | '$typeName'>) => c.setKnowledgeNote({ meta: meta(), ...n })
+
+export const deleteKnowledgeNote = (c: MeshClient, name: string) => c.deleteKnowledgeNote({ meta: meta(), name })
+
+/** Says whether a paired host's link (a device of class host) belongs to the user and so may use this host's store. */
+export const setHostOwned = (c: MeshClient, device: string, owned: boolean) => c.setHostOwned({ meta: meta(), device, owned })
+
+/** The secrets' metadata: what each is and what may use it, never a value. */
+export const listSecrets = (c: MeshClient) => c.listSecrets({})
+
+/** Stores or replaces a secret's value (typed in a password field; the host keeps it encrypted and returns none). */
+export const setSecret = (c: MeshClient, name: string, kind: string, about: string, value: string) =>
+  c.setSecret({ meta: meta(), name, kind, about, value: new TextEncoder().encode(value) })
+
+export const deleteSecret = (c: MeshClient, name: string) => c.deleteSecret({ meta: meta(), name })
+
+/** Replaces a secret's whole policy: give every field (it is read first with `listSecrets`). */
+export const setSecretPolicy = (c: MeshClient, p: Omit<MessageInitShape<typeof SetSecretPolicyRequestSchema>, 'meta' | '$typeName'>) => c.setSecretPolicy({ meta: meta(), ...p })
