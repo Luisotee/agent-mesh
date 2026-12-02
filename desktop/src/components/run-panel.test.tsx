@@ -23,7 +23,7 @@ function fixture(opts: { setup?: boolean; mode?: string } = {}) {
   const held = { items: [] as ReturnType<typeof create<typeof BacklogItemSchema>>[], over: false }
   const client = {
     getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser', working: [create(OverviewAgentSchema, { agentId: 'w1', name: 'app-fix', now: 'Running the tests' })] }) })),
-    getCost: vi.fn(async () => create(GetCostResponseSchema, { plans: [create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, percent: 4, percentBasis: 'estimated', roles: [create(RoleCostSchema, { role: 'root', tokens: 600n }), create(RoleCostSchema, { role: 'worker', tokens: 400n })] }), create(PlanCostSchema, { plan: 'opencode-go', label: 'OpenCode Go', tokens: 5000n, roles: [create(RoleCostSchema, { role: 'worker', tokens: 5000n })] })] })),
+    getCost: vi.fn(async () => create(GetCostResponseSchema, { plans: [create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, percent: 4, percentBasis: 'estimated', percentNote: 'Estimated from the window.', tokensBasis: 'measured', tokensNote: 'Exact counts.', roles: [create(RoleCostSchema, { role: 'root', tokens: 600n }), create(RoleCostSchema, { role: 'worker', tokens: 400n })] }), create(PlanCostSchema, { plan: 'opencode-go', label: 'OpenCode Go', tokens: 5000n, percentNote: 'Not known yet.', tokensBasis: 'measured', roles: [create(RoleCostSchema, { role: 'worker', tokens: 5000n })] })] })),
     listBacklog: vi.fn(async () => create(ListBacklogResponseSchema, { items: held.items })),
     removeBacklogItem: vi.fn(async (req: { id: string }) => {
       held.items = held.items.filter((i) => i.id !== req.id)
@@ -103,8 +103,20 @@ describe('RunPanel', () => {
     const { host, wrap } = fixture()
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
     expect(await screen.findByTestId('plan-claude')).toHaveTextContent('≈ 4%')
-    expect(screen.getByTestId('plan-opencode-go')).toHaveTextContent('5k tokens')
+    expect(screen.getByTestId('plan-tokens-claude')).toHaveTextContent('1k tokens')
+    expect(screen.getByTestId('plan-tokens-opencode-go')).toHaveTextContent('5k tokens')
+    expect(screen.getByTestId('plan-opencode-go')).toHaveTextContent('n/a') // no share yet: the tokens stay, the share says so
     expect(screen.getByRole('img', { name: 'Where it went: Lead 60%, Workers 40%' })).toBeInTheDocument()
+  })
+
+  it('shows a note on hover when a figure has one, and no empty box when it has none (an older daemon)', async () => {
+    const { host, wrap } = fixture()
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    await userEvent.hover(await screen.findByTestId('plan-tokens-opencode-go')) // sent with no tokens note
+    await new Promise((r) => setTimeout(r, 1200))
+    expect(document.querySelector('.bg-popover')).toBeNull()
+    await userEvent.hover(screen.getByTestId('plan-tokens-claude'))
+    expect(await screen.findByText('Exact counts.')).toBeInTheDocument()
   })
 
   it('says so when the usage can\'t be read, in place of the skeleton', async () => {

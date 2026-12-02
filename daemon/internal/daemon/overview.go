@@ -24,12 +24,15 @@ const (
 )
 
 // overviewAgent is one agent's row: its about line, what it does now, its pull requests and its last report.
-func (d *Daemon) overviewAgent(a *v1.Agent, wait *v1.AgentWait, prs []*v1.PullRequest, report *v1.Message) *v1.OverviewAgent {
+func (d *Daemon) overviewAgent(a *v1.Agent, wait *v1.AgentWait, prs []*v1.PullRequest, report *v1.Message, f stageFacts) *v1.OverviewAgent {
 	row := &v1.OverviewAgent{AgentId: a.Id, Name: a.Name, Role: a.Role, Kind: a.Kind, State: a.State, About: a.About,
 		Now: nowText(a, wait), PullRequests: prs, LastActivity: a.LastActivity}
 	if report != nil && (report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 		row.Report, row.ReportType = firstLineOf(report.Body, overviewReportChars), report.Type
+		f.report = report
 	}
+	f.wait = wait
+	row.Stage, row.StageDetail = stageOf(a, f)
 	return row
 }
 
@@ -164,6 +167,19 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		return nil, err
 	}
 	out.NeedsYou = w.Msg.Waiting
+	userWaits := map[string]*v1.Waiting{}
+	for _, nw := range w.Msg.Waiting {
+		if nw.ForUser && nw.Kind != v1.WaitingKind_WAITING_KIND_PR && userWaits[nw.AgentId] == nil {
+			userWaits[nw.AgentId] = nw
+		}
+	}
+	reviewers := map[string][]*v1.Agent{} // the live reviewers and askers, by the agent they work for
+	for _, ra := range agents {
+		if (ra.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || ra.Role == v1.AgentRole_AGENT_ROLE_ASKER) && ra.ParentId != "" &&
+			ra.State != v1.AgentState_AGENT_STATE_EXITED && ra.State != v1.AgentState_AGENT_STATE_RETIRED && ra.State != v1.AgentState_AGENT_STATE_IDLE {
+			reviewers[ra.ParentId] = append(reviewers[ra.ParentId], ra)
+		}
+	}
 
 	for _, a := range agents {
 		prs, err := r.AgentPRs(a.Id)
@@ -175,7 +191,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 			parent = p.Name
 		}
 		wait := waitFrom(a, parent, msgs, now, waitMax, unseen, func(at time.Time) bool { return d.waits.peek(a, at) })
-		row := d.overviewAgent(a, wait, prs, reports[a.Id])
+		row := d.overviewAgent(a, wait, prs, reports[a.Id], stageFacts{user: userWaits[a.Id], reviewers: reviewers[a.Id]})
 		for _, p := range prs {
 			op := &v1.OverviewPR{PullRequest: p, AgentName: a.Name, About: a.About}
 			switch p.State {

@@ -283,3 +283,28 @@ func TestASuperProjectAgentRunsInItsOwnFolderWithEachMemberAdded(t *testing.T) {
 		}
 	}
 }
+
+// Claude Code stops an agent's background commands with SIGTERM when the host is low on memory, killing a gate the
+// queue admitted: a mesh agent launches with that off unless `claude.bg_shell_reaper` is true. Other agents get nothing.
+func TestAClaudeAgentLaunchesWithClaudesBackgroundShellReaperOffUnlessTheSettingIsOn(t *testing.T) {
+	t.Parallel()
+	const reap = "CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP"
+	envLog := filepath.Join(t.TempDir(), "env.jsonl")
+	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_ENV_LOG"] = envLog })
+	run := startRun(t, w.device.Mesh, "")
+	a, err := w.spawnWith(t, run.Id, gitRepo(t), "group", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := envOf(t, envLog, a.Id)[reap]; got != "1" {
+		t.Errorf("the default launch leaves Claude's reaper on: %s=%q", reap, got)
+	}
+	w.set(t, "claude.bg_shell_reaper", true)
+	b, err := w.spawnWith(t, run.Id, gitRepo(t), "single", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := envOf(t, envLog, b.Id)[reap]; ok {
+		t.Errorf("claude.bg_shell_reaper=true still sets %s=%q", reap, got)
+	}
+}

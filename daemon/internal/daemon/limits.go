@@ -296,11 +296,13 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	warmedOpenCode := false
 	warmedUsage := map[string]bool{}
 	for _, a := range agents {
-		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
-			a.PendingReopen != nil || a.SessionId == "" {
+		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.PendingReopen != nil {
 			continue
 		}
-		if auto == "off" {
+		if a.SessionId == "" && !noConversation(a, d.now()) {
+			continue // its id is likely still coming: moved in its conversation once it is known
+		}
+		if auto == "off" || a.SessionId == "" {
 			// Nothing to move: only a pending member of a round can be settled, so no write for any other.
 			if ask, _, err := collecting(r, a.Id, a.ParentId); err != nil || ask == nil {
 				continue
@@ -321,6 +323,17 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	}
 }
 
+// noSessionGrace is how long a LIMITED agent may be without a conversation id before it is taken to have none: a fresh
+// OpenCode agent has no id until the poll reads its database (a loaded host takes seconds), and meshd moves it in
+// the same conversation once it has one.
+const noSessionGrace = time.Minute
+
+// noConversation is whether a LIMITED agent really has no conversation to move: it has had no id for the grace after
+// its limit (its last activity).
+func noConversation(a *v1.Agent, now time.Time) bool {
+	return a.SessionId == "" && a.LastActivity != nil && now.Sub(a.LastActivity.AsTime()) >= noSessionGrace
+}
+
 // meshdActor is who the daemon's own moves are made by.
 var meshdActor = &v1.Actor{Id: "meshd", Name: "meshd"}
 
@@ -337,12 +350,26 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		if err != nil {
 			return err
 		}
-		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil || a.SessionId == "" {
+		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
 			return nil
 		}
 		now := tx.Now()
 		held, allHeld, known, err := d.limitHolds(tx.Reader, a, now)
 		if err != nil {
+			return err
+		}
+		if a.SessionId == "" {
+			if !noConversation(a, now) {
+				return nil
+			}
+			// Opened at its limit, before its CLI had a conversation: there is nothing to reopen on another model. A
+			// member of a round is settled at once, so the round replaces it (replaceStuckReviewers) and does not wait;
+			// its parent was told by the alert, which says it is not moved.
+			until := held
+			if allHeld.After(until) {
+				until = allHeld
+			}
+			settled, err = d.settleLimitedMember(tx, a, until, "it was at its usage limit from the start and has no conversation to move", true)
 			return err
 		}
 		if auto == "off" {

@@ -17,7 +17,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
@@ -177,7 +176,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return nil, err // a refusal the send already worded
 		}
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err))
+		return nil, typingError(a, err)
 	}
 	d.notePromptTyped(a.Id, at)
 	// Recorded even if the request expired or its caller left while typing: the prompt is in, and a retry must
@@ -327,14 +326,17 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 		if err := d.typeLine(ctx, a.TerminalId, text); err != nil {
 			return err
 		}
-		return d.confirmBareSlash(ctx, a, text)
+		return d.confirmSubmitted(ctx, a, text)
 	}
 	if !d.rt.adapters.HasCapability(a.Kind, claude.CapBracketedPaste) {
 		flat := strings.ReplaceAll(text, "\t", " ")
 		if strings.Contains(flat, "\n") {
 			flat = strings.Join(strings.Fields(flat), " ")
 		}
-		return d.typeLine(ctx, a.TerminalId, flat)
+		if err := d.typeLine(ctx, a.TerminalId, flat); err != nil {
+			return err
+		}
+		return d.confirmSubmitted(ctx, a, flat)
 	}
 	if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
 		Data: []byte("\x1b[200~" + text + "\x1b[201~")})); err != nil {
@@ -351,23 +353,82 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 			err = fmt.Errorf("%w (part of the prompt may remain in its input box: clear it before sending again)", err)
 		}
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return d.confirmSubmitted(ctx, a, text)
 }
 
-// confirmBareSlash presses the second Enter OpenCode's `/` popup asks for. A prompt-template command typed bare
-// (`/init`, `/review`, a custom one) has its first Enter swallowed to complete the command into the box (live on
-// 1.19.6), so the box still reads the command: Enter again submits it. An action command runs on the first Enter and
-// leaves the box empty, and a command with an argument is no bare one.
-func (d *Daemon) confirmBareSlash(ctx context.Context, a *v1.Agent, text string) error {
-	if a.Kind != opencode.Kind || !strings.HasPrefix(text, "/") || strings.ContainsAny(text, " \t\n") {
+// submitTries is how many times a typed line's Enter is pressed again while the line still sits in the input box.
+const submitTries = 5
+
+// errNotSubmitted says a typed line is still in the input box after every try.
+var errNotSubmitted = errors.New("typed, but still in the input box after Enter was pressed again: it was not submitted")
+
+// confirmSubmitted reads the input box after a line was typed and its Enter pressed, and while the box still holds
+// that line (the Enter was swallowed: the CLI took the burst as a paste, was still starting after a /clear, or the
+// host was slow; or OpenCode's `/` popup, which asks a bare command for a second Enter) presses Enter again after
+// a growing wait. It presses nothing when the box is empty (submitted), holds other text (a person's draft) or can't
+// be read, so a second Enter never lands on a draft or a dialog. errNotSubmitted when the line is still there after
+// the last try; nil otherwise.
+func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string) error {
+	want := squeezed(text)
+	if want == "" {
 		return nil
 	}
-	time.Sleep(d.rt.cfg.DeliveryDelay)
-	box := d.readInputBox(ctx, a, "")
-	if box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || squeezed(box.GetText()) != text {
-		return nil
+	stuck, unreadable := false, 0
+	for try := 0; try <= submitTries; try++ {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(d.rt.cfg.DeliveryDelay << try):
+		}
+		box := d.readInputBox(ctx, a, "")
+		switch {
+		case box == nil:
+			// The screen can't say (a redraw, nothing drawn yet, a CLI whose box the adapter can't read): wait once
+			// more, then take the line as submitted rather than hold the agent's lock for every wait on each line.
+			if unreadable++; unreadable >= 2 {
+				return nil
+			}
+			continue
+		case box.GetBox() == adapterv1.InputBox_INPUT_BOX_EMPTY:
+			return nil
+		case box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || !sameLine(squeezed(box.GetText()), want):
+			return nil
+		}
+		stuck, unreadable = true, 0
+		if try == submitTries {
+			break
+		}
+		if err := d.pressEnter(ctx, a.TerminalId); err != nil {
+			return err
+		}
+		stuck = false // until the box is read again: a later unreadable screen must not turn a submitted line into a failure
 	}
-	return d.pressEnter(ctx, a.TerminalId)
+	if stuck {
+		return errNotSubmitted
+	}
+	return nil
+}
+
+// typingError is the error of a prompt that could not be typed. A line left in the box (errNotSubmitted) is not a retry:
+// the client's second try would find it as a draft and queue a duplicate, so it is a failed precondition with what to do.
+func typingError(a *v1.Agent, err error) error {
+	if errors.Is(err, errNotSubmitted) {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("typing into %s's terminal: %w%s", a.Name, err, notSubmittedHint(err)))
+	}
+	return connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err))
+}
+
+// sameLine reports whether the box text read from the screen is the line that was typed: equal, or for a long line
+// (which a box may wrap or cut when it is drawn) the box starts with its first 60 characters.
+func sameLine(box, want string) bool {
+	if box == want {
+		return true
+	}
+	r := []rune(want)
+	return len(r) > 60 && strings.HasPrefix(box, string(r[:60]))
 }
 
 // clearInputBox empties an agent's input box with Ctrl-U (which clears the line the cursor is on: a draft of several
