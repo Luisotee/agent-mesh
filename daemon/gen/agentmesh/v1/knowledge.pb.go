@@ -22,6 +22,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Who owns a host. Unspecified is unknown: agents treat it as a work host and ask first.
+type KnowledgeOwner int32
+
+const (
+	KnowledgeOwner_KNOWLEDGE_OWNER_UNSPECIFIED KnowledgeOwner = 0
+	// The user's own server: fine for their personal things (a proxy, an experiment, a test).
+	KnowledgeOwner_KNOWLEDGE_OWNER_PERSONAL KnowledgeOwner = 1
+	// An organisation's server: for that organisation's own projects only.
+	KnowledgeOwner_KNOWLEDGE_OWNER_WORK KnowledgeOwner = 2
+)
+
+// Enum value maps for KnowledgeOwner.
+var (
+	KnowledgeOwner_name = map[int32]string{
+		0: "KNOWLEDGE_OWNER_UNSPECIFIED",
+		1: "KNOWLEDGE_OWNER_PERSONAL",
+		2: "KNOWLEDGE_OWNER_WORK",
+	}
+	KnowledgeOwner_value = map[string]int32{
+		"KNOWLEDGE_OWNER_UNSPECIFIED": 0,
+		"KNOWLEDGE_OWNER_PERSONAL":    1,
+		"KNOWLEDGE_OWNER_WORK":        2,
+	}
+)
+
+func (x KnowledgeOwner) Enum() *KnowledgeOwner {
+	p := new(KnowledgeOwner)
+	*p = x
+	return p
+}
+
+func (x KnowledgeOwner) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (KnowledgeOwner) Descriptor() protoreflect.EnumDescriptor {
+	return file_agentmesh_v1_knowledge_proto_enumTypes[0].Descriptor()
+}
+
+func (KnowledgeOwner) Type() protoreflect.EnumType {
+	return &file_agentmesh_v1_knowledge_proto_enumTypes[0]
+}
+
+func (x KnowledgeOwner) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use KnowledgeOwner.Descriptor instead.
+func (KnowledgeOwner) EnumDescriptor() ([]byte, []int) {
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{0}
+}
+
 // One service that runs on a host.
 type KnowledgeService struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -168,7 +220,11 @@ type KnowledgeHost struct {
 	Kinds     []string               `protobuf:"bytes,9,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The projects deployed on the host.
-	Projects      []*KnowledgeProject `protobuf:"bytes,11,rep,name=projects,proto3" json:"projects,omitempty"`
+	Projects []*KnowledgeProject `protobuf:"bytes,11,rep,name=projects,proto3" json:"projects,omitempty"`
+	// Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+	Owner KnowledgeOwner `protobuf:"varint,12,opt,name=owner,proto3,enum=agentmesh.v1.KnowledgeOwner" json:"owner,omitempty"`
+	// The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+	Org           string `protobuf:"bytes,13,opt,name=org,proto3" json:"org,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -278,6 +334,20 @@ func (x *KnowledgeHost) GetProjects() []*KnowledgeProject {
 		return x.Projects
 	}
 	return nil
+}
+
+func (x *KnowledgeHost) GetOwner() KnowledgeOwner {
+	if x != nil {
+		return x.Owner
+	}
+	return KnowledgeOwner_KNOWLEDGE_OWNER_UNSPECIFIED
+}
+
+func (x *KnowledgeHost) GetOrg() string {
+	if x != nil {
+		return x.Org
+	}
+	return ""
 }
 
 // A piece of guidance that is not a host: how the user wants something done, an account layout, a convention.
@@ -848,6 +918,120 @@ func (x *SetKnowledgeHostResponse) GetHost() *KnowledgeHost {
 	return nil
 }
 
+// Set who owns a host, leaving the rest of its entry as it is. Unspecified clears the owner back to unknown.
+type SetKnowledgeHostOwnerRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Owner KnowledgeOwner         `protobuf:"varint,3,opt,name=owner,proto3,enum=agentmesh.v1.KnowledgeOwner" json:"owner,omitempty"`
+	// The organisation, required for a work host and refused for any other owner.
+	Org           string `protobuf:"bytes,4,opt,name=org,proto3" json:"org,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetKnowledgeHostOwnerRequest) Reset() {
+	*x = SetKnowledgeHostOwnerRequest{}
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetKnowledgeHostOwnerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetKnowledgeHostOwnerRequest) ProtoMessage() {}
+
+func (x *SetKnowledgeHostOwnerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetKnowledgeHostOwnerRequest.ProtoReflect.Descriptor instead.
+func (*SetKnowledgeHostOwnerRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SetKnowledgeHostOwnerRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *SetKnowledgeHostOwnerRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SetKnowledgeHostOwnerRequest) GetOwner() KnowledgeOwner {
+	if x != nil {
+		return x.Owner
+	}
+	return KnowledgeOwner_KNOWLEDGE_OWNER_UNSPECIFIED
+}
+
+func (x *SetKnowledgeHostOwnerRequest) GetOrg() string {
+	if x != nil {
+		return x.Org
+	}
+	return ""
+}
+
+type SetKnowledgeHostOwnerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Host          *KnowledgeHost         `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetKnowledgeHostOwnerResponse) Reset() {
+	*x = SetKnowledgeHostOwnerResponse{}
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetKnowledgeHostOwnerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetKnowledgeHostOwnerResponse) ProtoMessage() {}
+
+func (x *SetKnowledgeHostOwnerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetKnowledgeHostOwnerResponse.ProtoReflect.Descriptor instead.
+func (*SetKnowledgeHostOwnerResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SetKnowledgeHostOwnerResponse) GetHost() *KnowledgeHost {
+	if x != nil {
+		return x.Host
+	}
+	return nil
+}
+
 type DeleteKnowledgeHostRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -858,7 +1042,7 @@ type DeleteKnowledgeHostRequest struct {
 
 func (x *DeleteKnowledgeHostRequest) Reset() {
 	*x = DeleteKnowledgeHostRequest{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -870,7 +1054,7 @@ func (x *DeleteKnowledgeHostRequest) String() string {
 func (*DeleteKnowledgeHostRequest) ProtoMessage() {}
 
 func (x *DeleteKnowledgeHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -883,7 +1067,7 @@ func (x *DeleteKnowledgeHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKnowledgeHostRequest.ProtoReflect.Descriptor instead.
 func (*DeleteKnowledgeHostRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{11}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeleteKnowledgeHostRequest) GetMeta() *RequestMeta {
@@ -909,7 +1093,7 @@ type DeleteKnowledgeHostResponse struct {
 
 func (x *DeleteKnowledgeHostResponse) Reset() {
 	*x = DeleteKnowledgeHostResponse{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -921,7 +1105,7 @@ func (x *DeleteKnowledgeHostResponse) String() string {
 func (*DeleteKnowledgeHostResponse) ProtoMessage() {}
 
 func (x *DeleteKnowledgeHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -934,7 +1118,7 @@ func (x *DeleteKnowledgeHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKnowledgeHostResponse.ProtoReflect.Descriptor instead.
 func (*DeleteKnowledgeHostResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{12}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeleteKnowledgeHostResponse) GetName() string {
@@ -959,7 +1143,7 @@ type SetKnowledgeNoteRequest struct {
 
 func (x *SetKnowledgeNoteRequest) Reset() {
 	*x = SetKnowledgeNoteRequest{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -971,7 +1155,7 @@ func (x *SetKnowledgeNoteRequest) String() string {
 func (*SetKnowledgeNoteRequest) ProtoMessage() {}
 
 func (x *SetKnowledgeNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -984,7 +1168,7 @@ func (x *SetKnowledgeNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKnowledgeNoteRequest.ProtoReflect.Descriptor instead.
 func (*SetKnowledgeNoteRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{13}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetKnowledgeNoteRequest) GetMeta() *RequestMeta {
@@ -1031,7 +1215,7 @@ type SetKnowledgeNoteResponse struct {
 
 func (x *SetKnowledgeNoteResponse) Reset() {
 	*x = SetKnowledgeNoteResponse{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1043,7 +1227,7 @@ func (x *SetKnowledgeNoteResponse) String() string {
 func (*SetKnowledgeNoteResponse) ProtoMessage() {}
 
 func (x *SetKnowledgeNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1056,7 +1240,7 @@ func (x *SetKnowledgeNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKnowledgeNoteResponse.ProtoReflect.Descriptor instead.
 func (*SetKnowledgeNoteResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{14}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SetKnowledgeNoteResponse) GetNote() *KnowledgeNote {
@@ -1076,7 +1260,7 @@ type DeleteKnowledgeNoteRequest struct {
 
 func (x *DeleteKnowledgeNoteRequest) Reset() {
 	*x = DeleteKnowledgeNoteRequest{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +1272,7 @@ func (x *DeleteKnowledgeNoteRequest) String() string {
 func (*DeleteKnowledgeNoteRequest) ProtoMessage() {}
 
 func (x *DeleteKnowledgeNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +1285,7 @@ func (x *DeleteKnowledgeNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKnowledgeNoteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteKnowledgeNoteRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{15}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteKnowledgeNoteRequest) GetMeta() *RequestMeta {
@@ -1127,7 +1311,7 @@ type DeleteKnowledgeNoteResponse struct {
 
 func (x *DeleteKnowledgeNoteResponse) Reset() {
 	*x = DeleteKnowledgeNoteResponse{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1323,7 @@ func (x *DeleteKnowledgeNoteResponse) String() string {
 func (*DeleteKnowledgeNoteResponse) ProtoMessage() {}
 
 func (x *DeleteKnowledgeNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1336,7 @@ func (x *DeleteKnowledgeNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteKnowledgeNoteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteKnowledgeNoteResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{16}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DeleteKnowledgeNoteResponse) GetName() string {
@@ -1175,7 +1359,7 @@ type ScanKnowledgeFileRequest struct {
 
 func (x *ScanKnowledgeFileRequest) Reset() {
 	*x = ScanKnowledgeFileRequest{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1371,7 @@ func (x *ScanKnowledgeFileRequest) String() string {
 func (*ScanKnowledgeFileRequest) ProtoMessage() {}
 
 func (x *ScanKnowledgeFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1200,7 +1384,7 @@ func (x *ScanKnowledgeFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanKnowledgeFileRequest.ProtoReflect.Descriptor instead.
 func (*ScanKnowledgeFileRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{17}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ScanKnowledgeFileRequest) GetMeta() *RequestMeta {
@@ -1233,7 +1417,7 @@ type ScanKnowledgeFileResponse struct {
 
 func (x *ScanKnowledgeFileResponse) Reset() {
 	*x = ScanKnowledgeFileResponse{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1245,7 +1429,7 @@ func (x *ScanKnowledgeFileResponse) String() string {
 func (*ScanKnowledgeFileResponse) ProtoMessage() {}
 
 func (x *ScanKnowledgeFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1258,7 +1442,7 @@ func (x *ScanKnowledgeFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanKnowledgeFileResponse.ProtoReflect.Descriptor instead.
 func (*ScanKnowledgeFileResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{18}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ScanKnowledgeFileResponse) GetScanId() string {
@@ -1300,7 +1484,7 @@ type ScanCandidate struct {
 
 func (x *ScanCandidate) Reset() {
 	*x = ScanCandidate{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1312,7 +1496,7 @@ func (x *ScanCandidate) String() string {
 func (*ScanCandidate) ProtoMessage() {}
 
 func (x *ScanCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1325,7 +1509,7 @@ func (x *ScanCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanCandidate.ProtoReflect.Descriptor instead.
 func (*ScanCandidate) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{19}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ScanCandidate) GetN() int32 {
@@ -1363,7 +1547,7 @@ type SetHostOwnedRequest struct {
 
 func (x *SetHostOwnedRequest) Reset() {
 	*x = SetHostOwnedRequest{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1559,7 @@ func (x *SetHostOwnedRequest) String() string {
 func (*SetHostOwnedRequest) ProtoMessage() {}
 
 func (x *SetHostOwnedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1572,7 @@ func (x *SetHostOwnedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetHostOwnedRequest.ProtoReflect.Descriptor instead.
 func (*SetHostOwnedRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{20}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SetHostOwnedRequest) GetMeta() *RequestMeta {
@@ -1421,7 +1605,7 @@ type SetHostOwnedResponse struct {
 
 func (x *SetHostOwnedResponse) Reset() {
 	*x = SetHostOwnedResponse{}
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1433,7 +1617,7 @@ func (x *SetHostOwnedResponse) String() string {
 func (*SetHostOwnedResponse) ProtoMessage() {}
 
 func (x *SetHostOwnedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_knowledge_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1446,7 +1630,7 @@ func (x *SetHostOwnedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetHostOwnedResponse.ProtoReflect.Descriptor instead.
 func (*SetHostOwnedResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{21}
+	return file_agentmesh_v1_knowledge_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SetHostOwnedResponse) GetDevice() *Device {
@@ -1468,7 +1652,7 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\x05about\x18\x04 \x01(\tR\x05about\">\n" +
 	"\x10KnowledgeProject\x12\x12\n" +
 	"\x04repo\x18\x01 \x01(\tR\x04repo\x12\x16\n" +
-	"\x06deploy\x18\x02 \x01(\tR\x06deploy\"\xf9\x02\n" +
+	"\x06deploy\x18\x02 \x01(\tR\x06deploy\"\xbf\x03\n" +
 	"\rKnowledgeHost\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
@@ -1483,7 +1667,9 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12:\n" +
-	"\bprojects\x18\v \x03(\v2\x1e.agentmesh.v1.KnowledgeProjectR\bprojects\"\x9e\x01\n" +
+	"\bprojects\x18\v \x03(\v2\x1e.agentmesh.v1.KnowledgeProjectR\bprojects\x122\n" +
+	"\x05owner\x18\f \x01(\x0e2\x1c.agentmesh.v1.KnowledgeOwnerR\x05owner\x12\x10\n" +
+	"\x03org\x18\r \x01(\tR\x03org\"\x9e\x01\n" +
 	"\rKnowledgeNote\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05about\x18\x02 \x01(\tR\x05about\x12\x12\n" +
@@ -1526,6 +1712,13 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\bprojects\x18\n" +
 	" \x03(\v2\x1e.agentmesh.v1.KnowledgeProjectR\bprojects\"K\n" +
 	"\x18SetKnowledgeHostResponse\x12/\n" +
+	"\x04host\x18\x01 \x01(\v2\x1b.agentmesh.v1.KnowledgeHostR\x04host\"\xa7\x01\n" +
+	"\x1cSetKnowledgeHostOwnerRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x122\n" +
+	"\x05owner\x18\x03 \x01(\x0e2\x1c.agentmesh.v1.KnowledgeOwnerR\x05owner\x12\x10\n" +
+	"\x03org\x18\x04 \x01(\tR\x03org\"P\n" +
+	"\x1dSetKnowledgeHostOwnerResponse\x12/\n" +
 	"\x04host\x18\x01 \x01(\v2\x1b.agentmesh.v1.KnowledgeHostR\x04host\"_\n" +
 	"\x1aDeleteKnowledgeHostRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
@@ -1564,7 +1757,11 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\x06device\x18\x02 \x01(\tR\x06device\x12\x14\n" +
 	"\x05owned\x18\x03 \x01(\bR\x05owned\"D\n" +
 	"\x14SetHostOwnedResponse\x12,\n" +
-	"\x06device\x18\x01 \x01(\v2\x14.agentmesh.v1.DeviceR\x06deviceB\xb7\x01\n" +
+	"\x06device\x18\x01 \x01(\v2\x14.agentmesh.v1.DeviceR\x06device*i\n" +
+	"\x0eKnowledgeOwner\x12\x1f\n" +
+	"\x1bKNOWLEDGE_OWNER_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18KNOWLEDGE_OWNER_PERSONAL\x10\x01\x12\x18\n" +
+	"\x14KNOWLEDGE_OWNER_WORK\x10\x02B\xb7\x01\n" +
 	"\x10com.agentmesh.v1B\x0eKnowledgeProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
 var (
@@ -1579,61 +1776,69 @@ func file_agentmesh_v1_knowledge_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_knowledge_proto_rawDescData
 }
 
-var file_agentmesh_v1_knowledge_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_agentmesh_v1_knowledge_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_agentmesh_v1_knowledge_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_agentmesh_v1_knowledge_proto_goTypes = []any{
-	(*KnowledgeService)(nil),            // 0: agentmesh.v1.KnowledgeService
-	(*KnowledgeProject)(nil),            // 1: agentmesh.v1.KnowledgeProject
-	(*KnowledgeHost)(nil),               // 2: agentmesh.v1.KnowledgeHost
-	(*KnowledgeNote)(nil),               // 3: agentmesh.v1.KnowledgeNote
-	(*KnowledgeStatusInfo)(nil),         // 4: agentmesh.v1.KnowledgeStatusInfo
-	(*KnowledgeStatusRequest)(nil),      // 5: agentmesh.v1.KnowledgeStatusRequest
-	(*KnowledgeStatusResponse)(nil),     // 6: agentmesh.v1.KnowledgeStatusResponse
-	(*ListKnowledgeRequest)(nil),        // 7: agentmesh.v1.ListKnowledgeRequest
-	(*ListKnowledgeResponse)(nil),       // 8: agentmesh.v1.ListKnowledgeResponse
-	(*SetKnowledgeHostRequest)(nil),     // 9: agentmesh.v1.SetKnowledgeHostRequest
-	(*SetKnowledgeHostResponse)(nil),    // 10: agentmesh.v1.SetKnowledgeHostResponse
-	(*DeleteKnowledgeHostRequest)(nil),  // 11: agentmesh.v1.DeleteKnowledgeHostRequest
-	(*DeleteKnowledgeHostResponse)(nil), // 12: agentmesh.v1.DeleteKnowledgeHostResponse
-	(*SetKnowledgeNoteRequest)(nil),     // 13: agentmesh.v1.SetKnowledgeNoteRequest
-	(*SetKnowledgeNoteResponse)(nil),    // 14: agentmesh.v1.SetKnowledgeNoteResponse
-	(*DeleteKnowledgeNoteRequest)(nil),  // 15: agentmesh.v1.DeleteKnowledgeNoteRequest
-	(*DeleteKnowledgeNoteResponse)(nil), // 16: agentmesh.v1.DeleteKnowledgeNoteResponse
-	(*ScanKnowledgeFileRequest)(nil),    // 17: agentmesh.v1.ScanKnowledgeFileRequest
-	(*ScanKnowledgeFileResponse)(nil),   // 18: agentmesh.v1.ScanKnowledgeFileResponse
-	(*ScanCandidate)(nil),               // 19: agentmesh.v1.ScanCandidate
-	(*SetHostOwnedRequest)(nil),         // 20: agentmesh.v1.SetHostOwnedRequest
-	(*SetHostOwnedResponse)(nil),        // 21: agentmesh.v1.SetHostOwnedResponse
-	(*timestamppb.Timestamp)(nil),       // 22: google.protobuf.Timestamp
-	(*RequestMeta)(nil),                 // 23: agentmesh.v1.RequestMeta
-	(*Device)(nil),                      // 24: agentmesh.v1.Device
+	(KnowledgeOwner)(0),                   // 0: agentmesh.v1.KnowledgeOwner
+	(*KnowledgeService)(nil),              // 1: agentmesh.v1.KnowledgeService
+	(*KnowledgeProject)(nil),              // 2: agentmesh.v1.KnowledgeProject
+	(*KnowledgeHost)(nil),                 // 3: agentmesh.v1.KnowledgeHost
+	(*KnowledgeNote)(nil),                 // 4: agentmesh.v1.KnowledgeNote
+	(*KnowledgeStatusInfo)(nil),           // 5: agentmesh.v1.KnowledgeStatusInfo
+	(*KnowledgeStatusRequest)(nil),        // 6: agentmesh.v1.KnowledgeStatusRequest
+	(*KnowledgeStatusResponse)(nil),       // 7: agentmesh.v1.KnowledgeStatusResponse
+	(*ListKnowledgeRequest)(nil),          // 8: agentmesh.v1.ListKnowledgeRequest
+	(*ListKnowledgeResponse)(nil),         // 9: agentmesh.v1.ListKnowledgeResponse
+	(*SetKnowledgeHostRequest)(nil),       // 10: agentmesh.v1.SetKnowledgeHostRequest
+	(*SetKnowledgeHostResponse)(nil),      // 11: agentmesh.v1.SetKnowledgeHostResponse
+	(*SetKnowledgeHostOwnerRequest)(nil),  // 12: agentmesh.v1.SetKnowledgeHostOwnerRequest
+	(*SetKnowledgeHostOwnerResponse)(nil), // 13: agentmesh.v1.SetKnowledgeHostOwnerResponse
+	(*DeleteKnowledgeHostRequest)(nil),    // 14: agentmesh.v1.DeleteKnowledgeHostRequest
+	(*DeleteKnowledgeHostResponse)(nil),   // 15: agentmesh.v1.DeleteKnowledgeHostResponse
+	(*SetKnowledgeNoteRequest)(nil),       // 16: agentmesh.v1.SetKnowledgeNoteRequest
+	(*SetKnowledgeNoteResponse)(nil),      // 17: agentmesh.v1.SetKnowledgeNoteResponse
+	(*DeleteKnowledgeNoteRequest)(nil),    // 18: agentmesh.v1.DeleteKnowledgeNoteRequest
+	(*DeleteKnowledgeNoteResponse)(nil),   // 19: agentmesh.v1.DeleteKnowledgeNoteResponse
+	(*ScanKnowledgeFileRequest)(nil),      // 20: agentmesh.v1.ScanKnowledgeFileRequest
+	(*ScanKnowledgeFileResponse)(nil),     // 21: agentmesh.v1.ScanKnowledgeFileResponse
+	(*ScanCandidate)(nil),                 // 22: agentmesh.v1.ScanCandidate
+	(*SetHostOwnedRequest)(nil),           // 23: agentmesh.v1.SetHostOwnedRequest
+	(*SetHostOwnedResponse)(nil),          // 24: agentmesh.v1.SetHostOwnedResponse
+	(*timestamppb.Timestamp)(nil),         // 25: google.protobuf.Timestamp
+	(*RequestMeta)(nil),                   // 26: agentmesh.v1.RequestMeta
+	(*Device)(nil),                        // 27: agentmesh.v1.Device
 }
 var file_agentmesh_v1_knowledge_proto_depIdxs = []int32{
-	0,  // 0: agentmesh.v1.KnowledgeHost.services:type_name -> agentmesh.v1.KnowledgeService
-	22, // 1: agentmesh.v1.KnowledgeHost.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 2: agentmesh.v1.KnowledgeHost.projects:type_name -> agentmesh.v1.KnowledgeProject
-	22, // 3: agentmesh.v1.KnowledgeNote.updated_at:type_name -> google.protobuf.Timestamp
-	22, // 4: agentmesh.v1.KnowledgeStatusInfo.last_seen_at:type_name -> google.protobuf.Timestamp
-	4,  // 5: agentmesh.v1.KnowledgeStatusResponse.status:type_name -> agentmesh.v1.KnowledgeStatusInfo
-	4,  // 6: agentmesh.v1.ListKnowledgeResponse.status:type_name -> agentmesh.v1.KnowledgeStatusInfo
-	2,  // 7: agentmesh.v1.ListKnowledgeResponse.hosts:type_name -> agentmesh.v1.KnowledgeHost
-	3,  // 8: agentmesh.v1.ListKnowledgeResponse.notes:type_name -> agentmesh.v1.KnowledgeNote
-	23, // 9: agentmesh.v1.SetKnowledgeHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 10: agentmesh.v1.SetKnowledgeHostRequest.services:type_name -> agentmesh.v1.KnowledgeService
-	1,  // 11: agentmesh.v1.SetKnowledgeHostRequest.projects:type_name -> agentmesh.v1.KnowledgeProject
-	2,  // 12: agentmesh.v1.SetKnowledgeHostResponse.host:type_name -> agentmesh.v1.KnowledgeHost
-	23, // 13: agentmesh.v1.DeleteKnowledgeHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	23, // 14: agentmesh.v1.SetKnowledgeNoteRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	3,  // 15: agentmesh.v1.SetKnowledgeNoteResponse.note:type_name -> agentmesh.v1.KnowledgeNote
-	23, // 16: agentmesh.v1.DeleteKnowledgeNoteRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	23, // 17: agentmesh.v1.ScanKnowledgeFileRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	19, // 18: agentmesh.v1.ScanKnowledgeFileResponse.candidates:type_name -> agentmesh.v1.ScanCandidate
-	23, // 19: agentmesh.v1.SetHostOwnedRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	24, // 20: agentmesh.v1.SetHostOwnedResponse.device:type_name -> agentmesh.v1.Device
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	1,  // 0: agentmesh.v1.KnowledgeHost.services:type_name -> agentmesh.v1.KnowledgeService
+	25, // 1: agentmesh.v1.KnowledgeHost.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 2: agentmesh.v1.KnowledgeHost.projects:type_name -> agentmesh.v1.KnowledgeProject
+	0,  // 3: agentmesh.v1.KnowledgeHost.owner:type_name -> agentmesh.v1.KnowledgeOwner
+	25, // 4: agentmesh.v1.KnowledgeNote.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 5: agentmesh.v1.KnowledgeStatusInfo.last_seen_at:type_name -> google.protobuf.Timestamp
+	5,  // 6: agentmesh.v1.KnowledgeStatusResponse.status:type_name -> agentmesh.v1.KnowledgeStatusInfo
+	5,  // 7: agentmesh.v1.ListKnowledgeResponse.status:type_name -> agentmesh.v1.KnowledgeStatusInfo
+	3,  // 8: agentmesh.v1.ListKnowledgeResponse.hosts:type_name -> agentmesh.v1.KnowledgeHost
+	4,  // 9: agentmesh.v1.ListKnowledgeResponse.notes:type_name -> agentmesh.v1.KnowledgeNote
+	26, // 10: agentmesh.v1.SetKnowledgeHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	1,  // 11: agentmesh.v1.SetKnowledgeHostRequest.services:type_name -> agentmesh.v1.KnowledgeService
+	2,  // 12: agentmesh.v1.SetKnowledgeHostRequest.projects:type_name -> agentmesh.v1.KnowledgeProject
+	3,  // 13: agentmesh.v1.SetKnowledgeHostResponse.host:type_name -> agentmesh.v1.KnowledgeHost
+	26, // 14: agentmesh.v1.SetKnowledgeHostOwnerRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 15: agentmesh.v1.SetKnowledgeHostOwnerRequest.owner:type_name -> agentmesh.v1.KnowledgeOwner
+	3,  // 16: agentmesh.v1.SetKnowledgeHostOwnerResponse.host:type_name -> agentmesh.v1.KnowledgeHost
+	26, // 17: agentmesh.v1.DeleteKnowledgeHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	26, // 18: agentmesh.v1.SetKnowledgeNoteRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	4,  // 19: agentmesh.v1.SetKnowledgeNoteResponse.note:type_name -> agentmesh.v1.KnowledgeNote
+	26, // 20: agentmesh.v1.DeleteKnowledgeNoteRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	26, // 21: agentmesh.v1.ScanKnowledgeFileRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	22, // 22: agentmesh.v1.ScanKnowledgeFileResponse.candidates:type_name -> agentmesh.v1.ScanCandidate
+	26, // 23: agentmesh.v1.SetHostOwnedRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	27, // 24: agentmesh.v1.SetHostOwnedResponse.device:type_name -> agentmesh.v1.Device
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_knowledge_proto_init() }
@@ -1647,13 +1852,14 @@ func file_agentmesh_v1_knowledge_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_knowledge_proto_rawDesc), len(file_agentmesh_v1_knowledge_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   22,
+			NumEnums:      1,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_agentmesh_v1_knowledge_proto_goTypes,
 		DependencyIndexes: file_agentmesh_v1_knowledge_proto_depIdxs,
+		EnumInfos:         file_agentmesh_v1_knowledge_proto_enumTypes,
 		MessageInfos:      file_agentmesh_v1_knowledge_proto_msgTypes,
 	}.Build()
 	File_agentmesh_v1_knowledge_proto = out.File

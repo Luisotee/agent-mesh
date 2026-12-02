@@ -704,7 +704,7 @@ public  final class OverviewAgent extends
   private java.lang.String stageDetail_;
   /**
    * <pre>
-   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
    * </pre>
    *
    * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -716,7 +716,7 @@ public  final class OverviewAgent extends
   }
   /**
    * <pre>
-   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
    * </pre>
    *
    * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -729,7 +729,7 @@ public  final class OverviewAgent extends
   }
   /**
    * <pre>
-   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
    * </pre>
    *
    * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -743,7 +743,7 @@ public  final class OverviewAgent extends
   }
   /**
    * <pre>
-   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
    * </pre>
    *
    * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -754,7 +754,7 @@ public  final class OverviewAgent extends
   }
   /**
    * <pre>
-   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
    * </pre>
    *
    * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -765,6 +765,44 @@ public  final class OverviewAgent extends
     checkByteStringIsUtf8(value);
     stageDetail_ = value.toStringUtf8();
 
+  }
+
+  public static final int REVIEWED_FIELD_NUMBER = 14;
+  private boolean reviewed_;
+  /**
+   * <pre>
+   * A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+   * </pre>
+   *
+   * <code>bool reviewed = 14 [json_name = "reviewed"];</code>
+   * @return The reviewed.
+   */
+  @java.lang.Override
+  public boolean getReviewed() {
+    return reviewed_;
+  }
+  /**
+   * <pre>
+   * A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+   * </pre>
+   *
+   * <code>bool reviewed = 14 [json_name = "reviewed"];</code>
+   * @param value The reviewed to set.
+   */
+  private void setReviewed(boolean value) {
+    
+    reviewed_ = value;
+  }
+  /**
+   * <pre>
+   * A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+   * </pre>
+   *
+   * <code>bool reviewed = 14 [json_name = "reviewed"];</code>
+   */
+  private void clearReviewed() {
+
+    reviewed_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.OverviewAgent parseFrom(
@@ -1577,7 +1615,7 @@ public  final class OverviewAgent extends
 
     /**
      * <pre>
-     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
      * </pre>
      *
      * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -1589,7 +1627,7 @@ public  final class OverviewAgent extends
     }
     /**
      * <pre>
-     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
      * </pre>
      *
      * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -1602,7 +1640,7 @@ public  final class OverviewAgent extends
     }
     /**
      * <pre>
-     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
      * </pre>
      *
      * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -1617,7 +1655,7 @@ public  final class OverviewAgent extends
     }
     /**
      * <pre>
-     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
      * </pre>
      *
      * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -1630,7 +1668,7 @@ public  final class OverviewAgent extends
     }
     /**
      * <pre>
-     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
      * </pre>
      *
      * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -1641,6 +1679,46 @@ public  final class OverviewAgent extends
         com.google.protobuf.ByteString value) {
       copyOnWrite();
       instance.setStageDetailBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+     * </pre>
+     *
+     * <code>bool reviewed = 14 [json_name = "reviewed"];</code>
+     * @return The reviewed.
+     */
+    @java.lang.Override
+    public boolean getReviewed() {
+      return instance.getReviewed();
+    }
+    /**
+     * <pre>
+     * A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+     * </pre>
+     *
+     * <code>bool reviewed = 14 [json_name = "reviewed"];</code>
+     * @param value The reviewed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReviewed(boolean value) {
+      copyOnWrite();
+      instance.setReviewed(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+     * </pre>
+     *
+     * <code>bool reviewed = 14 [json_name = "reviewed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReviewed() {
+      copyOnWrite();
+      instance.clearReviewed();
       return this;
     }
 
@@ -1675,11 +1753,12 @@ public  final class OverviewAgent extends
             "lastActivity_",
             "stage_",
             "stageDetail_",
+            "reviewed_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\f" +
-              "\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u001b\t\u0208\n\f\u000b\u1009\u0000" +
-              "\f\f\r\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\f\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u001b\t\u0208\n\f\u000b\u1009" +
+              "\u0000\f\f\r\u0208\u000e\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

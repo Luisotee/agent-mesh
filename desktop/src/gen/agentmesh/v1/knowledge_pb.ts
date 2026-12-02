@@ -2,8 +2,8 @@
 // @generated from file agentmesh/v1/knowledge.proto (package agentmesh.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Device, RequestMeta } from "./types_pb";
 import { file_agentmesh_v1_types } from "./types_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/knowledge.proto.
  */
 export const file_agentmesh_v1_knowledge: GenFile = /*@__PURE__*/
-  fileDesc("ChxhZ2VudG1lc2gvdjEva25vd2xlZGdlLnByb3RvEgxhZ2VudG1lc2gudjEiSgoQS25vd2xlZGdlU2VydmljZRIMCgRuYW1lGAEgASgJEgwKBHBvcnQYAiABKAUSCwoDdXJsGAMgASgJEg0KBWFib3V0GAQgASgJIjAKEEtub3dsZWRnZVByb2plY3QSDAoEcmVwbxgBIAEoCRIOCgZkZXBsb3kYAiABKAkinwIKDUtub3dsZWRnZUhvc3QSDAoEbmFtZRgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHBvcnQYAyABKAUSDAoEdXNlchgEIAEoCRINCgVhYm91dBgFIAEoCRIwCghzZXJ2aWNlcxgGIAMoCzIeLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTZXJ2aWNlEg0KBW5vdGVzGAcgASgJEhIKCnNzaF9zZWNyZXQYCCABKAkSDQoFa2luZHMYCSADKAkSLgoKdXBkYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoIcHJvamVjdHMYCyADKAsyHi5hZ2VudG1lc2gudjEuS25vd2xlZGdlUHJvamVjdCJ5Cg1Lbm93bGVkZ2VOb3RlEgwKBG5hbWUYASABKAkSDQoFYWJvdXQYAiABKAkSDAoEYm9keRgDIAEoCRINCgVraW5kcxgEIAMoCRIuCgp1cGRhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCK6AQoTS25vd2xlZGdlU3RhdHVzSW5mbxIMCgRob21lGAEgASgJEg8KB2lzX2hvbWUYAiABKAgSEQoJaGFzX3N0b3JlGAMgASgIEhEKCXJlYWNoYWJsZRgEIAEoCBIwCgxsYXN0X3NlZW5fYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgGIAEoCRINCgVob3N0cxgHIAEoBRINCgVub3RlcxgIIAEoBSInChZLbm93bGVkZ2VTdGF0dXNSZXF1ZXN0Eg0KBWxvY2FsGAEgASgIIkwKF0tub3dsZWRnZVN0YXR1c1Jlc3BvbnNlEjEKBnN0YXR1cxgBIAEoCzIhLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTdGF0dXNJbmZvIjIKFExpc3RLbm93bGVkZ2VSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCSK0AQoVTGlzdEtub3dsZWRnZVJlc3BvbnNlEjEKBnN0YXR1cxgBIAEoCzIhLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTdGF0dXNJbmZvEioKBWhvc3RzGAIgAygLMhsuYWdlbnRtZXNoLnYxLktub3dsZWRnZUhvc3QSKgoFbm90ZXMYAyADKAsyGy5hZ2VudG1lc2gudjEuS25vd2xlZGdlTm90ZRIQCghtYXJrZG93bhgEIAEoCSKOAgoXU2V0S25vd2xlZGdlSG9zdFJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRuYW1lGAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJEg0KBWFib3V0GAYgASgJEjAKCHNlcnZpY2VzGAcgAygLMh4uYWdlbnRtZXNoLnYxLktub3dsZWRnZVNlcnZpY2USDQoFbm90ZXMYCCABKAkSDQoFa2luZHMYCSADKAkSMAoIcHJvamVjdHMYCiADKAsyHi5hZ2VudG1lc2gudjEuS25vd2xlZGdlUHJvamVjdCJFChhTZXRLbm93bGVkZ2VIb3N0UmVzcG9uc2USKQoEaG9zdBgBIAEoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VIb3N0IlMKGkRlbGV0ZUtub3dsZWRnZUhvc3RSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIrChtEZWxldGVLbm93bGVkZ2VIb3N0UmVzcG9uc2USDAoEbmFtZRgBIAEoCSJ8ChdTZXRLbm93bGVkZ2VOb3RlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDQoFYWJvdXQYAyABKAkSDAoEYm9keRgEIAEoCRINCgVraW5kcxgFIAMoCSJFChhTZXRLbm93bGVkZ2VOb3RlUmVzcG9uc2USKQoEbm90ZRgBIAEoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VOb3RlIlMKGkRlbGV0ZUtub3dsZWRnZU5vdGVSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIrChtEZWxldGVLbm93bGVkZ2VOb3RlUmVzcG9uc2USDAoEbmFtZRgBIAEoCSJRChhTY2FuS25vd2xlZGdlRmlsZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRwYXRoGAIgASgJIn4KGVNjYW5Lbm93bGVkZ2VGaWxlUmVzcG9uc2USDwoHc2Nhbl9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEi8KCmNhbmRpZGF0ZXMYAyADKAsyGy5hZ2VudG1lc2gudjEuU2NhbkNhbmRpZGF0ZRIRCgl0cnVuY2F0ZWQYBCABKAgiNgoNU2NhbkNhbmRpZGF0ZRIJCgFuGAEgASgFEgwKBGtpbmQYAiABKAkSDAoEbGluZRgDIAEoBSJdChNTZXRIb3N0T3duZWRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDgoGZGV2aWNlGAIgASgJEg0KBW93bmVkGAMgASgIIjwKFFNldEhvc3RPd25lZFJlc3BvbnNlEiQKBmRldmljZRgBIAEoCzIULmFnZW50bWVzaC52MS5EZXZpY2ViBnByb3RvMw", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChxhZ2VudG1lc2gvdjEva25vd2xlZGdlLnByb3RvEgxhZ2VudG1lc2gudjEiSgoQS25vd2xlZGdlU2VydmljZRIMCgRuYW1lGAEgASgJEgwKBHBvcnQYAiABKAUSCwoDdXJsGAMgASgJEg0KBWFib3V0GAQgASgJIjAKEEtub3dsZWRnZVByb2plY3QSDAoEcmVwbxgBIAEoCRIOCgZkZXBsb3kYAiABKAki2QIKDUtub3dsZWRnZUhvc3QSDAoEbmFtZRgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHBvcnQYAyABKAUSDAoEdXNlchgEIAEoCRINCgVhYm91dBgFIAEoCRIwCghzZXJ2aWNlcxgGIAMoCzIeLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTZXJ2aWNlEg0KBW5vdGVzGAcgASgJEhIKCnNzaF9zZWNyZXQYCCABKAkSDQoFa2luZHMYCSADKAkSLgoKdXBkYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoIcHJvamVjdHMYCyADKAsyHi5hZ2VudG1lc2gudjEuS25vd2xlZGdlUHJvamVjdBIrCgVvd25lchgMIAEoDjIcLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VPd25lchILCgNvcmcYDSABKAkieQoNS25vd2xlZGdlTm90ZRIMCgRuYW1lGAEgASgJEg0KBWFib3V0GAIgASgJEgwKBGJvZHkYAyABKAkSDQoFa2luZHMYBCADKAkSLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiugEKE0tub3dsZWRnZVN0YXR1c0luZm8SDAoEaG9tZRgBIAEoCRIPCgdpc19ob21lGAIgASgIEhEKCWhhc19zdG9yZRgDIAEoCBIRCglyZWFjaGFibGUYBCABKAgSMAoMbGFzdF9zZWVuX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YBiABKAkSDQoFaG9zdHMYByABKAUSDQoFbm90ZXMYCCABKAUiJwoWS25vd2xlZGdlU3RhdHVzUmVxdWVzdBINCgVsb2NhbBgBIAEoCCJMChdLbm93bGVkZ2VTdGF0dXNSZXNwb25zZRIxCgZzdGF0dXMYASABKAsyIS5hZ2VudG1lc2gudjEuS25vd2xlZGdlU3RhdHVzSW5mbyIyChRMaXN0S25vd2xlZGdlUmVxdWVzdBIMCgRuYW1lGAEgASgJEgwKBGtpbmQYAiABKAkitAEKFUxpc3RLbm93bGVkZ2VSZXNwb25zZRIxCgZzdGF0dXMYASABKAsyIS5hZ2VudG1lc2gudjEuS25vd2xlZGdlU3RhdHVzSW5mbxIqCgVob3N0cxgCIAMoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VIb3N0EioKBW5vdGVzGAMgAygLMhsuYWdlbnRtZXNoLnYxLktub3dsZWRnZU5vdGUSEAoIbWFya2Rvd24YBCABKAkijgIKF1NldEtub3dsZWRnZUhvc3RSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEgwKBHBvcnQYBCABKAUSDAoEdXNlchgFIAEoCRINCgVhYm91dBgGIAEoCRIwCghzZXJ2aWNlcxgHIAMoCzIeLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTZXJ2aWNlEg0KBW5vdGVzGAggASgJEg0KBWtpbmRzGAkgAygJEjAKCHByb2plY3RzGAogAygLMh4uYWdlbnRtZXNoLnYxLktub3dsZWRnZVByb2plY3QiRQoYU2V0S25vd2xlZGdlSG9zdFJlc3BvbnNlEikKBGhvc3QYASABKAsyGy5hZ2VudG1lc2gudjEuS25vd2xlZGdlSG9zdCKPAQocU2V0S25vd2xlZGdlSG9zdE93bmVyUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSKwoFb3duZXIYAyABKA4yHC5hZ2VudG1lc2gudjEuS25vd2xlZGdlT3duZXISCwoDb3JnGAQgASgJIkoKHVNldEtub3dsZWRnZUhvc3RPd25lclJlc3BvbnNlEikKBGhvc3QYASABKAsyGy5hZ2VudG1lc2gudjEuS25vd2xlZGdlSG9zdCJTChpEZWxldGVLbm93bGVkZ2VIb3N0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkiKwobRGVsZXRlS25vd2xlZGdlSG9zdFJlc3BvbnNlEgwKBG5hbWUYASABKAkifAoXU2V0S25vd2xlZGdlTm90ZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRuYW1lGAIgASgJEg0KBWFib3V0GAMgASgJEgwKBGJvZHkYBCABKAkSDQoFa2luZHMYBSADKAkiRQoYU2V0S25vd2xlZGdlTm90ZVJlc3BvbnNlEikKBG5vdGUYASABKAsyGy5hZ2VudG1lc2gudjEuS25vd2xlZGdlTm90ZSJTChpEZWxldGVLbm93bGVkZ2VOb3RlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkiKwobRGVsZXRlS25vd2xlZGdlTm90ZVJlc3BvbnNlEgwKBG5hbWUYASABKAkiUQoYU2Nhbktub3dsZWRnZUZpbGVSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEcGF0aBgCIAEoCSJ+ChlTY2FuS25vd2xlZGdlRmlsZVJlc3BvbnNlEg8KB3NjYW5faWQYASABKAkSDAoEdGV4dBgCIAEoCRIvCgpjYW5kaWRhdGVzGAMgAygLMhsuYWdlbnRtZXNoLnYxLlNjYW5DYW5kaWRhdGUSEQoJdHJ1bmNhdGVkGAQgASgIIjYKDVNjYW5DYW5kaWRhdGUSCQoBbhgBIAEoBRIMCgRraW5kGAIgASgJEgwKBGxpbmUYAyABKAUiXQoTU2V0SG9zdE93bmVkUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg4KBmRldmljZRgCIAEoCRINCgVvd25lZBgDIAEoCCI8ChRTZXRIb3N0T3duZWRSZXNwb25zZRIkCgZkZXZpY2UYASABKAsyFC5hZ2VudG1lc2gudjEuRGV2aWNlKmkKDktub3dsZWRnZU93bmVyEh8KG0tOT1dMRURHRV9PV05FUl9VTlNQRUNJRklFRBAAEhwKGEtOT1dMRURHRV9PV05FUl9QRVJTT05BTBABEhgKFEtOT1dMRURHRV9PV05FUl9XT1JLEAJiBnByb3RvMw", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * One service that runs on a host.
@@ -156,6 +156,20 @@ export type KnowledgeHost = Message<"agentmesh.v1.KnowledgeHost"> & {
    * @generated from field: repeated agentmesh.v1.KnowledgeProject projects = 11;
    */
   projects: KnowledgeProject[];
+
+  /**
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   *
+   * @generated from field: agentmesh.v1.KnowledgeOwner owner = 12;
+   */
+  owner: KnowledgeOwner;
+
+  /**
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   *
+   * @generated from field: string org = 13;
+   */
+  org: string;
 };
 
 /**
@@ -467,6 +481,59 @@ export const SetKnowledgeHostResponseSchema: GenMessage<SetKnowledgeHostResponse
   messageDesc(file_agentmesh_v1_knowledge, 10);
 
 /**
+ * Set who owns a host, leaving the rest of its entry as it is. Unspecified clears the owner back to unknown.
+ *
+ * @generated from message agentmesh.v1.SetKnowledgeHostOwnerRequest
+ */
+export type SetKnowledgeHostOwnerRequest = Message<"agentmesh.v1.SetKnowledgeHostOwnerRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: agentmesh.v1.KnowledgeOwner owner = 3;
+   */
+  owner: KnowledgeOwner;
+
+  /**
+   * The organisation, required for a work host and refused for any other owner.
+   *
+   * @generated from field: string org = 4;
+   */
+  org: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.SetKnowledgeHostOwnerRequest.
+ * Use `create(SetKnowledgeHostOwnerRequestSchema)` to create a new message.
+ */
+export const SetKnowledgeHostOwnerRequestSchema: GenMessage<SetKnowledgeHostOwnerRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_knowledge, 11);
+
+/**
+ * @generated from message agentmesh.v1.SetKnowledgeHostOwnerResponse
+ */
+export type SetKnowledgeHostOwnerResponse = Message<"agentmesh.v1.SetKnowledgeHostOwnerResponse"> & {
+  /**
+   * @generated from field: agentmesh.v1.KnowledgeHost host = 1;
+   */
+  host?: KnowledgeHost | undefined;
+};
+
+/**
+ * Describes the message agentmesh.v1.SetKnowledgeHostOwnerResponse.
+ * Use `create(SetKnowledgeHostOwnerResponseSchema)` to create a new message.
+ */
+export const SetKnowledgeHostOwnerResponseSchema: GenMessage<SetKnowledgeHostOwnerResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_knowledge, 12);
+
+/**
  * @generated from message agentmesh.v1.DeleteKnowledgeHostRequest
  */
 export type DeleteKnowledgeHostRequest = Message<"agentmesh.v1.DeleteKnowledgeHostRequest"> & {
@@ -486,7 +553,7 @@ export type DeleteKnowledgeHostRequest = Message<"agentmesh.v1.DeleteKnowledgeHo
  * Use `create(DeleteKnowledgeHostRequestSchema)` to create a new message.
  */
 export const DeleteKnowledgeHostRequestSchema: GenMessage<DeleteKnowledgeHostRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 11);
+  messageDesc(file_agentmesh_v1_knowledge, 13);
 
 /**
  * @generated from message agentmesh.v1.DeleteKnowledgeHostResponse
@@ -503,7 +570,7 @@ export type DeleteKnowledgeHostResponse = Message<"agentmesh.v1.DeleteKnowledgeH
  * Use `create(DeleteKnowledgeHostResponseSchema)` to create a new message.
  */
 export const DeleteKnowledgeHostResponseSchema: GenMessage<DeleteKnowledgeHostResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 12);
+  messageDesc(file_agentmesh_v1_knowledge, 14);
 
 /**
  * Add a note, or replace the whole entry of one that exists.
@@ -544,7 +611,7 @@ export type SetKnowledgeNoteRequest = Message<"agentmesh.v1.SetKnowledgeNoteRequ
  * Use `create(SetKnowledgeNoteRequestSchema)` to create a new message.
  */
 export const SetKnowledgeNoteRequestSchema: GenMessage<SetKnowledgeNoteRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 13);
+  messageDesc(file_agentmesh_v1_knowledge, 15);
 
 /**
  * @generated from message agentmesh.v1.SetKnowledgeNoteResponse
@@ -561,7 +628,7 @@ export type SetKnowledgeNoteResponse = Message<"agentmesh.v1.SetKnowledgeNoteRes
  * Use `create(SetKnowledgeNoteResponseSchema)` to create a new message.
  */
 export const SetKnowledgeNoteResponseSchema: GenMessage<SetKnowledgeNoteResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 14);
+  messageDesc(file_agentmesh_v1_knowledge, 16);
 
 /**
  * @generated from message agentmesh.v1.DeleteKnowledgeNoteRequest
@@ -583,7 +650,7 @@ export type DeleteKnowledgeNoteRequest = Message<"agentmesh.v1.DeleteKnowledgeNo
  * Use `create(DeleteKnowledgeNoteRequestSchema)` to create a new message.
  */
 export const DeleteKnowledgeNoteRequestSchema: GenMessage<DeleteKnowledgeNoteRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 15);
+  messageDesc(file_agentmesh_v1_knowledge, 17);
 
 /**
  * @generated from message agentmesh.v1.DeleteKnowledgeNoteResponse
@@ -600,7 +667,7 @@ export type DeleteKnowledgeNoteResponse = Message<"agentmesh.v1.DeleteKnowledgeN
  * Use `create(DeleteKnowledgeNoteResponseSchema)` to create a new message.
  */
 export const DeleteKnowledgeNoteResponseSchema: GenMessage<DeleteKnowledgeNoteResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 16);
+  messageDesc(file_agentmesh_v1_knowledge, 18);
 
 /**
  * A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
@@ -627,7 +694,7 @@ export type ScanKnowledgeFileRequest = Message<"agentmesh.v1.ScanKnowledgeFileRe
  * Use `create(ScanKnowledgeFileRequestSchema)` to create a new message.
  */
 export const ScanKnowledgeFileRequestSchema: GenMessage<ScanKnowledgeFileRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 17);
+  messageDesc(file_agentmesh_v1_knowledge, 19);
 
 /**
  * @generated from message agentmesh.v1.ScanKnowledgeFileResponse
@@ -667,7 +734,7 @@ export type ScanKnowledgeFileResponse = Message<"agentmesh.v1.ScanKnowledgeFileR
  * Use `create(ScanKnowledgeFileResponseSchema)` to create a new message.
  */
 export const ScanKnowledgeFileResponseSchema: GenMessage<ScanKnowledgeFileResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 18);
+  messageDesc(file_agentmesh_v1_knowledge, 20);
 
 /**
  * @generated from message agentmesh.v1.ScanCandidate
@@ -694,7 +761,7 @@ export type ScanCandidate = Message<"agentmesh.v1.ScanCandidate"> & {
  * Use `create(ScanCandidateSchema)` to create a new message.
  */
 export const ScanCandidateSchema: GenMessage<ScanCandidate> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 19);
+  messageDesc(file_agentmesh_v1_knowledge, 21);
 
 /**
  * Mark a paired host's link as owned by the user: it may use this host's knowledge store (and, with secrets, use them
@@ -726,7 +793,7 @@ export type SetHostOwnedRequest = Message<"agentmesh.v1.SetHostOwnedRequest"> & 
  * Use `create(SetHostOwnedRequestSchema)` to create a new message.
  */
 export const SetHostOwnedRequestSchema: GenMessage<SetHostOwnedRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 20);
+  messageDesc(file_agentmesh_v1_knowledge, 22);
 
 /**
  * @generated from message agentmesh.v1.SetHostOwnedResponse
@@ -743,5 +810,37 @@ export type SetHostOwnedResponse = Message<"agentmesh.v1.SetHostOwnedResponse"> 
  * Use `create(SetHostOwnedResponseSchema)` to create a new message.
  */
 export const SetHostOwnedResponseSchema: GenMessage<SetHostOwnedResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 21);
+  messageDesc(file_agentmesh_v1_knowledge, 23);
+
+/**
+ * Who owns a host. Unspecified is unknown: agents treat it as a work host and ask first.
+ *
+ * @generated from enum agentmesh.v1.KnowledgeOwner
+ */
+export enum KnowledgeOwner {
+  /**
+   * @generated from enum value: KNOWLEDGE_OWNER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The user's own server: fine for their personal things (a proxy, an experiment, a test).
+   *
+   * @generated from enum value: KNOWLEDGE_OWNER_PERSONAL = 1;
+   */
+  PERSONAL = 1,
+
+  /**
+   * An organisation's server: for that organisation's own projects only.
+   *
+   * @generated from enum value: KNOWLEDGE_OWNER_WORK = 2;
+   */
+  WORK = 2,
+}
+
+/**
+ * Describes the enum agentmesh.v1.KnowledgeOwner.
+ */
+export const KnowledgeOwnerSchema: GenEnum<KnowledgeOwner> = /*@__PURE__*/
+  enumDesc(file_agentmesh_v1_knowledge, 0);
 

@@ -1542,6 +1542,21 @@ public class MeshServiceClient(
   )
 
 
+  /**
+   *  Say whether a host of the knowledge store is the user's own or an organisation's, without touching the rest of its entry.
+   */
+  override suspend fun setKnowledgeHostOwner(request: SetKnowledgeHostOwnerRequest, headers: Headers): ResponseMessage<SetKnowledgeHostOwnerResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetKnowledgeHostOwner",
+      dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostOwnerRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostOwnerResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
   override suspend fun deleteKnowledgeHost(request: DeleteKnowledgeHostRequest, headers: Headers): ResponseMessage<DeleteKnowledgeHostResponse> = client.unary(
     request,
     headers,
