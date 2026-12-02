@@ -7623,7 +7623,7 @@ type ApproveAgentRequest struct {
 	// The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
 	// and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
 	Profile string `protobuf:"bytes,11,opt,name=profile,proto3" json:"profile,omitempty"`
-	// Mark the worker's PR security-sensitive from now on (see SpawnAgentRequest.security); false leaves it as it is.
+	// Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
 	Security      bool `protobuf:"varint,12,opt,name=security,proto3" json:"security,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

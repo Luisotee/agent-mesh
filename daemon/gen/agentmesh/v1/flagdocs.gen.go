@@ -101,7 +101,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ApproveAgentRequest.kind":                 "Hand the approved plan to an executor of this CLI instead of reopening the planner (it is not this agent's kind): a new worker on its own worktree and branch from the planner's base. The planner stays read-only and answers the executor's questions. Empty: approve the planner itself.",
 	"agentmesh.v1.ApproveAgentRequest.profile":              "The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.",
 	"agentmesh.v1.ApproveAgentRequest.reviews":              "Who runs the review rounds of this worker's PR from now on: \"worker\", \"relay\" or \"root\"; empty leaves it as it is.",
-	"agentmesh.v1.ApproveAgentRequest.security":             "Mark the worker's PR security-sensitive from now on (see SpawnAgentRequest.security); false leaves it as it is.",
+	"agentmesh.v1.ApproveAgentRequest.security":             "Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.",
 	"agentmesh.v1.ApproveAgentRequest.tier":                 "The execution tier; without it, the one preset at spawn. Or a model (and effort) named instead.",
 	"agentmesh.v1.ApproveAgentRequest.why":                  "Why this tier, recorded on the reopen.",
 	"agentmesh.v1.ApproveAgentResponse.executor":            "The executor the plan was handed to (ApproveAgent --kind); unset for a normal approval.",
