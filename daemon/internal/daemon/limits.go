@@ -296,11 +296,10 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	warmedOpenCode := false
 	warmedUsage := map[string]bool{}
 	for _, a := range agents {
-		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role == v1.AgentRole_AGENT_ROLE_ROOT ||
-			a.PendingReopen != nil || a.SessionId == "" {
+		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.PendingReopen != nil {
 			continue
 		}
-		if auto == "off" {
+		if auto == "off" || a.SessionId == "" {
 			// Nothing to move: only a pending member of a round can be settled, so no write for any other.
 			if ask, _, err := collecting(r, a.Id, a.ParentId); err != nil || ask == nil {
 				continue
@@ -337,12 +336,23 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 		if err != nil {
 			return err
 		}
-		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil || a.SessionId == "" {
+		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
 			return nil
 		}
 		now := tx.Now()
 		held, allHeld, known, err := d.limitHolds(tx.Reader, a, now)
 		if err != nil {
+			return err
+		}
+		if a.SessionId == "" {
+			// Opened at its limit, before its CLI had a conversation: there is nothing to reopen on another model. A
+			// member of a round is settled at once, so the round replaces it (replaceStuckReviewers) and does not wait;
+			// its parent was told by the alert, which says it is not moved.
+			until := held
+			if allHeld.After(until) {
+				until = allHeld
+			}
+			settled, err = d.settleLimitedMember(tx, a, until, "it was at its usage limit from the start and has no conversation to move", true)
 			return err
 		}
 		if auto == "off" {
