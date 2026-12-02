@@ -11,7 +11,7 @@ import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import type { Agent } from '@/gen/agentmesh/v1/types_pb'
-import { CardFoot, CardProgress, CardStage, CardTitle, StageEdge } from './agent-card'
+import { CardFoot, CardProgress, CardStage, CardTitle, StageTint } from './agent-card'
 import { Tip } from '@/components/ui/tooltip'
 
 /**
@@ -93,13 +93,12 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
       aria-label={`${a.name} in the dock`}
       style={hueStyle(a.repo)}
       className={cn(
-        'group relative flex w-56 shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-left',
-        tile.isNew && 'border-primary ring-1 ring-primary',
-        a.needsInput > 0 && 'border-glow shadow-[0_0_0_3px] shadow-glow/25',
-        selected && 'bg-accent',
+        'group relative isolate flex w-56 shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-left',
+        // Selected is raised (a lighter surface and a shadow); new is its badge and waiting on the user is the "Needs you" pill: no coloured border or ring.
+        selected && 'bg-popover shadow-lg [--tint:var(--tint-raised)]',
       )}
     >
-      <StageEdge tile={tile} />
+      <StageTint tile={tile} />
       {/* The whole card opens the agent: a stretched button under the lines, so the stage word on top can be a link of its own. */}
       <button
         type="button"

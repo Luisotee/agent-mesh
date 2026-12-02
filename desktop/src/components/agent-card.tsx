@@ -9,7 +9,7 @@ import { jumpTo } from '@/model'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { usePolled } from '@/polled'
-import { shortName, STAGE_TONE, STAGE_WORD, stageNote, stageTarget, todoBar } from '@/stage'
+import { shortName, STAGE_HINT, STAGE_TINT, STAGE_TONE, STAGE_WORD, stageNote, stageTarget, todoBar } from '@/stage'
 import { Tip } from '@/components/ui/tooltip'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
@@ -29,6 +29,7 @@ export function CardTitle({ tile, reserve, onOpen }: { tile: Tile; reserve?: str
       <Tip label={a.about || a.name}>
         <span onClick={onOpen} className={cn('min-w-0 flex-1 truncate text-[13px] font-medium', onOpen && 'pointer-events-auto')}>{shortName(a)}</span>
       </Tip>
+      {(a.needsInput > 0 || tile.stage === 'needs') && <span className="shrink-0 rounded-full bg-glow px-1.5 text-[11px] leading-4 font-semibold text-primary-foreground">Needs you</span>}
       {isLead(a) && <Crown aria-label="Lead" role="img" className="size-3.5 shrink-0 text-state-needs" />}
     </span>
   )
@@ -48,13 +49,15 @@ export function CardStage({ tile, workers }: { tile: Tile; workers: number }) {
       {word && (
         <>
           <span aria-hidden className={cn('shrink-0 text-[10px]', tone!.text)}>● </span>
-          {target ? (
-            <button type="button" data-stage={stage} onClick={() => jumpTo(app, tile.hostId, target)} className={cn('relative z-10 shrink-0 rounded font-semibold underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring', tone!.text)}>
-              {word}
-            </button>
-          ) : (
-            <span data-stage={stage} className={cn('shrink-0 font-semibold', tone!.text)}>{word}</span>
-          )}
+          <Tip label={`${word}: ${STAGE_HINT[stage!]}`}>
+            {target ? (
+              <button type="button" data-stage={stage} onClick={() => jumpTo(app, tile.hostId, target)} className={cn('relative z-10 shrink-0 rounded font-semibold underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring', tone!.text)}>
+                {word}
+              </button>
+            ) : (
+              <span data-stage={stage} className={cn('relative z-10 shrink-0 font-semibold', tone!.text)}>{word}</span>
+            )}
+          </Tip>
           {doing && <span aria-hidden className="shrink-0 text-muted-foreground"> · </span>}
         </>
       )}
@@ -109,8 +112,12 @@ export function CardFoot({ tile, many }: { tile: Tile; many: boolean }) {
   )
 }
 
-/** The stage colour along the card's top edge, breathing while the agent works; the project's hue where it has no stage. */
-export function StageEdge({ tile }: { tile: Tile }) {
-  const tone = tile.stage ? STAGE_TONE[tile.stage] : undefined
-  return <span aria-hidden className={cn('absolute inset-x-0 top-0 h-0.5', tone?.bg ?? 'bg-identity', tile.agent.state === AgentState.WORKING && 'animate-working motion-reduce:animate-none')} />
+/**
+ * The stage's colour as a faint tint of the whole card, and nothing where there is no stage (a lead between turns): a project's
+ * hue is one of the same palette as the stage colours, so using it here would read as a stage. It sits under the card's lines
+ * (`-z-10`), so the card carries `isolate`. The state icon shows that the agent works.
+ */
+export function StageTint({ tile }: { tile: Tile }) {
+  if (!tile.stage) return null
+  return <span aria-hidden className={cn('pointer-events-none absolute inset-0 -z-10', STAGE_TINT[tile.stage])} />
 }

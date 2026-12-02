@@ -26,7 +26,7 @@
     "destructive": "#f38ba8",
     "destructive-foreground": "#11111b",
     "state-working": "#89dceb",
-    "state-needs": "#fab387",
+    "state-needs": "#ff9b4a",
     "state-idle": "#6c7086",
     "state-done": "#a6e3a1",
     "state-failed": "#f38ba8",
@@ -55,7 +55,7 @@
     "vendor-meituan": "#ffd100",
     "vendor-nvidia": "#75b800",
     "vendor-stepfun": "#8583ec",
-    "glow": "#fab387"
+    "glow": "#ff9b4a"
   },
   "terminal": {
     "background": "#181825",

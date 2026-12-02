@@ -1,9 +1,6 @@
 package dev.agentmesh.android.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,7 +77,7 @@ internal fun stageColor(stage: Stage): Color = when (stage) {
 }
 
 /**
- * The agent card (the desktop's, on its dock and in Watch all): the stage colour along the top, a short name (a crown on a lead)
+ * The agent card (the desktop's, on its dock and in Watch all): the stage colour as a faint tint of the whole card, a short name (a crown on a lead)
  * whose long press shows the full `about`, the stage word (a link where it goes somewhere) with what the agent does now, how far
  * its todo list is (read only while the card is on screen and the agent works, from a CLI the host can read) and the model as a
  * footnote. The repo is named only when it differs from the run's lead's, the host when the dock spans several.
@@ -93,11 +91,13 @@ internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onSta
     val doing = t.activity.ifEmpty { if (stage != null) stageNote(stage, a, t.facts) else statusSentence(a, t.facts.wait, t.workers) }
     val tab = stageTab(stage, t.facts)
     val todo = rememberTodoBar(runtime, a.id, a.state == AgentState.AGENT_STATE_WORKING)
+    val base = if (attention) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+    // As the desktop's `--tint`: a light theme's surfaces take less before muted text drops under 4.5:1.
+    val tint = if (LocalMeshTheme.current.dark) 0.12f else 0.06f
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("tile"),
-        colors = CardDefaults.cardColors(containerColor = if (attention) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = if (stage != null) stageColor(stage).copy(alpha = tint).compositeOver(base) else base),
     ) {
-        if (stage != null) Box(Modifier.fillMaxWidth().height(3.dp).background(stageColor(stage)).testTag("tile-edge"))
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, null, t.workers), workers = t.workers)
