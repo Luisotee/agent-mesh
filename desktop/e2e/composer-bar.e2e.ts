@@ -4,7 +4,7 @@ import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { AgentRole } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, openFromSidebar, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -14,8 +14,7 @@ const outDir = process.env.SHOTS_DIR ?? shots
 const mode = process.env.SHOTS_MODE ?? 'after'
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins, { fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -26,7 +25,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 /** The files of the agent's attachment folder on the host (`AddAttachment` stores each image there). */
