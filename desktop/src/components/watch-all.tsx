@@ -107,9 +107,8 @@ const GridTile = memo(function GridTile({ tile, host, many }: { tile: Tile; host
   // The plans and questions of this agent that nobody has answered: answered here, in the tile.
   const asks = useMemo(() => joined.filter((w) => w.agent.id === a.id && w.message), [joined, a.id])
   const bucket = bucketOf(a, { waiting, pullRequests: pullRequests ?? {} })
-  const needs = a.state === AgentState.NEEDS_INPUT
   return (
-    <li aria-label={`${a.name} in the grid`} style={hueStyle(a.repo)} className={cn('relative isolate flex min-h-48 flex-col overflow-hidden rounded-lg border bg-card', (needs || bucket === 'needs') && 'border-glow shadow-[0_0_0_3px] shadow-glow/25')}>
+    <li aria-label={`${a.name} in the grid`} style={hueStyle(a.repo)} className="relative isolate flex min-h-48 flex-col overflow-hidden rounded-lg border bg-card">
       <StageTint tile={tile} />
       <header className="flex items-center gap-1.5 border-b px-3 py-2">
         <div className="min-w-0 flex-1"><CardTitle tile={tile} /></div>

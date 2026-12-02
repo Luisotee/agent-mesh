@@ -20,6 +20,17 @@ export const STAGE_WORD: Record<Stage, string> = {
   failed: 'Failed',
 }
 
+/** What a stage means, as the tooltip of its word on a card: the one place its colour is explained. */
+export const STAGE_HINT: Record<Stage, string> = {
+  planning: 'Reading the code and writing its plan',
+  building: 'Making the change',
+  review: 'Reviewers are on its pull request',
+  checks: 'Waiting on the checks or a gate slot',
+  needs: 'Waiting on you: a plan, a question or a prompt',
+  done: 'Reported its task done',
+  failed: 'Its task failed, or it stopped on an error',
+}
+
 /** The colour of a stage, as the text and a dot, from the theme's existing state tokens. Never the only sign: the word says it too. */
 export const STAGE_TONE: Record<Stage, { text: string; bg: string }> = {
   planning: { text: 'text-primary', bg: 'bg-primary' },

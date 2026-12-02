@@ -23,13 +23,13 @@
     "secondary-foreground": "#1f1f1f",
     "accent": "#e9e3f8",
     "accent-foreground": "#1f1f1f",
-    "destructive": "#cb3a2a",
+    "destructive": "#d02a3a",
     "destructive-foreground": "#ffffff",
     "state-working": "#036a96",
-    "state-needs": "#a34d14",
+    "state-needs": "#b45309",
     "state-idle": "#6c664b",
     "state-done": "#14710a",
-    "state-failed": "#cb3a2a",
+    "state-failed": "#d02a3a",
     "state-unknown": "#846e15",
     "hue-1": "#a3144d",
     "hue-2": "#644ac9",
@@ -55,7 +55,7 @@
     "vendor-meituan": "#947900",
     "vendor-nvidia": "#588a00",
     "vendor-stepfun": "#5d5be6",
-    "glow": "#a34d14"
+    "glow": "#b45309"
   },
   "terminal": {
     "background": "#fffbeb",
