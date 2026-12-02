@@ -177,4 +177,30 @@ public interface SetKnowledgeHostRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindsBytes(int index);
+
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> 
+      getProjectsList();
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeProject getProjects(int index);
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  int getProjectsCount();
 }
