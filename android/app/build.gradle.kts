@@ -48,7 +48,14 @@ android {
             isReturnDefaultValues = true
             // SKIP_E2E=1 skips the tests that build and run a real meshd; it must change the task's inputs, or a
             // cached run of the other kind would be reused.
-            all { test -> test.inputs.property("skipE2e", providers.environmentVariable("SKIP_E2E").orElse("")) }
+            all { test ->
+                test.inputs.property("skipE2e", providers.environmentVariable("SKIP_E2E").orElse(""))
+                // ShotsTest only writes pictures to look at (nothing compares them): 35-73 s of every gate for nothing, so it
+                // runs only when asked (SHOTS=1, as the desktop's `pnpm shots` is not part of its gate).
+                val shots = providers.environmentVariable("SHOTS").orElse("")
+                test.inputs.property("shots", shots)
+                if (shots.get().isEmpty()) test.exclude("**/ShotsTest*")
+            }
         }
     }
     lint { abortOnError = true; warningsAsErrors = false }
