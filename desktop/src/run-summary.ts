@@ -73,25 +73,34 @@ export const projectModeValue = (m: string) => (isMode(m) ? m : 'inherit')
 export interface PlanLine {
   plan: string
   label: string
-  /** "≈ 4%" (estimated), "4%" (measured) or the tokens when there is no size to take a share of. */
-  amount: string
-  /** Whether the amount is a share of the plan's week, and whether that share is an estimate. */
-  basis: 'measured' | 'estimated' | 'tokens'
+  /** The plan's tokens in this run: "4.2M tokens", "≈ 4.2M tokens" when the CLI records no exact count (agy). */
+  tokensText: string
+  /** How the tokens are known, and what the CLI records of them. */
+  tokensNote: string
+  /** The plan's share of its week: "91%", "≈ 4%" (estimated), or "n/a" when the plan has no window to take a share of. */
+  percentText: string
+  /** How the share was worked out, or why there is none. */
+  percentNote: string
+  /** Whether the share is measured, an estimate, or not available. */
+  basis: 'measured' | 'estimated' | 'none'
   tokens: bigint
   roles: Array<{ role: string; tokens: bigint; share: number }>
 }
 
-const percentText = (p: number) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`)
+const percentOf = (p: number) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`)
 
-/** One row per subscription the run used, the biggest first (the host sorts them); a role's share is of the plan's tokens. */
+/** One row per subscription the run used, the biggest first (the host sorts them); a role's share is of the plan's tokens. Both metrics on every row; an estimate carries "≈". */
 export function planLines(plans: PlanCost[]): PlanLine[] {
   return plans.map((p) => {
-    const basis: PlanLine['basis'] = p.percentBasis === 'measured' ? 'measured' : p.percentBasis === 'estimated' ? 'estimated' : 'tokens'
+    const basis: PlanLine['basis'] = p.percentBasis === 'measured' ? 'measured' : p.percentBasis === 'estimated' ? 'estimated' : 'none'
     const total = Number(p.tokens)
     return {
       plan: p.plan,
       label: p.label,
-      amount: basis === 'tokens' ? `${tokens(p.tokens)} tokens` : `${basis === 'estimated' ? '≈ ' : ''}${percentText(p.percent)}`,
+      tokensText: `${p.tokensBasis === 'estimated' ? '≈ ' : ''}${tokens(p.tokens)} tokens`,
+      tokensNote: p.tokensNote,
+      percentText: basis === 'none' ? 'n/a' : `${basis === 'estimated' ? '≈ ' : ''}${percentOf(p.percent)}`,
+      percentNote: p.percentNote,
       basis,
       tokens: p.tokens,
       roles: p.roles.filter((r) => r.tokens > 0n).map((r) => ({ role: r.role, tokens: r.tokens, share: total > 0 ? Number(r.tokens) / total : 0 })),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { getCost, setMode } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
@@ -233,21 +233,23 @@ function Usage({ host, runId }: { host: HostRuntime; runId: string }) {
 
 const VENDOR_KIND = (plan: string) => (plan.startsWith('opencode') ? 'opencode' : plan)
 
+/** A figure's note on hover; with no note (an older daemon sends none) the figure stands alone, with no empty box. */
+function NoteTip({ note, children }: { note: string; children: ReactElement<Record<string, unknown>> }) {
+  return note ? <Tip label={note} side="left">{children}</Tip> : children
+}
+
 function PlanRow({ line: l }: { line: PlanLine }) {
-  const note =
-    l.basis === 'estimated'
-      ? "An estimate: this run's tokens against the share of the week the subscription says is used. It also counts your own use outside the mesh, so it reads high."
-      : l.basis === 'measured'
-        ? "This run's tokens against the subscription's measured week."
-        : "This subscription's size isn't known, so the run's tokens are shown."
   return (
     <li className="text-xs">
       <div className="flex items-center gap-1.5">
         <VendorIcon kind={VENDOR_KIND(l.plan)} />
         <span className="min-w-0 flex-1 truncate font-medium">{l.label}</span>
-        <Tip label={note} side="left">
-          <span className="tabular-nums" data-testid={`plan-${l.plan}`}>{l.amount}</span>
-        </Tip>
+        <NoteTip note={l.tokensNote}>
+          <span className="tabular-nums" data-testid={`plan-tokens-${l.plan}`}>{l.tokensText}</span>
+        </NoteTip>
+        <NoteTip note={l.percentNote}>
+          <span className={cn('w-12 text-right tabular-nums', l.basis === 'none' && 'text-muted-foreground')} data-testid={`plan-${l.plan}`}>{l.percentText}</span>
+        </NoteTip>
       </div>
       {l.roles.length > 0 && (
         <>
