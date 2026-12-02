@@ -626,7 +626,7 @@ func (d *Daemon) SendPromptAnyway(ctx context.Context, req *connect.Request[v1.S
 		if writeDidNotHappen(err) {
 			return nil, put(connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err)))
 		}
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err))
+		return nil, typingError(a, err)
 	}
 	d.notePromptTyped(a.Id, at)
 	meta := proto.CloneOf(req.Msg.Meta)
