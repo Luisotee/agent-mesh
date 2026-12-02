@@ -376,7 +376,7 @@ func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string)
 	if want == "" {
 		return nil
 	}
-	stuck := false
+	stuck, unreadable := false, 0
 	for try := 0; try <= submitTries; try++ {
 		select {
 		case <-ctx.Done():
@@ -386,13 +386,18 @@ func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string)
 		box := d.readInputBox(ctx, a, "")
 		switch {
 		case box == nil:
-			continue // the screen can't say yet (a redraw): wait and read again
+			// The screen can't say (a redraw, nothing drawn yet, a CLI whose box the adapter can't read): wait once
+			// more, then take the line as submitted rather than hold the agent's lock for every wait on each line.
+			if unreadable++; unreadable >= 2 {
+				return nil
+			}
+			continue
 		case box.GetBox() == adapterv1.InputBox_INPUT_BOX_EMPTY:
 			return nil
 		case box.GetBox() != adapterv1.InputBox_INPUT_BOX_TYPED || !sameLine(squeezed(box.GetText()), want):
 			return nil
 		}
-		stuck = true
+		stuck, unreadable = true, 0
 		if try == submitTries {
 			break
 		}
