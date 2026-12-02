@@ -2,7 +2,7 @@
 # The check for proto/ and daemon/ (the repo runs no hosted CI): lint, format, generated code current, and compile of the
 # product code, in about a minute. It runs no test: the Go suites are deprecated (daemon/CLAUDE.md, "The old suites").
 #
-#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, gofmt, go build, go vet (no test files)
+#   daemon/scripts/check.sh            # buf lint, buf breaking, generated code current, migration numbers, gofmt, go build, go vet (no test files)
 #   GATES_SCOPE=full daemon/scripts/check.sh   # even when the change cannot break the daemon part (scripts/gate-scope.sh)
 #
 # Toolchains are looked for on PATH, then in the user-local spots docs name: ~/.local/go and ~/.local/opt/buf.
@@ -43,6 +43,21 @@ if [ -n "$(git -C "$repo" status --porcelain -- daemon/gen)" ]; then
   echo "daemon/gen is stale: commit the output of 'cd proto && buf generate'" >&2
   exit 1
 fi
+
+step "migration numbers"
+# Two branches that each add the next migration collide on the number (meshd then refuses to start): every file is
+# NNNN_name.sql, the numbers are unique and run from 0001 without a gap.
+migrations=$(cd "$daemon_dir/internal/store/migrations" && ls)
+n=0
+for f in $migrations; do
+  case $f in [0-9][0-9][0-9][0-9]_*.sql) ;; *) echo "migrations: $f is not named NNNN_name.sql" >&2; exit 1 ;; esac
+  num=$((10#${f%%_*}))
+  n=$((n + 1))
+  if [ "$num" -ne "$n" ]; then
+    echo "migrations: expected number $(printf %04d "$n") but found $f (a duplicate number or a gap: renumber the newer migration)" >&2
+    exit 1
+  fi
+done
 
 step "gofmt"
 unformatted=$(cd "$daemon_dir" && gofmt -l cmd internal e2e)
