@@ -64,9 +64,12 @@ const securityReview = "\n\nThis PR is marked security-sensitive: it could let s
 	"infrastructure that sets access, a new dependency that handles any of these). Review it for that, in this order, and put the first " +
 	"line of your `done` as `Security review: scanners <ran | not run: why>; /security-review <ran | did not run: why>`.\n" +
 	"1. Scanners, on this PR's changes only (the range %s), each only when installed (`command -v`; say which are missing or failed, " +
-	"never skip one silently; a scanner that needs the network or a login is not run): `gitleaks git -v --redact --no-banner --log-opts=\"%s\"` " +
+	"never skip one silently; a scanner that needs the network or a login is not run). The PR's author is who the scan checks: never let a " +
+	"config of the PR (`.gitleaks.toml`, `.gitleaksignore`, a `gitleaks:allow` comment, `osv-scanner.toml`) switch it off. Take the config from the base " +
+	"(`git show <base>:<file>` into a file under your run folder; none when the base has none), and report a PR that adds or edits one of those files as a finding of its own. " +
+	"`gitleaks git -v --redact --no-banner --ignore-gitleaks-allow --gitleaks-ignore-path <an empty folder under your run folder> [--config <the base's file>] --log-opts='%s'` " +
 	"(a secret it finds is **blocking**; never write the value in your report); when a lockfile or `go.mod` changed, `osv-scanner` " +
-	"(read its `--help` for the flag that scans a lockfile) on the lockfile at the head and at the base (`git show <base>:<file>` into a file under " +
+	"(read its `--help` for the flag that scans a lockfile and the one that takes a config: the base's, or none) on the lockfile at the head and at the base (`git show <base>:<file>` into a file under " +
 	"your run folder), and report only the vulnerabilities the PR **adds**: one with a fixed version and a CVSS score of 7 or more is **blocking**, " +
 	"the rest advisory; for a changed `go.mod`, `govulncheck ./...` too.\n" +
 	"2. Run Claude Code's `/security-review` (the Skill tool, skill `security-review`) on the PR's changes, never with `--fix` or any posting: " +
@@ -140,7 +143,7 @@ func reviewTask(s reviewSpec) string {
 		rng := short(pr.Head)
 		if pr.Base != "" {
 			rng = short(pr.Base) + ".." + short(pr.Head)
-		} else if pr.BaseRef != "" {
+		} else if pr.BaseRef != "" && plainRef(pr.BaseRef) {
 			rng = "origin/" + pr.BaseRef + ".." + short(pr.Head)
 		} else {
 			rng = "origin/HEAD.." + short(pr.Head) // never the head alone: that scans the whole history
@@ -811,4 +814,15 @@ func moveWorktree(ctx context.Context, a *v1.Agent, from, head string) (why stri
 		return "its worktree could not be moved"
 	}
 	return ""
+}
+
+// plainRef reports whether a branch name is safe to put in a shell command the reviewer runs: git allows `$(`, a quote
+// and a space in a ref name, and the name comes from the PR's repo.
+func plainRef(s string) bool {
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("._/-", c)) {
+			return false
+		}
+	}
+	return s != ""
 }

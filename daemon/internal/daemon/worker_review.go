@@ -475,7 +475,7 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 	}
 	reviewed := map[string]*v1.Ask{} // the worker's newest round on each PR
 	for _, a := range asks {
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.CallerId != self.Id || a.Pr == "" || a.Head == "" {
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.CallerId != self.Id || a.Pr == "" || a.Head == "" || a.Security { // a security review is no round: it reads no commits for one
 			continue
 		}
 		if k := prKey(a.Pr); reviewed[k] == nil || a.CreatedAt.AsTime().After(reviewed[k].CreatedAt.AsTime()) {
