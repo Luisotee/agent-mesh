@@ -1945,8 +1945,10 @@ message OverviewAgent {
   google.protobuf.Timestamp last_activity = 11;
   // Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
   AgentStage stage = 12;
-  // A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+  // A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
   string stage_detail = 13;
+  // A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+  bool reviewed = 14;
 }
 
 message OverviewPR {

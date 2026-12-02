@@ -127,20 +127,24 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
     val attention = r.needs > 0
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable(enabled = lead != null || canAdd, onClick = onClick).testTag("run-card"),
-        colors = CardDefaults.cardColors(containerColor = if (attention) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val busy = r.workersBusy(waits)
             if (lead != null) StateIcon(lead.state, lead.exitCode, lead.stateDetail, statusSentence(lead, waits[lead.id], busy), size = 22.dp, workers = busy)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(r.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // As the dock's card: waiting on the user is a solid pill, not a lighter card.
+                    if (attention) NeedsYouPill()
+                }
                 Text(
                     listOfNotNull(repoName(lead?.repo.orEmpty()).ifEmpty { null }, hostName.takeIf { withHost && it.isNotEmpty() }).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium, color = hue, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     (if (busy > 0) "" else r.run.headline).ifEmpty { lead?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    color = if (attention) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val counts = countsLine(r.working, r.merged, r.trouble, r.needs)
                 if (counts.isNotEmpty()) Text(counts, Modifier.testTag("run-counts"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
