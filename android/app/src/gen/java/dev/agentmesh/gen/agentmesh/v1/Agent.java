@@ -3239,6 +3239,50 @@ public  final class Agent extends
     launchArgs_.add(value.toStringUtf8());
   }
 
+  public static final int SECURITY_FIELD_NUMBER = 55;
+  private boolean security_;
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+   * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+   * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+   * </pre>
+   *
+   * <code>bool security = 55 [json_name = "security"];</code>
+   * @return The security.
+   */
+  @java.lang.Override
+  public boolean getSecurity() {
+    return security_;
+  }
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+   * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+   * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+   * </pre>
+   *
+   * <code>bool security = 55 [json_name = "security"];</code>
+   * @param value The security to set.
+   */
+  private void setSecurity(boolean value) {
+    
+    security_ = value;
+  }
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+   * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+   * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+   * </pre>
+   *
+   * <code>bool security = 55 [json_name = "security"];</code>
+   */
+  private void clearSecurity() {
+
+    security_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -6635,6 +6679,52 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+     * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+     * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+     * </pre>
+     *
+     * <code>bool security = 55 [json_name = "security"];</code>
+     * @return The security.
+     */
+    @java.lang.Override
+    public boolean getSecurity() {
+      return instance.getSecurity();
+    }
+    /**
+     * <pre>
+     * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+     * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+     * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+     * </pre>
+     *
+     * <code>bool security = 55 [json_name = "security"];</code>
+     * @param value The security to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecurity(boolean value) {
+      copyOnWrite();
+      instance.setSecurity(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+     * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+     * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+     * </pre>
+     *
+     * <code>bool security = 55 [json_name = "security"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecurity() {
+      copyOnWrite();
+      instance.clearSecurity();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -6706,16 +6796,17 @@ public  final class Agent extends
             "hostId_",
             "remoteId_",
             "launchArgs_",
+            "security_",
           };
           java.lang.String info =
-              "\u00006\u0000\u0001\u000166\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u00007\u0000\u0001\u000177\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "";
+              "7\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

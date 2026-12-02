@@ -1,11 +1,9 @@
 package dev.agentmesh.android.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,7 +27,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.LeadRow
-import dev.agentmesh.android.derive.WorkerRow
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.roleLabel
@@ -38,7 +35,6 @@ import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
-import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Run
 import java.text.DateFormat
 import java.util.Date
@@ -72,7 +68,6 @@ fun DetailsSheet(
             }
             if (agent.runId.isNotEmpty()) RunBlock(runtime, agent.runId, row?.lead?.repo?.ifEmpty { agent.repo } ?: agent.repo, canAct) { id -> state.agents[id]?.let(onOpen) }
             PullRequestsSection(runtime, agent.id, canAct)
-            if (row != null) AgentsSection(row, agent, waits, onOpen)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             KeyValue("Run", run?.title?.ifEmpty { run.id } ?: agent.runId)
             KeyValue("Project", repoName(agent.repo))
@@ -103,39 +98,4 @@ fun DetailsSheet(
         agent.kind, agent.launchArgsList, onDismiss = { options = false }, applyLabel = "Restart with these", note = "The agent restarts in the same conversation.",
         onApply = { c -> try { runtime.restartWith(agent.id, c.args); null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { dev.agentmesh.android.chat.say(e) } },
     )
-}
-
-/** The run's agents: the lead, its workers (nested as they were started), and each one's reviewers and askers under it. A tap opens one. */
-@Composable
-private fun AgentsSection(row: LeadRow, current: Agent, waits: Map<String, AgentWait>, onOpen: (Agent) -> Unit) {
-    SectionHeader("Agents")
-    Column(Modifier.testTag("details-agents")) {
-        row.lead?.let { AgentRow(row, it, 0, current, waits, onOpen) }
-        row.helpers.forEach { AgentRow(row, it, 1, current, waits, onOpen) }
-        row.workers.forEach { WorkerRows(row, it, 1, current, waits, onOpen) }
-    }
-}
-
-@Composable
-private fun WorkerRows(row: LeadRow, w: WorkerRow, depth: Int, current: Agent, waits: Map<String, AgentWait>, onOpen: (Agent) -> Unit) {
-    AgentRow(row, w.agent, depth, current, waits, onOpen)
-    w.helpers.forEach { AgentRow(row, it, depth + 1, current, waits, onOpen) }
-    w.workers.forEach { WorkerRows(row, it, depth + 1, current, waits, onOpen) }
-}
-
-@Composable
-private fun AgentRow(row: LeadRow, a: Agent, depth: Int, current: Agent, waits: Map<String, AgentWait>, onOpen: (Agent) -> Unit) {
-    val here = a.id == current.id
-    val busy = if (a.id == row.lead?.id) row.workersBusy(waits) else 0
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = !here) { onOpen(a) }.padding(start = 16.dp + 16.dp * depth, end = 16.dp).testTag("details-agent-${a.id}"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, waits[a.id], busy), size = 16.dp, workers = busy)
-        Column(Modifier.weight(1f)) {
-            Text(a.name, style = MaterialTheme.typography.bodyMedium)
-            Text("${roleLabel(a.role)} · ${statusSentence(a, waits[a.id], busy)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-        VendorIcon(a.kind, a.model, size = 16.dp)
-    }
 }

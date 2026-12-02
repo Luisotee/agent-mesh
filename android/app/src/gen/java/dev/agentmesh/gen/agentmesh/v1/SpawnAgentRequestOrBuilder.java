@@ -475,4 +475,16 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGroupBytes();
+
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+   * `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+   * until that is judged. A worker only.
+   * </pre>
+   *
+   * <code>bool security = 23 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }

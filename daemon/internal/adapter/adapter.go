@@ -17,6 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1/adapterv1connect"
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/inputbox"
+	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 )
 
 const (
@@ -168,6 +169,33 @@ func ReadInputBox(req *adapterv1.ReadInputBoxRequest, p inputbox.Profile) *adapt
 		out.Box = adapterv1.InputBox_INPUT_BOX_NONE
 	default:
 		out.Box = adapterv1.InputBox_INPUT_BOX_UNCLEAR
+	}
+	return out
+}
+
+// SecretPaths are the daemon's files and folders that hold or may lead to a secret, under its state dir (the launch's
+// `AGENT_MESH_STATE`): the encryption key of the stored secrets, the scratch folders of programs run with a secret,
+// and the links to other hosts (their tokens). Every CLI is told to keep its file tools off them (a layer that stops
+// a careless read, not a determined agent: README.md, "Knowledge and secrets"). Nil with no state dir.
+func SecretPaths(env map[string]string) []string {
+	return SecretPathsOf(env["AGENT_MESH_STATE"])
+}
+
+// SecretPathsOf is SecretPaths for a state dir (nil unless it is an absolute path).
+func SecretPathsOf(dir string) []string {
+	if !filepath.IsAbs(dir) {
+		return nil
+	}
+	p := statedir.Paths{Dir: dir}
+	var out []string
+	for _, s := range []string{p.SecretsKey(), p.SecretsRun(), p.Hosts()} {
+		out = append(out, s)
+		// The real path too: a state dir reached through a link.
+		if real, err := filepath.EvalSymlinks(filepath.Dir(s)); err == nil {
+			if r := filepath.Join(real, filepath.Base(s)); r != s {
+				out = append(out, r)
+			}
+		}
 	}
 	return out
 }
