@@ -391,6 +391,8 @@ message Event {
     AgentAboutChanged agent_about_changed = 45;
     DecisionRecorded decision_recorded = 46;
     ModeChanged mode_changed = 47;
+    KnowledgeChanged knowledge_changed = 48;
+    HostOwnedChanged host_owned_changed = 49;
   }
 }
 
@@ -704,6 +706,9 @@ message Device {
   google.protobuf.Timestamp revoked_at = 5;
   // The device's push endpoint, when it registered one.
   PushRegistration push = 6;
+  // For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+  // (`mesh host own`). Off by default.
+  bool owned = 7;
 }
 
 // A device's push endpoint, as `mesh devices` shows it. The endpoint's URL is a capability (whoever holds it can
@@ -768,4 +773,19 @@ message RemoteRun {
   // The bridge root's id on the other host.
   string bridge_agent_id = 5;
   google.protobuf.Timestamp created_at = 6;
+}
+
+// The store changed (metadata only).
+message KnowledgeChanged {
+  // "host" or "note".
+  string kind = 1;
+  string name = 2;
+  bool deleted = 3;
+}
+
+// A paired host's standing with this host's knowledge store changed.
+message HostOwnedChanged {
+  string device_id = 1;
+  string device_name = 2;
+  bool owned = 3;
 }

@@ -552,6 +552,44 @@ public interface MeshServiceClientInterface {
   public suspend fun pingHost(request: PingHostRequest, headers: Headers = emptyMap()): ResponseMessage<PingHostResponse>
 
   /**
+   *  The user's knowledge store (hosts and notes), kept on one home host: this host's own when `knowledge.home` is
+   *  empty, else the paired host that setting names, reached over its link. A worker or root is answered only when its
+   *  CLI and model may be told (askers, reviewers and free models never are); a paired host only when the home owns it.
+   */
+  public suspend fun listKnowledge(request: ListKnowledgeRequest, headers: Headers = emptyMap()): ResponseMessage<ListKnowledgeResponse>
+
+  /**
+   *  Where this host stands on the knowledge store: its home, whether the home answers and lets this host use it.
+   */
+  public suspend fun knowledgeStatus(request: KnowledgeStatusRequest, headers: Headers = emptyMap()): ResponseMessage<KnowledgeStatusResponse>
+
+  /**
+   *  Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+   */
+  public suspend fun setKnowledgeHost(request: SetKnowledgeHostRequest, headers: Headers = emptyMap()): ResponseMessage<SetKnowledgeHostResponse>
+
+  public suspend fun deleteKnowledgeHost(request: DeleteKnowledgeHostRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteKnowledgeHostResponse>
+
+  /**
+   *  Add or replace a note in the knowledge store.
+   */
+  public suspend fun setKnowledgeNote(request: SetKnowledgeNoteRequest, headers: Headers = emptyMap()): ResponseMessage<SetKnowledgeNoteResponse>
+
+  public suspend fun deleteKnowledgeNote(request: DeleteKnowledgeNoteRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteKnowledgeNoteResponse>
+
+  /**
+   *  Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
+   *  (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
+   */
+  public suspend fun scanKnowledgeFile(request: ScanKnowledgeFileRequest, headers: Headers = emptyMap()): ResponseMessage<ScanKnowledgeFileResponse>
+
+  /**
+   *  Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
+   *  default. Only the host's own device may call it.
+   */
+  public suspend fun setHostOwned(request: SetHostOwnedRequest, headers: Headers = emptyMap()): ResponseMessage<SetHostOwnedResponse>
+
+  /**
    *  Create a run on this host for the paired host that called: a root agent row with no process, terminal or
    *  worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
    *  call this; the token it returns is how the other host leads the run, restricted by the usual run scope.

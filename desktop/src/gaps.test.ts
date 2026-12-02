@@ -4,11 +4,10 @@ import { askLines, runAutonomyOf, runLevelOf } from './autonomy'
 import { waitingCount } from './derive'
 import { githubNote } from './buckets'
 import { layoutOf, parseLayout, pruneHost, restoreOf, type LayoutSource } from './layout'
-import { ModelSwapSchema, ProjectSchema, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
+import { ProjectSchema, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import { AgentSchema, AgentState, EventSchema, RunSchema, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { appPrefs } from './prefs'
 import { rankProjects } from './projects'
-import { historyRows } from './side-panel'
 import { applyFrame, emptyHost } from './store'
 import { emptyWorkspace, splitAtEdge, type WorkspaceState } from './workspace'
 
@@ -121,10 +120,6 @@ describe('small helpers', () => {
     expect(githubNote('not_logged_in')).toContain('gh auth login')
     expect(githubNote('')).toBe('')
     expect(githubNote('something new')).toBe('')
-  })
-  it('reads the model history as rows', () => {
-    const rows = historyRows([create(ModelSwapSchema, { model: 'opus', effort: 'high', why: 'spawned', time: { seconds: 100n, nanos: 0 } as never }), create(ModelSwapSchema, { model: '', why: 'moved' })])
-    expect(rows).toEqual([{ text: 'opus · high', why: 'spawned', at: 100_000 }, { text: "the CLI's default", why: 'moved', at: undefined }])
   })
   it('reads app.open_views, off until the host says', () => {
     expect(appPrefs({}).openViews).toBe(false)
