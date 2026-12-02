@@ -62,6 +62,32 @@ export function splitImages(text: string): { paths: string[]; text: string } {
   return { paths, text: rest.join('\n').replace(/^\s+/, '') }
 }
 
+/** The longest side of a thumbnail: the chat shows them at most 240 × 160 px. */
+const THUMB_SIDE = 320
+
+/**
+ * A small preview of an image file as a data URL, or '' when it can't be read. The whole file is never turned into a data
+ * URL: an `<img>` of a 4K screenshot is decoded at full size (33 MB of bitmap for a 3 MB file, shown at 40 px), and the
+ * memory journal on Windows showed jumps of 220 to 426 MB in a renderer whose JS heap stayed under 70 MB.
+ */
+export async function thumbnail(file: Blob): Promise<string> {
+  try {
+    const bitmap = await createImageBitmap(file)
+    try {
+      const scale = Math.min(1, THUMB_SIDE / Math.max(bitmap.width, bitmap.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL('image/webp', 0.8)
+    } finally {
+      bitmap.close()
+    }
+  } catch {
+    return ''
+  }
+}
+
 /** The thumbnails of the images this device sent, by their host path (data URLs: the page's CSP allows them). */
 export const thumbs = new Map<string, string>()
 

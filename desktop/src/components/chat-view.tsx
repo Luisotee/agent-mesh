@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { m } from 'motion/react'
 import { addAttachment, interruptAgent, listPrompts, promptAgent, readTranscript, sendPromptAnyway, switchAgent, withdrawPrompt } from '@/actions'
 import { ConfirmDialog } from '@/components/ui/confirm'
-import { attachName, attachProblem, attachRef, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, splitImages, thumbs } from '@/attachments'
+import { attachName, attachProblem, attachRef, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, splitImages, thumbnail, thumbs } from '@/attachments'
 import { Button } from '@/components/ui/button'
 import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
 import { MarkdownField } from '@/components/ui/markdown-field'
@@ -695,14 +695,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
       const key = `${f.name}-${f.size}-${Math.random()}`
       const stored = attachName(f)
       // Only an image has a thumbnail to read.
-      const url = isImagePath(stored)
-        ? await new Promise<string>((resolve) => {
-            const r = new FileReader()
-            r.onload = () => resolve(String(r.result))
-            r.onerror = () => resolve('')
-            r.readAsDataURL(f)
-          })
-        : ''
+      const url = isImagePath(stored) ? await thumbnail(f) : ''
       if (forAgent.current !== owner) return
       setImages((cur) => [...cur, { key, name: f.name || stored, url }])
       try {
