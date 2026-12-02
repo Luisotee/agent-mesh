@@ -424,8 +424,9 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 			continue
 		}
 		if other.Kind == claude.Kind && other.Role == v1.AgentRole_AGENT_ROLE_ROOT && !d.leanForRole(r, other.Role) {
-			// A root that starts with everything holds no shared server: it would lock every worker out of Playwright's
-			// browser, and a root rarely drives it. A root that names one (`mcp`, `mcp_all`) still holds it, above.
+			// A root that starts with everything (`claude.lean_roots` off, or `claude.lean` off) holds no shared server,
+			// though it does load them: it would lock every worker out of Playwright's browser, and a root rarely drives
+			// it. A root that names one (`mcp`, `mcp_all`) still holds it, above.
 			continue
 		}
 		env := d.agentEnv(other, "")

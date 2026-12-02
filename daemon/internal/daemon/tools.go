@@ -335,7 +335,7 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 	if err := canAccessTools(actor, a0, true); err != nil {
 		return nil, err
 	}
-	if !d.leanForRole(r0, a0.Role) {
+	if a0.Kind == claude.Kind && !d.leanForRole(r0, a0.Role) { // another CLI is refused below, as before
 		if a0.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.leanSetting(r0) {
 			return nil, failedPrecondition("a root starts with everything (claude.lean_roots is off): there is nothing to add")
 		}
