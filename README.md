@@ -9,8 +9,9 @@
 ![Linux or WSL](https://img.shields.io/badge/runs%20on-Linux%20%7C%20WSL-555.svg)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-supported-d97757.svg)
 ![Antigravity CLI](https://img.shields.io/badge/Antigravity%20CLI-supported-4285f4.svg)
+![OpenCode](https://img.shields.io/badge/OpenCode-supported-111827.svg)
 
-agent-mesh is a small Go daemon, a CLI and a few skills that let the Claude Code or [Antigravity](https://antigravity.google) session you already use start, brief and supervise other sessions, each one inside the repo it changes: with that repo's `CLAUDE.md`, hooks and skills loaded, in a git worktree, in a terminal you can open. Workers plan before they code, open a PR, and have it reviewed by Claude, Gemini, Copilot or OpenCode. A desktop app and an Android app show the same runs and let you step in. It is not a framework or an agent harness. Requires GitHub and Linux or WSL.
+agent-mesh is a small Go daemon, a CLI and a few skills that let the Claude Code or [Antigravity](https://antigravity.google) session you already use start, brief and supervise other sessions, each one inside the repo it changes: with that repo's `CLAUDE.md`, hooks and skills loaded, in a git worktree, in a terminal you can open. Workers (Claude Code, Antigravity, OpenCode or Copilot) plan before they code, open a PR, and have it reviewed by another one. A desktop app and an Android app show the same runs and let you step in. It is not a framework or an agent harness. Requires GitHub and Linux or WSL.
 
 ## Why
 
@@ -27,7 +28,7 @@ You're building a feature in `shop-web` and find that `shop-api` doesn't return 
 2. **A worker starts inside `shop-api`,** in its own git worktree and its own terminal. It loads that repo's rules, skills and hooks.
 3. **It researches and sends a plan.** The root reviews it (right files, right contract, real tests) and approves it or sends it back. Nothing is edited before approval.
 4. **The same agent does the work,** in the same conversation, switched to its execution model, so no research is lost in a hand-off. It runs the repo's tests, lint and build, then opens a PR.
-5. **Reviewers read the PR:** one on a small PR, two (of different model families) on a large one, and a relay of them on a risky one. The worker that wrote the PR asks the round, checks each finding, fixes what holds up and reports what it declined ([`daemon/README.md`](daemon/README.md) has the rules).
+5. **A reviewer reads the PR:** one reviewer in one round, whatever the PR's size, and a relay of reviewers from different model families only on a risky one (money, data that matters, a deploy). A PR that touches secrets, permissions, network exposure or untrusted input in a repo you opted in also gets a security review. The worker that wrote the PR asks the round, checks each finding, fixes what holds up and reports what it declined ([`daemon/README.md`](daemon/README.md) has the rules).
 6. **You get one report** with the PR link, what changed and the checks that passed. Meanwhile your session kept building the badge.
 
 ```
@@ -63,9 +64,18 @@ To install without Go or a checkout, take a release archive and run `scripts/ins
 
 ### The apps
 
-The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, `mesh pair --name "my phone"` prints the one-time link a device redeems; a self-hosted relay (`docs/relay.md`) reaches a host that has no open port. Both are built from their folders (`desktop/README.md`, `android/README.md`).
+The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, `mesh pair --name "my phone"` prints the one-time link a device redeems; a self-hosted relay (`docs/relay.md`) reaches a host that has no open port.
 
-![The desktop app's chat view: a worker's conversation, with the run's agent tree beside it](docs/media/desktop-chat.png)
+- **The run as a pipeline:** the side panel shows each worker's road to a merged PR (Plan, Build, Review, Checks, Merged) and what it does now, with the run's mode and what it used of each subscription.
+- **The live dock:** a card per working agent, tinted by its stage, the most urgent first; what waits on you (a plan, a question, a permission) carries a "Needs you" pill.
+- **Knowledge:** Settings › Knowledge lists your hosts, notes and secrets (a secret's value is typed into a password field and never shown again).
+- **Chat or CLI:** every agent has both, on the same process, and a project shell next to them.
+
+![The desktop app's chat view: a worker's conversation, with the live dock and the run's pipeline beside it](docs/media/desktop-chat.png)
+
+![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](docs/media/desktop-knowledge.png)
+
+Both apps are built from their folders (`desktop/README.md`, `android/README.md`): a deb, an AppImage, a Windows installer and zip (unsigned, so SmartScreen warns on the first run), and an Android APK. [`docs/releases.md`](docs/releases.md) has the runbook.
 
 ## Ways to use it
 
@@ -106,7 +116,7 @@ The root sorts it into a few themed groups, shows you a board (which worker take
 /delegate-review all 88       # by every installed CLI
 ```
 
-Each reviewer works inside the repo at the PR's head and changes nothing. You get one merged list of findings, each checked against the code, with who found it.
+Each reviewer works inside the repo at the PR's head and changes nothing. You get one merged list of findings, each checked against the code, with who found it. In a repo you opted in (`review.security.repos`), a PR that could let someone read, change or run something they shouldn't also gets a separate security review.
 
 ### Learn from projects like yours
 
@@ -181,7 +191,7 @@ When an agent of yours hits a bug in agent-mesh itself (the daemon, `mesh`, the 
 
 ```bash
 scripts/check.sh              # lint, format, generated code current and compile of each part the branch touches (about a minute); no test suite
-uvx pytest -q tests           # install.sh, the plugin, the rules files, the release scripts; go, systemctl and herdr are stubbed
+uvx pytest -q tests           # the old Python suite (deprecated, by hand only; no check runs it): install.sh, the plugin, the rules files, the release scripts
 scripts/release.sh --version v0.0.0-test --no-sign --allow-dirty --out dist   # a local test build; see docs/releases.md
 ```
 
