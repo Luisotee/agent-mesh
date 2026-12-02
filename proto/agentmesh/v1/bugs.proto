@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/types.proto";
+
+// Agents reporting bugs in agent-mesh itself, as GitHub issues on the project's repository, through the user's own
+// `gh` login. The daemon redacts every field and builds the text from a fixed template; the `bugs.report` setting
+// (on by default) turns both calls off.
+
+// One issue of the project's tracker.
+message BugIssue {
+  int32 number = 1;
+  string title = 2;
+  // `open` or `closed`.
+  string state = 3;
+  // When a closed issue was closed (RFC 3339), empty while it is open.
+  string closed_at = 4;
+  string url = 5;
+  // True when an agent filed it (its title starts with `[auto]`).
+  bool auto_reported = 6;
+}
+
+message SearchBugsRequest {
+  // Words to find in the issues' titles and bodies; redacted like a report before it leaves the host.
+  string query = 1;
+}
+
+message SearchBugsResponse {
+  // Up to five issues, best match first.
+  repeated BugIssue issues = 1;
+  // Why nothing was searched (`bug reports are off on this host`, `no gh login`), empty when the search ran.
+  string skipped = 2;
+}
+
+message ReportBugRequest {
+  RequestMeta meta = 1;
+  // The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+  string part = 2;
+  // The `mesh` subcommand involved, for example `send` or `bug search`.
+  string command = 3;
+  // The error text or the wrong output, as the agent saw it (cut to 1500 characters).
+  string error = 4;
+  // What happened against what was expected, about agent-mesh only (cut to 1000 characters).
+  string what = 5;
+  // The steps that lead to it (cut to 1000 characters).
+  string steps = 6;
+  // Comment on this issue of the tracker instead of looking for a match by signature.
+  int32 issue = 7;
+  // Return the text that would be posted and post nothing.
+  bool dry_run = 8;
+}
+
+message ReportBugResponse {
+  // `filed` (a new issue), `commented` (context added to one), `known` (already reported, nothing posted),
+  // `skipped` (nothing sent: see reason) or `dry_run`.
+  string action = 1;
+  int32 issue = 2;
+  string url = 3;
+  // The redacted title and body, as posted (or as they would be).
+  string text = 4;
+  // Why nothing was posted, or a note on what was.
+  string reason = 5;
+  // The report's signature, twelve hex characters.
+  string signature = 6;
+}
