@@ -132,7 +132,7 @@ gate_swap_rate() {
     fi
     if awk -v d="$dt" 'BEGIN { exit !(d >= 2 && d <= 30) }'; then
       rate=$(awk -v p="$p" -v p0="$p0" -v d="$dt" 'BEGIN { x = (p - p0) * 4 / 1024 / d; printf "%.1f", (x < 0 ? 0 : x) }')
-      printf '%s %s %s\n' "$now" "$p" "$rate" >"$f" 2>/dev/null || true
+      printf '%s %s %s\n' "$now" "$p" "$rate" >"$f.$$" 2>/dev/null && mv -f "$f.$$" "$f" 2>/dev/null || true
       echo "$rate"
       return 0
     fi
@@ -141,7 +141,7 @@ gate_swap_rate() {
   p2=$(gate_swap_pages) || true
   now2=$(date +%s.%N)
   rate=$(awk -v p="$p" -v p2="${p2:-$p}" -v a="$now" -v b="$now2" 'BEGIN { d = b - a; x = (d > 0 ? (p2 - p) * 4 / 1024 / d : 0); printf "%.1f", (x < 0 ? 0 : x) }')
-  printf '%s %s %s\n' "$now2" "${p2:-$p}" "$rate" >"$f" 2>/dev/null || true
+  printf '%s %s %s\n' "$now2" "${p2:-$p}" "$rate" >"$f.$$" 2>/dev/null && mv -f "$f.$$" "$f" 2>/dev/null || true
   echo "$rate"
 }
 
