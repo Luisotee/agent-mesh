@@ -21,7 +21,11 @@ const when = (t?: { seconds: bigint }) => (t ? new Date(Number(t.seconds) * 1000
 const splitKinds = (s: string) => s.split(/[\s,]+/).filter(Boolean)
 
 /** A service as one line, `name | port or url | about`, and back. */
-const serviceLine = (s: KnowledgeService) => [s.name, s.port ? String(s.port) : s.url, s.about].join(' | ').replace(/( \| )+$/, '')
+function serviceLine(s: KnowledgeService): string {
+  const parts = [s.name, s.port ? String(s.port) : s.url, s.about]
+  while (parts.length > 1 && parts[parts.length - 1] === '') parts.pop()
+  return parts.join(' | ')
+}
 function parseService(line: string): { name: string; port: number; url: string; about: string } {
   const [name = '', where = '', ...about] = line.split('|').map((x) => x.trim())
   const port = /^\d+$/.test(where) ? Number(where) : 0
@@ -43,6 +47,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
   const [hosts, setHosts] = useState<KnowledgeHost[]>([])
   const [notes, setNotes] = useState<KnowledgeNote[]>([])
   const [secrets, setSecrets] = useState<SecretInfo[]>([])
+  const [secretsError, setSecretsError] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
   const [again, setAgain] = useState(0)
@@ -60,7 +65,15 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
         setNotes(k.notes)
         setError('')
         // The secrets are the home's: a home that does not answer has none to list.
-        setSecrets(k.status?.reachable ? (await listSecrets(host.client)).secrets : [])
+        // Its failure belongs to the Secrets group alone: the hosts and notes stay editable.
+        setSecretsError('')
+        try {
+          setSecrets(k.status?.reachable ? (await listSecrets(host.client)).secrets : [])
+        } catch (e) {
+          if (!alive) return
+          setSecrets([])
+          setSecretsError(say(e))
+        }
       } catch (e) {
         if (alive) setError(say(e))
       } finally {
@@ -116,8 +129,9 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
               </li>
             ))}
           </Group>
-          <Group title="Secrets" count={secrets.length} add={!readOnly && usable ? () => setEdit({ kind: 'secret' }) : undefined}>
-            {secrets.length === 0 && <Empty>No secret yet.</Empty>}
+          <Group title="Secrets" count={secrets.length} add={!readOnly && usable && !secretsError ? () => setEdit({ kind: 'secret' }) : undefined}>
+            {secretsError && <li role="alert" className="px-4 py-2.5 text-xs text-destructive">{secretsError}</li>}
+            {secrets.length === 0 && !secretsError && <Empty>No secret yet.</Empty>}
             {secrets.map((s) => (
               <li key={s.name} className="flex items-start gap-3 px-4 py-2.5" data-testid={`knowledge-secret-${s.name}`}>
                 <KeyRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -134,12 +148,15 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                 </div>
                 {!readOnly && (
                   <>
-                    <Tip label="Replace the value">
-                      <Button size="icon" variant="ghost" className="size-7" aria-label={`Replace the value of ${s.name}`} onClick={() => setEdit({ kind: 'secret', secret: s })}>
-                        <KeyRound />
-                      </Button>
-                    </Tip>
-                    <Row label={s.name} onEdit={() => setEdit({ kind: 'policy', secret: s })} onDelete={() => setGone({ kind: 'secret', name: s.name })} edit="Edit what may use it" />
+                    {s.kind !== 'ssh_key' && (
+                      <Tip label="Replace the value">
+                        <Button size="icon" variant="ghost" className="size-7" aria-label={`Replace the value of ${s.name}`} onClick={() => setEdit({ kind: 'secret', secret: s })}>
+                          <KeyRound />
+                        </Button>
+                      </Tip>
+                    )}
+                    {/* What may use a secret is set on the home host only (`SetSecretPolicy`): never offered where it would fail. */}
+                    <Row label={s.name} onEdit={status?.isHome ? () => setEdit({ kind: 'policy', secret: s }) : undefined} onDelete={() => setGone({ kind: 'secret', name: s.name })} edit="Edit what may use it" />
                   </>
                 )}
               </li>
@@ -189,14 +206,16 @@ function Group({ title, count, add, children }: { title: string; count: number; 
 
 const Empty = ({ children }: { children: React.ReactNode }) => <li className="px-4 py-2.5 text-xs text-muted-foreground">{children}</li>
 
-function Row({ label, onEdit, onDelete, edit = 'Edit' }: { label: string; onEdit: () => void; onDelete: () => void; edit?: string }) {
+function Row({ label, onEdit, onDelete, edit = 'Edit' }: { label: string; onEdit?: () => void; onDelete: () => void; edit?: string }) {
   return (
     <>
-      <Tip label={edit}>
-        <Button size="icon" variant="ghost" className="size-7" aria-label={`${edit} ${label}`} onClick={onEdit}>
-          <Pencil />
-        </Button>
-      </Tip>
+      {onEdit && (
+        <Tip label={edit}>
+          <Button size="icon" variant="ghost" className="size-7" aria-label={`${edit} ${label}`} onClick={onEdit}>
+            <Pencil />
+          </Button>
+        </Tip>
+      )}
       <Tip label="Delete">
         <Button size="icon" variant="ghost" className="size-7" aria-label={`Delete ${label}`} onClick={onDelete}>
           <Trash2 />
@@ -388,7 +407,7 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
   const [allow, setAllow] = useState(secret.allow.join('\n'))
   const [env, setEnv] = useState(secret.env.join('\n'))
   const [injectAs, setInjectAs] = useState(secret.injectAs)
-  const [sshHost, setSshHost] = useState(secret.sshHost)
+  const [reconfirm, setReconfirm] = useState(false)
   const [kinds, setKinds] = useState(secret.kinds.join(', '))
   const ssh = secret.kind === 'ssh_key'
   return (
@@ -398,7 +417,7 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
       onClose={onClose}
       valid
       save={async () => {
-        await setSecretPolicy(host.client, { name: secret.name, about: about.trim(), allow: lines(allow), env: lines(env), injectAs: injectAs.trim(), sshHost: sshHost.trim(), kinds: splitKinds(kinds) })
+        await setSecretPolicy(host.client, { name: secret.name, about: about.trim(), allow: lines(allow), env: lines(env), injectAs: injectAs.trim(), sshHost: reconfirm ? secret.sshHost : '', kinds: splitKinds(kinds) })
         onSaved()
       }}
     >
@@ -406,9 +425,15 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
         <Input value={about} onChange={(e) => setAbout(e.target.value)} />
       </Field>
       {ssh ? (
-        <Field label="Confirmed for the host" hint="The name of a host above. The key signs only for it.">
-          <Input value={sshHost} onChange={(e) => setSshHost(e.target.value)} />
-        </Field>
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <p>{secret.sshHost ? `Confirmed for ${secret.sshHost}${secret.boundTo ? ` (${secret.boundTo})` : ''}.` : 'Not confirmed for a host yet: use `mesh secret policy --ssh-host` on the home host.'}</p>
+          {secret.sshHost && !secret.sshConfirmed && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={reconfirm} onChange={(e) => setReconfirm(e.target.checked)} />
+              The host's entry changed: confirm the key for it as it is now
+            </label>
+          )}
+        </div>
       ) : (
         <>
           <Field label="Programs that may run with it" hint="One absolute path per line, on the host that holds the secret.">
