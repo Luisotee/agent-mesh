@@ -746,6 +746,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "reset a root by relaunching it with a fresh lean session; false types /clear into the running one (or /compact with --compact)"},
 		Leaf{Key: "claude.lean", Label: "Lean Claude agents", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
 			Summary: "launch Claude agents without the tools, skills, plugins and MCP servers a mesh doesn't use (about 39k tokens off every call); false loads the user's full set"},
+		Leaf{Key: "claude.bg_shell_reaper", Label: "Claude's low-memory kill of background tasks", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
+			Summary: "let Claude Code stop an agent's background commands (a gate, a test run) when the host is low on memory; false (the default) turns that off for mesh agents, because a gate the queue admitted must finish: the gate queue's swap and pressure brakes protect the host instead"},
 		Leaf{Key: "claude.deny_tools", Label: "Tools a Claude agent starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(leanDeny...),
 			Summary: "tools a lean Claude agent starts without (a bare name drops the tool's schema from every request)"},
 		Leaf{Key: "claude.root_deny_tools", Label: "Tools a Claude root starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(rootLeanDeny...),
