@@ -119,4 +119,64 @@ public interface PlanCostOrBuilder extends
    * <code>repeated .agentmesh.v1.RoleCost roles = 6 [json_name = "roles"];</code>
    */
   int getRolesCount();
+
+  /**
+   * <pre>
+   * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+   * </pre>
+   *
+   * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+   * @return The percentNote.
+   */
+  java.lang.String getPercentNote();
+  /**
+   * <pre>
+   * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+   * </pre>
+   *
+   * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+   * @return The bytes for percentNote.
+   */
+  com.google.protobuf.ByteString
+      getPercentNoteBytes();
+
+  /**
+   * <pre>
+   * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+   * </pre>
+   *
+   * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+   * @return The tokensBasis.
+   */
+  java.lang.String getTokensBasis();
+  /**
+   * <pre>
+   * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+   * </pre>
+   *
+   * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+   * @return The bytes for tokensBasis.
+   */
+  com.google.protobuf.ByteString
+      getTokensBasisBytes();
+
+  /**
+   * <pre>
+   * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+   * </pre>
+   *
+   * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+   * @return The tokensNote.
+   */
+  java.lang.String getTokensNote();
+  /**
+   * <pre>
+   * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+   * </pre>
+   *
+   * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+   * @return The bytes for tokensNote.
+   */
+  com.google.protobuf.ByteString
+      getTokensNoteBytes();
 }
