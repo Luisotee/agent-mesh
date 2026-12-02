@@ -37,7 +37,7 @@ test('a question, a plan and a push are answered from the chat', async () => {
   await until('the lead to be idle', async () => (await host.client().getAgent({ agent: id })).agent?.state === AgentState.IDLE)
 
   const dock = page.getByRole('region', { name: 'Live dock' })
-  await dock.getByRole('listitem', { name: 'repo-lead in the dock' }).getByRole('button', { name: /Idle/ }).click()
+  await dock.getByRole('listitem', { name: 'repo-lead in the dock' }).getByRole('button', { name: 'Open repo-lead' }).click()
   const panel = page.getByRole('article', { name: 'repo-lead' })
   await panel.getByRole('region', { name: 'Chat' }).waitFor({ state: 'visible' })
   const ask = (text: string) => host.client().promptAgent({ agent: id, text })
