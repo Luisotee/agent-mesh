@@ -76,11 +76,11 @@ After the collector, read more only when a finding needs it, and only with these
 
 Read-only by prompt is a rule; read-only by credential is a fence. For a host you will audit more than once (and for any scheduled audit) the user can give the audit its own key that can only run the collector:
 
-1. On the machine that runs the audits: `ssh-keygen -t ed25519 -f ~/.ssh/audit_<project> -C "mesh server audit"` (no secret goes into the mesh: the knowledge note records only that the key exists and its path).
+1. On the machine that runs the audits: `ssh-keygen -t ed25519 -f ~/.ssh/audit_<project> -C "server-audit key"` (no secret goes into the mesh: the knowledge note records only that the key exists and its path).
 2. On the server, in `~/.ssh/authorized_keys` of the account that will run it, one line:
 
    ```
-   command="sudo -n /usr/local/sbin/mesh-collect",restrict ssh-ed25519 AAAA… mesh server audit
+   command="sudo -n /usr/local/sbin/mesh-collect",restrict ssh-ed25519 AAAA… server-audit key
    ```
 
    `restrict` turns off forwarding, a pty and agent use; `command=` makes every login run only that command, whatever the client asks.
