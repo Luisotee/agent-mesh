@@ -131,8 +131,9 @@ export const getPromptSuggestion = (c: MeshClient, agent: string) => c.getPrompt
 
 /**
  * Types a prompt into the agent's running CLI as the user would (the chat composer): one process, one conversation.
- * `sendNow` puts it in ahead of the turn at once instead of queueing it (Claude: its send-now chord; agy and OpenCode
- * interrupt the turn first); the host refuses it over a draft, at a prompt, or for a CLI that can do neither, and never queues it.
+ * `sendNow` puts it in ahead of the turn at once instead of queueing it (Claude: its send-now chord, which sends the
+ * running commands to the background and cuts the reply; agy: Alt+M, which joins the turn; OpenCode interrupts the turn
+ * first); where the host can't (a draft, a prompt it waits at, a CLI with no key) it queues the prompt, as without it.
  */
 export const promptAgent = (c: MeshClient, agent: string, text: string, sendNow = false) => c.promptAgent({ meta: meta(), agent, text, sendNow })
 

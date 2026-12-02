@@ -86,7 +86,7 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 		Kind:             Kind,
 		DisplayName:      "Antigravity (agy)",
 		VerifiedVersions: VerifiedVersions,
-		Capabilities:     []string{"hooks", "session-lookup", "context", capTranscript, adapter.CapInterruptEsc},
+		Capabilities:     []string{"hooks", "session-lookup", "context", capTranscript, adapter.CapInterruptEsc, adapter.CapSendNowAltM},
 	}), nil
 }
 
@@ -608,7 +608,8 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	}
 	if m.Cwd != "" {
 		trusted := uniqueResolvedDirs(m.Cwd)
-		sb, err := json.Marshal(map[string]any{"trustedWorkspaces": trusted})
+		// queuedMessages: Queue, so Alt+M (send now) means "send immediately" whatever the user's own setting is.
+		sb, err := json.Marshal(map[string]any{"trustedWorkspaces": trusted, "queuedMessages": "queue"})
 		if err != nil {
 			return nil, err
 		}

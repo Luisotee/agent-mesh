@@ -21,7 +21,7 @@ export type MarkdownFieldProps = Omit<React.ComponentProps<'textarea'>, 'value' 
   onValueChange(v: string): void
   /** Enter sends (Shift+Enter adds a line); without it, Enter adds a line. */
   onSend?: () => void
-  /** Ctrl (Cmd) + Enter: send ahead of the agent's turn. Without it the key does nothing. */
+  /** Ctrl (Cmd) + Enter: the other way to send, the one Enter does not (the chat: now when Enter queues, queued when Enter sends now). Without it the key does nothing. */
   onSendNow?: () => void
   /** The tallest it grows to, as CSS (the chat's: 40% of the window). */
   maxHeight?: string

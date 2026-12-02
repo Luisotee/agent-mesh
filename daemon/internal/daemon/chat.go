@@ -63,10 +63,12 @@ func (d *Daemon) ReadTranscript(ctx context.Context, req *connect.Request[v1.Rea
 // never an agent. It types at once only where typing is safe: an agent at its prompt, with nothing queued before it,
 // an input box that reads empty and nobody typing. Anything else (the agent works, starts, waits at a prompt, has a
 // draft in its box) queues the prompt instead (prompts.go): it is typed at the agent's next idle, and may be withdrawn
-// until then. A send is refused only when the agent has no terminal. With `send_now` the prompt is never queued: it
-// goes in ahead of the turn (Claude: the text, then its chat:sendNow chord Ctrl+X Ctrl+S; agy and OpenCode: the turn is
-// interrupted, then it is typed at their prompt) or the call is refused with nothing typed (a draft in the box, someone
-// typing, an agent at a prompt or starting, a CLI with neither key: Copilot), and it goes ahead of anything queued.
+// until then. A send is refused only when the agent has no terminal. With `send_now` the prompt goes in ahead of the
+// turn and ahead of anything queued (Claude: the text, then its chat:sendNow keys Ctrl+X Ctrl+S; agy: the text, then
+// Alt+M, which joins it to its turn; OpenCode: the turn is interrupted, then it is typed at their prompt). Where it
+// can't (a draft in the box, someone typing, an agent at a prompt or starting, a delivery in flight, a CLI with no
+// key: Copilot) it is queued like any prompt, which says what it waits for, since the apps send now by default and a
+// refusal would leave an error where the prompt can simply wait. Only a failure after typing began is an error.
 // Typing can't be undone, so the request's mutation id is honoured: a retry of a prompt already typed or queued gets
 // its answer instead of sending it again,
 // and a request past its expiry sends nothing.
@@ -149,17 +151,26 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		a.PendingReopen == nil && a.PendingCompaction == nil && a.PendingReset == nil
 	hold, heldText := "", ""
 	send := d.typePrompt
-	if req.Msg.SendNow {
-		// Send now goes ahead of what is queued, and is never queued itself: it types now or is refused.
+	sendNow := req.Msg.SendNow
+	if sendNow {
+		// Send now goes ahead of what is queued. When it can't go ahead of the turn now (the CLI starts, waits at a
+		// prompt, has a draft in its box, is busy with a delivery, or has no key for it) the prompt is queued instead,
+		// saying what it waits for, as any prompt is: a refusal would leave Enter, which sends now by default in the
+		// apps, with an error where the prompt could simply wait.
 		free := d.ringOf(a.Id) == nil && !d.promptInFlight(a) && a.PendingReopen == nil && a.PendingCompaction == nil && a.PendingReset == nil
 		fn, err := d.planSendNow(ctx, a, free)
-		if err != nil {
+		switch {
+		case err == nil:
+			if fn != nil {
+				send = fn
+			}
+		case connect.CodeOf(err) == connect.CodeFailedPrecondition:
+			sendNow = false
+		default:
 			return nil, err
 		}
-		if fn != nil {
-			send = fn
-		}
-	} else {
+	}
+	if !sendNow {
 		if now {
 			h, err := d.whyNotToType(ctx, a)
 			if err != nil {
@@ -203,11 +214,12 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 // planSendNow decides how a prompt that is to be sent now goes into an agent that is not at its prompt, and returns
 // the function that does it: nil, nil for an agent that takes a prompt as usual (at its prompt: the ordinary path
 // types it, or queues it for a reason that holds for send-now too). An error is a refusal (FailedPrecondition), made
-// before anything is typed, so the person keeps their text and may send it again:
+// before anything is typed: PromptAgent queues the prompt instead:
 //   - a CLI that is starting, or waits at a dialog, takes no prompt: its Enter would answer the dialog;
 //   - someone typing in the terminal, or a draft in its box, is never typed over;
-//   - a CLI with a send-now chord (Claude: Ctrl+X Ctrl+S) is given the text and the chord, which pushes the running
-//     turn to the background and takes the text at once;
+//   - a CLI with a send-now key (Claude: Ctrl+X Ctrl+S, which sends the running tools and subagents to the
+//     background and cuts the reply in progress; agy: Alt+M, which joins the message to the turn it is in) is given
+//     the text and the key, and takes the text at once;
 //   - a CLI with an interrupt key (agy, OpenCode) has its turn interrupted and, once it is at its prompt again, the
 //     text typed;
 //   - any other CLI (Copilot) has neither.
@@ -242,7 +254,7 @@ func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool) (func(
 		}
 		return nil, nil
 	}
-	chord := d.rt.adapters.HasCapability(a.Kind, adapter.CapSendNow)
+	chord := len(d.sendNowKeys(a.Kind)) > 0
 	if !chord && !d.canInterrupt(a.Kind) {
 		return nil, precondition("%s runs %s, which has no key to send a prompt now: queue it", a.Name, a.Kind)
 	}
@@ -261,13 +273,37 @@ func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool) (func(
 	return d.interruptThenType, nil
 }
 
-// sendNowChord types the prompt without its Enter and presses the CLI's send-now chord instead (Claude Code:
-// Ctrl+X, then Ctrl+S a moment later, which is its `chat:sendNow`: the running turn goes to the background and the
-// prompt is taken at once). The keys are Claude's and stay here, in the adapter's capability's one use.
+// sendNowKeys are a CLI's send-now keys, each written on its own after the text; none for a CLI without them.
+//   - Claude Code: Ctrl+X, then Ctrl+S a moment later, its `chat:sendNow` (Ctrl+Enter reaches a terminal as a plain
+//     Enter): the running tools and subagents go to the background and keep running, the reply in progress is cut and
+//     the prompt starts a turn at once.
+//   - agy: Alt+M, which is `Esc m` in ONE write (an Esc alone interrupts its turn), sends the message with the opposite
+//     of its `Queued Messages` setting, which the launch sets to Queue: the message joins the turn, and the agent reads
+//     it after its current step. Nothing is stopped.
+//
+// The keys are the adapters' and stay here, in the capabilities' one use.
+func (d *Daemon) sendNowKeys(kind string) []string {
+	switch {
+	case d.rt.adapters.HasCapability(kind, adapter.CapSendNow):
+		return []string{"\x18", "\x13"}
+	case d.rt.adapters.HasCapability(kind, adapter.CapSendNowAltM):
+		return []string{"\x1bm"}
+	}
+	return nil
+}
+
+// sendNowChord types the prompt without its Enter and presses the CLI's send-now keys instead (sendNowKeys).
 func (d *Daemon) sendNowChord(ctx context.Context, a *v1.Agent, text string) error {
 	data := text
 	if strings.ContainsAny(text, "\n\t") {
-		data = "\x1b[200~" + text + "\x1b[201~" // one paste, as typePrompt does
+		if d.rt.adapters.HasCapability(a.Kind, claude.CapBracketedPaste) {
+			data = "\x1b[200~" + text + "\x1b[201~" // one paste, as typePrompt does
+		} else {
+			data = strings.ReplaceAll(text, "\t", " ") // as typePrompt does: a typed newline would submit the first line alone
+			if strings.Contains(data, "\n") {
+				data = strings.Join(strings.Fields(data), " ")
+			}
+		}
 	}
 	write := func(b string) error {
 		_, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte(b)}))
@@ -284,12 +320,13 @@ func (d *Daemon) sendNowChord(ctx context.Context, a *v1.Agent, text string) err
 		return err
 	}
 	time.Sleep(d.rt.cfg.DeliveryDelay)
-	if err := write("\x18"); err != nil {
-		return fail(err)
-	}
-	time.Sleep(escPairGap)
-	if err := write("\x13"); err != nil {
-		return fail(err)
+	for i, key := range d.sendNowKeys(a.Kind) {
+		if i > 0 {
+			time.Sleep(escPairGap)
+		}
+		if err := write(key); err != nil {
+			return fail(err)
+		}
 	}
 	return nil
 }
