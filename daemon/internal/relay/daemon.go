@@ -217,12 +217,19 @@ func (c *Connector) pushClientTokens(connCtx context.Context, ws *websocket.Conn
 	}
 }
 
+// controlDialTimeout bounds the control connection's WebSocket handshake.
+const controlDialTimeout = 15 * time.Second
+
 func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err error) {
 	hdr := http.Header{"Authorization": {"Bearer " + c.cfg.Secret}}
-	ws, resp, err := websocket.Dial(ctx, c.wsBase+"/v1/daemon/control", &websocket.DialOptions{
+	// The handshake gets its own deadline: on the daemon's ctx alone, a relay that took the TCP connection and never
+	// answered the upgrade held the reconnect forever.
+	dctx, dcancel := context.WithTimeout(ctx, controlDialTimeout)
+	ws, resp, err := websocket.Dial(dctx, c.wsBase+"/v1/daemon/control", &websocket.DialOptions{
 		HTTPClient: c.hc,
 		HTTPHeader: hdr,
 	})
+	dcancel()
 	if err != nil {
 		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
 			return false, errControlAuthFailed

@@ -173,12 +173,7 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	input = append(append(input, pw.expose()...), '\n')
 	defer wipeBytes(input)
 
-	timeout := 10 * time.Minute
-	if v, err := d.Setting(r, "secrets.run_timeout"); err == nil {
-		if s, ok := v.(float64); ok && s > 0 {
-			timeout = time.Duration(s * float64(time.Second))
-		}
-	}
+	timeout := d.runTimeout(r)
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var stopErr error
@@ -317,7 +312,7 @@ func newSudoRedactor(name string, pw []byte) *redactor {
 	return newRedactorForms(name, forms)
 }
 
-// forwardSudo runs the command through the home host and relays its stream, as forwardRun does.
+// forwardSudo runs the command through the home host and relays its stream, bounded as forwardRun is.
 func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoRequest, out *connect.ServerStream[v1.SSHSudoResponse]) error {
 	route, token, err := d.hostRoute(h)
 	if err != nil {
@@ -330,7 +325,7 @@ func (d *Daemon) forwardSudo(ctx context.Context, h *v1.Host, req *v1.SSHSudoReq
 		return d.knowledgeUnreachable(h, err)
 	}
 	defer c.HTTP.CloseIdleConnections()
-	cctx, cancel := context.WithCancel(ctx)
+	cctx, cancel := context.WithTimeout(ctx, d.runTimeout(d.store.Read(ctx))+forwardWaitMargin)
 	defer cancel()
 	st, err := c.Mesh.SSHSudo(cctx, connect.NewRequest(req))
 	if err != nil {
