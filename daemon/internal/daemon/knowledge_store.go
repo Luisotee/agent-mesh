@@ -155,6 +155,15 @@ func (s *knowledgeState) seen(now time.Time) {
 	s.mu.Unlock()
 }
 
+// guidanceOnlyReason says why a store that holds only guidance is no store for agents: they are told of the store only
+// when it has hosts or notes, but guidance reaches their sessions on its own. Empty for any other store.
+func guidanceOnlyReason(hs, ns, gs int) string {
+	if hs+ns == 0 && gs > 0 {
+		return "the store holds no hosts or notes, so agents are not told of it; the guidance in it still reaches their sessions"
+	}
+	return ""
+}
+
 // knowledgeStatusInfo is this host's own view of its store.
 func (d *Daemon) knowledgeStatusInfo(r store.Reader) *v1.KnowledgeStatusInfo {
 	local, h, err := d.knowledgeHome(r)
@@ -164,7 +173,7 @@ func (d *Daemon) knowledgeStatusInfo(r store.Reader) *v1.KnowledgeStatusInfo {
 	if local {
 		hs, ns, gs := knowledgeCounts(r)
 		return &v1.KnowledgeStatusInfo{Home: d.hostName, IsHome: true, HasStore: hs+ns > 0, Reachable: true,
-			Hosts: int32(hs), Notes: int32(ns), Guidance: int32(gs)}
+			Hosts: int32(hs), Notes: int32(ns), Guidance: int32(gs), Reason: guidanceOnlyReason(hs, ns, gs)}
 	}
 	d.kstate.mu.Lock()
 	defer d.kstate.mu.Unlock()
@@ -499,6 +508,7 @@ func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.Kn
 			st.Reason = "the knowledge store on " + d.hostName + " is empty"
 		default:
 			st.HasStore, st.Hosts, st.Notes, st.Guidance = hs+ns > 0, int32(hs), int32(ns), int32(gs)
+			st.Reason = guidanceOnlyReason(hs, ns, gs)
 		}
 		return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: st}), nil
 	}

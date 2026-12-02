@@ -32,7 +32,7 @@ public  final class UserNotice extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -44,7 +44,7 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -57,7 +57,7 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -71,7 +71,7 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -82,7 +82,7 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -553,7 +553,7 @@ public  final class UserNotice extends
 
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -565,7 +565,7 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -578,7 +578,7 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -593,7 +593,7 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -606,7 +606,7 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>

@@ -169,6 +169,8 @@ export interface AppState extends WorkspaceState {
   drafts: Record<string, Draft>
   /** The New super project dialog is open for this project (it starts the group). */
   superFor?: { hostId: string; repo: string }
+  /** The super project whose guidance dialog is open (by its name in `projects.groups`). */
+  groupGuidance?: { hostId: string; name: string }
   /** What the settings screen is filtered by when it opens (the palette's "Keyboard shortcuts"). */
   settingsQuery: string
   /** A queued prompt taken back to edit, for its agent's composer to take (and clear). */
@@ -264,6 +266,7 @@ export interface AppModel {
   /** Takes a project off the sidebar or puts it back: `on` sets it (an explicit hide or show), else it flips. */
   toggleHidden(hostId: string, repo: string, on?: boolean): void
   openProjectSettings(project: { hostId: string; repo: string } | undefined): void
+  openGroupGuidance(group: { hostId: string; name: string } | undefined): void
   /** Starts (or ends) editing a run's title in the sidebar. */
   renameRun(run: { hostId: string; runId: string } | undefined): void
   /** Opens the last tab closed in this session again. */
@@ -562,6 +565,7 @@ export function createAppModel(api: DesktopApi): AppModel {
         return { hidden: next.length > 0 ? { ...rest, [hostId]: next } : rest }
       }),
     openProjectSettings: (projectSettings) => set({ projectSettings }),
+    openGroupGuidance: (groupGuidance) => set({ groupGuidance }),
     renameRun: (renaming) => set({ renaming }),
     reopenTab: () => {
       const s = store.getState()

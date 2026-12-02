@@ -449,8 +449,9 @@ func (x *SetGuidanceRequest) GetBy() string {
 type SetGuidanceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Note  *GuidanceNote          `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
-	// False when the text was already that: no version was made.
-	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	// False when the text was already that: no version was made. Absent from a host older than this field: read it as
+	// changed, since a notice for a change that wasn't one is the lesser fault.
+	Changed       *bool `protobuf:"varint,2,opt,name=changed,proto3,oneof" json:"changed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -493,8 +494,8 @@ func (x *SetGuidanceResponse) GetNote() *GuidanceNote {
 }
 
 func (x *SetGuidanceResponse) GetChanged() bool {
-	if x != nil {
-		return x.Changed
+	if x != nil && x.Changed != nil {
+		return *x.Changed
 	}
 	return false
 }
@@ -689,8 +690,8 @@ func (x *RevertGuidanceRequest) GetDir() string {
 type RevertGuidanceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Note  *GuidanceNote          `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
-	// False when the scope's text was already that version's: no version was made.
-	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	// False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+	Changed       *bool `protobuf:"varint,2,opt,name=changed,proto3,oneof" json:"changed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -733,8 +734,8 @@ func (x *RevertGuidanceResponse) GetNote() *GuidanceNote {
 }
 
 func (x *RevertGuidanceResponse) GetChanged() bool {
-	if x != nil {
-		return x.Changed
+	if x != nil && x.Changed != nil {
+		return *x.Changed
 	}
 	return false
 }
@@ -777,10 +778,12 @@ const file_agentmesh_v1_guidance_proto_rawDesc = "" +
 	"\x04body\x18\x03 \x01(\tR\x04body\x12\x16\n" +
 	"\x06append\x18\x04 \x01(\bR\x06append\x12\x16\n" +
 	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x0e\n" +
-	"\x02by\x18\x06 \x01(\tR\x02by\"_\n" +
+	"\x02by\x18\x06 \x01(\tR\x02by\"p\n" +
 	"\x13SetGuidanceResponse\x12.\n" +
-	"\x04note\x18\x01 \x01(\v2\x1a.agentmesh.v1.GuidanceNoteR\x04note\x12\x18\n" +
-	"\achanged\x18\x02 \x01(\bR\achanged\"X\n" +
+	"\x04note\x18\x01 \x01(\v2\x1a.agentmesh.v1.GuidanceNoteR\x04note\x12\x1d\n" +
+	"\achanged\x18\x02 \x01(\bH\x00R\achanged\x88\x01\x01B\n" +
+	"\n" +
+	"\b_changed\"X\n" +
 	"\x12GuidanceLogRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x16\n" +
 	"\x03dir\x18\x02 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x14\n" +
@@ -792,10 +795,12 @@ const file_agentmesh_v1_guidance_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12\x0e\n" +
 	"\x02by\x18\x03 \x01(\tR\x02by\x12\x14\n" +
 	"\x05scope\x18\x04 \x01(\tR\x05scope\x12\x16\n" +
-	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\"b\n" +
+	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\"s\n" +
 	"\x16RevertGuidanceResponse\x12.\n" +
-	"\x04note\x18\x01 \x01(\v2\x1a.agentmesh.v1.GuidanceNoteR\x04note\x12\x18\n" +
-	"\achanged\x18\x02 \x01(\bR\achangedB\xb6\x01\n" +
+	"\x04note\x18\x01 \x01(\v2\x1a.agentmesh.v1.GuidanceNoteR\x04note\x12\x1d\n" +
+	"\achanged\x18\x02 \x01(\bH\x00R\achanged\x88\x01\x01B\n" +
+	"\n" +
+	"\b_changedB\xb6\x01\n" +
 	"\x10com.agentmesh.v1B\rGuidanceProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
 var (
@@ -848,6 +853,8 @@ func file_agentmesh_v1_guidance_proto_init() {
 	}
 	file_agentmesh_v1_options_proto_init()
 	file_agentmesh_v1_types_proto_init()
+	file_agentmesh_v1_guidance_proto_msgTypes[5].OneofWrappers = []any{}
+	file_agentmesh_v1_guidance_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

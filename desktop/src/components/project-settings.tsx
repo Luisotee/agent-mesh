@@ -3,6 +3,7 @@ import { setSetting } from '@/actions'
 import { LEVEL_LABEL, hasLevels, levelOf, listOf, nameEntries, withLevel, type Level } from '@/autonomy'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { GuidanceEditor } from '@/components/guidance-editor'
 import { Field } from '@/components/ui/label'
 import { Select } from '@/components/ui/input'
 import { useApp, useAppState, useHostState } from '@/context'
@@ -102,6 +103,10 @@ function ProjectSettings({ host, repo }: { host: HostRuntime; repo: string }) {
         <input type="checkbox" aria-label="Pinned in the sidebar" checked={pinned} onChange={() => app.togglePin(host.info.id, repo)} />
         Pinned to the top of the sidebar (on this device)
       </label>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-[13px] font-medium">Guidance</h3>
+        <GuidanceEditor host={host} scope="repo" dir={repo} hint="Told to every agent of this project, and to the same repo on your other hosts. It wins over the repo's own rules files." />
+      </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end">
         <Button variant="secondary" onClick={() => app.openProjectSettings(undefined)}>Done</Button>
