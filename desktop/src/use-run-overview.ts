@@ -72,6 +72,7 @@ export function useRunOverview(host: HostRuntime, runId: string) {
     const g = gate.current
     g.alive = true
     g.gen++
+    g.lastAt = 0
     g.busy = false
     return () => {
       g.alive = false

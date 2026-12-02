@@ -152,7 +152,7 @@ private fun rowOf(a: OverviewAgent, repo: String): PipelineRow {
     val atMerge = at == MERGE
     if (pr != null && !a.reviewed && at > REVIEW) {
         at = REVIEW
-        if (word == "Ready to merge") word = "Not reviewed"
+        if (word == "Ready to merge" || word == "Checks") word = "Not reviewed"
     }
     val resting = stage == Stage.Done || stage == null
     // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
