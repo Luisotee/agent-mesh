@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -498,8 +499,8 @@ func (d *Daemon) typeModel(ctx context.Context, a *v1.Agent, pr *v1.RootReset, s
 		}
 		return true, err
 	}
-	if err := d.typeLine(ctx, a.TerminalId, "/model "+pr.Model); err != nil {
-		return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was cleared, but typing /model failed: "+err.Error(), a.SessionId)
+	if err := d.typeLineConfirmed(ctx, a, "/model "+pr.Model); err != nil {
+		return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was cleared, but typing /model failed: "+err.Error()+notSubmittedHint(err), a.SessionId)
 	}
 	err = d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
@@ -606,8 +607,8 @@ func (d *Daemon) beginReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset) 
 			return tx.PutAgent(cur)
 		})
 		if err == nil {
-			if terr := d.typeLine(ctx, a.TerminalId, "/clear"); terr != nil {
-				_ = d.finishReset(ctx, a.Id, pr, "failed", "typing /clear failed: "+terr.Error(), "")
+			if terr := d.typeLineConfirmed(ctx, a, "/clear"); terr != nil {
+				_ = d.finishReset(ctx, a.Id, pr, "failed", "typing /clear failed: "+terr.Error()+notSubmittedHint(terr), "")
 				return false, nil
 			}
 			if a.Kind != claude.Kind {
@@ -629,6 +630,15 @@ func (d *Daemon) beginReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset) 
 	}
 	d.deliverSoon(a.Id)
 	return true, nil
+}
+
+// notSubmittedHint tells what to do when a line stayed in the input box: the reset is recorded failed with it (a root
+// has no parent to alert, so the reset's outcome, in the apps and `mesh brief`, is where it is read), never done.
+func notSubmittedHint(err error) string {
+	if errors.Is(err, errNotSubmitted) {
+		return ". Press Enter in its terminal to submit it, or clear the box"
+	}
+	return ""
 }
 
 // ringBootstrap types the bootstrap line into the reset root and finishes the reset.
@@ -655,8 +665,8 @@ func (d *Daemon) ringBootstrap(ctx context.Context, a *v1.Agent, pr *v1.RootRese
 		}
 		return true, qerr
 	}
-	if err := d.typeLine(ctx, a.TerminalId, bootstrapText(a, pr, compacted)); err != nil {
-		return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was reset, but the prompt to run `mesh brief` didn't get through: "+err.Error(), newSession)
+	if err := d.typeLineConfirmed(ctx, a, bootstrapText(a, pr, compacted)); err != nil {
+		return false, d.finishReset(ctx, a.Id, pr, "failed", "its session was reset, but the prompt to run `mesh brief` didn't get through: "+err.Error()+notSubmittedHint(err), newSession)
 	}
 	d.rt.mu.Lock()
 	d.rt.introduced[a.TerminalId] = true
