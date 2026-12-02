@@ -68,22 +68,10 @@ public  final class RevertGuidanceResponse extends
   private boolean changed_;
   /**
    * <pre>
-   * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+   * False when the scope's text was already that version's: no version was made.
    * </pre>
    *
-   * <code>optional bool changed = 2 [json_name = "changed"];</code>
-   * @return Whether the changed field is set.
-   */
-  @java.lang.Override
-  public boolean hasChanged() {
-    return ((bitField0_ & 0x00000002) != 0);
-  }
-  /**
-   * <pre>
-   * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
-   * </pre>
-   *
-   * <code>optional bool changed = 2 [json_name = "changed"];</code>
+   * <code>bool changed = 2 [json_name = "changed"];</code>
    * @return The changed.
    */
   @java.lang.Override
@@ -92,26 +80,64 @@ public  final class RevertGuidanceResponse extends
   }
   /**
    * <pre>
-   * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+   * False when the scope's text was already that version's: no version was made.
    * </pre>
    *
-   * <code>optional bool changed = 2 [json_name = "changed"];</code>
+   * <code>bool changed = 2 [json_name = "changed"];</code>
    * @param value The changed to set.
    */
   private void setChanged(boolean value) {
-    bitField0_ |= 0x00000002;
+    
     changed_ = value;
   }
   /**
    * <pre>
-   * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+   * False when the scope's text was already that version's: no version was made.
    * </pre>
    *
-   * <code>optional bool changed = 2 [json_name = "changed"];</code>
+   * <code>bool changed = 2 [json_name = "changed"];</code>
    */
   private void clearChanged() {
-    bitField0_ = (bitField0_ & ~0x00000002);
+
     changed_ = false;
+  }
+
+  public static final int UNCHANGED_FIELD_NUMBER = 3;
+  private boolean unchanged_;
+  /**
+   * <pre>
+   * True when no version was made; see SetGuidanceResponse.unchanged.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   * @return The unchanged.
+   */
+  @java.lang.Override
+  public boolean getUnchanged() {
+    return unchanged_;
+  }
+  /**
+   * <pre>
+   * True when no version was made; see SetGuidanceResponse.unchanged.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   * @param value The unchanged to set.
+   */
+  private void setUnchanged(boolean value) {
+    
+    unchanged_ = value;
+  }
+  /**
+   * <pre>
+   * True when no version was made; see SetGuidanceResponse.unchanged.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   */
+  private void clearUnchanged() {
+
+    unchanged_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RevertGuidanceResponse parseFrom(
@@ -260,22 +286,10 @@ public  final class RevertGuidanceResponse extends
 
     /**
      * <pre>
-     * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+     * False when the scope's text was already that version's: no version was made.
      * </pre>
      *
-     * <code>optional bool changed = 2 [json_name = "changed"];</code>
-     * @return Whether the changed field is set.
-     */
-    @java.lang.Override
-    public boolean hasChanged() {
-      return instance.hasChanged();
-    }
-    /**
-     * <pre>
-     * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
-     * </pre>
-     *
-     * <code>optional bool changed = 2 [json_name = "changed"];</code>
+     * <code>bool changed = 2 [json_name = "changed"];</code>
      * @return The changed.
      */
     @java.lang.Override
@@ -284,10 +298,10 @@ public  final class RevertGuidanceResponse extends
     }
     /**
      * <pre>
-     * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+     * False when the scope's text was already that version's: no version was made.
      * </pre>
      *
-     * <code>optional bool changed = 2 [json_name = "changed"];</code>
+     * <code>bool changed = 2 [json_name = "changed"];</code>
      * @param value The changed to set.
      * @return This builder for chaining.
      */
@@ -298,15 +312,55 @@ public  final class RevertGuidanceResponse extends
     }
     /**
      * <pre>
-     * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+     * False when the scope's text was already that version's: no version was made.
      * </pre>
      *
-     * <code>optional bool changed = 2 [json_name = "changed"];</code>
+     * <code>bool changed = 2 [json_name = "changed"];</code>
      * @return This builder for chaining.
      */
     public Builder clearChanged() {
       copyOnWrite();
       instance.clearChanged();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * True when no version was made; see SetGuidanceResponse.unchanged.
+     * </pre>
+     *
+     * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+     * @return The unchanged.
+     */
+    @java.lang.Override
+    public boolean getUnchanged() {
+      return instance.getUnchanged();
+    }
+    /**
+     * <pre>
+     * True when no version was made; see SetGuidanceResponse.unchanged.
+     * </pre>
+     *
+     * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+     * @param value The unchanged to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUnchanged(boolean value) {
+      copyOnWrite();
+      instance.setUnchanged(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * True when no version was made; see SetGuidanceResponse.unchanged.
+     * </pre>
+     *
+     * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUnchanged() {
+      copyOnWrite();
+      instance.clearUnchanged();
       return this;
     }
 
@@ -329,10 +383,11 @@ public  final class RevertGuidanceResponse extends
             "bitField0_",
             "note_",
             "changed_",
+            "unchanged_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1007\u0001";
+              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0007\u0003\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -50,7 +50,7 @@ export function GuidanceEditor({ host, scope, dir = '', hint }: { host: HostRunt
     setError('')
     try {
       const r = await setGuidance(host.client, scope, text.trim(), dir)
-      setNote(r.changed === false ? 'Already that text: no new version.' : 'Saved.')
+      setNote(r.unchanged ? 'Already that text: no new version.' : 'Saved.')
       setAgain((n) => n + 1)
     } catch (e) {
       setError(say(e))
