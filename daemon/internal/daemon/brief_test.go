@@ -372,6 +372,25 @@ func TestTheBriefShowsTheReviewersRecordByModelAndEffort(t *testing.T) {
 	}
 }
 
+// A security review's verdict judges another kind of review: it is not in how a reviewer model has done.
+func TestTheReviewersRecordLeavesOutSecurityReviews(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	ctx := context.Background()
+	w.pr.push(t, "the feature")
+	sec := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Security: true})
+	if _, err := w.asRoot.RecordVerdict(ctx, connect.NewRequest(&v1.RecordVerdictRequest{Meta: meta(""), Pr: w.pr.url(), Reviewer: sec.Agents[0].Name, Agree: 3, Blocking: 1})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := w.asRoot.GetBrief(ctx, connect.NewRequest(&v1.GetBriefRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(res.Msg.Text, "reviewers, last 30 days") {
+		t.Errorf("a security verdict is in the reviewers' record:\n%s", res.Msg.Text)
+	}
+}
+
 func TestTheBriefListsTheProfilesBeyondTheTiers(t *testing.T) {
 	t.Parallel()
 	share := t.TempDir()

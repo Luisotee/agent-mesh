@@ -81,7 +81,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		Meta: m.Meta, RunId: planner.RunId, Repo: planner.Repo, Slug: slug, Role: v1.AgentRole_AGENT_ROLE_WORKER,
 		Kind: m.Kind, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Base: planner.BaseCommit, Task: task,
-		About: planner.About, Reviews: m.Reviews,
+		About: planner.About, Reviews: m.Reviews, Security: m.Security || planner.Security,
 	}))
 	if err != nil {
 		return nil, err

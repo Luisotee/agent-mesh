@@ -115,6 +115,25 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	n := len(done)
+	if n == 0 {
+		// A security-sensitive PR gets its security review before relay step 1: the ordinary reviewers then read the
+		// code its findings already fixed.
+		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil) {
+			if all, err := r.PRAsks(pr.URL); err == nil {
+				_, sec := securitySplit(all)
+				if !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return securityReported(r, a) }) {
+					if slices.ContainsFunc(sec, func(a *v1.Ask) bool { return !gaveNoReview(r, a) }) {
+						return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+							"PR #%d is security-sensitive: its security review has not reported yet; fix what you agree with when it does, then start the relay",
+							pr.Number))
+					}
+					return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+						"PR #%d is security-sensitive: run its security review first (`mesh ask --repo %s --review %s --security`), fix what you agree with, then start the relay",
+						pr.Number, top, m.Review))
+				}
+			}
+		}
+	}
 	if n >= relaySteps {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"the relay is complete (%d steps): check the author's fix commits yourself (`git diff %s..<new head>`); no further review unless the user asks",
