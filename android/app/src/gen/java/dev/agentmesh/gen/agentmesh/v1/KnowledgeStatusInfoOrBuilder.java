@@ -111,4 +111,14 @@ public interface KnowledgeStatusInfoOrBuilder extends
    * @return The notes.
    */
   int getNotes();
+
+  /**
+   * <pre>
+   * How many scopes of guidance the store holds (guidance.proto).
+   * </pre>
+   *
+   * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+   * @return The guidance.
+   */
+  int getGuidance();
 }

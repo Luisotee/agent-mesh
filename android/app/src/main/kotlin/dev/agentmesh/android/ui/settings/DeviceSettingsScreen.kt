@@ -159,6 +159,7 @@ val NOTICE_LABELS = listOf(
     "exited" to "Any agent's clean exit",
     "finished" to "A lead or a run that finished its work",
     "ready" to "A pull request ready to merge",
+    "guidance" to "An agent changed your guidance",
 )
 
 /**

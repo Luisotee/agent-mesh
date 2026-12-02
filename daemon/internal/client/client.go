@@ -44,6 +44,11 @@ const PluginDirsEnv = "AGENT_MESH_PLUGIN_DIRS"
 // StateEnv names the daemon's state dir.
 const StateEnv = "AGENT_MESH_STATE"
 
+// NoGuidanceEnv, when set, keeps the user's own guidance hook (`mesh guidance-hook --user`) silent: meshd sets it on
+// its own headless turns that load the user's settings (a compaction of an agent's conversation), which must not get
+// the user's guidance as the user's own session would.
+const NoGuidanceEnv = "AGENT_MESH_NO_GUIDANCE"
+
 // UnixHTTP returns an HTTP client whose every connection goes to a unix socket.
 func UnixHTTP(socket string, dialTimeout time.Duration) *http.Client {
 	d := net.Dialer{Timeout: dialTimeout}

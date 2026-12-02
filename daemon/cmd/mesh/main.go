@@ -1,6 +1,7 @@
 // Command mesh is agent-mesh's CLI for agents and users. Its commands
 // are the action registry's, derived from the schemas at run time (internal/cli); only `hook` (what a CLI's
-// hooks run), `version`, `whoami` and `dir` are written by hand.
+// hooks run), `guidance-hook` (the user's guidance for a session's context), `version`, `whoami` and `dir` are written
+// by hand.
 package main
 
 import (
@@ -18,15 +19,16 @@ var Version = buildinfo.Version
 func main() {
 	env := cli.OSEnv()
 	os.Exit(cli.Main(os.Args[1:], env, map[string]func(cli.Env, []string) int{
-		"hook":       func(_ cli.Env, a []string) int { return runHook(a) },
-		"statusline": runStatusLine,
-		"whoami":     cli.Whoami,
-		"dir":        cli.Dir,
-		"protocol":   cli.Protocol,
-		"ssh":        cli.SSH,
-		"with-host":  cli.WithHost,
-		"ssh-sudo":   cli.SSHSudo,
-		"version":    func(cli.Env, []string) int { fmt.Println("mesh", buildinfo.String()); return 0 },
+		"hook":          func(_ cli.Env, a []string) int { return runHook(a) },
+		"statusline":    runStatusLine,
+		"whoami":        cli.Whoami,
+		"guidance-hook": cli.GuidanceHook,
+		"dir":           cli.Dir,
+		"protocol":      cli.Protocol,
+		"ssh":           cli.SSH,
+		"with-host":     cli.WithHost,
+		"ssh-sudo":      cli.SSHSudo,
+		"version":       func(cli.Env, []string) int { fmt.Println("mesh", buildinfo.String()); return 0 },
 	}))
 }
 

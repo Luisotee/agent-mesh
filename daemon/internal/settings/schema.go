@@ -329,7 +329,8 @@ func checkModeProjects(v any) error {
 }
 
 // DefaultPreferencesFile is where `preferences.file` points until the user moves it: per user and machine, outside the
-// repo, and not under ~/.config/agent-mesh (that is a link into the installed share folder).
+// repo, and not under ~/.config/agent-mesh (that is a link into the installed share folder). An import source only:
+// the user's preferences are the `all` scope of their guidance now.
 const DefaultPreferencesFile = "~/.config/agent-mesh-user/PREFERENCES.md"
 
 // checkPrivateFiles is the `private.files` leaf's extra check: a list of objects with a `path` (absolute, or with a
@@ -610,8 +611,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "things the root asks the user before doing, in every run and at every level (for example `migrations`, `deploys`, `pushes to the default branch`, `deletes outside a worktree`, `a run costing over $20`): each is a line of the root's brief"},
 		Leaf{Key: "repos.no_free_models", Label: "Repos kept from free models", Group: GroupProjects, Type: Strings, Default: []any{},
 			Summary: "top folders of repos whose code must not go to OpenCode's free models (some of their providers keep prompts or train on them): nothing there is started on, switched to or picked as a reviewer on a zero-cost model; a zero-cost model is one OpenCode itself lists at no cost, and one it lists no cost for is refused too; a paid OpenCode model is not held back (absolute folders; a leading ~ is the daemon's home: a relative entry matches nothing). Agents already running keep their model; one stopped is not resumed onto a free model, and a root names its model"},
-		Leaf{Key: "preferences.file", Label: "Preferences file", Group: GroupAgents, Type: String, Default: DefaultPreferencesFile,
-			Summary: "the user's own notes on how they work (models they like, how they want reports, what not to do), one Markdown file per user and machine, outside the repo: every agent's first doorbell names it when it exists, and the root's brief too (a leading ~ is the daemon's home). Keep it short and in the user's words; a preference a setting can hold belongs in that setting instead"},
+		Leaf{Key: "preferences.file", Label: "Preferences file (older)", Group: GroupAgents, Advanced: true, Type: String, Default: DefaultPreferencesFile,
+			Summary: "the older place of the user's own notes on how they work, one Markdown file per user and machine (a leading ~ is the daemon's home). It no longer tells any agent anything: the user's preferences are the `all` scope of their guidance, which the daemon puts into every session's context (`mesh guidance set --scope all`). The setup agent offers to import the file there (`mesh guidance set --scope all --body @<file>`), then it can be emptied"},
 		Leaf{Key: "knowledge.home", Label: "Knowledge home", Group: GroupAgents, Type: String, Default: "",
 			Summary: "where the user's knowledge store (their servers and notes: `mesh knowledge`) lives: empty means this host; otherwise the name or id of a paired host (`mesh host list`) that is always on and belongs to the user, which keeps the store for all of their hosts. This host reads and edits it over the host link, and its agents are told of it only when that host's owner marks this host as owned (`mesh host own`). Set by the user or the setup agent, never by another agent"},
 		Leaf{Key: "secrets.run_timeout", Label: "Secret run timeout", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 600.0,
@@ -821,12 +822,12 @@ func DefaultLeaves() []Leaf {
 }
 
 // NotifyEvents are the events the desktop app can notify about (app.notify.events).
-var NotifyEvents = []string{"input", "plan", "question", "report", "failed", "exited", "limited", "error", "finished", "ready"}
+var NotifyEvents = []string{"input", "plan", "question", "report", "failed", "exited", "limited", "error", "finished", "ready", "guidance"}
 
 // DefaultNotifyEvents are the ones that notify until the user chooses (every event but a clean exit and a usage
 // limit, which the daemon usually handles itself by moving the agent to the next model). The desktop
 // app falls back to the same list before the host's settings arrive (desktop/src/prefs.ts).
-var DefaultNotifyEvents = []string{"input", "plan", "question", "report", "failed", "error", "finished", "ready"}
+var DefaultNotifyEvents = []string{"input", "plan", "question", "report", "failed", "error", "finished", "ready", "guidance"}
 
 // shortcutModifiers are the modifiers a chord may hold; Mod is Ctrl on Linux and Windows and Cmd on macOS.
 var shortcutModifiers = []string{"Mod", "Ctrl", "Alt", "Shift", "Meta"}
