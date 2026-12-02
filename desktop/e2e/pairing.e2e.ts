@@ -5,7 +5,7 @@ import type { Page } from 'playwright-core'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { AgentRole } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, type App, openFromSidebar } from './electron'
-import { buildBinaries, freePort, makeHost, startRelay, until, type Host, type Relay } from './harness'
+import { testBinaries, releaseBinaries, freePort, makeHost, startRelay, until, type Host, type Relay } from './harness'
 
 // Pair one app with a host over a pinned TLS address and then through a relay: the host's own app makes the
 // links on its Pair a device screen, a second app (with no fixed host) adds the host by pasting each.
@@ -20,8 +20,7 @@ const others: App[] = []
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   shell = mkdtempSync(path.join(os.tmpdir(), 'amd-r-'))
   relay = await startRelay(bins, shell)
   listen = `127.0.0.1:${await freePort()}`
@@ -37,7 +36,7 @@ afterAll(async () => {
   await host?.dispose()
   await relay?.stop()
   if (shell) rmSync(shell, { recursive: true, force: true })
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 /** The Pair a device screen of the host's own app: make a link (with this direct address) and read it. */
