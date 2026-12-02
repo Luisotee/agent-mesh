@@ -25,7 +25,7 @@ func main() {
 		"protocol":   cli.Protocol,
 		"ssh":        cli.SSH,
 		"with-host":  cli.WithHost,
-		"version":    func(cli.Env, []string) int { fmt.Println("mesh", Version); return 0 },
+		"version":    func(cli.Env, []string) int { fmt.Println("mesh", buildinfo.String()); return 0 },
 	}))
 }
 

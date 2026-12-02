@@ -80,7 +80,7 @@ verify() {
     tar -xzf "$tgz" -C "$tmp"
     local bin; bin=$(find "$tmp" -maxdepth 3 -path '*/bin/mesh' -type f | head -1)
     [[ -n "$bin" ]] || { echo "release.sh: $tgz has no bin/mesh" >&2; exit 1; }
-    local got; got=$("$bin" version)
+    local got; got=$("$bin" version); got="${got%% (*}" # the commit and its time follow the version, in brackets
     local want; want=$(basename "$tgz"); want="${want#agent-mesh_}"; want="${want%%_linux_*}"
     [[ "$got" == "mesh $want" ]] || { echo "release.sh: the archive says '$got', its name says 'mesh $want'" >&2; exit 1; }
     echo "smoke: $got ($arch)"
@@ -117,7 +117,9 @@ fi
 
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-ldflags="-s -w -X ${module}/internal/version.Version=${version}"
+commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
+ctime="$(git -C "$repo" log -1 --format=%cI HEAD 2>/dev/null || true)"
+ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/internal/version.Commit=${commit} -X ${module}/internal/version.CommitTime=${ctime}"
 for arch in amd64 arm64; do
   name="agent-mesh_${version}_linux_${arch}"
   stage="$out/$name"
