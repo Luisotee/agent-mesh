@@ -190,7 +190,14 @@ daemon_install() {
     echo "building the daemon (go build)..."
     local pkgs=()
     for b in "${DAEMON_BINS[@]}"; do pkgs+=("./cmd/$b"); done
-    (cd "$REPO/daemon" && "$go" build -trimpath -tags "$DAEMON_TAGS" -o "$stage/bin/" "${pkgs[@]}") \
+    # The commit stamps every binary, so a bug report says which build it came from.
+    local commit="" ctime="" stamp=()
+    commit="$(git -C "$REPO" rev-parse --short=12 HEAD 2>/dev/null || true)"
+    ctime="$(git -C "$REPO" log -1 --format=%cI HEAD 2>/dev/null || true)"
+    if [[ -n "$commit" ]]; then
+      stamp=(-ldflags "-X github.com/Luisotee/agent-mesh/daemon/internal/version.Commit=$commit -X github.com/Luisotee/agent-mesh/daemon/internal/version.CommitTime=$ctime")
+    fi
+    (cd "$REPO/daemon" && "$go" build -trimpath -tags "$DAEMON_TAGS" ${stamp[@]+"${stamp[@]}"} -o "$stage/bin/" "${pkgs[@]}") \
       || { echo "install.sh: the build failed; nothing was changed" >&2; return 1; }
   fi
   for b in "${DAEMON_BINS[@]}"; do
