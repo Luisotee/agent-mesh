@@ -23,8 +23,9 @@
 # origin/main (else main) equals the recorded one (the same head with main not moved, or moved without effect), or when
 # every path that differs between the recorded tree and the current one lies outside the part's paths: after a review
 # fix or a main that moved, only what the change can touch re-runs. The paths of a part (any change outside them cannot
-# break it): desktop/ and android/ own theirs; both read proto/, shared/ and scripts/; the daemon part also runs the
-# repo's Python suite, so everything but desktop/, android/ and shared/ is its. A record is advisory: no record, an
+# break it): desktop/ and android/ own theirs; both read proto/, shared/ and scripts/; the daemon part is everything
+# else (the repo's scripts, docs and Python tests too: kept wide so a change nothing else owns still gets a check), so
+# everything but desktop/, android/ and shared/ is its. A record is advisory: no record, an
 # unreadable one or a tree git no longer has means "run the gate".
 
 gate_git_dir() { git -C "$1" rev-parse --absolute-git-dir 2>/dev/null; }
@@ -57,6 +58,18 @@ gate_touches() {
 
 # gate_record_complete: the script got to its end with every check passed; call it last. Without it no pass is recorded.
 gate_record_complete() { _GATE_RECORD_COMPLETE=1; }
+
+# gate_record_skip PART REPO: the check was not run because the change cannot break the part (scripts/gate-scope.sh): the done
+# marker says so ({"exit": 0, "skipped": true}, so a waiter does not wait for a check that will never run) and no record is
+# written: a skip is not a pass, and `check` answers for it from the paths.
+gate_record_skip() {
+  local part=$1 repo=$2 gitdir head tmp
+  gitdir=$(gate_git_dir "$repo") || return 0
+  [ -n "$gitdir" ] || return 0
+  head=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)
+  tmp="$gitdir/gate-$part.done.$$"
+  printf '{"part": "%s", "exit": 0, "skipped": true, "head": "%s"}\n' "$part" "$head" >"$tmp" 2>/dev/null && mv -f "$tmp" "$gitdir/gate-$part.done" 2>/dev/null || true
+}
 
 # gate_record_end PART PARTIAL EXIT_CODE REPO
 gate_record_end() {

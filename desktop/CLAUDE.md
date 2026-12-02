@@ -9,24 +9,22 @@ Node (from nvm) and pnpm 11, both on PATH. Run every command from `desktop/`. `p
 ## Commands
 
 ```bash
-scripts/quick.sh              # the quick check: typecheck and the unit tests of what the branch changed (vitest's import graph), no build, no e2e, no queue
-scripts/check.sh              # the gate: locked install, generated code current, typecheck, build, and the unit and e2e tests the branch's changes can break (scripts/scope.mjs; waits for room in the host-wide gate queue before the typecheck: root CLAUDE.md, scripts/gate-slot.sh)
-scripts/check.sh --full       # every unit and e2e test (also GATES_SCOPE=full)
-node scripts/scope.mjs        # what the gate would run for this branch: unit=full|changed|none, e2e=full|none|<files>, and why
-SKIP_E2E=1 scripts/check.sh   # without the end-to-end tests
+scripts/check.sh              # the check, about a minute: locked install, generated code current, typecheck (no test file: tsconfig.check.json), build; no test, no queue
+GATES_SCOPE=full scripts/check.sh   # even when the change cannot break the desktop part (the root `scripts/gate-scope.sh` skips it otherwise)
+# The old suites: DEPRECATED, by hand only (no check runs them; not kept passing or compiling by a change)
 pnpm test                     # unit tests (vitest, jsdom): src/**/*.test.ts(x) and electron/**/*.test.ts
 pnpm test src/store.test.ts   # one file
-pnpm typecheck                # the renderer and the main process (two tsconfigs)
+pnpm typecheck                # the product code of the renderer and the main process (tsconfig.check.json, electron/tsconfig.json); `pnpm typecheck:all` adds the tests and e2e
 pnpm gen                      # TypeScript from ../proto after a .proto change
 pnpm build && pnpm e2e        # the end-to-end tests: the built app over CDP, against a real meshd
-pnpm build && pnpm shots      # re-takes the README's pictures into docs/media (e2e/readme.shots.ts: a fake run on a throwaway meshd; not part of the gate)
+pnpm build && pnpm shots      # re-takes the README's pictures into docs/media (e2e/readme.shots.ts: a fake run on a throwaway meshd; not part of the check)
 pnpm pack:win                 # a Windows zip (builds on Linux without wine); the NSIS installer (`pnpm pack`) needs wine or a Windows host, see README "Packaging"
 pnpm pack:dir                 # the unpacked installer app in release/ (electron-builder.json; `pnpm pack:check` builds the deb and checks its agentmesh:// entry, opt-in)
 ```
 
-The e2e tests open a real Electron window. `pnpm e2e` (and `scripts/check.sh`) runs `scripts/e2e.sh`, which puts it on a virtual display with `xvfb-run` when installed, `DISPLAY` set or not: never set `DISPLAY=:0` to see it, since under WSLg that is the user's Windows screen. `E2E_VISIBLE=1` uses `DISPLAY` instead; without xvfb `DISPLAY` is required. They build meshd, mesh-term, mesh and the fake claude from `daemon/` once per run (`e2e/global-setup.ts` into a temp dir, handed to each file by `testBinaries()` in `e2e/harness.ts`; a file run alone by `pnpm shots` builds its own) and give every run its own state dir, HOME and user-data dir, so they touch nothing of the user's. Run `scripts/check.sh` before you report a change here: the repo runs no hosted CI.
+The e2e tests open a real Electron window. `pnpm e2e` runs `scripts/e2e.sh`, which puts it on a virtual display with `xvfb-run` when installed, `DISPLAY` set or not: never set `DISPLAY=:0` to see it, since under WSLg that is the user's Windows screen. `E2E_VISIBLE=1` uses `DISPLAY` instead; without xvfb `DISPLAY` is required. They build meshd, mesh-term, mesh and the fake claude from `daemon/` once per run (`e2e/global-setup.ts` into a temp dir, handed to each file by `testBinaries()` in `e2e/harness.ts`; a file run alone by `pnpm shots` builds its own) and give every run its own state dir, HOME and user-data dir, so they touch nothing of the user's. Run `scripts/check.sh` before you report a change here: the repo runs no hosted CI.
 
-**Scope** (`scripts/scope.mjs`, tested in `tests/test_desktop_scope.py`; decided by the script from the branch's changed files, never by the worker): typecheck and build always; unit tests by `vitest run --changed <merge-base>`; e2e none when no app source or e2e file changed, else `app.e2e.ts` (the smoke) plus the files whose globs in `e2e/scope.json` match the changed source. A change to `proto/`, `shared/`, the build, config, `src/gen`, `scripts/` or the e2e harness, a file in the table's `core` list, a source file no entry names, or one imported (one hop) by such a file runs every e2e file (add an entry rather than live with a full run); any `e2e/*.ts` that is not a `*.e2e.ts` or `*.shots.ts` does too. A new `*.e2e.ts` needs an entry (the test checks). A scoped pass leaves no gate record (only a full one does). The gate's 5-minute bar (root `CLAUDE.md`) holds for a scoped run; a full run is 5 to 8 minutes loaded, so use `--full` before a risky merge, not by habit.
+**The old suites are deprecated** (the user, 2026-12-02; root `CLAUDE.md`, "The bar"): the unit tests (`pnpm test`, vitest) and the e2e tests (`pnpm build && pnpm e2e`) stay in the tree and run by hand, one file at a time as above; the scope script that chose them for a check is gone. `e2e/global-setup.ts` still builds the daemon binaries once per run. Do not write a new test for a check to run.
 
 ## Layout
 

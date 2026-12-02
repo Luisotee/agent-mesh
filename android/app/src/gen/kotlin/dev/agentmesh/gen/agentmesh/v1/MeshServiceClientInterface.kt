@@ -584,6 +584,20 @@ public interface MeshServiceClientInterface {
   public suspend fun scanKnowledgeFile(request: ScanKnowledgeFileRequest, headers: Headers = emptyMap()): ResponseMessage<ScanKnowledgeFileResponse>
 
   /**
+   *  Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
+   *  protocol, the skills or the apps, never the repo an agent works on). Needs the user's `gh` login and the
+   *  `bugs.report` setting.
+   */
+  public suspend fun searchBugs(request: SearchBugsRequest, headers: Headers = emptyMap()): ResponseMessage<SearchBugsResponse>
+
+  /**
+   *  Report a bug in agent-mesh itself: the daemon redacts the fields, builds the issue from a fixed template, and
+   *  comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
+   *  login. Never blocks: an error or a skip is the answer, and the agent carries on.
+   */
+  public suspend fun reportBug(request: ReportBugRequest, headers: Headers = emptyMap()): ResponseMessage<ReportBugResponse>
+
+  /**
    *  Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
    *  default. Only the host's own device may call it.
    */
