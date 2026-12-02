@@ -338,9 +338,9 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("details-open").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("run-row-w1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("run-progress").assertTextContains("1 of 2 merged")
-        compose.onNodeWithTag("run-stage-w1").assertTextContains("Review")
-        compose.onNodeWithTag("track-w1").assertContentDescriptionEquals("Plan, Build, Review, Checks, Merged: now at Review")
-        compose.onNodeWithTag("run-merged-5").assertExists()
+        compose.onNodeWithTag("run-stage-w1", useUnmergedTree = true).assertTextContains("Review")
+        compose.onNodeWithTag("track-w1", useUnmergedTree = true).assertContentDescriptionEquals("Plan, Build, Review, Checks, Merged: now at Review")
+        compose.onNodeWithTag("run-merged-5", useUnmergedTree = true).assertExists()
     }
 
     @Test fun `the lead's decisions are listed read-only once opened`() {
