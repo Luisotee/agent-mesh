@@ -42,7 +42,7 @@ describe('pipelineOf', () => {
     expect(word(pr({ checks: 'pass' }))).toEqual(['Ready to merge', 4, 'review'])
     expect(word(pr({ checks: 'pass', held: true }))[0]).toBe('Held by you')
     expect(word(pr({ checks: 'pending' }))).toEqual(['Checks', 3, 'checks'])
-    expect(word(pr({ checks: 'failing' }))[0]).toBe('Checks failing')
+    expect(word(pr({ checks: 'failing' }))).toEqual(['Checks failing', 3, 'failed'])
     expect(word(pr({ checks: 'pass' }), AgentStage.UNSPECIFIED)[0]).toBe('Ready to merge')
   })
 
@@ -88,6 +88,13 @@ describe('pipelineOf', () => {
 
   it('an idle worker whose line only repeats the word has no doing line', () => {
     expect(run({ idle: [agent({ agentId: 'a', name: 'app-x', now: 'Idle' })] }).rows[0]!.doing).toBe('')
+  })
+
+  it('two merged pull requests with no url are both counted', () => {
+    const a = pr({ number: 1, url: '', state: 'merged', agentId: 'a' })
+    const b = pr({ number: 2, url: '', state: 'merged', agentId: 'b' })
+    const p = run({ donePrs: [create(OverviewPRSchema, { agentName: 'app-a', pullRequest: a }), create(OverviewPRSchema, { agentName: 'app-b', pullRequest: b })] })
+    expect(p.merged).toBe(2)
   })
 
   it('a worker still starting says so', () => {

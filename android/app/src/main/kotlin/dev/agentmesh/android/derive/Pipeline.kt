@@ -149,8 +149,10 @@ private fun rowOf(a: OverviewAgent, repo: String): PipelineRow {
         }
     }
     val resting = stage == Stage.Done || stage == null
-    val tone = if (resting) (if (at == MERGE) Tone.Review else Tone.Checks) else stage!!.tone()
-    return row(true, CHANGE_STEPS, at, tone, word, doing, if (resting) 1 else stage!!.rank)
+    // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
+    val failing = resting && pr?.checks == "failing"
+    val tone = if (failing) Tone.Failed else if (resting) (if (at == MERGE) Tone.Review else Tone.Checks) else stage!!.tone()
+    return row(true, CHANGE_STEPS, at, tone, word, doing, if (failing) Stage.Failed.rank else if (resting) 1 else stage!!.rank)
 }
 
 /** The pipeline of a run from its overview; [repo] is the run's project, which short names drop from a worker's name. */
@@ -165,7 +167,8 @@ fun pipelineOf(o: RunOverview, repo: String): Pipeline {
     val recent = ArrayList<MergedRow>()
     val listed = HashSet<String>()
     fun add(agentId: String, title: String, pr: PullRequest) {
-        if (!listed.add(pr.url)) return
+        // Keyed on the URL, else the agent and number: two merged pull requests with no URL are two.
+        if (!listed.add(pr.url.ifEmpty { "${pr.agentId}#${pr.number}" })) return
         recent.add(MergedRow(agentId, title, pr.number, pr.url))
     }
     for (p in o.donePrsList) {
