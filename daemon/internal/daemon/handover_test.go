@@ -119,3 +119,22 @@ func TestApproveKindRefusedOnANonPlanner(t *testing.T) {
 		t.Errorf("approve --kind on an agent with no plan phase: want FailedPrecondition, got %v", err)
 	}
 }
+
+// The executor makes the PR, so it inherits the planner's security mark, and `--security` at the hand-over marks it.
+func TestAHandOverCarriesTheSecurityMarkToTheExecutor(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t, fastPass)
+	ctx := context.Background()
+	for name, c := range map[string]struct{ spawned, approved bool }{"spawned": {true, false}, "approved": {false, true}} {
+		p := w.spawnUnder(t, w.asRoot, "plan-"+name, &v1.SpawnAgentRequest{About: "test planner", Role: v1.AgentRole_AGENT_ROLE_WORKER, Kind: "claude", Tier: "strong", Plan: true, Task: "plan it", Security: c.spawned})
+		readInbox(t, w.as(w.token(t, p.Id)))
+		w.report(t, p, v1.MessageType_MESSAGE_TYPE_PLAN)
+		res, err := w.asRoot.ApproveAgent(ctx, connect.NewRequest(&v1.ApproveAgentRequest{Agent: p.Id, Kind: opencode.Kind, Tier: "mid", Security: c.approved}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Msg.Executor.Security {
+			t.Errorf("%s: the executor is not marked security-sensitive: %v", name, res.Msg.Executor)
+		}
+	}
+}

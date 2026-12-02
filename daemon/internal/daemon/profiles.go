@@ -602,6 +602,9 @@ func (d *Daemon) profileStats(r store.Reader, since time.Time) (map[string]*v1.P
 			return nil, err
 		}
 		for _, ask := range asks {
+			if ask.Security {
+				continue
+			}
 			for _, v := range ask.Verdicts {
 				if v.Profile == "" || (v.At != nil && v.At.AsTime().Before(since)) {
 					continue

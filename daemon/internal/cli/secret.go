@@ -1,0 +1,226 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"golang.org/x/term"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+)
+
+// `mesh secret set` and `mesh secret run` are written by hand: a value is read with no echo (never from a flag,
+// which would sit in the process list), and a program's output and exit code are streamed. The rest of `mesh secret`
+// (list, policy, rm) and `mesh ssh-key` are the registry's.
+
+const secretMaxRead = 64 << 10
+
+// secretHand reports whether the command is one of the two hand-written secret commands, and runs it.
+func secretHand(env Env, state string, args []string) (int, bool) {
+	// `secret-set` and `secret-run` are the registry's names for the same two commands: they must reach the hand-written
+	// ones too, or the generic parser would take the value as a flag.
+	switch {
+	case len(args) >= 1 && args[0] == "secret-set":
+		return SecretSet(env, state, args[1:]), true
+	case len(args) >= 1 && args[0] == "secret-run":
+		return SecretRun(env, state, args[1:]), true
+	case len(args) >= 2 && args[0] == "secret" && args[1] == "set":
+		return SecretSet(env, state, args[2:]), true
+	case len(args) >= 2 && args[0] == "secret" && args[1] == "run":
+		return SecretRun(env, state, args[2:]), true
+	}
+	return 0, false
+}
+
+// helpOfSecretHand turns `help secret set`, `help secret-set` (and run) into the hand-written command asked for its usage.
+func helpOfSecretHand(args []string) []string {
+	switch {
+	case len(args) >= 2 && args[0] == "secret" && (args[1] == "set" || args[1] == "run"):
+		return []string{"secret", args[1], "-h"}
+	case len(args) >= 1 && (args[0] == "secret-set" || args[0] == "secret-run"):
+		return []string{args[0], "-h"}
+	}
+	return nil
+}
+
+// readHidden reads a value: with no echo from a terminal, else all of stdin.
+func readHidden(env Env, prompt string) ([]byte, error) {
+	if f, ok := env.Stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		fmt.Fprint(env.Stderr, prompt)
+		b, err := term.ReadPassword(int(f.Fd()))
+		fmt.Fprintln(env.Stderr)
+		return b, err
+	}
+	b, err := io.ReadAll(io.LimitReader(env.Stdin, secretMaxRead+1))
+	if len(b) > secretMaxRead {
+		return nil, fmt.Errorf("the value is longer than %d bytes", secretMaxRead)
+	}
+	return b, err
+}
+
+// SecretSet stores a secret on the home host: `mesh secret set --name N --kind ssh_key|file|env`, the value typed
+// with no echo or piped on stdin, or --from-file / --from-scan.
+func SecretSet(env Env, state string, args []string) int {
+	fs := flag.NewFlagSet("mesh secret set", flag.ContinueOnError)
+	st := fs.String("state", state, "the daemon's state dir")
+	name := fs.String("name", "", "the secret's name: lowercase letters, digits and dashes")
+	kind := fs.String("kind", "", "ssh_key, file or env")
+	about := fs.String("about", "", "one line: what it is for")
+	fromFile := fs.String("from-file", "", "read the value from this file of this host (an ssh key's file)")
+	fromScan := fs.String("from-scan", "", "the candidate of a scan: <scan id>:<n>, as `mesh knowledge scan` printed it")
+	source := fs.String("source", "", "where it was imported from, to remember")
+	askPass := fs.Bool("passphrase", false, "the ssh key file is protected: ask for its passphrase (no echo)")
+	mutation := fs.String("mutation-id", "", "the write's id: a retry with the same id runs once")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: mesh secret set --name <name> --kind ssh_key|file|env [--about <line>] [--from-file <path> | --from-scan <scan>:<n>] [--passphrase]\nWithout --from-file or --from-scan the value is typed with no echo, or read from stdin. It is never a flag.")
+		fs.PrintDefaults()
+	}
+	if code, done := parseHand(fs, args, env); done {
+		return code
+	}
+	if fs.NArg() > 0 || *name == "" || *kind == "" {
+		fmt.Fprintln(env.Stderr, "mesh secret set: give --name and --kind (mesh help secret set)")
+		return ExitUsage
+	}
+	if *fromFile != "" && *fromScan != "" {
+		fmt.Fprintln(env.Stderr, "mesh secret set: give --from-file or --from-scan, not both")
+		return ExitUsage
+	}
+	req := &v1.SetSecretRequest{Name: *name, Kind: *kind, About: *about, Source: *source, FromScan: *fromScan,
+		Meta: &v1.RequestMeta{MutationId: *mutation}}
+	if req.Meta.MutationId == "" {
+		req.Meta.MutationId = uuid.NewString()
+	}
+	if *fromFile != "" {
+		req.FromFile = resolveCLIPath(*fromFile, env)
+	}
+	if *fromFile == "" && *fromScan == "" {
+		v, err := readHidden(env, "Value for "+*name+" (hidden): ")
+		if err != nil {
+			fmt.Fprintln(env.Stderr, "mesh secret set:", err)
+			return ExitError
+		}
+		req.Value = v
+	}
+	if *askPass {
+		if f, ok := env.Stdin.(*os.File); !ok || !term.IsTerminal(int(f.Fd())) {
+			fmt.Fprintln(env.Stderr, "mesh secret set: --passphrase asks on a terminal")
+			return ExitUsage
+		}
+		p, err := readHidden(env, "Passphrase of the key (hidden): ")
+		if err != nil {
+			fmt.Fprintln(env.Stderr, "mesh secret set:", err)
+			return ExitError
+		}
+		req.Passphrase = p
+	}
+	defer func() {
+		for _, b := range [][]byte{req.Value, req.Passphrase} {
+			for i := range b {
+				b[i] = 0
+			}
+		}
+	}()
+	if *st == "" {
+		fmt.Fprintln(env.Stderr, "mesh: give --state or $"+client.StateEnv)
+		return ExitUsage
+	}
+	conn, err := dialAs(env, *st)
+	if err != nil {
+		fmt.Fprintln(env.Stderr, "mesh:", err)
+		return ExitError
+	}
+	resp, err := conn.Mesh.SetSecret(context.Background(), connect.NewRequest(req))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "mesh secret set: %v\n", err)
+		return ExitError
+	}
+	s := resp.Msg.Secret
+	fmt.Fprintf(env.Stdout, "stored %s (%s)", s.GetName(), s.GetKind())
+	if s.GetFingerprint() != "" {
+		fmt.Fprintf(env.Stdout, ", key %s", s.GetFingerprint())
+	}
+	fmt.Fprintln(env.Stdout)
+	if resp.Msg.Note != "" {
+		fmt.Fprintln(env.Stdout, resp.Msg.Note)
+	}
+	return ExitOK
+}
+
+// SecretRun runs a program the secret allows, on the home host, and relays its redacted output and exit code:
+// `mesh secret run --name oci -- /usr/bin/oci iam region list`.
+func SecretRun(env Env, state string, args []string) int {
+	own := args
+	var prog []string
+	for i, a := range args {
+		if a == "--" {
+			own, prog = args[:i], args[i+1:]
+			break
+		}
+	}
+	fs := flag.NewFlagSet("mesh secret run", flag.ContinueOnError)
+	st := fs.String("state", state, "the daemon's state dir")
+	name := fs.String("name", "", "the secret to run the program with")
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: mesh secret run --name <secret> -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment; its output comes back with the value hidden.")
+		fs.PrintDefaults()
+	}
+	if code, done := parseHand(fs, own, env); done {
+		return code
+	}
+	if fs.NArg() > 0 || *name == "" || len(prog) == 0 {
+		fmt.Fprintln(env.Stderr, "mesh secret run: give --name and the program after -- (mesh help secret run)")
+		return ExitUsage
+	}
+	if *st == "" {
+		fmt.Fprintln(env.Stderr, "mesh: give --state or $"+client.StateEnv)
+		return ExitUsage
+	}
+	conn, err := dialAs(env, *st)
+	if err != nil {
+		fmt.Fprintln(env.Stderr, "mesh:", err)
+		return ExitError
+	}
+	stream, err := conn.Mesh.RunWithSecret(context.Background(), connect.NewRequest(&v1.RunWithSecretRequest{Name: *name, Argv: prog}))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "mesh secret run: %v\n", err)
+		return ExitError
+	}
+	defer stream.Close()
+	code := ExitError
+	finished := false
+	for stream.Receive() {
+		m := stream.Msg()
+		if len(m.Stdout) > 0 {
+			_, _ = env.Stdout.Write(m.Stdout)
+		}
+		if len(m.Stderr) > 0 {
+			_, _ = env.Stderr.Write(m.Stderr)
+		}
+		if m.Done {
+			finished = true
+			if m.Error != "" {
+				fmt.Fprintf(env.Stderr, "mesh secret run: %s\n", m.Error)
+			}
+			if m.ExitCode >= 0 && m.ExitCode < 256 {
+				code = int(m.ExitCode)
+			}
+		}
+	}
+	if err := stream.Err(); err != nil && !errors.Is(err, io.EOF) {
+		fmt.Fprintf(env.Stderr, "mesh secret run: %v\n", err)
+		return ExitError
+	}
+	if !finished {
+		fmt.Fprintln(env.Stderr, "mesh secret run: the stream ended before the program finished")
+		return ExitError
+	}
+	return code
+}

@@ -192,4 +192,14 @@ public interface ApproveAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getProfileBytes();
+
+  /**
+   * <pre>
+   * Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
+   * </pre>
+   *
+   * <code>bool security = 12 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }

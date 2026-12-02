@@ -12,12 +12,14 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -543,6 +545,12 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	model, effort := compactTarget(a)
 	env := d.cliBaseEnv()
+	// The session runs on the model compactTarget picked (a pending reopen may change it), so that is the model asked about.
+	onTarget := proto.Clone(a).(*v1.Agent)
+	onTarget.Model = model
+	if !d.knowledgeHolder(store.Reader{}, onTarget) && !d.keepsSSHAgent() {
+		delete(env, "SSH_AUTH_SOCK") // as agentEnv does: a session that may not be told of the user's secrets gets no ssh agent
+	}
 	if a.Kind == claude.Kind && goModel(a.Kind, model) {
 		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), model, env); err != nil {
 			return false, d.endCompaction(ctx, a, pc, "preparing the OpenCode Go compaction: "+err.Error(), usage.Tokens, 0)
@@ -561,6 +569,9 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 		if lean != nil {
 			req.DenyTools = append(req.DenyTools, lean.DenyTools...)
 		}
+		// The headless session has no hooks and skips permissions: the deny rules are its only guard, and they name the
+		// state dir, which this env (the daemon's own, not an agent's) does not carry.
+		req.DenyTools = append(req.DenyTools, claude.SecretReadRules(map[string]string{client.StateEnv: d.paths.Dir})...)
 	}
 	plan, err := ad.PlanCompact(ctx, connect.NewRequest(req))
 	if err != nil {

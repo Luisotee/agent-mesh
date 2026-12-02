@@ -45,6 +45,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
+  /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
@@ -67,6 +68,9 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RunWithSecret
+  /agentmesh.v1.MeshService/SSHPublicKey
+  /agentmesh.v1.MeshService/SSHSign
   /agentmesh.v1.MeshService/ScanKnowledgeFile
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
@@ -77,6 +81,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
   /agentmesh.v1.MeshService/SetRunHeadline
+  /agentmesh.v1.MeshService/SetSecret
   /agentmesh.v1.MeshService/SetSetting
   /agentmesh.v1.MeshService/SpawnAgent
   /agentmesh.v1.MeshService/StopAgent
@@ -107,6 +112,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListProfiles
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
+  /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ReadInbox
@@ -118,6 +124,9 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RunWithSecret
+  /agentmesh.v1.MeshService/SSHPublicKey
+  /agentmesh.v1.MeshService/SSHSign
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SpawnAgent
@@ -202,6 +211,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/DeleteProfile
   /agentmesh.v1.MeshService/DeleteRun
   /agentmesh.v1.MeshService/DeleteSchedule
+  /agentmesh.v1.MeshService/DeleteSecret
   /agentmesh.v1.MeshService/DisableSchedule
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
@@ -242,6 +252,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListScheduleRuns
   /agentmesh.v1.MeshService/ListSchedules
+  /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
@@ -273,6 +284,9 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RevokeSelf
   /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RunWithSecret
+  /agentmesh.v1.MeshService/SSHPublicKey
+  /agentmesh.v1.MeshService/SSHSign
   /agentmesh.v1.MeshService/ScanKnowledgeFile
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
@@ -285,6 +299,8 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve
   /agentmesh.v1.MeshService/SetRunHeadline
+  /agentmesh.v1.MeshService/SetSecret
+  /agentmesh.v1.MeshService/SetSecretPolicy
   /agentmesh.v1.MeshService/SetSetting
   /agentmesh.v1.MeshService/SetTailnet
   /agentmesh.v1.MeshService/SpawnAgent
@@ -331,6 +347,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequests
   /agentmesh.v1.MeshService/ListRuns
+  /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
@@ -352,5 +369,10 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListKnowledge
+  /agentmesh.v1.MeshService/ListSecrets
+  /agentmesh.v1.MeshService/RunWithSecret
+  /agentmesh.v1.MeshService/SSHPublicKey
+  /agentmesh.v1.MeshService/SSHSign
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeNote
+  /agentmesh.v1.MeshService/SetSecret

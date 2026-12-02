@@ -90,7 +90,7 @@ const (
 
 // commandGroups are the commands whose first argument may name a subcommand, `mesh tools add` for the action
 // `tools-add`. Any other command keeps its words as arguments, so `mesh stop run` is not `stop-run`.
-var commandGroups = map[string]bool{"tools": true, "schedule": true, "plugin": true, "host": true, "knowledge": true, "bug": true}
+var commandGroups = map[string]bool{"tools": true, "schedule": true, "plugin": true, "host": true, "knowledge": true, "bug": true, "secret": true}
 
 // spoken is how a user types an action's name: `tools add` for `tools-add`.
 func spoken(cli string) string {
@@ -157,6 +157,9 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 			return h(henv, rest[1:])
 		}
 	}
+	if code, ok := secretHand(env, *state, rest); ok {
+		return code
+	}
 	reg, err := registry.Mesh()
 	if err != nil {
 		fmt.Fprintln(env.Stderr, "mesh:", err)
@@ -164,6 +167,12 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 	}
 	if len(rest) == 0 || rest[0] == "help" {
 		if len(rest) > 1 {
+			// The two hand-written secret commands have a usage of their own: the registry's flags would show `--value`.
+			if h := helpOfSecretHand(rest[1:]); h != nil {
+				if code, ok := secretHand(env, *state, h); ok {
+					return code
+				}
+			}
 			if len(rest) > 2 && commandGroups[rest[1]] && !strings.HasPrefix(rest[2], "-") {
 				if a := find(reg, rest[1]+"-"+rest[2]); a != nil {
 					newCommand(a, env, *state).usage(env.Stdout)

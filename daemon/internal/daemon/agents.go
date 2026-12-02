@@ -517,6 +517,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left
 	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
 	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)
+	d.sweepSecretsRun()                           // the scratch dirs of programs a stopped daemon left (broker.go)
 	d.goBG(func() { d.watchKnowledge(ctx) })      // whether the home host lets this host use its knowledge store (knowledge_store.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
@@ -1002,6 +1003,12 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 			env[k] = v
 		}
 	}
+	// The user's own ssh agent is a way to use their keys without a word of mine: only an agent that may be told of
+	// the user's secrets (a root or worker on a paid model; they reach a host with `mesh ssh`) keeps it, unless the
+	// user turned `secrets.agent_ssh_sock` on. A free-model worker, an asker and a reviewer get none.
+	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.knowledgeHolder(store.Reader{}, a) && !d.keepsSSHAgent() {
+		delete(env, "SSH_AUTH_SOCK")
+	}
 	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") {
 		for _, k := range opencodeInheritedEnv {
 			if v, ok := os.LookupEnv(k); ok {
@@ -1092,6 +1099,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	if err := checkReviewBy(m.Reviews); err != nil {
 		return nil, err
+	}
+	if m.Security && role != v1.AgentRole_AGENT_ROLE_WORKER {
+		return nil, invalid("--security marks a worker whose PR is security-sensitive: a %s has no PR to review", role)
 	}
 	// A root that starts a change worker says what it is for: the one line the user reads beside its name.
 	if actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT && role == v1.AgentRole_AGENT_ROLE_WORKER && strings.TrimSpace(m.About) == "" {
@@ -1363,7 +1373,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		Profile: profileField, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
-		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, LaunchArgs: launchArgs, ReviewBy: m.Reviews,
+		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, LaunchArgs: launchArgs, ReviewBy: m.Reviews, Security: m.Security,
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
 	if m.Plan {
@@ -1870,4 +1880,15 @@ func spawnTier(m *v1.SpawnAgentRequest, profileTier, profileName string) (tier, 
 		return profileTier, profileName
 	}
 	return m.Tier, ""
+}
+
+// keepsSSHAgent reports the `secrets.agent_ssh_sock` setting: agents that are not told of the user's secrets keep the
+// user's own ssh agent too (a free-model worker that pushes over ssh needs it). Off when the setting can't be read.
+func (d *Daemon) keepsSSHAgent() bool {
+	if d.store == nil {
+		return false
+	}
+	v, err := d.Setting(d.store.Read(context.Background()), "secrets.agent_ssh_sock")
+	on, _ := v.(bool)
+	return err == nil && on
 }
