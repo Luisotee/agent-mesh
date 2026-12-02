@@ -197,4 +197,30 @@ public interface KnowledgeHostOrBuilder extends
    * @return The updatedAt.
    */
   com.google.protobuf.Timestamp getUpdatedAt();
+
+  /**
+   * <pre>
+   * The projects deployed on the host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 11 [json_name = "projects"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> 
+      getProjectsList();
+  /**
+   * <pre>
+   * The projects deployed on the host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 11 [json_name = "projects"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeProject getProjects(int index);
+  /**
+   * <pre>
+   * The projects deployed on the host.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 11 [json_name = "projects"];</code>
+   */
+  int getProjectsCount();
 }

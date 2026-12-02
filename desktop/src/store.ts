@@ -296,6 +296,10 @@ function applyEvent(s: HostState, e: Event): HostState {
       const via = p.value.pairingId ? { ...s.pairedVia, [d.id]: p.value.pairingId } : s.pairedVia
       return { ...next, pairedVia: via, devices: s.devices.some((x) => x.id === d.id) ? s.devices : [...s.devices, d] }
     }
+    case 'hostOwnedChanged': {
+      const { deviceId, owned } = p.value
+      return { ...next, devices: s.devices.map((x) => (x.id === deviceId ? { ...x, owned } : x)) }
+    }
     case 'deviceRevoked': {
       const { [p.value.deviceId]: _gone, ...pairedVia } = s.pairedVia
       return { ...next, pairedVia, devices: s.devices.filter((x) => x.id !== p.value.deviceId) }

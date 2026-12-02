@@ -49,7 +49,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The host's settings, the same from every device: a list generated from the schemas the host sends. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onBack: () -> Unit) {
+fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     // A key chord (`app.keys.*`) is for a keyboard, and the host's own device edits it there: a phone has none to press.
     val shown = remember(state.settings) { state.settings.values.filter { !isShortcut(it) } }
@@ -67,6 +67,12 @@ fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onBack:
                     Column(Modifier.fillMaxWidth().clickable(onClick = onPlugins).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-plugins")) {
                         Text("Plugins", style = MaterialTheme.typography.bodyMedium)
                         Text("Skills and profiles the host loads into its agents: list, install, remove.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                item(key = "knowledge") {
+                    Column(Modifier.fillMaxWidth().clickable(onClick = onKnowledge).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-knowledge")) {
+                        Text("Knowledge", style = MaterialTheme.typography.bodyMedium)
+                        Text("Your servers and notes agents are told of, and the secrets they may use but never read.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 groups.forEach { (group, list) ->

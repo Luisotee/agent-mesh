@@ -27,6 +27,7 @@ public  final class SetKnowledgeHostRequest extends
     services_ = emptyProtobufList();
     notes_ = "";
     kinds_ = emptyProtobufList();
+    projects_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -650,6 +651,144 @@ public  final class SetKnowledgeHostRequest extends
     checkByteStringIsUtf8(value);
     ensureKindsIsMutable();
     kinds_.add(value.toStringUtf8());
+  }
+
+  public static final int PROJECTS_FIELD_NUMBER = 10;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> projects_;
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> getProjectsList() {
+    return projects_;
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.KnowledgeProjectOrBuilder> 
+      getProjectsOrBuilderList() {
+    return projects_;
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  @java.lang.Override
+  public int getProjectsCount() {
+    return projects_.size();
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.KnowledgeProject getProjects(int index) {
+    return projects_.get(index);
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.KnowledgeProjectOrBuilder getProjectsOrBuilder(
+      int index) {
+    return projects_.get(index);
+  }
+  private void ensureProjectsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> tmp = projects_;
+    if (!tmp.isModifiable()) {
+      projects_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  private void setProjects(
+      int index, dev.agentmesh.gen.agentmesh.v1.KnowledgeProject value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProjectsIsMutable();
+    projects_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  private void addProjects(dev.agentmesh.gen.agentmesh.v1.KnowledgeProject value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProjectsIsMutable();
+    projects_.add(value);
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  private void addProjects(
+      int index, dev.agentmesh.gen.agentmesh.v1.KnowledgeProject value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProjectsIsMutable();
+    projects_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  private void addAllProjects(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> values) {
+    ensureProjectsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, projects_);
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  private void clearProjects() {
+    projects_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+   */
+  private void removeProjects(int index) {
+    ensureProjectsIsMutable();
+    projects_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostRequest parseFrom(
@@ -1396,6 +1535,156 @@ public  final class SetKnowledgeHostRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> getProjectsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getProjectsList());
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    @java.lang.Override
+    public int getProjectsCount() {
+      return instance.getProjectsCount();
+    }/**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.KnowledgeProject getProjects(int index) {
+      return instance.getProjects(index);
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder setProjects(
+        int index, dev.agentmesh.gen.agentmesh.v1.KnowledgeProject value) {
+      copyOnWrite();
+      instance.setProjects(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder setProjects(
+        int index, dev.agentmesh.gen.agentmesh.v1.KnowledgeProject.Builder builderForValue) {
+      copyOnWrite();
+      instance.setProjects(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder addProjects(dev.agentmesh.gen.agentmesh.v1.KnowledgeProject value) {
+      copyOnWrite();
+      instance.addProjects(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder addProjects(
+        int index, dev.agentmesh.gen.agentmesh.v1.KnowledgeProject value) {
+      copyOnWrite();
+      instance.addProjects(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder addProjects(
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeProject.Builder builderForValue) {
+      copyOnWrite();
+      instance.addProjects(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder addProjects(
+        int index, dev.agentmesh.gen.agentmesh.v1.KnowledgeProject.Builder builderForValue) {
+      copyOnWrite();
+      instance.addProjects(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder addAllProjects(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.KnowledgeProject> values) {
+      copyOnWrite();
+      instance.addAllProjects(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder clearProjects() {
+      copyOnWrite();
+      instance.clearProjects();
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
+     */
+    public Builder removeProjects(int index) {
+      copyOnWrite();
+      instance.removeProjects(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetKnowledgeHostRequest)
   }
   @java.lang.Override
@@ -1423,10 +1712,12 @@ public  final class SetKnowledgeHostRequest extends
             dev.agentmesh.gen.agentmesh.v1.KnowledgeService.class,
             "notes_",
             "kinds_",
+            "projects_",
+            dev.agentmesh.gen.agentmesh.v1.KnowledgeProject.class,
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0002\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u001b\b\u0208\t\u021a";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0003\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u001b\b\u0208\t\u021a\n\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
