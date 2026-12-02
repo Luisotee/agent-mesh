@@ -124,7 +124,10 @@ func givenUpText(g givenUpInfo, now time.Time) string {
 	case g.again.IsZero():
 		return s + "; rung again only if the agent moves"
 	case g.again.After(now):
-		in := fmt.Sprintf("in %d min", int(g.again.Sub(now).Round(time.Minute)/time.Minute))
+		in := "in under a minute"
+		if m := int(g.again.Sub(now).Round(time.Minute) / time.Minute); m >= 1 {
+			in = fmt.Sprintf("in %d min", m)
+		}
 		if g.onEmpty {
 			in = "when its box reads empty, or " + in
 		}

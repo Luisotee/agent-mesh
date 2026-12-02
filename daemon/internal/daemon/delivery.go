@@ -589,6 +589,12 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 	case reading.GetBox() != adapterv1.InputBox_INPUT_BOX_EMPTY && rg.typed:
 		// A retry into a screen that shows no readable box (a dialog, an alternate screen): count the try and
 		// wait, so Enter never lands on a dialog.
+		if prev.failed {
+			// The one more try of a given-up doorbell: nothing was typed, so the ring is never un-failed (its old `at`
+			// would let unrelated activity confirm mail nobody was rung for). It is given up again, and the backoff doubles.
+			prev.attempts++
+			return ringOutcome{error: "no_input_box"}, d.giveUp(ctx, a, prev)
+		}
 		rg.token, rg.first = prev.token, prev.first // the doorbell still to be found is the earlier one
 		rg.at = prev.at                             // nothing was typed: activity after the doorbell typed still confirms it
 		rg.attempts++
