@@ -37,7 +37,7 @@ func TestASecurityReviewIsOneStrongClaudeReviewerOnTheSecurityTask(t *testing.T)
 		t.Fatalf("ask: %v agents %v", res.Ask, res.Agents)
 	}
 	task := w.task(t, res.Agents[0].Id)
-	for _, want := range []string{"Review (read-only)", "security-sensitive", "gitleaks git", "osv-scanner", "`security-review`", "not a clean one"} {
+	for _, want := range []string{"Review (read-only)", "security-sensitive", "gitleaks git", "--ignore-gitleaks-allow", "never let a config of the PR", "osv-scanner", "`security-review`", "not a clean one"} {
 		if !strings.Contains(task, want) {
 			t.Errorf("the task lacks %q:\n%s", want, task)
 		}
@@ -172,7 +172,7 @@ func TestASecuritySensitivePRIsNotSettledUntilItsSecurityReviewIsJudged(t *testi
 	}
 	got = a.doneNaming7(t)
 	if !strings.Contains(got, "PR #7: SETTLED: 1 round(s) (claude); 1 finding(s): 1 agreed, 0 other, 0 disagreed (0 blocking declined)") ||
-		!strings.Contains(got, "security by "+name+" (3 finding(s): 2 agreed, 1 other, 0 disagreed)") {
+		!strings.Contains(got, "security by "+name+" at ") || !strings.Contains(got, " (3 finding(s): 2 agreed, 1 other, 0 disagreed)") {
 		t.Errorf("after the verdict: %s", got)
 	}
 	// A blocking security finding the author declined needs the lead.

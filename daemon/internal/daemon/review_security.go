@@ -31,8 +31,8 @@ func (d *Daemon) securityGuard(_ context.Context, r store.Reader, actor *v1.Acto
 	return denied("%s has not opted in to a security review (`review.security.repos`): only your parent or the user asks one of a repo that did not", top)
 }
 
-// securityCeiling refuses a worker's security review past securityAsksMax for the PR, and one while an earlier
-// is still working. A review that gave nothing and will not (a limit, an exit) uses none up.
+// securityCeiling refuses a worker's security review past securityAsksMax for the PR. A review that gave nothing and
+// will not (a limit, an exit) uses none up.
 func (d *Daemon) securityCeiling(r store.Reader, actor *v1.Actor, pr *prInfo) error {
 	if d.selfWorker(r, actor) == nil {
 		return nil
@@ -111,6 +111,6 @@ func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required bool) (w
 	if len(names) == 0 {
 		why = append(why, "no security reviewer could be asked")
 	}
-	return why, fmt.Sprintf("security by %s (%d finding(s): %d agreed, %d other, %d disagreed)",
-		strings.Join(names, ", "), findings, agreed, other, disagreed)
+	return why, fmt.Sprintf("security by %s at %s (%d finding(s): %d agreed, %d other, %d disagreed)",
+		strings.Join(names, ", "), short(last.Head), findings, agreed, other, disagreed)
 }
