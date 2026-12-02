@@ -209,9 +209,11 @@ public  final class PromptAgentRequest extends
   private boolean sendNow_;
   /**
    * <pre>
-   * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
-   * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
-   * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+   * Send now: do not queue the prompt behind the running turn; it goes ahead of anything queued too. Claude sends its
+   * running commands and subagents to the background and cuts the reply in progress (its chat:sendNow chord); agy joins
+   * the prompt to the turn (Alt+M), which carries on; OpenCode has its turn interrupted first. Where it can't (someone
+   * types or a draft is in the box, a dialog or a start, a delivery is in flight, a CLI with no key: Copilot) the prompt
+   * is queued as any is, and the answer says what it waits for.
    * </pre>
    *
    * <code>bool send_now = 4 [json_name = "sendNow"];</code>
@@ -223,9 +225,11 @@ public  final class PromptAgentRequest extends
   }
   /**
    * <pre>
-   * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
-   * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
-   * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+   * Send now: do not queue the prompt behind the running turn; it goes ahead of anything queued too. Claude sends its
+   * running commands and subagents to the background and cuts the reply in progress (its chat:sendNow chord); agy joins
+   * the prompt to the turn (Alt+M), which carries on; OpenCode has its turn interrupted first. Where it can't (someone
+   * types or a draft is in the box, a dialog or a start, a delivery is in flight, a CLI with no key: Copilot) the prompt
+   * is queued as any is, and the answer says what it waits for.
    * </pre>
    *
    * <code>bool send_now = 4 [json_name = "sendNow"];</code>
@@ -237,9 +241,11 @@ public  final class PromptAgentRequest extends
   }
   /**
    * <pre>
-   * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
-   * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
-   * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+   * Send now: do not queue the prompt behind the running turn; it goes ahead of anything queued too. Claude sends its
+   * running commands and subagents to the background and cuts the reply in progress (its chat:sendNow chord); agy joins
+   * the prompt to the turn (Alt+M), which carries on; OpenCode has its turn interrupted first. Where it can't (someone
+   * types or a draft is in the box, a dialog or a start, a delivery is in flight, a CLI with no key: Copilot) the prompt
+   * is queued as any is, and the answer says what it waits for.
    * </pre>
    *
    * <code>bool send_now = 4 [json_name = "sendNow"];</code>
@@ -538,9 +544,11 @@ public  final class PromptAgentRequest extends
 
     /**
      * <pre>
-     * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
-     * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
-     * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+     * Send now: do not queue the prompt behind the running turn; it goes ahead of anything queued too. Claude sends its
+     * running commands and subagents to the background and cuts the reply in progress (its chat:sendNow chord); agy joins
+     * the prompt to the turn (Alt+M), which carries on; OpenCode has its turn interrupted first. Where it can't (someone
+     * types or a draft is in the box, a dialog or a start, a delivery is in flight, a CLI with no key: Copilot) the prompt
+     * is queued as any is, and the answer says what it waits for.
      * </pre>
      *
      * <code>bool send_now = 4 [json_name = "sendNow"];</code>
@@ -552,9 +560,11 @@ public  final class PromptAgentRequest extends
     }
     /**
      * <pre>
-     * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
-     * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
-     * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+     * Send now: do not queue the prompt behind the running turn; it goes ahead of anything queued too. Claude sends its
+     * running commands and subagents to the background and cuts the reply in progress (its chat:sendNow chord); agy joins
+     * the prompt to the turn (Alt+M), which carries on; OpenCode has its turn interrupted first. Where it can't (someone
+     * types or a draft is in the box, a dialog or a start, a delivery is in flight, a CLI with no key: Copilot) the prompt
+     * is queued as any is, and the answer says what it waits for.
      * </pre>
      *
      * <code>bool send_now = 4 [json_name = "sendNow"];</code>
@@ -568,9 +578,11 @@ public  final class PromptAgentRequest extends
     }
     /**
      * <pre>
-     * Send now: do not queue the prompt behind the running turn. Claude pushes the turn to the background and takes the
-     * prompt at once (its chat:sendNow chord); agy and OpenCode have their turn interrupted first. Refused while someone
-     * types or a draft is in the box, at a dialog or a start, and for a CLI with neither.
+     * Send now: do not queue the prompt behind the running turn; it goes ahead of anything queued too. Claude sends its
+     * running commands and subagents to the background and cuts the reply in progress (its chat:sendNow chord); agy joins
+     * the prompt to the turn (Alt+M), which carries on; OpenCode has its turn interrupted first. Where it can't (someone
+     * types or a draft is in the box, a dialog or a start, a delivery is in flight, a CLI with no key: Copilot) the prompt
+     * is queued as any is, and the answer says what it waits for.
      * </pre>
      *
      * <code>bool send_now = 4 [json_name = "sendNow"];</code>

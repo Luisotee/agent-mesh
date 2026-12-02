@@ -16,7 +16,7 @@ import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { TranscriptEntry } from '@/gen/agentmesh/v1/chat_pb'
 import type { QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
 import { isMac, matches, parseChord } from '@/keys'
-import { chatKeys } from '@/prefs'
+import { chatKeys, sendNowEffect, sendNowKinds } from '@/prefs'
 import { addPrompt, dropPrompt, setPrompts } from '@/store'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
@@ -606,6 +606,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   const first = useAppState((s) => s.hosts[0]) ?? host
   const settings = useHostState(first, (s) => s.settings)
   const keys = useMemo(() => chatKeys(settings), [settings])
+  const sendNowFor = useMemo(() => sendNowKinds(settings), [settings])
   const fill = useAppState((s) => s.composerFill)
   // What was being written to this agent, kept on this device until it is sent.
   const [text, setTextNow] = useState(() => loadDraft(host.info.id, agentId))
@@ -672,6 +673,9 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   const canStop = agent.kind === 'claude'
   // Send now: ahead of a running turn, for the CLIs the host can do it for (all but Copilot); never at a prompt the agent waits at.
   const canSendNow = working && !atPrompt && agent.kind !== 'copilot'
+  // For the CLIs the host lists (`app.send_now`) Enter sends now and Ctrl+Enter queues; for the others it is the other way round.
+  const nowFirst = canSendNow && sendNowFor.includes(agent.kind)
+  const mod = isMac ? 'Cmd' : 'Ctrl'
   const noImages = imagesUnsupported(agent.kind)
   const uploading = images.some((i) => !i.path)
   const why = readOnly
@@ -725,10 +729,12 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   })
   /**
    * Sends the box, or `confirmedText`: the command the user was asked about (the box may have changed since; it has no images).
-   * `now` sends it ahead of the agent's turn instead of queueing it (never queued: a refusal leaves the box as it is).
+   * `now` sends it ahead of the agent's turn instead of queueing it (the host queues it itself where it can't send it now).
+   * `byEnter`: the default send (Enter, the Send button), which still queues a `/command`: those are for the agent's idle prompt.
    */
-  async function send(confirmedText?: string, now = false) {
+  async function send(confirmedText?: string, now = false, byEnter = false) {
     const typed = confirmedText ?? text.trim()
+    if (byEnter && typed.startsWith('/')) now = false
     const sent = confirmedText === undefined ? images.filter((i) => i.path) : []
     const refs = sent.map((i) => attachRef(i.path!))
     const body = [...refs, typed].filter(Boolean).join('\n')
@@ -815,7 +821,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
       className="flex shrink-0 flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault()
-        void send()
+        void send(undefined, nowFirst, true)
       }}
     >
       {atPrompt && !why && !cardShown && (
@@ -849,10 +855,10 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
           ref={fieldRef}
           {...assist.field}
           title={assist.suggestion ? 'Tab takes the suggestion, Esc drops it' : undefined}
-          placeholder={assist.suggestion ? assist.suggestion : why ? '' : working ? `Write to the agent: sent when its turn ends.${canStop ? ' Esc stops it.' : ''}` : 'Write to the agent. Enter sends, Shift+Enter adds a line.'}
+          placeholder={assist.suggestion ? assist.suggestion : why ? '' : working ? `Write to the agent: ${nowFirst ? `Enter sends now, ${mod}+Enter waits for its turn.` : `sent when its turn ends${canSendNow ? `, ${mod}+Enter sends now` : ''}.`}${canStop ? ' Esc stops it.' : ''}` : 'Write to the agent. Enter sends, Shift+Enter adds a line.'}
           onValueChange={setText}
-          onSend={() => void send()}
-          onSendNow={canSendNow ? () => void send(undefined, true) : undefined}
+          onSend={() => void send(undefined, nowFirst, true)}
+          onSendNow={canSendNow ? () => void send(undefined, !nowFirst) : undefined}
           onPaste={(e) => {
             const files = pastedFiles(e.clipboardData)
             if (files.length === 0 || noImages) return
@@ -912,12 +918,18 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
             </Button>
           )}
           {canSendNow && !why && (
-            <Button type="button" size="sm" variant="outline" aria-label="Send now" title={`Send ahead of its turn${agent.kind === 'claude' ? '' : ' (stops the turn first)'} (${isMac ? 'Cmd' : 'Ctrl'}+Enter)`} disabled={busy || uploading || (!text.trim() && !images.some((i) => i.path))} onClick={() => void send(undefined, true)}>
-              <Zap /> Send now
-            </Button>
+            nowFirst ? (
+              <Button type="button" size="sm" variant="outline" aria-label="Queue" title={`Send when its turn ends (${mod}+Enter)`} disabled={busy || uploading || (!text.trim() && !images.some((i) => i.path))} onClick={() => void send(undefined, false)}>
+                <Clock /> Queue
+              </Button>
+            ) : (
+              <Button type="button" size="sm" variant="outline" aria-label="Send now" title={`Send ahead of its turn: ${sendNowEffect(agent.kind)} (${mod}+Enter)`} disabled={busy || uploading || (!text.trim() && !images.some((i) => i.path))} onClick={() => void send(undefined, true)}>
+                <Zap /> Send now
+              </Button>
+            )
           )}
-          <Button type="submit" size="sm" disabled={!!why || busy || uploading || (!text.trim() && !images.some((i) => i.path))}>
-            <Send /> {working ? 'Queue' : 'Send'}
+          <Button type="submit" size="sm" title={nowFirst ? `Send now: ${sendNowEffect(agent.kind)} (Enter)` : undefined} disabled={!!why || busy || uploading || (!text.trim() && !images.some((i) => i.path))}>
+            {nowFirst ? <Zap /> : <Send />} {working && !nowFirst ? 'Queue' : 'Send'}
           </Button>
         </div>
       </div>
