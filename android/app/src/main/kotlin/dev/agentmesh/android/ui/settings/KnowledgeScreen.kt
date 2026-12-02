@@ -296,7 +296,7 @@ private fun HostDialog(runtime: HostRuntime, initial: KnowledgeHost?, onClose: (
     var org by remember { mutableStateOf(initial?.org ?: "") }
     FormDialog(
         if (initial != null) "Edit ${initial.name}" else "Add a host", "A server your agents may need to reach. No password or key goes here: those are secrets.",
-        valid = slug.matches(name) && address.isNotBlank() && (port.isEmpty() || port.all(Char::isDigit)) && (owner != KnowledgeOwner.KNOWLEDGE_OWNER_WORK || org.isNotBlank()), onClose = onClose,
+        valid = slug.matches(name) && address.isNotBlank() && (port.isEmpty() || port.all(Char::isDigit)) && (owner != KnowledgeOwner.KNOWLEDGE_OWNER_WORK || (org.isNotBlank() && org.length <= 64 && '`' !in org)), onClose = onClose,
         save = {
             runtime.awaitApi().setKnowledgeHost(
                 KnowledgeHost.newBuilder().setName(name).setAddress(address.trim()).setPort(port.toIntOrNull() ?: 0).setUser(user.trim()).setAbout(about.trim())

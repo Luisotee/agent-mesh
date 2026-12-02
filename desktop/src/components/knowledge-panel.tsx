@@ -291,7 +291,7 @@ function HostForm({ host, initial, onClose, onSaved }: FormProps<KnowledgeHost>)
       title={initial ? `Edit ${initial.name}` : 'Add a host'}
       description="A server your agents may need to reach. No password or key goes here: those are secrets."
       onClose={onClose}
-      valid={/^[a-z0-9-]+$/.test(name) && address.trim() !== '' && (port === '' || /^\d+$/.test(port)) && (owner !== 'work' || org.trim() !== '')}
+      valid={/^[a-z0-9-]+$/.test(name) && address.trim() !== '' && (port === '' || /^\d+$/.test(port)) && (owner !== 'work' || (org.trim() !== '' && org.length <= 64 && !org.includes('`')))}
       save={async () => {
         await setKnowledgeHost(host.client, {
           name,
