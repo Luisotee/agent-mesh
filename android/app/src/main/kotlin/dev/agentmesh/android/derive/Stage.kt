@@ -1,0 +1,114 @@
+package dev.agentmesh.android.derive
+
+import dev.agentmesh.android.notify.Tab
+import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentPhase
+import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
+import dev.agentmesh.gen.agentmesh.v1.Message
+import dev.agentmesh.gen.agentmesh.v1.MessageType
+import dev.agentmesh.gen.agentmesh.v1.PlanItem
+
+/**
+ * Where an agent is in its work, in one word the cards colour: the desktop's `stage.ts` and the host's `AgentStage`
+ * (`daemon/internal/daemon/stage.go`), the same rule and the same table in the tests. First match wins. The agent card of the
+ * live screen builds on this file.
+ */
+enum class Stage(val word: String, val rank: Int) {
+    Planning("Planning", 2),
+    Building("Building", 2),
+    Review("Review", 1),
+    Checks("Checks", 1),
+    Needs("Needs you", 0),
+    Done("Done", 4),
+    Failed("Failed", 0),
+}
+
+/** How urgent a card with no stage is, between the working ones and the done ones. */
+const val NO_STAGE_RANK = 3
+
+/** What a stage is read from besides the agent. */
+class StageFacts(
+    /** What waits on the user for this agent: a plan, a question or a tool prompt (not a pull request). */
+    val ask: Waiting? = null,
+    /** What the agent waits on while it is idle (`ListAgentWaits`). */
+    val wait: AgentWait? = null,
+    /** Its report to its parent for its current task (done or failed), if any. */
+    val report: Message? = null,
+    /** The live reviewers and askers that work for it. */
+    val helpers: List<Agent> = emptyList(),
+)
+
+private val ON_GATE = Regex("\\b(gates?|checks?|tests?|ci)\\b", RegexOption.IGNORE_CASE)
+
+fun stageOf(a: Agent, f: StageFacts): Stage? {
+    if (f.ask != null || (a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.needsInput > 0)) return Stage.Needs
+    if (a.state == AgentState.AGENT_STATE_ERROR || f.report?.type == MessageType.MESSAGE_TYPE_FAILED) return Stage.Failed
+    val busy = a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING
+    if (f.report?.type == MessageType.MESSAGE_TYPE_DONE && !busy) return Stage.Done
+    if (f.helpers.isNotEmpty()) return Stage.Review
+    val w = f.wait
+    if (w != null && (w.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND || (w.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED && ON_GATE.containsMatchIn(w.detail)))) return Stage.Checks
+    if (a.phase == AgentPhase.AGENT_PHASE_PLANNING && a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED) return Stage.Planning
+    if (a.state == AgentState.AGENT_STATE_WORKING) return Stage.Building
+    return null
+}
+
+private fun firstLine(s: String) = s.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80) ?: ""
+
+/** A few words on what the stage means for this agent, shown after the word: the tool in hand, what the user owes, what runs. */
+fun stageNote(stage: Stage?, a: Agent, f: StageFacts): String = when (stage) {
+    Stage.Needs -> when (f.ask?.kind) {
+        WaitingKind.Plan -> "plan waiting for approval"
+        WaitingKind.Question -> "question waiting"
+        else -> a.stateDetail.ifEmpty { "stopped at a prompt" }
+    }
+    Stage.Failed -> f.report?.let { firstLine(it.body) } ?: "its last turn ended in an error"
+    Stage.Done -> "reported done"
+    Stage.Review -> if (f.helpers.size == 1) f.helpers[0].about.ifEmpty { "a reviewer is working" } else "${f.helpers.size} reviewers working"
+    Stage.Checks -> if (Regex("gate slot", RegexOption.IGNORE_CASE).containsMatchIn(f.wait?.detail ?: "")) "waiting for a gate slot" else firstLine(f.wait?.detail ?: "").ifEmpty { "checks pending" }
+    Stage.Planning -> "writing its plan"
+    Stage.Building -> a.stateDetail
+    null -> ""
+}
+
+/**
+ * Where the stage word goes when it is tapped: Needs you to the terminal (a prompt) or the messages (a plan, a question),
+ * Planning to the chat, Review to the pull requests in Details. The rest are no link.
+ */
+fun stageTab(stage: Stage?, f: StageFacts): Tab? = when (stage) {
+    Stage.Needs -> if (f.ask == null || f.ask.kind == WaitingKind.Input) Tab.Terminal else Tab.Messages
+    Stage.Planning -> Tab.Messages
+    Stage.Review -> Tab.Details
+    else -> null
+}
+
+/** The live reviewers and askers that work for an agent. */
+fun helpersOf(a: Agent, agents: Collection<Agent>): List<Agent> = agents.filter {
+    (it.role == AgentRole.AGENT_ROLE_REVIEWER || it.role == AgentRole.AGENT_ROLE_ASKER) && it.parentId == a.id &&
+        it.state != AgentState.AGENT_STATE_EXITED && it.state != AgentState.AGENT_STATE_RETIRED && it.state != AgentState.AGENT_STATE_IDLE
+}
+
+/**
+ * A short name for a card, two to four words: the agent's name without its repo's prefix, in words ("agent-mesh-knowledge-vault"
+ * in the repo `agent-mesh` is "Knowledge vault"). A name that is only the repo, or has no repo prefix, is read as it is.
+ */
+fun shortName(a: Agent): String {
+    val repo = repoName(a.repo)
+    var rest = a.name
+    if (repo.isNotEmpty() && rest.startsWith("$repo-", ignoreCase = true) && rest.length > repo.length + 1) rest = rest.substring(repo.length + 1)
+    val words = rest.replace(Regex("[-_]+"), " ").trim()
+    return if (words.isEmpty()) a.name else words.replaceFirstChar { it.uppercase() }
+}
+
+/** How far a todo list is, for the bar of a card. */
+class TodoBar(val done: Int, val total: Int, val current: String?)
+
+/** The bar of a todo list, nothing without one. */
+fun todoBar(plan: List<PlanItem>): TodoBar? =
+    if (plan.isEmpty()) null else TodoBar(plan.count { it.status == "completed" }, plan.size, plan.firstOrNull { it.status == "in_progress" }?.content)
+
+/** Whether two repo paths name the same folder (a trailing slash does not matter). */
+fun sameRepo(a: String, b: String): Boolean = a.trimEnd('/', '\\') == b.trimEnd('/', '\\')
