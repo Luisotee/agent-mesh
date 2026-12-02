@@ -286,6 +286,15 @@ const (
 	// MeshServiceDeleteKnowledgeNoteProcedure is the fully-qualified name of the MeshService's
 	// DeleteKnowledgeNote RPC.
 	MeshServiceDeleteKnowledgeNoteProcedure = "/agentmesh.v1.MeshService/DeleteKnowledgeNote"
+	// MeshServiceGetGuidanceProcedure is the fully-qualified name of the MeshService's GetGuidance RPC.
+	MeshServiceGetGuidanceProcedure = "/agentmesh.v1.MeshService/GetGuidance"
+	// MeshServiceSetGuidanceProcedure is the fully-qualified name of the MeshService's SetGuidance RPC.
+	MeshServiceSetGuidanceProcedure = "/agentmesh.v1.MeshService/SetGuidance"
+	// MeshServiceGuidanceLogProcedure is the fully-qualified name of the MeshService's GuidanceLog RPC.
+	MeshServiceGuidanceLogProcedure = "/agentmesh.v1.MeshService/GuidanceLog"
+	// MeshServiceRevertGuidanceProcedure is the fully-qualified name of the MeshService's
+	// RevertGuidance RPC.
+	MeshServiceRevertGuidanceProcedure = "/agentmesh.v1.MeshService/RevertGuidance"
 	// MeshServiceScanKnowledgeFileProcedure is the fully-qualified name of the MeshService's
 	// ScanKnowledgeFile RPC.
 	MeshServiceScanKnowledgeFileProcedure = "/agentmesh.v1.MeshService/ScanKnowledgeFile"
@@ -656,6 +665,20 @@ type MeshServiceClient interface {
 	// Add or replace a note in the knowledge store.
 	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
+	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
+	// groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
+	// own session unless on a free model). Read on the home host, through the link when it is another. Its text is what
+	// `mesh guidance-hook` puts into a session's context.
+	GetGuidance(context.Context, *connect.Request[v1.GetGuidanceRequest]) (*connect.Response[v1.GetGuidanceResponse], error)
+	// Set a scope's guidance, or append a paragraph to it. A root, worker or plain agent on a paid model may change the
+	// `all` scope, its own repo's and its repo's groups'; the user any. Every change is a version (`mesh guidance log`),
+	// and an agent's change is told to the user. The `all` scope reaches every agent, free models and reviewers
+	// included: only how the user works goes there, never a host, address, private path, organisation or project fact.
+	SetGuidance(context.Context, *connect.Request[v1.SetGuidanceRequest]) (*connect.Response[v1.SetGuidanceResponse], error)
+	// The versions of a scope's guidance, newest first, each with its diff.
+	GuidanceLog(context.Context, *connect.Request[v1.GuidanceLogRequest]) (*connect.Response[v1.GuidanceLogResponse], error)
+	// Put a scope's guidance back to an earlier version, as a new version.
+	RevertGuidance(context.Context, *connect.Request[v1.RevertGuidanceRequest]) (*connect.Response[v1.RevertGuidanceResponse], error)
 	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
 	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
 	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
@@ -1372,6 +1395,30 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeNote")),
 			connect.WithClientOptions(opts...),
 		),
+		getGuidance: connect.NewClient[v1.GetGuidanceRequest, v1.GetGuidanceResponse](
+			httpClient,
+			baseURL+MeshServiceGetGuidanceProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetGuidance")),
+			connect.WithClientOptions(opts...),
+		),
+		setGuidance: connect.NewClient[v1.SetGuidanceRequest, v1.SetGuidanceResponse](
+			httpClient,
+			baseURL+MeshServiceSetGuidanceProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetGuidance")),
+			connect.WithClientOptions(opts...),
+		),
+		guidanceLog: connect.NewClient[v1.GuidanceLogRequest, v1.GuidanceLogResponse](
+			httpClient,
+			baseURL+MeshServiceGuidanceLogProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GuidanceLog")),
+			connect.WithClientOptions(opts...),
+		),
+		revertGuidance: connect.NewClient[v1.RevertGuidanceRequest, v1.RevertGuidanceResponse](
+			httpClient,
+			baseURL+MeshServiceRevertGuidanceProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RevertGuidance")),
+			connect.WithClientOptions(opts...),
+		),
 		scanKnowledgeFile: connect.NewClient[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse](
 			httpClient,
 			baseURL+MeshServiceScanKnowledgeFileProcedure,
@@ -1682,6 +1729,10 @@ type meshServiceClient struct {
 	deleteKnowledgeHost   *connect.Client[v1.DeleteKnowledgeHostRequest, v1.DeleteKnowledgeHostResponse]
 	setKnowledgeNote      *connect.Client[v1.SetKnowledgeNoteRequest, v1.SetKnowledgeNoteResponse]
 	deleteKnowledgeNote   *connect.Client[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse]
+	getGuidance           *connect.Client[v1.GetGuidanceRequest, v1.GetGuidanceResponse]
+	setGuidance           *connect.Client[v1.SetGuidanceRequest, v1.SetGuidanceResponse]
+	guidanceLog           *connect.Client[v1.GuidanceLogRequest, v1.GuidanceLogResponse]
+	revertGuidance        *connect.Client[v1.RevertGuidanceRequest, v1.RevertGuidanceResponse]
 	scanKnowledgeFile     *connect.Client[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse]
 	searchBugs            *connect.Client[v1.SearchBugsRequest, v1.SearchBugsResponse]
 	reportBug             *connect.Client[v1.ReportBugRequest, v1.ReportBugResponse]
@@ -2223,6 +2274,26 @@ func (c *meshServiceClient) DeleteKnowledgeNote(ctx context.Context, req *connec
 	return c.deleteKnowledgeNote.CallUnary(ctx, req)
 }
 
+// GetGuidance calls agentmesh.v1.MeshService.GetGuidance.
+func (c *meshServiceClient) GetGuidance(ctx context.Context, req *connect.Request[v1.GetGuidanceRequest]) (*connect.Response[v1.GetGuidanceResponse], error) {
+	return c.getGuidance.CallUnary(ctx, req)
+}
+
+// SetGuidance calls agentmesh.v1.MeshService.SetGuidance.
+func (c *meshServiceClient) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGuidanceRequest]) (*connect.Response[v1.SetGuidanceResponse], error) {
+	return c.setGuidance.CallUnary(ctx, req)
+}
+
+// GuidanceLog calls agentmesh.v1.MeshService.GuidanceLog.
+func (c *meshServiceClient) GuidanceLog(ctx context.Context, req *connect.Request[v1.GuidanceLogRequest]) (*connect.Response[v1.GuidanceLogResponse], error) {
+	return c.guidanceLog.CallUnary(ctx, req)
+}
+
+// RevertGuidance calls agentmesh.v1.MeshService.RevertGuidance.
+func (c *meshServiceClient) RevertGuidance(ctx context.Context, req *connect.Request[v1.RevertGuidanceRequest]) (*connect.Response[v1.RevertGuidanceResponse], error) {
+	return c.revertGuidance.CallUnary(ctx, req)
+}
+
 // ScanKnowledgeFile calls agentmesh.v1.MeshService.ScanKnowledgeFile.
 func (c *meshServiceClient) ScanKnowledgeFile(ctx context.Context, req *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error) {
 	return c.scanKnowledgeFile.CallUnary(ctx, req)
@@ -2673,6 +2744,20 @@ type MeshServiceHandler interface {
 	// Add or replace a note in the knowledge store.
 	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
+	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
+	// groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
+	// own session unless on a free model). Read on the home host, through the link when it is another. Its text is what
+	// `mesh guidance-hook` puts into a session's context.
+	GetGuidance(context.Context, *connect.Request[v1.GetGuidanceRequest]) (*connect.Response[v1.GetGuidanceResponse], error)
+	// Set a scope's guidance, or append a paragraph to it. A root, worker or plain agent on a paid model may change the
+	// `all` scope, its own repo's and its repo's groups'; the user any. Every change is a version (`mesh guidance log`),
+	// and an agent's change is told to the user. The `all` scope reaches every agent, free models and reviewers
+	// included: only how the user works goes there, never a host, address, private path, organisation or project fact.
+	SetGuidance(context.Context, *connect.Request[v1.SetGuidanceRequest]) (*connect.Response[v1.SetGuidanceResponse], error)
+	// The versions of a scope's guidance, newest first, each with its diff.
+	GuidanceLog(context.Context, *connect.Request[v1.GuidanceLogRequest]) (*connect.Response[v1.GuidanceLogResponse], error)
+	// Put a scope's guidance back to an earlier version, as a new version.
+	RevertGuidance(context.Context, *connect.Request[v1.RevertGuidanceRequest]) (*connect.Response[v1.RevertGuidanceResponse], error)
 	// Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
 	// (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
 	ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error)
@@ -3385,6 +3470,30 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeNote")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceGetGuidanceHandler := connect.NewUnaryHandler(
+		MeshServiceGetGuidanceProcedure,
+		svc.GetGuidance,
+		connect.WithSchema(meshServiceMethods.ByName("GetGuidance")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetGuidanceHandler := connect.NewUnaryHandler(
+		MeshServiceSetGuidanceProcedure,
+		svc.SetGuidance,
+		connect.WithSchema(meshServiceMethods.ByName("SetGuidance")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceGuidanceLogHandler := connect.NewUnaryHandler(
+		MeshServiceGuidanceLogProcedure,
+		svc.GuidanceLog,
+		connect.WithSchema(meshServiceMethods.ByName("GuidanceLog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRevertGuidanceHandler := connect.NewUnaryHandler(
+		MeshServiceRevertGuidanceProcedure,
+		svc.RevertGuidance,
+		connect.WithSchema(meshServiceMethods.ByName("RevertGuidance")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceScanKnowledgeFileHandler := connect.NewUnaryHandler(
 		MeshServiceScanKnowledgeFileProcedure,
 		svc.ScanKnowledgeFile,
@@ -3793,6 +3902,14 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSetKnowledgeNoteHandler.ServeHTTP(w, r)
 		case MeshServiceDeleteKnowledgeNoteProcedure:
 			meshServiceDeleteKnowledgeNoteHandler.ServeHTTP(w, r)
+		case MeshServiceGetGuidanceProcedure:
+			meshServiceGetGuidanceHandler.ServeHTTP(w, r)
+		case MeshServiceSetGuidanceProcedure:
+			meshServiceSetGuidanceHandler.ServeHTTP(w, r)
+		case MeshServiceGuidanceLogProcedure:
+			meshServiceGuidanceLogHandler.ServeHTTP(w, r)
+		case MeshServiceRevertGuidanceProcedure:
+			meshServiceRevertGuidanceHandler.ServeHTTP(w, r)
 		case MeshServiceScanKnowledgeFileProcedure:
 			meshServiceScanKnowledgeFileHandler.ServeHTTP(w, r)
 		case MeshServiceSearchBugsProcedure:
@@ -4272,6 +4389,22 @@ func (UnimplementedMeshServiceHandler) SetKnowledgeNote(context.Context, *connec
 
 func (UnimplementedMeshServiceHandler) DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteKnowledgeNote is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetGuidance(context.Context, *connect.Request[v1.GetGuidanceRequest]) (*connect.Response[v1.GetGuidanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetGuidance is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetGuidance(context.Context, *connect.Request[v1.SetGuidanceRequest]) (*connect.Response[v1.SetGuidanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetGuidance is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GuidanceLog(context.Context, *connect.Request[v1.GuidanceLogRequest]) (*connect.Response[v1.GuidanceLogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GuidanceLog is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RevertGuidance(context.Context, *connect.Request[v1.RevertGuidanceRequest]) (*connect.Response[v1.RevertGuidanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RevertGuidance is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ScanKnowledgeFile(context.Context, *connect.Request[v1.ScanKnowledgeFileRequest]) (*connect.Response[v1.ScanKnowledgeFileResponse], error) {

@@ -132,8 +132,9 @@ public  final class KnowledgeStatusInfo extends
   private boolean hasStore_;
   /**
    * <pre>
-   * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-   * lets this host use it. Agents are told of the store only then.
+   * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+   * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+   * sessions by itself.
    * </pre>
    *
    * <code>bool has_store = 3 [json_name = "hasStore"];</code>
@@ -145,8 +146,9 @@ public  final class KnowledgeStatusInfo extends
   }
   /**
    * <pre>
-   * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-   * lets this host use it. Agents are told of the store only then.
+   * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+   * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+   * sessions by itself.
    * </pre>
    *
    * <code>bool has_store = 3 [json_name = "hasStore"];</code>
@@ -158,8 +160,9 @@ public  final class KnowledgeStatusInfo extends
   }
   /**
    * <pre>
-   * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-   * lets this host use it. Agents are told of the store only then.
+   * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+   * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+   * sessions by itself.
    * </pre>
    *
    * <code>bool has_store = 3 [json_name = "hasStore"];</code>
@@ -393,6 +396,44 @@ public  final class KnowledgeStatusInfo extends
     notes_ = 0;
   }
 
+  public static final int GUIDANCE_FIELD_NUMBER = 9;
+  private int guidance_;
+  /**
+   * <pre>
+   * How many scopes of guidance the store holds (guidance.proto).
+   * </pre>
+   *
+   * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+   * @return The guidance.
+   */
+  @java.lang.Override
+  public int getGuidance() {
+    return guidance_;
+  }
+  /**
+   * <pre>
+   * How many scopes of guidance the store holds (guidance.proto).
+   * </pre>
+   *
+   * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+   * @param value The guidance to set.
+   */
+  private void setGuidance(int value) {
+    
+    guidance_ = value;
+  }
+  /**
+   * <pre>
+   * How many scopes of guidance the store holds (guidance.proto).
+   * </pre>
+   *
+   * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+   */
+  private void clearGuidance() {
+
+    guidance_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusInfo parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -605,8 +646,9 @@ public  final class KnowledgeStatusInfo extends
 
     /**
      * <pre>
-     * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-     * lets this host use it. Agents are told of the store only then.
+     * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+     * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+     * sessions by itself.
      * </pre>
      *
      * <code>bool has_store = 3 [json_name = "hasStore"];</code>
@@ -618,8 +660,9 @@ public  final class KnowledgeStatusInfo extends
     }
     /**
      * <pre>
-     * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-     * lets this host use it. Agents are told of the store only then.
+     * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+     * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+     * sessions by itself.
      * </pre>
      *
      * <code>bool has_store = 3 [json_name = "hasStore"];</code>
@@ -633,8 +676,9 @@ public  final class KnowledgeStatusInfo extends
     }
     /**
      * <pre>
-     * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-     * lets this host use it. Agents are told of the store only then.
+     * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+     * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+     * sessions by itself.
      * </pre>
      *
      * <code>bool has_store = 3 [json_name = "hasStore"];</code>
@@ -882,6 +926,46 @@ public  final class KnowledgeStatusInfo extends
       return this;
     }
 
+    /**
+     * <pre>
+     * How many scopes of guidance the store holds (guidance.proto).
+     * </pre>
+     *
+     * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+     * @return The guidance.
+     */
+    @java.lang.Override
+    public int getGuidance() {
+      return instance.getGuidance();
+    }
+    /**
+     * <pre>
+     * How many scopes of guidance the store holds (guidance.proto).
+     * </pre>
+     *
+     * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+     * @param value The guidance to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGuidance(int value) {
+      copyOnWrite();
+      instance.setGuidance(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How many scopes of guidance the store holds (guidance.proto).
+     * </pre>
+     *
+     * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGuidance() {
+      copyOnWrite();
+      instance.clearGuidance();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.KnowledgeStatusInfo)
   }
   @java.lang.Override
@@ -907,10 +991,11 @@ public  final class KnowledgeStatusInfo extends
             "reason_",
             "hosts_",
             "notes_",
+            "guidance_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
-              "\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
+              "\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004\t\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

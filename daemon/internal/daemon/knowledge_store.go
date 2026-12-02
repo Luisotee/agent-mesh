@@ -89,11 +89,12 @@ func (d *Daemon) knowledgeHome(r store.Reader) (local bool, h *v1.Host, err erro
 	return false, h, nil
 }
 
-// knowledgeCounts is how many hosts and notes the local store holds.
-func knowledgeCounts(r store.Reader) (hosts, notes int) {
+// knowledgeCounts is how many hosts, notes and scopes of guidance the local store holds.
+func knowledgeCounts(r store.Reader) (hosts, notes, guidance int) {
 	hs, _ := r.ListKnowledgeHosts()
 	ns, _ := r.ListKnowledgeNotes()
-	return len(hs), len(ns)
+	gs, _ := r.ListGuidance()
+	return len(hs), len(ns), len(gs)
 }
 
 // hasKnowledgeStore reports whether this host has a knowledge store its agents may be told of: it is the home and
@@ -104,8 +105,8 @@ func (d *Daemon) hasKnowledgeStore(r store.Reader) bool {
 		return false
 	}
 	if local {
-		h, n := knowledgeCounts(r)
-		return h+n > 0
+		h, n, _ := knowledgeCounts(r)
+		return h+n > 0 // guidance alone reaches sessions by itself: no pointer to a store of servers and notes
 	}
 	d.kstate.mu.Lock()
 	defer d.kstate.mu.Unlock()
@@ -161,9 +162,9 @@ func (d *Daemon) knowledgeStatusInfo(r store.Reader) *v1.KnowledgeStatusInfo {
 		return &v1.KnowledgeStatusInfo{Reason: err.Error()}
 	}
 	if local {
-		hs, ns := knowledgeCounts(r)
+		hs, ns, gs := knowledgeCounts(r)
 		return &v1.KnowledgeStatusInfo{Home: d.hostName, IsHome: true, HasStore: hs+ns > 0, Reachable: true,
-			Hosts: int32(hs), Notes: int32(ns)}
+			Hosts: int32(hs), Notes: int32(ns), Guidance: int32(gs)}
 	}
 	d.kstate.mu.Lock()
 	defer d.kstate.mu.Unlock()
@@ -489,15 +490,15 @@ func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.Kn
 				Reason: "this host is not the home of the knowledge store (its `knowledge.home` is set)"}}), nil
 		}
 		owned, _ := r.HostOwned(a.Id)
-		hs, ns := knowledgeCounts(r)
+		hs, ns, gs := knowledgeCounts(r)
 		st := &v1.KnowledgeStatusInfo{Home: d.hostName, IsHome: true, Reachable: true}
 		switch {
 		case !owned:
 			st.Reason = "this host is not marked as owned on " + d.hostName + ": run `mesh host own` there (or pair it again with --owned) to let it use the knowledge"
-		case hs+ns == 0:
+		case hs+ns+gs == 0:
 			st.Reason = "the knowledge store on " + d.hostName + " is empty"
 		default:
-			st.HasStore, st.Hosts, st.Notes = true, int32(hs), int32(ns)
+			st.HasStore, st.Hosts, st.Notes, st.Guidance = hs+ns > 0, int32(hs), int32(ns), int32(gs)
 		}
 		return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: st}), nil
 	}

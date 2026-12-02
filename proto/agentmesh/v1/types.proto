@@ -803,7 +803,7 @@ message RemoteRun {
 
 // The store changed (metadata only).
 message KnowledgeChanged {
-  // "host" or "note".
+  // "host", "note" or "guidance" (name is then the scope).
   string kind = 1;
   string name = 2;
   bool deleted = 3;

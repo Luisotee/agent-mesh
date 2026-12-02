@@ -12,7 +12,7 @@ public interface KnowledgeChangedOrBuilder extends
 
   /**
    * <pre>
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -21,7 +21,7 @@ public interface KnowledgeChangedOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>

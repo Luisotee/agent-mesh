@@ -444,17 +444,20 @@ type KnowledgeStatusInfo struct {
 	Home string `protobuf:"bytes,1,opt,name=home,proto3" json:"home,omitempty"`
 	// True when this host is the home.
 	IsHome bool `protobuf:"varint,2,opt,name=is_home,json=isHome,proto3" json:"is_home,omitempty"`
-	// True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-	// lets this host use it. Agents are told of the store only then.
+	// True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+	// home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+	// sessions by itself.
 	HasStore bool `protobuf:"varint,3,opt,name=has_store,json=hasStore,proto3" json:"has_store,omitempty"`
 	// True when the home answered (always true on the home itself).
 	Reachable bool `protobuf:"varint,4,opt,name=reachable,proto3" json:"reachable,omitempty"`
 	// When the home was last reached, when it is not this host.
 	LastSeenAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
 	// Why there is no store, or why the home is not reachable, in words.
-	Reason        string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
-	Hosts         int32  `protobuf:"varint,7,opt,name=hosts,proto3" json:"hosts,omitempty"`
-	Notes         int32  `protobuf:"varint,8,opt,name=notes,proto3" json:"notes,omitempty"`
+	Reason string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Hosts  int32  `protobuf:"varint,7,opt,name=hosts,proto3" json:"hosts,omitempty"`
+	Notes  int32  `protobuf:"varint,8,opt,name=notes,proto3" json:"notes,omitempty"`
+	// How many scopes of guidance the store holds (guidance.proto).
+	Guidance      int32 `protobuf:"varint,9,opt,name=guidance,proto3" json:"guidance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -541,6 +544,13 @@ func (x *KnowledgeStatusInfo) GetHosts() int32 {
 func (x *KnowledgeStatusInfo) GetNotes() int32 {
 	if x != nil {
 		return x.Notes
+	}
+	return 0
+}
+
+func (x *KnowledgeStatusInfo) GetGuidance() int32 {
+	if x != nil {
+		return x.Guidance
 	}
 	return 0
 }
@@ -1687,7 +1697,7 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\x04body\x18\x03 \x01(\tR\x04body\x12\x14\n" +
 	"\x05kinds\x18\x04 \x03(\tR\x05kinds\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xff\x01\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9b\x02\n" +
 	"\x13KnowledgeStatusInfo\x12\x12\n" +
 	"\x04home\x18\x01 \x01(\tR\x04home\x12\x17\n" +
 	"\ais_home\x18\x02 \x01(\bR\x06isHome\x12\x1b\n" +
@@ -1697,7 +1707,8 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"lastSeenAt\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x14\n" +
 	"\x05hosts\x18\a \x01(\x05R\x05hosts\x12\x14\n" +
-	"\x05notes\x18\b \x01(\x05R\x05notes\".\n" +
+	"\x05notes\x18\b \x01(\x05R\x05notes\x12\x1a\n" +
+	"\bguidance\x18\t \x01(\x05R\bguidance\".\n" +
 	"\x16KnowledgeStatusRequest\x12\x14\n" +
 	"\x05local\x18\x01 \x01(\bR\x05local\"T\n" +
 	"\x17KnowledgeStatusResponse\x129\n" +

@@ -2660,7 +2660,7 @@ export const RemoteRunSchema: GenMessage<RemoteRun> = /*@__PURE__*/
  */
 export type KnowledgeChanged = Message$1<"agentmesh.v1.KnowledgeChanged"> & {
   /**
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    *
    * @generated from field: string kind = 1;
    */

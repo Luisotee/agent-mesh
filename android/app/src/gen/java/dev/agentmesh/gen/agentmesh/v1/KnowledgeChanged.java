@@ -26,7 +26,7 @@ public  final class KnowledgeChanged extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -38,7 +38,7 @@ public  final class KnowledgeChanged extends
   }
   /**
    * <pre>
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -51,7 +51,7 @@ public  final class KnowledgeChanged extends
   }
   /**
    * <pre>
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -65,7 +65,7 @@ public  final class KnowledgeChanged extends
   }
   /**
    * <pre>
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -76,7 +76,7 @@ public  final class KnowledgeChanged extends
   }
   /**
    * <pre>
-   * "host" or "note".
+   * "host", "note" or "guidance" (name is then the scope).
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -265,7 +265,7 @@ public  final class KnowledgeChanged extends
 
     /**
      * <pre>
-     * "host" or "note".
+     * "host", "note" or "guidance" (name is then the scope).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -277,7 +277,7 @@ public  final class KnowledgeChanged extends
     }
     /**
      * <pre>
-     * "host" or "note".
+     * "host", "note" or "guidance" (name is then the scope).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -290,7 +290,7 @@ public  final class KnowledgeChanged extends
     }
     /**
      * <pre>
-     * "host" or "note".
+     * "host", "note" or "guidance" (name is then the scope).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -305,7 +305,7 @@ public  final class KnowledgeChanged extends
     }
     /**
      * <pre>
-     * "host" or "note".
+     * "host", "note" or "guidance" (name is then the scope).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -318,7 +318,7 @@ public  final class KnowledgeChanged extends
     }
     /**
      * <pre>
-     * "host" or "note".
+     * "host", "note" or "guidance" (name is then the scope).
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>

@@ -131,7 +131,11 @@ func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (st
 		if ev.name == "PermissionRequest" {
 			timeout = PermissionTimeout
 		}
-		hooks[ev.name] = []hookGroup{{Matcher: ev.matcher, Hooks: []hookCommand{{Type: "command", Command: cmd, Timeout: timeout}}}}
+		cmds := []hookCommand{{Type: "command", Command: cmd, Timeout: timeout}}
+		if ev.name == "SessionStart" && len(hookArgv) > 0 {
+			cmds = append(cmds, guidanceHooks(hookArgv[0], flagValue(hookArgv, "--state"))...)
+		}
+		hooks[ev.name] = []hookGroup{{Matcher: ev.matcher, Hooks: cmds}}
 	}
 	// Every launch takes cross-session messages unprompted (the daemon writes its doorbells into the inbox socket),
 	// which beats the user's own value; only managed policy or a tightening repo overrides it (inboundSetting).
@@ -149,6 +153,25 @@ func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (st
 	}
 	b, err := json.Marshal(doc)
 	return string(b), err
+}
+
+// GuidanceTimeout bounds a guidance hook: the daemon gives the home host 8 s to answer.
+const GuidanceTimeout = 15
+
+// guidanceHooks are the SessionStart commands that put the user's guidance into the session's context, at its start
+// and again after a compaction, a /clear or a resume: the `all` part (the user's preferences) and the project part
+// (the repo's and its super projects' notes) apart, so each has a hook output's 10,000 characters to itself. The
+// daemon decides what this agent may be told.
+func guidanceHooks(mesh, stateDir string) []hookCommand {
+	var out []hookCommand
+	for _, part := range []string{"all", "project"} {
+		argv := []string{mesh, "guidance-hook", Kind}
+		if stateDir != "" {
+			argv = append(argv, "--state", stateDir)
+		}
+		out = append(out, hookCommand{Type: "command", Command: adapter.ShellQuote(append(argv, "--part", part)...), Timeout: GuidanceTimeout})
+	}
+	return out
 }
 
 func flagValue(argv []string, flag string) string {

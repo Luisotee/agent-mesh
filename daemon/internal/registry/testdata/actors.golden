@@ -20,9 +20,11 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/GetAgentProgress
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
+  /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/HoldPullRequest
   /agentmesh.v1.MeshService/ImportPeers
@@ -67,6 +69,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ResolveModel
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
+  /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
@@ -76,6 +79,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote
@@ -100,8 +104,10 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
+  /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListAgents
@@ -125,6 +131,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ResolveModel
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
+  /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RingAgent
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
@@ -132,6 +139,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/SSHSudo
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
+  /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SpawnAgent
   /agentmesh.v1.MeshService/StopAgent
   /agentmesh.v1.MeshService/StreamLog
@@ -143,6 +151,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/Hello
@@ -170,6 +179,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/Hello
@@ -223,10 +233,12 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetAgentProgress
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetSchedule
   /agentmesh.v1.MeshService/GetUsage
+  /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/HoldPullRequest
   /agentmesh.v1.MeshService/ImportPeers
@@ -283,6 +295,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ResolveModel
   /agentmesh.v1.MeshService/ResumeAgent
   /agentmesh.v1.MeshService/RetireAgent
+  /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RevokeDevice
   /agentmesh.v1.MeshService/RevokeSelf
   /agentmesh.v1.MeshService/RewindAgent
@@ -296,6 +309,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SetHostOwned
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
@@ -330,9 +344,11 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/GetAgentProgress
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
+  /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
+  /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListAgentCommands
@@ -371,14 +387,18 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/CreateGuestRun
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
+  /agentmesh.v1.MeshService/GetGuidance
+  /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListSecrets
+  /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
   /agentmesh.v1.MeshService/SSHSign
   /agentmesh.v1.MeshService/SSHSudo
+  /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote

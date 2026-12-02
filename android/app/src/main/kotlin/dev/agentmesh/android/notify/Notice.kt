@@ -6,7 +6,7 @@ import dev.agentmesh.gen.agentmesh.v1.Event
 /** What a notification is about; the host's `app.notify.events` setting names these (docs/apps.md, "Notifications"). */
 enum class NoticeKind(val key: String) {
     Input("input"), Plan("plan"), Question("question"), Report("report"), Failed("failed"), Exited("exited"), Limited("limited"), Error("error"),
-    Finished("finished"), Ready("ready"),
+    Finished("finished"), Ready("ready"), Guidance("guidance"),
 }
 
 /** Where an agent opens: its chat, its terminal, its messages, or its Details sheet (where its pull requests are). */

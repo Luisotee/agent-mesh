@@ -5364,7 +5364,7 @@ func (x *RemoteRun) GetCreatedAt() *timestamppb.Timestamp {
 // The store changed (metadata only).
 type KnowledgeChanged struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "host" or "note".
+	// "host", "note" or "guidance" (name is then the scope).
 	Kind          string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Deleted       bool   `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`

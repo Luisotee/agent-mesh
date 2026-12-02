@@ -80,8 +80,9 @@ message KnowledgeStatusInfo {
   string home = 1;
   // True when this host is the home.
   bool is_home = 2;
-  // True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-  // lets this host use it. Agents are told of the store only then.
+  // True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+  // home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+  // sessions by itself.
   bool has_store = 3;
   // True when the home answered (always true on the home itself).
   bool reachable = 4;
@@ -91,6 +92,8 @@ message KnowledgeStatusInfo {
   string reason = 6;
   int32 hosts = 7;
   int32 notes = 8;
+  // How many scopes of guidance the store holds (guidance.proto).
+  int32 guidance = 9;
 }
 
 message KnowledgeStatusRequest {

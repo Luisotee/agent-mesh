@@ -1579,7 +1579,9 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 			d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
 		}
 	}
-	if err := d.writeWorktreeFiles(ctx, a.Worktree, plan.WorktreeFiles); err != nil {
+	// An agy agent's guidance is a rules file of its worktree (agyGuidanceFiles): agy adds no hook's output to its context.
+	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
+	if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {
 		return "", err
 	}
 	labels := map[string]string{"agent": a.Id, "run": a.RunId, "name": a.Name}

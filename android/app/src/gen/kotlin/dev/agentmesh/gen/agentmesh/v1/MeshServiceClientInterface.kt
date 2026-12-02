@@ -583,6 +583,32 @@ public interface MeshServiceClientInterface {
   public suspend fun deleteKnowledgeNote(request: DeleteKnowledgeNoteRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteKnowledgeNoteResponse>
 
   /**
+   *  What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
+   *  groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
+   *  own session unless on a free model). Read on the home host, through the link when it is another. Its text is what
+   *  `mesh guidance-hook` puts into a session's context.
+   */
+  public suspend fun getGuidance(request: GetGuidanceRequest, headers: Headers = emptyMap()): ResponseMessage<GetGuidanceResponse>
+
+  /**
+   *  Set a scope's guidance, or append a paragraph to it. A root, worker or plain agent on a paid model may change the
+   *  `all` scope, its own repo's and its repo's groups'; the user any. Every change is a version (`mesh guidance log`),
+   *  and an agent's change is told to the user. The `all` scope reaches every agent, free models and reviewers
+   *  included: only how the user works goes there, never a host, address, private path, organisation or project fact.
+   */
+  public suspend fun setGuidance(request: SetGuidanceRequest, headers: Headers = emptyMap()): ResponseMessage<SetGuidanceResponse>
+
+  /**
+   *  The versions of a scope's guidance, newest first, each with its diff.
+   */
+  public suspend fun guidanceLog(request: GuidanceLogRequest, headers: Headers = emptyMap()): ResponseMessage<GuidanceLogResponse>
+
+  /**
+   *  Put a scope's guidance back to an earlier version, as a new version.
+   */
+  public suspend fun revertGuidance(request: RevertGuidanceRequest, headers: Headers = emptyMap()): ResponseMessage<RevertGuidanceResponse>
+
+  /**
    *  Read a file of this host to find what belongs in the knowledge store: its text comes back with likely secrets
    *  (keys, passwords, tokens) replaced by placeholders. Only the user and the setup run's root may call it.
    */

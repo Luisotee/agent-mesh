@@ -42,8 +42,9 @@ public interface KnowledgeStatusInfoOrBuilder extends
 
   /**
    * <pre>
-   * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-   * lets this host use it. Agents are told of the store only then.
+   * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+   * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+   * sessions by itself.
    * </pre>
    *
    * <code>bool has_store = 3 [json_name = "hasStore"];</code>
@@ -111,4 +112,14 @@ public interface KnowledgeStatusInfoOrBuilder extends
    * @return The notes.
    */
   int getNotes();
+
+  /**
+   * <pre>
+   * How many scopes of guidance the store holds (guidance.proto).
+   * </pre>
+   *
+   * <code>int32 guidance = 9 [json_name = "guidance"];</code>
+   * @return The guidance.
+   */
+  int getGuidance();
 }
