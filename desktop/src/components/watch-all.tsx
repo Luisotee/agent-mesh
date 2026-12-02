@@ -1,26 +1,23 @@
 import { Columns2, Eye } from 'lucide-react'
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { readTranscript } from '@/actions'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
-import { bucketOf, BUCKET_LABEL, waitingIds } from '@/buckets'
+import { bucketOf, waitingIds } from '@/buckets'
 import { useApp, useAppState, useHostState } from '@/context'
-import { ago, activityMs, dockTiles, sameTile, type Tile } from '@/dock'
-import { joinWaiting, repoName, roleLabel, statusSentence } from '@/derive'
+import { dockTiles, sameTile, type Tile } from '@/dock'
+import { joinWaiting } from '@/derive'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import { useHostViews, useNow, useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
-import { Chip, Chips } from '@/components/ui/chip'
 import type { HostRuntime } from '@/model'
 import type { HostState } from '@/store'
 import { fromTail } from '@/transcript'
 import { tailLines, type TailLine } from '@/watch'
 import { AnswerForm } from './messages-panel'
-import { AgentStateIcon } from './state-icon'
-import { ModelBadge } from './model-badge'
+import { CardFoot, CardProgress, CardStage, CardTitle, StageEdge } from './agent-card'
 
 /**
  * "Watch all": every live agent of the open runs on every host as a tile with its recent conversation, the ones that
@@ -33,6 +30,16 @@ export function WatchAll() {
   const now = useNow(5_000)
   // Every tile, a dismissed one included: here the user asked to see everything.
   const tiles = useMemo(() => dockTiles(views, { newTiles: {}, dismissed: {} }, now), [views, now])
+  // Esc closes it, unless it is typed in a field (an answer form) or something else already took the key.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target instanceof HTMLElement ? e.target : undefined
+      if (e.key !== 'Escape' || e.defaultPrevented || t?.closest('input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]')) return
+      app.openWatch(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [app])
   return (
     <section aria-label="Watch all" className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-2 border-b px-4 py-2.5">
@@ -45,7 +52,7 @@ export function WatchAll() {
       ) : (
         <ul aria-label="Agents" className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] gap-3 overflow-y-auto p-4">
           {tiles.map((t) => (
-            <GridTile key={t.key} tile={t} host={hosts.find((h) => h.info.id === t.hostId)} now={now} many={hosts.length > 1} />
+            <GridTile key={t.key} tile={t} host={hosts.find((h) => h.info.id === t.hostId)} many={hosts.length > 1} />
           ))}
         </ul>
       )}
@@ -85,7 +92,7 @@ function useStoreOf<T>(host: HostRuntime | undefined, select: (s: HostState) => 
   )
 }
 
-const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile; host?: HostRuntime; now: number; many: boolean }) {
+const GridTile = memo(function GridTile({ tile, host, many }: { tile: Tile; host?: HostRuntime; many: boolean }) {
   const app = useApp()
   const a = tile.agent
   const workers = useWorkersBusy(tile.hostId, a)
@@ -100,50 +107,43 @@ const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile;
   // The plans and questions of this agent that nobody has answered: answered here, in the tile.
   const asks = useMemo(() => joined.filter((w) => w.agent.id === a.id && w.message), [joined, a.id])
   const bucket = bucketOf(a, { waiting, pullRequests: pullRequests ?? {} })
-  const last = activityMs(a)
   const needs = a.state === AgentState.NEEDS_INPUT
   return (
-    <li aria-label={`${a.name} in the grid`} style={hueStyle(a.repo)} className={cn('relative flex min-h-48 flex-col overflow-hidden rounded-lg border bg-card', (needs || bucket === 'needs') && 'border-glow shadow-[0_0_0_3px] shadow-glow/25', bucket === 'failed' && 'border-destructive')}>
-      {/* The project's hue along the top, as on a dock tile; the border stays free for waiting and failed. */}
-      <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-identity" />
+    <li aria-label={`${a.name} in the grid`} style={hueStyle(a.repo)} className={cn('relative flex min-h-48 flex-col overflow-hidden rounded-lg border bg-card', (needs || bucket === 'needs') && 'border-glow shadow-[0_0_0_3px] shadow-glow/25')}>
+      <StageEdge tile={tile} />
       <header className="flex items-center gap-1.5 border-b px-3 py-2">
-        <AgentStateIcon hostId={tile.hostId} agent={a} />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
-        <Badge>{roleLabel(a)}</Badge>
+        <div className="min-w-0 flex-1"><CardTitle tile={tile} /></div>
         <Tip label="Show beside the open agent">
           <Button size="icon" variant="ghost" className="size-6" aria-label={`Pin ${a.name} as a split`} onClick={() => app.pinSplit(tile.hostId, a.id)}>
             <Columns2 className="size-3.5" />
           </Button>
         </Tip>
       </header>
-      <button
-        type="button"
-        aria-label={`Open ${a.name}`}
-        onClick={() => app.selectAgent(tile.hostId, a.id, a.state === AgentState.NEEDS_INPUT && a.needsInput > 0 && !waiting.has(a.id) ? 'terminal' : bucket === 'needs' && waiting.has(a.id) ? 'chat' : undefined)}
-        className="flex min-h-0 flex-1 flex-col gap-1 p-3 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ModelBadge kind={a.kind} model={a.model} effort={a.effort} />
-        <Chips>
-          <Chip>{repoName(a.repo)}</Chip>
-          {many && <Chip>{tile.hostName}</Chip>}
-          {tile.run && <Chip>{tile.run.title || tile.run.id}</Chip>}
-          <Chip>{BUCKET_LABEL[bucket]}</Chip>
-        </Chips>
-        {a.about && <span className="truncate text-xs text-muted-foreground">{a.about}</span>}
-        <span className="truncate text-xs">{tile.activity ? `Working: ${tile.activity}` : statusSentence(a, tile.wait, workers)}</span>
-        <ul aria-label="Recent" className="mt-1 flex flex-col gap-1 text-xs leading-snug">
-          {tail.lines.map((l) => (
-            <li key={l.id} className={cn('line-clamp-2', l.who === 'tools' && 'text-muted-foreground', l.who === 'you' && 'text-primary', l.who === 'mesh' && 'text-muted-foreground italic')}>
-              {WHO[l.who] && <span className="mr-1 font-semibold">{WHO[l.who]}:</span>}
-              {l.text}
-            </li>
-          ))}
-          {!tail.loaded && <li aria-label="Reading the conversation" role="status"><SkeletonLines lines={2} /></li>}
-          {tail.loaded && tail.lines.length === 0 && !tail.error && <li className="text-muted-foreground">Nothing said yet.</li>}
-          {tail.error && <li className="text-muted-foreground">{tail.error}</li>}
-        </ul>
-        <span className="mt-auto pt-1 text-xs text-muted-foreground">{last ? ago(last, now + tile.clockSkewMs) : ''}</span>
-      </button>
+      {/* The whole body opens the agent: a stretched button under the lines, so the stage word on top can be a link of its own. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <button
+          type="button"
+          aria-label={`Open ${a.name}`}
+          onClick={() => app.selectAgent(tile.hostId, a.id, a.state === AgentState.NEEDS_INPUT && a.needsInput > 0 && !waiting.has(a.id) ? 'terminal' : bucket === 'needs' && waiting.has(a.id) ? 'chat' : undefined)}
+          className="absolute inset-0 outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <div className="pointer-events-none flex min-h-0 flex-1 flex-col gap-1 p-3 [&_button]:pointer-events-auto">
+          <CardStage tile={tile} workers={workers} />
+          <CardProgress tile={tile} host={host} />
+          <ul aria-label="Recent" className="mt-1 flex flex-col gap-1 text-xs leading-snug">
+            {tail.lines.map((l) => (
+              <li key={l.id} className={cn('line-clamp-2', l.who === 'tools' && 'text-muted-foreground', l.who === 'you' && 'text-primary', l.who === 'mesh' && 'text-muted-foreground italic')}>
+                {WHO[l.who] && <span className="mr-1 font-semibold">{WHO[l.who]}:</span>}
+                {l.text}
+              </li>
+            ))}
+            {!tail.loaded && <li aria-label="Reading the conversation" role="status"><SkeletonLines lines={2} /></li>}
+            {tail.loaded && tail.lines.length === 0 && !tail.error && <li className="text-muted-foreground">Nothing said yet.</li>}
+            {tail.error && <li className="text-muted-foreground">{tail.error}</li>}
+          </ul>
+          <div className="mt-auto pt-1"><CardFoot tile={tile} many={many} /></div>
+        </div>
+      </div>
       {host && asks.map((w) => (
         <section key={w.message!.id} aria-label={`${w.kind === 'plan' ? 'Plan' : 'Question'} from ${a.name}`} className="flex flex-col gap-2 border-t border-state-needs p-3">
           <p className="line-clamp-6 text-xs leading-snug whitespace-pre-line">{w.message!.body}</p>
@@ -152,4 +152,4 @@ const GridTile = memo(function GridTile({ tile, host, now, many }: { tile: Tile;
       ))}
     </li>
   )
-}, (a, b) => a.host === b.host && a.now === b.now && a.many === b.many && sameTile(a.tile, b.tile))
+}, (a, b) => a.host === b.host && a.many === b.many && sameTile(a.tile, b.tile))
