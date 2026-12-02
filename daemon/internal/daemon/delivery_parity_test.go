@@ -403,7 +403,9 @@ func TestTheSocketLaneStepsAsideForASettingOrAHeldFrame(t *testing.T) {
 		if got := lines(t, log); len(got) != 1 || strings.HasPrefix(got[0], "frame:") {
 			t.Errorf("what the agent was given: %q", got)
 		}
-		if d := w.deliveries(t, run.Id, msg.Id); len(d) != 1 || d[0].Via != "turn" {
+		// Typed, so not "socket": "turn" when the hook is seen first, "screen" when the agent is already back at its
+		// prompt by the time the Enter was confirmed (the box is read after every typed line, which takes a moment).
+		if d := w.deliveries(t, run.Id, msg.Id); len(d) != 1 || (d[0].Via != "turn" && d[0].Via != "screen") {
 			t.Errorf("delivery events %+v", d)
 		}
 	})
@@ -453,7 +455,7 @@ func TestTheSocketLaneStepsAsideForASettingOrAHeldFrame(t *testing.T) {
 		if frames != 1 || typed != 2 {
 			t.Errorf("one frame (held) and two typed doorbells expected: %q", got)
 		}
-		if d := w.deliveries(t, run.Id, first.Id); len(d) != 1 || d[0].Via != "turn" || d[0].Tries != 2 {
+		if d := w.deliveries(t, run.Id, first.Id); len(d) != 1 || (d[0].Via != "turn" && d[0].Via != "screen") || d[0].Tries != 2 {
 			t.Errorf("first: %+v", d)
 		}
 		if d := w.deliveries(t, run.Id, second.Id); len(d) != 1 || d[0].Tries != 1 {
