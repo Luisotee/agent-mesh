@@ -210,7 +210,10 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		row := d.overviewAgent(a, wait, prs, reports[a.Id], stageFacts{user: userWaits[a.Id], reviewers: reviewers[a.Id]})
 		given, doorbellGivenUp := d.givenUpOf(a)
 		if doorbellGivenUp {
-			row.Now += ": " + givenUpText(given, now)
+			if row.Now != "" {
+				row.Now += ": "
+			}
+			row.Now += givenUpText(given, now)
 		}
 		for _, p := range prs {
 			op := &v1.OverviewPR{PullRequest: p, AgentName: a.Name, About: a.About}
