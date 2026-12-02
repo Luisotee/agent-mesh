@@ -25,10 +25,19 @@ class Tile(
     val skewMs: Long = 0,
     /** How many agents of its run this tile's agent waits on, when it is an idle lead ([workersBusy]). */
     val workers: Int = 0,
-)
+    /** Where the agent is in its work ([stageOf]), null when it is at rest, and what that was read from. */
+    val stage: Stage? = null,
+    val facts: StageFacts = StageFacts(),
+    /** The repo of its run's lead: a card names its own repo only when it differs. */
+    val leadRepo: String? = null,
+) {
+    fun withHost(hostId: String, hostName: String, skewMs: Long, workers: Int) = Tile(agent, run, activity, lastSent, hostId, hostName, skewMs, workers, stage, facts, leadRepo)
+}
+
+/** How urgent a tile is: what needs the user, then what is on its way to them, then what works, then what is over. */
+private fun Tile.rank() = stage?.rank ?: NO_STAGE_RANK
 
 private fun alive(a: Agent) = a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED
-private fun attention(a: Agent) = a.state == AgentState.AGENT_STATE_NEEDS_INPUT || a.state == AgentState.AGENT_STATE_ERROR || a.state == AgentState.AGENT_STATE_LIMITED
 private fun at(a: Agent) = if (a.hasLastActivity()) a.lastActivity.toMillis() else 0L
 
 /** An agent's last activity as epoch milliseconds in the host's clock (0 when it has none). */
@@ -44,21 +53,26 @@ fun activityAgo(a: Agent, skewMs: Long, now: Long): String {
 fun sentAgo(m: Message, skewMs: Long, now: Long): String = if (m.hasCreatedAt()) ago(m.createdAt.toMillis() - skewMs, now) else ""
 
 /** One host as the all-hosts dock needs it: its runs, agents and the messages the app has seen. */
-class DockHost(val hostId: String, val hostName: String, val skewMs: Long, val runs: Map<String, Run>, val agents: Map<String, Agent>, val messages: Map<String, Message>, val waits: Map<String, AgentWait> = emptyMap())
+class DockHost(
+    val hostId: String, val hostName: String, val skewMs: Long, val runs: Map<String, Run>, val agents: Map<String, Agent>, val messages: Map<String, Message>,
+    val waits: Map<String, AgentWait> = emptyMap(),
+    /** What waits on the user (the plans, questions and prompts: [waitingFor]). */
+    val asks: List<Waiting> = emptyList(),
+)
 
 /**
  * The dock of every host: the tiles of each, the ones that need the user first, then the rest by latest activity on the
  * phone's clock (each host's own is corrected by how far it is ahead), the host's name on each tile.
  */
 fun dockTilesAcross(hosts: List<DockHost>): List<Tile> {
-    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages).map { Tile(it.agent, it.run, it.activity, it.lastSent, h.hostId, h.hostName, h.skewMs, workersBusy(it.agent, h.agents.values, h.waits)) } }
+    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages, h.waits, h.asks).map { it.withHost(h.hostId, h.hostName, h.skewMs, workersBusy(it.agent, h.agents.values, h.waits)) } }
     return all.sortedWith(
-        compareBy<Tile> { if (attention(it.agent)) 0 else 1 }.thenByDescending { at(it.agent).let { t -> if (t > 0) t - it.skewMs else 0L } }.thenBy { it.agent.name }.thenBy { it.hostName },
+        compareBy<Tile> { it.rank() }.thenByDescending { at(it.agent).let { t -> if (t > 0) t - it.skewMs else 0L } }.thenBy { it.agent.name }.thenBy { it.hostName },
     )
 }
 
-/** A tile per live agent of the open runs: those that need the user first, then the rest by latest activity. */
-fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<String, Message>): List<Tile> {
+/** A tile per live agent of the open runs: the most urgent first (Needs you, Review and Checks, Building and Planning, a done one last), then by latest activity. */
+fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<String, Message>, waits: Map<String, AgentWait> = emptyMap(), asks: List<Waiting> = emptyList()): List<Tile> {
     val lastSent = HashMap<String, Message>()
     for (m in messages.values) {
         val from = m.from.id
@@ -66,12 +80,26 @@ fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<
         val had = lastSent[from]
         if (had == null || MessageOrder.compare(had, m) < 0) lastSent[from] = m
     }
+    // Each agent's report for its current task (done or failed, until a task or an answer comes after it).
+    val reports = HashMap<String, Message>()
+    for (m in messages.values.sortedWith(MessageOrder)) {
+        if (m.toId.isNotEmpty() && (m.type == MessageType.MESSAGE_TYPE_TASK || m.type == MessageType.MESSAGE_TYPE_ANSWER)) reports.remove(m.toId)
+        val from = m.from.id
+        if (from.isNotEmpty() && (m.type == MessageType.MESSAGE_TYPE_DONE || m.type == MessageType.MESSAGE_TYPE_FAILED)) reports[from] = m
+    }
+    val ask = HashMap<String, Waiting>()
+    for (w in asks) if (w.kind != WaitingKind.Pr) ask.putIfAbsent(w.agent.id, w)
+    val leadRepo = HashMap<String, String>()
+    for (a in agents.values) if (isLead(a)) leadRepo.putIfAbsent(a.runId, a.repo)
     val tiles = agents.values.mapNotNull { a ->
         val run = runs[a.runId]
         if (!alive(a) || run?.status == RunStatus.RUN_STATUS_CLOSED) null
-        else Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) a.stateDetail else "", lastSent[a.id])
+        else {
+            val facts = StageFacts(ask[a.id], waits[a.id], reports[a.id], helpersOf(a, agents.values))
+            Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) a.stateDetail else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId])
+        }
     }
-    return tiles.sortedWith(compareBy<Tile> { if (attention(it.agent)) 0 else 1 }.thenByDescending { at(it.agent) }.thenBy { it.agent.name })
+    return tiles.sortedWith(compareBy<Tile> { it.rank() }.thenByDescending { at(it.agent) }.thenBy { it.agent.name })
 }
 
 /** "sent a plan", for the last thing an agent said. */
