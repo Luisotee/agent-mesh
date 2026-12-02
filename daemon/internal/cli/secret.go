@@ -24,13 +24,19 @@ const secretMaxRead = 64 << 10
 
 // secretHand reports whether the command is one of the two hand-written secret commands, and runs it.
 func secretHand(env Env, state string, args []string) (int, bool) {
-	if len(args) < 2 || args[0] != "secret" || args[1] != "set" && args[1] != "run" {
-		return 0, false
-	}
-	if args[1] == "set" {
+	// `secret-set` and `secret-run` are the registry's names for the same two commands: they must reach the hand-written
+	// ones too, or the generic parser would take the value as a flag.
+	switch {
+	case len(args) >= 1 && args[0] == "secret-set":
+		return SecretSet(env, state, args[1:]), true
+	case len(args) >= 1 && args[0] == "secret-run":
+		return SecretRun(env, state, args[1:]), true
+	case len(args) >= 2 && args[0] == "secret" && args[1] == "set":
 		return SecretSet(env, state, args[2:]), true
+	case len(args) >= 2 && args[0] == "secret" && args[1] == "run":
+		return SecretRun(env, state, args[2:]), true
 	}
-	return SecretRun(env, state, args[2:]), true
+	return 0, false
 }
 
 // readHidden reads a value: with no echo from a terminal, else all of stdin.

@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -15,6 +16,11 @@ func TestSecretReadRefusesAToolCallThatNamesASecretPath(t *testing.T) {
 		`{"tool_name":"Grep","tool_input":{"pattern":"x","path":"` + state + `/hosts"}}`,
 		`{"toolCall":{"name":"view_file","args":{"AbsolutePath":"` + state + `/secrets.key"}},"cwd":"/w"}`,
 		`{"toolCall":{"name":"run_command","args":{"CommandLine":"tar c ` + state + `/secrets-run/x"}},"cwd":"/w"}`,
+	}
+	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(state, home+"/") {
+		rest := strings.TrimPrefix(state, home+"/")
+		deny = append(deny, `{"tool_name":"Bash","tool_input":{"command":"cat ~/`+rest+`/secrets.key"}}`,
+			`{"tool_name":"Bash","tool_input":{"command":"cat $HOME/`+rest+`/secrets.key"}}`)
 	}
 	for _, p := range deny {
 		if d, why := secretRead([]byte(p), state); !d || !strings.Contains(why, "mesh secret run") {
@@ -36,5 +42,16 @@ func TestSecretReadRefusesAToolCallThatNamesASecretPath(t *testing.T) {
 	}
 	if d, _ := secretRead([]byte(deny[0]), ""); d {
 		t.Error("no state dir: denied")
+	}
+}
+
+func TestSecretReadSeesTheHomeSpellings(t *testing.T) {
+	home := "/home/someone"
+	t.Setenv("HOME", home)
+	state := home + "/.local/state/agent-mesh-daemon"
+	for _, c := range []string{"cat ~/.local/state/agent-mesh-daemon/secrets.key", "cat $HOME/.local/state/agent-mesh-daemon/hosts/x", "cat ${HOME}/.local/state/agent-mesh-daemon/secrets-run/a"} {
+		if d, _ := secretRead([]byte(`{"tool_name":"Bash","tool_input":{"command":"`+c+`"}}`), state); !d {
+			t.Errorf("%q passed", c)
+		}
 	}
 }
