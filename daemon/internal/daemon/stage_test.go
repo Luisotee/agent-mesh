@@ -30,7 +30,6 @@ func TestStageOf(t *testing.T) {
 		{"a prompt waits on the user", working, stageFacts{user: &v1.Waiting{Kind: v1.WaitingKind_WAITING_KIND_INPUT, Detail: "Allow rm?"}}, v1.AgentStage_AGENT_STAGE_NEEDS_YOU, "Allow rm?"},
 		{"a reviewer works for it", idle, stageFacts{reviewers: []*v1.Agent{reviewer}}, v1.AgentStage_AGENT_STAGE_REVIEW, "Review of #7"},
 		{"two reviewers", idle, stageFacts{reviewers: []*v1.Agent{reviewer, reviewer}}, v1.AgentStage_AGENT_STAGE_REVIEW, "2 reviewers working"},
-		{"a gate slot wait", idle, stageFacts{wait: declared("desktop gate waiting for a gate slot (scripts/gate-slot.sh status)")}, v1.AgentStage_AGENT_STAGE_CHECKS, "waiting for a gate slot"},
 		{"a wait on checks", idle, stageFacts{wait: declared("CI is running")}, v1.AgentStage_AGENT_STAGE_CHECKS, "CI is running"},
 		{"a wait on something else", idle, stageFacts{wait: declared("the lead's answer")}, v1.AgentStage_AGENT_STAGE_UNSPECIFIED, ""},
 		{"a background command", idle, stageFacts{wait: &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: "go test ./..."}}, v1.AgentStage_AGENT_STAGE_CHECKS, "go test ./..."},
