@@ -9,7 +9,7 @@ import { jumpTo } from '@/model'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { usePolled } from '@/polled'
-import { shortName, STAGE_TONE, STAGE_WORD, stageNote, stageTarget, todoBar } from '@/stage'
+import { shortName, STAGE_TINT, STAGE_TONE, STAGE_WORD, stageNote, stageTarget, todoBar } from '@/stage'
 import { Tip } from '@/components/ui/tooltip'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
@@ -109,8 +109,10 @@ export function CardFoot({ tile, many }: { tile: Tile; many: boolean }) {
   )
 }
 
-/** The stage colour along the card's top edge, breathing while the agent works; the project's hue where it has no stage. */
-export function StageEdge({ tile }: { tile: Tile }) {
-  const tone = tile.stage ? STAGE_TONE[tile.stage] : undefined
-  return <span aria-hidden className={cn('absolute inset-x-0 top-0 h-0.5', tone?.bg ?? 'bg-identity', tile.agent.state === AgentState.WORKING && 'animate-working motion-reduce:animate-none')} />
+/**
+ * The stage's colour as a faint tint of the whole card; the project's hue where it has no stage (a lead). It sits under the card's
+ * lines (`-z-10`), so the card carries `isolate`. The state icon shows that the agent works.
+ */
+export function StageTint({ tile }: { tile: Tile }) {
+  return <span aria-hidden className={cn('pointer-events-none absolute inset-0 -z-10', tile.stage ? STAGE_TINT[tile.stage] : 'bg-identity/(--tint)')} />
 }

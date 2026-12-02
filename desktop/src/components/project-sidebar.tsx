@@ -707,7 +707,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
       onKeyDown={onKeyDown}
       className={cn(
         'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-identity',
-        selected && 'bg-accent shadow-[inset_2px_0_0_var(--hue,var(--primary))]',
+        selected && 'bg-identity/(--tint) hover:bg-identity/(--tint)',
         a.needsInput > 0 && 'bg-glow/10 ring-1 ring-glow/40',
       )}
     >
