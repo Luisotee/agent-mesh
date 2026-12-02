@@ -31,9 +31,16 @@ const claudeDirTries = 8
 // claudeDirUnanswered starts the detail of a Claude agent whose "Adding a new directory" dialog nobody answered.
 const claudeDirUnanswered = "Adding a new directory dialog not answered"
 
+// claudeDirPresses counts the presses given to one dialog: a launch with several folders shows one after another,
+// each with its own budget.
+type claudeDirPresses struct {
+	dir string
+	n   int
+}
+
 type claudeDirRuntime struct {
 	mu      sync.Mutex
-	presses map[string]int // terminal id → key presses given to the dialog now up
+	presses map[string]claudeDirPresses // terminal id → key presses given to the dialog now up
 }
 
 // claudeDirWaiting reports a Claude agent held by the dialog that the daemon did not (or could not) answer.
@@ -66,19 +73,26 @@ func (d *Daemon) settleClaudeDirs(ctx context.Context) {
 func (d *Daemon) claudeDirGate(ctx context.Context, a *v1.Agent) {
 	raw, err := d.readScreen(ctx, a.TerminalId)
 	dir, onYes, up := claude.AddDirDialog(opencode.ScreenLines(raw))
-	if err != nil && len(raw) == 0 {
+	if err != nil { // a partial read says nothing of whether the dialog is up
 		return
 	}
 	d.rt.claudeDirs.mu.Lock()
 	if d.rt.claudeDirs.presses == nil {
-		d.rt.claudeDirs.presses = map[string]int{}
+		d.rt.claudeDirs.presses = map[string]claudeDirPresses{}
 	}
-	tries := d.rt.claudeDirs.presses[a.TerminalId]
+	cur := d.rt.claudeDirs.presses[a.TerminalId]
+	if cur.dir != dir {
+		cur = claudeDirPresses{dir: dir}
+	}
+	tries := cur.n
 	switch {
 	case !up:
 		delete(d.rt.claudeDirs.presses, a.TerminalId)
-	case tries <= claudeDirTries:
-		d.rt.claudeDirs.presses[a.TerminalId]++
+	default:
+		if cur.n <= claudeDirTries {
+			cur.n++
+		}
+		d.rt.claudeDirs.presses[a.TerminalId] = cur
 	}
 	d.rt.claudeDirs.mu.Unlock()
 	if !up {
@@ -99,8 +113,7 @@ func (d *Daemon) claudeDirGate(ctx context.Context, a *v1.Agent) {
 	if reason != "" {
 		if !claudeDirWaiting(a) {
 			d.log.Warn("claude add-dir dialog left for a person", "agent", a.Name, "dir", dir, "reason", reason)
-			_ = d.applyCopilotEvents(ctx, a.Id, a.TerminalId, []*adapterv1.AgentEvent{{Time: timestamppb.New(d.now()),
-				Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: reason}}}})
+			d.claudeDirNeedsInput(ctx, a, reason)
 		}
 		return
 	}
@@ -162,4 +175,21 @@ func (d *Daemon) clearClaudeDirTerminal(terminalID string) {
 	d.rt.claudeDirs.mu.Lock()
 	delete(d.rt.claudeDirs.presses, terminalID)
 	d.rt.claudeDirs.mu.Unlock()
+}
+
+// claudeDirNeedsInput marks a still-starting agent as waiting for a person at the dialog. The state is checked in the
+// write: a dialog answered while the screen was read has let the SessionStart hook move the agent on already.
+func (d *Daemon) claudeDirNeedsInput(ctx context.Context, a *v1.Agent, reason string) {
+	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil || cur.State != v1.AgentState_AGENT_STATE_STARTING || cur.TerminalId != a.TerminalId {
+			return err
+		}
+		tx.Actor = &v1.Actor{Class: ClassOf(cur.Role), Id: cur.Id, Name: cur.Name, RunId: cur.RunId}
+		return d.applyEvents(tx, cur, []*adapterv1.AgentEvent{{Time: timestamppb.New(tx.Now()),
+			Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: reason}}}})
+	})
+	if err != nil && ctx.Err() == nil {
+		d.log.Warn("claude add-dir dialog", "agent", a.Name, "err", err)
+	}
 }
