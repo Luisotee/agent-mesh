@@ -414,6 +414,9 @@ func main() {
 			turnMu.Lock()
 			return l
 		}
+		if box && line != "" {
+			drawBox() // Claude Code clears its box when a line is submitted; the tty's echo would otherwise stay in it for the whole turn
+		}
 		run(line, next)
 		turnMu.Unlock()
 	}
