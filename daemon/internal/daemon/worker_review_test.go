@@ -78,6 +78,22 @@ func (a *authorWorld) doneBody(t *testing.T) string {
 	return body
 }
 
+// infoTo is the newest `[mesh reviews]` info the daemon sent an agent.
+func (a *authorWorld) infoTo(t *testing.T, id string) string {
+	t.Helper()
+	msgs, err := a.d.Store().Read(context.Background()).Inbox(id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := ""
+	for _, m := range msgs {
+		if m.Type == v1.MessageType_MESSAGE_TYPE_INFO && strings.HasPrefix(m.Body, "[mesh reviews]") {
+			body = m.Body
+		}
+	}
+	return body
+}
+
 func TestAWorkerAsksItsOwnPRsRoundFromItsWorktreeWithTheSizesTier(t *testing.T) {
 	t.Parallel()
 	a := startAuthor(t, "")
@@ -208,6 +224,10 @@ func TestAWorkersDoneCarriesItsRoundsAndVerdictsAndTheRootsVerdictStands(t *test
 	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "PR "+a.pr.url()+" opened")
 	if got := a.doneBody(t); !strings.Contains(got, "[mesh reviews] PR #7: NEEDS YOU: "+a.worker.Name+" asked no review round") {
 		t.Errorf("done without a round: %q", got)
+	}
+	// The worker is told too, with the command: the round is its own to ask (review.by worker), not its parent's.
+	if got := a.infoTo(t, a.worker.Id); !strings.Contains(got, "you asked no review round on it") || !strings.Contains(got, "mesh ask --review") {
+		t.Errorf("the worker's notice after a done without a round: %q", got)
 	}
 	// A done with no PR link gets no footer.
 	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "nothing to show")

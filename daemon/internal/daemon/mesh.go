@@ -809,7 +809,14 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if IsAgent(actor.Class) && req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE && to.Id != "" {
 			// A worker's done to its parent carries what its PR's review rounds found (reviewFooter).
 			if self, err := t.Reader.GetAgent(actor.Id); err == nil && to.Id == self.ParentId {
-				msgBody += d.reviewFooter(t.Reader, self, req.Msg.Body, facts)
+				footer, nudge := d.reviewFooter(t.Reader, self, req.Msg.Body, facts)
+				msgBody += footer
+				if nudge != "" {
+					// The worker asks its own round: it is told too, not only its parent (an info rings when it is idle).
+					if _, err := tellTx(t, self, nudge); err != nil {
+						return err
+					}
+				}
 			}
 		}
 		if !waitFor.IsZero() {
