@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"sort"
 	"strings"
 
@@ -92,4 +93,20 @@ func launchEnv(a *v1.Agent, env map[string]string) {
 			return
 		}
 	}
+}
+
+// reaperEnv turns off Claude Code's own low-memory kill of an agent's background commands unless `claude.bg_shell_reaper`
+// is true. Claude stops a background shell (a gate, a long test run) with SIGTERM when the host is short of memory,
+// whatever the gate queue admitted; the variable is read from the process environment at start, so it goes in the launch's
+// env, not in `--settings`. The queue's own brakes (scripts/gate-slot.sh) protect the host instead.
+func (d *Daemon) reaperEnv(ctx context.Context, a *v1.Agent, env map[string]string) {
+	if a.Kind != claude.Kind {
+		return
+	}
+	if v, err := d.Setting(d.store.Read(ctx), "claude.bg_shell_reaper"); err == nil {
+		if on, ok := v.(bool); ok && on {
+			return
+		}
+	}
+	env["CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP"] = "1"
 }

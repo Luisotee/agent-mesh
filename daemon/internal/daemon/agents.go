@@ -1517,6 +1517,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		}
 	}
 	launchEnv(a, env)
+	d.reaperEnv(ctx, a, env)
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
 		return nil, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
