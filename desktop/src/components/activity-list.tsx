@@ -19,6 +19,7 @@ const KIND: Record<string, string> = {
   error: 'Error',
   finished: 'Finished',
   ready: 'Ready to merge',
+  guidance: 'Guidance changed',
 }
 
 const clock = (at: number) => (at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')

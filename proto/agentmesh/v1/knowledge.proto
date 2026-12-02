@@ -91,6 +91,8 @@ message KnowledgeStatusInfo {
   string reason = 6;
   int32 hosts = 7;
   int32 notes = 8;
+  // How many scopes of guidance the store holds (guidance.proto).
+  int32 guidance = 9;
 }
 
 message KnowledgeStatusRequest {

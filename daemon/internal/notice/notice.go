@@ -24,6 +24,8 @@ const (
 	Finished = "finished"
 	// Ready: a pull request is ready to merge where the user merges, or is one the user holds.
 	Ready = "ready"
+	// Guidance: an agent changed the user's guidance (`mesh guidance log` shows it, `mesh guidance revert` undoes it).
+	Guidance = "guidance"
 )
 
 // The screen a notification opens, as the apps name their tabs.

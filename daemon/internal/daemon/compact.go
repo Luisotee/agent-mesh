@@ -545,6 +545,8 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	model, effort := compactTarget(a)
 	env := d.cliBaseEnv()
+	// The user's own guidance hook would take this headless turn for the user's session: it is the agent's.
+	env[client.NoGuidanceEnv] = "1"
 	// The session runs on the model compactTarget picked (a pending reopen may change it), so that is the model asked about.
 	onTarget := proto.Clone(a).(*v1.Agent)
 	onTarget.Model = model

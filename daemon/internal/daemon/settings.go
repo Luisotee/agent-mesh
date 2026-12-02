@@ -227,7 +227,7 @@ var agentBarredSettings = map[string]bool{
 var userOnlySettings = map[string]bool{
 	"private.files":    true, // the files naming the user's servers or credentials, an import source now (knowledge.go)
 	"knowledge.home":   true, // which host keeps the user's knowledge store (knowledge_store.go): an agent that could set it could point every host at a host of its own
-	"preferences.file": true, // the file every agent is told to read as the user's preferences
+	"preferences.file": true, // the older preferences file, an import source for the guidance's `all` scope now
 }
 
 func (d *Daemon) hostOnly(ctx context.Context, key string) error {
