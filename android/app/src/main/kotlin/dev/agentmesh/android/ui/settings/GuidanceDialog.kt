@@ -58,6 +58,8 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
     var note by remember(scope) { mutableStateOf("") }
     var busy by remember(scope) { mutableStateOf(false) }
     var again by remember(scope) { mutableIntStateOf(0) }
+    // A failed read leaves the box empty: saving then would replace guidance nobody has seen, so it stays locked until a read works.
+    var loadFailed by remember(scope) { mutableStateOf(false) }
     val coroutines = rememberCoroutineScope()
     LaunchedEffect(scope, again) {
         try {
@@ -65,11 +67,13 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
             versions = v
             text = v.firstOrNull()?.body ?: ""
             error = ""
+            loadFailed = false
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             error = say(e)
             versions = emptyList()
+            loadFailed = true
         }
     }
     val current = versions?.firstOrNull()?.body ?: ""
@@ -109,13 +113,13 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
                 } else {
                     OutlinedTextField(
                         text, { text = it; note = "" }, Modifier.fillMaxWidth().testTag("guidance-text"), label = { Text("Guidance (Markdown)") },
-                        readOnly = !canEdit, minLines = 4,
+                        readOnly = !canEdit || loadFailed, minLines = 4,
                     )
                     if (canEdit) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                         if (note.isNotEmpty()) Text(note, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(
                             onClick = { write({ runtime.awaitApi().setGuidance(scope, text.trim()) }, "Saved.") },
-                            enabled = !busy && text.trim() != current.trim(), modifier = Modifier.heightIn(min = 44.dp).testTag("guidance-save"),
+                            enabled = !busy && !loadFailed && text.trim() != current.trim(), modifier = Modifier.heightIn(min = 44.dp).testTag("guidance-save"),
                         ) { Text("Save") }
                     }
                     if (error.isNotEmpty()) Text(error, Modifier.testTag("guidance-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
