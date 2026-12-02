@@ -60,6 +60,8 @@ message KnowledgeHost {
   KnowledgeOwner owner = 12;
   // The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
   string org = 13;
+  // The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+  string sudo_secret = 14;
 }
 
 // A piece of guidance that is not a host: how the user wants something done, an account layout, a convention.

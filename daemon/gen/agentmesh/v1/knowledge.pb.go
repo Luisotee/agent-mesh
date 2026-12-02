@@ -224,7 +224,9 @@ type KnowledgeHost struct {
 	// Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
 	Owner KnowledgeOwner `protobuf:"varint,12,opt,name=owner,proto3,enum=agentmesh.v1.KnowledgeOwner" json:"owner,omitempty"`
 	// The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
-	Org           string `protobuf:"bytes,13,opt,name=org,proto3" json:"org,omitempty"`
+	Org string `protobuf:"bytes,13,opt,name=org,proto3" json:"org,omitempty"`
+	// The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+	SudoSecret    string `protobuf:"bytes,14,opt,name=sudo_secret,json=sudoSecret,proto3" json:"sudo_secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -346,6 +348,13 @@ func (x *KnowledgeHost) GetOwner() KnowledgeOwner {
 func (x *KnowledgeHost) GetOrg() string {
 	if x != nil {
 		return x.Org
+	}
+	return ""
+}
+
+func (x *KnowledgeHost) GetSudoSecret() string {
+	if x != nil {
+		return x.SudoSecret
 	}
 	return ""
 }
@@ -1652,7 +1661,7 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\x05about\x18\x04 \x01(\tR\x05about\">\n" +
 	"\x10KnowledgeProject\x12\x12\n" +
 	"\x04repo\x18\x01 \x01(\tR\x04repo\x12\x16\n" +
-	"\x06deploy\x18\x02 \x01(\tR\x06deploy\"\xbf\x03\n" +
+	"\x06deploy\x18\x02 \x01(\tR\x06deploy\"\xe0\x03\n" +
 	"\rKnowledgeHost\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
@@ -1669,7 +1678,9 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12:\n" +
 	"\bprojects\x18\v \x03(\v2\x1e.agentmesh.v1.KnowledgeProjectR\bprojects\x122\n" +
 	"\x05owner\x18\f \x01(\x0e2\x1c.agentmesh.v1.KnowledgeOwnerR\x05owner\x12\x10\n" +
-	"\x03org\x18\r \x01(\tR\x03org\"\x9e\x01\n" +
+	"\x03org\x18\r \x01(\tR\x03org\x12\x1f\n" +
+	"\vsudo_secret\x18\x0e \x01(\tR\n" +
+	"sudoSecret\"\x9e\x01\n" +
 	"\rKnowledgeNote\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05about\x18\x02 \x01(\tR\x05about\x12\x12\n" +

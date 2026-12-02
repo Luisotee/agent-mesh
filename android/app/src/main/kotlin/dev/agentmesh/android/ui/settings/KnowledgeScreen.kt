@@ -187,7 +187,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                         "knowledge-secret-${s.name}", s.name, s.about,
                         listOfNotNull(
                             s.kind,
-                            s.sshHost.takeIf { it.isNotEmpty() }?.let { if (s.sshConfirmed) "ssh to $it" else "ssh to $it: confirm again" },
+                            s.sshHost.takeIf { it.isNotEmpty() }?.let { (if (s.kind == "sudo") "sudo on $it" else "ssh to $it") + if (s.sshConfirmed) "" else ": confirm again" },
                             s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
                             s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
                         ),
@@ -357,7 +357,7 @@ private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: ()
     FormDialog(
         if (initial != null) "Replace the value of ${initial.name}" else "Add a secret",
         "The value is kept encrypted on the host that holds your knowledge and is never shown again. Agents use it through the host; they never read it.",
-        valid = slug.matches(name) && value.length >= 8, onClose = onClose,
+        valid = slug.matches(name) && value.length >= (if (kind == "sudo") 1 else 8), onClose = onClose,
         save = {
             runtime.awaitApi().setSecret(name, kind, about.trim(), value)
             value = ""
@@ -367,11 +367,11 @@ private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: ()
         Field("Name (lowercase, digits, dashes)", name, { name = it }, "knowledge-name", enabled = initial == null)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Kind", style = MaterialTheme.typography.bodySmall)
-            listOf("env", "file").forEach { k ->
+            listOf("env", "file", "sudo").forEach { k ->
                 OutlinedButton(onClick = { kind = k }, enabled = initial == null && kind != k, modifier = Modifier.heightIn(min = 44.dp).testTag("knowledge-kind-$k")) { Text(k) }
             }
         }
         Field("About", about, { about = it }, "knowledge-about")
-        Field("Value (at least 8 characters)", value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
+        Field(if (kind == "sudo") "Sudo password (one line; confirm it for its host with mesh secret policy --ssh-host on the home host)" else "Value (at least 8 characters)", value, { value = it }, "knowledge-value", password = kind != "file", singleLine = kind != "file")
     }
 }

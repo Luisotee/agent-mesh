@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/secrets.proto.
  */
 export const file_agentmesh_v1_secrets: GenFile = /*@__PURE__*/
-  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxIu8CCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCSIwChJMaXN0U2VjcmV0c1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJIkAKE0xpc3RTZWNyZXRzUmVzcG9uc2USKQoHc2VjcmV0cxgBIAMoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIsUBChBTZXRTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWFib3V0GAQgASgJEg0KBXZhbHVlGAUgASgMEhcKCWZyb21fZmlsZRgGIAEoCUIEmLUYARIRCglmcm9tX3NjYW4YByABKAkSEgoKcGFzc3BocmFzZRgIIAEoDBIOCgZzb3VyY2UYCSABKAkiSwoRU2V0U2VjcmV0UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8SDAoEbm90ZRgCIAEoCSJMChNEZWxldGVTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIkChREZWxldGVTZWNyZXRSZXNwb25zZRIMCgRuYW1lGAEgASgJIq4BChZTZXRTZWNyZXRQb2xpY3lSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRINCgVhbGxvdxgDIAMoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWtpbmRzGAYgAygJEhAKCHNzaF9ob3N0GAcgASgJEg0KBWFib3V0GAggASgJIkMKF1NldFNlY3JldFBvbGljeVJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIkcKE1NTSFB1YmxpY0tleVJlcXVlc3QSDAoEaG9zdBgBIAEoCRIUCgxvbl9iZWhhbGZfb2YYAiABKAkSDAoEa2luZBgDIAEoCSJsChRTU0hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJImwKDlNTSFNpZ25SZXF1ZXN0EgwKBGhvc3QYASABKAkSCwoDa2V5GAIgASgMEgwKBGRhdGEYAyABKAwSDQoFZmxhZ3MYBCABKA0SFAoMb25fYmVoYWxmX29mGAUgASgJEgwKBGtpbmQYBiABKAkiPQoPU1NIU2lnblJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIMCgRibG9iGAIgASgMEgwKBHJlc3QYAyABKAwiVgoUUnVuV2l0aFNlY3JldFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRhcmd2GAIgAygJEhQKDG9uX2JlaGFsZl9vZhgDIAEoCRIMCgRraW5kGAQgASgJImcKFVJ1bldpdGhTZWNyZXRSZXNwb25zZRIOCgZzdGRvdXQYASABKAwSDgoGc3RkZXJyGAIgASgMEgwKBGRvbmUYAyABKAgSEQoJZXhpdF9jb2RlGAQgASgFEg0KBWVycm9yGAUgASgJYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxIu8CCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCSIwChJMaXN0U2VjcmV0c1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJIkAKE0xpc3RTZWNyZXRzUmVzcG9uc2USKQoHc2VjcmV0cxgBIAMoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIsUBChBTZXRTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWFib3V0GAQgASgJEg0KBXZhbHVlGAUgASgMEhcKCWZyb21fZmlsZRgGIAEoCUIEmLUYARIRCglmcm9tX3NjYW4YByABKAkSEgoKcGFzc3BocmFzZRgIIAEoDBIOCgZzb3VyY2UYCSABKAkiSwoRU2V0U2VjcmV0UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8SDAoEbm90ZRgCIAEoCSJMChNEZWxldGVTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIkChREZWxldGVTZWNyZXRSZXNwb25zZRIMCgRuYW1lGAEgASgJIq4BChZTZXRTZWNyZXRQb2xpY3lSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRINCgVhbGxvdxgDIAMoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWtpbmRzGAYgAygJEhAKCHNzaF9ob3N0GAcgASgJEg0KBWFib3V0GAggASgJIkMKF1NldFNlY3JldFBvbGljeVJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIkcKE1NTSFB1YmxpY0tleVJlcXVlc3QSDAoEaG9zdBgBIAEoCRIUCgxvbl9iZWhhbGZfb2YYAiABKAkSDAoEa2luZBgDIAEoCSJsChRTU0hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJImwKDlNTSFNpZ25SZXF1ZXN0EgwKBGhvc3QYASABKAkSCwoDa2V5GAIgASgMEgwKBGRhdGEYAyABKAwSDQoFZmxhZ3MYBCABKA0SFAoMb25fYmVoYWxmX29mGAUgASgJEgwKBGtpbmQYBiABKAkiPQoPU1NIU2lnblJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIMCgRibG9iGAIgASgMEgwKBHJlc3QYAyABKAwiVgoUUnVuV2l0aFNlY3JldFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRhcmd2GAIgAygJEhQKDG9uX2JlaGFsZl9vZhgDIAEoCRIMCgRraW5kGAQgASgJImcKFVJ1bldpdGhTZWNyZXRSZXNwb25zZRIOCgZzdGRvdXQYASABKAwSDgoGc3RkZXJyGAIgASgMEgwKBGRvbmUYAyABKAgSEQoJZXhpdF9jb2RlGAQgASgFEg0KBWVycm9yGAUgASgJIlMKDlNTSFN1ZG9SZXF1ZXN0EgwKBGhvc3QYASABKAkSDwoHY29tbWFuZBgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJhCg9TU0hTdWRvUmVzcG9uc2USDgoGc3Rkb3V0GAEgASgMEg4KBnN0ZGVychgCIAEoDBIMCgRkb25lGAMgASgIEhEKCWV4aXRfY29kZRgEIAEoBRINCgVlcnJvchgFIAEoCWIGcHJvdG8z", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * What a secret is and what may use it, never its value.
@@ -29,8 +29,8 @@ export type SecretInfo = Message<"agentmesh.v1.SecretInfo"> & {
   name: string;
 
   /**
-   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-   * given in an environment variable).
+   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+   * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
    *
    * @generated from field: string kind = 2;
    */
@@ -84,8 +84,8 @@ export type SecretInfo = Message<"agentmesh.v1.SecretInfo"> & {
   fingerprint: string;
 
   /**
-   * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-   * for: `user@address:port`. Signing refuses once the host's entry says another.
+   * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+   * was confirmed for: `user@address:port`. Signing (or sudo) refuses once the host's entry says another.
    *
    * @generated from field: string ssh_host = 10;
    */
@@ -208,7 +208,7 @@ export type SetSecretRequest = Message<"agentmesh.v1.SetSecretRequest"> & {
   name: string;
 
   /**
-   * `ssh_key`, `file` or `env`.
+   * `ssh_key`, `file`, `env` or `sudo`.
    *
    * @generated from field: string kind = 3;
    */
@@ -220,7 +220,7 @@ export type SetSecretRequest = Message<"agentmesh.v1.SetSecretRequest"> & {
   about: string;
 
   /**
-   * The value: at least 8 bytes, at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
+   * The value: at least 8 bytes (a `sudo` password: at least 1, at most 1 KiB, one trailing newline dropped), at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
    *
    * @generated from field: bytes value = 5;
    */
@@ -371,7 +371,8 @@ export type SetSecretPolicyRequest = Message<"agentmesh.v1.SetSecretPolicyReques
   kinds: string[];
 
   /**
-   * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+   * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+   * they are now.
    *
    * @generated from field: string ssh_host = 7;
    */
@@ -638,4 +639,88 @@ export type RunWithSecretResponse = Message<"agentmesh.v1.RunWithSecretResponse"
  */
 export const RunWithSecretResponseSchema: GenMessage<RunWithSecretResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_secrets, 14);
+
+/**
+ * Run a command as root on a knowledge host with its sudo password. The home host's meshd opens the ssh connection
+ * itself (the host's ssh key, the host key checked against the home user's known_hosts) and runs
+ * `sudo -S -p '' -- sh -c 'exec </dev/null; <command>'` with the password as the channel's only input: it never reaches
+ * the caller's host, an argument, a log or the output (redacted as `[secret:<name>]` all the same).
+ *
+ * @generated from message agentmesh.v1.SSHSudoRequest
+ */
+export type SSHSudoRequest = Message<"agentmesh.v1.SSHSudoRequest"> & {
+  /**
+   * A host of the knowledge store with an ssh key and a sudo password confirmed for it.
+   *
+   * @generated from field: string host = 1;
+   */
+  host: string;
+
+  /**
+   * The command, as a shell line (`sh -c`). It gets no stdin.
+   *
+   * @generated from field: string command = 2;
+   */
+  command: string;
+
+  /**
+   * @generated from field: string on_behalf_of = 3;
+   */
+  onBehalfOf: string;
+
+  /**
+   * The CLI kind of that agent (counts only from a paired host).
+   *
+   * @generated from field: string kind = 4;
+   */
+  kind: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.SSHSudoRequest.
+ * Use `create(SSHSudoRequestSchema)` to create a new message.
+ */
+export const SSHSudoRequestSchema: GenMessage<SSHSudoRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 15);
+
+/**
+ * One piece of the output, or the end: exactly one of the three is set.
+ *
+ * @generated from message agentmesh.v1.SSHSudoResponse
+ */
+export type SSHSudoResponse = Message<"agentmesh.v1.SSHSudoResponse"> & {
+  /**
+   * @generated from field: bytes stdout = 1;
+   */
+  stdout: Uint8Array;
+
+  /**
+   * @generated from field: bytes stderr = 2;
+   */
+  stderr: Uint8Array;
+
+  /**
+   * @generated from field: bool done = 3;
+   */
+  done: boolean;
+
+  /**
+   * @generated from field: int32 exit_code = 4;
+   */
+  exitCode: number;
+
+  /**
+   * Why the command did not run or was stopped, when it was.
+   *
+   * @generated from field: string error = 5;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.SSHSudoResponse.
+ * Use `create(SSHSudoResponseSchema)` to create a new message.
+ */
+export const SSHSudoResponseSchema: GenMessage<SSHSudoResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 16);
 
