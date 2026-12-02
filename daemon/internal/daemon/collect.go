@@ -144,6 +144,21 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 		if !a.Collected || ctx.Err() != nil {
 			continue
 		}
+		// A review past its deadline keeps what its silent members last said, read before the write that settles them
+		// (the write holds the store's one writer).
+		partials := map[string]string{}
+		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Deadline != nil && !now.Before(a.Deadline.AsTime()) {
+			for _, m := range a.Members {
+				if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING || m.AgentId == "" {
+					continue
+				}
+				if ag, err := d.getAgent(r, m.AgentId); err == nil && !stopped(ag) {
+					if text := d.partialAnswer(ctx, ag); text != "" {
+						partials[m.AgentId] = text
+					}
+				}
+			}
+		}
 		var ring *v1.Message
 		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAsk(a.Id)
@@ -182,6 +197,10 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 					waited := cur.Deadline.AsTime().Sub(cur.CreatedAt.AsTime()).Round(time.Second)
 					m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "timeout",
 						fmt.Sprintf("not answered within %s (ask.timeout)", waited)
+					if text := partials[m.AgentId]; text != "" {
+						m.Type, m.Text = "partial", text
+						m.Line = fmt.Sprintf("did not finish within %s (ask.timeout): its last words are kept, partial", waited)
+					}
 					changed = true
 				}
 			}
