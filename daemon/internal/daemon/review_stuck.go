@@ -54,7 +54,11 @@ func stuckMember(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, after time.Duration,
 func (d *Daemon) lastOutputOf(a *v1.Agent) time.Time {
 	d.rt.mu.Lock()
 	defer d.rt.mu.Unlock()
-	return d.rt.lastOutput[a.TerminalId]
+	out := d.rt.lastOutput[a.TerminalId]
+	if out.Before(d.startedAt) {
+		out = d.startedAt // the watch has not reported this terminal since meshd started: its quiet starts then, not at the epoch
+	}
+	return out
 }
 
 // troubleCfg is the windows memberTrouble judges by; a zero one is off.

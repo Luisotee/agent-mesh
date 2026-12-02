@@ -94,7 +94,7 @@ func (d *Daemon) openCodeCompactAt(ctx context.Context, r store.Reader) int32 {
 // weak in the long tool loops of a big or risky review (a free model worked 30 minutes on a relay step and wrote
 // nothing), so such a review takes the next family when the paid models are held, and a free model only when the chain
 // has no paid one at all.
-func (d *Daemon) dropFreeKeepPaid(chain []string) []string {
+func (d *Daemon) dropFreeKeepPaid(chain []string, usable func(string) bool) []string {
 	d.rt.openCode.mu.Lock()
 	free := make(map[string]bool, len(d.rt.openCode.freeModels))
 	for _, m := range d.rt.openCode.freeModels {
@@ -103,7 +103,7 @@ func (d *Daemon) dropFreeKeepPaid(chain []string) []string {
 	d.rt.openCode.mu.Unlock()
 	var paid []string
 	for _, m := range chain {
-		if free[m] || m == opencode.FreeFamily || strings.HasSuffix(m, "-free") {
+		if free[m] || m == opencode.FreeFamily || strings.HasSuffix(m, "-free") || (usable != nil && !usable(m)) {
 			continue
 		}
 		paid = append(paid, m)

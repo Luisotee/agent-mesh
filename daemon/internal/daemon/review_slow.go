@@ -48,7 +48,7 @@ func (d *Daemon) nudgeSlowReviewers(ctx context.Context) {
 				continue
 			}
 			ag, err := d.getAgent(r, m.AgentId)
-			if err != nil || stopped(ag) || ag.State == v1.AgentState_AGENT_STATE_LIMITED || ag.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {
+			if err != nil || stopped(ag) || ag.State != v1.AgentState_AGENT_STATE_WORKING { // not one that is idle, failed, limited or at a prompt: those are replaced or settled elsewhere
 				continue
 			}
 			since := ask.CreatedAt.AsTime()
@@ -61,12 +61,15 @@ func (d *Daemon) nudgeSlowReviewers(ctx context.Context) {
 			if _, done := d.reviewNudged.LoadOrStore(ask.Id+"/"+ag.Id, true); done {
 				continue
 			}
-			d.nudgeReviewer(ctx, ask.Id, ag.Id, soft)
+			if !d.nudgeReviewer(ctx, ask.Id, ag.Id, soft) {
+				d.reviewNudged.Delete(ask.Id + "/" + ag.Id) // the write failed: the next pass tries again
+			}
 		}
 	}
 }
 
-func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft time.Duration) {
+// nudgeReviewer reports whether it is done with this reviewer (told, or nothing left to tell); false means try again.
+func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft time.Duration) bool {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
@@ -99,12 +102,13 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 		if ctx.Err() == nil {
 			d.log.Warn("asking a slow reviewer for its findings", "agent", agentID, "err", err)
 		}
-		return
+		return ctx.Err() != nil
 	}
 	if told != nil && d.notify != nil {
 		d.notify(told.ToId)
 	}
 	d.deliverSoon(agentID)
+	return true
 }
 
 const (
