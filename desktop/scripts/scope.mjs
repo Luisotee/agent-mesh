@@ -9,7 +9,7 @@
 // A change to the build, the config, the generated code, the harness, `proto/` or `shared/` runs everything; so does
 // `--full` or GATES_SCOPE=full. A file the e2e table (e2e/scope.json) doesn't know runs every e2e file.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 const here = path.resolve(import.meta.dirname, '..')
@@ -42,32 +42,54 @@ function relevant(file) {
   return null
 }
 
-export function scope(files, table, isFull = false) {
+/** The non-test source files that import `file` (one hop, by the name of the module in the import path). */
+function importersOf(file, sourceFiles) {
+  const stem = path.basename(file).replace(/\.[cm]?tsx?$/, '')
+  const re = new RegExp(`from '(?:\\.{1,2}/)(?:[\\w./-]*/)?${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`)
+  return sourceFiles.filter((f) => f !== file && re.test(readFileSync(path.join(here, f), 'utf8')))
+}
+
+function listSources(dir = '') {
+  const out = []
+  for (const name of readdirSync(path.join(here, dir || '.'))) {
+    const rel = dir ? `${dir}/${name}` : name
+    if (name === 'gen' || name === 'node_modules') continue
+    if (statSync(path.join(here, rel)).isDirectory()) { if (!dir || dir === 'src' || dir.startsWith('src/') || dir === 'electron') out.push(...listSources(rel)) }
+    else if (/^(src|electron)\//.test(rel) && /\.[cm]?tsx?$/.test(rel) && !/\.test\.tsx?$/.test(rel)) out.push(rel)
+  }
+  return out
+}
+
+export function scope(files, table, isFull = false, sourceFiles = listSources('src').concat(listSources('electron'))) {
   const rel = files.map(relevant).filter((f) => f !== null)
   if (isFull) return { unit: 'full', e2e: 'full', why: 'full requested' }
   if (rel.length === 0) return { unit: 'none', e2e: 'none', why: 'no file of desktop/, proto/ or shared/ changed' }
   const everything = [
     '../proto/**', '../shared/**', 'package.json', 'pnpm-*.yaml', 'vite.config.ts', 'vitest.*.config.ts', 'tsconfig*.json',
-    'electron/tsconfig.json', 'buf.gen.yaml', 'src/gen/**', 'src/test-setup.ts', 'scripts/**', 'e2e/harness.ts',
-    'e2e/electron.ts', 'e2e/global-setup.ts', 'e2e/scope.json', 'electron-builder*', 'build/**', 'index.html',
+    'electron/tsconfig.json', 'buf.gen.yaml', 'src/gen/**', 'src/test-setup.ts', 'scripts/**', 'e2e/scope.json', 'electron-builder*', 'build/**', 'index.html',
   ]
   const known = (f) => /^(src|electron|e2e)\//.test(f) || /\.md$/.test(f) || matches(everything, f)
   const wide = rel.find((f) => matches(everything, f) || !known(f))
   if (wide) return { unit: 'full', e2e: 'full', why: `${wide} changes the build, the config or shared code` }
+  const helper = rel.find((f) => /^e2e\/[^/]+\.ts$/.test(f) && !/\.(e2e|shots)\.ts$/.test(f))
   const docs = (f) => /\.md$/.test(f)
   const unitTest = (f) => /\.test\.tsx?$/.test(f)
   const source = rel.filter((f) => !docs(f) && !unitTest(f) && (f.startsWith('src/') || f.startsWith('electron/')))
   const e2eTests = rel.filter((f) => /^e2e\/[^/]+\.e2e\.ts$/.test(f)).map((f) => path.basename(f))
   const unit = rel.some((f) => !docs(f)) ? 'changed' : 'none'
+  if (helper) return { unit, e2e: 'full', why: `${helper} is shared by every e2e file` }
   if (source.length === 0 && e2eTests.length === 0) return { unit, e2e: 'none', why: 'no app source or e2e test changed' }
   const run = new Set(e2eTests)
   if (source.length) {
     run.add(table.smoke)
     for (const f of source) {
-      if (matches(table.core, f)) return { unit, e2e: 'full', why: `${f} is core to every screen` }
-      const owners = Object.entries(table.files).filter(([, globs]) => matches(globs, f)).map(([name]) => name)
-      if (owners.length === 0) return { unit, e2e: 'full', why: `${f} is in no e2e entry (e2e/scope.json)` }
-      owners.forEach((o) => run.add(o))
+      // The e2e files of the file itself and of the files that import it (one hop): a change reaches the screens built on it.
+      for (const g of [f, ...importersOf(f, sourceFiles)]) {
+        if (matches(table.core, g)) return { unit, e2e: 'full', why: `${f} is imported by ${g}, core to every screen` }
+        const owners = Object.entries(table.files).filter(([, globs]) => matches(globs, g)).map(([name]) => name)
+        if (owners.length === 0) return { unit, e2e: 'full', why: g === f ? `${f} is in no e2e entry (e2e/scope.json)` : `${f} is imported by ${g}, in no e2e entry (e2e/scope.json)` }
+        owners.forEach((o) => run.add(o))
+      }
     }
   }
   return { unit, e2e: [...run].sort().join(' '), why: 'by the files changed' }

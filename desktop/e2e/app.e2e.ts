@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { ActorClass } from '../src/gen/agentmesh/v1/actor_pb'

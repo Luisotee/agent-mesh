@@ -1,5 +1,5 @@
 {
-  "_doc": "Which e2e files a changed source file can break (scripts/scope.mjs reads this, paths from desktop/, `*` within a folder, `**` across folders). A changed non-test file under src/ or electron/ runs app.e2e.ts (the smoke) and the files whose globs match it; a file no entry names, or one in `core`, runs every e2e file. Add a file here when a change keeps running the whole suite for no reason.",
+  "_doc": "Which e2e files a changed source file can break (scripts/scope.mjs reads this, paths from desktop/, `*` within a folder, `**` across folders). A changed non-test file under src/ or electron/ runs app.e2e.ts (the smoke) and the files whose globs match it; a file no entry names, or one in `core`, runs every e2e file; so does one imported (one hop, by import path) by a file that is in `core` or no entry, since a change reaches the screens built on it. Any e2e/*.ts that is not a `*.e2e.ts` or `*.shots.ts` (the harness, electron.ts, this table) runs every e2e file. Add a file here when a change keeps running the whole suite for no reason.",
   "smoke": "app.e2e.ts",
   "core": [
     "src/App.tsx", "src/main.tsx", "src/store.ts", "src/context.tsx", "src/transport.ts", "src/connection.ts",

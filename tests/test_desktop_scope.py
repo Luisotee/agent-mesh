@@ -18,9 +18,19 @@ def scope(*files, full=False):
 
 
 def test_a_screen_runs_the_smoke_and_its_own_e2e_files():
-    s = scope("desktop/src/components/pair-panel.tsx")
+    s = scope("desktop/src/components/qr-code.tsx")
     assert s["unit"] == "changed"
     assert s["e2e"].split() == ["app.e2e.ts", "gaps-b.e2e.ts", "pairing.e2e.ts"]
+
+
+def test_a_file_imported_by_an_unmapped_or_core_file_runs_every_e2e_file():
+    # pair-panel.tsx is imported by agent-work.tsx (in no entry); dock.tsx by hooks.ts (core)
+    assert scope("desktop/src/components/pair-panel.tsx")["e2e"] == "full"
+    assert scope("desktop/src/components/dock.tsx")["e2e"] == "full"
+
+
+def test_the_e2e_files_of_the_importers_run_too():
+    assert scope("desktop/src/shortcuts.ts")["e2e"].split() == ["app.e2e.ts", "workspace.e2e.ts"]
 
 
 def test_a_unit_test_only_runs_no_e2e():
@@ -34,12 +44,22 @@ def test_an_e2e_test_runs_itself():
 
 @pytest.mark.parametrize("path", [
     "proto/agentmesh/v1/types.proto", "shared/themes/x.json", "desktop/package.json", "desktop/pnpm-lock.yaml",
-    "desktop/vite.config.ts", "desktop/src/gen/agentmesh/v1/types_pb.ts", "desktop/e2e/harness.ts",
+    "desktop/vite.config.ts", "desktop/src/gen/agentmesh/v1/types_pb.ts", "desktop/e2e/scope.json",
     "desktop/scripts/check.sh", "desktop/src/test-setup.ts", "desktop/something-new.cjs",
 ])
 def test_build_config_generated_and_shared_code_run_everything(path):
     s = scope(path)
     assert (s["unit"], s["e2e"]) == ("full", "full")
+
+
+@pytest.mark.parametrize("path", ["desktop/e2e/harness.ts", "desktop/e2e/electron.ts", "desktop/e2e/global-setup.ts", "desktop/e2e/helper-new.ts"])
+def test_an_e2e_helper_runs_every_e2e_file_but_not_every_unit_test(path):
+    s = scope(path)
+    assert (s["unit"], s["e2e"]) == ("changed", "full")
+
+
+def test_the_pictures_script_is_no_gate_test():
+    assert scope("desktop/e2e/readme.shots.ts")["e2e"] == "none"
 
 
 def test_core_and_unmapped_source_run_every_e2e_file():
