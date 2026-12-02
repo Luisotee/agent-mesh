@@ -35,7 +35,7 @@ test('the composer\'s / popup lists the agent\'s commands, completes one, shows 
   const tile = dock.getByRole('listitem', { name: 'repo-lead in the dock' })
   await tile.waitFor()
   await expect.poll(() => tile.innerText(), { timeout: 20_000 }).toContain('Idle')
-  await tile.getByRole('button', { name: /Idle/ }).click()
+  await tile.getByRole('button', { name: 'Open repo-lead' }).click()
   const panel = page.getByRole('article', { name: 'repo-lead' })
   if (await panel.getByRole('region', { name: 'Terminal' }).isVisible()) await panel.getByRole('button', { name: 'Terminal' }).click()
   await panel.getByRole('region', { name: 'Chat' }).waitFor({ state: 'visible' })
