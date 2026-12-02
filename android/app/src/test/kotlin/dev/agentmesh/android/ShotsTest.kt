@@ -200,7 +200,18 @@ class ShotsTest {
 
     @Test fun drawer() {
         val c = seeded()
-        both("drawer", { androidx.compose.material3.Surface { SidebarContent(rememberSidebar(), "x" to "w2", noActions) } }, c = c)
+        // w2 is the open agent (its row takes its project's hue), w1 waits on the user (a faint glow).
+        val host = c.runtimes.value.keys.first()
+        both("drawer", { androidx.compose.material3.Surface { SidebarContent(rememberSidebar(), host to "w2", noActions) } }, c = c)
+    }
+
+    /** The Live screen: a card per agent in its stage's tint, the "Needs you" pill on w1, and the second card raised as the last one opened. */
+    @Test fun dock() {
+        val c = seeded()
+        both("dock", { dev.agentmesh.android.ui.AllHostsDockScreen({}, { _, _, _ -> }) }, ready = {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("tile")).fetchSemanticsNodes().size >= 2 }
+            compose.onAllNodes(hasTestTag("tile"))[1].performClick()
+        }, c = c)
     }
 
     /** A worker's chat: its tree strip, the plan it sent as a card, the reply with code, a tool run, the composer. */

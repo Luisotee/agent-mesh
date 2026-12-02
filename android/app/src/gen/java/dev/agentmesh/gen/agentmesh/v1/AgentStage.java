@@ -50,7 +50,7 @@ public enum AgentStage
   AGENT_STAGE_REVIEW(3),
   /**
    * <pre>
-   * It waits on a gate: a background command or a declared wait on a gate slot or checks.
+   * Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
    * </pre>
    *
    * <code>AGENT_STAGE_CHECKS = 4;</code>
@@ -117,7 +117,7 @@ public enum AgentStage
   public static final int AGENT_STAGE_REVIEW_VALUE = 3;
   /**
    * <pre>
-   * It waits on a gate: a background command or a declared wait on a gate slot or checks.
+   * Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
    * </pre>
    *
    * <code>AGENT_STAGE_CHECKS = 4;</code>

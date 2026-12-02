@@ -148,10 +148,16 @@ private fun rowOf(a: OverviewAgent, repo: String): PipelineRow {
             doing = listOf("#${pr.number}", if (pr.checks.isNotEmpty()) "checks ${pr.checks}" else "").filter { it.isNotEmpty() }.joinToString(" · ")
         }
     }
+    // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at the Review step.
+    val atMerge = at == MERGE
+    if (pr != null && !a.reviewed && at > REVIEW) {
+        at = REVIEW
+        if (word == "Ready to merge" || word == "Checks") word = "Not reviewed"
+    }
     val resting = stage == Stage.Done || stage == null
     // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
     val failing = resting && pr?.checks == "failing"
-    val tone = if (failing) Tone.Failed else if (resting) (if (at == MERGE) Tone.Review else Tone.Checks) else stage!!.tone()
+    val tone = if (failing) Tone.Failed else if (resting) (if (atMerge) Tone.Review else Tone.Checks) else stage!!.tone()
     return row(true, CHANGE_STEPS, at, tone, word, doing, if (failing) Stage.Failed.rank else if (resting) 1 else stage!!.rank)
 }
 
