@@ -1,20 +1,19 @@
-import { Chip, Chips } from '@/components/ui/chip'
-import { modelLabel } from '@/models'
+import { modelLine } from '@/models'
 import { modelVendor } from '@/vendor'
 import { cn } from '@/lib/utils'
 import { VendorIcon } from './vendor-icon'
 
 /**
- * The model an agent runs on, as a short label with the provider's mark, and its effort beside it as a chip. An agent
- * on the CLI's own default (the host does not know which model that is) reads "CLI default", with the CLI's name.
+ * The model an agent runs on as one quiet line of text with the provider's mark: "Opus 5.5 · high". No pills. An agent on the
+ * CLI's own default (the host does not know which model that is) reads "claude default". `effortInTip` leaves the effort out
+ * of the line (a sidebar row is short) and puts it in the tooltip with the model's id.
  */
-export function ModelBadge({ kind, model, effort, className, iconClassName }: { kind: string; model: string; effort?: string; className?: string; iconClassName?: string }) {
-  const label = model ? modelLabel(model) : `${kind || 'CLI'} default`
+export function ModelBadge({ kind, model, effort, className, iconClassName, effortInTip }: { kind: string; model: string; effort?: string; className?: string; iconClassName?: string; effortInTip?: boolean }) {
+  const line = modelLine({ kind, model, effort: effortInTip ? '' : (effort ?? '') })
   return (
-    <Chips className={cn('min-w-0', className)}>
+    <span className={cn('flex min-w-0 items-center gap-1 text-xs text-muted-foreground', className)} title={[model, effort].filter(Boolean).join(' · ') || undefined}>
       <VendorIcon kind={kind} vendor={modelVendor(kind, model)} className={iconClassName} />
-      <Chip title={model || undefined}>{label}</Chip>
-      {effort && <Chip>{effort}</Chip>}
-    </Chips>
+      <span className="truncate">{line}</span>
+    </span>
   )
 }
