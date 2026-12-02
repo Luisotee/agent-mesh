@@ -170,6 +170,9 @@ type Daemon struct {
 	kstate        knowledgeState // this host's last reading of its home host's knowledge store (knowledge_store.go)
 	secretKeyMu   sync.Mutex     // creating and reading the secrets key (secrets.go)
 	scans         scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
+	bugMu         sync.Mutex     // one bug report at a time (bugs.go)
+	bugLoginMu    sync.Mutex     // guards bugLoginV: the user's GitHub login, asked of gh once
+	bugLoginV     string
 }
 
 // New opens a state dir: takes its lock, opens (or migrates) the database, and makes the daemon's id and the

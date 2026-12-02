@@ -99,11 +99,16 @@ func (d *Daemon) claudeCanaryPass(ctx context.Context) {
 
 // claudeVersion is the user's `claude --version`, first line, or "" when the binary can't be run.
 func (d *Daemon) claudeVersion(ctx context.Context) string {
-	bin := d.rt.cfg.Binaries[claude.Kind]
+	return d.cliVersionOf(ctx, claude.Kind, 30*time.Second)
+}
+
+// cliVersionOf is `<kind's binary> --version`, first line, or "" when the binary can't be run.
+func (d *Daemon) cliVersionOf(ctx context.Context, kind string, timeout time.Duration) string {
+	bin := d.rt.cfg.Binaries[kind]
 	if bin == "" {
-		bin = "claude"
+		bin = kind
 	}
-	rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	run := d.rt.cfg.RunCLI
 	if run == nil {
