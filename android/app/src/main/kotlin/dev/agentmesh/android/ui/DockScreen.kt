@@ -147,7 +147,7 @@ internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onSta
 
 /** How far a working agent's todo list is, read every 20 s while the card is composed (on screen) and the screen is started; null when the host cannot read it. */
 @Composable
-private fun rememberTodoBar(runtime: HostRuntime?, agentId: String, working: Boolean): TodoBar? {
+internal fun rememberTodoBar(runtime: HostRuntime?, agentId: String, working: Boolean): TodoBar? {
     var bar by remember(agentId) { mutableStateOf<TodoBar?>(null) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(runtime, agentId, working) {

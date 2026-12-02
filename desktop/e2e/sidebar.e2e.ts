@@ -55,11 +55,11 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   // The side panel shows the open lead's tree and its summary.
   await lead.click()
   const side = page.getByRole('complementary', { name: 'Side panel' })
-  const tree = side.getByRole('list', { name: 'Agent tree' })
-  // The tree lists live agents only, with no resting count; a worker still starting is in it.
-  await tree.getByRole('button', { name: /repo-fix/ }).waitFor()
+  const workers = side.getByRole('list', { name: 'Workers of the run' })
+  // The run's workers each have a row with their road to merged, and there is no resting count; a worker still starting is in it.
+  await workers.getByRole('button', { name: /Fix/ }).waitFor()
   expect(await side.getByRole('button', { name: /resting/ }).count()).toBe(0)
-  // The run's part on top: what it does now, its mode, and what it used of each subscription (a fake CLI may use none).
+  // The run's part on top: how far it is, its mode, and what it used of each subscription (a fake CLI may use none).
   await expect.poll(() => side.getByRole('region', { name: 'Usage' }).innerText(), { timeout: 20_000 }).toMatch(/Nothing used yet|tokens|%/)
   await side.getByRole('group', { name: 'Mode of this run' }).waitFor()
   expect(await side.getByRole('region', { name: 'Pull requests' }).innerText()).toContain('None yet')
@@ -75,7 +75,7 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   await page.getByRole('dialog', { name: /repo settings/ }).getByRole('button', { name: 'Done' }).click()
 
   // Watch all: a tile per live agent, the fake CLI's conversation under each.
-  await page.getByRole('button', { name: 'Watch all' }).click()
+  await page.getByRole('button', { name: /^Live:/ }).click()
   const grid = page.getByRole('region', { name: 'Watch all' })
   await grid.getByRole('listitem', { name: 'repo-fix in the grid' }).waitFor()
   expect(await grid.getByRole('listitem', { name: /in the grid/ }).count()).toBe(2)

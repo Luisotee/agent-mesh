@@ -47,7 +47,7 @@ test('a worktree is archived with a warning and restored, the Tailscale switch a
   const nav = page.getByRole('navigation', { name: 'Projects' })
   await openFromSidebar(page, 'repo-fix')
   const side = page.getByRole('complementary', { name: 'Side panel' })
-  await side.getByRole('region', { name: 'Agent tree' }).waitFor()
+  await side.getByRole('region', { name: 'Run' }).waitFor()
 
   // Uncommitted work blocks the archive (the side panel no longer lists the files: the dialog says so).
   writeFileSync(path.join(wt, 'notes.txt'), 'half done\n')
