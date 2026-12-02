@@ -46,6 +46,11 @@ Open work, kept short on purpose: whoever picks a task up works out the details.
 - [ ] Desktop speed, what is left of the feedback list's item 13 (`src/perf.test.tsx` holds the counts and prints the times with `PERF=1`; they are jsdom with React's development build, good for comparing runs, not absolute; the state icons' cross-fade, the tab's width on open and the dock's and watch grid's tiles redrawing only what changed are in): a profile of the built app (production React, a real 40-agent host) to confirm the numbers; the tab bar's own redraw (about 4 tabs and 3 ms for a change of 12 tabs) waits for that profile.
 - [ ] Lean Claude defaults: take `code-simplifier` off `claude.plugins_off` (workers write code); decide `update-config` and `claude-api` for workers (hidden today, a worker may need them); say in `PROTOCOL.md` that `mesh tools` lists what an agent runs without and `mesh tools add <name>` brings it back (check it isn't there already); update `README.md` "Lean Claude sessions". Maybe a per-repo override of the deny, skills and plugins lists.
 
+## Server audits
+
+- [ ] Server audit (`server-audit` skill): a `DEPLOYED` schedule event, so an audit can run after a deploy (today only `--cron`); and a command that installs the restricted audit key's three pieces (the `authorized_keys` line, `/usr/local/sbin/mesh-collect`, the sudoers line) as a script the user runs by hand, instead of the steps in the skill's text.
+- [ ] Server audit: "secrets usable by agents, never readable" (the knowledge store's follow-up) for the audit key; a worker cannot write the store, so the last report is found by its file name.
+
 ## From the Orca / Paseo comparison (2026-11-24)
 
 Ideas from comparing agent-mesh with stablyai/orca and getpaseo/paseo. Paseo was trialled and dropped (design, "Alternatives considered"): agent-mesh gets its own apps instead.
