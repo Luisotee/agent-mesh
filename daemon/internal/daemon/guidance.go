@@ -32,9 +32,9 @@ import (
 
 const (
 	guidanceAll          = "all"
-	guidanceAllMax       = 9500 // one hook output (Claude keeps 10,000 characters of each), less the header
+	guidanceAllMax       = 9500 // the `all` scope's text: with its header, one hook output
 	guidanceNoteMax      = 6000
-	guidanceTextMax      = 9500
+	guidanceTextMax      = 9990 // one rendered part: Claude keeps 10,000 characters of each hook output
 	guidanceMaxScopes    = 200
 	guidanceKeepVersions = 200
 	guidanceWait         = 8 * time.Second
@@ -367,8 +367,8 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 		if part != "project" {
 			scopes = append(scopes, guidanceAll)
 		}
-		if dir == "" {
-			dir = agentDir(who.agent)
+		if who.agent != nil {
+			dir = agentDir(who.agent) // an agent is told its own repo's notes only, whatever folder it names
 		}
 		if part != guidanceAll && who.private {
 			scopes = append(scopes, d.guidanceScopes(ctx, r, dir)...)
@@ -465,18 +465,30 @@ func renderGuidance(notes []*v1.GuidanceNote, part string) string {
 		out = append(out, cutGuidance(guidanceAllHeader+"\n\n"+all))
 	}
 	if len(project) > 0 && part != guidanceAll {
-		out = append(out, cutGuidance(guidanceProjectHeader+"\n\n"+strings.Join(project, "\n\n")))
+		// The last note is the most specific (the repo's, which wins on conflict): it is kept whole, and the general
+		// ones before it share what is left.
+		last := project[len(project)-1]
+		head := guidanceProjectHeader + "\n\n"
+		text := head + last
+		if rest := project[:len(project)-1]; len(rest) > 0 {
+			if room := guidanceTextMax - len(head) - len(last) - 2; room > 200 {
+				text = head + cutTo(strings.Join(rest, "\n\n"), room) + "\n\n" + last
+			}
+		}
+		out = append(out, cutGuidance(text))
 	}
 	return strings.Join(out, "\n\n")
 }
 
 // cutGuidance cuts a part to guidanceTextMax at a line end, saying where the rest is.
-func cutGuidance(s string) string {
-	if len(s) <= guidanceTextMax {
+func cutGuidance(s string) string { return cutTo(s, guidanceTextMax) }
+
+func cutTo(s string, max int) string {
+	if len(s) <= max {
 		return s
 	}
 	more := "\n… (cut to fit: `mesh guidance` shows the rest)"
-	cut := utf8Floor(s, guidanceTextMax-len(more))
+	cut := utf8Floor(s, max-len(more))
 	if i := strings.LastIndex(s[:cut], "\n"); i > 0 {
 		cut = i
 	}
@@ -517,7 +529,6 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 		return nil, err
 	}
 	var out *v1.SetGuidanceResponse
-	changed := true
 	forwarded, _, err := d.guidanceHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.SetGuidance(ctx, connect.NewRequest(&v1.SetGuidanceRequest{Meta: m.Meta, Scope: scope, Body: m.Body, Append: m.Append, By: by}))
 		if err != nil {
@@ -532,7 +543,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 	if forwarded {
 		d.refreshKnowledgeSoon()
 	} else {
-		out = &v1.SetGuidanceResponse{}
+		out = &v1.SetGuidanceResponse{Changed: true}
 		_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetGuidanceProcedure, out, func(t *store.Tx) error {
 			old, err := t.Reader.GetGuidance(scope)
 			if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -553,7 +564,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 					return failedPrecondition("the store holds guidance for %d scopes already", guidanceMaxScopes)
 				}
 			} else if old.Body == next {
-				out.Note, changed = old, false // nothing changed: no version, no notice
+				out.Note, out.Changed = old, false // nothing changed: no version, no notice
 				return nil
 			}
 			n, err := t.PutGuidance(scope, next, by, guidanceKeepVersions)
@@ -570,7 +581,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 		}
 		d.syncRulesBlocks(ctx)
 	}
-	if changed {
+	if out.Changed {
 		d.tellGuidanceChange(ctx, who, scope, "changed")
 	}
 	return connect.NewResponse(out), nil
@@ -578,8 +589,8 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 
 // checkGuidanceSize refuses a text over its scope's cap: the `all` scope is one hook output on its own.
 func checkGuidanceSize(scope, body string) error {
-	if scope == guidanceAll && len(body) > guidanceAllMax {
-		return invalid("the `all` scope is at most %d bytes (this is %d): every session carries it, so keep it to how the user works, in short", guidanceAllMax, len(body))
+	if max := min(guidanceAllMax, guidanceTextMax-len(guidanceAllHeader)-2); scope == guidanceAll && len(body) > max {
+		return invalid("the `all` scope is at most %d bytes (this is %d): every session carries it, so keep it to how the user works, in short", max, len(body))
 	}
 	if scope != guidanceAll && len(body) > guidanceNoteMax {
 		return invalid("a repo or group note is at most %d bytes (this is %d)", guidanceNoteMax, len(body))
@@ -689,7 +700,7 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 	if forwarded {
 		d.refreshKnowledgeSoon()
 	} else {
-		out = &v1.RevertGuidanceResponse{}
+		out = &v1.RevertGuidanceResponse{Changed: true}
 		_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceRevertGuidanceProcedure, out, func(t *store.Tx) error {
 			v, err := t.Reader.GuidanceVersion(m.Version)
 			if errors.Is(err, store.ErrNotFound) {
@@ -700,6 +711,10 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 			}
 			if v.Scope != scope {
 				return invalid("version %d is of %s, not %s", m.Version, v.Scope, scope)
+			}
+			if cur, err := t.Reader.GetGuidance(scope); err == nil && cur.Body == v.Body || errors.Is(err, store.ErrNotFound) && v.Body == "" {
+				out.Note, out.Changed = cur, false // already that text: no version, no notice
+				return nil
 			}
 			n, err := t.PutGuidance(scope, v.Body, fmt.Sprintf("%s, revert to #%d", by, m.Version), guidanceKeepVersions)
 			if err != nil {
@@ -715,7 +730,9 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 		}
 		d.syncRulesBlocks(ctx)
 	}
-	d.tellGuidanceChange(ctx, who, scope, fmt.Sprintf("reverted (to #%d)", m.Version))
+	if out.Changed {
+		d.tellGuidanceChange(ctx, who, scope, fmt.Sprintf("reverted (to #%d)", m.Version))
+	}
 	return connect.NewResponse(out), nil
 }
 

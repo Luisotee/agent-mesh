@@ -105,8 +105,8 @@ func (d *Daemon) hasKnowledgeStore(r store.Reader) bool {
 		return false
 	}
 	if local {
-		h, n, g := knowledgeCounts(r)
-		return h+n+g > 0
+		h, n, _ := knowledgeCounts(r)
+		return h+n > 0 // guidance alone reaches sessions by itself: no pointer to a store of servers and notes
 	}
 	d.kstate.mu.Lock()
 	defer d.kstate.mu.Unlock()
@@ -163,7 +163,7 @@ func (d *Daemon) knowledgeStatusInfo(r store.Reader) *v1.KnowledgeStatusInfo {
 	}
 	if local {
 		hs, ns, gs := knowledgeCounts(r)
-		return &v1.KnowledgeStatusInfo{Home: d.hostName, IsHome: true, HasStore: hs+ns+gs > 0, Reachable: true,
+		return &v1.KnowledgeStatusInfo{Home: d.hostName, IsHome: true, HasStore: hs+ns > 0, Reachable: true,
 			Hosts: int32(hs), Notes: int32(ns), Guidance: int32(gs)}
 	}
 	d.kstate.mu.Lock()
@@ -498,7 +498,7 @@ func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.Kn
 		case hs+ns+gs == 0:
 			st.Reason = "the knowledge store on " + d.hostName + " is empty"
 		default:
-			st.HasStore, st.Hosts, st.Notes, st.Guidance = true, int32(hs), int32(ns), int32(gs)
+			st.HasStore, st.Hosts, st.Notes, st.Guidance = hs+ns > 0, int32(hs), int32(ns), int32(gs)
 		}
 		return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: st}), nil
 	}

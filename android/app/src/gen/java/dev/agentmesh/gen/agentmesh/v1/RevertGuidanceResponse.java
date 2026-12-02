@@ -64,6 +64,44 @@ public  final class RevertGuidanceResponse extends
     bitField0_ = (bitField0_ & ~0x00000001);
   }
 
+  public static final int CHANGED_FIELD_NUMBER = 2;
+  private boolean changed_;
+  /**
+   * <pre>
+   * False when the scope's text was already that version's: no version was made.
+   * </pre>
+   *
+   * <code>bool changed = 2 [json_name = "changed"];</code>
+   * @return The changed.
+   */
+  @java.lang.Override
+  public boolean getChanged() {
+    return changed_;
+  }
+  /**
+   * <pre>
+   * False when the scope's text was already that version's: no version was made.
+   * </pre>
+   *
+   * <code>bool changed = 2 [json_name = "changed"];</code>
+   * @param value The changed to set.
+   */
+  private void setChanged(boolean value) {
+    
+    changed_ = value;
+  }
+  /**
+   * <pre>
+   * False when the scope's text was already that version's: no version was made.
+   * </pre>
+   *
+   * <code>bool changed = 2 [json_name = "changed"];</code>
+   */
+  private void clearChanged() {
+
+    changed_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RevertGuidanceResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -208,6 +246,46 @@ public  final class RevertGuidanceResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * False when the scope's text was already that version's: no version was made.
+     * </pre>
+     *
+     * <code>bool changed = 2 [json_name = "changed"];</code>
+     * @return The changed.
+     */
+    @java.lang.Override
+    public boolean getChanged() {
+      return instance.getChanged();
+    }
+    /**
+     * <pre>
+     * False when the scope's text was already that version's: no version was made.
+     * </pre>
+     *
+     * <code>bool changed = 2 [json_name = "changed"];</code>
+     * @param value The changed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setChanged(boolean value) {
+      copyOnWrite();
+      instance.setChanged(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * False when the scope's text was already that version's: no version was made.
+     * </pre>
+     *
+     * <code>bool changed = 2 [json_name = "changed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearChanged() {
+      copyOnWrite();
+      instance.clearChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RevertGuidanceResponse)
   }
   @java.lang.Override
@@ -226,9 +304,11 @@ public  final class RevertGuidanceResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "bitField0_",
             "note_",
+            "changed_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u1009\u0000";
+              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

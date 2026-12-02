@@ -89,6 +89,8 @@ message SetGuidanceRequest {
 
 message SetGuidanceResponse {
   GuidanceNote note = 1;
+  // False when the text was already that: no version was made.
+  bool changed = 2;
 }
 
 message GuidanceLogRequest {
@@ -118,4 +120,6 @@ message RevertGuidanceRequest {
 
 message RevertGuidanceResponse {
   GuidanceNote note = 1;
+  // False when the scope's text was already that version's: no version was made.
+  bool changed = 2;
 }

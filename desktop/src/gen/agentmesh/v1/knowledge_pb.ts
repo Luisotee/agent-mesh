@@ -248,8 +248,9 @@ export type KnowledgeStatusInfo = Message<"agentmesh.v1.KnowledgeStatusInfo"> & 
   isHome: boolean;
 
   /**
-   * True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-   * lets this host use it. Agents are told of the store only then.
+   * True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+   * home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+   * sessions by itself.
    *
    * @generated from field: bool has_store = 3;
    */
