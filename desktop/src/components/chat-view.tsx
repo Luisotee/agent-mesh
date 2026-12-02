@@ -118,6 +118,8 @@ function useTranscript(host: HostRuntime, agentId: string, sessionId: string, ac
     setState(cur.current)
     setError('')
   }, [agentId, sessionId])
+  // Closing the view ends a read still in flight: its answer (or its error) must not set state of an unmounted view.
+  useEffect(() => () => { gen.current++ }, [])
 
   useEffect(() => {
     if (active) void sync()

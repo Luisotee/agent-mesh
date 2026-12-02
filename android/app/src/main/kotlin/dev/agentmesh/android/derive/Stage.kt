@@ -95,12 +95,15 @@ fun helpersOf(a: Agent, agents: Collection<Agent>): List<Agent> = agents.filter 
  * A short name for a card, two to four words: the agent's name without its repo's prefix, in words ("agent-mesh-knowledge-vault"
  * in the repo `agent-mesh` is "Knowledge vault"). A name that is only the repo, or has no repo prefix, is read as it is.
  */
-fun shortName(a: Agent): String {
-    val repo = repoName(a.repo)
-    var rest = a.name
+fun shortName(a: Agent): String = shortName(a.name, a.repo)
+
+/** [shortName] from a name and its repo path (the run overview's workers carry no repo of their own). */
+fun shortName(name: String, repoPath: String): String {
+    val repo = repoName(repoPath)
+    var rest = name
     if (repo.isNotEmpty() && rest.startsWith("$repo-", ignoreCase = true) && rest.length > repo.length + 1) rest = rest.substring(repo.length + 1)
     val words = rest.replace(Regex("[-_]+"), " ").trim()
-    return if (words.isEmpty()) a.name else words.replaceFirstChar { it.uppercase() }
+    return if (words.isEmpty()) name else words.replaceFirstChar { it.uppercase() }
 }
 
 /** How far a todo list is, for the bar of a card. */
