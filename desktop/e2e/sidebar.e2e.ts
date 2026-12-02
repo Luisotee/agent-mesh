@@ -73,7 +73,7 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   await page.getByRole('dialog', { name: /repo settings/ }).getByRole('button', { name: 'Done' }).click()
 
   // Watch all: a tile per live agent, the fake CLI's conversation under each.
-  await page.getByRole('button', { name: 'Watch all' }).click()
+  await page.getByRole('button', { name: /^Live:/ }).click()
   const grid = page.getByRole('region', { name: 'Watch all' })
   await grid.getByRole('listitem', { name: 'repo-fix in the grid' }).waitFor()
   expect(await grid.getByRole('listitem', { name: /in the grid/ }).count()).toBe(2)
