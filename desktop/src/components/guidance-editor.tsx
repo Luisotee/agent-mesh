@@ -30,6 +30,8 @@ export function GuidanceEditor({ host, scope, dir = '', hint }: { host: HostRunt
   const [busy, setBusy] = useState(false)
   const [back, setBack] = useState<GuidanceVersion>()
   const [again, setAgain] = useState(0)
+  // A failed read leaves the box empty: saving then would replace guidance nobody has seen, so it stays locked until a read works.
+  const [loadFailed, setLoadFailed] = useState(false)
   const current = versions?.[0]?.body ?? ''
   useEffect(() => {
     let alive = true
@@ -39,8 +41,9 @@ export function GuidanceEditor({ host, scope, dir = '', hint }: { host: HostRunt
         setVersions(r.versions)
         setText(r.versions[0]?.body ?? '')
         setError('')
+        setLoadFailed(false)
       })
-      .catch((e) => alive && (setError(say(e)), setVersions([])))
+      .catch((e) => alive && (setError(say(e)), setVersions([]), setLoadFailed(true)))
     return () => {
       alive = false
     }
@@ -67,7 +70,7 @@ export function GuidanceEditor({ host, scope, dir = '', hint }: { host: HostRunt
         rows={6}
         className="font-mono text-xs"
         value={text}
-        readOnly={readOnly}
+        readOnly={readOnly || loadFailed}
         placeholder={versions.length === 0 ? 'Nothing yet.' : 'Cleared: agents are told nothing here.'}
         onChange={(e) => {
           setText(e.target.value)
@@ -77,7 +80,7 @@ export function GuidanceEditor({ host, scope, dir = '', hint }: { host: HostRunt
       {!readOnly && (
         <div className="flex items-center justify-end gap-2">
           {note && <span role="status" className="text-xs text-muted-foreground">{note}</span>}
-          <Button size="sm" disabled={busy || text.trim() === current.trim()} onClick={() => void save()}>Save</Button>
+          <Button size="sm" disabled={busy || loadFailed || text.trim() === current.trim()} onClick={() => void save()}>Save</Button>
         </div>
       )}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
