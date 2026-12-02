@@ -441,7 +441,10 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED && (dbErr != nil || info.Status == "" || info.Status == "working") {
 			if raw, serr := d.readScreen(ctx, a.TerminalId); serr == nil {
 				if hit, ok := opencode.MatchPaneLimit(opencode.ScreenLines(raw)); ok {
-					gate := dbErr != nil || info.HasModelReply
+					// A live footer banner is this turn's whatever the DB says: an agent opened at its limit has a user message and
+					// no reply of this model (the first reply never got a row), and waiting for one is how its parent was told
+					// half an hour late.
+					gate := dbErr != nil || info.HasModelReply || hit.Live
 					if !gate && goModel(a.Kind, a.Model) {
 						// A Go usage window is shared: the line counts even with no assistant row for the model
 						// yet, and a locked meter agrees with it.
