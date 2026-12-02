@@ -392,6 +392,11 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 		reset = " (resets in " + ago(until.Sub(now)) + ")"
 	}
 	head := fmt.Sprintf("%s stopped at a usage limit%s and is at its prompt.", a.Name, reset)
+	if a.SessionId == "" {
+		// Opened at its limit: no conversation yet, so meshd has nothing to move or continue.
+		return head + fmt.Sprintf(" It never had a turn, so there is no conversation for meshd to move: `mesh retire %s` and spawn the task again on "+
+			"another model.", a.Name)
+	}
 	switch d.limitsAuto(r) {
 	case "switch":
 		return head + " meshd moves it to the next model of its chain with quota left, else continues it on the same model " +

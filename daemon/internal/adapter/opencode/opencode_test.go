@@ -1006,3 +1006,17 @@ func TestPlanLaunchAppendsExtraArgsLast(t *testing.T) {
 		}
 	}
 }
+
+// A footer banner is live (only drawn while OpenCode retries); a `┃` callout can be an earlier turn's error in a
+// resumed conversation's history.
+func TestAPaneLimitIsLiveOnlyInTheFooter(t *testing.T) {
+	for line, live := range map[string]bool{
+		"   \u25a0\u25a0\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d\u2b1d Free usage exceeded, subscribe to Go [retrying in 5h 27m attempt #1]": true,
+		"  \u2503  Free usage exceeded, subscribe to Go [retrying in 2s attempt #1]":                                               false,
+	} {
+		hit, ok := MatchPaneLimit([]string{line})
+		if !ok || hit.Live != live {
+			t.Errorf("%q: ok=%v live=%v, want live=%v", line, ok, hit.Live, live)
+		}
+	}
+}
