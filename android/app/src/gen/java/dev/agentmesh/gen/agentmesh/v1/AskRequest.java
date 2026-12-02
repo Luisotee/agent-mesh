@@ -1203,8 +1203,8 @@ public  final class AskRequest extends
    * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
    * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
    * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
-   * repo. It is no round and no relay step, and it may be asked beside either.
+   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+   * It is no round and no relay step, and it may be asked beside either.
    * </pre>
    *
    * <code>bool security = 22 [json_name = "security"];</code>
@@ -1219,8 +1219,8 @@ public  final class AskRequest extends
    * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
    * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
    * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
-   * repo. It is no round and no relay step, and it may be asked beside either.
+   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+   * It is no round and no relay step, and it may be asked beside either.
    * </pre>
    *
    * <code>bool security = 22 [json_name = "security"];</code>
@@ -1235,8 +1235,8 @@ public  final class AskRequest extends
    * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
    * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
    * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
-   * repo. It is no round and no relay step, and it may be asked beside either.
+   * A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+   * It is no round and no relay step, and it may be asked beside either.
    * </pre>
    *
    * <code>bool security = 22 [json_name = "security"];</code>
@@ -2741,8 +2741,8 @@ public  final class AskRequest extends
      * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
      * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
      * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
-     * repo. It is no round and no relay step, and it may be asked beside either.
+     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+     * It is no round and no relay step, and it may be asked beside either.
      * </pre>
      *
      * <code>bool security = 22 [json_name = "security"];</code>
@@ -2757,8 +2757,8 @@ public  final class AskRequest extends
      * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
      * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
      * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
-     * repo. It is no round and no relay step, and it may be asked beside either.
+     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+     * It is no round and no relay step, and it may be asked beside either.
      * </pre>
      *
      * <code>bool security = 22 [json_name = "security"];</code>
@@ -2775,8 +2775,8 @@ public  final class AskRequest extends
      * A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
      * installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
      * blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
-     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root or the user, for any PR of any
-     * repo. It is no round and no relay step, and it may be asked beside either.
+     * A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+     * It is no round and no relay step, and it may be asked beside either.
      * </pre>
      *
      * <code>bool security = 22 [json_name = "security"];</code>

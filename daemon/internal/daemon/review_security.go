@@ -28,7 +28,7 @@ func (d *Daemon) securityGuard(_ context.Context, r store.Reader, actor *v1.Acto
 	if d.selfWorker(r, actor) == nil || d.securityOptedIn(r, top) {
 		return nil
 	}
-	return denied("%s has not opted in to a security review (`review.security.repos`): only your parent or the user asks one of a repo that did not", top)
+	return denied("%s has not opted in to a security review (`review.security.repos`): only your parent asks one of a repo that did not", top)
 }
 
 // securityCeiling refuses a worker's security review past securityAsksMax for the PR. A review that gave nothing and
@@ -113,4 +113,19 @@ func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required bool) (w
 	}
 	return why, fmt.Sprintf("security by %s at %s (%d finding(s): %d agreed, %d other, %d disagreed)",
 		strings.Join(names, ", "), short(last.Head), findings, agreed, other, disagreed)
+}
+
+// securityReported is whether a security review's reviewer has sent its `done`: the review is not collected, so no
+// member is marked answered, and the report is what says it finished.
+func securityReported(r store.Reader, a *v1.Ask) bool {
+	for _, m := range a.Members {
+		ag, err := r.GetAgent(m.AgentId)
+		if err != nil {
+			continue
+		}
+		if rep, err := lastReport(r, ag); err == nil && rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_DONE {
+			return true
+		}
+	}
+	return false
 }
