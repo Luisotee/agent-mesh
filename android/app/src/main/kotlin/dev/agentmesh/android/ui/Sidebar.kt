@@ -440,9 +440,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.leadItems(
 ) {
     val waits = model.agentWaits[r.hostId].orEmpty()
     val canAct = model.hosts.none { it.hostId == r.hostId && it.readOnly }
-    item(key = "l:$prefix:${p.key}:${r.run.id}", contentType = "lead") { LeadItem(r, current, a, canAct, waits) }
+    item(key = "l:$prefix:${p.key}:${r.run.id}", contentType = "lead") { LeadItem(r, p.repo, current, a, canAct, waits) }
     flatWorkers(r.workers, 0).forEach { (w, depth) ->
-        item(key = "w:$prefix:${p.key}:${w.agent.id}", contentType = "worker") { WorkerItem(r.hostId, w, depth, current, a, canAct, waits) }
+        item(key = "w:$prefix:${p.key}:${w.agent.id}", contentType = "worker") { WorkerItem(r.hostId, w, if (w.elsewhere) w.agent.repo else p.repo, depth, current, a, canAct, waits) }
     }
     if (r.ended.isNotEmpty()) {
         val key = "ended:${r.hostId}:${r.run.id}"
@@ -453,7 +453,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.leadItems(
             }
         }
         if (open) r.ended.forEach { e ->
-            item(key = "e:$prefix:${p.key}:${e.id}", contentType = "ended") { EndedItem(r.hostId, e, current, a, canAct, waits) }
+            item(key = "e:$prefix:${p.key}:${e.id}", contentType = "ended") { EndedItem(r.hostId, e, p.repo, current, a, canAct, waits) }
         }
     }
 }
@@ -529,6 +529,21 @@ private fun Chip(text: String, color: Color = MaterialTheme.colorScheme.onSurfac
     }
 }
 
+/**
+ * An agent row's background, as the desktop's `AgentButtonView`: the open one takes its project's hue as a faint tint (the same
+ * strength as a card's stage tint), and one that waits on the user a faint glow, which wins. No ring, border or edge bar.
+ */
+@Composable
+private fun Modifier.agentRowTint(here: Boolean, repo: String, needsInput: Int): Modifier {
+    val theme = LocalMeshTheme.current
+    val tint = tintAlpha()
+    return when {
+        needsInput > 0 -> background(theme.glow.copy(alpha = 0.10f))
+        here -> background(theme.hues[hueOf(repo) - 1].copy(alpha = tint))
+        else -> this
+    }
+}
+
 /** A project's shell in the drawer: a terminal in its folder on the host, which keeps running when the app is closed. A long press offers to end it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -562,7 +577,7 @@ fun shellScreenId(shellId: String) = "shell:$shellId"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
+private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
     val lead = r.lead
     // The lead's row is marked when its chat is open.
     val here = (lead != null && current == (r.hostId to lead.id))
@@ -573,7 +588,7 @@ private fun LeadItem(r: LeadRow, current: Pair<String, String>?, a: SidebarActio
     val act = LocalAgentAction.current
     Box {
         Row(
-            Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+            Modifier.fillMaxWidth().agentRowTint(here, repo, lead?.needsInput ?: 0)
                 .combinedClickable(enabled = lead != null || canAdd, onClick = { lead?.let { a.openAgent(r.hostId, it.id, Tab.Chat) } ?: run { menu = true } }, onLongClick = { menu = true })
                 .padding(start = 28.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("lead-${r.run.id}"),
             verticalAlignment = Alignment.CenterVertically,
@@ -635,13 +650,13 @@ private fun AgentMenuItems(hostId: String, agent: Agent, canAct: Boolean, a: Sid
 private val LocalAgentAction = androidx.compose.runtime.staticCompositionLocalOf<(String, AgentAction) -> Unit> { { _, _ -> } }
 
 @Composable
-private fun WorkerItem(hostId: String, w: WorkerRow, depth: Int, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
+private fun WorkerItem(hostId: String, w: WorkerRow, repo: String, depth: Int, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
     val agent: Agent = w.agent
     val here = current == (hostId to agent.id)
     var menu by remember { mutableStateOf(false) }
     Box {
     Row(
-        Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+        Modifier.fillMaxWidth().agentRowTint(here, repo, agent.needsInput)
             .combinedClickable(onClick = { a.openAgent(hostId, agent.id, Tab.Chat) }, onLongClick = { menu = true })
             .padding(start = 52.dp + 16.dp * depth, end = 16.dp, top = 4.dp, bottom = 4.dp).testTag("worker-${agent.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -663,12 +678,12 @@ private fun WorkerItem(hostId: String, w: WorkerRow, depth: Int, current: Pair<S
  * now and its menu.
  */
 @Composable
-private fun EndedItem(hostId: String, agent: Agent, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
+private fun EndedItem(hostId: String, agent: Agent, repo: String, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
     val here = current == (hostId to agent.id)
     var menu by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().then(if (here) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+            Modifier.fillMaxWidth().agentRowTint(here, repo, agent.needsInput)
                 .combinedClickable(onClick = { a.openAgent(hostId, agent.id, Tab.Chat) }, onLongClick = { menu = true })
                 .padding(start = 84.dp, end = 16.dp, top = 2.dp, bottom = 2.dp).testTag("ended-${agent.id}"),
             verticalAlignment = Alignment.CenterVertically,
