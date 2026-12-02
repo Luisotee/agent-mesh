@@ -631,7 +631,7 @@ func renderConflicts(m proto.Message, w io.Writer) {
 func renderTools(m proto.Message, w io.Writer) {
 	t := m.(*v1.ListToolsResponse)
 	if !t.Lean {
-		fmt.Fprintln(w, "claude.lean is off: this session runs with everything")
+		fmt.Fprintln(w, "this session runs with everything (claude.lean is off, or it is a root and claude.lean_roots is off)")
 		return
 	}
 	line := func(label string, xs []string) {
