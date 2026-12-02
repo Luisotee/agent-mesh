@@ -17,6 +17,10 @@ if [ -z "${CC:-}" ] && ! command -v cc >/dev/null 2>&1 && [ -x "$HOME/.local/opt
   export CC="$HOME/.local/opt/zigcc/cc"
 fi
 export CGO_ENABLED=1
+# A change that cannot break this part ends here: the gate is skipped, its done marker says so, no pass is recorded
+# (scripts/gate-scope.sh; GATES_SCOPE=full runs it anyway).
+source "$repo/scripts/gate-scope.sh"
+gate_skip_unless_needed daemon
 # An agent of the daemon runs this with its own identity in the environment (AGENT_MESH_TOKEN, AGENT_MESH_STATE, …):
 # the tests start daemons of their own, which would refuse that token ("unknown or revoked token").
 # The gate queue's helper is sourced first: it keeps the identity to tell the worker's parent about a wait for a slot.
@@ -128,9 +132,28 @@ fi
 # sourced at the top): the cheap steps above never do, so a gate that fails on them fails at once.
 gate_slot daemon
 
-step "go vet"
-runin "$daemon_dir" go vet ./...
+# What the change can break, from its paths (scripts/gate-scope.sh): the changed Go packages and what imports them (everything
+# for go.mod, go.sum or generated code), the Python suite unless only Go files changed. The worker never narrows this
+# further; GATES_SCOPE=full runs all. A pass over a selection is recorded as scoped (scripts/gate-record.sh).
+pkgs=$(gate_go_packages)
+case $pkgs in
+  ./...) selection= ;;
+  '') selection="no Go package" ;;
+  *) selection="Go packages: $(printf '%s\n' "$pkgs" | sed 's#^github.com/Luisotee/agent-mesh/daemon/##' | paste -sd' ')" ;;
+esac
+if [ -z "${SKIP_PYTEST:-}" ] && ! gate_pytest_needed; then
+  skip_pytest=1
+  selection="${selection:+$selection; }no pytest"
+fi
+[ -z "$selection" ] || echo "check.sh: scoped to what the change can break: $selection"
+export GATE_SCOPE_SELECTION=$selection
 
+if [ -n "$pkgs" ]; then
+step "go vet"
+runin "$daemon_dir" go vet $pkgs
+fi
+
+if [ -n "$pkgs" ]; then
 step "go test -race"
 # The daemon package alone runs about 4 minutes under -race on 3 cores (its tests run in parallel; more on a loaded host):
 # past go test's default 10-minute timeout, hence -timeout. The race detector's pointer checks (checkptr) are off for
@@ -140,9 +163,10 @@ step "go test -race"
 # poll or a timer, so three at a time left the cores idle between them. Measured on this host at load 10-15 (the other
 # gates): 3m20 twice at 8, 4m33 at 3 at load 5, 5m08 at 6 and 7m09 at 16 (both with a flaky test timing out at that load:
 # past 8 the tests only crowd each other). GO_TEST_PARALLEL overrides it.
-run go -C "$daemon_dir" test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -timeout 20m -parallel "${GO_TEST_PARALLEL:-8}" ./...
+run go -C "$daemon_dir" test -race -gcflags='modernc.org/...=-d=checkptr=0' -count=1 -timeout 20m -parallel "${GO_TEST_PARALLEL:-8}" $pkgs
+fi
 
-if [ -z "${SKIP_PYTEST:-}" ]; then
+if [ -z "${SKIP_PYTEST:-}" ] && [ -z "${skip_pytest:-}" ]; then
   step "python suite"
   run bash -c 'cd "$1" && exec uvx pytest -q tests' _ "$repo"
 fi

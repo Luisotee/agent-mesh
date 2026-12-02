@@ -13,6 +13,10 @@ set -euo pipefail
 
 desktop_dir=$(cd "$(dirname "$0")/.." && pwd)
 export PATH="$PATH:$HOME/.local/go/bin:$HOME/.local/opt/buf/bin"
+# A change that cannot break this part ends here: the gate is skipped, its done marker says so, no pass is recorded
+# (scripts/gate-scope.sh; GATES_SCOPE=full runs it anyway).
+source "$desktop_dir/../scripts/gate-scope.sh"
+gate_skip_unless_needed desktop
 
 step() { printf '\n== %s\n' "$*"; }
 cd "$desktop_dir"

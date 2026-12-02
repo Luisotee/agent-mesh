@@ -10,6 +10,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$(cd .. && pwd)
+# A change that cannot break this part ends here: the gate is skipped, its done marker says so, no pass is recorded
+# (scripts/gate-scope.sh; GATES_SCOPE=full runs it anyway).
+source "$repo/scripts/gate-scope.sh"
+gate_skip_unless_needed android
 source scripts/env.sh
 [ -d "$ANDROID_HOME/platforms" ] && command -v javac >/dev/null || { echo "run android/scripts/setup.sh first" >&2; exit 1; }
 

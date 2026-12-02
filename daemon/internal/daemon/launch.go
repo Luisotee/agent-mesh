@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
@@ -109,4 +110,21 @@ func (d *Daemon) reaperEnv(ctx context.Context, a *v1.Agent, env map[string]stri
 		}
 	}
 	env["CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP"] = "1"
+}
+
+// gatesEnv gives every agent the user's gate settings: `gates.when` as AGENT_MESH_GATES_WHEN (the protocol reads it: run a PR's
+// full gates once, on the final head, or at every step) and `gates.scope` as GATES_SCOPE (a repo's check scripts read it:
+// only what the PR's paths can break, or everything). A value the setting does not allow leaves the default.
+func (d *Daemon) gatesEnv(ctx context.Context, env map[string]string) {
+	set := func(key, name string, allowed ...string) {
+		v, err := d.Setting(d.store.Read(ctx), key)
+		if err != nil {
+			return
+		}
+		if s, ok := v.(string); ok && slices.Contains(allowed, s) {
+			env[name] = s
+		}
+	}
+	set("gates.when", "AGENT_MESH_GATES_WHEN", "once", "every")
+	set("gates.scope", "GATES_SCOPE", "relevant", "full")
 }

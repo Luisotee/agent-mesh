@@ -308,3 +308,30 @@ func TestAClaudeAgentLaunchesWithClaudesBackgroundShellReaperOffUnlessTheSetting
 		t.Errorf("claude.bg_shell_reaper=true still sets %s=%q", reap, got)
 	}
 }
+
+// The user's gate settings reach every agent through its launch env: the protocol reads AGENT_MESH_GATES_WHEN, a repo's
+// check scripts GATES_SCOPE. Defaults: once, relevant.
+func TestEveryAgentLaunchesWithTheGateSettingsInItsEnv(t *testing.T) {
+	t.Parallel()
+	envLog := filepath.Join(t.TempDir(), "env.jsonl")
+	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_ENV_LOG"] = envLog })
+	run := startRun(t, w.device.Mesh, "")
+	a, err := w.spawnWith(t, run.Id, gitRepo(t), "group", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := envOf(t, envLog, a.Id)
+	if env["AGENT_MESH_GATES_WHEN"] != "once" || env["GATES_SCOPE"] != "relevant" {
+		t.Errorf("the default launch has AGENT_MESH_GATES_WHEN=%q GATES_SCOPE=%q, want once and relevant", env["AGENT_MESH_GATES_WHEN"], env["GATES_SCOPE"])
+	}
+	w.set(t, "gates.when", "every")
+	w.set(t, "gates.scope", "full")
+	b, err := w.spawnWith(t, run.Id, gitRepo(t), "single", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env = envOf(t, envLog, b.Id)
+	if env["AGENT_MESH_GATES_WHEN"] != "every" || env["GATES_SCOPE"] != "full" {
+		t.Errorf("after the settings changed: AGENT_MESH_GATES_WHEN=%q GATES_SCOPE=%q, want every and full", env["AGENT_MESH_GATES_WHEN"], env["GATES_SCOPE"])
+	}
+}

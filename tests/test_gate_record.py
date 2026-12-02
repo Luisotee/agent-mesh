@@ -142,7 +142,7 @@ def test_a_fix_outside_a_parts_paths_keeps_its_result_and_a_fix_inside_them_does
 
 
 def test_a_main_that_moved_without_touching_the_part_keeps_the_result(repo):
-    commit(repo, "daemon/a.go", "x")
+    commit(repo, "desktop/a.ts", "x")
     run_gate(repo, "desktop")
     git(repo, "checkout", "-q", "main")
     commit(repo, "android/main.kt", "m")
@@ -165,3 +165,55 @@ def test_a_gate_over_uncommitted_changes_records_nothing(repo):
 def test_done_file_names_this_checkouts_marker(repo):
     out = subprocess.run([str(repo / "scripts" / "gate-record.sh"), "done-file", "daemon"], cwd=repo, capture_output=True, text=True).stdout.strip()
     assert out == str(repo / ".git" / "gate-daemon.done")
+
+
+def test_a_part_the_change_does_not_touch_is_not_needed_and_stores_nothing(repo):
+    commit(repo, "daemon/a.go", "x")
+    code, out = check(repo, "desktop")
+    assert code == 0 and out.startswith("not needed"), out
+    assert not (repo / ".git" / "mesh-gates").exists()
+    # a change that does touch it still has no record to reuse
+    commit(repo, "desktop/a.ts", "y")
+    code, out = check(repo, "desktop")
+    assert code == 1 and out.startswith("run:"), out
+
+
+def test_gates_scope_full_asks_for_the_gate_of_an_untouched_part(repo):
+    commit(repo, "daemon/a.go", "x")
+    r = subprocess.run([str(repo / "scripts" / "gate-record.sh"), "check", "desktop"], cwd=repo, capture_output=True, text=True, env={**os.environ, "GATES_SCOPE": "full"})
+    assert r.returncode == 1 and r.stdout.startswith("run:"), r.stdout
+
+
+def run_scoped_gate(repo, part, selection):
+    script = f'source "{repo}/scripts/gate-record.sh"; export GATE_SCOPE_SELECTION="{selection}"; gate_record_begin {part}; gate_record_complete; exit 0'
+    subprocess.run(["bash", "-c", script], cwd=repo, check=False)
+
+
+def test_a_scoped_pass_is_reused_for_its_own_merge_result_only(repo):
+    commit(repo, "daemon/a.go", "x")
+    run_scoped_gate(repo, "daemon", "Go packages: internal/settings")
+    (rec,) = (repo / ".git" / "mesh-gates" / "daemon").glob("*.json")
+    data = json.loads(rec.read_text())
+    assert data["scope"] == "scoped" and data["selection"] == "Go packages: internal/settings", data
+    code, out = check(repo, "daemon")
+    assert code == 0 and out.startswith("reuse"), out
+    # the tree moves, even by a path outside the part: a scoped pass vouches for nothing else
+    commit(repo, "android/g.kt", "y")
+    code, out = check(repo, "daemon")
+    assert code == 1 and "no green" in out, out
+
+
+def test_a_full_pass_still_covers_later_changes_outside_the_part(repo):
+    commit(repo, "daemon/a.go", "x")
+    run_gate(repo, "daemon")
+    (rec,) = (repo / ".git" / "mesh-gates" / "daemon").glob("*.json")
+    assert json.loads(rec.read_text())["scope"] == "full"
+
+
+def test_a_skipped_gate_leaves_a_done_marker_that_says_so_and_no_record(repo):
+    commit(repo, "daemon/a.go", "x")
+    script = f'source "{repo}/scripts/gate-record.sh"; gate_record_skip desktop "{repo}"'
+    subprocess.run(["bash", "-c", script], cwd=repo, check=True)
+    marker = json.loads((repo / ".git" / "gate-desktop.done").read_text())
+    assert marker["exit"] == 0 and marker["skipped"] is True, marker
+    assert not (repo / ".git" / "mesh-gates").exists()
