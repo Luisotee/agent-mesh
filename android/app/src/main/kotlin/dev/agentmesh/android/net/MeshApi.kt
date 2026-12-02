@@ -24,6 +24,18 @@ import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
 import dev.agentmesh.gen.agentmesh.v1.InterruptAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.ListBacklogRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPermissionsRequest
+import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeHostRequest
+import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest
+import dev.agentmesh.gen.agentmesh.v1.DeleteSecretRequest
+import dev.agentmesh.gen.agentmesh.v1.KnowledgeHost
+import dev.agentmesh.gen.agentmesh.v1.KnowledgeNote
+import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeRequest
+import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeResponse
+import dev.agentmesh.gen.agentmesh.v1.ListSecretsRequest
+import dev.agentmesh.gen.agentmesh.v1.SecretInfo
+import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostRequest
+import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeNoteRequest
+import dev.agentmesh.gen.agentmesh.v1.SetSecretRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPluginsRequest
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.Plugin
@@ -139,6 +151,7 @@ val UI_ACTIONS = listOf(
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "setReserve", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
+    "listKnowledge", "setKnowledgeHost", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -331,6 +344,26 @@ interface MeshApi {
     suspend fun installPlugin(source: String, ref: String = ""): Plugin = Plugin.getDefaultInstance()
 
     suspend fun removePlugin(name: String) {}
+
+    /** The knowledge store of the host's home (hosts and notes), with where the host stands on it. */
+    suspend fun listKnowledge(): ListKnowledgeResponse = ListKnowledgeResponse.getDefaultInstance()
+
+    /** Adds a host to the store, or replaces the whole entry of one that exists. */
+    suspend fun setKnowledgeHost(host: KnowledgeHost) {}
+
+    suspend fun deleteKnowledgeHost(name: String) {}
+
+    suspend fun setKnowledgeNote(note: KnowledgeNote) {}
+
+    suspend fun deleteKnowledgeNote(name: String) {}
+
+    /** The secrets' metadata: what each is and what may use it, never a value. */
+    suspend fun listSecrets(): List<SecretInfo> = emptyList()
+
+    /** Stores or replaces a secret's value (typed in a password field; the host keeps it encrypted and returns none). */
+    suspend fun setSecret(name: String, kind: String, about: String, value: String) {}
+
+    suspend fun deleteSecret(name: String) {}
 
     /** Brings an exited, retired or archived agent back as it was (its worktree is made again from its branch when it was archived). */
     suspend fun resumeAgent(agent: String) {}
@@ -602,6 +635,41 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun removePlugin(name: String) {
         service.removePlugin(RemovePluginRequest.newBuilder().setMeta(newMeta()).setName(name).build()).ok()
+    }
+
+    override suspend fun listKnowledge(): ListKnowledgeResponse = service.listKnowledge(ListKnowledgeRequest.getDefaultInstance()).ok()
+
+    override suspend fun setKnowledgeHost(host: KnowledgeHost) {
+        service.setKnowledgeHost(
+            SetKnowledgeHostRequest.newBuilder().setMeta(newMeta()).setName(host.name).setAddress(host.address).setPort(host.port).setUser(host.user)
+                .setAbout(host.about).addAllServices(host.servicesList).setNotes(host.notes).addAllKinds(host.kindsList).build(),
+        ).ok()
+    }
+
+    override suspend fun deleteKnowledgeHost(name: String) {
+        service.deleteKnowledgeHost(DeleteKnowledgeHostRequest.newBuilder().setMeta(newMeta()).setName(name).build()).ok()
+    }
+
+    override suspend fun setKnowledgeNote(note: KnowledgeNote) {
+        service.setKnowledgeNote(
+            SetKnowledgeNoteRequest.newBuilder().setMeta(newMeta()).setName(note.name).setAbout(note.about).setBody(note.body).addAllKinds(note.kindsList).build(),
+        ).ok()
+    }
+
+    override suspend fun deleteKnowledgeNote(name: String) {
+        service.deleteKnowledgeNote(DeleteKnowledgeNoteRequest.newBuilder().setMeta(newMeta()).setName(name).build()).ok()
+    }
+
+    override suspend fun listSecrets(): List<SecretInfo> = service.listSecrets(ListSecretsRequest.getDefaultInstance()).ok().secretsList
+
+    override suspend fun setSecret(name: String, kind: String, about: String, value: String) {
+        service.setSecret(
+            SetSecretRequest.newBuilder().setMeta(newMeta()).setName(name).setKind(kind).setAbout(about).setValue(com.google.protobuf.ByteString.copyFromUtf8(value)).build(),
+        ).ok()
+    }
+
+    override suspend fun deleteSecret(name: String) {
+        service.deleteSecret(DeleteSecretRequest.newBuilder().setMeta(newMeta()).setName(name).build()).ok()
     }
 
     override suspend fun resumeAgent(agent: String) {
