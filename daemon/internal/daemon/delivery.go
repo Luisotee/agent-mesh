@@ -35,7 +35,9 @@ import (
 //     input box. A typed doorbell is confirmed by activity only once the agent has left its prompt (a state
 //     still at the prompt may be a late event of the last turn, so there the ref on the screen decides). Not confirmed within `delivery.confirm_after`,
 //     it is rung again (up to `delivery.ring_tries`, the socket write and the typed ones together), then given
-//     up with one DoorbellFailed event until the agent's state next changes.
+//     up with one DoorbellFailed event. A given-up doorbell is rung once more when the agent's state next changes,
+//     when it is seen at its prompt with an empty box (if no try saw one), and after a growing backoff
+//     (`delivery.ring_again_after`, doubled at each give-up): an agent that stays quiet is not left with unread mail.
 //   - The draft: a typed doorbell first reads the input box (adapter ReadInputBox). Typed text that isn't one of
 //     our doorbells holds it; anything unclear (even no box at all) types on a first try, as bin/mesh does, but a
 //     retry types only into a box it can read as empty, so a second Enter never lands on a dialog.
@@ -47,13 +49,25 @@ import (
 // redeliverWindow is how long before its process went away a message's delivery still counts as the doorbell of a
 // process that never read it: a turn can start on a doorbell (a hook fires, so it is "delivered via turn") and the
 // process be killed before the agent runs `mesh inbox`. Older unread mail was taken and ignored by a process that
-// lived on, and is not rung again for ever.
+// lived on: it is not undelivered by the exit (a stopped agent is not rung anyway), but the process that replaces
+// this one is rung for all of it (undeliverAllUnread).
 const redeliverWindow = 2 * time.Minute
+
+// ringAgainCap is the longest backoff before a given-up doorbell is rung once more.
+const ringAgainCap = 4 * time.Hour
 
 // undeliverLost makes the messages the agent's last process took a doorbell for, and never read, undelivered again, so
 // the process that replaces it is rung for them (a resume, a start that reaches idle: `Undelivered`).
 func undeliverLost(tx *store.Tx, agentID string) error {
 	_, err := tx.UndeliverUnread(agentID, tx.Now().Add(-redeliverWindow))
+	return err
+}
+
+// undeliverAllUnread makes every unread message of an agent undelivered, for a new process that was never rung for
+// any of it (a reopen: a resume, a restart, a model switch). The mail it had been rung for by the process before is
+// included, however long ago: that process is gone and the new one has read nothing.
+func undeliverAllUnread(tx *store.Tx, agentID string) error {
+	_, err := tx.UndeliverUnread(agentID, time.Time{})
 	return err
 }
 
@@ -69,8 +83,21 @@ type ring struct {
 	typed      bool      // a doorbell has been typed into the terminal by this ring (a retry is stricter)
 	first      bool      // it carried the protocol pointer
 
-	failed         bool      // given up: nothing more is typed until the agent's activity moves
+	failed         bool      // given up: nothing more is typed until the agent's activity moves, or it is rung once more (settle)
 	failedActivity time.Time // its last activity when it was given up
+	failedAt       time.Time // when it was last given up: the backoff runs from it
+	givenUp        int       // how many times this ring was given up: each doubles the backoff
+	sawEmpty       bool      // a try read the box as empty: the "seen at its prompt" trigger has had its turn
+}
+
+// givenUpInfo is a copy of what the overview says of an agent whose doorbell was given up, kept under rt.mu (a ring
+// is read only under the agent's lock, which a slow delivery holds for seconds).
+type givenUpInfo struct {
+	terminalID string
+	messages   int
+	tries      int
+	again      time.Time // when the backoff rings it once more; zero when delivery.ring_again_after is 0
+	onEmpty    bool      // it is also rung once more as soon as its box reads empty
 }
 
 // held is a doorbell kept back by a human's draft.
@@ -160,6 +187,7 @@ func (d *Daemon) ringOf(agentID string) *ring {
 func (d *Daemon) setRing(agentID string, rg *ring) {
 	d.rt.mu.Lock()
 	defer d.rt.mu.Unlock()
+	delete(d.rt.givenUp, agentID) // a new ring, or none, is not a given-up one (giveUp records it after)
 	if rg == nil {
 		delete(d.rt.rings, agentID)
 		return
@@ -283,10 +311,11 @@ func (d *Daemon) settle(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.M
 		d.endRing(a.Id, rg, false) // a read says nothing of the protocol pointer the doorbell carried
 		return ringEnded, append(mine, rest...), nil, nil
 	}
-	// A given-up doorbell waits for a sign the agent's state moved, or for a message it hasn't been rung about.
+	// A given-up doorbell waits for a sign the agent's state moved, or for a message it hasn't been rung about; and
+	// meanwhile it is tried once more when the agent is seen at its prompt with an empty box, or after the backoff.
 	if rg.failed {
 		if len(rest) == 0 && sameInstant(a.LastActivity, rg.failedActivity) {
-			return stillWaiting, msgs, nil, nil
+			return d.givenUpAgain(ctx, a, rg, msgs)
 		}
 		d.setRing(a.Id, nil)
 		return ringEnded, msgs, nil, nil
@@ -347,8 +376,71 @@ func (d *Daemon) settle(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.M
 	return retryDue, msgs, reading, nil
 }
 
-// giveUp ends the tries: one DoorbellFailed event, and nothing more typed until the agent's activity moves. The
-// ring is marked given up only once the event is written, so a failed write is tried again on the next pass.
+// givenUpAgain decides, at each pass over a given-up doorbell, whether to ring once more: at most once per
+// `delivery.confirm_after`, and only at a prompt that takes a doorbell. It does when the box reads empty and no earlier
+// try of this ring saw it empty (the tries went to a box that could not be read: an OpenCode agent still starting),
+// or when the backoff has passed (`delivery.ring_again_after`, doubled at each give-up, up to ringAgainCap; 0 turns
+// both off). It returns retryDue for one more try: the stored ring stays given up until ringAgent replaces it, so a
+// pass that doesn't reach it (a prompt in flight, a draft, a typing user) leaves it as it was, and a ring a try
+// misses is given up again after that one try.
+func (d *Daemon) givenUpAgain(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.Message) (settled, []*v1.Message, *adapterv1.ReadInputBoxResponse, error) {
+	if !takesDoorbell(a.State) {
+		return stillWaiting, msgs, nil, nil
+	}
+	base, err := d.secondsSetting(ctx, "delivery.ring_again_after")
+	if err != nil || base <= 0 {
+		return stillWaiting, msgs, nil, err
+	}
+	confirmAfter, err := d.secondsSetting(ctx, "delivery.confirm_after")
+	if err != nil {
+		return stillWaiting, msgs, nil, err
+	}
+	now := d.now()
+	if now.Sub(rg.lastTry) < confirmAfter {
+		return stillWaiting, msgs, nil, nil
+	}
+	rg.lastTry = now
+	maxTries, err := d.intSetting(ctx, "delivery.ring_tries")
+	if err != nil {
+		return stillWaiting, msgs, nil, err
+	}
+	var reading *adapterv1.ReadInputBoxResponse
+	if !rg.sawEmpty || !now.Before(ringAgainAt(rg, base)) {
+		reading = d.readInputBox(ctx, a, rg.token)
+	}
+	switch {
+	case !now.Before(ringAgainAt(rg, base)):
+	case !rg.sawEmpty && reading.GetBox() == adapterv1.InputBox_INPUT_BOX_EMPTY:
+	default:
+		return stillWaiting, msgs, nil, nil
+	}
+	if maxTries > 1 {
+		rg.attempts = maxTries - 1 // one try: a miss gives up again, and the backoff doubles
+	}
+	d.log.Debug("ringing a given-up doorbell once more", "agent", a.Name, "givenUp", rg.givenUp)
+	return retryDue, msgs, reading, nil
+}
+
+// ringAgainAt is when the backoff rings a given-up doorbell once more: base, doubled at each earlier give-up.
+func ringAgainAt(rg *ring, base time.Duration) time.Time {
+	wait := base
+	for i := 1; i < rg.givenUp && wait < ringAgainCap; i++ {
+		wait *= 2
+	}
+	return rg.failedAt.Add(min(wait, ringAgainCap))
+}
+
+// givenUpOf is what the overview says of an agent whose doorbell was given up, if it was.
+func (d *Daemon) givenUpOf(a *v1.Agent) (givenUpInfo, bool) {
+	d.rt.mu.Lock()
+	defer d.rt.mu.Unlock()
+	g, ok := d.rt.givenUp[a.Id]
+	return g, ok && g.terminalID == a.TerminalId
+}
+
+// giveUp ends the tries: one DoorbellFailed event, and nothing more typed until the agent's activity moves or
+// givenUpAgain rings it once more. The ring is marked given up only once the event is written, so a failed write is
+// tried again on the next pass.
 func (d *Daemon) giveUp(ctx context.Context, a *v1.Agent, rg *ring) error {
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		_, err := tx.AppendEvent(&v1.Event{RunId: a.RunId, AgentId: a.Id, Payload: &v1.Event_DoorbellFailed{
@@ -358,7 +450,15 @@ func (d *Daemon) giveUp(ctx context.Context, a *v1.Agent, rg *ring) error {
 	}); err != nil {
 		return err
 	}
-	rg.failed, rg.failedActivity = true, instant(a.LastActivity)
+	rg.failed, rg.failedActivity, rg.failedAt = true, instant(a.LastActivity), d.now()
+	rg.givenUp++
+	info := givenUpInfo{terminalID: rg.terminalID, messages: len(rg.msgIDs), tries: rg.attempts, onEmpty: !rg.sawEmpty}
+	if base, err := d.secondsSetting(ctx, "delivery.ring_again_after"); err == nil && base > 0 {
+		info.again = ringAgainAt(rg, base)
+	}
+	d.rt.mu.Lock()
+	d.rt.givenUp[a.Id] = info
+	d.rt.mu.Unlock()
 	return nil
 }
 
@@ -427,6 +527,7 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 	rg := &ring{terminalID: a.TerminalId, token: ringToken(), lane: "pty"}
 	if prev != nil {
 		rg.attempts, rg.typed = prev.attempts, prev.typed
+		rg.givenUp, rg.failedAt, rg.sawEmpty = prev.givenUp, prev.failedAt, prev.sawEmpty
 	}
 	for _, m := range msgs {
 		rg.msgIDs = append(rg.msgIDs, m.Id)
@@ -465,6 +566,7 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 		reading = d.readInputBox(ctx, a, rg.token)
 	}
 	text := strings.TrimSpace(reading.GetText())
+	rg.sawEmpty = rg.sawEmpty || reading.GetBox() == adapterv1.InputBox_INPUT_BOX_EMPTY
 	rg.at = d.now() // before anything is typed: activity after it is this doorbell's
 	rg.lastTry = rg.at
 	switch {
