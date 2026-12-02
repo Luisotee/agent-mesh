@@ -65,12 +65,25 @@ export interface SocketHandle {
   close(): void
 }
 
-/** The renderer's own memory figures, read by the preload for the journal (all in KB): V8's heap and Blink's allocations. */
+/**
+ * The renderer's own figures, read by the preload for the journal: V8's heap and Blink's allocations (KB), and counts of
+ * what the page holds, which say what a jump in private memory outside both was (decoded images and canvases, terminals).
+ */
 export interface RendererMetrics {
   heapUsed: number
   heapTotal: number
   blinkAllocated: number
   blinkTotal: number
+  /** DOM elements drawn. */
+  elements?: number
+  /** `<img>` elements and their decoded pixels (width × height, summed). */
+  images?: number
+  imagePixels?: number
+  /** `<canvas>` elements and their pixels. */
+  canvases?: number
+  canvasPixels?: number
+  /** xterm terminals mounted. */
+  terminals?: number
 }
 
 export type AgentTabId = 'chat' | 'terminal'
