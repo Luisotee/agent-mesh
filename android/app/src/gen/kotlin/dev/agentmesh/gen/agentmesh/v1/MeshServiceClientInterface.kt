@@ -590,6 +590,44 @@ public interface MeshServiceClientInterface {
   public suspend fun setHostOwned(request: SetHostOwnedRequest, headers: Headers = emptyMap()): ResponseMessage<SetHostOwnedResponse>
 
   /**
+   *  The user's secrets, kept encrypted on the home host and never returned to anyone: an agent that may be told of the
+   *  knowledge store may USE a secret (sign with an ssh key, run a listed program with a token) and never read it.
+   *  Metadata only.
+   */
+  public suspend fun listSecrets(request: ListSecretsRequest, headers: Headers = emptyMap()): ResponseMessage<ListSecretsResponse>
+
+  /**
+   *  Store a secret's value on the home host (through the link when it is another host). `mesh secret set` is the
+   *  way to give the value: it asks with no echo.
+   */
+  public suspend fun setSecret(request: SetSecretRequest, headers: Headers = emptyMap()): ResponseMessage<SetSecretResponse>
+
+  /**
+   *  Delete a secret. Only a device of the home host.
+   */
+  public suspend fun deleteSecret(request: DeleteSecretRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteSecretResponse>
+
+  /**
+   *  Say what may use a secret: the programs, the environment, an ssh key's host. Only a device of the home host.
+   */
+  public suspend fun setSecretPolicy(request: SetSecretPolicyRequest, headers: Headers = emptyMap()): ResponseMessage<SetSecretPolicyResponse>
+
+  /**
+   *  A host's ssh key as its public half: `mesh ssh` serves it to `ssh` as an agent whose signatures come from SSHSign.
+   */
+  public suspend fun sSHPublicKey(request: SSHPublicKeyRequest, headers: Headers = emptyMap()): ResponseMessage<SSHPublicKeyResponse>
+
+  /**
+   *  Sign with a host's ssh key on the home host: the key never leaves it.
+   */
+  public suspend fun sSHSign(request: SSHSignRequest, headers: Headers = emptyMap()): ResponseMessage<SSHSignResponse>
+
+  /**
+   *  Run a listed program on the home host with a secret and stream its redacted output.
+   */
+  public suspend fun runWithSecret(headers: Headers = emptyMap()): ServerOnlyStreamInterface<RunWithSecretRequest, RunWithSecretResponse>
+
+  /**
    *  Create a run on this host for the paired host that called: a root agent row with no process, terminal or
    *  worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
    *  call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
