@@ -412,16 +412,29 @@ func renderCost(m proto.Message, w io.Writer) {
 			for _, ro := range p.Roles {
 				roles = append(roles, fmt.Sprintf("%s %s", ro.Role, tokensText(ro.Tokens)))
 			}
-			share := "-"
+			share := "n/a"
 			switch p.PercentBasis {
 			case "measured":
 				share = fmt.Sprintf("%s%%", trimRound2(p.Percent))
 			case "estimated":
 				share = fmt.Sprintf("≈ %s%%", trimRound2(p.Percent))
 			}
-			rows = append(rows, []string{p.Label, tokensText(p.Tokens), share, strings.Join(roles, ", ")})
+			total := tokensText(p.Tokens)
+			if p.TokensBasis == "estimated" {
+				total = "≈ " + total
+			}
+			rows = append(rows, []string{p.Label, total, share, strings.Join(roles, ", ")})
 		}
 		printTable(w, []string{"subscription", "total", "of its week", "roles"}, rows)
+		// How each figure was worked out, or why there is none: what the apps show on hover.
+		for _, p := range r.Plans {
+			if p.PercentNote != "" {
+				fmt.Fprintf(w, "  %s, of its week: %s\n", p.Label, p.PercentNote)
+			}
+			if p.TokensBasis == "estimated" && p.TokensNote != "" {
+				fmt.Fprintf(w, "  %s, tokens: %s\n", p.Label, p.TokensNote)
+			}
+		}
 	}
 	if len(r.Agents) > 0 {
 		fmt.Fprintln(w)

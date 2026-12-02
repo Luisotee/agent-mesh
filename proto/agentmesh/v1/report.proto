@@ -206,6 +206,12 @@ message PlanCost {
   string percent_basis = 5;
   // Where the tokens went, largest first.
   repeated RoleCost roles = 6;
+  // How the percent was worked out, or why there is none, in a sentence for a tooltip.
+  string percent_note = 7;
+  // "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+  string tokens_basis = 8;
+  // What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+  string tokens_note = 9;
 }
 
 // RoleCost is one role's tokens within a PlanCost.
