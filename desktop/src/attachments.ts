@@ -78,7 +78,9 @@ export async function thumbnail(file: Blob): Promise<string> {
       const canvas = document.createElement('canvas')
       canvas.width = Math.max(1, Math.round(bitmap.width * scale))
       canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-      canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return ''
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
       return canvas.toDataURL('image/webp', 0.8)
     } finally {
       bitmap.close()
