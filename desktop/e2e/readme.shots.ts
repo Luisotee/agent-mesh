@@ -167,4 +167,18 @@ test('stage a run and take the README pictures', async () => {
   await page.waitForTimeout(1200)
   await page.screenshot({ path: path.join(out, 'desktop-run.png') })
   await shot('3-plan')
+
+  // Settings › Knowledge on made-up entries: example.com names and documentation addresses (RFC 5737), never the user's.
+  // `knowledge.home` is empty, so the store is this throwaway host's own.
+  const c = host.client()
+  await c.setKnowledgeHost({ name: 'web-1', address: '203.0.113.10', port: 22, user: 'deploy', about: 'the shop front end and its nginx', services: [{ name: 'shop-web', port: 3000, about: 'the storefront' }], notes: 'Restart with `systemctl restart shop-web`.' })
+  await c.setKnowledgeHost({ name: 'db-1', address: '203.0.113.11', port: 22, user: 'deploy', about: 'Postgres for shop-api', services: [{ name: 'postgres', port: 5432, about: 'the shop database' }], notes: '' })
+  await c.setKnowledgeNote({ name: 'deploys', about: 'how a release goes out', body: 'Merge to main, then run the deploy script on web-1. Never deploy on a Friday.', kinds: ['claude'] })
+  await c.setSecret({ name: 'registry-token', kind: 'env', about: 'token for the shop container registry', value: new TextEncoder().encode('made-up-token-0000') })
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const settings = page.getByRole('region', { name: 'Settings' })
+  await settings.getByRole('button', { name: 'Knowledge', exact: true }).click()
+  await settings.getByText('web-1', { exact: true }).first().waitFor({ timeout: 15_000 })
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: path.join(out, 'desktop-knowledge.png') })
 })
