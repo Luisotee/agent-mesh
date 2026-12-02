@@ -61,7 +61,7 @@ export function RunHeader({ pipeline, overview, since }: { pipeline: Pipeline; o
           {stale && <span className="text-state-needs">({overview.eventsSinceHeadline} {overview.eventsSinceHeadline === 1 ? 'event' : 'events'} since)</span>}
         </p>
       )}
-      {!overview.headline.trim() && merged === '' && <p className="mt-1.5 text-xs text-muted-foreground" data-testid="run-headline">Nothing is running.</p>}
+      {!overview.headline.trim() && merged === '' && overview.working.length === 0 && overview.trouble.length === 0 && <p className="mt-1.5 text-xs text-muted-foreground" data-testid="run-headline">Nothing is running.</p>}
       {since && <p className="mt-1.5 text-xs text-primary" data-testid="run-since">{since}</p>}
     </section>
   )

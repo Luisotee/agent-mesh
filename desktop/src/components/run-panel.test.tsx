@@ -76,6 +76,14 @@ describe('RunPanel', () => {
     expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1' })
   })
 
+  it('does not say nothing runs while a worker with no pull request works', async () => {
+    const { host, client, wrap } = fixture()
+    client.getRunOverview.mockResolvedValue(create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 3n, working: [create(OverviewAgentSchema, { agentId: 'w2', name: 'app-research', role: AgentRole.WORKER, state: AgentState.WORKING, now: 'Reading the docs' })] }) }))
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    expect(await screen.findByTestId('run-progress')).toHaveTextContent('No changes yet')
+    expect(screen.queryByText('Nothing is running.')).not.toBeInTheDocument()
+  })
+
   it('switches the run\'s mode with one SetMode call and shows where the mode comes from', async () => {
     const { host, client, wrap } = fixture()
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
