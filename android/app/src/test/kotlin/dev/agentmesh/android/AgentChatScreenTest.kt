@@ -76,6 +76,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTouchInput
@@ -164,14 +165,12 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("tree-rev").assertIsDisplayed()
     }
 
-    @Test fun `the details hold the run block, the agents, the facts, a message and Stop`() {
+    @Test fun `the details hold the run block, the facts, a message and Stop`() {
         fresh()
         api.cost = GetCostResponse.newBuilder().setScope("run r1").setTotalTokens(1_200_000).setUsd(4.5).build()
         val rt = host(lead, worker, reviewer)
         show(rt)
         compose.onNodeWithTag("details-open").performClick()
-        compose.onNodeWithTag("details-agents").assertIsDisplayed()
-        compose.onNodeWithTag("details-agent-rev").assertIsDisplayed()
         compose.onNodeWithText("mesh/r1/fix").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("/wt/fix").assertExists()
         compose.onNodeWithTag("details-send").assertIsEnabled()
@@ -322,6 +321,26 @@ class AgentChatScreenTest {
         compose.onAllNodesWithTag("run-backlog").assertCountEquals(0)
         compose.onAllNodesWithText("Quota reserve").assertCountEquals(0)
         assertEquals(emptyList<String>(), api.lifecycle.toList())
+    }
+
+    @Test fun `the run block shows the workers as a pipeline, with the merged ones counted`() {
+        fresh()
+        val open = dev.agentmesh.gen.agentmesh.v1.PullRequest.newBuilder().setNumber(9).setUrl("https://x/pull/9").setState("open").setAgentId("w1").build()
+        val merged = dev.agentmesh.gen.agentmesh.v1.PullRequest.newBuilder().setNumber(5).setUrl("https://x/pull/5").setState("merged").setAgentId("gone").build()
+        api.overview = dev.agentmesh.gen.agentmesh.v1.RunOverview.newBuilder().setRunId("r1")
+            .addWorking(
+                dev.agentmesh.gen.agentmesh.v1.OverviewAgent.newBuilder().setAgentId("w1").setName("fix").setRole(AgentRole.AGENT_ROLE_WORKER)
+                    .setStage(dev.agentmesh.gen.agentmesh.v1.AgentStage.AGENT_STAGE_REVIEW).setStageDetail("round 2 · 1 of 3 answered").addPullRequests(open),
+            )
+            .addDonePrs(dev.agentmesh.gen.agentmesh.v1.OverviewPR.newBuilder().setAgentName("gone").setPullRequest(merged)).build()
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("run-row-w1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("run-progress").assertTextContains("1 of 2 merged")
+        compose.onNodeWithTag("run-stage-w1").assertTextContains("Review")
+        compose.onNodeWithTag("track-w1").assertContentDescriptionEquals("Plan, Build, Review, Checks, Merged: now at Review")
+        compose.onNodeWithTag("run-merged-5").assertExists()
     }
 
     @Test fun `the lead's decisions are listed read-only once opened`() {

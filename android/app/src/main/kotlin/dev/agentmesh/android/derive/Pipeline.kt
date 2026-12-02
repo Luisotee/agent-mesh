@@ -1,0 +1,188 @@
+package dev.agentmesh.android.derive
+
+import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.AgentStage
+import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.OverviewAgent
+import dev.agentmesh.gen.agentmesh.v1.PullRequest
+import dev.agentmesh.gen.agentmesh.v1.RunOverview
+
+/**
+ * The run's panel as a pipeline, pure over the host's `RunOverview`: the desktop's `pipeline.ts`, case for case
+ * (`PipelineTest`). For each change worker, where it is on the road to a merged pull request, in five discrete steps, and what
+ * it does there. The stage and its phrase are the host's (`stage.go`). Nothing here asks the host for anything.
+ */
+
+/** The road of a change: a pull request merged to main is the finish line. */
+val CHANGE_STEPS = listOf("Plan", "Build", "Review", "Checks", "Merged")
+
+/** The shorter road of a worker with no pull request (research, a question): it works, reports, and is done. */
+val WORK_STEPS = listOf("Working", "Report", "Done")
+
+private const val PLAN = 0
+private const val BUILD = 1
+private const val REVIEW = 2
+private const val CHECKS = 3
+private const val MERGE = 4
+
+/** What a row's colour comes from: its stage, or the two the road adds ("merged", and "at rest" for an idle worker). */
+enum class Tone { Planning, Building, Review, Checks, Needs, Done, Failed, Merged, Rest }
+
+private fun Stage.tone(): Tone = when (this) {
+    Stage.Planning -> Tone.Planning
+    Stage.Building -> Tone.Building
+    Stage.Review -> Tone.Review
+    Stage.Checks -> Tone.Checks
+    Stage.Needs -> Tone.Needs
+    Stage.Done -> Tone.Done
+    Stage.Failed -> Tone.Failed
+}
+
+class PipelineRow(
+    val agentId: String,
+    /** The short name; the full `about` is the long press. */
+    val title: String,
+    val about: String,
+    val change: Boolean,
+    val steps: List<String>,
+    /** The step the ring is on; `steps.size` when every step is passed. */
+    val at: Int,
+    val tone: Tone,
+    /** The word beside the title: the stage's, or "Ready to merge", "Held by you", "Fixing". */
+    val word: String,
+    /** What it is doing, one line, from live facts (never prose the worker wrote about itself). */
+    val doing: String,
+    /** The newest open pull request, else the merged one. */
+    val pr: PullRequest?,
+    /** Needs the user: an overlay on whichever step it stopped at, not a step. */
+    val needs: Boolean,
+    /** Its urgency for the user, 0 first (the dock's order). */
+    val rank: Int,
+)
+
+class MergedRow(
+    /** Empty when the worker is no longer in the overview. */
+    val agentId: String,
+    val title: String,
+    val number: Int,
+    val url: String,
+)
+
+class Pipeline(
+    /** The workers still on their way (or at rest), most urgent first. */
+    val rows: List<PipelineRow>,
+    /** The merged pull requests, newest first. */
+    val recent: List<MergedRow>,
+    /** Change workers whose pull request is merged, and all change workers: "2 of 6 merged". */
+    val merged: Int,
+    val total: Int,
+    /** One tone per change worker, merged first: the run bar. */
+    val segments: List<Tone>,
+    /** Work the lead holds for later. */
+    val backlog: Int,
+)
+
+private fun stageOfOverview(s: AgentStage): Stage? = when (s) {
+    AgentStage.AGENT_STAGE_PLANNING -> Stage.Planning
+    AgentStage.AGENT_STAGE_BUILDING -> Stage.Building
+    AgentStage.AGENT_STAGE_REVIEW -> Stage.Review
+    AgentStage.AGENT_STAGE_CHECKS -> Stage.Checks
+    AgentStage.AGENT_STAGE_NEEDS_YOU -> Stage.Needs
+    AgentStage.AGENT_STAGE_DONE -> Stage.Done
+    AgentStage.AGENT_STAGE_FAILED -> Stage.Failed
+    else -> null
+}
+
+private fun firstLineOf(s: String) = s.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+private fun line(vararg parts: String) = parts.map(::firstLineOf).firstOrNull { it.isNotEmpty() }.orEmpty()
+
+/** A worker's pull request for the road: an open one, else (only when it works on nothing new) the merged one; closed ones are not on it. */
+private fun prOf(a: OverviewAgent, stage: Stage?): PullRequest? {
+    a.pullRequestsList.firstOrNull { it.state == "open" || it.state == "unknown" }?.let { return it }
+    return if (stage == null || stage == Stage.Done) a.pullRequestsList.firstOrNull { it.state == "merged" } else null
+}
+
+/** The step a worker with no signal of its own stands at: the checks of an open pull request, else ready to merge. */
+private fun afterBuild(pr: PullRequest): Pair<Int, String> = when {
+    pr.checks == "failing" -> CHECKS to "Checks failing"
+    pr.checks == "pending" -> CHECKS to "Checks"
+    else -> MERGE to if (pr.held) "Held by you" else "Ready to merge"
+}
+
+private fun rowOf(a: OverviewAgent, repo: String): PipelineRow {
+    val stage = stageOfOverview(a.stage)
+    val pr = prOf(a, stage)
+    val title = shortName(a.name, repo)
+    fun row(change: Boolean, steps: List<String>, at: Int, tone: Tone, word: String, doing: String, rank: Int) =
+        PipelineRow(a.agentId, title, a.about, change, steps, at, tone, word, doing, pr, stage == Stage.Needs, rank)
+    if (pr?.state == "merged") return row(true, CHANGE_STEPS, CHANGE_STEPS.size, Tone.Merged, "Merged", "#${pr.number} merged", 5)
+    // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
+    if (pr == null && (stage == Stage.Done || stage == null)) {
+        if (stage == Stage.Done || a.report.isNotEmpty()) return row(false, WORK_STEPS, WORK_STEPS.size, Tone.Done, "Done", line(a.report, a.stageDetail, a.about), Stage.Done.rank)
+        val word = if (a.state == AgentState.AGENT_STATE_STARTING) "Starting" else "Idle"
+        val doing = line(a.now, a.about)
+        // The word already says it: a line that only repeats it is left out.
+        return row(false, WORK_STEPS, 0, Tone.Rest, word, if (doing.equals(word, ignoreCase = true)) "" else doing, NO_STAGE_RANK)
+    }
+    var at: Int
+    var word = stage?.word.orEmpty()
+    var doing = line(a.stageDetail, a.now, a.about)
+    when (stage) {
+        Stage.Planning -> at = PLAN
+        Stage.Building -> {
+            at = BUILD
+            // Review feedback or a failed check sent it back to the branch: the pointer stays where the work is.
+            if (pr != null) word = "Fixing"
+            doing = line(a.now, a.stageDetail, a.about)
+        }
+        Stage.Review -> at = REVIEW
+        Stage.Checks -> at = CHECKS
+        // Where it stopped: a plan before any code; with a pull request, at its checks or its review.
+        Stage.Needs -> at = if (pr == null) (if (Regex("^plan\\b", RegexOption.IGNORE_CASE).containsMatchIn(a.stageDetail)) PLAN else BUILD) else if (pr.checks == "pending" || pr.checks == "failing") CHECKS else REVIEW
+        Stage.Failed -> at = if (pr != null) CHECKS else BUILD
+        else -> {
+            // Done with a pull request still open (or an open one at rest): ready for the lead to merge, unless its checks say otherwise.
+            val next = afterBuild(pr!!)
+            at = next.first
+            word = next.second
+            doing = listOf("#${pr.number}", if (pr.checks.isNotEmpty()) "checks ${pr.checks}" else "").filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+    }
+    val resting = stage == Stage.Done || stage == null
+    val tone = if (resting) (if (at == MERGE) Tone.Review else Tone.Checks) else stage!!.tone()
+    return row(true, CHANGE_STEPS, at, tone, word, doing, if (resting) 1 else stage!!.rank)
+}
+
+/** The pipeline of a run from its overview; [repo] is the run's project, which short names drop from a worker's name. */
+fun pipelineOf(o: RunOverview, repo: String): Pipeline {
+    val seen = HashSet<String>()
+    val rows = ArrayList<PipelineRow>()
+    for (a in o.troubleList + o.workingList + o.idleList) {
+        if (a.role != AgentRole.AGENT_ROLE_WORKER || !seen.add(a.agentId)) continue
+        rows.add(rowOf(a, repo))
+    }
+    val byId = rows.associateBy { it.agentId }
+    val recent = ArrayList<MergedRow>()
+    val listed = HashSet<String>()
+    fun add(agentId: String, title: String, pr: PullRequest) {
+        if (!listed.add(pr.url)) return
+        recent.add(MergedRow(agentId, title, pr.number, pr.url))
+    }
+    for (p in o.donePrsList) {
+        val pr = p.pullRequest
+        if (pr.state != "merged") continue
+        val row = byId[pr.agentId]
+        add(row?.agentId.orEmpty(), row?.title ?: shortName(p.agentName, repo), pr)
+    }
+    // A merged pull request the overview's done list does not carry (the lists are separate reads of the same state).
+    for (r in rows) if (r.tone == Tone.Merged && r.pr != null) add(r.agentId, r.title, r.pr)
+    val live = rows.filter { it.tone != Tone.Merged }.sortedWith(compareBy<PipelineRow> { it.rank }.thenBy { it.title.lowercase() })
+    val changes = live.filter { it.change }
+    return Pipeline(
+        rows = live, recent = recent, merged = recent.size, total = recent.size + changes.size,
+        segments = List(recent.size) { Tone.Merged } + changes.map { it.tone }, backlog = o.backlogCount,
+    )
+}
+
+/** "2 of 6 merged", empty when no change worker is in the run. */
+fun mergedText(p: Pipeline): String = if (p.total > 0) "${p.merged} of ${p.total} merged" else ""

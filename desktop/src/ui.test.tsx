@@ -40,7 +40,7 @@ import { WaitingList } from './components/waiting-list'
 import type { ConnState } from './connection'
 import { AppContext, useApp, useHostState } from './context'
 import { messagesOf } from './derive'
-import { SettingSchema$ as SettingDescriptor, SettingSchemaSchema, AgentPhase, AgentRole, AgentSchema, AgentState, ReopenSchema, MessageSchema, MessageType, RunSchema, RunStatus, QueuedPromptSchema, UserNoticeSchema, ProfileSchema, type QueuedPrompt } from './gen/agentmesh/v1/types_pb'
+import { SettingSchema$ as SettingDescriptor, SettingSchemaSchema, AgentPhase, AgentRole, AgentStage, AgentSchema, AgentState, ReopenSchema, MessageSchema, MessageType, RunSchema, RunStatus, QueuedPromptSchema, UserNoticeSchema, ProfileSchema, type QueuedPrompt } from './gen/agentmesh/v1/types_pb'
 import { fromJson } from '@bufbuild/protobuf'
 import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import { createAppModel, type HostRuntime } from './model'
@@ -50,7 +50,7 @@ import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { createHostStore } from './store'
 import { AgentPullRequestsSchema, PullRequestSchema } from './gen/agentmesh/v1/pr_pb'
 import { AgentCostSchema, GetCostResponseSchema, PlanCostSchema, RoleCostSchema } from './gen/agentmesh/v1/report_pb'
-import { GetRunOverviewResponseSchema, ListBacklogResponseSchema, RunOverviewSchema, SetModeResponseSchema, SetReserveResponseSchema } from './gen/agentmesh/v1/mesh_pb'
+import { GetRunOverviewResponseSchema, ListBacklogResponseSchema, RunOverviewSchema, OverviewAgentSchema, SetModeResponseSchema, SetReserveResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { CheckModelsResponseSchema, KindModelsSchema, ModelFamilyEntrySchema } from './gen/agentmesh/v1/report_pb'
 import { ShellSchema, ListShellsResponseSchema, OpenShellResponseSchema, CloseShellResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { type ListProjectsResponse, ClaudeUsageSchema, ClaudeUsageWindowSchema, FreeModelLimitSchema, GetUsageResponseSchema, ListProjectsResponseSchema, ProjectPullRequestSchema, ProjectSchema } from './gen/agentmesh/v1/mesh_pb'
@@ -1213,7 +1213,7 @@ describe('SidePanel', () => {
 
   function panelFixture() {
     const f = fixture()
-    Object.assign(f.client, { listBacklog: vi.fn(async () => create(ListBacklogResponseSchema, {})), setReserve: vi.fn(async () => create(SetReserveResponseSchema, {})), getCost: vi.fn(async () => costResp), getUsage: vi.fn(async () => usageResp), getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser' }) })), setMode: vi.fn(async () => create(SetModeResponseSchema, { mode: 'balanced', source: 'host' })) })
+    Object.assign(f.client, { listBacklog: vi.fn(async () => create(ListBacklogResponseSchema, {})), setReserve: vi.fn(async () => create(SetReserveResponseSchema, {})), getCost: vi.fn(async () => costResp), getUsage: vi.fn(async () => usageResp), getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser', working: [create(OverviewAgentSchema, { agentId: 'w1', name: 'app-fix', role: AgentRole.WORKER, stage: AgentStage.REVIEW, stageDetail: 'round 1 · 1 of 1 answered', pullRequests: [create(PullRequestSchema, { agentId: 'w1', number: 12, url: 'https://github.com/o/r/pull/12', state: 'open', checks: 'failing' })] })] }) })), setMode: vi.fn(async () => create(SetModeResponseSchema, { mode: 'balanced', source: 'host' })) })
     f.host.store.setState((s) => ({
       waiting: [create(WaitingSchema, { kind: WaitingKind.PLAN, runId: 'r1', agentId: 'w1', message: create(MessageSchema, { id: 'm1', type: MessageType.PLAN, runId: 'r1', toId: 'lead' }) })],
       pullRequests: { w1: create(AgentPullRequestsSchema, { agentId: 'w1', pullRequests: [create(PullRequestSchema, { agentId: 'w1', number: 12, url: 'https://github.com/o/r/pull/12', state: 'open', checks: 'failing' })] }) },
@@ -1235,24 +1235,17 @@ describe('SidePanel', () => {
     expect(within(within(prs).getByRole('list', { name: 'Merged and closed pull requests' })).getAllByRole('listitem').map((l) => l.textContent?.slice(0, 2))).toEqual(['#3', '#2'])
   })
 
-  it('keeps an idle worker on its background job in the tree', async () => {
-    const { host, wrap } = panelFixture()
-    host.store.setState((s) => ({ waiting: [], waitingAll: [], agents: { ...s.agents, w1: { ...s.agents.w1!, state: AgentState.IDLE } } }))
-    render(wrap(<SidePanel host={host} agentId="lead" />))
-    const tree = screen.getByRole('list', { name: 'Agent tree' })
-    expect(within(tree).getAllByRole('button').map((b) => b.textContent)).toEqual(['app-leadlead'])
-    act(() => host.store.setState({ agentWaits: { w1: create(AgentWaitSchema, { kind: AgentWaitKind.BACKGROUND, detail: 'make test' }) } }))
-    await waitFor(() => expect(within(tree).getAllByRole('button').map((b) => b.textContent)).toEqual(['app-leadlead', 'app-fixworker']))
-  })
-
-  it('shows a lead\'s tree first, then its run\'s PRs, and the run\'s summary on top', async () => {
+  it('shows the run\'s pipeline first, then its PRs, with the run\'s progress on top', async () => {
     const { host, client, wrap, model } = panelFixture()
     host.store.setState((s) => ({ agents: { ...s.agents, rv: agent('rv', { role: AgentRole.REVIEWER, name: 'rev', parentId: 'w1' }) } }))
     render(wrap(<SidePanel host={host} agentId="lead" />))
-    const tree = screen.getByRole('list', { name: 'Agent tree' })
-    // Live agents only: the idle reviewer is left out, with no count or toggle (the idle worker shows because its plan waits).
-    expect(within(tree).getAllByRole('button').map((b) => b.textContent)).toEqual(['app-leadlead', 'app-fixworker'])
-    expect(within(tree).getByRole('button', { name: /app-lead/ })).toHaveAttribute('aria-current', 'true')
+    // Workers only, one row each with its road to merged; no tree, no resting count or toggle.
+    const rows = await screen.findByRole('list', { name: 'Workers of the run' })
+    expect(within(rows).getAllByRole('button')).toHaveLength(1)
+    expect(within(rows).getByRole('list', { name: /Plan, Build, Review, Checks, Merged: now at Review/ })).toBeInTheDocument()
+    expect(rows).toHaveTextContent('round 1 · 1 of 1 answered')
+    expect(screen.getByTestId('run-progress')).toHaveTextContent('0 of 1 merged')
+    expect(screen.queryByRole('list', { name: 'Agent tree' })).toBeNull()
     expect(screen.queryByRole('button', { name: /resting/ })).toBeNull()
     const prs = screen.getByRole('region', { name: 'Pull requests' })
     expect(prs).toHaveTextContent('#12')
@@ -1264,7 +1257,7 @@ describe('SidePanel', () => {
     // The quota is in the sidebar's footer, the autonomy in the project's settings.
     expect(screen.queryByRole('region', { name: 'Quota' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Autonomy' })).toBeNull()
-    await userEvent.click(within(tree).getByRole('button', { name: /app-fix/ }))
+    await userEvent.click(within(rows).getByRole('button', { name: /Fix/ }))
     expect(model.store.getState()).toMatchObject({ agentId: 'w1' })
   })
 

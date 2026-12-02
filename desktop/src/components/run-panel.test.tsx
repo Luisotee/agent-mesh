@@ -7,8 +7,8 @@ import { AppContext } from '@/context'
 import { createHostStore } from '@/store'
 import { createAppModel, type HostRuntime } from '@/model'
 import { ActorClass, ActorSchema } from '@/gen/agentmesh/v1/actor_pb'
-import { AgentSchema, AgentRole, AgentState, RunDecisionSchema, RunSchema, RunStatus } from '@/gen/agentmesh/v1/types_pb'
-import { BacklogItemSchema, GetRunOverviewResponseSchema, ListBacklogResponseSchema, OverviewAgentSchema, RunOverviewSchema, SetModeResponseSchema, SetReserveResponseSchema } from '@/gen/agentmesh/v1/mesh_pb'
+import { AgentSchema, AgentRole, AgentStage, AgentState, RunDecisionSchema, RunSchema, RunStatus } from '@/gen/agentmesh/v1/types_pb'
+import { BacklogItemSchema, GetRunOverviewResponseSchema, ListBacklogResponseSchema, OverviewAgentSchema, RunOverviewSchema, SetModeResponseSchema, WaitingSchema, SetReserveResponseSchema } from '@/gen/agentmesh/v1/mesh_pb'
 import { GetCostResponseSchema, PlanCostSchema, RoleCostSchema } from '@/gen/agentmesh/v1/report_pb'
 import { RunPanel } from './run-panel'
 
@@ -22,7 +22,7 @@ function fixture(opts: { setup?: boolean; mode?: string } = {}) {
   const modes = { run: opts.mode ?? '', project: '' }
   const held = { items: [] as ReturnType<typeof create<typeof BacklogItemSchema>>[], over: false }
   const client = {
-    getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser', working: [create(OverviewAgentSchema, { agentId: 'w1', name: 'app-fix', now: 'Running the tests' })] }) })),
+    getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser', working: [create(OverviewAgentSchema, { agentId: 'w1', name: 'app-fix', role: AgentRole.WORKER, stage: AgentStage.BUILDING, now: 'Running the tests' })] }) })),
     getCost: vi.fn(async () => create(GetCostResponseSchema, { plans: [create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, percent: 4, percentBasis: 'estimated', percentNote: 'Estimated from the window.', tokensBasis: 'measured', tokensNote: 'Exact counts.', roles: [create(RoleCostSchema, { role: 'root', tokens: 600n }), create(RoleCostSchema, { role: 'worker', tokens: 400n })] }), create(PlanCostSchema, { plan: 'opencode-go', label: 'OpenCode Go', tokens: 5000n, percentNote: 'Not known yet.', tokensBasis: 'measured', roles: [create(RoleCostSchema, { role: 'worker', tokens: 5000n })] })] })),
     listBacklog: vi.fn(async () => create(ListBacklogResponseSchema, { items: held.items })),
     removeBacklogItem: vi.fn(async (req: { id: string }) => {
@@ -54,12 +54,25 @@ function fixture(opts: { setup?: boolean; mode?: string } = {}) {
 }
 
 describe('RunPanel', () => {
-  it('shows what the run does now, with a working agent that opens its chat', async () => {
+  it('shows the run\'s progress and each worker\'s road to merged, and a worker opens its chat', async () => {
     const { host, wrap, model } = fixture()
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
     expect(screen.getByRole('status', { name: 'Reading the run' })).toBeInTheDocument()
     expect(await screen.findByTestId('run-headline')).toHaveTextContent('Fixing the parser')
-    await userEvent.click(within(screen.getByRole('list', { name: 'Working now' })).getByRole('button', { name: /app-fix/ }))
+    expect(screen.getByTestId('run-progress')).toHaveTextContent('0 of 1 merged')
+    const rows = screen.getByRole('list', { name: 'Workers of the run' })
+    expect(within(rows).getByRole('list', { name: /now at Build/ })).toBeInTheDocument()
+    expect(rows).toHaveTextContent('Running the tests')
+    await userEvent.click(within(rows).getByRole('button', { name: /Fix/ }))
+    expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1' })
+  })
+
+  it('says how stale the lead\'s headline is, and what waits on the user opens its agent', async () => {
+    const { host, client, wrap, model } = fixture()
+    client.getRunOverview.mockResolvedValue(create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 2n, headline: 'Parser fixed', eventsSinceHeadline: 3, needsYou: [create(WaitingSchema, { forUser: true, agentId: 'w1', detail: 'approve the schema plan' })] }) }))
+    render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
+    expect(await screen.findByTestId('run-headline')).toHaveTextContent('Parser fixed (3 events since)')
+    await userEvent.click(within(screen.getByRole('region', { name: 'Needs you' })).getByRole('button', { name: /approve the schema plan/ }))
     expect(model.store.getState()).toMatchObject({ hostId: 'h1', agentId: 'w1' })
   })
 
