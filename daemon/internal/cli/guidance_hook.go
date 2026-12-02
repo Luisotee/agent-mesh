@@ -75,7 +75,7 @@ func GuidanceHook(env Env, args []string) int {
 		Model: firstOf(*model, payload.Model), Part: *part}))
 	if err != nil {
 		code := connect.CodeOf(err)
-		if *part != "project" && (code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded || code == connect.CodeUnknown) {
+		if *part != "project" && (code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded) {
 			fmt.Fprintln(env.Stdout, guidanceDownLine)
 		}
 		fmt.Fprintln(env.Stderr, "mesh guidance-hook:", err)

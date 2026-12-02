@@ -145,8 +145,12 @@ func (d *Daemon) guidanceScopes(ctx context.Context, r store.Reader, dir string)
 	if dir == "" {
 		return nil
 	}
-	if d.isGroupFolder(dir) {
-		rel, err := filepath.Rel(filepath.Join(d.paths.Dir, "groups"), filepath.Clean(dir))
+	group := dir
+	if main := mainCheckout(dir); main != "" {
+		group = main // a group agent works in a worktree of the group's scratch repo
+	}
+	if d.isGroupFolder(group) {
+		rel, err := filepath.Rel(filepath.Join(d.paths.Dir, "groups"), filepath.Clean(group))
 		if err != nil {
 			return nil
 		}
@@ -334,7 +338,7 @@ func (d *Daemon) GetGuidance(ctx context.Context, req *connect.Request[v1.GetGui
 	if part != "" && part != guidanceAll && part != "project" {
 		return nil, invalid("part %q: all, project, or empty for both", part)
 	}
-	if m.List && (who.agent != nil || who.host) {
+	if m.List && who.agent != nil {
 		return nil, denied("only the user lists every scope")
 	}
 	if len(m.Scopes) > 0 && !who.host {
@@ -513,6 +517,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 		return nil, err
 	}
 	var out *v1.SetGuidanceResponse
+	changed := true
 	forwarded, _, err := d.guidanceHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.SetGuidance(ctx, connect.NewRequest(&v1.SetGuidanceRequest{Meta: m.Meta, Scope: scope, Body: m.Body, Append: m.Append, By: by}))
 		if err != nil {
@@ -548,7 +553,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 					return failedPrecondition("the store holds guidance for %d scopes already", guidanceMaxScopes)
 				}
 			} else if old.Body == next {
-				out.Note = old // nothing changed: no version
+				out.Note, changed = old, false // nothing changed: no version, no notice
 				return nil
 			}
 			n, err := t.PutGuidance(scope, next, by, guidanceKeepVersions)
@@ -565,7 +570,9 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 		}
 		d.syncRulesBlocks(ctx)
 	}
-	d.tellGuidanceChange(ctx, who, scope, "changed")
+	if changed {
+		d.tellGuidanceChange(ctx, who, scope, "changed")
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -684,7 +691,7 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 	} else {
 		out = &v1.RevertGuidanceResponse{}
 		_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceRevertGuidanceProcedure, out, func(t *store.Tx) error {
-			v, _, err := t.Reader.GuidanceVersion(m.Version)
+			v, err := t.Reader.GuidanceVersion(m.Version)
 			if errors.Is(err, store.ErrNotFound) {
 				return notFound("no guidance version %d (`mesh guidance log`)", m.Version)
 			}

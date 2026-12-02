@@ -69,16 +69,7 @@ func (r Reader) GuidanceVersions(scope string, limit int) ([]*v1.GuidanceVersion
 		[]any{scope, limit}, func() *v1.GuidanceVersion { return &v1.GuidanceVersion{} })
 }
 
-// GuidanceVersion returns one version by id, and the one before it in its scope (nil for the first).
-func (r Reader) GuidanceVersion(id int64) (cur, prev *v1.GuidanceVersion, err error) {
-	cur, err = scanOne(r, `SELECT data FROM guidance_versions WHERE id = ?`, []any{id}, &v1.GuidanceVersion{})
-	if err != nil {
-		return nil, nil, err
-	}
-	prev, err = scanOne(r, `SELECT data FROM guidance_versions WHERE scope = ? AND id < ? ORDER BY id DESC LIMIT 1`,
-		[]any{cur.Scope, id}, &v1.GuidanceVersion{})
-	if err == ErrNotFound {
-		return cur, nil, nil
-	}
-	return cur, prev, err
+// GuidanceVersion returns one version by id.
+func (r Reader) GuidanceVersion(id int64) (*v1.GuidanceVersion, error) {
+	return scanOne(r, `SELECT data FROM guidance_versions WHERE id = ?`, []any{id}, &v1.GuidanceVersion{})
 }
