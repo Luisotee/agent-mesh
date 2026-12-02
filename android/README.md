@@ -102,13 +102,14 @@ A host is a machine running meshd. The usual way is **pairing**; adding an addre
 
 ```bash
 android/scripts/setup.sh      # once: the SDK, the JDK, Gradle
-android/scripts/check.sh      # the CI equivalent: generated code current, unit + Compose + meshd end-to-end tests, lint, debug APK
+android/scripts/check.sh      # generated code current, compileDebugKotlin; no test, no lint, no APK
+./gradlew testDebugUnitTest   # the old JVM suites (Compose + meshd end-to-end): deprecated, by hand only
 android/scripts/gen.sh        # after a .proto change: regenerate app/src/gen
 cd android && source scripts/env.sh && ./gradlew testDebugUnitTest      # one task
 ```
 
-`check.sh` builds `app/build/outputs/apk/debug/app-debug.apk` and `app/build/outputs/apk/release/app-release.apk`: the release-type one is run through R8 without shrinking or renaming (`app/proguard-rules.pro`; how much R8 optimizes under `-dontshrink` is not measured), not debuggable, with the libraries' baseline profiles compiled in, and signed with the debug key so it installs beside the debug one; Compose is much slower in a debug build, so judge speed by this one. It has been built but not run on a device. The end-to-end tests build meshd, mesh-term, mesh, mesh-relay and the fake `claude` with Go into `app/build/e2e-bin`, then give each test a state dir, HOME and loopback ports (and, for pairing, a relay with its own secret) of its own under a temp dir: they read and write nothing of yours, and are skipped when Go isn't found or `SKIP_E2E=1` is set. Dependencies are pinned by `gradle/verification-metadata.xml`; after adding one, run `./gradlew --write-verification-metadata sha256 testDebugUnitTest lintDebug assembleDebug writeCodegenTools` and review the diff.
+`./gradlew assembleDebug assembleRelease` (by hand; `check.sh` no longer does) builds `app/build/outputs/apk/debug/app-debug.apk` and `app/build/outputs/apk/release/app-release.apk`: the release-type one is run through R8 without shrinking or renaming (`app/proguard-rules.pro`; how much R8 optimizes under `-dontshrink` is not measured), not debuggable, with the libraries' baseline profiles compiled in, and signed with the debug key so it installs beside the debug one; Compose is much slower in a debug build, so judge speed by this one. It has been built but not run on a device. The end-to-end tests build meshd, mesh-term, mesh, mesh-relay and the fake `claude` with Go into `app/build/e2e-bin`, then give each test a state dir, HOME and loopback ports (and, for pairing, a relay with its own secret) of its own under a temp dir: they read and write nothing of yours, and are skipped when Go isn't found or `SKIP_E2E=1` is set. Dependencies are pinned by `gradle/verification-metadata.xml`; after adding one, run `./gradlew --write-verification-metadata sha256 testDebugUnitTest lintDebug assembleDebug writeCodegenTools` and review the diff.
 
 ## Emulator
 
-There is no emulator run in `check.sh`: Compose screens run on the JVM under Robolectric. Maestro flows (`maestro/`) drive the installed APK on an emulator or a phone; WSL needs `/dev/kvm`, and this user isn't in the `kvm` group, so they haven't run here.
+There is no emulator run: Compose screens run on the JVM under Robolectric. Maestro flows (`maestro/`) drive the installed APK on an emulator or a phone; WSL needs `/dev/kvm`, and this user isn't in the `kvm` group, so they haven't run here.

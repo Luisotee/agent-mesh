@@ -171,7 +171,7 @@ One **mode** (`budget`, `balanced`, `quality`: `mesh mode`, per run, per repo or
 ## Development
 
 ```bash
-daemon/scripts/check.sh       # buf, gofmt, vet, go test -race and the Python suite; desktop/ and android/ have their own check.sh
+scripts/check.sh              # lint, format, generated code current and compile of each part the branch touches (about a minute); no test suite
 uvx pytest -q tests           # install.sh, the plugin, the rules files, the release scripts; go, systemctl and herdr are stubbed
 scripts/release.sh --version v0.0.0-test --no-sign --allow-dirty --out dist   # a local test build; see docs/releases.md
 ```
