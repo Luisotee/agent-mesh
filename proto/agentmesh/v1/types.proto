@@ -223,6 +223,10 @@ message Agent {
   // Extra CLI arguments (`mesh spawn --launch`) every launch of this agent adds, last: its spawn, resume, reopen and
   // restart keep them. 51 to 53 are taken by the open host-link PRs.
   repeated string launch_args = 54;
+  // The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+  // something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+  // review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+  bool security = 55;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -414,6 +418,7 @@ message Event {
     ModeChanged mode_changed = 47;
     KnowledgeChanged knowledge_changed = 48;
     HostOwnedChanged host_owned_changed = 49;
+    SecretChanged secret_changed = 50;
   }
 }
 
@@ -809,4 +814,11 @@ message HostOwnedChanged {
   string device_id = 1;
   string device_name = 2;
   bool owned = 3;
+}
+
+// A secret was stored, its policy changed or it was deleted (metadata only: never a value).
+message SecretChanged {
+  string name = 1;
+  // "set", "policy" or "deleted".
+  string change = 2;
 }

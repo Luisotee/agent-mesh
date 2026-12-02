@@ -481,3 +481,28 @@ func TestAgentEnvLeavesOutMeshdSecrets(t *testing.T) {
 		}
 	}
 }
+
+// The user's own ssh agent reaches only an agent that may be told of the user's secrets (a root or worker on a paid
+// model, which reaches a host with `mesh ssh`), unless `secrets.agent_ssh_sock` is on.
+func TestAgentEnvKeepsTheSSHAgentOnlyForHolders(t *testing.T) {
+	t.Setenv("SSH_AUTH_SOCK", "/run/user/1000/ssh-agent.sock")
+	rt, err := newRuntime(AgentConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &Daemon{rt: rt, paths: Paths{Dir: t.TempDir()}}
+	for _, tc := range []struct {
+		a    *v1.Agent
+		keep bool
+	}{
+		{&v1.Agent{Id: "w", Kind: "claude", Model: "sonnet", Role: v1.AgentRole_AGENT_ROLE_WORKER}, true},
+		{&v1.Agent{Id: "r", Kind: "agy", Model: "flash", Role: v1.AgentRole_AGENT_ROLE_ROOT}, true},
+		{&v1.Agent{Id: "k", Kind: "claude", Model: "sonnet", Role: v1.AgentRole_AGENT_ROLE_ASKER}, false},
+		{&v1.Agent{Id: "v", Kind: "claude", Model: "sonnet", Role: v1.AgentRole_AGENT_ROLE_REVIEWER}, false},
+		{&v1.Agent{Id: "f", Kind: opencode.Kind, Model: "opencode/big-pickle", Role: v1.AgentRole_AGENT_ROLE_WORKER}, false},
+	} {
+		if _, got := d.agentEnv(tc.a, "tok")["SSH_AUTH_SOCK"]; got != tc.keep {
+			t.Errorf("%s %s: SSH_AUTH_SOCK kept = %v, want %v", tc.a.Kind, tc.a.Role, got, tc.keep)
+		}
+	}
+}

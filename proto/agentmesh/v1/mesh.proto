@@ -14,6 +14,7 @@ import "agentmesh/v1/plugin.proto";
 import "agentmesh/v1/pr.proto";
 import "agentmesh/v1/report.proto";
 import "agentmesh/v1/schedule.proto";
+import "agentmesh/v1/secrets.proto";
 import "agentmesh/v1/tools.proto";
 import "agentmesh/v1/types.proto";
 import "google/protobuf/struct.proto";
@@ -1394,6 +1395,96 @@ service MeshService {
     };
   }
 
+  // The user's secrets, kept encrypted on the home host and never returned to anyone: an agent that may be told of the
+  // knowledge store may USE a secret (sign with an ssh key, run a listed program with a token) and never read it.
+  // Metadata only.
+  rpc ListSecrets(ListSecretsRequest) returns (ListSecretsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "secret-list"
+      summary: "List the user's secrets: what they are and what may use them, never a value"
+    };
+  }
+
+  // Store a secret's value on the home host (through the link when it is another host). `mesh secret set` is the
+  // way to give the value: it asks with no echo.
+  rpc SetSecret(SetSecretRequest) returns (SetSecretResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "secret-set"
+      summary: "Store a secret's value (no echo prompt, --from-file or --from-scan)"
+    };
+  }
+
+  // Delete a secret. Only a device of the home host.
+  rpc DeleteSecret(DeleteSecretRequest) returns (DeleteSecretResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "secret-rm"
+      summary: "Delete a secret (on the home host)"
+    };
+  }
+
+  // Say what may use a secret: the programs, the environment, an ssh key's host. Only a device of the home host.
+  rpc SetSecretPolicy(SetSecretPolicyRequest) returns (SetSecretPolicyResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "secret-policy"
+      summary: "Say what may use a secret (on the home host)"
+    };
+  }
+
+  // A host's ssh key as its public half: `mesh ssh` serves it to `ssh` as an agent whose signatures come from SSHSign.
+  rpc SSHPublicKey(SSHPublicKeyRequest) returns (SSHPublicKeyResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "ssh-key"
+      summary: "A knowledge host's ssh public key (what mesh ssh serves to ssh)"
+    };
+  }
+
+  // Sign with a host's ssh key on the home host: the key never leaves it.
+  rpc SSHSign(SSHSignRequest) returns (SSHSignResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "ssh-sign"
+      summary: "Sign with a knowledge host's ssh key (what mesh ssh does for ssh)"
+    };
+  }
+
+  // Run a listed program on the home host with a secret and stream its redacted output.
+  rpc RunWithSecret(RunWithSecretRequest) returns (stream RunWithSecretResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "secret-run"
+      summary: "Run a program with a secret on the home host (redacted output)"
+    };
+  }
+
   // Create a run on this host for the paired host that called: a root agent row with no process, terminal or
   // worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
   // call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
@@ -1988,6 +2079,10 @@ message SpawnAgentRequest {
   // Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
   // its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
   string group = 22;
+  // The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+  // `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+  // until that is judged. A worker only.
+  bool security = 23;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -2728,6 +2823,8 @@ message ApproveAgentRequest {
   // The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
   // and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
   string profile = 11;
+  // Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
+  bool security = 12;
 }
 
 message ApproveAgentResponse {
