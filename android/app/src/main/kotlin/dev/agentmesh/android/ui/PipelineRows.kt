@@ -81,7 +81,7 @@ internal fun RunHeader(p: Pipeline, o: RunOverview, since: String) {
         if (headline.isNotEmpty()) {
             Text(headline, Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodyMedium, color = if (stale) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
             if (stale) Text("${o.eventsSinceHeadline} ${if (o.eventsSinceHeadline == 1) "event" else "events"} since the headline", style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
-        } else if (merged.isEmpty()) {
+        } else if (merged.isEmpty() && o.workingCount == 0 && o.troubleCount == 0) {
             Text("Nothing is running.", Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (since.isNotEmpty()) Text(since, Modifier.testTag("run-since"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

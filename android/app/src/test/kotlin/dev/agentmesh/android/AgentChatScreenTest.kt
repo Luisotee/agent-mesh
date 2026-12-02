@@ -343,6 +343,18 @@ class AgentChatScreenTest {
         compose.onNodeWithTag("run-merged-5", useUnmergedTree = true).assertExists()
     }
 
+    @Test fun `the run block does not say nothing runs while a worker with no pull request works`() {
+        fresh()
+        api.overview = dev.agentmesh.gen.agentmesh.v1.RunOverview.newBuilder().setRunId("r1")
+            .addWorking(dev.agentmesh.gen.agentmesh.v1.OverviewAgent.newBuilder().setAgentId("w2").setName("research").setRole(AgentRole.AGENT_ROLE_WORKER).setNow("Reading the docs")).build()
+        val rt = host(lead, worker)
+        show(rt)
+        compose.onNodeWithTag("details-open").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("run-row-w2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("run-progress").assertTextContains("No changes yet")
+        compose.onAllNodesWithText("Nothing is running.").assertCountEquals(0)
+    }
+
     @Test fun `the lead's decisions are listed read-only once opened`() {
         fresh()
         api.overview = dev.agentmesh.gen.agentmesh.v1.RunOverview.newBuilder().setRunId("r1")
