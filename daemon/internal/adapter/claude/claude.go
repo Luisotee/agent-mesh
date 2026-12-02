@@ -299,6 +299,12 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	if err := Pretrust(m.Env, m.Cwd); err != nil {
 		return nil, fmt.Errorf("trusting %s for Claude Code: %w", m.Cwd, err)
 	}
+	// Every folder the launch adds (`--add-dir`) asks the same, as its own dialog ("Adding a new directory").
+	for _, dir := range AddDirs(m.ExtraArgs, m.Cwd) {
+		if err := Pretrust(m.Env, dir); err != nil {
+			return nil, fmt.Errorf("trusting %s (--add-dir) for Claude Code: %w", dir, err)
+		}
+	}
 	// A reopen resumes the agent's own conversation (same id, its context kept); a first launch picks the id now.
 	sid := m.ResumeSessionId
 	argv := []string{bin, "--resume", sid}
