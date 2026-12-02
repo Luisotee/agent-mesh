@@ -67,7 +67,7 @@ func undeliverLost(tx *store.Tx, agentID string) error {
 // any of it (a reopen: a resume, a restart, a model switch). The mail it had been rung for by the process before is
 // included, however long ago: that process is gone and the new one has read nothing.
 func undeliverAllUnread(tx *store.Tx, agentID string) error {
-	_, err := tx.UndeliverUnread(agentID, time.Time{})
+	_, err := tx.UndeliverUnread(agentID, time.Unix(0, 0))
 	return err
 }
 
