@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -38,6 +39,10 @@ import (
 //   - The draft: a typed doorbell first reads the input box (adapter ReadInputBox). Typed text that isn't one of
 //     our doorbells holds it; anything unclear (even no box at all) types on a first try, as bin/mesh does, but a
 //     retry types only into a box it can read as empty, so a second Enter never lands on a dialog.
+//   - The Enter: every typed line (a doorbell, a prompt, a reset's /clear and bootstrap) is followed by a read of the
+//     box (`confirmSubmitted`, chat.go), and while the box still holds that line Enter is pressed again, a few times
+//     with growing waits: the Enter is lost when the CLI is slow or takes the burst as a paste. A reset is done only
+//     after that; a line never submitted fails it with the reason.
 
 // redeliverWindow is how long before its process went away a message's delivery still counts as the doorbell of a
 // process that never read it: a turn can start on a doorbell (a hook fires, so it is "delivered via turn") and the
@@ -489,7 +494,9 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 		return ringOutcome{error: "no_input_box"}, nil
 	default:
 		d.clearHold(a.Id)
-		if err := d.typeLine(ctx, a.TerminalId, line); err != nil {
+		// The Enter that was swallowed is pressed again here; a doorbell still in the box after the tries is the
+		// ring's to retry (it finds its own text in the box and presses Enter), so that is not an error.
+		if err := d.typeLineConfirmed(ctx, a, line); err != nil && !errors.Is(err, errNotSubmitted) {
 			return ringOutcome{}, err
 		}
 	}
@@ -745,6 +752,15 @@ func (d *Daemon) typeLine(ctx context.Context, terminalID, line string) error {
 	d.rt.term.API.WriteTerminal(context.WithoutCancel(ctx), connect.NewRequest(&termv1.WriteTerminalRequest{Id: terminalID,
 		Data: []byte("\x15")}))
 	return err
+}
+
+// typeLineConfirmed is typeLine followed by confirmSubmitted: the line's Enter counts only when the box no longer holds
+// the line, and is pressed again while it does (errNotSubmitted when it never goes).
+func (d *Daemon) typeLineConfirmed(ctx context.Context, a *v1.Agent, line string) error {
+	if err := d.typeLine(ctx, a.TerminalId, line); err != nil {
+		return err
+	}
+	return d.confirmSubmitted(ctx, a, line)
 }
 
 // pressEnter sends Enter, trying again while the host didn't get it.

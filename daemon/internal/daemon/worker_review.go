@@ -441,17 +441,35 @@ func hasBranchWork(ctx context.Context, a *v1.Agent) bool {
 // reviewer that did not answer, an answer with no verdict, a blocking finding the author declined, a relay not done,
 // failing or pending checks, or a PR the worker opened and asked nothing on, all make it NEEDS YOU. A worker whose
 // parent runs its reviews gets none.
-func (d *Daemon) reviewFooter(r store.Reader, self *v1.Agent, body string, facts gitFacts) string {
+//
+// The second result is what the worker itself is told when the footer says it asked no round on a PR of its own: the
+// parent reads the line, but the round is the worker's to ask (`review.by` worker, the default), so the worker gets
+// the same news with the command, and can ask it and report again. Empty when every PR has a round.
+func (d *Daemon) reviewFooter(r store.Reader, self *v1.Agent, body string, facts gitFacts) (footer, nudge string) {
 	outs := d.reviewOutcomes(r, self, body, facts)
 	if len(outs) == 0 {
-		return ""
+		return "", ""
 	}
-	var lines []string
+	var lines, missed []string
 	for _, o := range outs {
 		lines = append(lines, o.line)
+		if strings.Contains(o.line, noRoundWord+": ask it why") { // no round by anyone: one the root asked is not the worker's to repeat
+			missed = append(missed, strings.SplitN(strings.TrimPrefix(o.line, "[mesh reviews] PR "), ":", 2)[0])
+		}
 	}
-	return "\n\n" + strings.Join(lines, "\n")
+	if len(missed) > 0 {
+		how := "ask the round yourself now: `mesh ask --review <PR> --size <small|large> --tier <mid|strong> --reviewers auto` (`PROTOCOL.md`, \"Your PR's review round\"; your parent does not run it for you)"
+		if d.reviewByOf(r, self) == reviewByRelay {
+			how = "run the relay now: `mesh ask --repo . --review <PR> --relay` (`ORCHESTRATE.md`, \"A relay for a risky PR\")"
+		}
+		nudge = "[mesh reviews] Your `done` named PR " + strings.Join(missed, ", ") + " and you asked no review round on it, so your parent was told NEEDS YOU: " + how +
+			"; judge the findings, fix what holds, record `mesh verdict` per reviewer, then send a fresh `done`."
+	}
+	return "\n\n" + strings.Join(lines, "\n"), nudge
 }
+
+// noRoundWord is what a PR's outcome line says when its worker asked no round on it.
+const noRoundWord = "asked no review round"
 
 // gitFacts is what a `done`'s outcome lines need that only git or GitHub can say, read before the store write (a
 // write runs no git): whether the worker's branch has commits, and by PR key how many commits the PR's head has past
@@ -678,9 +696,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			}
 		}
 		if len(by) == 0 {
-			return head + "NEEDS YOU: " + self.Name + " asked no review round: ask it why, or start one yourself.", "needs you"
+			return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + ": ask it why, or start one yourself.", "needs you"
 		}
-		return head + "NEEDS YOU: " + self.Name + " asked no review round itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`).", "needs you"
+		return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + " itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`).", "needs you"
 	}
 	sort.SliceStable(rounds, func(i, j int) bool { return rounds[i].CreatedAt.AsTime().Before(rounds[j].CreatedAt.AsTime()) })
 	last := rounds[len(rounds)-1]
