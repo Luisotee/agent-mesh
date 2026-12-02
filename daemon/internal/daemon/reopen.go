@@ -527,6 +527,11 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	}
 	out := &v1.ApproveAgentResponse{}
 	actor := auth.ActorFrom(ctx)
+	if m.Security {
+		if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
+			return nil, invalid("--security marks a worker whose PR is security-sensitive: a %s has no PR to review", a.Role)
+		}
+	}
 	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.RemoteId != "" {
 		if err := mayMove(actor, a, "approve"); err != nil {
 			return nil, err
@@ -683,6 +688,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		if m.Reviews != "" {
 			a.ReviewBy = m.Reviews
+		}
+		if m.Security {
+			a.Security = true
 		}
 		out.Agent = a
 		return tx.PutAgent(a)

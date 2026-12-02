@@ -1974,7 +1974,11 @@ type SpawnAgentRequest struct {
 	Launch *LaunchArgs `protobuf:"bytes,21,opt,name=launch,proto3" json:"launch,omitempty"`
 	// Start the agent in a super project (`projects.groups`): a folder of its own that names each member repo and loads
 	// its rules, skills and subagents where the CLI can (`--add-dir`). The value is the group's name; `repo` is ignored.
-	Group         string `protobuf:"bytes,22,opt,name=group,proto3" json:"group,omitempty"`
+	Group string `protobuf:"bytes,22,opt,name=group,proto3" json:"group,omitempty"`
+	// The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
+	// `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
+	// until that is judged. A worker only.
+	Security      bool `protobuf:"varint,23,opt,name=security,proto3" json:"security,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2161,6 +2165,13 @@ func (x *SpawnAgentRequest) GetGroup() string {
 		return x.Group
 	}
 	return ""
+}
+
+func (x *SpawnAgentRequest) GetSecurity() bool {
+	if x != nil {
+		return x.Security
+	}
+	return false
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -7629,7 +7640,9 @@ type ApproveAgentRequest struct {
 	Kind string `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The execution profile: it must be of the agent's kind, and it sets the execution tier class. Its MCP servers
 	// and tools are added before the reopen. An `effort` may go with it; a `tier` or `model` may not.
-	Profile       string `protobuf:"bytes,11,opt,name=profile,proto3" json:"profile,omitempty"`
+	Profile string `protobuf:"bytes,11,opt,name=profile,proto3" json:"profile,omitempty"`
+	// Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
+	Security      bool `protobuf:"varint,12,opt,name=security,proto3" json:"security,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7739,6 +7752,13 @@ func (x *ApproveAgentRequest) GetProfile() string {
 		return x.Profile
 	}
 	return ""
+}
+
+func (x *ApproveAgentRequest) GetSecurity() bool {
+	if x != nil {
+		return x.Security
+	}
+	return false
 }
 
 type ApproveAgentResponse struct {
@@ -12556,7 +12576,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xd8\x04\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xf4\x04\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -12580,7 +12600,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\fexec_profile\x18\x13 \x01(\tR\vexecProfile\x12\x12\n" +
 	"\x04host\x18\x14 \x01(\tR\x04host\x120\n" +
 	"\x06launch\x18\x15 \x01(\v2\x18.agentmesh.v1.LaunchArgsR\x06launch\x12\x14\n" +
-	"\x05group\x18\x16 \x01(\tR\x05group\" \n" +
+	"\x05group\x18\x16 \x01(\tR\x05group\x12\x1a\n" +
+	"\bsecurity\x18\x17 \x01(\bR\bsecurity\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
 	"\x04args\x18\x01 \x03(\tR\x04args\"[\n" +
@@ -12924,7 +12945,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x129\n" +
 	"\bimported\x18\x02 \x03(\v2\x1d.agentmesh.v1.ImportedSettingR\bimported\x12\x18\n" +
 	"\askipped\x18\x03 \x03(\tR\askipped\x12\x17\n" +
-	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xa9\x02\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xc5\x02\n" +
 	"\x13ApproveAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -12938,7 +12959,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\areviews\x18\t \x01(\tR\areviews\x12\x12\n" +
 	"\x04kind\x18\n" +
 	" \x01(\tR\x04kind\x12\x18\n" +
-	"\aprofile\x18\v \x01(\tR\aprofile\"\xd1\x01\n" +
+	"\aprofile\x18\v \x01(\tR\aprofile\x12\x1a\n" +
+	"\bsecurity\x18\f \x01(\bR\bsecurity\"\xd1\x01\n" +
 	"\x14ApproveAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +

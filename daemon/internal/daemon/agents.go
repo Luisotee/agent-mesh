@@ -1100,6 +1100,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err := checkReviewBy(m.Reviews); err != nil {
 		return nil, err
 	}
+	if m.Security && role != v1.AgentRole_AGENT_ROLE_WORKER {
+		return nil, invalid("--security marks a worker whose PR is security-sensitive: a %s has no PR to review", role)
+	}
 	// A root that starts a change worker says what it is for: the one line the user reads beside its name.
 	if actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT && role == v1.AgentRole_AGENT_ROLE_WORKER && strings.TrimSpace(m.About) == "" {
 		return nil, invalid("say what the worker is for: --about \"<one line, up to %d characters>\"", maxAbout)
@@ -1370,7 +1373,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		Profile: profileField, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
-		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, LaunchArgs: launchArgs, ReviewBy: m.Reviews,
+		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, LaunchArgs: launchArgs, ReviewBy: m.Reviews, Security: m.Security,
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
 	if m.Plan {

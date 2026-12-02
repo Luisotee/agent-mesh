@@ -81,6 +81,10 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Question != "" && (m.Review != "" || m.Agent != "" || m.Continue || m.Tier != "" || m.Model != "" || m.Profile != "") {
 		return nil, invalid("question picks the role of a fresh asker that names no tier, model or profile: it is not for a review, an existing agent, --continue or a named tier, model or profile")
 	}
+	if m.Security && (m.Review == "" || m.Agent != "" || m.Peers != "" || m.Relay || m.Reviewers != "" || m.Kind != "" || m.Model != "" ||
+		m.Profile != "" || m.Since != "" || m.Effort != "" || m.Size != "" || len(m.Mcp) > 0) {
+		return nil, invalid("a security review is one fresh Claude reviewer of a pull request: give --repo and --review (and optionally --tier and --body), and no agent, peers, relay, reviewers, kind, model, profile, since, effort, size or mcp")
+	}
 	if m.Relay && (m.Review == "" || m.Agent != "" || m.Peers != "") {
 		return nil, invalid("a relay reviews a pull request of a repo: give --repo and --review, and no agent or peers")
 	}
@@ -106,6 +110,9 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		}
 		return d.askFresh(ctx, m, body)
 	}
+	if m.Security {
+		return d.reviewSecurity(ctx, actor, m, body)
+	}
 	if m.Relay {
 		return d.relayStep(ctx, actor, m, body)
 	}
@@ -115,7 +122,12 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Reviewers != "" {
 		return d.reviewRound(ctx, actor, m, body)
 	}
-	return d.reviewOne(ctx, actor, m, body)
+	return d.reviewOne(ctx, actor, m, body, false)
+}
+
+// reviewSecurity is the security review of a PR (`mesh ask --review <PR> --security`): reviewOne in its security mode.
+func (d *Daemon) reviewSecurity(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
+	return d.reviewOne(ctx, actor, m, body, true)
 }
 
 // askTimeout is how long a collected ask waits: the request's seconds, else `ask.timeout`.
@@ -321,10 +333,18 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 
 // reviewOne starts one fresh reviewer, at the PR's head. Its own `done` is the answer: no collecting, but the
 // ask is kept, so a later round knows which head was reviewed.
-func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
+func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, sec bool) (*connect.Response[v1.AskResponse], error) {
 	top, err := d.reviewTop(ctx, actor, m.Repo)
 	if err != nil {
 		return nil, err
+	}
+	if sec {
+		if err := d.securityGuard(ctx, d.store.Read(ctx), actor, top); err != nil {
+			return nil, err
+		}
+		if m.Tier != "" && m.Tier != "strong" && d.selfWorker(d.store.Read(ctx), actor) != nil {
+			return nil, invalid("a worker's security review runs on the strong tier: leave --tier out (your parent may pick another)")
+		}
 	}
 	if err := d.workerRepoGuard(ctx, d.store.Read(ctx), actor, top, m.Review); err != nil {
 		return nil, err
@@ -334,10 +354,14 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	r := d.store.Read(ctx)
-	if err := d.workerGuard(ctx, r, actor, pr, false); err != nil {
+	if err := d.workerGuard(ctx, r, actor, pr, sec); err != nil { // a security review is no round: a relay's author may ask it
 		return nil, err
 	}
-	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size); err != nil {
+	if sec {
+		if err := d.securityCeiling(r, actor, pr); err != nil {
+			return nil, err
+		}
+	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size); err != nil {
 		return nil, err
 	}
 	kind, err := askKind(m.Kind, m.Model)
@@ -346,6 +370,12 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	kind = orClaude(kind)
 	askTier, tierKey := m.Tier, m.Tier
+	if sec {
+		kind = "claude" // it needs `/security-review` and the Skill tool
+		if askTier == "" {
+			askTier, tierKey = "strong", "strong"
+		}
+	}
 	if m.Profile != "" {
 		row, err := d.pickProfile(r, m.Kind, m.Profile)
 		if err != nil {
@@ -354,9 +384,11 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		kind, askTier = row.Kind, row.Tier
 		tierKey = routeKey(row.Tier, profileRef(row))
 	}
-	level, err := d.settingString(r, "review.level."+m.Size)
-	if err != nil {
-		return nil, err
+	level := ""
+	if !sec {
+		if level, err = d.settingString(r, "review.level."+m.Size); err != nil {
+			return nil, err
+		}
 	}
 	effort := m.Effort
 	if effort == "" && m.Model == "" {
@@ -366,6 +398,9 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	spawnMeta := subMeta(m.Meta, "spawn")
 	slug := fmt.Sprintf("review-%d-%s", pr.Number, kind)
+	if sec {
+		slug = fmt.Sprintf("security-%d", pr.Number)
+	}
 	replay := d.spawnReplays(ctx, actor, spawnMeta)
 	if !replay {
 		if slug, err = d.freeSlug(r, actor.RunId, top, slug); err != nil {
@@ -374,7 +409,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	last := m.Since
 	task := reviewTask(reviewSpec{pr: pr, kind: kind, level: level, body: body, last: last,
-		narrow: narrowSince(ctx, top, last, pr.Head), material: d.reviewMaterial(ctx, top, pr, last)})
+		narrow: narrowSince(ctx, top, last, pr.Head), material: d.reviewMaterial(ctx, top, pr, last), security: sec})
 	mcpNames, _, err := parseMCPArg(m.Mcp)
 	if err != nil {
 		return nil, err
@@ -398,13 +433,18 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	ask := &v1.Ask{Id: ids.New("k", 10), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
 		Kind: v1.AskKind_ASK_KIND_REVIEW, Status: v1.AskStatus_ASK_STATUS_FINISHED, Pr: pr.URL, PrNumber: pr.Number, Repo: top,
 		Head: pr.Head, Since: last, Size: m.Size, Tier: askTier, Body: body, CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
+		Security: sec,
 		Members: []*v1.AskMember{{AgentId: res.Msg.Agent.Id, Name: res.Msg.Agent.Name, Kind: res.Msg.Agent.Kind, How: "fresh",
 			Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING, Line: "asked alone: its `done` comes to you directly",
 			Model: res.Msg.Agent.Model, Effort: res.Msg.Agent.Effort, Tier: askTier, Head: pr.Head}}}
 	out := &v1.AskResponse{Ask: ask, Agents: []*v1.Agent{res.Msg.Agent}}
 	if _, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAskProcedure, out, func(tx *store.Tx) error {
 		// The check again, where the ask is stored: another request may have stored one since the first.
-		if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size); err != nil {
+		if sec {
+			if err := d.securityCeiling(tx.Reader, actor, pr); err != nil {
+				return err
+			}
+		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size); err != nil {
 			return err
 		}
 		return tx.PutAsk(ask)
