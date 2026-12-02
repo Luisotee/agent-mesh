@@ -223,7 +223,7 @@ const controlDialTimeout = 15 * time.Second
 func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err error) {
 	hdr := http.Header{"Authorization": {"Bearer " + c.cfg.Secret}}
 	// The handshake gets its own deadline: on the daemon's ctx alone, a relay that took the TCP connection and never
-	// answered the upgrade held the reconnect forever.
+	// answered the upgrade would hold the reconnect forever (the dial only bounds the TCP connect).
 	dctx, dcancel := context.WithTimeout(ctx, controlDialTimeout)
 	ws, resp, err := websocket.Dial(dctx, c.wsBase+"/v1/daemon/control", &websocket.DialOptions{
 		HTTPClient: c.hc,
