@@ -513,10 +513,15 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			if old.Kind == kind {
 				info.Env, info.InjectAs, info.Allow, info.Kinds = old.Env, old.InjectAs, old.Allow, old.Kinds
 				info.LastUsedAt, info.LastUsedBy = old.LastUsedAt, old.LastUsedBy
-				if old.Fingerprint == info.Fingerprint {
+				// A sudo password has no fingerprint: a new value is always confirmed again, by a device of the home.
+				if kind != "sudo" && old.Fingerprint == info.Fingerprint {
 					info.SshHost, info.BoundTo = old.SshHost, old.BoundTo
 				} else if old.SshHost != "" {
-					out.Note = "the ssh key is not the one " + old.SshHost + " was confirmed for: confirm it again on the home host (`mesh secret policy --name " + name + " --ssh-host " + old.SshHost + "`)"
+					what := "the ssh key is not the one"
+					if kind == "sudo" {
+						what = "a new sudo password is not the one"
+					}
+					out.Note = what + " " + old.SshHost + " was confirmed for: confirm it again on the home host (`mesh secret policy --name " + name + " --ssh-host " + old.SshHost + "`)"
 				}
 			}
 			if info.About == "" {
