@@ -10,12 +10,12 @@ buf and Go are off PATH (`daemon/CLAUDE.md`, "Toolchain"): `export PATH="$PATH:$
 cd proto && buf lint && buf generate        # lint (STANDARD), then the Go code into daemon/gen
 cd desktop && pnpm gen                      # the TypeScript into desktop/src/gen
 android/scripts/gen.sh                      # the Java and Kotlin into android/app/src/gen (skips agentmesh/adapter)
-daemon/scripts/check.sh                     # runs buf lint and buf breaking (FILE rules, against main)
+daemon/scripts/check.sh                     # runs buf lint and buf breaking (FILE rules, against main), and the rest of the daemon check
 ```
 
 ## Conventions
 
-- **One PR for a schema change and every client.** Regenerate all three clients in the same PR as the `.proto` change, commit the output, and run all three check scripts (`daemon/scripts/check.sh`, `desktop/scripts/check.sh`, `android/scripts/check.sh`): each fails when its generated code is stale.
+- **One PR for a schema change and every client.** Regenerate all three clients in the same PR as the `.proto` change, commit the output, and run the checks (`scripts/check.sh`, which runs all three for a schema change: `daemon/scripts/check.sh`, `desktop/scripts/check.sh`, `android/scripts/check.sh`): each fails when its generated code is stale.
 - **Never edit generated code** in any of the three `gen` folders by hand. A conflict in generated code: take either side, regenerate (`buf generate`, then the two client generators) and commit the result; never hand-merge it.
 - **Breaking changes:** `buf breaking` checks against `main` at file level. Evolve a message by adding fields; never renumber or reuse a field number, and reserve the number and name of a field you remove.
 - **Every RPC of `MeshService` is an action:** it needs `option (action) = { actors: […], write: …, summary: … }` (`agentmesh/v1/options.proto`), or meshd refuses to start. A write takes a `RequestMeta`. `mesh` builds its commands from these options, so a new action is a CLI command with no extra code.
