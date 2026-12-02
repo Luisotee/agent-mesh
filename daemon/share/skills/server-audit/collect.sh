@@ -35,10 +35,20 @@ capped() {
 	return 0
 }
 
+# show_capped N TEXT: the first N lines of captured output, and a line saying so when it was cut.
+show_capped() {
+	printf '%s\n' "$2" | head -n "$1"
+	[ "$(printf '%s\n' "$2" | grep -c '')" -gt "$1" ] && skip "truncated at $1 lines"
+	return 0
+}
+
+# NOPASSWD (a sudoers keyword, not a secret) is set aside while the filter runs: `PASSWD:` inside it would match.
 redact() {
 	sed -E \
+		-e 's#NOPASSWD#NOPAS%SWD#g' \
 		-e 's#(://[^/:@[:space:]]+):[^/@[:space:]]+@#\1:[redacted]@#g' \
-		-e 's#([Pp]ass(word|wd)?|[Ss]ecret|[Tt]oken|[Aa]pi[_-]?[Kk]ey|[Pp]rivate[_-]?[Kk]ey)([[:space:]]*[=:][[:space:]]*)[^[:space:]]+#\1\3[redacted]#g' \
+		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*[[:space:]]*[=:][[:space:]]*)[^[:space:]]+#\1\3[redacted]#g' \
+		-e 's#NOPAS%SWD#NOPASSWD#g' \
 		-e '/-----BEGIN [A-Z ]*PRIVATE KEY-----/,/-----END [A-Z ]*PRIVATE KEY-----/c\
 [pem block redacted]'
 }
@@ -75,13 +85,13 @@ firewall() {
 	section firewall
 	found=0
 	if have ufw; then found=1; echo "-- ufw"; ufw status verbose 2>/dev/null || skip "needs root"; fi
-	if have nft; then found=1; echo "-- nft"; if out=$(nft list ruleset 2>/dev/null); then printf '%s\n' "$out" | head -n 120; else skip "needs root"; fi; fi
+	if have nft; then found=1; echo "-- nft"; if out=$(nft list ruleset 2>/dev/null); then show_capped 120 "$out"; else skip "needs root"; fi; fi
 	if have iptables; then
 		found=1
 		echo "-- iptables policies"
 		iptables -S 2>/dev/null | grep -E '^-P' || skip "needs root"
 	fi
-	if have firewall-cmd; then found=1; echo "-- firewalld"; firewall-cmd --list-all 2>/dev/null; fi
+	if have firewall-cmd; then found=1; echo "-- firewalld"; firewall-cmd --list-all 2>/dev/null || skip "firewalld not running, or needs root"; fi
 	[ "$found" = 1 ] || skip "no firewall tool found"
 	have fail2ban-client && { echo "-- fail2ban"; fail2ban-client status 2>/dev/null || skip "needs root or not running"; }
 }
@@ -101,7 +111,7 @@ accounts() {
 	section accounts
 	if [ -r "$ROOT/etc/passwd" ]; then
 		echo "-- login shells (name uid shell home)"
-		awk -F: '$7 !~ /(nologin|false|sync|shutdown|halt)$/ && $7 != "" {print $1, $3, $7, $6}' "$ROOT/etc/passwd"
+		awk -F: 'NF >= 7 && $7 !~ /(nologin|false|sync|shutdown|halt)$/ {print $1, $3, ($7 == "" ? "/bin/sh(default)" : $7), $6}' "$ROOT/etc/passwd"
 		echo "-- uid 0 accounts"
 		awk -F: '$3 == 0 {print $1}' "$ROOT/etc/passwd"
 	fi
@@ -117,9 +127,13 @@ accounts() {
 		echo "-- admin groups"
 		grep -E '^(sudo|wheel|admin|docker|adm|lxd):' "$ROOT/etc/group"
 	fi
-	echo "-- sudoers rules without a password (comments and this audit's own mesh-collect line left out)"
-	out=$(grep -rHn 'NOPASSWD' "$ROOT/etc/sudoers" "$ROOT/etc/sudoers.d" 2>/dev/null | grep -vE ':[0-9]+:[[:space:]]*#' | grep -v mesh-collect)
-	if [ -n "$out" ]; then printf '%s\n' "$out"; else echo "(none found, or needs root: /etc/sudoers is mode 0440)"; fi
+	echo "-- sudoers rules without a password (comments left out; this audit's own line is shown too: it must be exactly the one SKILL.md installs)"
+	if [ -r "$ROOT/etc/sudoers" ]; then
+		out=$(grep -rHn 'NOPASSWD' "$ROOT/etc/sudoers" "$ROOT/etc/sudoers.d" 2>/dev/null | grep -vE ':[0-9]+:[[:space:]]*#')
+		if [ -n "$out" ]; then printf '%s\n' "$out"; else echo "(none found)"; fi
+	else
+		skip "needs root: /etc/sudoers is mode 0440, so its rules were not read"
+	fi
 }
 
 authorized_keys() {
@@ -156,9 +170,9 @@ services() {
 	section services
 	if have systemctl; then
 		echo "-- running"
-		systemctl list-units --type=service --state=running --no-legend --no-pager 2>/dev/null | awk '{print $1}'
+		systemctl list-units --type=service --state=running --no-legend --no-pager --plain --full 2>/dev/null | awk '{print $1}'
 		echo "-- failed"
-		systemctl list-units --state=failed --no-legend --no-pager 2>/dev/null | awk '{print $1}'
+		systemctl list-units --state=failed --no-legend --no-pager --plain --full 2>/dev/null | awk '{print $1}'
 	else
 		skip "systemctl not installed"
 	fi
@@ -173,9 +187,9 @@ containers() {
 			docker inspect --format '{{.Name}} privileged={{.HostConfig.Privileged}} network={{.HostConfig.NetworkMode}} pid={{.HostConfig.PidMode}} user={{.Config.User}} capadd={{.HostConfig.CapAdd}} devices={{.HostConfig.Devices}} binds={{.HostConfig.Binds}} mounts={{.HostConfig.Mounts}}' "$c" 2>/dev/null
 		done
 		echo "-- images (created)"
-		docker images --format '{{.Repository}}:{{.Tag}}	{{.CreatedSince}}' 2>/dev/null | head -n 40
+		if out=$(docker images --format '{{.Repository}}:{{.Tag}}	{{.CreatedSince}}' 2>/dev/null); then show_capped 40 "$out"; else skip "docker images could not be read"; fi
 	elif have podman; then
-		podman ps --format '{{.Names}}	{{.Image}}	{{.Ports}}	{{.Status}}' 2>/dev/null
+		podman ps --format '{{.Names}}	{{.Image}}	{{.Ports}}	{{.Status}}' 2>/dev/null || skip "podman is installed but not readable by this user"
 	else
 		skip "no container runtime found"
 	fi
@@ -186,10 +200,14 @@ packages() {
 	if have apt-get; then
 		echo "-- pending upgrades (simulated; nothing is installed; as of the last apt update, which this does not run)"
 		[ -d "$ROOT/var/lib/apt/lists" ] && printf 'apt lists last changed: %s\n' "$(stat -c %y "$ROOT/var/lib/apt/lists" 2>/dev/null | cut -d. -f1)"
-		up=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null | grep '^Inst ')
-		printf 'total: %s\n' "$(printf '%s\n' "$up" | grep -c '^Inst')"
-		echo "-- of them from a security pocket"
-		printf '%s\n' "$up" | grep -i -- '-security' | awk '{print $2, $3, $4}'
+		if sim=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null); then
+			up=$(printf '%s\n' "$sim" | grep '^Inst ')
+			printf 'total: %s\n' "$(printf '%s\n' "$up" | grep -c '^Inst')"
+			echo "-- of them from a security pocket"
+			printf '%s\n' "$up" | grep -i -- '-security' | awk '{print $2, $3, $4}'
+		else
+			skip "the upgrade simulation failed (broken package state or unreadable lists): pending upgrades not checked"
+		fi
 		if [ -r "$ROOT/etc/apt/apt.conf.d/20auto-upgrades" ]; then
 			echo "-- unattended upgrades"
 			cat "$ROOT/etc/apt/apt.conf.d/20auto-upgrades"
@@ -199,9 +217,9 @@ packages() {
 		have pro && { echo "-- ubuntu pro security status"; pro security-status 2>/dev/null | head -n 20; }
 	elif have dnf; then
 		echo "-- security advisories (from the cached metadata: no refresh, so as old as the last dnf check)"
-		dnf -C -q updateinfo list security 2>/dev/null | head -n 60
+		if out=$(dnf -C -q updateinfo list security 2>/dev/null); then show_capped 60 "$out"; else skip "dnf has no cached metadata for this user: advisories not checked"; fi
 	elif have yum; then
-		yum -C -q updateinfo list security 2>/dev/null | head -n 60
+		if out=$(yum -C -q updateinfo list security 2>/dev/null); then show_capped 60 "$out"; else skip "yum has no cached metadata for this user: advisories not checked"; fi
 	else
 		skip "no known package manager (apt, dnf, yum)"
 	fi
