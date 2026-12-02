@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -133,7 +134,8 @@ func (d *Daemon) knowledgeUnreachable(h *v1.Host, cause error) error {
 	if !seen.IsZero() {
 		when = "last seen " + d.now().Sub(seen).Round(time.Minute).String() + " ago"
 	}
-	return failedPrecondition("home host %s unreachable (%s): knowledge and secrets need it (%v)", h.Name, when, cause)
+	return failedPrecondition("home host %s unreachable (%s): knowledge and secrets need it (%v). Check `mesh host ping %s`, that meshd runs on %s, and the relay it goes through (%s)",
+		h.Name, when, cause, h.Name, h.Name, cmp.Or(h.RelayUrl, "none: direct only"))
 }
 
 func (s *knowledgeState) lastSeenOr(h *v1.Host) time.Time {
@@ -213,8 +215,11 @@ func (d *Daemon) refreshKnowledgeState(ctx context.Context) {
 			// A home that refuses this host (revoked link, no longer owned) withdraws what agents were told; one that
 			// just does not answer leaves it alone.
 			refused := connect.CodeOf(cerr) == connect.CodeUnauthenticated || connect.CodeOf(cerr) == connect.CodePermissionDenied
+			// The reason reads kstate.mu itself (lastSeenOr), so it is made before set takes the lock: made inside, it
+			// deadlocked the mutex at the first failed check, and every later call to the home hung for good.
+			reason := d.knowledgeUnreachable(h, cerr).Error()
 			set(func(s *knowledgeState) {
-				s.reachable, s.reason = false, d.knowledgeUnreachable(h, cerr).Error()
+				s.reachable, s.reason = false, reason
 				if refused {
 					s.hasStore = false
 				}

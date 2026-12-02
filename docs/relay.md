@@ -19,7 +19,7 @@ Designed to run behind `nginx-proxy-manager` (TLS on port `443` with WebSockets 
 - `GET /v1/daemon/control` — daemon control WebSocket (`Authorization: Bearer <relay_secret>`). Invalid or missing bearer token returns HTTP `401` before upgrade (daemon stops retrying on `401`/`403`).
   1. Daemon sends binary `agentmesh.relay.v1.ControlFrame` (`Register{host_id, host_name, daemon_version, device_tokens, client_tokens}`).
   2. Relay replaces any older session for `host_id` with close code `4001` (`replaced`), then replies `Registered{host_id}`.
-  3. Daemon sends `Ping{seq}` heartbeats; relay replies `Pong{seq}`. Client-backoff resets only after the first `Pong`.
+  3. Daemon sends `Ping{seq}` heartbeats (every 25 s, 10 s to answer, else it reconnects); relay replies `Pong{seq}`. Client-backoff resets only after the first `Pong`. The relay closes a control connection that sent no frame for 90 s (`ControlIdleTimeout`), so a daemon whose link died silently is offline at once rather than timing out every dial-back. The daemon's WebSocket handshake has 15 s.
   4. When an app connects, relay sends `DialBack{ticket, stream_id}`.
   5. Whenever its devices change, the daemon sends `ClientTokens{tokens}`, which replaces the host's set ("Client relay tokens").
 - `GET /v1/daemon/stream?ticket=<rtk_...>` — daemon dial-back WebSocket (`Authorization: Bearer <relay_secret>`). Pre-upgrade HTTP errors: `401` on bad token, `400` on missing ticket, `404` on an unknown, already-used or expired ticket (tickets are atomically deleted on claim, and the relay drops an unclaimed one when its dial-back wait ends, so a late claim finds nothing).

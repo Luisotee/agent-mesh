@@ -50,6 +50,10 @@ type ServerConfig struct {
 	DialBackTimeout time.Duration
 	// MaxPendingPerHost caps simultaneous unresolved dial-back tickets per host (default 64).
 	MaxPendingPerHost int
+	// ControlIdleTimeout closes a daemon's control connection that sent no frame for this long (default 90s, over
+	// three of the daemon's 25s pings), so a daemon whose link died silently is offline here instead of answering
+	// every client with a dial-back timeout until the kernel gives up on the socket.
+	ControlIdleTimeout time.Duration
 }
 
 type pendingStream struct {
@@ -162,6 +166,9 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	}
 	if cfg.MaxPendingPerHost == 0 {
 		cfg.MaxPendingPerHost = 64
+	}
+	if cfg.ControlIdleTimeout == 0 {
+		cfg.ControlIdleTimeout = 90 * time.Second
 	}
 	s := &Server{
 		cfg:      cfg,
@@ -438,8 +445,14 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	for {
-		f, err := readControlFrame(ctx, ws)
+		rctx, rcancel := context.WithTimeout(ctx, s.cfg.ControlIdleTimeout)
+		f, err := readControlFrame(rctx, ws)
+		idle := rctx.Err() != nil && ctx.Err() == nil
+		rcancel()
 		if err != nil {
+			if idle {
+				s.log.Warn("daemon control idle; closing", "host", sess.id, "idle", s.cfg.ControlIdleTimeout)
+			}
 			_ = ws.CloseNow()
 			return
 		}

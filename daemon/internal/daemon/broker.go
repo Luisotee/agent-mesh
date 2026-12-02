@@ -22,6 +22,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
 // The broker runs a program with a secret on the home host and streams back its output with the value replaced by
@@ -195,12 +196,7 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 			return invalid("an argument holds a NUL byte")
 		}
 	}
-	timeout := 10 * time.Minute
-	if v, err := d.Setting(r, "secrets.run_timeout"); err == nil {
-		if s, ok := v.(float64); ok && s > 0 {
-			timeout = time.Duration(s * float64(time.Second))
-		}
-	}
+	timeout := d.runTimeout(r)
 
 	scratch, err := d.newScratch()
 	if err != nil {
@@ -317,8 +313,24 @@ func (d *Daemon) newScratch() (string, error) {
 	return p, nil
 }
 
-// forwardRun runs the program at the home host and relays its stream. The call has no deadline of its own: the home
-// stops the program at secrets.run_timeout, and a cancelled caller cancels the relay and so the program.
+// runTimeout is secrets.run_timeout: how long a program run with a secret, or a sudo command, may take.
+func (d *Daemon) runTimeout(r store.Reader) time.Duration {
+	if v, err := d.Setting(r, "secrets.run_timeout"); err == nil {
+		if s, ok := v.(float64); ok && s > 0 {
+			return time.Duration(s * float64(time.Second))
+		}
+	}
+	return 10 * time.Minute
+}
+
+// forwardWaitMargin is how much longer than its own secrets.run_timeout a host waits for a run it forwarded to the
+// home: the home stops the program at its timeout and answers, so a live link always ends first.
+const forwardWaitMargin = time.Minute
+
+// forwardRun runs the program at the home host and relays its stream. The home stops the program at its own
+// secrets.run_timeout, and a cancelled caller cancels the relay and so the program. A link that dies mid-run is caught
+// by the transport's HTTP/2 health check; the whole call is also bounded by this host's run timeout plus
+// forwardWaitMargin, so it never waits forever.
 func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecretRequest, out *connect.ServerStream[v1.RunWithSecretResponse]) error {
 	route, token, err := d.hostRoute(h)
 	if err != nil {
@@ -331,7 +343,7 @@ func (d *Daemon) forwardRun(ctx context.Context, h *v1.Host, req *v1.RunWithSecr
 		return d.knowledgeUnreachable(h, err)
 	}
 	defer c.HTTP.CloseIdleConnections()
-	cctx, cancel := context.WithCancel(ctx)
+	cctx, cancel := context.WithTimeout(ctx, d.runTimeout(d.store.Read(ctx))+forwardWaitMargin)
 	defer cancel()
 	st, err := c.Mesh.RunWithSecret(cctx, connect.NewRequest(req))
 	if err != nil {
