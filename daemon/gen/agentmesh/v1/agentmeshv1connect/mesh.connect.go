@@ -314,6 +314,8 @@ const (
 	// MeshServiceRunWithSecretProcedure is the fully-qualified name of the MeshService's RunWithSecret
 	// RPC.
 	MeshServiceRunWithSecretProcedure = "/agentmesh.v1.MeshService/RunWithSecret"
+	// MeshServiceSSHSudoProcedure is the fully-qualified name of the MeshService's SSHSudo RPC.
+	MeshServiceSSHSudoProcedure = "/agentmesh.v1.MeshService/SSHSudo"
 	// MeshServiceCreateGuestRunProcedure is the fully-qualified name of the MeshService's
 	// CreateGuestRun RPC.
 	MeshServiceCreateGuestRunProcedure = "/agentmesh.v1.MeshService/CreateGuestRun"
@@ -685,6 +687,9 @@ type MeshServiceClient interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest]) (*connect.ServerStreamForClient[v1.RunWithSecretResponse], error)
+	// Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
+	// opens the ssh connection and gives the password to sudo over it. Redacted output.
+	SSHSudo(context.Context, *connect.Request[v1.SSHSudoRequest]) (*connect.ServerStreamForClient[v1.SSHSudoResponse], error)
 	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
@@ -1433,6 +1438,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
 			connect.WithClientOptions(opts...),
 		),
+		sSHSudo: connect.NewClient[v1.SSHSudoRequest, v1.SSHSudoResponse](
+			httpClient,
+			baseURL+MeshServiceSSHSudoProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SSHSudo")),
+			connect.WithClientOptions(opts...),
+		),
 		createGuestRun: connect.NewClient[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse](
 			httpClient,
 			baseURL+MeshServiceCreateGuestRunProcedure,
@@ -1682,6 +1693,7 @@ type meshServiceClient struct {
 	sSHPublicKey          *connect.Client[v1.SSHPublicKeyRequest, v1.SSHPublicKeyResponse]
 	sSHSign               *connect.Client[v1.SSHSignRequest, v1.SSHSignResponse]
 	runWithSecret         *connect.Client[v1.RunWithSecretRequest, v1.RunWithSecretResponse]
+	sSHSudo               *connect.Client[v1.SSHSudoRequest, v1.SSHSudoResponse]
 	createGuestRun        *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
 	closeGuestRun         *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
 	getCost               *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
@@ -2266,6 +2278,11 @@ func (c *meshServiceClient) RunWithSecret(ctx context.Context, req *connect.Requ
 	return c.runWithSecret.CallServerStream(ctx, req)
 }
 
+// SSHSudo calls agentmesh.v1.MeshService.SSHSudo.
+func (c *meshServiceClient) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoRequest]) (*connect.ServerStreamForClient[v1.SSHSudoResponse], error) {
+	return c.sSHSudo.CallServerStream(ctx, req)
+}
+
 // CreateGuestRun calls agentmesh.v1.MeshService.CreateGuestRun.
 func (c *meshServiceClient) CreateGuestRun(ctx context.Context, req *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {
 	return c.createGuestRun.CallUnary(ctx, req)
@@ -2687,6 +2704,9 @@ type MeshServiceHandler interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error
+	// Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
+	// opens the ssh connection and gives the password to sudo over it. Redacted output.
+	SSHSudo(context.Context, *connect.Request[v1.SSHSudoRequest], *connect.ServerStream[v1.SSHSudoResponse]) error
 	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
@@ -3431,6 +3451,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceSSHSudoHandler := connect.NewServerStreamHandler(
+		MeshServiceSSHSudoProcedure,
+		svc.SSHSudo,
+		connect.WithSchema(meshServiceMethods.ByName("SSHSudo")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceCreateGuestRunHandler := connect.NewUnaryHandler(
 		MeshServiceCreateGuestRunProcedure,
 		svc.CreateGuestRun,
@@ -3789,6 +3815,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSSHSignHandler.ServeHTTP(w, r)
 		case MeshServiceRunWithSecretProcedure:
 			meshServiceRunWithSecretHandler.ServeHTTP(w, r)
+		case MeshServiceSSHSudoProcedure:
+			meshServiceSSHSudoHandler.ServeHTTP(w, r)
 		case MeshServiceCreateGuestRunProcedure:
 			meshServiceCreateGuestRunHandler.ServeHTTP(w, r)
 		case MeshServiceCloseGuestRunProcedure:
@@ -4288,6 +4316,10 @@ func (UnimplementedMeshServiceHandler) SSHSign(context.Context, *connect.Request
 
 func (UnimplementedMeshServiceHandler) RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RunWithSecret is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SSHSudo(context.Context, *connect.Request[v1.SSHSudoRequest], *connect.ServerStream[v1.SSHSudoResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SSHSudo is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {

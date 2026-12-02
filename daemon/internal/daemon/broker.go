@@ -78,7 +78,12 @@ func redactForms(value []byte) []string {
 }
 
 func newRedactor(name string, value []byte) *redactor {
-	forms := redactForms(value)
+	return newRedactorForms(name, redactForms(value))
+}
+
+// newRedactorForms replaces each form (longest first) by `[secret:<name>]`.
+func newRedactorForms(name string, forms []string) *redactor {
+	slices.SortFunc(forms, func(a, b string) int { return len(b) - len(a) })
 	args := make([]string, 0, 2*len(forms))
 	hold := 0
 	for _, f := range forms {
@@ -108,7 +113,7 @@ func (r *redactor) flush() []byte {
 type brokerSink struct {
 	mu      *sync.Mutex
 	red     *redactor
-	send    func(*v1.RunWithSecretResponse) error
+	send    func(stdout, stderr []byte) error
 	stderr  bool
 	written *int64
 	stop    func(error)
@@ -128,13 +133,13 @@ func (s *brokerSink) Write(p []byte) (int, error) {
 func (s *brokerSink) emit(b []byte) error {
 	for len(b) > 0 {
 		n := min(len(b), brokerChunk)
-		m := &v1.RunWithSecretResponse{}
+		var err error
 		if s.stderr {
-			m.Stderr = b[:n]
+			err = s.send(nil, b[:n])
 		} else {
-			m.Stdout = b[:n]
+			err = s.send(b[:n], nil)
 		}
-		if err := s.send(m); err != nil {
+		if err != nil {
 			s.stop(err)
 			return nil
 		}
@@ -170,6 +175,9 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	defer value.wipe()
 	if info.Kind == "ssh_key" {
 		return invalid("%s is an ssh key: use `mesh ssh <host>`", name)
+	}
+	if info.Kind == "sudo" {
+		return invalid("%s is a sudo password: use `mesh ssh --host <host> --sudo -- <command>`", name)
 	}
 	if !kindAllowed(info.Kinds, who.kind) {
 		return denied("the secret %s is not for this kind of agent", name)
@@ -233,7 +241,9 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 
 	var mu sync.Mutex
 	var written int64
-	send := stream.Send
+	send := func(stdout, stderr []byte) error {
+		return stream.Send(&v1.RunWithSecretResponse{Stdout: stdout, Stderr: stderr})
+	}
 	outS := &brokerSink{mu: &mu, red: newRedactor(name, value.expose()), send: send, written: &written, stop: stop}
 	errS := &brokerSink{mu: &mu, red: newRedactor(name, value.expose()), send: send, stderr: true, written: &written, stop: stop}
 	cmd.Stdout, cmd.Stderr = outS, errS

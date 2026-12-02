@@ -1495,6 +1495,21 @@ service MeshService {
     };
   }
 
+  // Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
+  // opens the ssh connection and gives the password to sudo over it. Redacted output.
+  rpc SSHSudo(SSHSudoRequest) returns (stream SSHSudoResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "ssh-sudo"
+      summary: "Run a command as root on a knowledge host with its sudo password (mesh ssh --sudo)"
+    };
+  }
+
   // Create a run on this host for the paired host that called: a root agent row with no process, terminal or
   // worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
   // call this; the token it returns is how the other host leads the run, restricted by the usual run scope.

@@ -26,8 +26,8 @@ const (
 type SecretInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-	// given in an environment variable).
+	// `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+	// given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
 	Kind  string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	About string `protobuf:"bytes,3,opt,name=about,proto3" json:"about,omitempty"`
 	// The non-secret environment the command gets, as `NAME=value` lines (for `oci`: `OCI_CLI_USER=…`).
@@ -42,8 +42,8 @@ type SecretInfo struct {
 	Source string `protobuf:"bytes,8,opt,name=source,proto3" json:"source,omitempty"`
 	// An ssh key's SHA256 fingerprint.
 	Fingerprint string `protobuf:"bytes,9,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
-	// The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-	// for: `user@address:port`. Signing refuses once the host's entry says another.
+	// The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+	// was confirmed for: `user@address:port`. Signing (or sudo) refuses once the host's entry says another.
 	SshHost string `protobuf:"bytes,10,opt,name=ssh_host,json=sshHost,proto3" json:"ssh_host,omitempty"`
 	BoundTo string `protobuf:"bytes,11,opt,name=bound_to,json=boundTo,proto3" json:"bound_to,omitempty"`
 	// True when the host entry still says what the key was confirmed for.
@@ -317,10 +317,10 @@ type SetSecretRequest struct {
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	// A short slug: lowercase letters, digits and dashes.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// `ssh_key`, `file` or `env`.
+	// `ssh_key`, `file`, `env` or `sudo`.
 	Kind  string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	About string `protobuf:"bytes,4,opt,name=about,proto3" json:"about,omitempty"`
-	// The value: at least 8 bytes, at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
+	// The value: at least 8 bytes (a `sudo` password: at least 1, at most 1 KiB, one trailing newline dropped), at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
 	Value []byte `protobuf:"bytes,5,opt,name=value,proto3" json:"value,omitempty"`
 	// A file of the caller's host to take the value from. The user and the setup agent only.
 	FromFile string `protobuf:"bytes,6,opt,name=from_file,json=fromFile,proto3" json:"from_file,omitempty"`
@@ -591,7 +591,8 @@ type SetSecretPolicyRequest struct {
 	// The variable that holds the value, or the path of the 0600 file with it.
 	InjectAs string   `protobuf:"bytes,5,opt,name=inject_as,json=injectAs,proto3" json:"inject_as,omitempty"`
 	Kinds    []string `protobuf:"bytes,6,rep,name=kinds,proto3" json:"kinds,omitempty"`
-	// An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+	// An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+	// they are now.
 	SshHost       string `protobuf:"bytes,7,opt,name=ssh_host,json=sshHost,proto3" json:"ssh_host,omitempty"`
 	About         string `protobuf:"bytes,8,opt,name=about,proto3" json:"about,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1168,6 +1169,159 @@ func (x *RunWithSecretResponse) GetError() string {
 	return ""
 }
 
+// Run a command as root on a knowledge host with its sudo password. The home host's meshd opens the ssh connection
+// itself (the host's ssh key, the host key checked against the home user's known_hosts) and runs
+// `sudo -S -p ” -- sh -c 'exec </dev/null; <command>'` with the password as the channel's only input: it never reaches
+// the caller's host, an argument, a log or the output (redacted as `[secret:<name>]` all the same).
+type SSHSudoRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A host of the knowledge store with an ssh key and a sudo password confirmed for it.
+	Host string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// The command, as a shell line (`sh -c`). It gets no stdin.
+	Command    string `protobuf:"bytes,2,opt,name=command,proto3" json:"command,omitempty"`
+	OnBehalfOf string `protobuf:"bytes,3,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
+	// The CLI kind of that agent (counts only from a paired host).
+	Kind          string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SSHSudoRequest) Reset() {
+	*x = SSHSudoRequest{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SSHSudoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SSHSudoRequest) ProtoMessage() {}
+
+func (x *SSHSudoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SSHSudoRequest.ProtoReflect.Descriptor instead.
+func (*SSHSudoRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SSHSudoRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *SSHSudoRequest) GetCommand() string {
+	if x != nil {
+		return x.Command
+	}
+	return ""
+}
+
+func (x *SSHSudoRequest) GetOnBehalfOf() string {
+	if x != nil {
+		return x.OnBehalfOf
+	}
+	return ""
+}
+
+func (x *SSHSudoRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+// One piece of the output, or the end: exactly one of the three is set.
+type SSHSudoResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Stdout   []byte                 `protobuf:"bytes,1,opt,name=stdout,proto3" json:"stdout,omitempty"`
+	Stderr   []byte                 `protobuf:"bytes,2,opt,name=stderr,proto3" json:"stderr,omitempty"`
+	Done     bool                   `protobuf:"varint,3,opt,name=done,proto3" json:"done,omitempty"`
+	ExitCode int32                  `protobuf:"varint,4,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	// Why the command did not run or was stopped, when it was.
+	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SSHSudoResponse) Reset() {
+	*x = SSHSudoResponse{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SSHSudoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SSHSudoResponse) ProtoMessage() {}
+
+func (x *SSHSudoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SSHSudoResponse.ProtoReflect.Descriptor instead.
+func (*SSHSudoResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SSHSudoResponse) GetStdout() []byte {
+	if x != nil {
+		return x.Stdout
+	}
+	return nil
+}
+
+func (x *SSHSudoResponse) GetStderr() []byte {
+	if x != nil {
+		return x.Stderr
+	}
+	return nil
+}
+
+func (x *SSHSudoResponse) GetDone() bool {
+	if x != nil {
+		return x.Done
+	}
+	return false
+}
+
+func (x *SSHSudoResponse) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *SSHSudoResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 var File_agentmesh_v1_secrets_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_secrets_proto_rawDesc = "" +
@@ -1268,6 +1422,18 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x06stderr\x18\x02 \x01(\fR\x06stderr\x12\x12\n" +
 	"\x04done\x18\x03 \x01(\bR\x04done\x12\x1b\n" +
 	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x14\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\"t\n" +
+	"\x0eSSHSudoRequest\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x18\n" +
+	"\acommand\x18\x02 \x01(\tR\acommand\x12 \n" +
+	"\fon_behalf_of\x18\x03 \x01(\tR\n" +
+	"onBehalfOf\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\"\x88\x01\n" +
+	"\x0fSSHSudoResponse\x12\x16\n" +
+	"\x06stdout\x18\x01 \x01(\fR\x06stdout\x12\x16\n" +
+	"\x06stderr\x18\x02 \x01(\fR\x06stderr\x12\x12\n" +
+	"\x04done\x18\x03 \x01(\bR\x04done\x12\x1b\n" +
+	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x14\n" +
 	"\x05error\x18\x05 \x01(\tR\x05errorB\xb5\x01\n" +
 	"\x10com.agentmesh.v1B\fSecretsProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
@@ -1283,7 +1449,7 @@ func file_agentmesh_v1_secrets_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_secrets_proto_rawDescData
 }
 
-var file_agentmesh_v1_secrets_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_agentmesh_v1_secrets_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_agentmesh_v1_secrets_proto_goTypes = []any{
 	(*SecretInfo)(nil),              // 0: agentmesh.v1.SecretInfo
 	(*ListSecretsRequest)(nil),      // 1: agentmesh.v1.ListSecretsRequest
@@ -1300,17 +1466,19 @@ var file_agentmesh_v1_secrets_proto_goTypes = []any{
 	(*SSHSignResponse)(nil),         // 12: agentmesh.v1.SSHSignResponse
 	(*RunWithSecretRequest)(nil),    // 13: agentmesh.v1.RunWithSecretRequest
 	(*RunWithSecretResponse)(nil),   // 14: agentmesh.v1.RunWithSecretResponse
-	(*timestamppb.Timestamp)(nil),   // 15: google.protobuf.Timestamp
-	(*RequestMeta)(nil),             // 16: agentmesh.v1.RequestMeta
+	(*SSHSudoRequest)(nil),          // 15: agentmesh.v1.SSHSudoRequest
+	(*SSHSudoResponse)(nil),         // 16: agentmesh.v1.SSHSudoResponse
+	(*timestamppb.Timestamp)(nil),   // 17: google.protobuf.Timestamp
+	(*RequestMeta)(nil),             // 18: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_secrets_proto_depIdxs = []int32{
-	15, // 0: agentmesh.v1.SecretInfo.updated_at:type_name -> google.protobuf.Timestamp
-	15, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
+	17, // 0: agentmesh.v1.SecretInfo.updated_at:type_name -> google.protobuf.Timestamp
+	17, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: agentmesh.v1.ListSecretsResponse.secrets:type_name -> agentmesh.v1.SecretInfo
-	16, // 3: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	18, // 3: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 4: agentmesh.v1.SetSecretResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	16, // 5: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	16, // 6: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	18, // 5: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	18, // 6: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 7: agentmesh.v1.SetSecretPolicyResponse.secret:type_name -> agentmesh.v1.SecretInfo
 	8,  // [8:8] is the sub-list for method output_type
 	8,  // [8:8] is the sub-list for method input_type
@@ -1332,7 +1500,7 @@ func file_agentmesh_v1_secrets_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_secrets_proto_rawDesc), len(file_agentmesh_v1_secrets_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

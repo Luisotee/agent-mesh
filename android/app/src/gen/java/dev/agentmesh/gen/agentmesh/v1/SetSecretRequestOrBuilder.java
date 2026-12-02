@@ -43,7 +43,7 @@ public interface SetSecretRequestOrBuilder extends
 
   /**
    * <pre>
-   * `ssh_key`, `file` or `env`.
+   * `ssh_key`, `file`, `env` or `sudo`.
    * </pre>
    *
    * <code>string kind = 3 [json_name = "kind"];</code>
@@ -52,7 +52,7 @@ public interface SetSecretRequestOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * `ssh_key`, `file` or `env`.
+   * `ssh_key`, `file`, `env` or `sudo`.
    * </pre>
    *
    * <code>string kind = 3 [json_name = "kind"];</code>
@@ -75,7 +75,7 @@ public interface SetSecretRequestOrBuilder extends
 
   /**
    * <pre>
-   * The value: at least 8 bytes, at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
+   * The value: at least 8 bytes (a `sudo` password: at least 1, at most 1 KiB, one trailing newline dropped), at most 64 KiB. Never printed, logged or returned. Give it on stdin, not as an argument.
    * </pre>
    *
    * <code>bytes value = 5 [json_name = "value"];</code>
