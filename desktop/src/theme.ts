@@ -154,6 +154,8 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   root.style.setProperty('--ui-text', DENSITY[theme.density].text)
   // How strong a whole-surface tint is (a card's stage, a selected row's hue): a light theme's surfaces take less before muted text drops under 4.5:1.
   root.style.setProperty('--tint', theme.dark ? '12%' : '6%')
+  // A selected card is raised onto the lighter popover surface, which takes less tint before muted text drops under 4.5:1 (dark themes only).
+  root.style.setProperty('--tint-raised', theme.dark ? '8%' : '6%')
   root.style.colorScheme = theme.dark ? 'dark' : 'light'
   root.dataset.theme = theme.name
   root.dataset.density = theme.density

@@ -708,7 +708,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
       className={cn(
         'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-identity',
         selected && 'bg-identity/(--tint) hover:bg-identity/(--tint)',
-        a.needsInput > 0 && 'bg-glow/10 ring-1 ring-glow/40',
+        a.needsInput > 0 && 'bg-glow/10',
       )}
     >
       <span className="mt-0.5"><AgentStateIcon hostId={hostId} agent={a} /></span>
