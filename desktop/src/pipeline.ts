@@ -149,10 +149,16 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
       doing = [`#${pr!.number}`, pr!.checks && `checks ${pr!.checks}`].filter(Boolean).join(' · ')
     }
   }
+  // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at the Review step.
+  const atMerge = at === MERGE
+  if (pr && !a.reviewed && at > REVIEW) {
+    at = REVIEW
+    if (word === 'Ready to merge') word = 'Not reviewed'
+  }
   const resting = stage === 'done' || !stage
   // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
   const failing = resting && pr?.checks === 'failing'
-  const tone: RowTone = failing ? 'failed' : resting ? (at === MERGE ? 'review' : 'checks') : stage
+  const tone: RowTone = failing ? 'failed' : resting ? (atMerge ? 'review' : 'checks') : stage
   return { ...base, kind: 'change', steps: CHANGE_STEPS, at, tone, word, doing, rank: failing ? STAGE_RANK.failed : resting ? 1 : rank }
 }
 

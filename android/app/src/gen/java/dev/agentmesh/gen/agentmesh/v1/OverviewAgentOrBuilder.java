@@ -185,7 +185,7 @@ public interface OverviewAgentOrBuilder extends
 
   /**
    * <pre>
-   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
    * </pre>
    *
    * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -194,7 +194,7 @@ public interface OverviewAgentOrBuilder extends
   java.lang.String getStageDetail();
   /**
    * <pre>
-   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
    * </pre>
    *
    * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
@@ -202,4 +202,14 @@ public interface OverviewAgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getStageDetailBytes();
+
+  /**
+   * <pre>
+   * A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+   * </pre>
+   *
+   * <code>bool reviewed = 14 [json_name = "reviewed"];</code>
+   * @return The reviewed.
+   */
+  boolean getReviewed();
 }

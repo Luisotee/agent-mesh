@@ -189,7 +189,7 @@ fun AllHostsDockScreen(onBack: () -> Unit, onAgent: (hostId: String, agentId: St
     val first = list.map { it to it.state.value }
     val states by statesFlow.collectAsStateWithLifecycleCompat(first)
     val tiles = remember(states, hostList) {
-        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages, st.agentWaits, waitingFor(st)) })
+        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages, st.agentWaits, waitingFor(st), st.pullRequests) })
     }
     val unreachable = states.count { (_, st) -> st.conn !is dev.agentmesh.android.store.ConnState.Ready }
     Scaffold(topBar = {

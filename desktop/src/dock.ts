@@ -3,7 +3,11 @@ import { isLead } from './derive'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import { NEW_FOR_MS, tabKey, type WorkspaceState } from './workspace'
+import type { AgentPullRequests } from './gen/agentmesh/v1/pr_pb'
 import { helpersOf, STAGE_RANK, stageOf, type Stage, type StageFacts } from './stage'
+
+/** Whether an agent has a pull request still open (or not yet read): the road to a merge is ahead of it. */
+const hasOpenPr = (p?: AgentPullRequests) => !!p?.pullRequests.some((x) => x.state === 'open' || x.state === 'unknown')
 
 /** What the dock needs of one host: its runs, agents and the messages the app has seen. */
 export interface HostView {
@@ -18,6 +22,8 @@ export interface HostView {
   waitingAll?: WaitingRow[]
   /** What each idle agent waits on (`ListAgentWaits`), by agent id. */
   agentWaits?: Record<string, AgentWait>
+  /** Each change worker's pull requests (`ListPullRequests`), by agent id: only an agent with an open one is at its checks. */
+  pullRequests?: Record<string, AgentPullRequests>
 }
 
 export interface Tile {
@@ -97,7 +103,7 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
       if (key in ws.dismissed && ws.dismissed[key] === a.state) continue
       const marked = ws.newTiles[key]
       const report = reports.get(a.id)
-      const facts: StageFacts = { ask: asks.get(a.id), wait: h.agentWaits?.[a.id], report, helpers: helpersOf(a, Object.values(h.agents)) }
+      const facts: StageFacts = { ask: asks.get(a.id), wait: h.agentWaits?.[a.id], report, helpers: helpersOf(a, Object.values(h.agents)), pr: hasOpenPr(h.pullRequests?.[a.id]) }
       tiles.push({
         key,
         hostId: h.hostId,
