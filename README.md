@@ -11,7 +11,7 @@
 ![Antigravity CLI](https://img.shields.io/badge/Antigravity%20CLI-supported-4285f4.svg)
 ![OpenCode](https://img.shields.io/badge/OpenCode-supported-111827.svg)
 
-agent-mesh is a small Go daemon, a CLI and a few skills that let the Claude Code or [Antigravity](https://antigravity.google) session you already use start, brief and supervise other sessions, each one inside the repo it changes: with that repo's `CLAUDE.md`, hooks and skills loaded, in a git worktree, in a terminal you can open. Workers (Claude Code, Antigravity, OpenCode or Copilot) plan before they code, open a PR, and have it reviewed by another one. A desktop app (Linux and Windows) and an Android app show the same runs and let you step in. It is not a framework or an agent harness. Requires GitHub and Linux or WSL.
+agent-mesh is a small Go daemon, a CLI and a few skills that let the Claude Code or [Antigravity](https://antigravity.google) session you already use start, brief and supervise other sessions, each one inside the repo it changes: with that repo's `CLAUDE.md`, hooks and skills loaded, in a git worktree, in a terminal you can open. Workers (Claude Code, Antigravity, OpenCode or Copilot) plan before they code, open a PR, and have it reviewed by another one. A desktop app and an Android app show the same runs and let you step in. It is not a framework or an agent harness. Requires GitHub and Linux or WSL.
 
 ## Why
 
@@ -67,7 +67,7 @@ To install without Go or a checkout, take a release archive and run `scripts/ins
 The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) are clients of the same daemon: they list the runs and agents, show an agent's terminal, answer plans and questions, and change settings, on this machine or on another one you pair. On the host, `mesh pair --name "my phone"` prints the one-time link a device redeems; a self-hosted relay (`docs/relay.md`) reaches a host that has no open port.
 
 - **The run as a pipeline:** the side panel shows each worker's road to a merged PR (Plan, Build, Review, Checks, Merged) and what it does now, with the run's mode and what it used of each subscription.
-- **The live dock:** a card per working agent, tinted by its stage, the most urgent first; what waits on you carries a "Needs you" pill and opens straight to the plan, question or permission.
+- **The live dock:** a card per working agent, tinted by its stage, the most urgent first; what waits on you (a plan, a question, a permission) carries a "Needs you" pill.
 - **Knowledge:** Settings › Knowledge lists your hosts, notes and secrets (a secret's value is typed into a password field and never shown again).
 - **Chat or CLI:** every agent has both, on the same process, and a project shell next to them.
 
