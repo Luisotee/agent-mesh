@@ -223,4 +223,43 @@ public interface KnowledgeHostOrBuilder extends
    * <code>repeated .agentmesh.v1.KnowledgeProject projects = 11 [json_name = "projects"];</code>
    */
   int getProjectsCount();
+
+  /**
+   * <pre>
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+   * @return The enum numeric value on the wire for owner.
+   */
+  int getOwnerValue();
+  /**
+   * <pre>
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+   * @return The owner.
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner getOwner();
+
+  /**
+   * <pre>
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   * </pre>
+   *
+   * <code>string org = 13 [json_name = "org"];</code>
+   * @return The org.
+   */
+  java.lang.String getOrg();
+  /**
+   * <pre>
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   * </pre>
+   *
+   * <code>string org = 13 [json_name = "org"];</code>
+   * @return The bytes for org.
+   */
+  com.google.protobuf.ByteString
+      getOrgBytes();
 }
