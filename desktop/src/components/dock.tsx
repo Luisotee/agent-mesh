@@ -94,7 +94,7 @@ const DockTile = memo(function DockTile({ tile, host, many, selected }: { tile: 
       style={hueStyle(a.repo)}
       className={cn(
         'group relative isolate flex w-56 shrink-0 flex-col overflow-hidden rounded-lg border bg-card text-left',
-        selected && 'border-ring',
+        selected && 'inset-ring-2 inset-ring-ring', // inside the border, so a new or waiting card's border colour leaves it visible
         tile.isNew && 'border-primary ring-1 ring-primary',
         a.needsInput > 0 && 'border-glow shadow-[0_0_0_3px] shadow-glow/25',
       )}
