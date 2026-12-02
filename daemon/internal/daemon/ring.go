@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -68,6 +69,7 @@ func (d *Daemon) RingAgent(ctx context.Context, req *connect.Request[v1.RingAgen
 			cp := *rg
 			cp.attempts = 0
 			cp.failed = false
+			cp.givenUp, cp.failedAt, cp.sawEmpty = 0, time.Time{}, false // a manual ring starts a fresh backoff
 			prev = &cp
 		} else if rg != nil {
 			d.setRing(a.Id, nil)

@@ -117,6 +117,25 @@ func nowText(a *v1.Agent, w *v1.AgentWait) string {
 	return ""
 }
 
+// givenUpText says what a given-up doorbell leaves: unread mail nobody announced, and when it is rung again.
+func givenUpText(g givenUpInfo, now time.Time) string {
+	s := fmt.Sprintf("a doorbell for %d unread message(s) was given up after %d tries", g.messages, g.tries)
+	switch {
+	case g.again.IsZero():
+		return s + "; rung again only if the agent moves"
+	case g.again.After(now):
+		in := "in under a minute"
+		if m := int(g.again.Sub(now).Round(time.Minute) / time.Minute); m >= 1 {
+			in = fmt.Sprintf("in %d min", m)
+		}
+		if g.onEmpty {
+			in = "when its box reads empty, or " + in
+		}
+		return s + "; rung again " + in
+	}
+	return s + "; rung again at the next pass"
+}
+
 // inTrouble says whether an agent's state asks the user to look: it failed, was lost, hit a usage limit or ended a turn
 // in an error. (A pull request with failing checks shows in `open_prs`.)
 func inTrouble(a *v1.Agent) bool {
@@ -222,6 +241,13 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		}
 		wait := waitFrom(a, parent, msgs, now, waitMax, unseen, func(at time.Time) bool { return d.waits.peek(a, at) })
 		row := d.overviewAgent(a, wait, prs, reports[a.Id], stageFacts{user: userWaits[a.Id], reviewers: reviewers[a.Id]})
+		given, doorbellGivenUp := d.givenUpOf(a)
+		if doorbellGivenUp {
+			if row.Now != "" {
+				row.Now += ": "
+			}
+			row.Now += givenUpText(given, now)
+		}
 		row.Reviewed = reviewedPR(r, prs)
 		for _, p := range prs {
 			op := &v1.OverviewPR{PullRequest: p, AgentName: a.Name, About: a.About}
@@ -235,7 +261,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		switch {
 		case a.State == v1.AgentState_AGENT_STATE_RETIRED || a.State == v1.AgentState_AGENT_STATE_EXITED && !inTrouble(a):
 			// Over: what it did shows in the pull requests and reports below.
-		case inTrouble(a):
+		case inTrouble(a), doorbellGivenUp:
 			out.Trouble = append(out.Trouble, row)
 		case a.Peer && a.State == v1.AgentState_AGENT_STATE_IDLE:
 			// A peer's asker between asks is standing by, not part of the run's work.
