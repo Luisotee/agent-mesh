@@ -21,35 +21,28 @@ export CGO_ENABLED=0 # no -race here, and the SQLite driver is pure Go: no C com
 for name in $(compgen -e | grep '^AGENT_MESH_' || true); do unset "$name"; done
 cd "$daemon_dir"
 
-base=${QUICK_BASE:-$(git -C "$repo" rev-parse --verify -q origin/main || git -C "$repo" rev-parse --verify -q main || true)}
+# The package selection is the gate's (scripts/gate-scope.sh): the changed packages and their importers, everything for go.mod,
+# go.sum or gen/.
+source "$repo/scripts/gate-scope.sh"
+base=${QUICK_BASE:-$(gate_scope_base)}
 module=$(go list -m)
 
 # Everything the branch changed under daemon/, relative to it.
-changed=$({
-  [ -n "$base" ] && git -C "$repo" diff --name-only --relative=daemon "$(git -C "$repo" merge-base HEAD "$base")" -- daemon 2>/dev/null || true
-  git -C "$repo" ls-files --others --exclude-standard --full-name -- daemon | sed 's#^daemon/##'
-} | sort -u)
+changed=$(gate_changed_files "$base" | sed -n 's#^daemon/##p')
 
 pkgs=()
-if [ -n "${QUICK_ALL:-}" ] || printf '%s\n' "$changed" | grep -Eq '^(go\.mod|go\.sum|gen/)'; then
+if [ -n "${QUICK_ALL:-}" ]; then
   pkgs=(./...)
 else
-  # A changed file belongs to the nearest folder at or above it that holds Go files (a fixture or an embedded file
-  # belongs to the package that uses it).
-  dirs=$(printf '%s\n' "$changed" | while read -r f; do
-    [ -n "$f" ] || continue
-    d=$(dirname "$f")
-    while [ "$d" != "." ] && ! ls "$d"/*.go >/dev/null 2>&1; do d=$(dirname "$d"); done
-    if [ "$d" != "." ]; then echo "$d"; fi
-  done | sort -u)
-  if [ -z "$dirs" ]; then
+  if [ -z "$(gate_changed_files "$base")" ]; then
+    echo "quick.sh: nothing changed against ${base:-nothing}: nothing to check"
+    exit 0
+  fi
+  mapfile -t pkgs < <(gate_go_packages "$base")
+  if [ ${#pkgs[@]} -eq 0 ]; then
     echo "quick.sh: no Go package changed against ${base:-nothing}: nothing to check"
     exit 0
   fi
-  # The changed packages plus every package that imports one of them, directly or not.
-  pkgs=($(go list -f '{{.ImportPath}} {{join .Deps " "}}' ./... | awk -v mod="$module" -v dirs="$dirs" '
-    BEGIN { n = split(dirs, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") want[mod "/" a[i]] = 1 }
-    { hit = ($1 in want); for (i = 2; i <= NF && !hit; i++) if ($i in want) hit = 1; if (hit) print $1 }'))
 fi
 [ ${#pkgs[@]} -gt 0 ] || { echo "quick.sh: nothing to check"; exit 0; }
 
