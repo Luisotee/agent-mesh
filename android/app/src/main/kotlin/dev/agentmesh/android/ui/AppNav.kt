@@ -44,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dev.agentmesh.android.ui.settings.DeviceSettingsScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
+import dev.agentmesh.android.ui.settings.KnowledgeScreen
 import dev.agentmesh.android.ui.settings.PluginsScreen
 
 object Routes {
@@ -57,6 +58,7 @@ object Routes {
     const val LOG = "host/{id}/log"
     const val HOST_SETTINGS = "host/{id}/settings"
     const val PLUGINS = "host/{id}/plugins"
+    const val KNOWLEDGE = "host/{id}/knowledge"
     const val DOCK_ALL = "live"
     const val USAGE = "host/{id}/usage"
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
@@ -70,6 +72,7 @@ object Routes {
     fun log(id: String) = "host/$id/log"
     fun hostSettings(id: String) = "host/$id/settings"
     fun plugins(id: String) = "host/$id/plugins"
+    fun knowledge(id: String) = "host/$id/knowledge"
     fun usage(id: String) = "host/$id/usage"
     fun shell(id: String, shell: String) = "host/$id/shell/$shell"
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
@@ -249,7 +252,8 @@ private fun Routed(
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
         composable(Routes.USAGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { UsageScreen(it, onBack = { nav.popBackStack() }, onLog = { nav.navigate(Routes.log(e.arguments!!.getString("id")!!)) }) } ?: Gone { nav.popBackStack() } }
-        composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
+        composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.PLUGINS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PluginsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(
             Routes.DRAFT,
