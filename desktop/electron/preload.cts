@@ -9,11 +9,41 @@ ipcRenderer.on('bridge:event', (_e, id: string, ev: BridgeEvent) => {
   fn(ev)
 })
 
-// The memory journal: main asks every five minutes and this answers with the renderer's own figures (KB), never text.
+// The memory journal: main asks every minute and this answers with the renderer's own figures (KB) and counts of what the
+// page holds, never text.
+// The main process is compiled without the DOM library: only the few members read here are declared.
+interface PageNode {
+  naturalWidth?: number
+  naturalHeight?: number
+  width?: number
+  height?: number
+}
+declare const document: {
+  getElementsByTagName(name: string): { length: number }
+  querySelectorAll(selector: string): ArrayLike<PageNode>
+}
+function pixels(list: ArrayLike<PageNode>, w: 'naturalWidth' | 'width', h: 'naturalHeight' | 'height'): number {
+  let n = 0
+  for (const e of Array.from(list)) n += (e[w] ?? 0) * (e[h] ?? 0)
+  return n
+}
 ipcRenderer.on('metrics:ask', () => {
   const heap = process.getHeapStatistics()
   const blink = process.getBlinkMemoryInfo()
-  const reply: RendererMetrics = { heapUsed: heap.usedHeapSize, heapTotal: heap.totalHeapSize, blinkAllocated: blink.allocated, blinkTotal: blink.total }
+  const images = document.querySelectorAll('img')
+  const canvases = document.querySelectorAll('canvas')
+  const reply: RendererMetrics = {
+    heapUsed: heap.usedHeapSize,
+    heapTotal: heap.totalHeapSize,
+    blinkAllocated: blink.allocated,
+    blinkTotal: blink.total,
+    elements: document.getElementsByTagName('*').length,
+    images: images.length,
+    imagePixels: pixels(images, 'naturalWidth', 'naturalHeight'),
+    canvases: canvases.length,
+    canvasPixels: pixels(canvases, 'width', 'height'),
+    terminals: document.querySelectorAll('.xterm').length,
+  }
   ipcRenderer.send('metrics:reply', reply)
 })
 
