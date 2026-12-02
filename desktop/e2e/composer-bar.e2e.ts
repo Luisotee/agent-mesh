@@ -105,7 +105,11 @@ test('the composer: one box with the model picker and the context meter, images 
   // Sending shows the prompt at once, with its images, until the record has it.
   await box.fill('what is in these')
   await page.keyboard.press('Enter')
-  await page.getByRole('list', { name: 'Sending' }).waitFor({ timeout: 5000 })
+  // The list lives only until the record has the prompt: on a busy host the echo can beat this check, so the prompt shown
+  // in the chat counts too (it failed one run in three at load 6 before this).
+  await expect
+    .poll(async () => (await page.getByRole('list', { name: 'Sending' }).count()) > 0 || (await page.getByTestId('chat').innerText()).includes('what is in these'), { timeout: 5000 })
+    .toBe(true)
   await page.screenshot({ path: path.join(outDir, `${mode}-5-sent.png`) })
   await expect.poll(() => page.getByTestId('chat').innerText(), { timeout: 30_000 }).toContain('what is in these')
   await expect.poll(() => page.getByRole('list', { name: 'Sending' }).count(), { timeout: 20_000 }).toBe(0)
