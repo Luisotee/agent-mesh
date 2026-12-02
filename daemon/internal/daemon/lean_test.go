@@ -311,7 +311,11 @@ func TestWithClaudeLeanOffALaunchIsAsBefore(t *testing.T) {
 	run := startRun(t, w.device.Mesh, "")
 	lead, _ := w.root(t, run.Id)
 	argv := w.launches(t, w.agent(lead.Id).SessionId)[0]
-	if j := strings.Join(argv, " "); strings.Contains(j, "--strict-mcp-config") || strings.Contains(j, "--disallowedTools") ||
+	// The deny rules that keep an agent off the daemon's secrets are in every launch, lean or not; the lean tool list is not.
+	if j := strings.Join(argv, " "); !strings.Contains(j, "Read(/") || !strings.Contains(j, "secrets.key") {
+		t.Errorf("a launch without the secret deny rules: %v", argv)
+	}
+	if j := strings.Join(argv, " "); strings.Contains(j, "--strict-mcp-config") || strings.Contains(j, "Artifact") ||
 		strings.Contains(j, "skillOverrides") {
 		t.Errorf("a non-lean launch: %v", argv)
 	}

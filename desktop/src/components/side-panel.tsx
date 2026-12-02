@@ -1,26 +1,20 @@
 import { CircleCheck, CircleX, Copy, ExternalLink, Hand, LoaderCircle, MessageSquarePlus, PanelRightClose, Terminal, ChevronRight } from 'lucide-react'
 import { MarkdownField } from '@/components/ui/markdown-field'
-import { memo, useMemo, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useMemo, useState } from 'react'
 import { holdPullRequest, sendMessage } from '@/actions'
 import { RUN_LEVEL_LABEL, runLevelOf } from '@/autonomy'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { Fold } from '@/components/ui/collapsible'
 import { Tip } from '@/components/ui/tooltip'
 import { ModelControl } from './model-control'
 import { RunPanel } from './run-panel'
 import { Progress, WorktreeActions } from './agent-work'
-import { AgentStateIcon } from './state-icon'
 import { MessageType, type Agent } from '@/gen/agentmesh/v1/types_pb'
-import { useApp, useAppState, useHostState } from '@/context'
-import { NEW_FOR_MS, tabKey } from '@/workspace'
-import { isActive } from '@/active'
-import { joinWaiting, repoName, roleLabel } from '@/derive'
+import { useApp, useHostState } from '@/context'
+import { repoName, roleLabel } from '@/derive'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
-import { leadRows, type WorkerRow } from '@/sidebar'
 import { isLead, prRows, type PrRow } from '@/side-panel'
 
 /**
@@ -73,8 +67,7 @@ function ForAgent({ host, agentId }: { host: HostRuntime; agentId: string }) {
   const prs = useMemo(() => prRows(pullRequests, agents, lead ? (a) => a.runId === agent.runId : (a) => a.id === agent.id), [pullRequests, agents, lead, agent.runId, agent.id])
   return (
     <>
-      <RunPanel key={`${host.info.id}/${agent.runId}`} host={host} runId={agent.runId} repo={repoOf(agents, agent)} />
-      <AgentTree host={host} agent={agent} />
+      <RunPanel key={`${host.info.id}/${agent.runId}`} host={host} runId={agent.runId} repo={repoOf(agents, agent)} openId={agent.id} />
       <PullRequests prs={prs} lead={lead} host={host} />
       <Progress host={host} agent={agent} />
       <div className="border-b px-3 pb-2.5 empty:hidden"><WorktreeActions key={agent.id} host={host} agent={agent} /></div>
@@ -83,67 +76,6 @@ function ForAgent({ host, agentId }: { host: HostRuntime; agentId: string }) {
   )
 }
 
-/** The open agent's tree: its run's lead, the workers, and the reviewers and askers of each, with their state. */
-function AgentTree({ host, agent }: { host: HostRuntime; agent: Agent }) {
-  const app = useApp()
-  // This run's own record and agents only: another run's agent changing is none of the tree's business (`useShallow`
-  // keeps the same object while each agent in it is the same record).
-  const runRecord = useHostState(host, (s) => s.runs[agent.runId])
-  const agents = useHostState(host, useShallow((s) => Object.fromEntries(Object.entries(s.agents).filter(([, a]) => a.runId === agent.runId))))
-  const waiting = useHostState(host, (s) => s.waiting)
-  const waitingAll = useHostState(host, (s) => s.waitingAll)
-  const agentWaits = useHostState(host, (s) => s.agentWaits)
-  const newTiles = useAppState((s) => s.newTiles)
-  const row = useMemo(() => {
-    if (!runRecord) return undefined
-    const runs = { [runRecord.id]: runRecord }
-    const ids = new Set(joinWaiting(waiting, runs, agents).map((w) => w.agent.id))
-    return leadRows({ hostId: host.info.id, hostName: host.info.name, here: true, up: true, loading: false, runs, agents, waiting: ids })[0]
-  }, [runRecord, agents, waiting, host.info.id, host.info.name])
-  const waits = useMemo(() => new Set([...waitingAll, ...waiting].map((w) => w.agentId)), [waitingAll, waiting])
-  if (!row) return null
-  // Live agents only; the idle and finished ones are left out, with no count or toggle. A parent of a live agent stays, so the tree keeps its shape.
-  // A worker that just started stays, as in the dock (its new mark).
-  const isNew = (a: Agent) => { const at = newTiles[tabKey({ hostId: host.info.id, agentId: a.id })]; return at !== undefined && Date.now() - at < NEW_FOR_MS }
-  const live = (a: Agent) => isActive(a, { waiting: waits.has(a.id), wait: agentWaits[a.id], keep: a.id === agent.id || isNew(a) })
-  const workerLive = (w: WorkerRow): boolean => live(w.agent) || w.helpers.some(live) || w.workers.some(workerLive)
-  const shown = workerLive
-  const helpers = (hs: Agent[]) => hs.filter(live)
-  const rendered: Array<[Agent, number]> = []
-  const walk = (w: WorkerRow, depth: number) => {
-    rendered.push([w.agent, depth])
-    for (const h of helpers(w.helpers)) rendered.push([h, depth + 1])
-    for (const c of w.workers.filter(shown)) walk(c, depth + 1)
-  }
-  if (row.lead) rendered.push([row.lead, 0])
-  for (const h of helpers(row.helpers)) rendered.push([h, 1])
-  for (const w of row.workers.filter(shown)) walk(w, 1)
-  return (
-    <Section title="Agent tree">
-      <ul aria-label="Agent tree">{rendered.map(([a, depth]) => <TreeRow key={a.id} hostId={host.info.id} agent={a} depth={depth} current={a.id === agent.id} />)}</ul>
-    </Section>
-  )
-}
-
-/** One agent of the tree: redrawn only when its own record, its depth or whether it is the open one changes. */
-const TreeRow = memo(function TreeRow({ hostId, agent: a, depth, current }: { hostId: string; agent: Agent; depth: number; current: boolean }) {
-  const app = useApp()
-  return (
-    <li>
-      <button
-        type="button"
-        aria-current={current ? 'true' : undefined}
-        onClick={() => app.selectAgent(hostId, a.id)}
-        style={{ paddingLeft: `${0.25 + depth * 0.875}rem` }}
-        className={cn('flex w-full items-center gap-1.5 rounded py-1 pr-1 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', current && 'bg-accent font-medium', a.needsInput > 0 && 'text-glow')}
-      >
-        <AgentStateIcon hostId={hostId} agent={a} className="size-3.5" />
-        <span className="min-w-0 flex-1 truncate">{a.name}</span>
-        <Chip>{roleLabel(a)}</Chip>
-      </button>
-    </li>
-  )
-})
 
 /** Where the agent is and what it is, folded: project, host, branch, worktree, session and ids, its model, its terminal. */
 function Details({ host, agent }: { host: HostRuntime; agent: Agent }) {

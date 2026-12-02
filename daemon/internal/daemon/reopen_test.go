@@ -97,7 +97,9 @@ func flags(argv []string) (map[string]string, bool) {
 			out[argv[i]] = argv[i+1]
 			i++
 		default:
-			if strings.HasPrefix(argv[i], "Edit(") {
+			// The rules that keep an agent off the daemon's secrets are Edit rules too: only the worktree's count.
+			if a := strings.TrimSuffix(strings.TrimSuffix(argv[i], "/**)"), ")"); strings.HasPrefix(argv[i], "Edit(") &&
+				!strings.HasSuffix(a, "/secrets.key") && !strings.HasSuffix(a, "/secrets-run") && !strings.HasSuffix(a, "/hosts") {
 				deny = true
 			}
 		}

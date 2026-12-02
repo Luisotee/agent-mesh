@@ -418,6 +418,7 @@ message Event {
     ModeChanged mode_changed = 47;
     KnowledgeChanged knowledge_changed = 48;
     HostOwnedChanged host_owned_changed = 49;
+    SecretChanged secret_changed = 50;
   }
 }
 
@@ -813,4 +814,11 @@ message HostOwnedChanged {
   string device_id = 1;
   string device_name = 2;
   bool owned = 3;
+}
+
+// A secret was stored, its policy changed or it was deleted (metadata only: never a value).
+message SecretChanged {
+  string name = 1;
+  // "set", "policy" or "deleted".
+  string change = 2;
 }
