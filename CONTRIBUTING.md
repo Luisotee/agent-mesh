@@ -13,14 +13,14 @@ agent-mesh is a Go daemon, a generated CLI, an Electron desktop app and an Andro
 
 ```bash
 ./install.sh                   # build and install the daemon from the checkout (--uninstall reverses it)
-daemon/scripts/check.sh        # buf lint/breaking, generated code current, gofmt, vet, go test -race, Python suite
-SKIP_PYTEST=1 daemon/scripts/check.sh   # the Go part only
-desktop/scripts/check.sh       # typecheck, unit tests, build, e2e
-android/scripts/check.sh       # lint, unit tests, assembleRelease
+scripts/check.sh               # the checks of your branch: each touched part's check.sh, about a minute in total (--all: every part)
+daemon/scripts/check.sh        # buf lint/breaking, generated code current, gofmt, go build, go vet (no test files)
+desktop/scripts/check.sh       # locked install, generated code current, typecheck, build
+android/scripts/check.sh       # generated code current, Kotlin compile
 uvx pytest -q tests            # install.sh, the plugin, the rules files, the release scripts (temp HOMEs, stubs)
 ```
 
-**No hosted CI:** GitHub Actions do not run for this repo, so the `check.sh` scripts are the gate. Run the ones for every part your diff touches (a schema change runs all three) and paste their real output in the PR. They share a host-wide gate queue (`scripts/gate-slot.sh`) that limits memory, not the number of gates: a gate can wait minutes behind others and says who is running, so run it in the background.
+**No hosted CI, and no test suite in the checks:** GitHub Actions do not run for this repo, and the `check.sh` scripts are lint, format, generated code current and compile, nothing else (the user's rule, 2026-12-02). Run `scripts/check.sh` (a part your diff cannot break is skipped; a schema change runs all three) and paste its real output in the PR. The old test suites are deprecated: they stay in the tree and run by hand (`cd daemon && go test ./...`, `cd desktop && pnpm test` and `pnpm e2e`, `cd android && ./gradlew testDebugUnitTest`, `uvx pytest -q tests`), and nothing keeps them passing.
 
 Do not run a real `claude`, `agy`, Copilot or OpenCode from a test: the suites use the fakes under `daemon/internal/testutil/`. Tests and dev runs never touch the live mesh: their own state dir, socket, port and fake CLIs.
 

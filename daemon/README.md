@@ -36,8 +36,8 @@ Go (see `go.mod`), [buf](https://buf.build) for the protos, and for `go test -ra
 ## Commands
 
 ```bash
-daemon/scripts/check.sh                      # the CI equivalent: buf lint and breaking, gen current, vet, test -race, pytest (its scratch dirs are removed when it ends, however it ends but SIGKILL; clears AGENT_MESH_*: an agent's own token would be refused by the tests' daemons; trims Go's build cache past GOCACHE_MAX_GB, default 30, to what a build used in the last two hours)
-cd daemon && go test ./...                   # the Go tests only
+daemon/scripts/check.sh                      # the check, about a minute: buf lint and breaking, gen current, gofmt, go build, go vet without test files (no test runs; clears AGENT_MESH_*)
+cd daemon && go test ./...                   # the Go tests only (the old suite: deprecated, by hand; see CLAUDE.md)
 cd proto && buf generate                     # after changing a .proto
 cd daemon && go test ./internal/registry -update   # accept a reviewed change of who may call what
 cd daemon && go build -o bin/ ./cmd/...      # binaries into daemon/bin/ (gitignored)
