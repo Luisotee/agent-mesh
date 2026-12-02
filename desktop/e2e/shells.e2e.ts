@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { AgentRole } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, openFromSidebar, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -12,8 +11,7 @@ let bins: string
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins)
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -23,7 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 test('a project shell: + › New terminal, typing, close and keep it running, open it again, survive the daemon, end it', async () => {
@@ -50,6 +48,65 @@ test('a project shell: + › New terminal, typing, close and keep it running, op
   await page.keyboard.press('Enter')
   await expect.poll(() => screen.innerText(), { timeout: 20_000 }).toContain(`cwd=${host.repo} sum=42`)
   await page.screenshot({ path: path.join(shots, 'project-shell.png') })
+
+  // Scrollback: output taller than the window scrolls with the mouse wheel (xterm's viewport is the scrollbar), and the wheel never types.
+  const term = panel.getByTestId('terminal')
+  await page.keyboard.type('seq 1 400')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText(), { timeout: 20_000 }).toContain('400')
+  // Another tab and back: the terminal keeps its scrollback (a remount is repainted from the visible screen only).
+  await tabs.getByRole('tab', { name: /repo-lead/ }).click()
+  await tabs.getByRole('tab', { name: 'Terminal' }).click()
+  await expect.poll(() => status.innerText(), { timeout: 20_000 }).toBe('Live')
+  // (xterm 6 draws its own scrollbar: the rows on screen are what scrolls, not a DOM scrollTop.)
+  await term.hover()
+  await page.mouse.wheel(0, -5000)
+  await expect.poll(async () => !(await screen.innerText()).includes('400'), { timeout: 5_000 }).toBe(true)
+  await page.mouse.wheel(0, 100_000)
+  await expect.poll(async () => (await screen.innerText()).includes('400'), { timeout: 5_000 }).toBe(true)
+
+  // Ctrl+V pastes the clipboard into the shell (it was typed as ^V before), and so does Ctrl+Shift+V.
+  await page.evaluate(() => navigator.clipboard.writeText('echo pasted=$((20+22))'))
+  await term.click()
+  await page.keyboard.press('Control+V')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText(), { timeout: 10_000 }).toContain('pasted=42')
+  await page.evaluate(() => navigator.clipboard.writeText('echo shifted=$((30+3))'))
+  await page.keyboard.press('Control+Shift+V')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText(), { timeout: 10_000 }).toContain('shifted=33')
+
+  // Ctrl+C copies while text is selected, and interrupts a running command when nothing is.
+  await page.keyboard.type('echo to-copy-xyz')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText()).toContain('to-copy-xyz')
+  await page.evaluate(() => navigator.clipboard.writeText('before'))
+  await page.evaluate(() => {
+    const w = window as unknown as { __writes: string[] }
+    w.__writes = []
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard)
+    navigator.clipboard.writeText = async (t: string) => {
+      await write(t)
+      w.__writes.push(t)
+    }
+  })
+  const row = (await panel.locator('.xterm-rows > div').filter({ hasText: /^to-copy-xyz$/ }).last().boundingBox())!
+  await page.mouse.dblclick(row.x + 20, row.y + row.height / 2)
+  await page.keyboard.press('Control+C')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __writes: string[] }).__writes), { timeout: 5_000 }).toEqual(['to-copy-xyz'])
+  // The marker is printed by the shell (the typed line holds "$((1+1))", not "run2"), so Ctrl+C comes after the command was started.
+  await page.keyboard.type('echo run$((1+1)); sleep 60')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText(), { timeout: 20_000 }).toContain('run2')
+  await page.waitForTimeout(500)
+  await page.keyboard.press('Control+C')
+  await page.keyboard.type('echo after-interrupt-$((1+1))')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText(), { timeout: 10_000 }).toContain('after-interrupt-2')
+  // What the later steps look for on the screen: the scrollback above pushed it out.
+  await page.keyboard.type('clear; echo cwd=$(pwd) sum=$((6*7))')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText(), { timeout: 20_000 }).toContain(`cwd=${host.repo} sum=42`)
 
   // The host lists it, and has no agent for it.
   expect((await host.client().listShells({})).shells).toHaveLength(1)

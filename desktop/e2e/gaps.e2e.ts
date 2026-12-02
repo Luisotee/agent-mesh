@@ -1,18 +1,16 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
+
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { AgentRole } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, openFromSidebar, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
 let bins: string
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins)
   await host.start()
   app = await launchApp({ state: host.state, home: host.home })
@@ -21,7 +19,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 test('a run is renamed in place, a held permission prompt is allowed from the app, and an agent opens a view in it', async () => {

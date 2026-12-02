@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 import { AgentRole, AgentState, MessageType } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, openFromSidebar, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 /**
  * The README's pictures of the desktop app (`pnpm shots` runs this): a real meshd on a state dir of its own with the
@@ -68,8 +68,7 @@ async function writeTranscript(prompt: string, steps: Step[]): Promise<void> {
 }
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins, { hostName: 'workstation', fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
   await host.start()
   projects = mkdtempSync(path.join(os.tmpdir(), 'amd-projects-'))
@@ -81,7 +80,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
   if (projects) rmSync(projects, { recursive: true, force: true })
 })
 

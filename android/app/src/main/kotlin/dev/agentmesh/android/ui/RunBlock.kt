@@ -45,13 +45,13 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.PlanLine
-import dev.agentmesh.android.derive.RunSummary
 import dev.agentmesh.android.derive.modeOf
 import dev.agentmesh.android.derive.modeSourceText
 import dev.agentmesh.android.derive.planLines
 import dev.agentmesh.android.derive.projectModeValue
 import dev.agentmesh.android.derive.repoName
-import dev.agentmesh.android.derive.runSummary
+import dev.agentmesh.android.derive.pipelineOf
+import dev.agentmesh.android.derive.sinceText
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.OverviewSince
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The run's part of the Details sheet, in a few lines: what it is doing now, which mode it runs in (and its project's), and
+ * The run's part of the Details sheet, in a few lines: how far it is and its workers as a pipeline (`PipelineRows`), which mode it runs in (and its project's), and
  * what it cost each subscription by role, the work the lead holds for later and what the lead decided (read-only). (Whether
  * the run may pass the quota reserve is on Usage and cost.) Everything is the host's (`GetRunOverview`, `SetMode`, `GetCost`, `ListBacklog`), read
  * again (debounced) when the run's events move it, never on a timer. A read-only device sees the mode but cannot change it.
@@ -72,7 +72,7 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
     val skew = runtime.state.collectAsStateWithLifecycleCompat().value.clockSkewMs
     var overview by remember(runtime.hostId, runId) { mutableStateOf<RunOverview?>(null) }
     Column(Modifier.testTag("run-block")) {
-        NowSection(runtime, runId, onOpen) { overview = it }
+        PipelineSection(runtime, runId, repo, onOpen) { overview = it }
         BacklogSection(runtime, runId, canAct)
         if (!setup) ModeSection(runtime, runId, repo, canAct)
         UsageSection(runtime, runId)
@@ -84,7 +84,7 @@ fun RunBlock(runtime: HostRuntime, runId: String, repo: String, canAct: Boolean,
 private fun BlockHeader(title: String) = SectionHeader(title)
 
 @Composable
-private fun NowSection(runtime: HostRuntime, runId: String, onOpen: (String) -> Unit, onRead: (RunOverview) -> Unit) {
+private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, onOpen: (String) -> Unit, onRead: (RunOverview) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     val container = LocalContainer.current
     val epoch = state.runEpoch[runId] ?: 0
@@ -115,32 +115,19 @@ private fun NowSection(runtime: HostRuntime, runId: String, onOpen: (String) -> 
             error = say(e)
         }
     }
-    BlockHeader("Now")
+    BlockHeader("Run")
     val o = overview
-    Column(Modifier.padding(horizontal = 16.dp).testTag("run-now"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.testTag("run-now"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (o == null) {
-            if (error.isNotEmpty()) Text("Couldn't read the run: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            else SkeletonLines("Reading the run", lines = 3)
+            if (error.isNotEmpty()) Text("Couldn't read the run: $error", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else SkeletonLines("Reading the run", Modifier.padding(horizontal = 16.dp), lines = 3)
             return@Column
         }
-        val s = runSummary(o, seen?.second, since)
-        NowBody(s, onOpen)
+        val p = pipelineOf(o, repo)
+        RunHeader(p, o, since?.let { sinceText(it, seen?.second) }.orEmpty())
+        NeedsYou(o.needsYouList, onOpen)
+        PipelineRows(runtime, p, onOpen)
     }
-}
-
-@Composable
-private fun NowBody(s: RunSummary, onOpen: (String) -> Unit) {
-    Text(s.headline, Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodyMedium)
-    if (s.counts.isNotEmpty()) Text(s.counts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (s.stale.isNotEmpty()) Text(s.stale, style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
-    s.working.forEach { w ->
-        Column(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onOpen(w.agentId) }.testTag("run-now-${w.agentId}"), verticalArrangement = Arrangement.Center) {
-            Text(w.name, style = MaterialTheme.typography.bodyMedium)
-            if (w.now.isNotEmpty()) Text(w.now, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-    if (s.more > 0) Text("and ${s.more} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (s.since.isNotEmpty()) Text(s.since, Modifier.testTag("run-since"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
