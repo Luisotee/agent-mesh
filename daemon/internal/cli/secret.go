@@ -39,6 +39,17 @@ func secretHand(env Env, state string, args []string) (int, bool) {
 	return 0, false
 }
 
+// helpOfSecretHand turns `help secret set`, `help secret-set` (and run) into the hand-written command asked for its usage.
+func helpOfSecretHand(args []string) []string {
+	switch {
+	case len(args) >= 2 && args[0] == "secret" && (args[1] == "set" || args[1] == "run"):
+		return []string{"secret", args[1], "-h"}
+	case len(args) >= 1 && (args[0] == "secret-set" || args[0] == "secret-run"):
+		return []string{args[0], "-h"}
+	}
+	return nil
+}
+
 // readHidden reads a value: with no echo from a terminal, else all of stdin.
 func readHidden(env Env, prompt string) ([]byte, error) {
 	if f, ok := env.Stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {

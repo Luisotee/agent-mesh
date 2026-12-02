@@ -167,6 +167,12 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 	}
 	if len(rest) == 0 || rest[0] == "help" {
 		if len(rest) > 1 {
+			// The two hand-written secret commands have a usage of their own: the registry's flags would show `--value`.
+			if h := helpOfSecretHand(rest[1:]); h != nil {
+				if code, ok := secretHand(env, *state, h); ok {
+					return code
+				}
+			}
 			if len(rest) > 2 && commandGroups[rest[1]] && !strings.HasPrefix(rest[2], "-") {
 				if a := find(reg, rest[1]+"-"+rest[2]); a != nil {
 					newCommand(a, env, *state).usage(env.Stdout)

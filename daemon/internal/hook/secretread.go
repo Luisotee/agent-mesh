@@ -15,7 +15,7 @@ import (
 // Claude's and agy's tools alike. It fails open (a payload it can't read passes) and guards against a careless read,
 // not a determined one: a path built in a variable, a `cd` and a relative name, or a script get past it.
 func secretRead(raw []byte, stateDir string) (bool, string) {
-	paths := withHomeForms(adapter.SecretPathsOf(stateDir))
+	paths := withStateForms(withHomeForms(adapter.SecretPathsOf(stateDir)), stateDir)
 	if len(paths) == 0 {
 		return false, ""
 	}
@@ -90,6 +90,19 @@ func withHomeForms(paths []string) []string {
 	for _, p := range paths {
 		if rest, ok := strings.CutPrefix(p, home+"/"); ok {
 			out = append(out, "~/"+rest, "$HOME/"+rest, "${HOME}/"+rest)
+		}
+	}
+	return out
+}
+
+// withStateForms adds `$AGENT_MESH_STATE/<name>` and `${AGENT_MESH_STATE}/<name>` for the paths directly in the state
+// dir: every agent has the variable, so it is how one spells them.
+func withStateForms(paths []string, stateDir string) []string {
+	real, _ := filepath.EvalSymlinks(stateDir)
+	out := slices.Clone(paths)
+	for _, p := range paths {
+		if d := filepath.Dir(p); d == stateDir || d == real {
+			out = append(out, "$AGENT_MESH_STATE/"+filepath.Base(p), "${AGENT_MESH_STATE}/"+filepath.Base(p))
 		}
 	}
 	return out
