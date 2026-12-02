@@ -547,8 +547,12 @@ type Ask struct {
 	Context string `protobuf:"bytes,24,opt,name=context,proto3" json:"context,omitempty"`
 	// A relay for a risky PR (AskRequest.relay): which step this is (1 to 3), and the first step's ask. Relay
 	// steps are not counted as rounds.
-	RelayStep     int32  `protobuf:"varint,25,opt,name=relay_step,json=relayStep,proto3" json:"relay_step,omitempty"`
-	RelayOf       string `protobuf:"bytes,26,opt,name=relay_of,json=relayOf,proto3" json:"relay_of,omitempty"`
+	RelayStep int32  `protobuf:"varint,25,opt,name=relay_step,json=relayStep,proto3" json:"relay_step,omitempty"`
+	RelayOf   string `protobuf:"bytes,26,opt,name=relay_of,json=relayOf,proto3" json:"relay_of,omitempty"`
+	// A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+	// It is no round of the PR's (it uses none of `review.rounds.<size>`), and the PR's outcome line stays NEEDS YOU
+	// until its findings are judged.
+	Security      bool `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -765,6 +769,13 @@ func (x *Ask) GetRelayOf() string {
 	return ""
 }
 
+func (x *Ask) GetSecurity() bool {
+	if x != nil {
+		return x.Security
+	}
+	return false
+}
+
 type AskRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -810,6 +821,12 @@ type AskRequest struct {
 	// review" note are set for you). Run it again once the author has pushed the fixes of the last step; at most
 	// 3 steps.
 	Relay bool `protobuf:"varint,18,opt,name=relay,proto3" json:"relay,omitempty"`
+	// A security review of a PR (needs `repo` and `review`): one fresh Claude reviewer on the strong tier runs the
+	// installed scanners (gitleaks, osv-scanner, govulncheck) on the PR's changes, then `/security-review`, and reports
+	// blocking findings (a HIGH or MEDIUM finding, a committed secret, a dependency CVE the PR adds at CVSS 7 or more).
+	// A worker may ask it for its own PR in a repo of `review.security.repos`; a root, for any PR of any repo.
+	// It is no round and no relay step, and it may be asked beside either.
+	Security bool `protobuf:"varint,22,opt,name=security,proto3" json:"security,omitempty"`
 	// With `peers`: continue each named peer's last conversation (this run's agent, or an earlier run's resumed) on that
 	// conversation's own CLI, instead of a fresh asker; a peer with none is asked fresh, and the answer says so. Never
 	// the default: ask fresh unless the earlier answer's context is what the question needs. `tier`, `model` and `effort`
@@ -979,6 +996,13 @@ func (x *AskRequest) GetMcp() []string {
 func (x *AskRequest) GetRelay() bool {
 	if x != nil {
 		return x.Relay
+	}
+	return false
+}
+
+func (x *AskRequest) GetSecurity() bool {
+	if x != nil {
+		return x.Security
 	}
 	return false
 }
@@ -2262,7 +2286,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	" \x01(\tR\x05judge\x12+\n" +
 	"\x11declined_blocking\x18\v \x01(\x05R\x10declinedBlocking\x12\x16\n" +
 	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
-	"\aprofile\x18\r \x01(\tR\aprofile\"\xca\x06\n" +
+	"\aprofile\x18\r \x01(\tR\aprofile\"\xe6\x06\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1b\n" +
@@ -2294,7 +2318,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\acontext\x18\x18 \x01(\tR\acontext\x12\x1d\n" +
 	"\n" +
 	"relay_step\x18\x19 \x01(\x05R\trelayStep\x12\x19\n" +
-	"\brelay_of\x18\x1a \x01(\tR\arelayOf\"\x96\x04\n" +
+	"\brelay_of\x18\x1a \x01(\tR\arelayOf\x12\x1a\n" +
+	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"\xb2\x04\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2317,6 +2342,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\atimeout\x18\x10 \x01(\x05R\atimeout\x12\x10\n" +
 	"\x03mcp\x18\x11 \x03(\tR\x03mcp\x12\x14\n" +
 	"\x05relay\x18\x12 \x01(\bR\x05relay\x12\x1a\n" +
+	"\bsecurity\x18\x16 \x01(\bR\bsecurity\x12\x1a\n" +
 	"\bcontinue\x18\x13 \x01(\bR\bcontinue\x12\x18\n" +
 	"\aprofile\x18\x14 \x01(\tR\aprofile\x12\x1a\n" +
 	"\bquestion\x18\x15 \x01(\tR\bquestion\"\xba\x01\n" +

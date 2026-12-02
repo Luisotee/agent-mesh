@@ -926,4 +926,16 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLaunchArgsBytes(int index);
+
+  /**
+   * <pre>
+   * The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
+   * something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
+   * review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
+   * </pre>
+   *
+   * <code>bool security = 55 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }
