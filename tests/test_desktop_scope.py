@@ -96,3 +96,8 @@ def test_every_entry_glob_matches_a_real_source_file():
                     assert any(re.fullmatch(re.escape(alt).replace(r"\*\*", ".*").replace(r"\*", "[^/]*"), f) for f in sources), (name, alt)
                 else:
                     assert alt in sources, (name, alt)
+
+
+def test_a_unit_test_fixture_is_no_importer_and_no_app_source():
+    assert scope("desktop/src/ui-fixture.tsx")["e2e"] == "none"
+    assert scope("desktop/src/shortcuts.ts")["e2e"].split() == ["app.e2e.ts", "workspace.e2e.ts"]
