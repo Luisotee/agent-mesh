@@ -220,7 +220,7 @@ fun AllHostsDockScreen(onBack: () -> Unit, onAgent: (hostId: String, agentId: St
     val first = list.map { it to it.state.value }
     val states by statesFlow.collectAsStateWithLifecycleCompat(first)
     val tiles = remember(states, hostList) {
-        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages, st.agentWaits, waitingFor(st)) })
+        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages, st.agentWaits, waitingFor(st), st.pullRequests) })
     }
     // The card last opened, raised when the user comes back: the dock fills the window, so there is no agent beside it to follow.
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
