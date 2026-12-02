@@ -225,7 +225,7 @@ def test_skill_documents_the_rules():
     text = (SKILL / "SKILL.md").read_text()
     assert text.startswith("---\nname: server-audit\n")
     for needed in ("StrictHostKeyChecking=yes", "restrict", "mesh-collect", "one at a time", "not approved",
-                   "Never print a secret", "not checked"):
+                   "Never print a secret", "not checked", "approved: C1, C3", "a bare `approved`", "IdentitiesOnly=yes"):
         assert needed.lower() in text.lower(), needed
     # no real address, key or user in the shipped skill
     assert not re.search(r"\b(?!0\.0\.0\.0)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text)
@@ -282,3 +282,49 @@ def test_an_unreadable_sudoers_is_not_none_found(tmp_path, host):
     (tmp_path / "root/etc/sudoers").unlink()
     out = run().stdout
     assert "/etc/sudoers is mode 0440, so its rules were not read" in out and "(none found)" not in out
+
+
+def _bare(tmp_path, name):
+    """A PATH of plain tools only, to add one stub to."""
+    d = tmp_path / name
+    d.mkdir()
+    for tool in PLAIN:
+        real = shutil.which(tool)
+        if real:
+            (d / tool).symlink_to(real)
+    return d
+
+
+def test_a_bind_mount_path_is_not_redacted_but_a_secret_is(tmp_path, host):
+    run, _ = host
+    d = _bare(tmp_path, "docker-bin")
+    stub(d, "docker", "web binds=[/etc/passwd:/etc/passwd:ro /srv/secrets:/run/secrets:ro /var/run/docker.sock:/var/run/docker.sock]\n"
+         "note token: TOKVAL1 secret:SECVAL2")
+    out = run({"PATH": str(d)}).stdout
+    assert "/etc/passwd:/etc/passwd" in out and "/var/run/docker.sock:/var/run/docker.sock" in out and "/srv/secrets:/run/secrets" in out
+    assert "TOKVAL1" not in out and "SECVAL2" not in out
+
+
+def test_a_private_key_block_without_an_end_is_said_not_swallowed_silently(tmp_path, host):
+    run, _ = host
+    d = _bare(tmp_path, "pem-bin")
+    stub(d, "ss", "tcp LISTEN\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA")
+    out = run({"PATH": str(d)}).stdout
+    assert "b3BlbnNzaC1rZXktdjEAAAAA" not in out
+    assert "a private-key block had no end line" in out
+
+
+def test_a_failing_ss_is_not_checked_and_more_key_files_are_listed(tmp_path, host):
+    run, _ = host
+    d = _bare(tmp_path, "ss-bin")
+    (d / "ss").write_text("#!/bin/sh\nexit 2\n")
+    (d / "ss").chmod(0o755)
+    stub(d, "ssh-keygen", "256 SHA256:KEYTWO k2 (ED25519)")
+    root = tmp_path / "root"
+    (root / "home/deploy/.ssh/authorized_keys2").write_text("ssh-ed25519 AAAA k2\n")
+    (root / "etc/sudoers.d/nopw").write_text("Defaults:deploy !authenticate\n")
+    out = run({"PATH": str(d)}).stdout
+    assert "listening sockets not checked" in out
+    assert "/home/deploy/.ssh/authorized_keys2" in out
+    assert "not covered: accounts whose home is outside /home" in out
+    assert "!authenticate" in out

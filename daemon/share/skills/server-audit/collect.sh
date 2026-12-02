@@ -10,6 +10,8 @@
 #   ssh -i <audit-key> <host>                    # a restricted key: its forced command runs the installed copy
 # COLLECT_ROOT prefixes every file path read (the tests point it at a fixture tree); unset it on a real host.
 #
+# Nothing leaves the host: the one connection is `openssl s_client` to 127.0.0.1, for a certificate's expiry.
+#
 # POSIX sh only. Every command is guarded by `have`, so a host without it gets a "not installed" line.
 
 LC_ALL=C
@@ -47,10 +49,14 @@ redact() {
 	sed -E \
 		-e 's#NOPASSWD#NOPAS%SWD#g' \
 		-e 's#(://[^/:@[:space:]]+):[^/@[:space:]]+@#\1:[redacted]@#g' \
-		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*[[:space:]]*[=:][[:space:]]*)[^[:space:]]+#\1\3[redacted]#g' \
-		-e 's#NOPAS%SWD#NOPASSWD#g' \
-		-e '/-----BEGIN [A-Z ]*PRIVATE KEY-----/,/-----END [A-Z ]*PRIVATE KEY-----/c\
-[pem block redacted]'
+		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*[[:space:]]*=[[:space:]]*)[^[:space:]]+#\1\3[redacted]#g' \
+		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*:[[:space:]]+)[^[:space:]]+#\1\3[redacted]#g' \
+		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*:)[^/[:space:]][^[:space:]]*#\1\3[redacted]#g' \
+		-e 's#NOPAS%SWD#NOPASSWD#g' | awk '
+		/-----BEGIN [A-Z ]*PRIVATE KEY-----/ { print "[pem block redacted]"; if ($0 !~ /-----END/) pem = 1; next }
+		pem { if ($0 ~ /-----END [A-Z ]*PRIVATE KEY-----/) pem = 0; next }
+		{ print }
+		END { if (pem) print "(a private-key block had no end line: the rest of the output is withheld)" }'
 }
 
 meta() {
@@ -72,10 +78,10 @@ meta() {
 listening() {
 	section listening-sockets
 	if have ss; then
-		ss -H -tulpn 2>/dev/null || ss -H -tuln 2>/dev/null
+		ss -H -tulpn 2>/dev/null || ss -H -tuln 2>/dev/null || skip "ss failed (too old for -H?): listening sockets not checked"
 		is_root || skip "needs root: process names of other users' sockets are hidden"
 	elif have netstat; then
-		netstat -tuln 2>/dev/null
+		netstat -tuln 2>/dev/null || skip "netstat failed: listening sockets not checked"
 	else
 		skip "neither ss nor netstat is installed"
 	fi
@@ -100,7 +106,7 @@ sshd_config() {
 	section sshd
 	if have sshd; then
 		# only the settings that matter, never the host keys or banners
-		sshd -T 2>/dev/null | grep -E '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|permitemptypasswords|x11forwarding|allowtcpforwarding|allowagentforwarding|maxauthtries|logingracetime|clientaliveinterval|allowusers|allowgroups|denyusers|usepam|authenticationmethods) ' \
+		sshd -T 2>/dev/null | grep -E '^(port|listenaddress|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|permitemptypasswords|x11forwarding|allowtcpforwarding|allowagentforwarding|maxauthtries|logingracetime|clientaliveinterval|allowusers|allowgroups|denyusers|usepam|authenticationmethods|authorizedkeysfile|authorizedkeyscommand) ' \
 			|| skip "needs root: sshd -T could not read the effective config"
 	else
 		skip "sshd not installed"
@@ -127,9 +133,9 @@ accounts() {
 		echo "-- admin groups"
 		grep -E '^(sudo|wheel|admin|docker|adm|lxd):' "$ROOT/etc/group"
 	fi
-	echo "-- sudoers rules without a password (comments left out; this audit's own line is shown too: it must be exactly the one SKILL.md installs)"
+	echo "-- sudoers rules without a password (NOPASSWD or !authenticate; comments left out; this audit's own line is shown too: it must be exactly the one SKILL.md installs)"
 	if [ -r "$ROOT/etc/sudoers" ]; then
-		out=$(grep -rHn 'NOPASSWD' "$ROOT/etc/sudoers" "$ROOT/etc/sudoers.d" 2>/dev/null | grep -vE ':[0-9]+:[[:space:]]*#')
+		out=$(grep -rHnE 'NOPASSWD|!authenticate' "$ROOT/etc/sudoers" "$ROOT/etc/sudoers.d" 2>/dev/null | grep -vE ':[0-9]+:[[:space:]]*#')
 		if [ -n "$out" ]; then printf '%s\n' "$out"; else echo "(none found)"; fi
 	else
 		skip "needs root: /etc/sudoers is mode 0440, so its rules were not read"
@@ -140,19 +146,21 @@ authorized_keys() {
 	section authorized-keys
 	# fingerprint, type and comment only: ssh-keygen -l never prints the key body.
 	have ssh-keygen || { skip "ssh-keygen not installed: key files not listed"; return; }
-	for f in "$ROOT"/root/.ssh/authorized_keys "$ROOT"/home/*/.ssh/authorized_keys; do
+	for f in "$ROOT"/root/.ssh/authorized_keys "$ROOT"/root/.ssh/authorized_keys2 "$ROOT"/home/*/.ssh/authorized_keys \
+		"$ROOT"/home/*/.ssh/authorized_keys2 "$ROOT"/etc/ssh/authorized_keys.d/*; do
 		[ -f "$f" ] || continue
-		printf -- '-- %s (mode %s)\n' "${f#"$ROOT"}" "$(stat -c %a "$f" 2>/dev/null)"
+		printf -- '-- %s (mode %s)\n' "${f#"$ROOT"}" "$(stat -c %a "$f" 2>/dev/null || echo 'unknown: stat -c is GNU only')"
 		ssh-keygen -l -f "$f" 2>/dev/null || skip "could not read it"
 		# options per key (command=, from=, restrict): which keys are limited and which are not
 		printf 'keys without options: %s\n' "$(grep -vE '^[[:space:]]*(#|$)' "$f" 2>/dev/null | grep -cE '^(ssh-|ecdsa-|sk-)')"
 	done
 	is_root || skip "needs root: root's and other users' authorized_keys are not readable, so they are not listed"
+	skip "not covered: accounts whose home is outside /home, and any AuthorizedKeysFile or AuthorizedKeysCommand other than ~/.ssh/authorized_keys{,2} and /etc/ssh/authorized_keys.d: see the authorizedkeysfile line of the sshd section"
 }
 
 logins() {
 	section logins
-	have last && { echo "-- last logins"; last -n 10 -w 2>/dev/null; }
+	have last && { echo "-- last logins"; last -n 10 -w 2>/dev/null || skip "last failed: recent logins not checked"; }
 	is_root || skip "needs root (or the adm group): the journal and auth.log may be unreadable, so an empty list below is not 'no failures'"
 	if have journalctl; then
 		echo "-- failed ssh logins, last 7 days, by source (count source)"
