@@ -116,6 +116,7 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 
 - **`/check-plan`** checks a plan you or your agent wrote against the code: verifies its claims, finds the strongest objection, gives a verdict and fixes the plan. Every mesh worker runs it before sending a plan.
 - **`/make-concise`** rewrites a repo's `CLAUDE.md` / `AGENTS.md` in concise plain English without dropping a rule, with a validator that fails on anything lost.
+- **`/server-audit`** has an agent read a server's security state (access, open ports, services, users and keys, pending security updates) with a read-only collector, report it, and propose fixes that you approve one by one. It changes nothing without your yes per item; a restricted audit key makes it read-only by credential.
 
 ## Why agent-mesh
 

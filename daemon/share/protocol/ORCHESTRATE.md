@@ -279,6 +279,17 @@ mesh ask --peers <name> --continue --body "…"                                 
 - **Peers only answer.** A task that isn't a question never makes a peer's asker a worker. A bug a peer finds is checked against our code first (`harvest-peers`) and then fixed as ordinary work by a worker.
 
 
+## Server audits
+
+When the user asks for a server to be audited ("check the security of <project>'s server", "deal with its vulnerabilities"), start one worker with the `server-audit` skill. The skill is read-only, and every change to the server is the user's call, item by item.
+
+- **Where:** a worker in the project's repo (or in the run's own repo when the server has none), so it reads the project's own notes. How it reaches the server is in `mesh knowledge` (the host entry; the worker must run on a paid model, which askers, reviewers and free models are refused): never put an address, a user name or a key in the task, the plan or a message; name the server by its project.
+- **Task:** "audit <project>'s server with the `server-audit` skill", and say whether the user wants fixes proposed (the default) or only the report. A worker never connects with a different login than the one the knowledge entry names.
+- **The report** is in the run dir (`reports/server-audit-<project>-<date>.md`), never in a repo. Put its summary to the user (counts by severity, the top three, a path) as an `info`.
+- **The fixes** arrive as a `plan` whose items are numbered. Put them to the user as they are (the plan carries the exact commands: to the user in the run only, never in a PR or an issue) and relay the user's answer as an `answer` that names the items, `approved: C1, C3` (`approved: all` only when the user said all). Never a bare `approved` and never `mesh approve` on this worker: the worker reads either as approving no item and asks which. The worker applies only the named items, one at a time, does not resend the plan after such an answer, and an item not named is not approved.
+- **Periodic audits** (`mesh schedule add --cron`, weekly) only for a host that has the restricted audit key (`SKILL.md`, "The restricted audit key": a forced command and one sudoers line, installed by the user once and revoked by deleting a line) and a first report the user has read. A scheduled run reports and never applies.
+- **What it does not cover:** a PR's code (the security review of a PR), a host nobody asked you to audit, or probing from outside.
+
 ## Follow-ups
 
 When the request is about something a worker already built — in this run or an earlier one — resume **that worker**: it still has its research, plan and reasoning, so a fresh one would only rediscover them.

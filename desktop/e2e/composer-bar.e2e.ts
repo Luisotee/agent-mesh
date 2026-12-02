@@ -1,10 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { AgentRole } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, openFromSidebar, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -14,8 +13,7 @@ const outDir = process.env.SHOTS_DIR ?? shots
 const mode = process.env.SHOTS_MODE ?? 'after'
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins, { fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -26,7 +24,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 /** The files of the agent's attachment folder on the host (`AddAttachment` stores each image there). */
@@ -107,7 +105,11 @@ test('the composer: one box with the model picker and the context meter, images 
   // Sending shows the prompt at once, with its images, until the record has it.
   await box.fill('what is in these')
   await page.keyboard.press('Enter')
-  await page.getByRole('list', { name: 'Sending' }).waitFor({ timeout: 5000 })
+  // The list lives only until the record has the prompt: on a busy host the echo can beat this check, so the prompt shown
+  // in the chat counts too (it failed one run in three at load 6 before this).
+  await expect
+    .poll(async () => (await page.getByRole('list', { name: 'Sending' }).count()) > 0 || (await page.getByTestId('chat').innerText()).includes('what is in these'), { timeout: 5000 })
+    .toBe(true)
   await page.screenshot({ path: path.join(outDir, `${mode}-5-sent.png`) })
   await expect.poll(() => page.getByTestId('chat').innerText(), { timeout: 30_000 }).toContain('what is in these')
   await expect.poll(() => page.getByRole('list', { name: 'Sending' }).count(), { timeout: 20_000 }).toBe(0)
