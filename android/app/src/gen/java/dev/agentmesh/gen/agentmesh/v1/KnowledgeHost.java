@@ -28,6 +28,7 @@ public  final class KnowledgeHost extends
     sshSecret_ = "";
     kinds_ = emptyProtobufList();
     projects_ = emptyProtobufList();
+    org_ = "";
   }
   private int bitField0_;
   public static final int NAME_FIELD_NUMBER = 1;
@@ -856,6 +857,136 @@ public  final class KnowledgeHost extends
   private void removeProjects(int index) {
     ensureProjectsIsMutable();
     projects_.remove(index);
+  }
+
+  public static final int OWNER_FIELD_NUMBER = 12;
+  private int owner_;
+  /**
+   * <pre>
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+   * @return The enum numeric value on the wire for owner.
+   */
+  @java.lang.Override
+  public int getOwnerValue() {
+    return owner_;
+  }
+  /**
+   * <pre>
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+   * @return The owner.
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner getOwner() {
+    dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner result = dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner.forNumber(owner_);
+    return result == null ? dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner.UNRECOGNIZED : result;
+  }
+  /**
+   * <pre>
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+   * @param value The enum numeric value on the wire for owner to set.
+   */
+  private void setOwnerValue(int value) {
+      owner_ = value;
+  }
+  /**
+   * <pre>
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+   * @param value The owner to set.
+   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+   */
+  private void setOwner(dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner value) {
+    owner_ = value.getNumber();
+
+  }
+  /**
+   * <pre>
+   * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+   */
+  private void clearOwner() {
+
+    owner_ = 0;
+  }
+
+  public static final int ORG_FIELD_NUMBER = 13;
+  private java.lang.String org_;
+  /**
+   * <pre>
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   * </pre>
+   *
+   * <code>string org = 13 [json_name = "org"];</code>
+   * @return The org.
+   */
+  @java.lang.Override
+  public java.lang.String getOrg() {
+    return org_;
+  }
+  /**
+   * <pre>
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   * </pre>
+   *
+   * <code>string org = 13 [json_name = "org"];</code>
+   * @return The bytes for org.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOrgBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(org_);
+  }
+  /**
+   * <pre>
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   * </pre>
+   *
+   * <code>string org = 13 [json_name = "org"];</code>
+   * @param value The org to set.
+   */
+  private void setOrg(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    org_ = value;
+  }
+  /**
+   * <pre>
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   * </pre>
+   *
+   * <code>string org = 13 [json_name = "org"];</code>
+   */
+  private void clearOrg() {
+
+    org_ = getDefaultInstance().getOrg();
+  }
+  /**
+   * <pre>
+   * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+   * </pre>
+   *
+   * <code>string org = 13 [json_name = "org"];</code>
+   * @param value The bytes for org to set.
+   */
+  private void setOrgBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    org_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.KnowledgeHost parseFrom(
@@ -1820,6 +1951,142 @@ public  final class KnowledgeHost extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+     * @return The enum numeric value on the wire for owner.
+     */
+    @java.lang.Override
+    public int getOwnerValue() {
+      return instance.getOwnerValue();
+    }
+    /**
+     * <pre>
+     * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+     * @param value The owner to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setOwnerValue(int value) {
+      copyOnWrite();
+      instance.setOwnerValue(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+     * @return The owner.
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner getOwner() {
+      return instance.getOwner();
+    }
+    /**
+     * <pre>
+     * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+     * @param value The enum numeric value on the wire for owner to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOwner(dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner value) {
+      copyOnWrite();
+      instance.setOwner(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who owns the host. Kept apart from the connection details: `SetKnowledgeHost` keeps it, `SetKnowledgeHostOwner` sets it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeOwner owner = 12 [json_name = "owner"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOwner() {
+      copyOnWrite();
+      instance.clearOwner();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+     * </pre>
+     *
+     * <code>string org = 13 [json_name = "org"];</code>
+     * @return The org.
+     */
+    @java.lang.Override
+    public java.lang.String getOrg() {
+      return instance.getOrg();
+    }
+    /**
+     * <pre>
+     * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+     * </pre>
+     *
+     * <code>string org = 13 [json_name = "org"];</code>
+     * @return The bytes for org.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOrgBytes() {
+      return instance.getOrgBytes();
+    }
+    /**
+     * <pre>
+     * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+     * </pre>
+     *
+     * <code>string org = 13 [json_name = "org"];</code>
+     * @param value The org to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOrg(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOrg(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+     * </pre>
+     *
+     * <code>string org = 13 [json_name = "org"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOrg() {
+      copyOnWrite();
+      instance.clearOrg();
+      return this;
+    }
+    /**
+     * <pre>
+     * The organisation that owns a work host (`TEIA`); empty for a personal or unknown host.
+     * </pre>
+     *
+     * <code>string org = 13 [json_name = "org"];</code>
+     * @param value The bytes for org to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOrgBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOrgBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.KnowledgeHost)
   }
   @java.lang.Override
@@ -1850,11 +2117,13 @@ public  final class KnowledgeHost extends
             "updatedAt_",
             "projects_",
             dev.agentmesh.gen.agentmesh.v1.KnowledgeProject.class,
+            "owner_",
+            "org_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0004\u0004\u0208\u0005\u0208\u0006\u001b\u0007\u0208\b\u0208\t\u021a\n\u1009" +
-              "\u0000\u000b\u001b";
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0004" +
+              "\u0004\u0208\u0005\u0208\u0006\u001b\u0007\u0208\b\u0208\t\u021a\n\u1009\u0000\u000b" +
+              "\u001b\f\f\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

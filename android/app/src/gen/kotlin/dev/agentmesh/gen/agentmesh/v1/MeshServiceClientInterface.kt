@@ -568,6 +568,11 @@ public interface MeshServiceClientInterface {
    */
   public suspend fun setKnowledgeHost(request: SetKnowledgeHostRequest, headers: Headers = emptyMap()): ResponseMessage<SetKnowledgeHostResponse>
 
+  /**
+   *  Say whether a host of the knowledge store is the user's own or an organisation's, without touching the rest of its entry.
+   */
+  public suspend fun setKnowledgeHostOwner(request: SetKnowledgeHostOwnerRequest, headers: Headers = emptyMap()): ResponseMessage<SetKnowledgeHostOwnerResponse>
+
   public suspend fun deleteKnowledgeHost(request: DeleteKnowledgeHostRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteKnowledgeHostResponse>
 
   /**

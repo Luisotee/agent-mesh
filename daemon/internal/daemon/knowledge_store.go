@@ -385,6 +385,23 @@ func (d *Daemon) ListKnowledge(ctx context.Context, req *connect.Request[v1.List
 	return connect.NewResponse(out), nil
 }
 
+// knowledgeOwnerRule is the rule every agent gets with the hosts: it travels with the store's text, not in a note.
+const knowledgeOwnerRule = "Each host says who owns it. A personal host is the user's own. A work host belongs to the organisation named: use it only for that organisation's own projects, never for the user's personal things (a proxy, an experiment, a test) without asking the user first. Treat a host whose owner is unknown as a work host: ask the user first."
+
+// ownerText is a host's owner as one phrase: `personal`, `work (TEIA)`, or `unknown` when none is set.
+func ownerText(h *v1.KnowledgeHost) string {
+	switch h.Owner {
+	case v1.KnowledgeOwner_KNOWLEDGE_OWNER_PERSONAL:
+		return "personal"
+	case v1.KnowledgeOwner_KNOWLEDGE_OWNER_WORK:
+		if h.Org != "" {
+			return "work (" + h.Org + ")"
+		}
+		return "work"
+	}
+	return "unknown"
+}
+
 // knowledgeMarkdown is the entries as the text an agent reads.
 func knowledgeMarkdown(hosts []*v1.KnowledgeHost, notes []*v1.KnowledgeNote) string {
 	var b strings.Builder
@@ -392,13 +409,14 @@ func knowledgeMarkdown(hosts []*v1.KnowledgeHost, notes []*v1.KnowledgeNote) str
 		return "The knowledge store has nothing for you.\n"
 	}
 	if len(hosts) > 0 {
-		b.WriteString("# Hosts\n")
+		b.WriteString("# Hosts\n\n" + knowledgeOwnerRule + "\n")
 		for _, h := range hosts {
 			b.WriteString("\n## " + h.Name)
 			if h.About != "" {
 				b.WriteString(": " + h.About)
 			}
 			b.WriteString("\n")
+			b.WriteString("- owner: " + ownerText(h) + "\n")
 			if h.Address != "" {
 				reach := h.Address
 				if h.User != "" {
@@ -590,6 +608,7 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 		// The secret that holds the host's ssh key belongs to the secrets feature: an edit keeps it.
 		if old, err := t.Reader.GetKnowledgeHost(name); err == nil {
 			h.SshSecret = old.SshSecret
+			h.Owner, h.Org = old.Owner, old.Org // who owns it is set by SetKnowledgeHostOwner, not by an edit of the entry
 		} else if all, _ := t.Reader.ListKnowledgeHosts(); len(all) >= knowledgeMaxHosts {
 			return failedPrecondition("the knowledge store holds %d hosts already", knowledgeMaxHosts)
 		}
@@ -604,6 +623,71 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 		return nil, err
 	}
 	d.syncRulesBlocks(ctx)
+	return connect.NewResponse(out), nil
+}
+
+// SetKnowledgeHostOwner says whether a host is the user's own or an organisation's, leaving the rest of its entry.
+func (d *Daemon) SetKnowledgeHostOwner(ctx context.Context, req *connect.Request[v1.SetKnowledgeHostOwnerRequest]) (*connect.Response[v1.SetKnowledgeHostOwnerResponse], error) {
+	m := req.Msg
+	r := d.store.Read(ctx)
+	if _, err := d.knowledgeCaller(ctx, r, true); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(m.Name)
+	if !slugRE.MatchString(name) {
+		return nil, invalid("name %q: lowercase letters, digits and dashes", m.Name)
+	}
+	org := strings.TrimSpace(m.Org)
+	switch m.Owner {
+	case v1.KnowledgeOwner_KNOWLEDGE_OWNER_WORK:
+		if org == "" {
+			return nil, invalid("a work host needs the organisation that owns it (--org)")
+		}
+	case v1.KnowledgeOwner_KNOWLEDGE_OWNER_PERSONAL, v1.KnowledgeOwner_KNOWLEDGE_OWNER_UNSPECIFIED:
+		if org != "" {
+			return nil, invalid("an organisation is only for a work host")
+		}
+	default:
+		return nil, invalid("owner: personal or work")
+	}
+	if err := checkLine("org", org, 64); err != nil {
+		return nil, err
+	}
+	var out *v1.SetKnowledgeHostOwnerResponse
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
+		resp, err := c.Mesh.SetKnowledgeHostOwner(ctx, connect.NewRequest(m))
+		if err != nil {
+			return err
+		}
+		out = resp.Msg
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if forwarded {
+		return connect.NewResponse(out), nil
+	}
+	out = &v1.SetKnowledgeHostOwnerResponse{}
+	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetKnowledgeHostOwnerProcedure, out, func(t *store.Tx) error {
+		h, err := t.Reader.GetKnowledgeHost(name)
+		if errors.Is(err, store.ErrNotFound) {
+			return notFound("no host %q in the knowledge store (`mesh knowledge` lists them)", name)
+		}
+		if err != nil {
+			return err
+		}
+		h.Owner, h.Org, h.UpdatedAt = m.Owner, org, tsOf(t.Now())
+		if err := t.PutKnowledgeHost(h); err != nil {
+			return err
+		}
+		out.Host = h
+		_, err = t.AppendEvent(&v1.Event{Payload: &v1.Event_KnowledgeChanged{KnowledgeChanged: &v1.KnowledgeChanged{Kind: "host", Name: name}}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(out), nil
 }
 
