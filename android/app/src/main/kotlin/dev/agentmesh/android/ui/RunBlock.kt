@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,7 @@ import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 
 /**
@@ -96,23 +99,29 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
     var lastSeq by remember(runtime.hostId, runId) { mutableLongStateOf(seen?.first ?: 0L) }
     var since by remember(runtime.hostId, runId) { mutableStateOf<OverviewSince?>(null) }
     var first by remember(runtime.hostId, runId) { mutableStateOf(true) }
-    LaunchedEffect(runtime.hostId, runId, epoch, state.snapshots) {
-        delay(if (first) 0 else 250)
-        val opening = first
-        first = false
-        try {
-            val o = runtime.awaitApi().getRunOverview(runId, lastSeq)
-            // Only the opening read says what happened since the last look.
-            if (opening && seen != null && o.hasSince()) since = o.since
-            overview = o
-            onRead(o)
-            lastSeq = o.seq
-            container.prefs.markOverviewSeen(runtime.hostId, runId, o.seq, System.currentTimeMillis())
-            error = ""
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = say(e)
+    // A throttle, not a trailing debounce: an event restarted the effect, which dropped the read in flight, so a run in motion
+    // never showed its overview until it went quiet. The effect lives as long as the sheet and `conflate` keeps only the newest
+    // change while a read runs: one read at once, then at most one every 250 ms, and an event never cancels a read.
+    val latest by rememberUpdatedState(epoch to state.snapshots)
+    LaunchedEffect(runtime.hostId, runId) {
+        snapshotFlow { latest }.conflate().collect {
+            val opening = first
+            first = false
+            try {
+                val o = runtime.awaitApi().getRunOverview(runId, lastSeq)
+                // Only the opening read says what happened since the last look.
+                if (opening && seen != null && o.hasSince()) since = o.since
+                overview = o
+                onRead(o)
+                lastSeq = o.seq
+                container.prefs.markOverviewSeen(runtime.hostId, runId, o.seq, System.currentTimeMillis())
+                error = ""
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = say(e)
+            }
+            delay(250)
         }
     }
     BlockHeader("Run")
