@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -123,6 +124,9 @@ func claudeLaunchAdded(a *v1.Agent, shown string) bool {
 	for _, dir := range claude.AddDirs(a.LaunchArgs, a.Worktree) {
 		if squash(dir) == want {
 			return true
+		}
+		if real, err := filepath.EvalSymlinks(dir); err == nil && squash(real) == want {
+			return true // Claude may show the resolved path of a linked folder
 		}
 	}
 	return false
