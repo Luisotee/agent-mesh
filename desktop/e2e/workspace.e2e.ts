@@ -1,12 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { ActorClass } from '../src/gen/agentmesh/v1/actor_pb'
 import { TranscriptKind } from '../src/gen/agentmesh/v1/chat_pb'
 import { AgentRole, AgentState } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -14,8 +13,7 @@ let bins: string
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins, { fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -25,7 +23,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 async function agentId(name: string): Promise<string> {

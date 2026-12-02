@@ -408,7 +408,7 @@ def test_every_check_script_takes_a_slot_after_its_cheap_steps(script):
     text = (REPO / script).read_text()
     assert "scripts/gate-slot.sh" in text and "gate_slot " in text, script
     # the slot comes before the part that is heavy, and after the checks that are cheap
-    first_heavy = {"daemon": 'step "go vet"', "desktop": 'step "typecheck"', "android": "./gradlew --no-daemon"}[
+    first_heavy = {"daemon": 'step "go vet"', "desktop": 'step "typecheck"', "android": "./gradlew --no-daemon \"${tasks[@]}\""}[
         script.split("/")[0]
     ]
     assert text.index("gate_slot ") < text.index(first_heavy), script
