@@ -54,7 +54,7 @@ func (d *Daemon) resolveTargetAgent(r store.Reader, actor *v1.Actor, ref string)
 }
 
 func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env map[string]string) (*v1.ListToolsResponse, error) {
-	if !d.leanOn(ctx) {
+	if !d.leanForRole(r, a.Role) {
 		return &v1.ListToolsResponse{
 			Lean:    false,
 			McpMode: claude.MCPInherit,
@@ -328,16 +328,18 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 	// Learn session id before acquiring store write lock if needed.
 	d.learnSession(ctx, actor, targetRef, func(a *v1.Agent) bool { return a.Kind == claude.Kind && !stopped(a) })
 
-	if !d.leanOn(ctx) {
-		return nil, failedPrecondition("claude.lean is off: this session runs with everything already")
-	}
-
 	a0, err := d.resolveTargetAgent(r0, actor, targetRef)
 	if err != nil {
 		return nil, err
 	}
 	if err := canAccessTools(actor, a0, true); err != nil {
 		return nil, err
+	}
+	if !d.leanForRole(r0, a0.Role) {
+		if a0.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.leanSetting(r0) {
+			return nil, failedPrecondition("a root starts with everything (claude.lean_roots is off): there is nothing to add")
+		}
+		return nil, failedPrecondition("claude.lean is off: this session runs with everything already")
 	}
 	mu := d.agentLock(a0.Id)
 	mu.Lock()
@@ -529,8 +531,8 @@ func (d *Daemon) checkProfileTools(ctx context.Context, r store.Reader, kind str
 	if kind != claude.Kind {
 		return invalid("tools are for Claude agents: %s has no lean session to add them to", kind)
 	}
-	if !d.leanOn(ctx) {
-		return failedPrecondition("tools are for a lean session: claude.lean is off, so every tool is there already")
+	if !d.leanForRole(r, role) {
+		return failedPrecondition("tools are for a lean session: this one starts with everything already (claude.lean is off, or the agent is a root and claude.lean_roots is off)")
 	}
 	denyKey := "claude.deny_tools"
 	if role == v1.AgentRole_AGENT_ROLE_ROOT {

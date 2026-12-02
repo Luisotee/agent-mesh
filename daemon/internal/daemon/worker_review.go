@@ -596,6 +596,17 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 		}
 		byPR[k] = append(byPR[k], a)
 	}
+	// A relay step of a PR counts whoever asked it: the root asks steps 2 and 3 (`mesh ask --relay`) after the worker's
+	// own, and a status that saw only the worker's would say "unfinished (step 1 of 3)" over a finished relay. Only a
+	// PR the worker asked a round on: one it asked nothing on keeps its "asked no review round" line.
+	for _, a := range asks {
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Security || a.RelayStep == 0 || a.CallerId == self.Id || a.Pr == "" {
+			continue
+		}
+		if k := prKey(a.Pr); byPR[k] != nil {
+			byPR[k] = append(byPR[k], a)
+		}
+	}
 	// A security review of a PR counts whoever asked it: the root asks it when the worker may not. They join each
 	// PR's line below, so the brief (no `done` to name the PR) and a `done` without the link see them too.
 	secOf := map[string][]*v1.Ask{}

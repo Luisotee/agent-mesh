@@ -38,6 +38,20 @@ func (d *Daemon) leanOn(ctx context.Context) bool {
 	return err != nil || !ok || on // an unreadable setting keeps the default: lean
 }
 
+// leanForRole reports whether a Claude agent of this role gets the lean session: `claude.lean`, except that a root
+// ignores it unless `claude.lean_roots` is on (a root starts with everything and so knows what its workers can have).
+func (d *Daemon) leanForRole(r store.Reader, role v1.AgentRole) bool {
+	if !d.leanSetting(r) {
+		return false
+	}
+	if role != v1.AgentRole_AGENT_ROLE_ROOT {
+		return true
+	}
+	v, err := d.Setting(r, "claude.lean_roots")
+	on, ok := v.(bool)
+	return err == nil && ok && on
+}
+
 // filterAdded removes any item that the agent added back via `mesh tools add`. A plugin skill has two spellings, the
 // bare `<name>` and the namespaced `agent-mesh:<name>` (matchBarePluginSkill): adding either un-hides both.
 func filterAdded(xs, added []string, matchBarePluginSkill bool) []string {
@@ -128,7 +142,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		}
 		return lean, nil
 	}
-	if a.Kind != claude.Kind || !d.leanOn(ctx) {
+	if a.Kind != claude.Kind || !d.leanForRole(d.store.Read(ctx), a.Role) {
 		return nil, nil
 	}
 	r := d.store.Read(ctx)
@@ -385,7 +399,6 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 	if err != nil {
 		return nil, err
 	}
-	lean := d.leanSetting(r)
 	holders := map[string]*v1.Agent{}
 	cache := map[string]map[string]any{} // ~/.claude.json, read once for all the agents asked about
 	hold := func(n string, a *v1.Agent) {
@@ -410,8 +423,13 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		if !mcpAgentKind(other.Kind) {
 			continue
 		}
+		if other.Kind == claude.Kind && other.Role == v1.AgentRole_AGENT_ROLE_ROOT && !d.leanForRole(r, other.Role) {
+			// A root that starts with everything holds no shared server: it would lock every worker out of Playwright's
+			// browser, and a root rarely drives it. A root that names one (`mcp`, `mcp_all`) still holds it, above.
+			continue
+		}
 		env := d.agentEnv(other, "")
-		if other.Kind == claude.Kind && !lean {
+		if other.Kind == claude.Kind && !d.leanSetting(r) {
 			for n := range claude.KnownMCPServersCached(env, other.Repo, cache) {
 				if exclSet[n] {
 					hold(n, other)
@@ -444,7 +462,7 @@ func (d *Daemon) heldUnnamed(r store.Reader, a *v1.Agent, env map[string]string)
 	if !mcpAgentKind(a.Kind) {
 		return nil, nil
 	}
-	if a.Kind == claude.Kind && !d.leanSetting(r) {
+	if a.Kind == claude.Kind && !d.leanForRole(r, a.Role) {
 		return nil, nil
 	}
 	mode, loaded, _, err := d.mcpLoad(r, a, env, nil)
