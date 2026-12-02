@@ -96,8 +96,11 @@ test('a project shell: + › New terminal, typing, close and keep it running, op
   await page.mouse.dblclick(row.x + 20, row.y + row.height / 2)
   await page.keyboard.press('Control+C')
   await expect.poll(() => page.evaluate(() => (window as unknown as { __writes: string[] }).__writes), { timeout: 5_000 }).toEqual(['to-copy-xyz'])
-  await page.keyboard.type('sleep 60')
+  // The marker is printed by the shell (the typed line holds "$((1+1))", not "run2"), so Ctrl+C comes after the command was started.
+  await page.keyboard.type('echo run$((1+1)); sleep 60')
   await page.keyboard.press('Enter')
+  await expect.poll(() => screen.innerText(), { timeout: 20_000 }).toContain('run2')
+  await page.waitForTimeout(500)
   await page.keyboard.press('Control+C')
   await page.keyboard.type('echo after-interrupt-$((1+1))')
   await page.keyboard.press('Enter')
