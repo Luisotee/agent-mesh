@@ -88,6 +88,7 @@ type ring struct {
 	failedAt       time.Time // when it was last given up: the backoff runs from it
 	givenUp        int       // how many times this ring was given up: each doubles the backoff
 	sawEmpty       bool      // a try read the box as empty: the "seen at its prompt" trigger has had its turn
+	probedAt       time.Time // when a given-up ring last read the box to look for an empty one (givenUpAgain)
 }
 
 // givenUpInfo is a copy of what the overview says of an agent whose doorbell was given up, kept under rt.mu (a ring
@@ -377,8 +378,9 @@ func (d *Daemon) settle(ctx context.Context, a *v1.Agent, rg *ring, msgs []*v1.M
 }
 
 // givenUpAgain decides, at each pass over a given-up doorbell, whether to ring once more: at most once per
-// `delivery.confirm_after`, and only at a prompt that takes a doorbell. It does when the box reads empty and no earlier
-// try of this ring saw it empty (the tries went to a box that could not be read: an OpenCode agent still starting),
+// `delivery.confirm_after`, and only at a prompt that takes a doorbell. It does when the box reads empty (looked at
+// right after the give-up and then every quarter of the backoff) and no earlier try of this ring saw it empty (the
+// tries went to a box that could not be read: an OpenCode agent still starting),
 // or when the backoff has passed (`delivery.ring_again_after`, doubled at each give-up, up to ringAgainCap; 0 turns
 // both off). It returns retryDue for one more try: the stored ring stays given up until ringAgent replaces it, so a
 // pass that doesn't reach it (a prompt in flight, a draft, a typing user) leaves it as it was, and a ring a try
@@ -404,14 +406,19 @@ func (d *Daemon) givenUpAgain(ctx context.Context, a *v1.Agent, rg *ring, msgs [
 	if err != nil {
 		return stillWaiting, msgs, nil, err
 	}
-	var reading *adapterv1.ReadInputBoxResponse
-	if !rg.sawEmpty || !now.Before(ringAgainAt(rg, base)) {
-		reading = d.readInputBox(ctx, a, rg.token)
+	// The box is read when the backoff is due, and, while no try saw it empty, to look for an empty one: right after
+	// the give-up, then every quarter of the backoff (a screen read is not free, and a given-up agent may sit for hours).
+	again := ringAgainAt(rg, base)
+	due := !now.Before(again)
+	probe := !rg.sawEmpty && now.Sub(rg.probedAt) >= max(confirmAfter, again.Sub(rg.failedAt)/4)
+	if !due && !probe {
+		return stillWaiting, msgs, nil, nil
 	}
-	switch {
-	case !now.Before(ringAgainAt(rg, base)):
-	case !rg.sawEmpty && reading.GetBox() == adapterv1.InputBox_INPUT_BOX_EMPTY:
-	default:
+	reading := d.readInputBox(ctx, a, rg.token)
+	if probe {
+		rg.probedAt = now
+	}
+	if !due && reading.GetBox() != adapterv1.InputBox_INPUT_BOX_EMPTY {
 		return stillWaiting, msgs, nil, nil
 	}
 	if maxTries > 1 {
