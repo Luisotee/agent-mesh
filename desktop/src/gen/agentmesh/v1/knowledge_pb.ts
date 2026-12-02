@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/knowledge.proto.
  */
 export const file_agentmesh_v1_knowledge: GenFile = /*@__PURE__*/
-  fileDesc("ChxhZ2VudG1lc2gvdjEva25vd2xlZGdlLnByb3RvEgxhZ2VudG1lc2gudjEiSgoQS25vd2xlZGdlU2VydmljZRIMCgRuYW1lGAEgASgJEgwKBHBvcnQYAiABKAUSCwoDdXJsGAMgASgJEg0KBWFib3V0GAQgASgJIu0BCg1Lbm93bGVkZ2VIb3N0EgwKBG5hbWUYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIMCgRwb3J0GAMgASgFEgwKBHVzZXIYBCABKAkSDQoFYWJvdXQYBSABKAkSMAoIc2VydmljZXMYBiADKAsyHi5hZ2VudG1lc2gudjEuS25vd2xlZGdlU2VydmljZRINCgVub3RlcxgHIAEoCRISCgpzc2hfc2VjcmV0GAggASgJEg0KBWtpbmRzGAkgAygJEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInkKDUtub3dsZWRnZU5vdGUSDAoEbmFtZRgBIAEoCRINCgVhYm91dBgCIAEoCRIMCgRib2R5GAMgASgJEg0KBWtpbmRzGAQgAygJEi4KCnVwZGF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIroBChNLbm93bGVkZ2VTdGF0dXNJbmZvEgwKBGhvbWUYASABKAkSDwoHaXNfaG9tZRgCIAEoCBIRCgloYXNfc3RvcmUYAyABKAgSEQoJcmVhY2hhYmxlGAQgASgIEjAKDGxhc3Rfc2Vlbl9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAYgASgJEg0KBWhvc3RzGAcgASgFEg0KBW5vdGVzGAggASgFIicKFktub3dsZWRnZVN0YXR1c1JlcXVlc3QSDQoFbG9jYWwYASABKAgiTAoXS25vd2xlZGdlU3RhdHVzUmVzcG9uc2USMQoGc3RhdHVzGAEgASgLMiEuYWdlbnRtZXNoLnYxLktub3dsZWRnZVN0YXR1c0luZm8iMgoUTGlzdEtub3dsZWRnZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJIrQBChVMaXN0S25vd2xlZGdlUmVzcG9uc2USMQoGc3RhdHVzGAEgASgLMiEuYWdlbnRtZXNoLnYxLktub3dsZWRnZVN0YXR1c0luZm8SKgoFaG9zdHMYAiADKAsyGy5hZ2VudG1lc2gudjEuS25vd2xlZGdlSG9zdBIqCgVub3RlcxgDIAMoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VOb3RlEhAKCG1hcmtkb3duGAQgASgJItwBChdTZXRLbm93bGVkZ2VIb3N0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDwoHYWRkcmVzcxgDIAEoCRIMCgRwb3J0GAQgASgFEgwKBHVzZXIYBSABKAkSDQoFYWJvdXQYBiABKAkSMAoIc2VydmljZXMYByADKAsyHi5hZ2VudG1lc2gudjEuS25vd2xlZGdlU2VydmljZRINCgVub3RlcxgIIAEoCRINCgVraW5kcxgJIAMoCSJFChhTZXRLbm93bGVkZ2VIb3N0UmVzcG9uc2USKQoEaG9zdBgBIAEoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VIb3N0IlMKGkRlbGV0ZUtub3dsZWRnZUhvc3RSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIrChtEZWxldGVLbm93bGVkZ2VIb3N0UmVzcG9uc2USDAoEbmFtZRgBIAEoCSJ8ChdTZXRLbm93bGVkZ2VOb3RlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDQoFYWJvdXQYAyABKAkSDAoEYm9keRgEIAEoCRINCgVraW5kcxgFIAMoCSJFChhTZXRLbm93bGVkZ2VOb3RlUmVzcG9uc2USKQoEbm90ZRgBIAEoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VOb3RlIlMKGkRlbGV0ZUtub3dsZWRnZU5vdGVSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIrChtEZWxldGVLbm93bGVkZ2VOb3RlUmVzcG9uc2USDAoEbmFtZRgBIAEoCSJRChhTY2FuS25vd2xlZGdlRmlsZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRwYXRoGAIgASgJIn4KGVNjYW5Lbm93bGVkZ2VGaWxlUmVzcG9uc2USDwoHc2Nhbl9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEi8KCmNhbmRpZGF0ZXMYAyADKAsyGy5hZ2VudG1lc2gudjEuU2NhbkNhbmRpZGF0ZRIRCgl0cnVuY2F0ZWQYBCABKAgiNgoNU2NhbkNhbmRpZGF0ZRIJCgFuGAEgASgFEgwKBGtpbmQYAiABKAkSDAoEbGluZRgDIAEoBSJdChNTZXRIb3N0T3duZWRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDgoGZGV2aWNlGAIgASgJEg0KBW93bmVkGAMgASgIIjwKFFNldEhvc3RPd25lZFJlc3BvbnNlEiQKBmRldmljZRgBIAEoCzIULmFnZW50bWVzaC52MS5EZXZpY2ViBnByb3RvMw", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChxhZ2VudG1lc2gvdjEva25vd2xlZGdlLnByb3RvEgxhZ2VudG1lc2gudjEiSgoQS25vd2xlZGdlU2VydmljZRIMCgRuYW1lGAEgASgJEgwKBHBvcnQYAiABKAUSCwoDdXJsGAMgASgJEg0KBWFib3V0GAQgASgJIjAKEEtub3dsZWRnZVByb2plY3QSDAoEcmVwbxgBIAEoCRIOCgZkZXBsb3kYAiABKAkinwIKDUtub3dsZWRnZUhvc3QSDAoEbmFtZRgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHBvcnQYAyABKAUSDAoEdXNlchgEIAEoCRINCgVhYm91dBgFIAEoCRIwCghzZXJ2aWNlcxgGIAMoCzIeLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTZXJ2aWNlEg0KBW5vdGVzGAcgASgJEhIKCnNzaF9zZWNyZXQYCCABKAkSDQoFa2luZHMYCSADKAkSLgoKdXBkYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoIcHJvamVjdHMYCyADKAsyHi5hZ2VudG1lc2gudjEuS25vd2xlZGdlUHJvamVjdCJ5Cg1Lbm93bGVkZ2VOb3RlEgwKBG5hbWUYASABKAkSDQoFYWJvdXQYAiABKAkSDAoEYm9keRgDIAEoCRINCgVraW5kcxgEIAMoCRIuCgp1cGRhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCK6AQoTS25vd2xlZGdlU3RhdHVzSW5mbxIMCgRob21lGAEgASgJEg8KB2lzX2hvbWUYAiABKAgSEQoJaGFzX3N0b3JlGAMgASgIEhEKCXJlYWNoYWJsZRgEIAEoCBIwCgxsYXN0X3NlZW5fYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgGIAEoCRINCgVob3N0cxgHIAEoBRINCgVub3RlcxgIIAEoBSInChZLbm93bGVkZ2VTdGF0dXNSZXF1ZXN0Eg0KBWxvY2FsGAEgASgIIkwKF0tub3dsZWRnZVN0YXR1c1Jlc3BvbnNlEjEKBnN0YXR1cxgBIAEoCzIhLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTdGF0dXNJbmZvIjIKFExpc3RLbm93bGVkZ2VSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCSK0AQoVTGlzdEtub3dsZWRnZVJlc3BvbnNlEjEKBnN0YXR1cxgBIAEoCzIhLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VTdGF0dXNJbmZvEioKBWhvc3RzGAIgAygLMhsuYWdlbnRtZXNoLnYxLktub3dsZWRnZUhvc3QSKgoFbm90ZXMYAyADKAsyGy5hZ2VudG1lc2gudjEuS25vd2xlZGdlTm90ZRIQCghtYXJrZG93bhgEIAEoCSKOAgoXU2V0S25vd2xlZGdlSG9zdFJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRuYW1lGAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJEg0KBWFib3V0GAYgASgJEjAKCHNlcnZpY2VzGAcgAygLMh4uYWdlbnRtZXNoLnYxLktub3dsZWRnZVNlcnZpY2USDQoFbm90ZXMYCCABKAkSDQoFa2luZHMYCSADKAkSMAoIcHJvamVjdHMYCiADKAsyHi5hZ2VudG1lc2gudjEuS25vd2xlZGdlUHJvamVjdCJFChhTZXRLbm93bGVkZ2VIb3N0UmVzcG9uc2USKQoEaG9zdBgBIAEoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VIb3N0IlMKGkRlbGV0ZUtub3dsZWRnZUhvc3RSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIrChtEZWxldGVLbm93bGVkZ2VIb3N0UmVzcG9uc2USDAoEbmFtZRgBIAEoCSJ8ChdTZXRLbm93bGVkZ2VOb3RlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSDQoFYWJvdXQYAyABKAkSDAoEYm9keRgEIAEoCRINCgVraW5kcxgFIAMoCSJFChhTZXRLbm93bGVkZ2VOb3RlUmVzcG9uc2USKQoEbm90ZRgBIAEoCzIbLmFnZW50bWVzaC52MS5Lbm93bGVkZ2VOb3RlIlMKGkRlbGV0ZUtub3dsZWRnZU5vdGVSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIrChtEZWxldGVLbm93bGVkZ2VOb3RlUmVzcG9uc2USDAoEbmFtZRgBIAEoCSJRChhTY2FuS25vd2xlZGdlRmlsZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRwYXRoGAIgASgJIn4KGVNjYW5Lbm93bGVkZ2VGaWxlUmVzcG9uc2USDwoHc2Nhbl9pZBgBIAEoCRIMCgR0ZXh0GAIgASgJEi8KCmNhbmRpZGF0ZXMYAyADKAsyGy5hZ2VudG1lc2gudjEuU2NhbkNhbmRpZGF0ZRIRCgl0cnVuY2F0ZWQYBCABKAgiNgoNU2NhbkNhbmRpZGF0ZRIJCgFuGAEgASgFEgwKBGtpbmQYAiABKAkSDAoEbGluZRgDIAEoBSJdChNTZXRIb3N0T3duZWRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDgoGZGV2aWNlGAIgASgJEg0KBW93bmVkGAMgASgIIjwKFFNldEhvc3RPd25lZFJlc3BvbnNlEiQKBmRldmljZRgBIAEoCzIULmFnZW50bWVzaC52MS5EZXZpY2ViBnByb3RvMw", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * One service that runs on a host.
@@ -51,6 +51,34 @@ export type KnowledgeService = Message<"agentmesh.v1.KnowledgeService"> & {
  */
 export const KnowledgeServiceSchema: GenMessage<KnowledgeService> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_knowledge, 0);
+
+/**
+ * A project (a repo) deployed on a host: what should run there, which the server audit compares with what does.
+ *
+ * @generated from message agentmesh.v1.KnowledgeProject
+ */
+export type KnowledgeProject = Message<"agentmesh.v1.KnowledgeProject"> & {
+  /**
+   * The repo: a path on the host (`~/projects/app`) or a repo's name.
+   *
+   * @generated from field: string repo = 1;
+   */
+  repo: string;
+
+  /**
+   * One line: how it is deployed there (`docker compose (compose.yaml)`, `systemd user unit app`).
+   *
+   * @generated from field: string deploy = 2;
+   */
+  deploy: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.KnowledgeProject.
+ * Use `create(KnowledgeProjectSchema)` to create a new message.
+ */
+export const KnowledgeProjectSchema: GenMessage<KnowledgeProject> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_knowledge, 1);
 
 /**
  * A host the user's agents may need to reach: how to reach it and what runs there.
@@ -121,6 +149,13 @@ export type KnowledgeHost = Message<"agentmesh.v1.KnowledgeHost"> & {
    * @generated from field: google.protobuf.Timestamp updated_at = 10;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * The projects deployed on the host.
+   *
+   * @generated from field: repeated agentmesh.v1.KnowledgeProject projects = 11;
+   */
+  projects: KnowledgeProject[];
 };
 
 /**
@@ -128,7 +163,7 @@ export type KnowledgeHost = Message<"agentmesh.v1.KnowledgeHost"> & {
  * Use `create(KnowledgeHostSchema)` to create a new message.
  */
 export const KnowledgeHostSchema: GenMessage<KnowledgeHost> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 1);
+  messageDesc(file_agentmesh_v1_knowledge, 2);
 
 /**
  * A piece of guidance that is not a host: how the user wants something done, an account layout, a convention.
@@ -169,7 +204,7 @@ export type KnowledgeNote = Message<"agentmesh.v1.KnowledgeNote"> & {
  * Use `create(KnowledgeNoteSchema)` to create a new message.
  */
 export const KnowledgeNoteSchema: GenMessage<KnowledgeNote> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 2);
+  messageDesc(file_agentmesh_v1_knowledge, 3);
 
 /**
  * Where this host stands on the knowledge store, for the apps and the setup agent.
@@ -236,7 +271,7 @@ export type KnowledgeStatusInfo = Message<"agentmesh.v1.KnowledgeStatusInfo"> & 
  * Use `create(KnowledgeStatusInfoSchema)` to create a new message.
  */
 export const KnowledgeStatusInfoSchema: GenMessage<KnowledgeStatusInfo> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 3);
+  messageDesc(file_agentmesh_v1_knowledge, 4);
 
 /**
  * @generated from message agentmesh.v1.KnowledgeStatusRequest
@@ -255,7 +290,7 @@ export type KnowledgeStatusRequest = Message<"agentmesh.v1.KnowledgeStatusReques
  * Use `create(KnowledgeStatusRequestSchema)` to create a new message.
  */
 export const KnowledgeStatusRequestSchema: GenMessage<KnowledgeStatusRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 4);
+  messageDesc(file_agentmesh_v1_knowledge, 5);
 
 /**
  * @generated from message agentmesh.v1.KnowledgeStatusResponse
@@ -272,7 +307,7 @@ export type KnowledgeStatusResponse = Message<"agentmesh.v1.KnowledgeStatusRespo
  * Use `create(KnowledgeStatusResponseSchema)` to create a new message.
  */
 export const KnowledgeStatusResponseSchema: GenMessage<KnowledgeStatusResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 5);
+  messageDesc(file_agentmesh_v1_knowledge, 6);
 
 /**
  * @generated from message agentmesh.v1.ListKnowledgeRequest
@@ -299,7 +334,7 @@ export type ListKnowledgeRequest = Message<"agentmesh.v1.ListKnowledgeRequest"> 
  * Use `create(ListKnowledgeRequestSchema)` to create a new message.
  */
 export const ListKnowledgeRequestSchema: GenMessage<ListKnowledgeRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 6);
+  messageDesc(file_agentmesh_v1_knowledge, 7);
 
 /**
  * @generated from message agentmesh.v1.ListKnowledgeResponse
@@ -333,7 +368,7 @@ export type ListKnowledgeResponse = Message<"agentmesh.v1.ListKnowledgeResponse"
  * Use `create(ListKnowledgeResponseSchema)` to create a new message.
  */
 export const ListKnowledgeResponseSchema: GenMessage<ListKnowledgeResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 7);
+  messageDesc(file_agentmesh_v1_knowledge, 8);
 
 /**
  * Add a host, or replace the whole entry of one that exists: give every field (read the entry first with
@@ -398,6 +433,13 @@ export type SetKnowledgeHostRequest = Message<"agentmesh.v1.SetKnowledgeHostRequ
    * @generated from field: repeated string kinds = 9;
    */
   kinds: string[];
+
+  /**
+   * The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+   *
+   * @generated from field: repeated agentmesh.v1.KnowledgeProject projects = 10;
+   */
+  projects: KnowledgeProject[];
 };
 
 /**
@@ -405,7 +447,7 @@ export type SetKnowledgeHostRequest = Message<"agentmesh.v1.SetKnowledgeHostRequ
  * Use `create(SetKnowledgeHostRequestSchema)` to create a new message.
  */
 export const SetKnowledgeHostRequestSchema: GenMessage<SetKnowledgeHostRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 8);
+  messageDesc(file_agentmesh_v1_knowledge, 9);
 
 /**
  * @generated from message agentmesh.v1.SetKnowledgeHostResponse
@@ -422,7 +464,7 @@ export type SetKnowledgeHostResponse = Message<"agentmesh.v1.SetKnowledgeHostRes
  * Use `create(SetKnowledgeHostResponseSchema)` to create a new message.
  */
 export const SetKnowledgeHostResponseSchema: GenMessage<SetKnowledgeHostResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 9);
+  messageDesc(file_agentmesh_v1_knowledge, 10);
 
 /**
  * @generated from message agentmesh.v1.DeleteKnowledgeHostRequest
@@ -444,7 +486,7 @@ export type DeleteKnowledgeHostRequest = Message<"agentmesh.v1.DeleteKnowledgeHo
  * Use `create(DeleteKnowledgeHostRequestSchema)` to create a new message.
  */
 export const DeleteKnowledgeHostRequestSchema: GenMessage<DeleteKnowledgeHostRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 10);
+  messageDesc(file_agentmesh_v1_knowledge, 11);
 
 /**
  * @generated from message agentmesh.v1.DeleteKnowledgeHostResponse
@@ -461,7 +503,7 @@ export type DeleteKnowledgeHostResponse = Message<"agentmesh.v1.DeleteKnowledgeH
  * Use `create(DeleteKnowledgeHostResponseSchema)` to create a new message.
  */
 export const DeleteKnowledgeHostResponseSchema: GenMessage<DeleteKnowledgeHostResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 11);
+  messageDesc(file_agentmesh_v1_knowledge, 12);
 
 /**
  * Add a note, or replace the whole entry of one that exists.
@@ -502,7 +544,7 @@ export type SetKnowledgeNoteRequest = Message<"agentmesh.v1.SetKnowledgeNoteRequ
  * Use `create(SetKnowledgeNoteRequestSchema)` to create a new message.
  */
 export const SetKnowledgeNoteRequestSchema: GenMessage<SetKnowledgeNoteRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 12);
+  messageDesc(file_agentmesh_v1_knowledge, 13);
 
 /**
  * @generated from message agentmesh.v1.SetKnowledgeNoteResponse
@@ -519,7 +561,7 @@ export type SetKnowledgeNoteResponse = Message<"agentmesh.v1.SetKnowledgeNoteRes
  * Use `create(SetKnowledgeNoteResponseSchema)` to create a new message.
  */
 export const SetKnowledgeNoteResponseSchema: GenMessage<SetKnowledgeNoteResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 13);
+  messageDesc(file_agentmesh_v1_knowledge, 14);
 
 /**
  * @generated from message agentmesh.v1.DeleteKnowledgeNoteRequest
@@ -541,7 +583,7 @@ export type DeleteKnowledgeNoteRequest = Message<"agentmesh.v1.DeleteKnowledgeNo
  * Use `create(DeleteKnowledgeNoteRequestSchema)` to create a new message.
  */
 export const DeleteKnowledgeNoteRequestSchema: GenMessage<DeleteKnowledgeNoteRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 14);
+  messageDesc(file_agentmesh_v1_knowledge, 15);
 
 /**
  * @generated from message agentmesh.v1.DeleteKnowledgeNoteResponse
@@ -558,7 +600,7 @@ export type DeleteKnowledgeNoteResponse = Message<"agentmesh.v1.DeleteKnowledgeN
  * Use `create(DeleteKnowledgeNoteResponseSchema)` to create a new message.
  */
 export const DeleteKnowledgeNoteResponseSchema: GenMessage<DeleteKnowledgeNoteResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 15);
+  messageDesc(file_agentmesh_v1_knowledge, 16);
 
 /**
  * A file the setup agent reads to find what to put in the store. The daemon returns its text with likely secrets
@@ -585,7 +627,7 @@ export type ScanKnowledgeFileRequest = Message<"agentmesh.v1.ScanKnowledgeFileRe
  * Use `create(ScanKnowledgeFileRequestSchema)` to create a new message.
  */
 export const ScanKnowledgeFileRequestSchema: GenMessage<ScanKnowledgeFileRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 16);
+  messageDesc(file_agentmesh_v1_knowledge, 17);
 
 /**
  * @generated from message agentmesh.v1.ScanKnowledgeFileResponse
@@ -625,7 +667,7 @@ export type ScanKnowledgeFileResponse = Message<"agentmesh.v1.ScanKnowledgeFileR
  * Use `create(ScanKnowledgeFileResponseSchema)` to create a new message.
  */
 export const ScanKnowledgeFileResponseSchema: GenMessage<ScanKnowledgeFileResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 17);
+  messageDesc(file_agentmesh_v1_knowledge, 18);
 
 /**
  * @generated from message agentmesh.v1.ScanCandidate
@@ -652,7 +694,7 @@ export type ScanCandidate = Message<"agentmesh.v1.ScanCandidate"> & {
  * Use `create(ScanCandidateSchema)` to create a new message.
  */
 export const ScanCandidateSchema: GenMessage<ScanCandidate> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 18);
+  messageDesc(file_agentmesh_v1_knowledge, 19);
 
 /**
  * Mark a paired host's link as owned by the user: it may use this host's knowledge store (and, with secrets, use them
@@ -684,7 +726,7 @@ export type SetHostOwnedRequest = Message<"agentmesh.v1.SetHostOwnedRequest"> & 
  * Use `create(SetHostOwnedRequestSchema)` to create a new message.
  */
 export const SetHostOwnedRequestSchema: GenMessage<SetHostOwnedRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 19);
+  messageDesc(file_agentmesh_v1_knowledge, 20);
 
 /**
  * @generated from message agentmesh.v1.SetHostOwnedResponse
@@ -701,5 +743,5 @@ export type SetHostOwnedResponse = Message<"agentmesh.v1.SetHostOwnedResponse"> 
  * Use `create(SetHostOwnedResponseSchema)` to create a new message.
  */
 export const SetHostOwnedResponseSchema: GenMessage<SetHostOwnedResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_knowledge, 20);
+  messageDesc(file_agentmesh_v1_knowledge, 21);
 

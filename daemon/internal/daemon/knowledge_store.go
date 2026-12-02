@@ -36,6 +36,7 @@ const (
 	knowledgeMaxHosts    = 200
 	knowledgeMaxNotes    = 200
 	knowledgeMaxServices = 32
+	knowledgeMaxProjects = 32
 	knowledgeMaxNotesLen = 16 << 10
 	knowledgeMaxAbout    = 300
 )
@@ -422,6 +423,13 @@ func knowledgeMarkdown(hosts []*v1.KnowledgeHost, notes []*v1.KnowledgeNote) str
 				}
 				b.WriteString("\n")
 			}
+			for _, p := range h.Projects {
+				b.WriteString("- project `" + p.Repo + "`")
+				if p.Deploy != "" {
+					b.WriteString(": " + p.Deploy)
+				}
+				b.WriteString("\n")
+			}
 			if strings.TrimSpace(h.Notes) != "" {
 				b.WriteString("\n" + strings.TrimSpace(h.Notes) + "\n")
 			}
@@ -527,6 +535,19 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 	if len(m.About) > knowledgeMaxAbout || len(m.Notes) > knowledgeMaxNotesLen || len(m.Services) > knowledgeMaxServices {
 		return nil, invalid("an entry is at most %d characters of about, %d of notes and %d services", knowledgeMaxAbout, knowledgeMaxNotesLen, knowledgeMaxServices)
 	}
+	if len(m.Projects) > knowledgeMaxProjects {
+		return nil, invalid("a host has at most %d projects", knowledgeMaxProjects)
+	}
+	for _, p := range m.Projects {
+		if p == nil || strings.TrimSpace(p.Repo) == "" {
+			return nil, invalid("a project needs a repo")
+		}
+		for _, f := range [][2]string{{"project repo", p.Repo}, {"project deploy", p.Deploy}} {
+			if err := checkLine(f[0], f[1], 255); err != nil {
+				return nil, err
+			}
+		}
+	}
 	kinds, err := checkKnowledgeKinds(m.Kinds)
 	if err != nil {
 		return nil, err
@@ -565,7 +586,7 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 	out = &v1.SetKnowledgeHostResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetKnowledgeHostProcedure, out, func(t *store.Tx) error {
 		h := &v1.KnowledgeHost{Name: name, Address: strings.TrimSpace(m.Address), Port: m.Port, User: strings.TrimSpace(m.User),
-			About: strings.TrimSpace(m.About), Services: m.Services, Notes: m.Notes, Kinds: kinds, UpdatedAt: tsOf(t.Now())}
+			About: strings.TrimSpace(m.About), Services: m.Services, Projects: m.Projects, Notes: m.Notes, Kinds: kinds, UpdatedAt: tsOf(t.Now())}
 		// The secret that holds the host's ssh key belongs to the secrets feature: an edit keeps it.
 		if old, err := t.Reader.GetKnowledgeHost(name); err == nil {
 			h.SshSecret = old.SshSecret

@@ -18,6 +18,14 @@ message KnowledgeService {
   string about = 4;
 }
 
+// A project (a repo) deployed on a host: what should run there, which the server audit compares with what does.
+message KnowledgeProject {
+  // The repo: a path on the host (`~/projects/app`) or a repo's name.
+  string repo = 1;
+  // One line: how it is deployed there (`docker compose (compose.yaml)`, `systemd user unit app`).
+  string deploy = 2;
+}
+
 // A host the user's agents may need to reach: how to reach it and what runs there.
 message KnowledgeHost {
   // A short slug (`vps`, `nas`).
@@ -37,6 +45,8 @@ message KnowledgeHost {
   // The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
   repeated string kinds = 9;
   google.protobuf.Timestamp updated_at = 10;
+  // The projects deployed on the host.
+  repeated KnowledgeProject projects = 11;
 }
 
 // A piece of guidance that is not a host: how the user wants something done, an account layout, a convention.
@@ -111,6 +121,8 @@ message SetKnowledgeHostRequest {
   string notes = 8;
   // The CLIs (`claude`, `agy`, `opencode`, `copilot`) whose agents are told of this entry; empty is claude, agy and opencode.
   repeated string kinds = 9;
+  // The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
+  repeated KnowledgeProject projects = 10;
 }
 
 message SetKnowledgeHostResponse {
