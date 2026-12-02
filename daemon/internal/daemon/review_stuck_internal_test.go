@@ -60,12 +60,16 @@ func TestAStrongReviewsChainDropsFreeModelsWhileAPaidOneIsLeft(t *testing.T) {
 	t.Parallel()
 	d := &Daemon{rt: &runtime{}}
 	d.rt.openCode.freeModels = []string{"opencode/big-pickle"}
-	got := d.dropFreeKeepPaid([]string{"opencode/iceman-free", "opencode-go/deepseek-v4.1-flash", "opencode/big-pickle", "opencode/flint-40b-free"})
+	got := d.dropFreeKeepPaid([]string{"opencode/iceman-free", "opencode-go/deepseek-v4.1-flash", "opencode/big-pickle", "opencode/flint-40b-free"}, nil)
 	if len(got) != 1 || got[0] != "opencode-go/deepseek-v4.1-flash" {
 		t.Errorf("paid kept: %v", got)
 	}
 	only := []string{"opencode/iceman-free", "opencode/big-pickle"}
-	if got := d.dropFreeKeepPaid(only); len(got) != 2 {
+	if got := d.dropFreeKeepPaid(only, nil); len(got) != 2 {
 		t.Errorf("only free models: %v, want the chain unchanged", got)
+	}
+	// A paid model the host does not allow is not "a paid one left": the free models stay.
+	if got := d.dropFreeKeepPaid([]string{"opencode/iceman-free", "opencode-go/deepseek-v4.1-flash"}, func(string) bool { return false }); len(got) != 2 {
+		t.Errorf("no usable paid model: %v, want the chain unchanged", got)
 	}
 }

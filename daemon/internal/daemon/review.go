@@ -299,7 +299,8 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 	expanded := d.expandChain(opencode.Kind, chain)
 	chain = d.reviewChain(opencode.Kind, expanded)
 	if tier == "strong" {
-		chain = d.dropFreeKeepPaid(chain)
+		// Only a paid model the host allows counts as "a paid one is left": the free ones stay when none is usable.
+		chain = d.dropFreeKeepPaid(chain, func(m string) bool { return d.goAllowed(r, m) })
 	}
 	chain = d.allowGoChain(r, chain)
 	if len(chain) == 0 {
