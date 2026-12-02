@@ -120,7 +120,13 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		// code its findings already fixed.
 		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil) {
 			if all, err := r.PRAsks(pr.URL); err == nil {
-				if _, sec := securitySplit(all); !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return !gaveNoReview(r, a) }) {
+				_, sec := securitySplit(all)
+				if !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return securityReported(r, a) }) {
+					if slices.ContainsFunc(sec, func(a *v1.Ask) bool { return !gaveNoReview(r, a) }) {
+						return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+							"PR #%d is security-sensitive: its security review has not reported yet; fix what you agree with when it does, then start the relay",
+							pr.Number))
+					}
 					return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 						"PR #%d is security-sensitive: run its security review first (`mesh ask --repo %s --review %s --security`), fix what you agree with, then start the relay",
 						pr.Number, top, m.Review))

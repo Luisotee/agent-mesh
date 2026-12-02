@@ -226,6 +226,33 @@ func stoppedState(s v1.AgentState) bool {
 
 // TestRemoteApproveReachesTheHost: a mirror has no conversation here, so approving it must go to B as the guest
 // run's root; a local approval would fail on the empty session id every time.
+// A security mark given at spawn reaches the worker on the host, and the mirror keeps it.
+func TestRemoteSpawnForwardsTheSecurityMark(t *testing.T) {
+	t.Parallel()
+	a := startAgentDaemon(t, t.TempDir())
+	b := startAgentDaemon(t, t.TempDir())
+	host := pairAgents(t, a, b)
+	repo := gitRepo(t)
+	run := startRun(t, a.device.Mesh, "remote-security")
+	res, err := a.device.Mesh.SpawnAgent(context.Background(), connect.NewRequest(&v1.SpawnAgentRequest{
+		Meta: meta("remote-security-spawn"), RunId: run.Id, Repo: repo, Slug: "remote-sec", Task: "say hello",
+		Tier: "mid", Host: host.Id, Security: true,
+	}))
+	if err != nil {
+		t.Fatalf("A SpawnAgent on B: %v", err)
+	}
+	if !res.Msg.Agent.Security {
+		t.Errorf("the mirror lost the mark: %+v", res.Msg.Agent)
+	}
+	ag, err := b.device.Mesh.GetAgent(context.Background(), connect.NewRequest(&v1.GetAgentRequest{Agent: res.Msg.Agent.RemoteId}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ag.Msg.Agent.Security {
+		t.Errorf("the worker on the host is not marked security-sensitive: %+v", ag.Msg.Agent)
+	}
+}
+
 func TestRemoteApproveReachesTheHost(t *testing.T) {
 	t.Parallel()
 	a := startAgentDaemon(t, t.TempDir())

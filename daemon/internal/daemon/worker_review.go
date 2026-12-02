@@ -566,10 +566,12 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 		}
 		byPR[k] = append(byPR[k], a)
 	}
-	// A security review of a PR the `done` names counts whoever asked it: the root asks it when the worker may not.
+	// A security review of a PR counts whoever asked it: the root asks it when the worker may not. They join each
+	// PR's line below, so the brief (no `done` to name the PR) and a `done` without the link see them too.
+	secOf := map[string][]*v1.Ask{}
 	for _, a := range asks {
-		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Security && a.CallerId != self.Id && seen[prKey(a.Pr)] {
-			byPR[prKey(a.Pr)] = append(byPR[prKey(a.Pr)], a)
+		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Security && a.CallerId != self.Id && a.Pr != "" {
+			secOf[prKey(a.Pr)] = append(secOf[prKey(a.Pr)], a)
 		}
 	}
 	sort.Strings(prOrder)
@@ -614,7 +616,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			return
 		}
 		done[k] = true
-		l, st := d.reviewOutcome(r, self, prNumberOf(u), u, byPR[k], recorded[k], facts.after[k])
+		l, st := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k])
 		outs = append(outs, outcome{l, st})
 	}
 	for _, u := range urls {
@@ -685,7 +687,7 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		var by []string
 		if err == nil {
 			for _, a := range others {
-				if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !slices.Contains(by, a.CallerName) {
+				if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Security && !slices.Contains(by, a.CallerName) {
 					by = append(by, a.CallerName)
 				}
 			}

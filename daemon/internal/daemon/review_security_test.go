@@ -37,7 +37,7 @@ func TestASecurityReviewIsOneStrongClaudeReviewerOnTheSecurityTask(t *testing.T)
 		t.Fatalf("ask: %v agents %v", res.Ask, res.Agents)
 	}
 	task := w.task(t, res.Agents[0].Id)
-	for _, want := range []string{"Review (read-only)", "security-sensitive", "gitleaks git", "--ignore-gitleaks-allow", "never let a config of the PR", "osv-scanner", "`security-review`", "not a clean one"} {
+	for _, want := range []string{"Review (read-only)", "security-sensitive", "gitleaks git", "--ignore-gitleaks-allow", "never let a config of the PR", "when the base has none pass a config of your own", "useDefault = true", "public vulnerability databases", "the diff of `go.mod` adds or raises", "osv-scanner", "`security-review`", "not a clean one"} {
 		if !strings.Contains(task, want) {
 			t.Errorf("the task lacks %q:\n%s", want, task)
 		}
@@ -137,6 +137,11 @@ func TestARelayWorkerRunsItsSecurityReviewBeforeRelayStep1(t *testing.T) {
 	if sec.Ask.RelayStep != 0 {
 		t.Errorf("the security review is relay step %d", sec.Ask.RelayStep)
 	}
+	// A review still running does not unlock step 1: its findings are to be fixed first.
+	if _, err := relay(); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "has not reported yet") {
+		t.Fatalf("relay step 1 while the security review is running: %v", err)
+	}
+	a.say(t, sec.Agents[0].Id, v1.MessageType_MESSAGE_TYPE_DONE, "Security review: scanners ran; /security-review ran")
 	s1, err := relay()
 	if err != nil {
 		t.Fatalf("relay step 1 after it: %v", err)
@@ -229,6 +234,11 @@ func TestASecurityReviewTheRootAskedCountsForTheWorkersPR(t *testing.T) {
 	if got := a.doneNaming7(t); strings.Contains(got, "has no security review") || !strings.Contains(got, "the security review by "+name+" has no verdict recorded") {
 		t.Fatalf("a root-asked review is not seen: %s", got)
 	}
+	// A `done` that names no PR finds the same review: the PR is the worker's by its round.
+	a.say(t, a.worker.Id, v1.MessageType_MESSAGE_TYPE_DONE, "finished")
+	if got := a.doneBody(t); strings.Contains(got, "has no security review") || !strings.Contains(got, "the security review by "+name+" has no verdict recorded") {
+		t.Fatalf("a done without the link misses the root's review: %s", got)
+	}
 	// The worker records no verdict on a review it did not ask: the root judges it.
 	if err := a.verdictFull(t, a.asRoot, name, 1, 0, 0, 0, 0); err != nil {
 		t.Fatal(err)
@@ -245,5 +255,21 @@ func TestApproveMarksOnlyAWorkerSecurity(t *testing.T) {
 	rev := w.spawnUnder(t, w.asRoot, "rev", &v1.SpawnAgentRequest{Repo: w.pr.repo, Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Task: "Review (read-only) of x"})
 	if _, err := w.asRoot.ApproveAgent(context.Background(), connect.NewRequest(&v1.ApproveAgentRequest{Agent: rev.Id, Security: true})); code(err) != connect.CodeInvalidArgument {
 		t.Errorf("approve --security on a reviewer: %v", err)
+	}
+}
+
+// A security review is no ordinary round: with only that, the line says no round was asked, not that the worker's
+// own security review was the round.
+func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
+	t.Parallel()
+	a := startSecAuthor(t, "", true, true)
+	a.pr.push(t, "the feature")
+	a.commit(t)
+	if _, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true}); err != nil {
+		t.Fatal(err)
+	}
+	got := a.doneNaming7(t)
+	if !strings.Contains(got, "asked no review round: ask it why") || strings.Contains(got, "rounds of it were asked by") {
+		t.Fatalf("a security review counted as a round: %s", got)
 	}
 }

@@ -64,19 +64,19 @@ const securityReview = "\n\nThis PR is marked security-sensitive: it could let s
 	"infrastructure that sets access, a new dependency that handles any of these). Review it for that, in this order, and put the first " +
 	"line of your `done` as `Security review: scanners <ran | not run: why>; /security-review <ran | did not run: why>`.\n" +
 	"1. Scanners, on this PR's changes only (the range %s), each only when installed (`command -v`; say which are missing or failed, " +
-	"never skip one silently; a scanner that needs the network or a login is not run). The PR's author is who the scan checks: never let a " +
+	"never skip one silently; a scanner that needs a login is not run; `osv-scanner` and `govulncheck` read the public vulnerability databases (api.osv.dev, vuln.go.dev), and that read-only lookup is the one network use allowed). The PR's author is who the scan checks: never let a " +
 	"config of the PR (`.gitleaks.toml`, `.gitleaksignore`, a `gitleaks:allow` comment, `osv-scanner.toml`) switch it off. Take the config from the base " +
-	"(`git show <base>:<file>` into a file under your run folder; none when the base has none), and report a PR that adds or edits one of those files as a finding of its own. " +
-	"`gitleaks git -v --redact --no-banner --ignore-gitleaks-allow --gitleaks-ignore-path <an empty folder under your run folder> [--config <the base's file>] --log-opts='%s'` " +
+	"(`git show <base>:<file>` into a file under your run folder), and when the base has none pass a config of your own all the same, never the PR's: for gitleaks a file holding `[extend]` and `useDefault = true`, for osv-scanner an empty one. Report a PR that adds or edits one of those files as a finding of its own. " +
+	"`gitleaks git -v --redact --no-banner --ignore-gitleaks-allow --gitleaks-ignore-path <an empty folder under your run folder> --config <the base's file, or your default one> --log-opts='%s'` " +
 	"(a secret it finds is **blocking**; never write the value in your report); when a lockfile or `go.mod` changed, `osv-scanner` " +
 	"(read its `--help` for the flag that scans a lockfile and the one that takes a config: the base's, or none) on the lockfile at the head and at the base (`git show <base>:<file>` into a file under " +
 	"your run folder), and report only the vulnerabilities the PR **adds**: one with a fixed version and a CVSS score of 7 or more is **blocking**, " +
-	"the rest advisory; for a changed `go.mod`, `govulncheck ./...` too.\n" +
+	"the rest advisory; for a changed `go.mod`, `govulncheck ./...` too, and report only the vulnerabilities in a module or version the diff of `go.mod` adds or raises: the rest, which the PR did not add, are advisory.\n" +
 	"2. Run Claude Code's `/security-review` (the Skill tool, skill `security-review`) on the PR's changes, never with `--fix` or any posting: " +
 	"you change and post nothing, and a tool denied to you is expected, not something to work around. Its findings are candidates: trace each " +
 	"one in the code at the PR head, drop the ones you refute (one line each, saying why), mark a HIGH or MEDIUM finding you confirmed " +
 	"**blocking**, a LOW one **advisory**, and add what you found yourself. If it is not available, review the change yourself for the same classes.\n" +
-	"3. Run no code from the PR (no build, test or script of it): read it. Never connect to a server or send anything out.\n" +
+	"3. Run no code from the PR (no build, test or script of it): read it. Never connect to a server or send anything out, beyond those database lookups.\n" +
 	"A review that could not run its scanners or `/security-review` is not a clean one: say it first, so the author does not read it as one."
 
 // reviewSpec is what one reviewer's task is built from.
