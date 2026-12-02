@@ -25,7 +25,7 @@ export const STAGE_HINT: Record<Stage, string> = {
   planning: 'Reading the code and writing its plan',
   building: 'Making the change',
   review: 'Reviewers are on its pull request',
-  checks: 'Waiting on the checks or a gate slot',
+  checks: 'Its pull request’s checks are running',
   needs: 'Waiting on you: a plan, a question or a prompt',
   done: 'Reported its task done',
   failed: 'Its task failed, or it stopped on an error',
@@ -69,10 +69,9 @@ export interface StageFacts {
   report?: Message
   /** The live reviewers and askers that work for it. */
   helpers: Agent[]
+  /** It has an open pull request: only then is a background command its checks (before one it is still building). */
+  pr?: boolean
 }
-
-/** A wait about checks or a gate slot (`scripts/gate-slot.sh` declares "<part> gate waiting for a gate slot"). */
-const ON_GATE = /\b(gates?|checks?|tests?|ci)\b/i
 
 export function stageOf(a: Agent, f: StageFacts): Stage | undefined {
   if (f.ask || (a.state === AgentState.NEEDS_INPUT && a.needsInput > 0)) return 'needs'
@@ -80,8 +79,10 @@ export function stageOf(a: Agent, f: StageFacts): Stage | undefined {
   const busy = a.state === AgentState.WORKING || a.state === AgentState.STARTING
   if (f.report?.type === MessageType.DONE && !busy) return 'done'
   if (f.helpers.length > 0) return 'review'
-  if (f.wait?.kind === AgentWaitKind.BACKGROUND || (f.wait?.kind === AgentWaitKind.DECLARED && ON_GATE.test(f.wait.detail))) return 'checks'
+  const waiting = f.wait?.kind === AgentWaitKind.BACKGROUND || f.wait?.kind === AgentWaitKind.DECLARED
+  if (waiting && f.pr) return 'checks'
   if (a.phase === AgentPhase.PLANNING && a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED) return 'planning'
+  if (waiting) return 'building'
   if (a.state === AgentState.WORKING) return 'building'
   return undefined
 }
@@ -98,10 +99,11 @@ export function stageNote(stage: Stage | undefined, a: Agent, f: StageFacts): st
     case 'review':
       return f.helpers.length === 1 ? f.helpers[0]!.about || 'a reviewer is working' : `${f.helpers.length} reviewers working`
     case 'checks':
-      return /gate slot/i.test(f.wait?.detail ?? '') ? 'waiting for a gate slot' : firstLine(f.wait?.detail ?? '') || 'checks pending'
+      return firstLine(f.wait?.detail ?? '') || 'checks pending'
     case 'planning':
       return 'writing its plan'
     case 'building':
+      if (f.wait && !f.pr) return f.wait.kind === AgentWaitKind.BACKGROUND ? 'running checks' : firstLine(f.wait.detail) || 'running checks'
       return a.stateDetail
     default:
       return ''

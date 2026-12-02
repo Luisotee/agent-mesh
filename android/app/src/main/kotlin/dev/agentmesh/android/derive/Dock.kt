@@ -2,6 +2,7 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.android.store.MessageOrder
 import dev.agentmesh.android.store.toMillis
+import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -58,6 +59,8 @@ class DockHost(
     val waits: Map<String, AgentWait> = emptyMap(),
     /** What waits on the user (the plans, questions and prompts: [waitingFor]). */
     val asks: List<Waiting> = emptyList(),
+    /** Each change worker's pull requests, by agent id: only an agent with an open one is at its checks. */
+    val pullRequests: Map<String, AgentPullRequests> = emptyMap(),
 )
 
 /**
@@ -65,14 +68,14 @@ class DockHost(
  * phone's clock (each host's own is corrected by how far it is ahead), the host's name on each tile.
  */
 fun dockTilesAcross(hosts: List<DockHost>): List<Tile> {
-    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages, h.waits, h.asks).map { it.withHost(h.hostId, h.hostName, h.skewMs, workersBusy(it.agent, h.agents.values, h.waits)) } }
+    val all = hosts.flatMap { h -> dockTiles(h.runs, h.agents, h.messages, h.waits, h.asks, h.pullRequests).map { it.withHost(h.hostId, h.hostName, h.skewMs, workersBusy(it.agent, h.agents.values, h.waits)) } }
     return all.sortedWith(
         compareBy<Tile> { it.rank() }.thenByDescending { at(it.agent).let { t -> if (t > 0) t - it.skewMs else 0L } }.thenBy { it.agent.name }.thenBy { it.hostName },
     )
 }
 
 /** A tile per live agent of the open runs: the most urgent first (Needs you, Review and Checks, Building and Planning, a done one last), then by latest activity. */
-fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<String, Message>, waits: Map<String, AgentWait> = emptyMap(), asks: List<Waiting> = emptyList()): List<Tile> {
+fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<String, Message>, waits: Map<String, AgentWait> = emptyMap(), asks: List<Waiting> = emptyList(), pullRequests: Map<String, AgentPullRequests> = emptyMap()): List<Tile> {
     val lastSent = HashMap<String, Message>()
     for (m in messages.values) {
         val from = m.from.id
@@ -95,7 +98,7 @@ fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<
         val run = runs[a.runId]
         if (!alive(a) || run?.status == RunStatus.RUN_STATUS_CLOSED) null
         else {
-            val facts = StageFacts(ask[a.id], waits[a.id], reports[a.id], helpersOf(a, agents.values))
+            val facts = StageFacts(ask[a.id], waits[a.id], reports[a.id], helpersOf(a, agents.values), pr = pullRequests[a.id]?.pullRequestsList?.any { it.state == "open" || it.state == "unknown" } == true)
             Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) a.stateDetail else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId])
         }
     }

@@ -35,14 +35,14 @@ export function useHostViews(hosts: HostRuntime[]): HostView[] {
   const snapshot = useCallback(() => {
     const next = hosts.map((h) => {
       const s = h.store.getState()
-      return { hostId: h.info.id, hostName: h.info.name, runs: s.runs, agents: s.agents, messages: s.messages, clockSkewMs: s.clockSkewMs, waitingAll: s.waitingAll, agentWaits: s.agentWaits }
+      return { hostId: h.info.id, hostName: h.info.name, runs: s.runs, agents: s.agents, messages: s.messages, clockSkewMs: s.clockSkewMs, waitingAll: s.waitingAll, agentWaits: s.agentWaits, pullRequests: s.pullRequests }
     })
     const prev = last.current
     const same =
       prev.length === next.length &&
       next.every((n, i) => {
         const p = prev[i]!
-        return p.hostId === n.hostId && p.hostName === n.hostName && p.runs === n.runs && p.agents === n.agents && p.messages === n.messages && p.clockSkewMs === n.clockSkewMs && p.waitingAll === n.waitingAll && p.agentWaits === n.agentWaits
+        return p.hostId === n.hostId && p.hostName === n.hostName && p.runs === n.runs && p.agents === n.agents && p.messages === n.messages && p.clockSkewMs === n.clockSkewMs && p.waitingAll === n.waitingAll && p.agentWaits === n.agentWaits && p.pullRequests === n.pullRequests
       })
     if (!same) last.current = next
     return last.current
