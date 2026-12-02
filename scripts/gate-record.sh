@@ -23,8 +23,9 @@
 # origin/main (else main) equals the recorded one (the same head with main not moved, or moved without effect), or when
 # every path that differs between the recorded tree and the current one lies outside the part's paths: after a review
 # fix or a main that moved, only what the change can touch re-runs. The paths of a part (any change outside them cannot
-# break it): desktop/ and android/ own theirs; both read proto/, shared/ and scripts/; the daemon part also runs the
-# repo's Python suite, so everything but desktop/, android/ and shared/ is its. A record is advisory: no record, an
+# break it): desktop/ and android/ own theirs; both read proto/, shared/ and scripts/; the daemon part is everything
+# else (the repo's scripts, docs and Python tests too: kept wide so a change nothing else owns still gets a check), so
+# everything but desktop/, android/ and shared/ is its. A record is advisory: no record, an
 # unreadable one or a tree git no longer has means "run the gate".
 
 gate_git_dir() { git -C "$1" rev-parse --absolute-git-dir 2>/dev/null; }
