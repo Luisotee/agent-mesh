@@ -163,7 +163,10 @@ func TestPlanPoolOfAPlan(t *testing.T) {
 	if got := planPool(st.Read(ctx), planClaude); got != refPool {
 		t.Errorf("claude: %q", got)
 	}
-	for _, p := range []string{planOpenCodeGo, planOpenCodeFree, planCopilot} {
+	if got := planPool(st.Read(ctx), planOpenCodeGo); got != goWeeklyPool {
+		t.Errorf("go: %q", got)
+	}
+	for _, p := range []string{planOpenCodeFree, planCopilot} {
 		if got := planPool(st.Read(ctx), p); got != "" {
 			t.Errorf("%s has no pool, got %q", p, got)
 		}
