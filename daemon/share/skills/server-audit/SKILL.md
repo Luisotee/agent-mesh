@@ -24,7 +24,7 @@ You look at a server and report what is wrong. You change nothing on it until th
 
 ## 1. Reach the server
 
-1. `mesh knowledge` lists the user's hosts and notes: read the entry for the project. It says how to connect (the ssh name, or that a restricted audit key exists). It holds no secret. If the command does not exist yet (the knowledge store is PR #321), or it has no entry or no way in, send the parent a `question` naming the project and asking for the ssh name to use, then stop; do not ask for a key to be pasted.
+1. `mesh knowledge` lists the user's hosts and notes: read the entry for the project. It says how to connect (the ssh name, or that a restricted audit key exists). It holds no secret. It is for a paid model only. If it has no entry or no way in, send the parent a `question` naming the project and asking for the ssh name to use, then stop; do not ask for a key to be pasted.
 2. Every ssh call below carries `SSH="ssh -o StrictHostKeyChecking=yes -o BatchMode=yes"`: a changed or unknown host key stops the audit (`yes` refuses rather than asks, whatever the user's ssh config says). Never `StrictHostKeyChecking=no` or `accept-new`, never accept a key for the user.
 3. If the entry names an audit key (a forced command), `$SSH -i <key> <host>` already runs the collector: its output is what you analyse. Otherwise pipe the script: `$SSH <host> 'sh -s' < <this skill's dir>/collect.sh`. Run it as root when the entry says the login may (`sudo -n sh -s` fails closed without a password: then the "needs root" sections are "not checked").
 4. Save the raw output to `$(mesh dir)/reports/server-audit-<project>-<date>.raw` (it holds no secret, but it describes the server, so it stays in the run dir) and analyse that file.
@@ -36,14 +36,14 @@ Read each section of the output and judge it against what the host is for (the k
 - **Exposure:** listening sockets on `0.0.0.0` or `::` that should be local (databases, admin panels, Docker's API, metrics); a firewall that is off or has a default `ACCEPT` policy; a service reachable that the firewall was meant to close.
 - **SSH:** `PermitRootLogin yes`, `PasswordAuthentication yes`, `PermitEmptyPasswords yes`, no `MaxAuthTries`, agent or TCP forwarding left on without need; authorized keys that are unknown, shared, or without options where one with `from=` or a forced command would do; many failed logins from one source with no fail2ban.
 - **Accounts:** uid 0 beyond root, an empty password, a usable password on a service account, unexpected members of `sudo`/`docker`/`adm`, `NOPASSWD` rules broader than one command.
-- **Patching:** security upgrades pending (count and which), a pending reboot, no unattended upgrades, an end-of-life OS (`VERSION_ID`), known CVEs reported by `debsecan` or `pro security-status`.
+- **Patching:** security upgrades pending (count and which), a pending reboot, no unattended upgrades, an end-of-life OS (`VERSION_ID`), known CVEs reported by `pro security-status` (Ubuntu) or the cached `dnf` advisories.
 - **Containers:** privileged, host network, a bind mount of `/` or the Docker socket, running as root, images months old, ports published to all interfaces.
 - **Files and certificates:** unexpected setuid files, world-writable files in `/etc` or `/usr`, world-readable `.env` files, certificates expiring within 30 days, a full disk.
 - **Services:** failed units, services that should not run.
 
 Give each finding a severity: **critical** (exploitable from outside now), **high**, **medium**, **low**, **info**. Severity needs impact: a missing hardening option behind a closed port is low, not high. Say what you saw (the section and line) and why it matters; do not guess at what is not in the output.
 
-If a previous report exists (`mesh knowledge` note `audit:<project>` holds its path), say what is new, what is fixed and what is unchanged.
+If a previous report exists (the newest `reports/server-audit-<project>-*.md` in the run dir; a worker cannot write the knowledge store, so there is no note for it), say what is new, what is fixed and what is unchanged.
 
 ## 3. Report
 
@@ -57,13 +57,13 @@ Write `$(mesh dir)/reports/server-audit-<project>-<date>.md`:
 
 The report holds no secret and, outside the run dir, no address: the copy you quote in a message names the project only.
 
-Send the parent `done` only after the approvals below. For the report itself send the parent an `info` first: `mesh send parent --type info --body "server audit of <project>: <n> critical, <n> high, <n> medium, <n> low; report <path>"`.
+Send the parent `done` only after the approvals below (a report-only task, a run with no findings and a restricted-key run have none: send it after the report's `info`). For the report itself send the parent an `info` first: `mesh send parent --type info --body "server audit of <project>: <n> critical, <n> high, <n> medium, <n> low; report <path>"`.
 
 ## 4. Fixes, one by one
 
 1. Send the fix items to the parent as a `plan` (`mesh send parent --type plan --body @<file>`), each with its id, so the root puts them to the user. Approval is per item: "approve all" is the user's to say, not yours to assume. An item the user does not mention is not approved.
 2. When an approval arrives, apply **only** the approved items, **one at a time**, in the order that keeps access: change what could lock the user out (SSH, firewall) last, keep a second session open while you do, and test a new SSH setting with `sshd -t` before reloading.
-3. After each item re-run the collector (`$SSH <host> 'sh -s' < collect.sh`) and read the matching section and check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's rollback and tell the parent; do not try the next item.
+3. After each item re-run the collector the way step 3 ran it (with `sudo -n sh -s` when the login is not root, or the root sections read "needs root" and cannot show the fix; `$SSH <host> 'sudo -n sh -s' < collect.sh`) and read the matching section and check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's rollback and tell the parent; do not try the next item.
 4. Record each applied item (id, time, result) in the report under "Applied". A change the user did not approve is never applied, even a trivial one and even if you are sure.
 
 A restricted audit key (below) cannot apply anything: the fixes then go to the user, or to an owner's session with a normal login, as the commands in the items.

@@ -46,7 +46,7 @@ Open work, kept short on purpose: whoever picks a task up works out the details.
 ## Server audits
 
 - [ ] Server audit (`server-audit` skill): a `DEPLOYED` schedule event, so an audit can run after a deploy (today only `--cron`); and a command that installs the restricted audit key's three pieces (the `authorized_keys` line, `/usr/local/sbin/mesh-collect`, the sudoers line) as a script the user runs by hand, instead of the steps in the skill's text.
-- [ ] Server audit: when PR #321's knowledge store lands, check the skill's wording against its final `mesh knowledge` commands (host entry, the `audit:<project>` note) and its "secrets usable by agents, never readable" follow-up for the audit key.
+- [ ] Server audit: "secrets usable by agents, never readable" (the knowledge store's follow-up) for the audit key; a worker cannot write the store, so the last report is found by its file name.
 
 ## From the Orca / Paseo comparison (2026-11-24)
 
