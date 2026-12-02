@@ -85,8 +85,8 @@ public  final class SecretInfo extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-   * given in an environment variable).
+   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+   * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -98,8 +98,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-   * given in an environment variable).
+   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+   * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -112,8 +112,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-   * given in an environment variable).
+   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+   * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -127,8 +127,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-   * given in an environment variable).
+   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+   * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -139,8 +139,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-   * given in an environment variable).
+   * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+   * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
    * </pre>
    *
    * <code>string kind = 2 [json_name = "kind"];</code>
@@ -792,8 +792,8 @@ public  final class SecretInfo extends
   private java.lang.String sshHost_;
   /**
    * <pre>
-   * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-   * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+   * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+   * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
    * </pre>
    *
    * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -805,8 +805,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-   * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+   * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+   * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
    * </pre>
    *
    * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -819,8 +819,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-   * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+   * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+   * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
    * </pre>
    *
    * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -834,8 +834,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-   * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+   * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+   * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
    * </pre>
    *
    * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -846,8 +846,8 @@ public  final class SecretInfo extends
   }
   /**
    * <pre>
-   * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-   * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+   * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+   * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
    * </pre>
    *
    * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -1363,8 +1363,8 @@ public  final class SecretInfo extends
 
     /**
      * <pre>
-     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-     * given in an environment variable).
+     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+     * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -1376,8 +1376,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-     * given in an environment variable).
+     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+     * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -1390,8 +1390,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-     * given in an environment variable).
+     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+     * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -1406,8 +1406,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-     * given in an environment variable).
+     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+     * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -1420,8 +1420,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to) or `env` (a value the command is
-     * given in an environment variable).
+     * `ssh_key` (used by `mesh ssh`), `file` (a file the command is given a path to), `env` (a value the command is
+     * given in an environment variable) or `sudo` (a host's sudo password, used by `mesh ssh --sudo` on that host only).
      * </pre>
      *
      * <code>string kind = 2 [json_name = "kind"];</code>
@@ -2077,8 +2077,8 @@ public  final class SecretInfo extends
 
     /**
      * <pre>
-     * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-     * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+     * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+     * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
      * </pre>
      *
      * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -2090,8 +2090,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-     * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+     * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+     * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
      * </pre>
      *
      * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -2104,8 +2104,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-     * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+     * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+     * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
      * </pre>
      *
      * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -2120,8 +2120,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-     * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+     * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+     * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
      * </pre>
      *
      * <code>string ssh_host = 10 [json_name = "sshHost"];</code>
@@ -2134,8 +2134,8 @@ public  final class SecretInfo extends
     }
     /**
      * <pre>
-     * The knowledge host this ssh key was confirmed for (`mesh secret policy --ssh-host`), and what it was confirmed
-     * for: `user&#64;address:port`. Signing refuses once the host's entry says another.
+     * The knowledge host this ssh key or sudo password was confirmed for (`mesh secret policy --ssh-host`), and what it
+     * was confirmed for: `user&#64;address:port`. Signing (or sudo) refuses once the host's entry says another.
      * </pre>
      *
      * <code>string ssh_host = 10 [json_name = "sshHost"];</code>

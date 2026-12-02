@@ -6,11 +6,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -148,6 +150,12 @@ func runChild(env Env, argv, environ []string) int {
 }
 
 func hostFlags(name string, env Env, args []string) (state, host string, rest []string, code int, done bool) {
+	state, host, _, rest, code, done = hostFlagsSudo(name, env, args)
+	return
+}
+
+// hostFlagsSudo parses the flags of `mesh ssh`, `mesh ssh-sudo` and `mesh with-host`; `--sudo` is `mesh ssh`'s only.
+func hostFlagsSudo(name string, env Env, args []string) (state, host string, sudo bool, rest []string, code int, done bool) {
 	own := args
 	for i, a := range args {
 		if a == "--" {
@@ -158,29 +166,46 @@ func hostFlags(name string, env Env, args []string) (state, host string, rest []
 	fs := flag.NewFlagSet("mesh "+name, flag.ContinueOnError)
 	st := fs.String("state", DefaultState(env), "the daemon's state dir (or $"+client.StateEnv+")")
 	h := fs.String("host", "", "a host of the knowledge store (`mesh knowledge`) that has an ssh key")
-	if name == "ssh" {
+	var cmdFlag *string
+	var sudoFlag *bool
+	switch name {
+	case "ssh":
+		sudoFlag = fs.Bool("sudo", false, "run the command after -- as root with the host's sudo password from the store: the home host connects and gives it to sudo, it never reaches this machine (the command gets no stdin)")
 		fs.Usage = func() {
-			fmt.Fprintln(fs.Output(), "usage: mesh ssh --host <host> [-- ssh arguments, e.g. a command to run]\nssh to a host of the knowledge store with the key the home host keeps: this machine never holds it.")
+			fmt.Fprintln(fs.Output(), "usage: mesh ssh --host <host> [--sudo] [-- ssh arguments, e.g. a command to run]\nssh to a host of the knowledge store with the key the home host keeps: this machine never holds it.\nWith --sudo, the command after -- runs as root through the home host, with the host's sudo password from the store.")
 			fs.PrintDefaults()
 		}
-	} else {
+	case "ssh-sudo":
+		cmdFlag = fs.String("command", "", "the command, as a shell line (`sh -c`); or give it after --")
+		fs.Usage = func() {
+			fmt.Fprintln(fs.Output(), "usage: mesh ssh-sudo --host <host> (--command <command> | -- <command>)\nThe same as mesh ssh --host <host> --sudo -- <command>: runs the command as root through the home host, with the host's sudo password from the store (never on this machine). The command gets no stdin.")
+			fs.PrintDefaults()
+		}
+	default:
 		fs.Usage = func() {
 			fmt.Fprintln(fs.Output(), "usage: mesh with-host --host <host> -- <program> [args]\nRuns the program (scp, rsync, git...) with an ssh agent that signs as that host's key; the key is never on this machine.")
 			fs.PrintDefaults()
 		}
 	}
 	if code, done := parseHand(fs, own, env); done {
-		return "", "", nil, code, true
+		return "", "", false, nil, code, true
 	}
 	if fs.NArg() > 0 || *h == "" {
 		fmt.Fprintf(env.Stderr, "mesh %s: give --host (mesh help %s)\n", name, name)
-		return "", "", nil, ExitUsage, true
+		return "", "", false, nil, ExitUsage, true
 	}
 	if *st == "" {
 		fmt.Fprintln(env.Stderr, "mesh: give --state or $"+client.StateEnv)
-		return "", "", nil, ExitUsage, true
+		return "", "", false, nil, ExitUsage, true
 	}
-	return *st, *h, rest, 0, false
+	if cmdFlag != nil && *cmdFlag != "" {
+		if len(rest) > 0 {
+			fmt.Fprintf(env.Stderr, "mesh %s: give the command either with --command or after --\n", name)
+			return "", "", false, nil, ExitUsage, true
+		}
+		rest = []string{*cmdFlag}
+	}
+	return *st, *h, name == "ssh-sudo" || (sudoFlag != nil && *sudoFlag), rest, 0, false
 }
 
 func withoutSock(environ []string) []string {
@@ -203,9 +228,12 @@ func envOf(env Env) []string {
 
 // SSH is `mesh ssh`.
 func SSH(env Env, args []string) int {
-	state, host, rest, code, done := hostFlags("ssh", env, args)
+	state, host, sudo, rest, code, done := hostFlagsSudo("ssh", env, args)
 	if done {
 		return code
+	}
+	if sudo {
+		return runSudo(env, "ssh --sudo", state, host, rest)
 	}
 	a, info, err := hostConn(env, state, host)
 	if err != nil {
@@ -249,4 +277,63 @@ func WithHost(env Env, args []string) int {
 	}
 	defer stop()
 	return runChild(env, rest, append(withoutSock(envOf(env)), "SSH_AUTH_SOCK="+sock))
+}
+
+// SSHSudo is `mesh ssh-sudo`, the registry's name for `mesh ssh --sudo`.
+func SSHSudo(env Env, args []string) int {
+	state, host, _, rest, code, done := hostFlagsSudo("ssh-sudo", env, args)
+	if done {
+		return code
+	}
+	return runSudo(env, "ssh-sudo", state, host, rest)
+}
+
+// runSudo sends the command (the words after --, joined by spaces as ssh joins them) to the daemon, which has the home
+// host run it as root, and streams the output back. The password is never on this machine.
+func runSudo(env Env, name, state, host string, rest []string) int {
+	command := strings.Join(rest, " ")
+	if strings.TrimSpace(command) == "" {
+		fmt.Fprintf(env.Stderr, "mesh %s: give the command after --\n", name)
+		return ExitUsage
+	}
+	conn, err := dialAs(env, state)
+	if err != nil {
+		fmt.Fprintln(env.Stderr, "mesh:", err)
+		return ExitError
+	}
+	stream, err := conn.Mesh.SSHSudo(context.Background(), connect.NewRequest(&v1.SSHSudoRequest{Host: host, Command: command}))
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "mesh %s: %v\n", name, err)
+		return ExitError
+	}
+	defer stream.Close()
+	code := ExitError
+	finished := false
+	for stream.Receive() {
+		m := stream.Msg()
+		if len(m.Stdout) > 0 {
+			_, _ = env.Stdout.Write(m.Stdout)
+		}
+		if len(m.Stderr) > 0 {
+			_, _ = env.Stderr.Write(m.Stderr)
+		}
+		if m.Done {
+			finished = true
+			if m.Error != "" {
+				fmt.Fprintf(env.Stderr, "mesh %s: %s\n", name, m.Error)
+			}
+			if m.ExitCode >= 0 && m.ExitCode < 256 {
+				code = int(m.ExitCode)
+			}
+		}
+	}
+	if err := stream.Err(); err != nil && !errors.Is(err, io.EOF) {
+		fmt.Fprintf(env.Stderr, "mesh %s: %v\n", name, err)
+		return ExitError
+	}
+	if !finished {
+		fmt.Fprintf(env.Stderr, "mesh %s: the stream ended before the command finished\n", name)
+		return ExitError
+	}
+	return code
 }

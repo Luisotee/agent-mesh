@@ -25,6 +25,7 @@ func main() {
 		"protocol":   cli.Protocol,
 		"ssh":        cli.SSH,
 		"with-host":  cli.WithHost,
+		"ssh-sudo":   cli.SSHSudo,
 		"version":    func(cli.Env, []string) int { fmt.Println("mesh", buildinfo.String()); return 0 },
 	}))
 }

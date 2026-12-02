@@ -71,7 +71,7 @@ func SecretSet(env Env, state string, args []string) int {
 	fs := flag.NewFlagSet("mesh secret set", flag.ContinueOnError)
 	st := fs.String("state", state, "the daemon's state dir")
 	name := fs.String("name", "", "the secret's name: lowercase letters, digits and dashes")
-	kind := fs.String("kind", "", "ssh_key, file or env")
+	kind := fs.String("kind", "", "ssh_key, file, env or sudo (a host's sudo password, for mesh ssh --sudo)")
 	about := fs.String("about", "", "one line: what it is for")
 	fromFile := fs.String("from-file", "", "read the value from this file of this host (an ssh key's file)")
 	fromScan := fs.String("from-scan", "", "the candidate of a scan: <scan id>:<n>, as `mesh knowledge scan` printed it")
@@ -79,7 +79,7 @@ func SecretSet(env Env, state string, args []string) int {
 	askPass := fs.Bool("passphrase", false, "the ssh key file is protected: ask for its passphrase (no echo)")
 	mutation := fs.String("mutation-id", "", "the write's id: a retry with the same id runs once")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "usage: mesh secret set --name <name> --kind ssh_key|file|env [--about <line>] [--from-file <path> | --from-scan <scan>:<n>] [--passphrase]\nWithout --from-file or --from-scan the value is typed with no echo, or read from stdin. It is never a flag.")
+		fmt.Fprintln(fs.Output(), "usage: mesh secret set --name <name> --kind ssh_key|file|env|sudo [--about <line>] [--from-file <path> | --from-scan <scan>:<n>] [--passphrase]\nWithout --from-file or --from-scan the value is typed with no echo, or read from stdin. It is never a flag.")
 		fs.PrintDefaults()
 	}
 	if code, done := parseHand(fs, args, env); done {
