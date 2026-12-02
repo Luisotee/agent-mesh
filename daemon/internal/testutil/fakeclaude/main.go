@@ -63,6 +63,11 @@
 // With $FAKECLAUDE_TRUST_DIALOG set it draws the folder-trust dialog and fires no hook until a line is typed,
 // unless $HOME/.claude.json trusts the folder or a parent (`projects[<path>].hasTrustDialogAccepted`).
 //
+// With $FAKECLAUDE_ADDDIR_DIALOG set it draws Claude Code 2.1.334's "Adding a new directory" dialog for each
+// `--add-dir` folder no config trusts (and for $FAKECLAUDE_ADDDIR_EXTRA, a folder the launch did not add), as the
+// real one does: the cursor starts on "No, exit" (Enter exits with 1), ↓ moves it to "Yes, add it", Enter takes it.
+// It reads raw keys for this and fires no hook until every dialog is answered.
+//
 // With $FAKECLAUDE_TRANSCRIPT set each plain prompt's turn is written to the session's transcript under
 // $HOME/.claude/projects, in the shapes Claude Code writes: the chat view's source.
 //
@@ -232,8 +237,14 @@ func main() {
 		return
 	}
 	source, printMode, streamIn, model := "startup", false, false, ""
+	var addDirs []string
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
+		case "--add-dir":
+			for i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				i++
+				addDirs = append(addDirs, args[i])
+			}
 		case "-p":
 			printMode = true
 		case "--input-format":
@@ -326,6 +337,16 @@ func main() {
 		fmt.Print("Quick safety check: Is this a project you created or one you trust?\r\n" +
 			"❯ 1. No, exit\r\n  2. Yes, I trust this folder\r\n")
 		bufio.NewReader(os.Stdin).ReadString('\n')
+	}
+	if os.Getenv("FAKECLAUDE_ADDDIR_DIALOG") != "" {
+		if extra := os.Getenv("FAKECLAUDE_ADDDIR_EXTRA"); extra != "" {
+			addDirs = append(addDirs, extra)
+		}
+		for _, dir := range addDirs {
+			if !trustedDir(dir) {
+				addDirDialog(dir)
+			}
+		}
 	}
 	hook("SessionStart", map[string]any{"source": source})
 	prompt()
@@ -812,8 +833,61 @@ func procStart() string {
 	return fields[19]
 }
 
+// addDirDialog draws the "Adding a new directory" dialog for dir and reads raw keys until it is answered: Enter on
+// "Yes, add it" returns, Enter on "No, exit" exits 1.
+func addDirDialog(dir string) {
+	fd := int(os.Stdin.Fd())
+	old, err := unix.IoctlGetTermios(fd, unix.TCGETS)
+	if err == nil {
+		t := *old
+		t.Lflag &^= unix.ICANON | unix.ECHO
+		t.Cc[unix.VMIN], t.Cc[unix.VTIME] = 1, 0
+		unix.IoctlSetTermios(fd, unix.TCSETS, &t)
+		defer unix.IoctlSetTermios(fd, unix.TCSETS, old)
+	}
+	yes := false
+	draw := func() {
+		no, ye := "❯ No, exit", "  Yes, add it"
+		if yes {
+			no, ye = "  No, exit", "❯ Yes, add it"
+		}
+		fmt.Printf("\x1b[2J\x1b[H Adding a new directory:\r\n %s\r\n This session hasn't worked here before. Is this a directory you created or one you trust?\r\n %s\r\n %s\r\n Enter to confirm · Esc to cancel\r\n",
+			dir, no, ye)
+	}
+	draw()
+	buf := make([]byte, 64)
+	for {
+		n, err := os.Stdin.Read(buf)
+		if err != nil || n == 0 {
+			os.Exit(1)
+		}
+		in := string(buf[:n])
+		for in != "" { // keys in the order they came, as one read may hold several
+			switch {
+			case strings.HasPrefix(in, "\x1b[B"):
+				yes, in = true, in[3:]
+				draw()
+			case strings.HasPrefix(in, "\x1b[A"):
+				yes, in = false, in[3:]
+				draw()
+			case in[0] == '\r' || in[0] == '\n':
+				fmt.Print("\x1b[2J\x1b[H")
+				if !yes {
+					os.Exit(1)
+				}
+				return
+			default:
+				in = in[1:]
+			}
+		}
+	}
+}
+
 // trusted reports whether $HOME/.claude.json trusts the working folder or a parent of it.
-func trusted() bool {
+func trusted() bool { return trustedDir(cwd) }
+
+// trustedDir reports whether $HOME/.claude.json trusts dir or a parent of it.
+func trustedDir(dir string) bool {
 	b, err := os.ReadFile(os.Getenv("HOME") + "/.claude.json")
 	if err != nil {
 		return false
@@ -826,7 +900,7 @@ func trusted() bool {
 	if json.Unmarshal(b, &c) != nil {
 		return false
 	}
-	for dir := cwd; ; dir = filepath.Dir(dir) {
+	for ; ; dir = filepath.Dir(dir) {
 		if c.Projects[dir].Trusted {
 			return true
 		}
