@@ -152,7 +152,9 @@ func (d *Daemon) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignReq
 
 // checkUserauthData parses what an ssh client signs to authenticate (RFC 4252, section 7) and checks it is for this
 // user and this key: string session id, byte 50, string user, string "ssh-connection", string "publickey",
-// boolean true, string algorithm, string key. It returns the algorithm to sign with.
+// boolean true, string algorithm, string key. OpenSSH 8.9 and later send the method "publickey-hostbound-v00@openssh.com"
+// and append the server's host key as one more string (PROTOCOL.agent, "publickey-hostbound"): both forms are for the
+// same login and both are accepted. It returns the algorithm to sign with.
 func checkUserauthData(data []byte, user string, pub ssh.PublicKey) (string, error) {
 	bad := denied("only an ssh login to the host's user is signed")
 	rd := data
@@ -184,10 +186,22 @@ func checkUserauthData(data []byte, user string, pub ssh.PublicKey) (string, err
 	rd = rd[1:]
 	algo, ok4 := str()
 	key, ok5 := str()
-	if !ok4 || !ok5 || len(rd) != 0 {
+	if !ok4 || !ok5 {
 		return "", bad
 	}
-	if string(u) != user || string(svc) != "ssh-connection" || string(method) != "publickey" || !bytes.Equal(key, pub.Marshal()) {
+	switch string(method) {
+	case "publickey":
+	case "publickey-hostbound-v00@openssh.com":
+		if _, ok := str(); !ok { // the server's host key
+			return "", bad
+		}
+	default:
+		return "", bad
+	}
+	if len(rd) != 0 {
+		return "", bad
+	}
+	if string(u) != user || string(svc) != "ssh-connection" || !bytes.Equal(key, pub.Marshal()) {
 		return "", bad
 	}
 	a := string(algo)
