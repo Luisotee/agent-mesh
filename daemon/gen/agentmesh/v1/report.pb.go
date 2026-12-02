@@ -1424,7 +1424,13 @@ type PlanCost struct {
 	// user's own use outside the mesh counts in the window but not here, so it reads high) or "" (no figure).
 	PercentBasis string `protobuf:"bytes,5,opt,name=percent_basis,json=percentBasis,proto3" json:"percent_basis,omitempty"`
 	// Where the tokens went, largest first.
-	Roles         []*RoleCost `protobuf:"bytes,6,rep,name=roles,proto3" json:"roles,omitempty"`
+	Roles []*RoleCost `protobuf:"bytes,6,rep,name=roles,proto3" json:"roles,omitempty"`
+	// How the percent was worked out, or why there is none, in a sentence for a tooltip.
+	PercentNote string `protobuf:"bytes,7,opt,name=percent_note,json=percentNote,proto3" json:"percent_note,omitempty"`
+	// "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+	TokensBasis string `protobuf:"bytes,8,opt,name=tokens_basis,json=tokensBasis,proto3" json:"tokens_basis,omitempty"`
+	// What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+	TokensNote    string `protobuf:"bytes,9,opt,name=tokens_note,json=tokensNote,proto3" json:"tokens_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1499,6 +1505,27 @@ func (x *PlanCost) GetRoles() []*RoleCost {
 		return x.Roles
 	}
 	return nil
+}
+
+func (x *PlanCost) GetPercentNote() string {
+	if x != nil {
+		return x.PercentNote
+	}
+	return ""
+}
+
+func (x *PlanCost) GetTokensBasis() string {
+	if x != nil {
+		return x.TokensBasis
+	}
+	return ""
+}
+
+func (x *PlanCost) GetTokensNote() string {
+	if x != nil {
+		return x.TokensNote
+	}
+	return ""
 }
 
 // RoleCost is one role's tokens within a PlanCost.
@@ -2456,14 +2483,18 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"total_read\x18\r \x01(\x03R\ttotalRead\x12)\n" +
 	"\x04clis\x18\x0e \x03(\v2\x15.agentmesh.v1.CliCostR\x04clis\x125\n" +
 	"\bprofiles\x18\x0f \x03(\v2\x19.agentmesh.v1.ProfileCostR\bprofiles\x12,\n" +
-	"\x05plans\x18\x10 \x03(\v2\x16.agentmesh.v1.PlanCostR\x05plans\"\xb9\x01\n" +
+	"\x05plans\x18\x10 \x03(\v2\x16.agentmesh.v1.PlanCostR\x05plans\"\xa0\x02\n" +
 	"\bPlanCost\x12\x12\n" +
 	"\x04plan\x18\x01 \x01(\tR\x04plan\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
 	"\x06tokens\x18\x03 \x01(\x03R\x06tokens\x12\x18\n" +
 	"\apercent\x18\x04 \x01(\x01R\apercent\x12#\n" +
 	"\rpercent_basis\x18\x05 \x01(\tR\fpercentBasis\x12,\n" +
-	"\x05roles\x18\x06 \x03(\v2\x16.agentmesh.v1.RoleCostR\x05roles\"6\n" +
+	"\x05roles\x18\x06 \x03(\v2\x16.agentmesh.v1.RoleCostR\x05roles\x12!\n" +
+	"\fpercent_note\x18\a \x01(\tR\vpercentNote\x12!\n" +
+	"\ftokens_basis\x18\b \x01(\tR\vtokensBasis\x12\x1f\n" +
+	"\vtokens_note\x18\t \x01(\tR\n" +
+	"tokensNote\"6\n" +
 	"\bRoleCost\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x16\n" +
 	"\x06tokens\x18\x02 \x01(\x03R\x06tokens\"\x7f\n" +

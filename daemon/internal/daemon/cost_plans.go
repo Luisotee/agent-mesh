@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -36,6 +37,19 @@ var planLabels = map[string]string{
 
 // planOrder is the order the plans list in at equal tokens.
 var planOrder = []string{planClaude, planAgy, planOpenCodeGo, planOpenCodeFree, planOpenCode, planCopilot}
+
+// planCLI is the CLI whose records count a plan's tokens (the key of cliBasis).
+func planCLI(plan string) string {
+	switch plan {
+	case planAgy:
+		return "agy"
+	case planCopilot:
+		return "copilot"
+	case planClaude:
+		return "claude"
+	}
+	return "opencode"
+}
 
 type planRoleKey struct{ plan, role string }
 
@@ -95,7 +109,14 @@ func planRows(tallies ...*costTally) []*v1.PlanCost {
 	}
 	rows := make([]*v1.PlanCost, 0, len(byPlan))
 	for plan, roles := range byPlan {
-		row := &v1.PlanCost{Plan: plan, Label: planLabels[plan]}
+		row := &v1.PlanCost{Plan: plan, Label: planLabels[plan], TokensBasis: basisMeasured, TokensNote: cliBasis[planCLI(plan)]}
+		switch plan {
+		case planAgy:
+			row.TokensBasis = basisEstimated // agy records no cache-write split: read its counts as an estimate
+		case planOpenCodeGo:
+			// A Go model runs under OpenCode or under Claude Code, and each records its own calls.
+			row.TokensNote = "exact: counted by the CLI that ran the model (OpenCode, or Claude Code on a Go model), as it reports each call"
+		}
 		for role, n := range roles {
 			row.Roles = append(row.Roles, &v1.RoleCost{Role: role, Tokens: n})
 			row.Tokens += n
@@ -133,13 +154,15 @@ const (
 	estimateMinUsed = 2.0
 )
 
-// planPool is the usage pool whose weekly window a plan's percent is of: Claude's seven-day window, or agy's weekly
-// row when there is exactly one (its tokens are not split by group, so with two the share is not told). Go and the
-// free tier record no pool.
+// planPool is the usage pool whose weekly window a plan's percent is of: Claude's seven-day window, Go's weekly window,
+// or agy's weekly row when there is exactly one (its tokens are not split by group, so with two the share is not told).
+// The free tier has no meter and records no pool.
 func planPool(r store.Reader, plan string) string {
 	switch plan {
 	case planClaude:
 		return refPool
+	case planOpenCodeGo:
+		return goWeeklyPool
 	case planAgy:
 		pools, err := r.UsagePools()
 		if err != nil {
@@ -166,22 +189,70 @@ type sizeEstimates struct {
 	m  map[string]poolSize // pool|reading time
 }
 
-// fillPlanPercents sets each plan's share of its weekly window: the measured pool size when there is one, else an
-// estimate from the current window (the mesh's tokens since its start over the percent used).
+// fillPlanPercents sets each plan's share of its weekly window and says in a sentence how it was worked out, or why
+// there is none: the measured pool size when there is one, else an estimate from the current window (the mesh's tokens
+// since its start over the percent used).
 func (d *Daemon) fillPlanPercents(ctx context.Context, rows []*v1.PlanCost) {
 	r := d.store.Read(ctx)
 	for _, row := range rows {
 		pool := planPool(r, row.Plan)
 		if pool == "" {
+			row.PercentNote = noPoolNote(row.Plan)
 			continue
 		}
 		size, basis := d.planSize(ctx, r, pool, d.costTokens)
 		if size.TokensPerPercent <= 0 {
+			row.PercentNote = noSizeNote(row.Plan)
 			continue
 		}
 		row.Percent = float64(row.Tokens) / size.TokensPerPercent
 		row.PercentBasis = basis
+		row.PercentNote = sizeNote(row.Label, size, basis)
 	}
+}
+
+// sizeNote says where a plan's percent comes from.
+func sizeNote(label string, s poolSize, basis string) string {
+	per := tokensShort(int64(math.Round(s.TokensPerPercent)))
+	if basis == basisMeasured {
+		return fmt.Sprintf("Measured: %s's week is about %s tokens per 1%%, from %.0f%% of it observed over %s tokens.", label, per, s.Points, tokensShort(s.Tokens))
+	}
+	return fmt.Sprintf("Estimated from the current window: %.0f%% of %s's week was used over %s tokens the mesh counted in it (about %s per 1%%). Use outside the mesh counts in the window but not here, so it may read high.", s.Points, label, tokensShort(s.Tokens), per)
+}
+
+// noPoolNote is why a plan has no weekly window to take a share of.
+func noPoolNote(plan string) string {
+	switch plan {
+	case planOpenCodeFree:
+		return "OpenCode's free models have no usage meter and publish no limit, so a share of one can't be worked out."
+	case planAgy:
+		return "agy lists more than one weekly pool (or none is read yet) and its tokens are not split by pool, so a share can't be told."
+	case planCopilot:
+		return "Copilot bills premium requests per call, not a share of a window."
+	}
+	return "The mesh reads no usage meter for this provider, so a share can't be worked out."
+}
+
+// noSizeNote is why a plan with a weekly window has no size yet.
+func noSizeNote(plan string) string {
+	switch plan {
+	case planOpenCodeGo:
+		return "Not known yet: the size of Go's week is learned from its meter readings, taken while Go models run and compared with the tokens counted."
+	case planAgy:
+		return "Not known yet: the size of agy's week is learned from its readings while the mesh spends."
+	}
+	return "Not known yet: the size of the plan's week is learned from its readings while the mesh spends."
+}
+
+// tokensShort is a count for a sentence: 1.2M, 340k, 900.
+func tokensShort(n int64) string {
+	switch {
+	case n >= 1_000_000:
+		return fmt.Sprintf("%.1fM", float64(n)/1e6)
+	case n >= 1_000:
+		return fmt.Sprintf("%.0fk", float64(n)/1e3)
+	}
+	return fmt.Sprintf("%d", n)
 }
 
 // planSize is a pool's tokens per percent and how it is known: measured, else estimated, else zero.
@@ -226,6 +297,14 @@ func (d *Daemon) planSize(ctx context.Context, r store.Reader, pool string,
 
 // costTokensOf is the tokens a report counts for a CLI ("claude", "agy", ...), from its per-CLI rows.
 func costTokensOf(res *v1.GetCostResponse, cli string) (int64, bool) {
+	if cli == planOpenCodeGo { // a pool of the Go plan: its tokens are the plan's, whichever CLI spent them
+		for _, p := range res.Plans {
+			if p.Plan == planOpenCodeGo {
+				return p.Tokens, true
+			}
+		}
+		return 0, false
+	}
 	for _, c := range res.Clis {
 		if c.Cli == cli {
 			return c.Total, true

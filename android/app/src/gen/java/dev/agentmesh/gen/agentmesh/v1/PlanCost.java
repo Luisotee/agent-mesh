@@ -23,6 +23,9 @@ public  final class PlanCost extends
     label_ = "";
     percentBasis_ = "";
     roles_ = emptyProtobufList();
+    percentNote_ = "";
+    tokensBasis_ = "";
+    tokensNote_ = "";
   }
   public static final int PLAN_FIELD_NUMBER = 1;
   private java.lang.String plan_;
@@ -447,6 +450,207 @@ public  final class PlanCost extends
   private void removeRoles(int index) {
     ensureRolesIsMutable();
     roles_.remove(index);
+  }
+
+  public static final int PERCENT_NOTE_FIELD_NUMBER = 7;
+  private java.lang.String percentNote_;
+  /**
+   * <pre>
+   * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+   * </pre>
+   *
+   * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+   * @return The percentNote.
+   */
+  @java.lang.Override
+  public java.lang.String getPercentNote() {
+    return percentNote_;
+  }
+  /**
+   * <pre>
+   * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+   * </pre>
+   *
+   * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+   * @return The bytes for percentNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPercentNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(percentNote_);
+  }
+  /**
+   * <pre>
+   * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+   * </pre>
+   *
+   * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+   * @param value The percentNote to set.
+   */
+  private void setPercentNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    percentNote_ = value;
+  }
+  /**
+   * <pre>
+   * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+   * </pre>
+   *
+   * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+   */
+  private void clearPercentNote() {
+
+    percentNote_ = getDefaultInstance().getPercentNote();
+  }
+  /**
+   * <pre>
+   * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+   * </pre>
+   *
+   * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+   * @param value The bytes for percentNote to set.
+   */
+  private void setPercentNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    percentNote_ = value.toStringUtf8();
+
+  }
+
+  public static final int TOKENS_BASIS_FIELD_NUMBER = 8;
+  private java.lang.String tokensBasis_;
+  /**
+   * <pre>
+   * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+   * </pre>
+   *
+   * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+   * @return The tokensBasis.
+   */
+  @java.lang.Override
+  public java.lang.String getTokensBasis() {
+    return tokensBasis_;
+  }
+  /**
+   * <pre>
+   * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+   * </pre>
+   *
+   * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+   * @return The bytes for tokensBasis.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTokensBasisBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tokensBasis_);
+  }
+  /**
+   * <pre>
+   * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+   * </pre>
+   *
+   * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+   * @param value The tokensBasis to set.
+   */
+  private void setTokensBasis(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tokensBasis_ = value;
+  }
+  /**
+   * <pre>
+   * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+   * </pre>
+   *
+   * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+   */
+  private void clearTokensBasis() {
+
+    tokensBasis_ = getDefaultInstance().getTokensBasis();
+  }
+  /**
+   * <pre>
+   * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+   * </pre>
+   *
+   * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+   * @param value The bytes for tokensBasis to set.
+   */
+  private void setTokensBasisBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tokensBasis_ = value.toStringUtf8();
+
+  }
+
+  public static final int TOKENS_NOTE_FIELD_NUMBER = 9;
+  private java.lang.String tokensNote_;
+  /**
+   * <pre>
+   * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+   * </pre>
+   *
+   * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+   * @return The tokensNote.
+   */
+  @java.lang.Override
+  public java.lang.String getTokensNote() {
+    return tokensNote_;
+  }
+  /**
+   * <pre>
+   * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+   * </pre>
+   *
+   * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+   * @return The bytes for tokensNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTokensNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tokensNote_);
+  }
+  /**
+   * <pre>
+   * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+   * </pre>
+   *
+   * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+   * @param value The tokensNote to set.
+   */
+  private void setTokensNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tokensNote_ = value;
+  }
+  /**
+   * <pre>
+   * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+   * </pre>
+   *
+   * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+   */
+  private void clearTokensNote() {
+
+    tokensNote_ = getDefaultInstance().getTokensNote();
+  }
+  /**
+   * <pre>
+   * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+   * </pre>
+   *
+   * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+   * @param value The bytes for tokensNote to set.
+   */
+  private void setTokensNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tokensNote_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.PlanCost parseFrom(
@@ -997,6 +1201,213 @@ public  final class PlanCost extends
       return this;
     }
 
+    /**
+     * <pre>
+     * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+     * </pre>
+     *
+     * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+     * @return The percentNote.
+     */
+    @java.lang.Override
+    public java.lang.String getPercentNote() {
+      return instance.getPercentNote();
+    }
+    /**
+     * <pre>
+     * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+     * </pre>
+     *
+     * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+     * @return The bytes for percentNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPercentNoteBytes() {
+      return instance.getPercentNoteBytes();
+    }
+    /**
+     * <pre>
+     * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+     * </pre>
+     *
+     * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+     * @param value The percentNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPercentNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPercentNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+     * </pre>
+     *
+     * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPercentNote() {
+      copyOnWrite();
+      instance.clearPercentNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * How the percent was worked out, or why there is none, in a sentence for a tooltip.
+     * </pre>
+     *
+     * <code>string percent_note = 7 [json_name = "percentNote"];</code>
+     * @param value The bytes for percentNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPercentNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPercentNoteBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+     * </pre>
+     *
+     * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+     * @return The tokensBasis.
+     */
+    @java.lang.Override
+    public java.lang.String getTokensBasis() {
+      return instance.getTokensBasis();
+    }
+    /**
+     * <pre>
+     * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+     * </pre>
+     *
+     * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+     * @return The bytes for tokensBasis.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTokensBasisBytes() {
+      return instance.getTokensBasisBytes();
+    }
+    /**
+     * <pre>
+     * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+     * </pre>
+     *
+     * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+     * @param value The tokensBasis to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTokensBasis(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTokensBasis(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+     * </pre>
+     *
+     * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTokensBasis() {
+      copyOnWrite();
+      instance.clearTokensBasis();
+      return this;
+    }
+    /**
+     * <pre>
+     * "measured" (the CLI's own counts) or "estimated" (a CLI that records no exact split: agy).
+     * </pre>
+     *
+     * <code>string tokens_basis = 8 [json_name = "tokensBasis"];</code>
+     * @param value The bytes for tokensBasis to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTokensBasisBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTokensBasisBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+     * </pre>
+     *
+     * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+     * @return The tokensNote.
+     */
+    @java.lang.Override
+    public java.lang.String getTokensNote() {
+      return instance.getTokensNote();
+    }
+    /**
+     * <pre>
+     * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+     * </pre>
+     *
+     * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+     * @return The bytes for tokensNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTokensNoteBytes() {
+      return instance.getTokensNoteBytes();
+    }
+    /**
+     * <pre>
+     * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+     * </pre>
+     *
+     * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+     * @param value The tokensNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTokensNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTokensNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+     * </pre>
+     *
+     * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTokensNote() {
+      copyOnWrite();
+      instance.clearTokensNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the CLI records, and how far its counts can be trusted (the same words as CliCost.basis).
+     * </pre>
+     *
+     * <code>string tokens_note = 9 [json_name = "tokensNote"];</code>
+     * @param value The bytes for tokensNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTokensNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTokensNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PlanCost)
   }
   @java.lang.Override
@@ -1020,10 +1431,13 @@ public  final class PlanCost extends
             "percentBasis_",
             "roles_",
             dev.agentmesh.gen.agentmesh.v1.RoleCost.class,
+            "percentNote_",
+            "tokensBasis_",
+            "tokensNote_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0002\u0004\u0000\u0005\u0208\u0006\u001b";
+              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0002" +
+              "\u0004\u0000\u0005\u0208\u0006\u001b\u0007\u0208\b\u0208\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
