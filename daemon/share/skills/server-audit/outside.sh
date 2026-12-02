@@ -28,7 +28,7 @@ skip() { printf '(%s)\n' "$1"; }
 ADDR=$1
 OUT=$2
 case "$ADDR" in
-	"" | *[!A-Za-z0-9.:-]*) echo "outside.sh: the address must be a name or an IP" >&2; exit 2 ;;
+	"" | -* | *[!A-Za-z0-9.:-]*) echo "outside.sh: the address must be a name or an IP (not starting with a dash)" >&2; exit 2 ;;
 esac
 have docker || { echo "outside.sh: docker is needed (nmap, testssl and nuclei run as pinned images)" >&2; exit 2; }
 docker info >/dev/null 2>&1 || { echo "outside.sh: docker does not answer" >&2; exit 2; }
