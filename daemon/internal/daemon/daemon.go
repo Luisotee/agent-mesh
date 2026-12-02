@@ -142,14 +142,15 @@ type Daemon struct {
 	notify func(agentID string)
 	rt     *runtime
 
-	setupMu     sync.Mutex // StartSetup, so two callers make one setup run
-	streamsMu   sync.Mutex
-	streams     map[string]map[uint64]context.CancelFunc
-	nextStream  uint64
-	bgWG        sync.WaitGroup
-	sizeEst     sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
-	titled      sync.Map      // run id -> true: a run an AI title was tried for in this process
-	archiveTold sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
+	setupMu      sync.Mutex // StartSetup, so two callers make one setup run
+	streamsMu    sync.Mutex
+	streams      map[string]map[uint64]context.CancelFunc
+	nextStream   uint64
+	bgWG         sync.WaitGroup
+	reviewNudged sync.Map      // "<ask>/<agent>" of a reviewer already asked for its findings (review_slow.go)
+	sizeEst      sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
+	titled       sync.Map      // run id -> true: a run an AI title was tried for in this process
+	archiveTold  sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
 
 	remoteSpawnsMu sync.Mutex     // guards remoteSpawns
 	remoteSpawns   map[string]int // local run id -> remote spawns in flight (remote.go)
