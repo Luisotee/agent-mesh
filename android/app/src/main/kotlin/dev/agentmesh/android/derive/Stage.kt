@@ -16,14 +16,14 @@ import dev.agentmesh.gen.agentmesh.v1.PlanItem
  * (`daemon/internal/daemon/stage.go`), the same rule and the same table in the tests. First match wins. The agent card of the
  * live screen builds on this file.
  */
-enum class Stage(val word: String, val rank: Int) {
-    Planning("Planning", 2),
-    Building("Building", 2),
-    Review("Review", 1),
-    Checks("Checks", 1),
-    Needs("Needs you", 0),
-    Done("Done", 4),
-    Failed("Failed", 0),
+enum class Stage(val word: String, val rank: Int, val hint: String) {
+    Planning("Planning", 2, "Reading the code and writing its plan"),
+    Building("Building", 2, "Making the change"),
+    Review("Review", 1, "Reviewers are on its pull request"),
+    Checks("Checks", 1, "Waiting on the checks or a gate slot"),
+    Needs("Needs you", 0, "Waiting on you: a plan, a question or a prompt"),
+    Done("Done", 4, "Reported its task done"),
+    Failed("Failed", 0, "Its task failed, or it stopped on an error"),
 }
 
 /** How urgent a card with no stage is, between the working ones and the done ones. */
