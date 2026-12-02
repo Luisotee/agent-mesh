@@ -1165,3 +1165,36 @@ func TestAnOpenCodeAgentIsNotIdleWhileItsPluginInstalls(t *testing.T) {
 	}
 	w.waitState(second.Id, v1.AgentState_AGENT_STATE_IDLE)
 }
+
+// An agent opened at its limit: the user's message is in the DB and the footer retries, but the first reply never got
+// a row, so no reply of its model is there to vouch for the banner. It was found only when something else moved, half
+// an hour late. The footer banner is this turn's, so the agent is moved on at once and its parent is told.
+func TestAnOpenCodeAgentOpenedAtItsLimitWithNoReplyRowIsMovedOnAndItsParentToldAtOnce(t *testing.T) {
+	t.Parallel()
+	w := startReopen(t, fastPass)
+	ctx := context.Background()
+	w.set(t, "tiers.opencode.mid.model", []any{"opencode/beam-free", "opencode/flint-40b-free"})
+	run := startRun(t, w.device.Mesh, "")
+	lead, asLead := w.root(t, run.Id)
+	sp, err := asLead.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{About: "test worker",
+		RunId: run.Id, Repo: gitRepo(t), Slug: "oc-open", Kind: opencode.Kind, Tier: "mid",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := w.waitState(sp.Msg.Agent.Id, v1.AgentState_AGENT_STATE_IDLE)
+	oldTerm := a.TerminalId
+	w.typeInto(a, "/limit-pane-noreply\r")
+	re := w.waitReopened(t, a.Id, oldTerm)
+	if re.Model != "opencode/flint-40b-free" {
+		t.Fatalf("model=%q, want flint-40b-free", re.Model)
+	}
+	waitFor(t, "the parent told of the limit", func() bool {
+		for _, e := range w.events(t, run.Id) {
+			if m := e.GetMessageSent(); m != nil && m.Message.ToId == lead.Id && strings.Contains(m.Message.Body, "usage limit") {
+				return true
+			}
+		}
+		return false
+	})
+}
