@@ -444,8 +444,9 @@ type KnowledgeStatusInfo struct {
 	Home string `protobuf:"bytes,1,opt,name=home,proto3" json:"home,omitempty"`
 	// True when this host is the home.
 	IsHome bool `protobuf:"varint,2,opt,name=is_home,json=isHome,proto3" json:"is_home,omitempty"`
-	// True when this host has a store its agents may use: it is the home and the store is not empty, or the home
-	// lets this host use it. Agents are told of the store only then.
+	// True when this host has a store its agents may use: it is the home and the store holds hosts or notes, or the
+	// home lets this host use it. Agents are told of the store only then. Guidance alone does not count: it reaches the
+	// sessions by itself.
 	HasStore bool `protobuf:"varint,3,opt,name=has_store,json=hasStore,proto3" json:"has_store,omitempty"`
 	// True when the home answered (always true on the home itself).
 	Reachable bool `protobuf:"varint,4,opt,name=reachable,proto3" json:"reachable,omitempty"`

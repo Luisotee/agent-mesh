@@ -20,4 +20,14 @@ public interface SetGuidanceResponseOrBuilder extends
    * @return The note.
    */
   dev.agentmesh.gen.agentmesh.v1.GuidanceNote getNote();
+
+  /**
+   * <pre>
+   * False when the text was already that: no version was made.
+   * </pre>
+   *
+   * <code>bool changed = 2 [json_name = "changed"];</code>
+   * @return The changed.
+   */
+  boolean getChanged();
 }
