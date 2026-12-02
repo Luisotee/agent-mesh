@@ -158,7 +158,7 @@ func TestResumeCompactsABigStoppedConversationBeforeItsReopen(t *testing.T) {
 		t.Fatalf("compactions %v", runs)
 	}
 	argv := strings.Join(runs[0], "\x00")
-	for _, want := range []string{"-p\x00--resume\x00" + before.SessionId, "--dangerously-skip-permissions", `"promptCacheTtl":"5m"`} {
+	for _, want := range []string{"-p\x00--resume\x00" + before.SessionId, "--dangerously-skip-permissions", `"promptCacheTtl":"5m"`, "secrets.key"} {
 		if !strings.Contains(argv, want) {
 			t.Errorf("argv lacks %q: %q", want, runs[0])
 		}
@@ -659,5 +659,24 @@ func TestAHeadlessCompactionStillRunningWhenMeshdStopsIsEndedByTheStop(t *testin
 		}
 	default:
 		t.Error("the compaction was still running when Serve returned")
+	}
+}
+
+// A session that may not be told of the user's secrets gets no ssh agent in its headless compaction.
+func TestAHeadlessCompactionOfAnAskerCarriesNoSSHAgent(t *testing.T) {
+	t.Parallel()
+	w := startCompact(t, func(c *daemon.AgentConfig) {
+		if c.Env == nil {
+			c.Env = map[string]string{}
+		}
+		c.Env["SSH_AUTH_SOCK"] = "/tmp/an-agent.sock"
+	})
+	_, asker := w.stopped(t, "ask", "", v1.AgentRole_AGENT_ROLE_ASKER, 700000, hour, 0)
+	w.resume(t, asker, &v1.ResumeAgentRequest{Task: "Question (read-only): and now?"})
+	if len(w.runEnvs) != 1 {
+		t.Fatalf("compactions: %v", w.compactions())
+	}
+	if v, ok := w.runEnvs[0]["SSH_AUTH_SOCK"]; ok {
+		t.Errorf("the asker's compaction carries SSH_AUTH_SOCK=%s", v)
 	}
 }

@@ -542,5 +542,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged getHostOwnedChanged();
 
+  /**
+   * <code>.agentmesh.v1.SecretChanged secret_changed = 50 [json_name = "secretChanged"];</code>
+   * @return Whether the secretChanged field is set.
+   */
+  boolean hasSecretChanged();
+  /**
+   * <code>.agentmesh.v1.SecretChanged secret_changed = 50 [json_name = "secretChanged"];</code>
+   * @return The secretChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.SecretChanged getSecretChanged();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

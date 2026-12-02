@@ -120,6 +120,10 @@ func Run(o Options) error {
 			deny, reason = claude.EvaluatePatternKill(payload)
 		}
 	}
+	// The daemon's secret paths are off limits to every agent's tools (a careless read: secretread.go). Fails open.
+	if !deny && preTool && !o.CheckOnly {
+		deny, reason = secretRead(payload, o.StateDir)
+	}
 	if deny && o.Stdout != nil {
 		if o.Kind == claude.Kind {
 			o.Stdout.Write(claude.DenyJSON(reason))

@@ -258,6 +258,7 @@ func (d *Daemon) watchKnowledge(ctx context.Context) {
 type kcaller struct {
 	kind string // the CLI an agent runs on: entries are cut to what it may be told; "" for a person or a paired host
 	host bool   // a paired host the home owns, asking on behalf of its own agents or user
+	name string // who, for the home's record of a use: an agent's name, a device's, a paired host's
 }
 
 // knowledgeCaller decides whether the actor may use the store at all. A person's device may; a paired host may when
@@ -270,7 +271,7 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 	}
 	switch a.Class {
 	case v1.ActorClass_ACTOR_CLASS_DEVICE, v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE:
-		return kcaller{}, nil
+		return kcaller{name: a.Name}, nil
 	case v1.ActorClass_ACTOR_CLASS_HOST:
 		local, _, err := d.knowledgeHome(r)
 		if err != nil || !local {
@@ -279,7 +280,7 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 		if owned, _ := r.HostOwned(a.Id); !owned {
 			return kcaller{}, denied("host %s is not marked as owned on this host, so it may not use its knowledge (`mesh host own`)", a.Name)
 		}
-		return kcaller{host: true}, nil
+		return kcaller{host: true, name: a.Name}, nil
 	case v1.ActorClass_ACTOR_CLASS_ROOT, v1.ActorClass_ACTOR_CLASS_WORKER:
 		me, err := r.GetAgent(a.Id)
 		if err != nil || me == nil {
@@ -292,7 +293,7 @@ func (d *Daemon) knowledgeCaller(ctx context.Context, r store.Reader, write bool
 			return kcaller{}, denied("only the user and the setup agent change the knowledge store: ask the user to add it (`mesh knowledge host-set`, or the app)")
 		}
 		d.markTold(r, me)
-		return kcaller{kind: me.Kind}, nil
+		return kcaller{kind: me.Kind, name: me.Name}, nil
 	}
 	return kcaller{}, denied("%s may not use the knowledge store", a.Class)
 }
