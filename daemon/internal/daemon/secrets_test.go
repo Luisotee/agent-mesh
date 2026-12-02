@@ -642,3 +642,28 @@ func TestSecretRunCutShortFlushesNoPartOfTheValue(t *testing.T) {
 		t.Errorf("a prefix of the secret was flushed: %q", out)
 	}
 }
+
+// `--kinds ”` on an ssh key resets it to the default; only naming the host to confirm keeps the stored kinds.
+func TestAnSSHKeysKindsResetWithoutAHostToConfirm(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	ctx := context.Background()
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	blk, err := ssh.MarshalPrivateKey(priv, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.device.Mesh.SetSecret(ctx, connect.NewRequest(&v1.SetSecretRequest{Meta: meta("r1"), Name: "k", Kind: "ssh_key", Value: marshalPEM(blk)})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.device.Mesh.SetSecretPolicy(ctx, connect.NewRequest(&v1.SetSecretPolicyRequest{Meta: meta("r2"), Name: "k", Kinds: []string{"claude"}})); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := w.device.Mesh.SetSecretPolicy(ctx, connect.NewRequest(&v1.SetSecretPolicyRequest{Meta: meta("r3"), Name: "k"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k := resp.Msg.Secret.Kinds; len(k) != 0 {
+		t.Errorf("the kinds were not reset: %v", k)
+	}
+}
