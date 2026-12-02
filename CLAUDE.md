@@ -35,7 +35,7 @@ If `mesh peers` lists them, the `orchestrators` group is this repo's peers: agen
 
 ```bash
 scripts/check.sh                                 # the checks of this branch: each touched part's check.sh, in about a minute in total (`--all` every part)
-daemon/scripts/check.sh                          # the daemon's check: buf lint and breaking, generated code current, gofmt, go build, go vet (no test files)
+daemon/scripts/check.sh                          # the daemon's check: buf lint and breaking, generated code current, migration numbers unique and gapless, gofmt, go build, go vet (no test files)
 desktop/scripts/check.sh                         # the desktop's check: locked install, generated code current, typecheck (no test files), build
 android/scripts/check.sh                         # the Android check: generated code current, compileDebugKotlin
 uvx pytest -q tests                              # the Python suite (DEPRECATED, by hand: install.sh, the plugin, rules files, the make-concise validator, the guard hook)
