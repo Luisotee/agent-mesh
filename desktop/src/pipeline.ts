@@ -153,7 +153,7 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
   const atMerge = at === MERGE
   if (pr && !a.reviewed && at > REVIEW) {
     at = REVIEW
-    if (word === 'Ready to merge') word = 'Not reviewed'
+    if (word === 'Ready to merge' || word === 'Checks') word = 'Not reviewed'
   }
   const resting = stage === 'done' || !stage
   // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
