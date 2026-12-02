@@ -27,6 +27,10 @@ import dev.agentmesh.gen.agentmesh.v1.ListPermissionsRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeHostRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteSecretRequest
+import dev.agentmesh.gen.agentmesh.v1.GetGuidanceRequest
+import dev.agentmesh.gen.agentmesh.v1.GuidanceLogRequest
+import dev.agentmesh.gen.agentmesh.v1.GuidanceNote
+import dev.agentmesh.gen.agentmesh.v1.GuidanceVersion
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeHost
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeNote
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
@@ -34,6 +38,8 @@ import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeRequest
 import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeResponse
 import dev.agentmesh.gen.agentmesh.v1.ListSecretsRequest
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
+import dev.agentmesh.gen.agentmesh.v1.RevertGuidanceRequest
+import dev.agentmesh.gen.agentmesh.v1.SetGuidanceRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostOwnerRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeNoteRequest
@@ -153,7 +159,7 @@ val UI_ACTIONS = listOf(
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "setReserve", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
-    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret",
+    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -364,6 +370,18 @@ interface MeshApi {
 
     /** The secrets' metadata: what each is and what may use it, never a value. */
     suspend fun listSecrets(): List<SecretInfo> = emptyList()
+
+    /** Every scope of the user's guidance (the user only): `all`, `group:<name>`, `repo:<key>`. */
+    suspend fun listGuidance(): List<GuidanceNote> = emptyList()
+
+    /** A scope's versions, newest first; the first one's text is the guidance now. */
+    suspend fun guidanceLog(scope: String): List<GuidanceVersion> = emptyList()
+
+    /** Replaces a scope's guidance (empty clears it); false when it was that text already (no version made). */
+    suspend fun setGuidance(scope: String, body: String): Boolean = true
+
+    /** Puts a scope back to an earlier version's text, as a new version; false when it was that already. */
+    suspend fun revertGuidance(scope: String, version: Long): Boolean = true
 
     /** Stores or replaces a secret's value (typed in a password field; the host keeps it encrypted and returns none). */
     suspend fun setSecret(name: String, kind: String, about: String, value: String) {}
@@ -647,7 +665,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun setKnowledgeHost(host: KnowledgeHost) {
         service.setKnowledgeHost(
             SetKnowledgeHostRequest.newBuilder().setMeta(newMeta()).setName(host.name).setAddress(host.address).setPort(host.port).setUser(host.user)
-                .setAbout(host.about).addAllServices(host.servicesList).setNotes(host.notes).addAllKinds(host.kindsList).build(),
+                .setAbout(host.about).addAllServices(host.servicesList).setNotes(host.notes).addAllKinds(host.kindsList)
+                // The entry is replaced whole: the projects agents recorded on it go back as they were.
+                .addAllProjects(host.projectsList).build(),
         ).ok()
     }
 
@@ -670,6 +690,21 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     }
 
     override suspend fun listSecrets(): List<SecretInfo> = service.listSecrets(ListSecretsRequest.getDefaultInstance()).ok().secretsList
+
+    override suspend fun listGuidance(): List<GuidanceNote> = service.getGuidance(GetGuidanceRequest.newBuilder().setList(true).build()).ok().notesList
+
+    override suspend fun guidanceLog(scope: String): List<GuidanceVersion> = service.guidanceLog(GuidanceLogRequest.newBuilder().setScope(scope).build()).ok().versionsList
+
+    // `unchanged` is what says no version was made: an older home never sets it, which counts as changed.
+    override suspend fun setGuidance(scope: String, body: String): Boolean {
+        val r = service.setGuidance(SetGuidanceRequest.newBuilder().setMeta(newMeta()).setScope(scope).setBody(body).build()).ok()
+        return !r.unchanged
+    }
+
+    override suspend fun revertGuidance(scope: String, version: Long): Boolean {
+        val r = service.revertGuidance(RevertGuidanceRequest.newBuilder().setMeta(newMeta()).setScope(scope).setVersion(version).build()).ok()
+        return !r.unchanged
+    }
 
     override suspend fun setSecret(name: String, kind: String, about: String, value: String) {
         service.setSecret(

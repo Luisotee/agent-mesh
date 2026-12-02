@@ -450,7 +450,11 @@ type SetGuidanceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Note  *GuidanceNote          `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
 	// False when the text was already that: no version was made.
-	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	Changed bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	// True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+	// from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+	// is the lesser fault.
+	Unchanged     bool `protobuf:"varint,3,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -495,6 +499,13 @@ func (x *SetGuidanceResponse) GetNote() *GuidanceNote {
 func (x *SetGuidanceResponse) GetChanged() bool {
 	if x != nil {
 		return x.Changed
+	}
+	return false
+}
+
+func (x *SetGuidanceResponse) GetUnchanged() bool {
+	if x != nil {
+		return x.Unchanged
 	}
 	return false
 }
@@ -690,7 +701,9 @@ type RevertGuidanceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Note  *GuidanceNote          `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
 	// False when the scope's text was already that version's: no version was made.
-	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	Changed bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
+	// True when no version was made; see SetGuidanceResponse.unchanged.
+	Unchanged     bool `protobuf:"varint,3,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -739,6 +752,13 @@ func (x *RevertGuidanceResponse) GetChanged() bool {
 	return false
 }
 
+func (x *RevertGuidanceResponse) GetUnchanged() bool {
+	if x != nil {
+		return x.Unchanged
+	}
+	return false
+}
+
 var File_agentmesh_v1_guidance_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_guidance_proto_rawDesc = "" +
@@ -777,10 +797,11 @@ const file_agentmesh_v1_guidance_proto_rawDesc = "" +
 	"\x04body\x18\x03 \x01(\tR\x04body\x12\x16\n" +
 	"\x06append\x18\x04 \x01(\bR\x06append\x12\x16\n" +
 	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x0e\n" +
-	"\x02by\x18\x06 \x01(\tR\x02by\"_\n" +
+	"\x02by\x18\x06 \x01(\tR\x02by\"}\n" +
 	"\x13SetGuidanceResponse\x12.\n" +
 	"\x04note\x18\x01 \x01(\v2\x1a.agentmesh.v1.GuidanceNoteR\x04note\x12\x18\n" +
-	"\achanged\x18\x02 \x01(\bR\achanged\"X\n" +
+	"\achanged\x18\x02 \x01(\bR\achanged\x12\x1c\n" +
+	"\tunchanged\x18\x03 \x01(\bR\tunchanged\"X\n" +
 	"\x12GuidanceLogRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x16\n" +
 	"\x03dir\x18\x02 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x14\n" +
@@ -792,10 +813,11 @@ const file_agentmesh_v1_guidance_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12\x0e\n" +
 	"\x02by\x18\x03 \x01(\tR\x02by\x12\x14\n" +
 	"\x05scope\x18\x04 \x01(\tR\x05scope\x12\x16\n" +
-	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\"b\n" +
+	"\x03dir\x18\x05 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\"\x80\x01\n" +
 	"\x16RevertGuidanceResponse\x12.\n" +
 	"\x04note\x18\x01 \x01(\v2\x1a.agentmesh.v1.GuidanceNoteR\x04note\x12\x18\n" +
-	"\achanged\x18\x02 \x01(\bR\achangedB\xb6\x01\n" +
+	"\achanged\x18\x02 \x01(\bR\achanged\x12\x1c\n" +
+	"\tunchanged\x18\x03 \x01(\bR\tunchangedB\xb6\x01\n" +
 	"\x10com.agentmesh.v1B\rGuidanceProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
 var (

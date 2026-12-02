@@ -30,4 +30,16 @@ public interface SetGuidanceResponseOrBuilder extends
    * @return The changed.
    */
   boolean getChanged();
+
+  /**
+   * <pre>
+   * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+   * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+   * is the lesser fault.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   * @return The unchanged.
+   */
+  boolean getUnchanged();
 }

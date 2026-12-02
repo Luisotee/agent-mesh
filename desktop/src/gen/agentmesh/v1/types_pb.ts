@@ -1626,7 +1626,7 @@ export const PermissionChangedSchema: GenMessage<PermissionChanged> = /*@__PURE_
  */
 export type UserNotice = Message$1<"agentmesh.v1.UserNotice"> & {
   /**
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
    *
    * @generated from field: string kind = 1;
    */

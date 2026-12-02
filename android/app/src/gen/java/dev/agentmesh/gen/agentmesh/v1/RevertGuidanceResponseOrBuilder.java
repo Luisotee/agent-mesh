@@ -30,4 +30,14 @@ public interface RevertGuidanceResponseOrBuilder extends
    * @return The changed.
    */
   boolean getChanged();
+
+  /**
+   * <pre>
+   * True when no version was made; see SetGuidanceResponse.unchanged.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   * @return The unchanged.
+   */
+  boolean getUnchanged();
 }

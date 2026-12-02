@@ -516,7 +516,7 @@ message PermissionChanged {
 // the phones' pushes and the apps' Activity list all follow this one event. `for_user` says the user has something to
 // do or to know; a notice without it is only for the Activity list (a worker's plan to a root that decides it).
 message UserNotice {
-  // One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+  // One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
   string kind = 1;
   string title = 2;
   // Plain text, at most 200 characters.

@@ -102,6 +102,50 @@ public  final class SetGuidanceResponse extends
     changed_ = false;
   }
 
+  public static final int UNCHANGED_FIELD_NUMBER = 3;
+  private boolean unchanged_;
+  /**
+   * <pre>
+   * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+   * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+   * is the lesser fault.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   * @return The unchanged.
+   */
+  @java.lang.Override
+  public boolean getUnchanged() {
+    return unchanged_;
+  }
+  /**
+   * <pre>
+   * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+   * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+   * is the lesser fault.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   * @param value The unchanged to set.
+   */
+  private void setUnchanged(boolean value) {
+    
+    unchanged_ = value;
+  }
+  /**
+   * <pre>
+   * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+   * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+   * is the lesser fault.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   */
+  private void clearUnchanged() {
+
+    unchanged_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SetGuidanceResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -286,6 +330,52 @@ public  final class SetGuidanceResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+     * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+     * is the lesser fault.
+     * </pre>
+     *
+     * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+     * @return The unchanged.
+     */
+    @java.lang.Override
+    public boolean getUnchanged() {
+      return instance.getUnchanged();
+    }
+    /**
+     * <pre>
+     * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+     * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+     * is the lesser fault.
+     * </pre>
+     *
+     * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+     * @param value The unchanged to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUnchanged(boolean value) {
+      copyOnWrite();
+      instance.setUnchanged(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+     * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+     * is the lesser fault.
+     * </pre>
+     *
+     * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUnchanged() {
+      copyOnWrite();
+      instance.clearUnchanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetGuidanceResponse)
   }
   @java.lang.Override
@@ -305,10 +395,11 @@ public  final class SetGuidanceResponse extends
             "bitField0_",
             "note_",
             "changed_",
+            "unchanged_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0007";
+              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0007\u0003\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
