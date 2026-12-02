@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import os from 'node:os'
 import path from 'node:path'
 import net from 'node:net'
+import { inject } from 'vitest'
 import { createClient } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-node'
 import { MeshService } from '../src/gen/agentmesh/v1/mesh_pb'
@@ -43,6 +44,28 @@ export function buildBinaries(dir: string): void {
     // meshd is built as install.sh builds it: the Tailscale tags SetTailnet checks for before it turns the node on.
     const tags = out === 'meshd' ? ['-tags', 'ts_omit_logtail,ts_omit_peerapiserver'] : []
     execFileSync('go', ['build', ...tags, '-o', path.join(dir, out), pkg], { cwd: daemonDir, env: { ...baseEnv(), CGO_ENABLED: '0' }, stdio: 'pipe' })
+  }
+}
+
+/** The binaries of a run: the directory `e2e/global-setup.ts` built once for every file, else (one file run on its own, `pnpm shots`) built here. */
+const ownBins = new Set<string>()
+export function testBinaries(): string {
+  const shared = inject('bins')
+  if (shared) return shared
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
+  ownBins.add(dir)
+  buildBinaries(dir)
+  return dir
+}
+
+/** Removes what `testBinaries` built itself; the shared directory is the global setup's to remove. */
+export function releaseBinaries(dir: string | undefined): void {
+  if (dir && ownBins.delete(dir)) rmSync(dir, { recursive: true, force: true })
+}
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    bins?: string
   }
 }
 

@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -254,9 +255,11 @@ func TestRevokeSelf(t *testing.T) {
 
 func TestReadOnlyAndExpiredPairing(t *testing.T) {
 	t.Parallel()
-	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	var now atomic.Pointer[time.Time] // the daemon reads it from its own goroutines
+	start := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	now.Store(&start)
 	state := shortdir.State(t)
-	d, err := daemon.New(daemon.Config{StateDir: state, Now: func() time.Time { return now }})
+	d, err := daemon.New(daemon.Config{StateDir: state, Now: func() time.Time { return *now.Load() }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +316,8 @@ func TestReadOnlyAndExpiredPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(31 * time.Second)
+	later := now.Load().Add(31 * time.Second)
+	now.Store(&later)
 	if _, err := pc.RedeemPairing(ctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: expPair.Msg.Token})); code(err) != connect.CodeUnauthenticated {
 		t.Fatalf("expired pairing = %v, want Unauthenticated", err)
 	}
