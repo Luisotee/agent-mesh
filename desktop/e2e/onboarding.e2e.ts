@@ -35,7 +35,7 @@ afterAll(async () => {
 
 async function launch(wsl: { exe: string }): Promise<App> {
   const home = mkdtempSync(path.join(os.tmpdir(), 'amd-h3-'))
-  const app = await launchApp({ home, env: { AGENT_MESH_DESKTOP_PLATFORM: 'win32', AGENT_MESH_DESKTOP_WSL_EXE: wsl.exe } })
+  const app = await launchApp({ home, ownsHome: true, env: { AGENT_MESH_DESKTOP_PLATFORM: 'win32', AGENT_MESH_DESKTOP_WSL_EXE: wsl.exe } })
   apps.push(app)
   return app
 }

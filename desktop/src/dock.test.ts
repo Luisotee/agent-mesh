@@ -3,8 +3,8 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentWaitKind, AgentWaitSchema, WaitingKind, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
-import { AgentRole, AgentSchema, AgentState, MessageSchema, MessageType, RunSchema, RunStatus } from './gen/agentmesh/v1/types_pb'
-import { ago, dockTiles, sentLabel, treeTiles, type HostView } from './dock'
+import { AgentPhase, AgentRole, AgentSchema, AgentState, MessageSchema, MessageType, RunSchema, RunStatus } from './gen/agentmesh/v1/types_pb'
+import { ago, dockTiles, doneLong, DONE_LEAVES_MS, sentLabel, treeTiles, type HostView } from './dock'
 import { NEW_FOR_MS } from './workspace'
 
 const agent = (id: string, o: Parameters<typeof create<typeof AgentSchema>>[1] = {}) => create(AgentSchema, { id, name: id, runId: 'r1', state: AgentState.IDLE, ...o })
@@ -33,7 +33,7 @@ describe('dockTiles', () => {
     expect(tiles.find((t) => t.agent.id === 'b')?.wait).toBeUndefined()
   })
 
-  it('keeps the newest agent first and never reorders for what an agent does; new ones are marked, not moved', () => {
+  it('orders the newest agent first within a stage; new ones are marked, not moved', () => {
     const at = (ms: number) => timestampFromMs(ms)
     const tiles = dockTiles(
       [host([agent('old', { createdAt: at(1000), lastActivity: at(9000) }), agent('mid', { createdAt: at(2000), lastActivity: at(100) }), agent('asks', { createdAt: at(1500), state: AgentState.NEEDS_INPUT, lastActivity: at(100) }), agent('fresh', { createdAt: at(3000) })])],
@@ -42,6 +42,52 @@ describe('dockTiles', () => {
     )
     expect(tiles.map((t) => t.agent.id)).toEqual(['fresh', 'mid', 'asks', 'old'])
     expect(tiles.map((t) => t.isNew)).toEqual([true, false, false, false])
+  })
+
+  it('orders by urgency: needs you, then review and checks, then building, then the rest, a done agent last', () => {
+    const at = (ms: number) => timestampFromMs(ms)
+    const done = create(MessageSchema, { id: 'md', type: MessageType.DONE, createdAt: at(10), from: { $typeName: 'agentmesh.v1.Actor', id: 'dn', name: 'dn', class: ActorClass.WORKER, runId: 'r1' } })
+    const tiles = dockTiles(
+      [
+        host(
+          [
+            agent('dn', { createdAt: at(9000) }),
+            agent('idle', { createdAt: at(8000) }),
+            agent('build', { createdAt: at(7000), state: AgentState.WORKING }),
+            agent('chk', { createdAt: at(1000) }),
+            agent('ask', { createdAt: at(500), state: AgentState.NEEDS_INPUT, needsInput: 1 }),
+            agent('plan', { createdAt: at(8500), state: AgentState.WORKING, phase: AgentPhase.PLANNING }),
+          ],
+          { messages: by([done]), agentWaits: { chk: create(AgentWaitSchema, { kind: AgentWaitKind.BACKGROUND, detail: 'make test' }) } },
+        ),
+      ],
+      none,
+      0,
+    )
+    expect(tiles.map((t) => [t.agent.id, t.stage])).toEqual([
+      ['ask', 'needs'],
+      ['chk', 'checks'],
+      ['plan', 'planning'],
+      ['build', 'building'],
+      ['idle', undefined],
+      ['dn', 'done'],
+    ])
+  })
+
+  it('lets a done tile leave the dock after a minute, and not before', () => {
+    const done = create(MessageSchema, { id: 'md', type: MessageType.DONE, createdAt: timestampFromMs(1000), from: { $typeName: 'agentmesh.v1.Actor', id: 'a', name: 'a', class: ActorClass.WORKER, runId: 'r1' } })
+    const [t] = dockTiles([host([agent('a')], { messages: by([done]) })], none, 0)
+    expect(t).toMatchObject({ stage: 'done', reportAt: 1000 })
+    expect(doneLong(t!, 1000 + DONE_LEAVES_MS)).toBe(false)
+    expect(doneLong(t!, 1000 + DONE_LEAVES_MS + 1)).toBe(true)
+    // A new task to the agent makes it work again: the old report no longer counts.
+    const task = create(MessageSchema, { id: 'mt', type: MessageType.TASK, toId: 'a', createdAt: timestampFromMs(2000) })
+    expect(dockTiles([host([agent('a')], { messages: by([done, task]) })], none, 0)[0]!.stage).toBeUndefined()
+  })
+
+  it('carries the lead\'s repo so a card shows its own only when it differs', () => {
+    const tiles = dockTiles([host([agent('lead', { role: AgentRole.ROOT, repo: '/p/app' }), agent('w', { role: AgentRole.WORKER, repo: '/p/api', parentId: 'lead' })])], none, 0)
+    expect(tiles.map((t) => t.leadRepo)).toEqual(['/p/app', '/p/app'])
   })
 
   it('stops marking a tile new after a while', () => {
