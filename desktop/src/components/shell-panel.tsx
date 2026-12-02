@@ -11,7 +11,7 @@ import { shellIdOf, shellTabId } from '@/shells'
 import { TerminalView } from './terminal-view'
 
 /** A project shell: a plain login shell in the project's folder on the host, in the pane an agent's chat would be in. */
-export function ShellPanel({ host, agentId }: { host: HostRuntime; agentId: string }) {
+export function ShellPanel({ host, agentId, shown = true }: { host: HostRuntime; agentId: string; /** False while its tab is not the one on screen (the terminal stays mounted for its scrollback). */ shown?: boolean }) {
   const app = useApp()
   const id = shellIdOf(agentId)
   const shells = useAppState((s) => s.shells[host.info.id])
@@ -36,7 +36,7 @@ export function ShellPanel({ host, agentId }: { host: HostRuntime; agentId: stri
         <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={shell.repo}>{shell.repo}</p>
         <MoreButton label="Menu of this terminal" entries={entries} />
       </header>
-      <TerminalView host={host} shellId={id} active />
+      <TerminalView host={host} shellId={id} active={shown} />
     </article>
   )
 }

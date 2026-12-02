@@ -22,7 +22,9 @@ import { EmptyPane } from '@/components/empty-pane'
 import { ProjectSidebar } from '@/components/project-sidebar'
 import { FindBar } from '@/components/find-bar'
 import { ProjectSettingsDialog } from '@/components/project-settings'
-import { ShellCloseDialog } from '@/components/shell-panel'
+import { ShellCloseDialog, ShellPanel } from '@/components/shell-panel'
+import { isShellTab } from '@/shells'
+import { tabKey } from '@/workspace'
 import { SuperProjectDialog } from '@/components/super-project-dialog'
 import { PairPanel } from '@/components/pair-panel'
 import { SettingsPanel } from '@/components/settings-panel'
@@ -197,7 +199,34 @@ function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChe
   )
 }
 
+/**
+ * The open project shells stay mounted while another tab or screen is shown: a terminal that remounts is repainted by the host from
+ * its visible screen only, so its scrollback would be gone on coming back (the host keeps one line of its own). With a split the
+ * shell is mounted by its pane as before.
+ */
 function MainPane({ host }: { host: HostRuntime }) {
+  const tabs = useAppState((s) => s.tabs)
+  const agentId = useAppState((s) => (s.hostId === host.info.id ? s.agentId : undefined))
+  const side = useAppState((s) => s.side)
+  const covered = useAppState((s) => s.settingsOpen || s.pairOpen || s.usageOpen || s.watchOpen)
+  const shells = side.length === 0 ? tabs.filter((t) => t.hostId === host.info.id && isShellTab(t.agentId)) : []
+  const shellShown = !covered && shells.some((t) => t.agentId === agentId)
+  return (
+    <>
+      {shells.map((t) => {
+        const shown = !covered && t.agentId === agentId
+        return (
+          <div key={tabKey(t)} hidden={!shown} className="flex min-h-0 flex-1 flex-col">
+            <ShellPanel host={host} agentId={t.agentId} shown={shown} />
+          </div>
+        )
+      })}
+      {!shellShown && <MainPaneBody host={host} />}
+    </>
+  )
+}
+
+function MainPaneBody({ host }: { host: HostRuntime }) {
   const settingsOpen = useAppState((s) => s.settingsOpen)
   const pairOpen = useAppState((s) => s.pairOpen)
   const usageOpen = useAppState((s) => s.usageOpen)
