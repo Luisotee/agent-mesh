@@ -23,22 +23,23 @@ public interface SetGuidanceResponseOrBuilder extends
 
   /**
    * <pre>
-   * False when the text was already that: no version was made. Absent from a host older than this field: read it as
-   * changed, since a notice for a change that wasn't one is the lesser fault.
+   * False when the text was already that: no version was made.
    * </pre>
    *
-   * <code>optional bool changed = 2 [json_name = "changed"];</code>
-   * @return Whether the changed field is set.
-   */
-  boolean hasChanged();
-  /**
-   * <pre>
-   * False when the text was already that: no version was made. Absent from a host older than this field: read it as
-   * changed, since a notice for a change that wasn't one is the lesser fault.
-   * </pre>
-   *
-   * <code>optional bool changed = 2 [json_name = "changed"];</code>
+   * <code>bool changed = 2 [json_name = "changed"];</code>
    * @return The changed.
    */
   boolean getChanged();
+
+  /**
+   * <pre>
+   * True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+   * from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+   * is the lesser fault.
+   * </pre>
+   *
+   * <code>bool unchanged = 3 [json_name = "unchanged"];</code>
+   * @return The unchanged.
+   */
+  boolean getUnchanged();
 }

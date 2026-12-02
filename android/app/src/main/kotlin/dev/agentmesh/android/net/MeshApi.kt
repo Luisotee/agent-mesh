@@ -695,15 +695,15 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun guidanceLog(scope: String): List<GuidanceVersion> = service.guidanceLog(GuidanceLogRequest.newBuilder().setScope(scope).build()).ok().versionsList
 
-    // `changed` is optional on the wire: an older home leaves it out, which counts as changed.
+    // `unchanged` is what says no version was made: an older home never sets it, which counts as changed.
     override suspend fun setGuidance(scope: String, body: String): Boolean {
         val r = service.setGuidance(SetGuidanceRequest.newBuilder().setMeta(newMeta()).setScope(scope).setBody(body).build()).ok()
-        return !r.hasChanged() || r.changed
+        return !r.unchanged
     }
 
     override suspend fun revertGuidance(scope: String, version: Long): Boolean {
         val r = service.revertGuidance(RevertGuidanceRequest.newBuilder().setMeta(newMeta()).setScope(scope).setVersion(version).build()).ok()
-        return !r.hasChanged() || r.changed
+        return !r.unchanged
     }
 
     override suspend fun setSecret(name: String, kind: String, about: String, value: String) {
