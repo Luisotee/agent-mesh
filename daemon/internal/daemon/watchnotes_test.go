@@ -222,7 +222,7 @@ func TestTheLimitAlertSaysWhatMeshdDoesNext(t *testing.T) {
 		{"off", "`limits.auto` is off"},
 		{"continue", "continues it on the same model after the reset"},
 		{"switch", "moves it to the next model of its chain"},
-		{"no session", "never had a turn"},
+		{"no session", "no conversation id yet"},
 	} {
 		auto, want := tc.auto, tc.want
 		if auto == "no session" {

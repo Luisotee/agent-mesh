@@ -393,8 +393,10 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 	}
 	head := fmt.Sprintf("%s stopped at a usage limit%s and is at its prompt.", a.Name, reset)
 	if a.SessionId == "" {
-		// Opened at its limit: no conversation yet, so meshd has nothing to move or continue.
-		return head + fmt.Sprintf(" It never had a turn, so there is no conversation for meshd to move: `mesh retire %s` and spawn the task again on "+
+		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
+		// A fresh agent has none for a few seconds, so this says both.
+		return head + fmt.Sprintf(" It has no conversation id yet, so meshd cannot move it until it has one (a few seconds after its first "+
+			"turn is normal). If it is still at its limit a minute later it never had a turn: `mesh retire %s` and spawn the task again on "+
 			"another model.", a.Name)
 	}
 	switch d.limitsAuto(r) {
