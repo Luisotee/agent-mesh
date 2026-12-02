@@ -176,7 +176,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return nil, err // a refusal the send already worded
 		}
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err))
+		return nil, typingError(a, err)
 	}
 	d.notePromptTyped(a.Id, at)
 	// Recorded even if the request expired or its caller left while typing: the prompt is in, and a retry must
@@ -378,7 +378,11 @@ func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string)
 	}
 	stuck := false
 	for try := 0; try <= submitTries; try++ {
-		time.Sleep(d.rt.cfg.DeliveryDelay << try)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(d.rt.cfg.DeliveryDelay << try):
+		}
 		box := d.readInputBox(ctx, a, "")
 		switch {
 		case box == nil:
@@ -395,11 +399,21 @@ func (d *Daemon) confirmSubmitted(ctx context.Context, a *v1.Agent, text string)
 		if err := d.pressEnter(ctx, a.TerminalId); err != nil {
 			return err
 		}
+		stuck = false // until the box is read again: a later unreadable screen must not turn a submitted line into a failure
 	}
 	if stuck {
 		return errNotSubmitted
 	}
 	return nil
+}
+
+// typingError is the error of a prompt that could not be typed. A line left in the box (errNotSubmitted) is not a retry:
+// the client's second try would find it as a draft and queue a duplicate, so it is a failed precondition with what to do.
+func typingError(a *v1.Agent, err error) error {
+	if errors.Is(err, errNotSubmitted) {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("typing into %s's terminal: %w%s", a.Name, err, notSubmittedHint(err)))
+	}
+	return connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err))
 }
 
 // sameLine reports whether the box text read from the screen is the line that was typed: equal, or for a long line
