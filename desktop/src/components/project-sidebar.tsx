@@ -416,15 +416,14 @@ function RunLists({ project: p, filtering }: { project: ProjectRow; filtering?: 
   )
 }
 
-/** What a project or a super project with no run offers: a plain agent on the host's first CLI (the + menus list the others), a lead, or a terminal; all at the scope (a project's folder, or a group). */
+/** What a project or a super project with no run offers: a plain agent (its draft starts on the project's last CLI and lists them all), a lead, or a terminal; all at the scope (a project's folder, or a group). */
 function StartActions({ hostId, scope }: { hostId: string; scope: Scope }) {
   const app = useApp()
   const fail = (e: unknown) => app.notify(e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e), 'error')
-  const kind = () => cliKinds(hostOf(app, hostId)?.store.getState().settings ?? {}, hostClis(hostOf(app, hostId)?.store.getState().daemon))[0] ?? 'claude'
   return (
     <div className="flex gap-0.5 py-0.5 pl-6">
-      <Tip label={`A plain ${cliName(kind())} agent, like claude in a terminal`}>
-        <Button size="sm" variant="ghost" className="h-5 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'agent', kind: kind(), ...scope })}><Bot className="size-3.5" /> Agent</Button>
+      <Tip label="A plain agent, like claude in a terminal: pick the CLI in the draft">
+        <Button size="sm" variant="ghost" className="h-5 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'agent', ...scope })}><Bot className="size-3.5" /> Agent</Button>
       </Tip>
       <Button size="sm" variant="ghost" className="h-5 px-1.5 text-xs" onClick={() => app.openDraft(hostId, { role: 'lead', ...scope })}><Plus className="size-3.5" /> Lead</Button>
       <Button size="sm" variant="ghost" className="h-5 px-1.5 text-xs" onClick={() => void app.newShell(hostId, scope.repo ?? '', scope.group).catch(fail)}><SquareTerminal className="size-3.5" /> Terminal</Button>
