@@ -148,3 +148,33 @@ func TestALimitedReviewerIsReplacedByTheNextCLI(t *testing.T) {
 	w.say(t, m1.AgentId, v1.MessageType_MESSAGE_TYPE_DONE, "finding")
 	waitFor(t, "the round's message", func() bool { return len(w.answers(t)) == 1 })
 }
+
+// A reviewer that began and then went quiet (working, with no hook and nothing drawn) is replaced after
+// `review.idle_after`, and the asker is told then, not in the round's message at the end.
+func TestAReviewerThatWentQuietIsReplacedAndTheAskerToldAtOnce(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	w.set(t, "review.idle_after", 2)
+	w.pr.push(t, "the feature")
+	res := w.ask(t, &v1.AskRequest{Repo: w.pr.repo, Review: "7", Size: "small", Tier: "mid", Reviewers: "claude"})
+	first := res.Agents[0]
+	w.quiet(t, first.Id) // its task taken, its turn over
+	w.setState(t, first.Id, v1.AgentState_AGENT_STATE_WORKING)
+	var cur *v1.Ask
+	waitFor(t, "the quiet member replaced", func() bool {
+		cur, _ = w.d.Store().Read(context.Background()).GetAsk(res.Ask.Id)
+		return cur != nil && len(cur.Members) == 2
+	})
+	if m0 := cur.Members[0]; m0.Type != "idle" || !strings.Contains(m0.Line, "review.idle_after") || !strings.Contains(m0.Line, "replaced by "+cur.Members[1].Name) {
+		t.Errorf("the quiet member: %v", m0)
+	}
+	waitFor(t, "the asker told of the replacement", func() bool {
+		msgs, _ := w.d.Store().Read(context.Background()).Inbox(w.lead.Id, true)
+		for _, m := range msgs {
+			if strings.HasPrefix(m.Body, "[mesh alert replaced "+first.Id+"]") && strings.Contains(m.Body, cur.Members[1].Name) {
+				return true
+			}
+		}
+		return false
+	})
+}
