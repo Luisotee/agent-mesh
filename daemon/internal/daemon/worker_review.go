@@ -453,7 +453,7 @@ func (d *Daemon) reviewFooter(r store.Reader, self *v1.Agent, body string, facts
 	var lines, missed []string
 	for _, o := range outs {
 		lines = append(lines, o.line)
-		if strings.Contains(o.line, noRoundWord) {
+		if strings.Contains(o.line, noRoundWord+": ask it why") { // no round by anyone: one the root asked is not the worker's to repeat
 			missed = append(missed, strings.SplitN(strings.TrimPrefix(o.line, "[mesh reviews] PR "), ":", 2)[0])
 		}
 	}
