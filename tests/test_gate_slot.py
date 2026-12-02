@@ -26,6 +26,7 @@ class Host:
         self.tmp = tmp_path
         self.meminfo = tmp_path / "meminfo"
         self.psi = tmp_path / "psi"
+        self.vmstat = tmp_path / "vmstat"
         self.order = tmp_path / "order.txt"
         self.env = {
             **{k: v for k, v in os.environ.items() if not k.startswith(("GATE_", "AGENT_MESH_"))},
@@ -33,6 +34,9 @@ class Host:
             "GATE_POLL": "0.2",
             "GATE_MEMINFO": str(self.meminfo),
             "GATE_PSI": str(self.psi),
+            "GATE_VMSTAT": str(self.vmstat),
+            "GATE_SWAP_SAMPLE": "0.2",
+            "GATE_TMP_FREE_MB": "100000",
             "GATE_NEED_MB_DAEMON": "1000",
             "GATE_NEED_MB_DESKTOP": "1000",
             "GATE_NEED_MB_ANDROID": "1000",
@@ -40,11 +44,18 @@ class Host:
         self.env.pop("XDG_RUNTIME_DIR", None)
         self.free(100000)
         self.pressure(0)
+        self.swapped(0)
         self.procs = []
         self.queues = {}
 
     def free(self, mb):
         self.meminfo.write_text(f"MemTotal: 16000000 kB\nMemAvailable: {mb * 1024} kB\n")
+
+    def swapped(self, pages):
+        """The cumulative pages swapped in plus out (split in two counters, as /proc/vmstat has them)."""
+        tmp = self.vmstat.with_name("vmstat.tmp")
+        tmp.write_text(f"pgfault 1\npswpin {pages // 2}\npswpout {pages - pages // 2}\npgmajfault 1\n")
+        tmp.replace(self.vmstat)  # atomic: a reader never sees half a file
 
     def pressure(self, full_avg10):
         self.psi.write_text(
@@ -148,6 +159,74 @@ def test_the_memory_pressure_brake(host):
     assert "memory pressure 8.50% (the limit is 5%)" in out, out
     host.pressure(0.3)
     assert host.got(b, 8)
+
+
+def test_the_swap_brake(host):
+    """30 to 80 MB/s through swap with the memory pressure under 3% was what lost gates on this host (2026-12-01)."""
+    a = host.start("daemon")
+    assert host.got(a)
+    stop = threading.Event()
+
+    def swap_hard():  # 400 MB/s: 100k pages a second, in 50 ms steps
+        pages = 0
+        while not stop.is_set():
+            pages += 5000
+            host.swapped(pages)
+            time.sleep(0.05)
+
+    t = threading.Thread(target=swap_hard, daemon=True)
+    t.start()
+    try:
+        b = host.start("daemon")
+        out = host.until(b, "checks again")
+        assert "the host is swapping" in out and "(the limit is 40 MB/s)" in out, out
+        assert not host.got(b, 1), "a gate was admitted while the host swapped hard"
+    finally:
+        stop.set()
+        t.join()
+    assert host.got(b, 12), "the swapping stopped and the gate was not admitted"
+
+
+def test_the_swap_brake_can_be_turned_off_and_never_holds_the_first_gate(host):
+    host.swapped(0)
+    stop = threading.Event()
+
+    def swap_hard():
+        pages = 0
+        while not stop.is_set():
+            pages += 5000
+            host.swapped(pages)
+            time.sleep(0.05)
+
+    t = threading.Thread(target=swap_hard, daemon=True)
+    t.start()
+    try:
+        a = host.start("daemon")
+        assert host.got(a), "the first gate must never wait"
+        b = host.start("daemon", {"GATE_SWAP_MAX": "0"})
+        assert host.got(b, 8), "GATE_SWAP_MAX=0 turns the brake off"
+    finally:
+        stop.set()
+        t.join()
+
+
+def test_a_full_tmp_holds_a_further_gate_but_never_the_first(host):
+    """/tmp is a tmpfs (memory) on this host: at 99% an install failed with "no space left on device" (2026-12-01)."""
+    host.env["GATE_TMP_FREE_MB"] = "200"
+    a = host.start("daemon")
+    assert host.got(a), "the first gate must never wait"
+    b = host.start("daemon")
+    out = host.until(b, "checks again")
+    assert "/tmp has 200 MB free" in out and "needs 1500 MB" in out, out
+    assert not host.got(b, 1), "a gate was admitted while /tmp was full"
+
+
+def test_the_tmp_brake_can_be_turned_off(host):
+    host.env["GATE_TMP_FREE_MB"] = "200"
+    a = host.start("daemon")
+    assert host.got(a)
+    b = host.start("desktop", {"GATE_TMP_MIN_MB": "0"})
+    assert host.got(b, 8), "GATE_TMP_MIN_MB=0 turns the brake off"
 
 
 def test_a_backstop_caps_the_gates_whatever_the_memory(host):
@@ -320,7 +399,7 @@ def test_a_whole_number_is_required_for_the_settings():
         ["bash", "-c", f'source "{HELPER}"; gate_slots_max; GATE_SLOTS_MAX=oops gate_slots_max; GATE_NEED_MB_ANDROID=big gate_need_mb android'],
         env=env, capture_output=True, text=True, timeout=10,
     )
-    assert r.stdout.split() == ["6", "6", "2500"], r
+    assert r.stdout.split() == ["6", "6", "3800"], r
     assert r.stderr.count("is not a whole number") == 2
 
 

@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright-core'
 
@@ -20,7 +20,7 @@ export interface App {
  * Starts the built app with a state dir for its one host (or none: a host list of its own, to add hosts to) and a user-data dir of its own, and drives it over the
  * Chrome DevTools Protocol. `--no-sandbox` is for the test machine only (WSL has no SUID helper for Chromium).
  */
-export async function launchApp(opts: { state?: string; home: string; /** Arguments after the flags, such as the pairing link that starts the app. */ args?: string[]; /** More environment for the app (a stand-in `wsl.exe`, say). */ env?: Record<string, string> }): Promise<App> {
+export async function launchApp(opts: { state?: string; home: string; /** The test made `home` for this app alone (not a host's): `stop()` removes it. */ ownsHome?: boolean; /** Arguments after the flags, such as the pairing link that starts the app. */ args?: string[]; /** More environment for the app (a stand-in `wsl.exe`, say). */ env?: Record<string, string> }): Promise<App> {
   const userData = path.join(opts.home, 'userData')
   const shellLog = path.join(opts.home, 'shell.log')
   mkdirSync(userData, { recursive: true })
@@ -44,40 +44,48 @@ export async function launchApp(opts: { state?: string; home: string; /** Argume
     ...opts.env,
   }
   const proc = spawn(electron, ['.', '--no-sandbox', '--remote-debugging-port=0', ...(opts.args ?? [])], { cwd: desktopDir, env, stdio: ['ignore', 'pipe', 'pipe'] })
-  const ws = await new Promise<string>((resolve, reject) => {
-    let log = ''
-    const timer = setTimeout(() => reject(new Error(`electron printed no DevTools address:\n${log}`)), 30_000)
-    const onData = (b: Buffer) => {
-      log += b.toString()
-      const m = /DevTools listening on (ws:\/\/\S+)/.exec(log)
-      if (m) {
-        clearTimeout(timer)
-        resolve(m[1]!)
+  try {
+    const ws = await new Promise<string>((resolve, reject) => {
+      let log = ''
+      const timer = setTimeout(() => reject(new Error(`electron printed no DevTools address:\n${log}`)), 30_000)
+      const onData = (b: Buffer) => {
+        log += b.toString()
+        const m = /DevTools listening on (ws:\/\/\S+)/.exec(log)
+        if (m) {
+          clearTimeout(timer)
+          resolve(m[1]!)
+        }
       }
+      proc.stderr?.on('data', onData)
+      proc.stdout?.on('data', onData)
+      proc.on('exit', (code) => reject(new Error(`electron exited (${code}) before it was ready:\n${log}`)))
+    })
+    const browser = await chromium.connectOverCDP(ws)
+    const context = browser.contexts()[0]!
+    const page = context.pages()[0] ?? (await context.waitForEvent('page'))
+    await page.waitForLoadState('domcontentloaded')
+    return {
+      shellLog,
+      page,
+      browser,
+      proc,
+      async openLink(link) {
+        // The second process finds the first one's lock, hands it the link and exits.
+        const second = spawn(electron, ['.', '--no-sandbox', link], { cwd: desktopDir, env, stdio: 'ignore' })
+        await new Promise((r) => second.once('exit', r))
+      },
+      async stop() {
+        await browser.close().catch(() => {})
+        proc.kill('SIGTERM')
+        await new Promise((r) => (proc.exitCode != null ? r(null) : proc.once('exit', r)))
+        if (opts.ownsHome) rmSync(opts.home, { recursive: true, force: true })
+      },
     }
-    proc.stderr?.on('data', onData)
-    proc.stdout?.on('data', onData)
-    proc.on('exit', (code) => reject(new Error(`electron exited (${code}) before it was ready:\n${log}`)))
-  })
-  const browser = await chromium.connectOverCDP(ws)
-  const context = browser.contexts()[0]!
-  const page = context.pages()[0] ?? (await context.waitForEvent('page'))
-  await page.waitForLoadState('domcontentloaded')
-  return {
-    shellLog,
-    page,
-    browser,
-    proc,
-    async openLink(link) {
-      // The second process finds the first one's lock, hands it the link and exits.
-      const second = spawn(electron, ['.', '--no-sandbox', link], { cwd: desktopDir, env, stdio: 'ignore' })
-      await new Promise((r) => second.once('exit', r))
-    },
-    async stop() {
-      await browser.close().catch(() => {})
-      proc.kill('SIGTERM')
-      await new Promise((r) => (proc.exitCode != null ? r(null) : proc.once('exit', r)))
-    },
+  } catch (e) {
+    // The app never came up, so no caller holds it to stop: end what was started and remove what it owned.
+    proc.kill('SIGKILL')
+    if (opts.ownsHome) rmSync(opts.home, { recursive: true, force: true })
+    throw e
   }
 }
 

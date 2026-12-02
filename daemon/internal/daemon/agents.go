@@ -181,12 +181,13 @@ type runtime struct {
 	guard         guard
 	sampler       capSampler // what the agents measured (capacity.go)
 	cpus          cpuTracker
-	usage         usageState      // usage cache / rate_limits (usage.go)
-	openCode      openCodeRuntime // OpenCode polling and model cache (opencode.go)
-	copilot       copilotRuntime  // Copilot polling (copilot.go)
-	ctxwork       contextRuntime  // headless compactions in flight (compact.go)
-	keeper        keeperState     // when the root keeper last looked (reset.go)
-	boot          bootResumes     // the agents this boot lost that are to be resumed (restart.go; guarded by mu)
+	usage         usageState       // usage cache / rate_limits (usage.go)
+	openCode      openCodeRuntime  // OpenCode polling and model cache (opencode.go)
+	copilot       copilotRuntime   // Copilot polling (copilot.go)
+	claudeDirs    claudeDirRuntime // the "Adding a new directory" dialog (claudedir.go)
+	ctxwork       contextRuntime   // headless compactions in flight (compact.go)
+	keeper        keeperState      // when the root keeper last looked (reset.go)
+	boot          bootResumes      // the agents this boot lost that are to be resumed (restart.go; guarded by mu)
 }
 
 func newRuntime(cfg AgentConfig) (*runtime, error) {
@@ -501,6 +502,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	d.rt.mu.Unlock()
 	d.clearOpenCodeTerminal(terminalID)
 	d.clearCopilotTerminal(terminalID)
+	d.clearClaudeDirTerminal(terminalID)
 	_, err = d.rt.term.API.AckExit(ctx, connect.NewRequest(&termv1.AckExitRequest{Id: terminalID}))
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		err = nil // the reopen acknowledged it first
@@ -531,7 +533,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, limiting, alertRunning, pollingOpenCode, pollingCopilot, sampling, watchingPRs atomic.Bool
+		var retiring, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, sampling, watchingPRs atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -552,6 +554,12 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					defer pollingCopilot.Store(false)
 					d.pollCopilot(ctx)
+				})
+			}
+			if settlingDirs.CompareAndSwap(false, true) {
+				d.goBG(func() {
+					defer settlingDirs.Store(false)
+					d.settleClaudeDirs(ctx)
 				})
 			}
 			d.retryDoorbells(ctx)
@@ -1510,6 +1518,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		}
 	}
 	launchEnv(a, env)
+	d.reaperEnv(ctx, a, env)
 	lean, err := d.leanLaunch(ctx, a, env)
 	if err != nil {
 		return nil, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
