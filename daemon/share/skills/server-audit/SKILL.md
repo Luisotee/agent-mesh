@@ -31,7 +31,7 @@ Files next to this one: `outside.sh` (the outside pass, on your machine), `colle
 
 1. `mesh knowledge --name <host>`: the entry says how to connect, its `services` and its **`projects`** (a repo and how it is deployed there). `mesh knowledge` lists the notes: read `audit-<host>` (the last audit: finding IDs and their state), and the note of the host's cloud provider when there is one (for OCI: `oci`). If there is no entry or no way in, send the parent a `question` and stop; never ask for a key.
 2. For each project: find its repo under `~/projects` (or the path the entry gives) and read its compose files, systemd units and nginx or proxy config. From them list what **should** run: containers, units, and the ports each should expose and to whom (the world, the host only, a proxy). That list is what step 5 compares with.
-3. A project with no repo here is "expected, not verifiable" in the report.
+3. A project whose `repo` is a path on the host (a compose stack, not a checkout) is read from the server: pass its compose or config file in `AUDIT_CONFIGS` (step 4), and take the expected containers and ports from it. A project with no repo here and no readable file is "expected, not verifiable" in the report.
 
 ## 2. Outside, as an attacker sees it
 
