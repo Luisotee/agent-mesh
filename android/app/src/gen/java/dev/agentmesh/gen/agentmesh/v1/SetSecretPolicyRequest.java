@@ -546,7 +546,8 @@ public  final class SetSecretPolicyRequest extends
   private java.lang.String sshHost_;
   /**
    * <pre>
-   * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+   * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+   * they are now.
    * </pre>
    *
    * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -558,7 +559,8 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+   * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+   * they are now.
    * </pre>
    *
    * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -571,7 +573,8 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+   * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+   * they are now.
    * </pre>
    *
    * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -585,7 +588,8 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+   * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+   * they are now.
    * </pre>
    *
    * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -596,7 +600,8 @@ public  final class SetSecretPolicyRequest extends
   }
   /**
    * <pre>
-   * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+   * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+   * they are now.
    * </pre>
    *
    * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -1274,7 +1279,8 @@ public  final class SetSecretPolicyRequest extends
 
     /**
      * <pre>
-     * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+     * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+     * they are now.
      * </pre>
      *
      * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -1286,7 +1292,8 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+     * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+     * they are now.
      * </pre>
      *
      * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -1299,7 +1306,8 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+     * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+     * they are now.
      * </pre>
      *
      * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -1314,7 +1322,8 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+     * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+     * they are now.
      * </pre>
      *
      * <code>string ssh_host = 7 [json_name = "sshHost"];</code>
@@ -1327,7 +1336,8 @@ public  final class SetSecretPolicyRequest extends
     }
     /**
      * <pre>
-     * An ssh key: the knowledge host it is the key of. It is bound to that host's address, port and user as they are now.
+     * An ssh key or a sudo password: the knowledge host it is for. It is bound to that host's address, port and user as
+     * they are now.
      * </pre>
      *
      * <code>string ssh_host = 7 [json_name = "sshHost"];</code>

@@ -262,4 +262,24 @@ public interface KnowledgeHostOrBuilder extends
    */
   com.google.protobuf.ByteString
       getOrgBytes();
+
+  /**
+   * <pre>
+   * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+   * </pre>
+   *
+   * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+   * @return The sudoSecret.
+   */
+  java.lang.String getSudoSecret();
+  /**
+   * <pre>
+   * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+   * </pre>
+   *
+   * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+   * @return The bytes for sudoSecret.
+   */
+  com.google.protobuf.ByteString
+      getSudoSecretBytes();
 }

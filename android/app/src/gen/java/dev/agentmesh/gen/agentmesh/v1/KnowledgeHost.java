@@ -29,6 +29,7 @@ public  final class KnowledgeHost extends
     kinds_ = emptyProtobufList();
     projects_ = emptyProtobufList();
     org_ = "";
+    sudoSecret_ = "";
   }
   private int bitField0_;
   public static final int NAME_FIELD_NUMBER = 1;
@@ -986,6 +987,73 @@ public  final class KnowledgeHost extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     org_ = value.toStringUtf8();
+
+  }
+
+  public static final int SUDO_SECRET_FIELD_NUMBER = 14;
+  private java.lang.String sudoSecret_;
+  /**
+   * <pre>
+   * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+   * </pre>
+   *
+   * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+   * @return The sudoSecret.
+   */
+  @java.lang.Override
+  public java.lang.String getSudoSecret() {
+    return sudoSecret_;
+  }
+  /**
+   * <pre>
+   * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+   * </pre>
+   *
+   * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+   * @return The bytes for sudoSecret.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSudoSecretBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(sudoSecret_);
+  }
+  /**
+   * <pre>
+   * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+   * </pre>
+   *
+   * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+   * @param value The sudoSecret to set.
+   */
+  private void setSudoSecret(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    sudoSecret_ = value;
+  }
+  /**
+   * <pre>
+   * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+   * </pre>
+   *
+   * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+   */
+  private void clearSudoSecret() {
+
+    sudoSecret_ = getDefaultInstance().getSudoSecret();
+  }
+  /**
+   * <pre>
+   * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+   * </pre>
+   *
+   * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+   * @param value The bytes for sudoSecret to set.
+   */
+  private void setSudoSecretBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    sudoSecret_ = value.toStringUtf8();
 
   }
 
@@ -2087,6 +2155,75 @@ public  final class KnowledgeHost extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+     * </pre>
+     *
+     * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+     * @return The sudoSecret.
+     */
+    @java.lang.Override
+    public java.lang.String getSudoSecret() {
+      return instance.getSudoSecret();
+    }
+    /**
+     * <pre>
+     * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+     * </pre>
+     *
+     * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+     * @return The bytes for sudoSecret.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSudoSecretBytes() {
+      return instance.getSudoSecretBytes();
+    }
+    /**
+     * <pre>
+     * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+     * </pre>
+     *
+     * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+     * @param value The sudoSecret to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSudoSecret(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSudoSecret(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+     * </pre>
+     *
+     * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSudoSecret() {
+      copyOnWrite();
+      instance.clearSudoSecret();
+      return this;
+    }
+    /**
+     * <pre>
+     * The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
+     * </pre>
+     *
+     * <code>string sudo_secret = 14 [json_name = "sudoSecret"];</code>
+     * @param value The bytes for sudoSecret to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSudoSecretBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSudoSecretBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.KnowledgeHost)
   }
   @java.lang.Override
@@ -2119,11 +2256,12 @@ public  final class KnowledgeHost extends
             dev.agentmesh.gen.agentmesh.v1.KnowledgeProject.class,
             "owner_",
             "org_",
+            "sudoSecret_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0004" +
-              "\u0004\u0208\u0005\u0208\u0006\u001b\u0007\u0208\b\u0208\t\u021a\n\u1009\u0000\u000b" +
-              "\u001b\f\f\r\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0004\u0004\u0208\u0005\u0208\u0006\u001b\u0007\u0208\b\u0208\t\u021a\n\u1009" +
+              "\u0000\u000b\u001b\f\f\r\u0208\u000e\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -647,6 +647,12 @@ public interface MeshServiceClientInterface {
   public suspend fun runWithSecret(headers: Headers = emptyMap()): ServerOnlyStreamInterface<RunWithSecretRequest, RunWithSecretResponse>
 
   /**
+   *  Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
+   *  opens the ssh connection and gives the password to sudo over it. Redacted output.
+   */
+  public suspend fun sSHSudo(headers: Headers = emptyMap()): ServerOnlyStreamInterface<SSHSudoRequest, SSHSudoResponse>
+
+  /**
    *  Create a run on this host for the paired host that called: a root agent row with no process, terminal or
    *  worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
    *  call this; the token it returns is how the other host leads the run, restricted by the usual run scope.

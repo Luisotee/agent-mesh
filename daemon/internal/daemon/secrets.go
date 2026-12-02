@@ -48,6 +48,8 @@ const (
 	secretMaxAllow  = 16
 	secretMaxEnv    = 32
 	secretMaxEnvLen = 1024
+	// A sudo password is short (often under secretMinLen) and one line.
+	sudoMaxLen = 1024
 )
 
 // secretValue holds a secret's bytes so that no formatter, JSON encoder or logger can print them: every one writes
@@ -176,7 +178,7 @@ func (d *Daemon) openSecret(r store.Reader, name string) (*v1.SecretInfo, secret
 }
 
 var (
-	secretKinds = []string{"ssh_key", "file", "env"}
+	secretKinds = []string{"ssh_key", "file", "env", "sudo"}
 	envNameRE   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	// envForbidden are variables a program run with a secret may not be given by its policy: they change what the
 	// program loads or runs, or which host it talks to.
@@ -242,6 +244,11 @@ func checkAllow(paths []string) ([]string, error) {
 	return out, nil
 }
 
+// sudoPassword is a sudo password as stored: the value without the one line break a file or a pipe ends it with.
+func sudoPassword(v []byte) []byte {
+	return []byte(strings.TrimSuffix(strings.TrimSuffix(string(v), "\n"), "\r"))
+}
+
 func boundTo(h *v1.KnowledgeHost) string {
 	port := h.Port
 	if port == 0 {
@@ -256,7 +263,11 @@ func secretView(r store.Reader, info *v1.SecretInfo) *v1.SecretInfo {
 	out := proto.Clone(info).(*v1.SecretInfo)
 	if info.SshHost != "" {
 		if h, err := r.GetKnowledgeHost(info.SshHost); err == nil {
-			out.SshConfirmed = h.SshSecret == info.Name && boundTo(h) == info.BoundTo
+			named := h.SshSecret
+			if info.Kind == "sudo" {
+				named = h.SudoSecret
+			}
+			out.SshConfirmed = named == info.Name && boundTo(h) == info.BoundTo
 		}
 	}
 	return out
@@ -373,7 +384,11 @@ func (d *Daemon) SetSecret(ctx context.Context, req *connect.Request[v1.SetSecre
 			m.Source = m.FromFile
 		}
 	}
-	if len(value) < secretMinLen || len(value) > secretMaxLen {
+	if kind == "sudo" {
+		if len(value) < 1 || len(value) > sudoMaxLen {
+			return nil, invalid("a sudo password is 1 to %d bytes (it is %d)", sudoMaxLen, len(value))
+		}
+	} else if len(value) < secretMinLen || len(value) > secretMaxLen {
 		return nil, invalid("a secret's value is %d to %d bytes (it is %d)", secretMinLen, secretMaxLen, len(value))
 	}
 	local, _, err := d.knowledgeHome(r)
@@ -472,6 +487,13 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			return nil, invalid("a secret's value is at least %d bytes", secretMinLen)
 		}
 		info.Size = int32(len(stored))
+	case "sudo":
+		// One line: sudo reads up to the first line break, so a password with one inside would be cut there.
+		stored = sudoPassword(value)
+		if len(stored) == 0 || strings.ContainsAny(string(stored), "\x00\r\n") {
+			return nil, invalid("a sudo password is one line, with no NUL")
+		}
+		info.Size = int32(len(stored))
 	}
 	box, err := d.loadSecretBox(r, true)
 	if err != nil {
@@ -512,9 +534,9 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			return err
 		}
 		out.Secret = info
-		if out.Note == "" && (kind == "ssh_key" || len(info.Allow) == 0) {
+		if out.Note == "" && (kind == "ssh_key" || kind == "sudo" || len(info.Allow) == 0) {
 			switch kind {
-			case "ssh_key":
+			case "ssh_key", "sudo":
 				if info.SshHost == "" {
 					out.Note = "stored. A device confirms which host it belongs to on this host: `mesh secret policy --name " + name + " --ssh-host <host>`"
 				}
@@ -585,8 +607,13 @@ func (d *Daemon) DeleteSecret(ctx context.Context, req *connect.Request[v1.Delet
 			return err
 		}
 		for _, h := range hosts {
-			if h.SshSecret == name {
-				h.SshSecret = ""
+			if h.SshSecret == name || h.SudoSecret == name {
+				if h.SshSecret == name {
+					h.SshSecret = ""
+				}
+				if h.SudoSecret == name {
+					h.SudoSecret = ""
+				}
 				if err := t.PutKnowledgeHost(h); err != nil {
 					return err
 				}
@@ -656,7 +683,10 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 		if info.Kind == "ssh_key" && (len(allow) > 0 || inject != "" || len(env) > 0) {
 			return invalid("an ssh key is used by `mesh ssh` for the host it is confirmed for: it has no programs, variables or inject_as")
 		}
-		if info.Kind == "ssh_key" && len(kinds) == 0 && strings.TrimSpace(m.SshHost) != "" {
+		if info.Kind == "sudo" && (len(allow) > 0 || inject != "" || len(env) > 0) {
+			return invalid("a sudo password is used by `mesh ssh --sudo` on the host it is confirmed for: it has no programs, variables or inject_as")
+		}
+		if (info.Kind == "ssh_key" || info.Kind == "sudo") && len(kinds) == 0 && strings.TrimSpace(m.SshHost) != "" {
 			// Confirming a key for a host names no kinds: the key keeps the ones the user set (`--kinds ''` alone resets).
 			kinds = info.Kinds
 		}
@@ -665,8 +695,8 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 			info.About = strings.TrimSpace(m.About)
 		}
 		if host := strings.TrimSpace(m.SshHost); host != "" {
-			if info.Kind != "ssh_key" {
-				return invalid("%s is not an ssh key", name)
+			if info.Kind != "ssh_key" && info.Kind != "sudo" {
+				return invalid("%s is not an ssh key or a sudo password", name)
 			}
 			h, err := t.Reader.GetKnowledgeHost(host)
 			if errors.Is(err, store.ErrNotFound) {
@@ -678,7 +708,11 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 			if h.Address == "" || h.User == "" {
 				return failedPrecondition("host %s has no address or user in the knowledge store: an ssh key is confirmed for both", host)
 			}
-			h.SshSecret = name
+			if info.Kind == "sudo" {
+				h.SudoSecret = name
+			} else {
+				h.SshSecret = name
+			}
 			h.UpdatedAt = tsOf(t.Now())
 			if err := t.PutKnowledgeHost(h); err != nil {
 				return err
