@@ -142,6 +142,8 @@ func reviewTask(s reviewSpec) string {
 			rng = short(pr.Base) + ".." + short(pr.Head)
 		} else if pr.BaseRef != "" {
 			rng = "origin/" + pr.BaseRef + ".." + short(pr.Head)
+		} else {
+			rng = "origin/HEAD.." + short(pr.Head) // never the head alone: that scans the whole history
 		}
 		fmt.Fprintf(&b, securityReview, rng, rng)
 		if s.stayAt != "" || s.ownBranch {

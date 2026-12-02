@@ -140,7 +140,7 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 	if d.reviewByOf(r, self) == reviewByRoot {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"your parent runs the reviews of your PR (review.by or --reviews root): "+
-				"don't ask a round; report `done` and it starts them"))
+				"don't ask a round or a security review; report `done` (say in it if the PR is security-sensitive) and your parent starts them"))
 	}
 	if d.reviewByOf(r, self) == reviewByRelay && !relay {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
@@ -565,6 +565,12 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			prURL[k] = a.Pr
 		}
 		byPR[k] = append(byPR[k], a)
+	}
+	// A security review of a PR the `done` names counts whoever asked it: the root asks it when the worker may not.
+	for _, a := range asks {
+		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Security && a.CallerId != self.Id && seen[prKey(a.Pr)] {
+			byPR[prKey(a.Pr)] = append(byPR[prKey(a.Pr)], a)
+		}
 	}
 	sort.Strings(prOrder)
 	recorded := map[string]*v1.PullRequest{}

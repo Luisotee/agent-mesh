@@ -214,3 +214,36 @@ func TestSecurityMarksOnlyAWorker(t *testing.T) {
 		t.Errorf("the worker is not marked: %v", a)
 	}
 }
+
+// A security review the root asked (the worker may not, or is past its two) counts for the worker's PR.
+func TestASecurityReviewTheRootAskedCountsForTheWorkersPR(t *testing.T) {
+	t.Parallel()
+	a := startSecAuthor(t, "", true, true)
+	a.answeredRound(t)
+	round := filepath.Base(a.pr.repo) + "-review-7-claude"
+	if err := a.verdictFull(t, a.asWorker, round, 1, 0, 0, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	sec := a.reviewWorld.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true})
+	name := sec.Agents[0].Name
+	if got := a.doneNaming7(t); strings.Contains(got, "has no security review") || !strings.Contains(got, "the security review by "+name+" has no verdict recorded") {
+		t.Fatalf("a root-asked review is not seen: %s", got)
+	}
+	// The worker records no verdict on a review it did not ask: the root judges it.
+	if err := a.verdictFull(t, a.asRoot, name, 1, 0, 0, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.doneNaming7(t); !strings.Contains(got, "PR #7: SETTLED") || !strings.Contains(got, "security by "+name) {
+		t.Errorf("after the verdict: %s", got)
+	}
+}
+
+// `--security` at approve marks a worker only too.
+func TestApproveMarksOnlyAWorkerSecurity(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	rev := w.spawnUnder(t, w.asRoot, "rev", &v1.SpawnAgentRequest{Repo: w.pr.repo, Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Task: "Review (read-only) of x"})
+	if _, err := w.asRoot.ApproveAgent(context.Background(), connect.NewRequest(&v1.ApproveAgentRequest{Agent: rev.Id, Security: true})); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("approve --security on a reviewer: %v", err)
+	}
+}
