@@ -72,8 +72,6 @@ if docker image inspect "$NMAP_IMG" >/dev/null 2>&1; then
 	section nmap-udp
 	skip "UDP: the 50 most common ports only; open|filtered is not open"
 	nmap_run -sU --top-ports 50 -T4 --max-retries 1 --open -oA /out/nmap-udp "$ADDR" 2>&1 | grep -E '^(PORT|[0-9]+/|All )'
-	# the nmap container ran as root: give the files back
-	docker run --rm -v "$OUT:/out" --entrypoint chown "$NMAP_IMG" -R "$(id -u):$(id -g)" /out >/dev/null 2>&1
 else
 	skip "nmap not run: its image is missing"
 	ports=""
@@ -111,12 +109,15 @@ done
 [ "$found" = 1 ] || skip "no TLS port found by nmap -sV"
 
 section nuclei
+# web ports only: plain http services, and TLS ports whose service is http (nmap names them `ssl|http`); a TLS
+# port of another service (a database, a mail server) is not a web target
 : >"$OUT/nuclei-targets.txt"
-for p in $(svc_ports 'http'); do
-	case "$p" in 443|8443|9443) proto=https ;; *) proto=http ;; esac
-	printf '%s://%s:%s\n' "$proto" "$ADDR" "$p" >>"$OUT/nuclei-targets.txt"
+tls_web=$(svc_ports 'ssl[|]http|^https')
+for p in $(svc_ports '^http'); do
+	if printf '%s\n' "$tls_web" | grep -qx "$p"; then continue; fi
+	printf 'http://%s:%s\n' "$ADDR" "$p" >>"$OUT/nuclei-targets.txt"
 done
-for p in $(svc_ports 'ssl|https'); do printf 'https://%s:%s\n' "$ADDR" "$p" >>"$OUT/nuclei-targets.txt"; done
+for p in $tls_web; do printf 'https://%s:%s\n' "$ADDR" "$p" >>"$OUT/nuclei-targets.txt"; done
 sort -u "$OUT/nuclei-targets.txt" -o "$OUT/nuclei-targets.txt"
 if [ -s "$OUT/nuclei-targets.txt" ]; then
 	docker run --rm -v "$CACHE:/root" -v "$OUT:/out" "$NUCLEI_IMG" -l /out/nuclei-targets.txt \
@@ -124,6 +125,11 @@ if [ -s "$OUT/nuclei-targets.txt" ]; then
 	if [ -s "$OUT/nuclei.txt" ]; then head -n 100 "$OUT/nuclei.txt"; else skip "nuclei found nothing (or did not run: see nuclei.err)"; fi
 else
 	skip "no web port found by nmap -sV"
+fi
+
+# the nmap and nuclei containers ran as root: give the files back
+if docker image inspect "$NMAP_IMG" >/dev/null 2>&1; then
+	docker run --rm -v "$OUT:/out" -v "$CACHE:/cache" --entrypoint chown "$NMAP_IMG" -R "$(id -u):$(id -g)" /out /cache >/dev/null 2>&1
 fi
 
 section finished
