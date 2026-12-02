@@ -2,49 +2,11 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.OverviewSince
 import dev.agentmesh.gen.agentmesh.v1.PlanCost
-import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * What a run's Details block says in a few lines, pure over the host's `RunOverview`, `SetMode` and `GetCost` answers: the
- * desktop's `run-summary.ts`, case for case (`RunSummaryTest`).
- */
-data class NowLine(val agentId: String, val name: String, val now: String)
-
-data class RunSummary(
-    /** The lead's headline, else the counts, else that nothing runs. */
-    val headline: String,
-    /** "3 events since the headline", empty when it is current or there is none. */
-    val stale: String,
-    /** The counts line when the headline is shown (so both show); empty when it is the headline itself. */
-    val counts: String,
-    /** Up to [MAX_NOW] working agents and what each does. */
-    val working: List<NowLine>,
-    /** Working agents not listed. */
-    val more: Int,
-    val needs: Int,
-    val since: String,
-)
-
-const val MAX_NOW = 3
-
-fun runSummary(o: RunOverview, sinceAt: Long?, since: OverviewSince? = if (o.hasSince()) o.since else null): RunSummary {
-    val merged = o.donePrsList.count { it.pullRequest.state == "merged" }
-    val needs = o.needsYouList.count { it.forUser }
-    val counts = countsLine(o.workingCount, merged, o.troubleCount, needs)
-    val headline = o.headline.trim()
-    val first = { s: String -> s.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty() }
-    return RunSummary(
-        headline = headline.ifEmpty { counts.ifEmpty { "Nothing is running." } },
-        stale = if (headline.isNotEmpty() && o.eventsSinceHeadline > 0) "${o.eventsSinceHeadline} ${if (o.eventsSinceHeadline == 1) "event" else "events"} since the headline" else "",
-        counts = if (headline.isNotEmpty()) counts else "",
-        working = o.workingList.take(MAX_NOW).map { NowLine(it.agentId, it.name, first(it.now.ifEmpty { it.about })) },
-        more = maxOf(0, o.workingCount - MAX_NOW),
-        needs = needs,
-        since = if (since != null) sinceText(since, sinceAt) else "",
-    )
-}
+// What a run's Details block says in a few lines, pure over the host's `SetMode` and `GetCost` answers: the desktop's
+// `run-summary.ts`, case for case (`RunSummaryTest`). The workers' road is `Pipeline.kt`.
 
 /** "Since 14:02: 2 merged, 1 failed", or "" when nothing of it happened or the device had no earlier look. */
 fun sinceText(s: OverviewSince, at: Long?): String {

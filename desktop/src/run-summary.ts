@@ -1,51 +1,10 @@
-import type { RunOverview } from './gen/agentmesh/v1/mesh_pb'
 import type { PlanCost } from './gen/agentmesh/v1/report_pb'
-import { countsLine, overviewCounts, sinceText, staleText } from './overview'
 import { tokens } from './usage'
 
 /**
- * What the run's side panel says in a few lines, pure over the host's `RunOverview`, `SetMode` and `GetCost` answers:
- * what the run is doing now, which mode it follows and where it comes from, and what it cost each subscription.
+ * What the run's side panel says in a few lines, pure over the host's `SetMode` and `GetCost` answers: which mode the run
+ * follows and where it comes from, and what it cost each subscription. (The workers' road is `pipeline.ts`.)
  */
-
-export interface NowLine {
-  agentId: string
-  name: string
-  now: string
-}
-
-export interface RunSummary {
-  /** The lead's headline, else the counts, else that nothing runs. */
-  headline: string
-  /** How stale the headline is ("3 events since the headline"), empty when it is current or there is none. */
-  stale: string
-  /** The counts line when the headline is shown (so both show); empty when it is the headline itself. */
-  counts: string
-  /** Up to `MAX_NOW` working agents and what each does. */
-  working: NowLine[]
-  /** Working agents not listed. */
-  more: number
-  needs: number
-  since: string
-}
-
-export const MAX_NOW = 3
-
-export function runSummary(o: RunOverview, since: RunOverview['since'], sinceAt: number | undefined): RunSummary {
-  const counts = countsLine(overviewCounts(o))
-  const working = o.working.slice(0, MAX_NOW).map((a) => ({ agentId: a.agentId, name: a.name, now: firstLine(a.now || a.about) }))
-  return {
-    headline: o.headline.trim() || counts || 'Nothing is running.',
-    stale: o.headline.trim() ? staleText(o.eventsSinceHeadline) : '',
-    counts: o.headline.trim() ? counts : '',
-    working,
-    more: Math.max(0, o.working.length - MAX_NOW),
-    needs: o.needsYou.filter((w) => w.forUser).length,
-    since: sinceText(since, sinceAt),
-  }
-}
-
-const firstLine = (s: string) => s.split('\n').find((l) => l.trim())?.trim() ?? ''
 
 export type Mode = 'budget' | 'balanced' | 'quality'
 export const MODES: Array<{ id: Mode; label: string; hint: string }> = [
