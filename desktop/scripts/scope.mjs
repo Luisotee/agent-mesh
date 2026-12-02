@@ -55,7 +55,7 @@ function listSources(dir = '') {
     const rel = dir ? `${dir}/${name}` : name
     if (name === 'gen' || name === 'node_modules') continue
     if (statSync(path.join(here, rel)).isDirectory()) { if (!dir || dir === 'src' || dir.startsWith('src/') || dir === 'electron') out.push(...listSources(rel)) }
-    else if (/^(src|electron)\//.test(rel) && /\.[cm]?tsx?$/.test(rel) && !/\.test\.tsx?$/.test(rel)) out.push(rel)
+    else if (/^(src|electron)\//.test(rel) && /\.[cm]?tsx?$/.test(rel) && !/\.test\.tsx?$|-fixture\.tsx?$/.test(rel)) out.push(rel)
   }
   return out
 }
@@ -73,7 +73,7 @@ export function scope(files, table, isFull = false, sourceFiles = listSources('s
   if (wide) return { unit: 'full', e2e: 'full', why: `${wide} changes the build, the config or shared code` }
   const helper = rel.find((f) => /^e2e\/[^/]+\.ts$/.test(f) && !/\.(e2e|shots)\.ts$/.test(f))
   const docs = (f) => /\.md$/.test(f)
-  const unitTest = (f) => /\.test\.tsx?$/.test(f)
+  const unitTest = (f) => /\.test\.tsx?$|-fixture\.tsx?$/.test(f) // a unit test or its shared fixture
   const source = rel.filter((f) => !docs(f) && !unitTest(f) && (f.startsWith('src/') || f.startsWith('electron/')))
   const e2eTests = rel.filter((f) => /^e2e\/[^/]+\.e2e\.ts$/.test(f)).map((f) => path.basename(f))
   const unit = rel.some((f) => !docs(f)) ? 'changed' : 'none'
