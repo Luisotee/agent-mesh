@@ -41,7 +41,7 @@ import org.junit.Test
 class DockModelsUsageTest {
     @Test fun `the dock has a tile per live agent of an open run, the ones that need you first, then the latest`() {
         val runs = mapOf("r1" to run("r1"), "r2" to run("r2", status = RunStatus.RUN_STATUS_CLOSED))
-        fun ag(id: String, st: AgentState, at: Long, runId: String = "r1", detail: String = "") = agent(id, runId = runId, state = st, detail = detail).toBuilder().setLastActivity(ts(at)).build()
+        fun ag(id: String, st: AgentState, at: Long, runId: String = "r1", detail: String = "") = agent(id, runId = runId, state = st, detail = detail).toBuilder().setLastActivity(ts(at)).setNeedsInput(if (st == AgentState.AGENT_STATE_NEEDS_INPUT) 1 else 0).build()
         val agents = listOf(
             ag("old", AgentState.AGENT_STATE_WORKING, 1_000, detail = "Bash"), ag("new", AgentState.AGENT_STATE_WORKING, 9_000, detail = "Read"),
             ag("ask", AgentState.AGENT_STATE_NEEDS_INPUT, 2_000), ag("gone", AgentState.AGENT_STATE_EXITED, 5_000), ag("ret", AgentState.AGENT_STATE_RETIRED, 5_000),
@@ -179,7 +179,7 @@ class DockModelsUsageTest {
     }
 
     @Test fun `the dock of every host merges the tiles, the ones that need you first, then the latest activity on the phone's clock`() {
-        fun ag(id: String, st: AgentState, at: Long, name: String = id) = agent(id, state = st, name = name).toBuilder().setLastActivity(ts(at)).build()
+        fun ag(id: String, st: AgentState, at: Long, name: String = id) = agent(id, state = st, name = name).toBuilder().setLastActivity(ts(at)).setNeedsInput(if (st == AgentState.AGENT_STATE_NEEDS_INPUT) 1 else 0).build()
         val home = DockHost("h1", "Home", skewMs = 0, runs = mapOf("r1" to run("r1")), agents = listOf(ag("a", AgentState.AGENT_STATE_WORKING, 10_000), ag("b", AgentState.AGENT_STATE_WORKING, 5_000)).associateBy { it.id }, messages = emptyMap())
         // The other host's clock is an hour ahead: its 10_000 + 3_600_000 is 10_000 here, and "d" asks for you.
         val work = DockHost("h2", "Work", skewMs = 3_600_000, runs = mapOf("r1" to run("r1")), agents = listOf(ag("c", AgentState.AGENT_STATE_WORKING, 3_600_000 + 7_000), ag("d", AgentState.AGENT_STATE_NEEDS_INPUT, 3_600_000 + 1_000)).associateBy { it.id }, messages = emptyMap())

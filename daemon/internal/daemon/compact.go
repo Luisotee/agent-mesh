@@ -437,7 +437,7 @@ func (d *Daemon) compactStep(ctx context.Context, a *v1.Agent) (bool, error) {
 	}); err != nil {
 		return true, err
 	}
-	if err := d.typeLine(ctx, a.TerminalId, line); err != nil {
+	if err := d.typeLineConfirmed(ctx, a, line); err != nil {
 		// Ended, not retried: a failed Enter can leave the text in the input box, and typing it again would double
 		// the line (and hold every doorbell meanwhile).
 		return false, d.endCompaction(ctx, a, pc, "could not type /compact: "+err.Error(), usage.Tokens, 0)

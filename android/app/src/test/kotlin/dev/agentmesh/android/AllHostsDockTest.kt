@@ -22,6 +22,7 @@ import dev.agentmesh.android.ui.LocalContainer
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,15 +59,42 @@ class AllHostsDockTest {
             CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { AllHostsDockScreen({}) { h, a, t -> opened = Triple(h, a, t) } } }
         }
         compose.onAllNodesWithTag("tile").assertCountEquals(2)
-        compose.onNodeWithText("Working: Bash").assertIsDisplayed()
-        compose.onNodeWithText("Work · Run of Work", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Home · Run of Home", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Bash").assertIsDisplayed()
+        compose.onNodeWithText("claude default · Work").assertIsDisplayed()
+        compose.onNodeWithText("claude default · Home").assertIsDisplayed()
         compose.onAllNodesWithTag("dock-unreachable").assertCountEquals(0)
         // The one that needs you is first, and opens its terminal on its own host.
-        compose.onNodeWithText("work-ask").performClick()
+        compose.onNodeWithText("Work ask").performClick()
         assertEquals(Triple(work.hostId, "b1", Tab.Terminal), opened)
-        compose.onNodeWithText("home-fix").performClick()
+        compose.onNodeWithText("Home fix").performClick()
         assertEquals(Triple(home.hostId, "a1", Tab.Chat), opened)
+    }
+
+    @Test fun `a card has a crown on the lead, a stage word that is a link, the todo bar of a working agent, and no pills or times`() {
+        val api = RecordingApi().apply {
+            progress = mapOf(
+                "w1" to dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse.newBuilder().setSupported(true)
+                    .addPlan(dev.agentmesh.gen.agentmesh.v1.PlanItem.newBuilder().setContent("Read").setStatus("completed"))
+                    .addPlan(dev.agentmesh.gen.agentmesh.v1.PlanItem.newBuilder().setContent("Run the tests").setStatus("in_progress")).build(),
+            )
+        }
+        NotificationsTest.api = api
+        val rt = host("Home", true, agent("lead", role = dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT, name = "home-lead"), agent("w1", name = "home-fix", state = AgentState.AGENT_STATE_WORKING, detail = "Bash"), agent("w2", name = "home-ask", state = AgentState.AGENT_STATE_NEEDS_INPUT, needsInput = 1))
+        var opened: Triple<String, String, Tab>? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { AllHostsDockScreen({}) { h, a, t -> opened = Triple(h, a, t) } } }
+        }
+        compose.onAllNodesWithTag("tile-crown", useUnmergedTree = true).assertCountEquals(1)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("tile-todo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("tile-todo", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("1 of 2 · Run the tests").assertIsDisplayed()
+        compose.onAllNodesWithTag("tile-sent", useUnmergedTree = true).assertCountEquals(0)
+        // The stage word of the agent at a prompt leads to its terminal.
+        compose.onNodeWithText("Needs you").performClick()
+        assertEquals(Triple(rt.hostId, "w2", Tab.Terminal), opened)
+        // The most urgent card is first: the one that needs the user, above the one that works.
+        val top = { name: String -> compose.onNodeWithText(name).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("Home ask") < top("Home fix"))
     }
 
     @Test fun `a host that is not connected is counted above the tiles`() {
@@ -98,8 +126,8 @@ class AllHostsDockTest {
             CompositionLocalProvider(LocalContainer provides container) { AgentMeshTheme(theme) { AllHostsDockScreen({}) { _, _, _ -> } } }
         }
         compose.onAllNodesWithTag("dock-empty").assertCountEquals(0)
-        compose.onNodeWithText("Home · Run of Home", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("claude default · Home").assertIsDisplayed()
         container.hosts.update(home.hostId, "Cottage", home.host!!.routes)
-        compose.onNodeWithText("Cottage · Run of Home", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("claude default · Cottage").assertIsDisplayed()
     }
 }
