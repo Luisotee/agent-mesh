@@ -847,20 +847,23 @@ func addDirDialog(dir string) {
 			os.Exit(1)
 		}
 		in := string(buf[:n])
-		switch {
-		case strings.Contains(in, "\x1b[B"):
-			yes = true
-			draw()
-		case strings.Contains(in, "\x1b[A"):
-			yes = false
-			draw()
-		case strings.ContainsAny(in, "\r\n"):
-			if !yes {
+		for in != "" { // keys in the order they came, as one read may hold several
+			switch {
+			case strings.HasPrefix(in, "\x1b[B"):
+				yes, in = true, in[3:]
+				draw()
+			case strings.HasPrefix(in, "\x1b[A"):
+				yes, in = false, in[3:]
+				draw()
+			case in[0] == '\r' || in[0] == '\n':
 				fmt.Print("\x1b[2J\x1b[H")
-				os.Exit(1)
+				if !yes {
+					os.Exit(1)
+				}
+				return
+			default:
+				in = in[1:]
 			}
-			fmt.Print("\x1b[2J\x1b[H")
-			return
 		}
 	}
 }
