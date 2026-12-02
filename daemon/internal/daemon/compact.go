@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
@@ -544,7 +545,10 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	model, effort := compactTarget(a)
 	env := d.cliBaseEnv()
-	if !d.knowledgeHolder(store.Reader{}, a) && !d.keepsSSHAgent() {
+	// The session runs on the model compactTarget picked (a pending reopen may change it), so that is the model asked about.
+	onTarget := proto.Clone(a).(*v1.Agent)
+	onTarget.Model = model
+	if !d.knowledgeHolder(store.Reader{}, onTarget) && !d.keepsSSHAgent() {
 		delete(env, "SSH_AUTH_SOCK") // as agentEnv does: a session that may not be told of the user's secrets gets no ssh agent
 	}
 	if a.Kind == claude.Kind && goModel(a.Kind, model) {

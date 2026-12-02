@@ -102,7 +102,9 @@ func withStateForms(paths []string, stateDir string) []string {
 	out := slices.Clone(paths)
 	for _, p := range paths {
 		if d := filepath.Dir(p); d == stateDir || d == real {
-			out = append(out, "$AGENT_MESH_STATE/"+filepath.Base(p), "${AGENT_MESH_STATE}/"+filepath.Base(p))
+			b := filepath.Base(p)
+			out = append(out, "$AGENT_MESH_STATE/"+b, "${AGENT_MESH_STATE}/"+b, `$AGENT_MESH_STATE"/`+b, `"$AGENT_MESH_STATE"/`+b,
+				`${AGENT_MESH_STATE}"/`+b, `"${AGENT_MESH_STATE}"/`+b)
 		}
 	}
 	return out

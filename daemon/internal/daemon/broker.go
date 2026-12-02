@@ -243,16 +243,14 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	runErr := cmd.Run()
 	// A program that left a child behind (a daemon, `docker run -d`) must not keep the secret in its environment: the
 	// group dies with the run. A child holding the output open makes Run return ErrWaitDelay after the program itself
-	// exited, which is the program's own status, not a failure to run.
+	// exited with success (a nonzero exit comes back as an ExitError), so it is not a failure to run. The group kill
+	// follows the reaping of the leader: a pid reused by another group leader in that instant would be hit, which
+	// needs a pid wrap and an empty group, and cmd.Cancel has the same shape.
 	if cmd.Process != nil {
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	}
-	if errors.Is(runErr, exec.ErrWaitDelay) && cmd.ProcessState != nil {
-		if code := cmd.ProcessState.ExitCode(); code != 0 {
-			runErr = &exec.ExitError{ProcessState: cmd.ProcessState}
-		} else {
-			runErr = nil
-		}
+	if errors.Is(runErr, exec.ErrWaitDelay) {
+		runErr = nil
 	}
 
 	// The held-back tail goes out only when the program ended by itself: a run the broker cut (output cap, timeout, a

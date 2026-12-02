@@ -656,8 +656,8 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 		if info.Kind == "ssh_key" && (len(allow) > 0 || inject != "" || len(env) > 0) {
 			return invalid("an ssh key is used by `mesh ssh` for the host it is confirmed for: it has no programs, variables or inject_as")
 		}
-		if info.Kind == "ssh_key" && len(kinds) == 0 {
-			// Confirming a key for a host names no kinds: the key keeps the ones the user set.
+		if info.Kind == "ssh_key" && len(kinds) == 0 && strings.TrimSpace(m.SshHost) != "" {
+			// Confirming a key for a host names no kinds: the key keeps the ones the user set (`--kinds ''` alone resets).
 			kinds = info.Kinds
 		}
 		info.Allow, info.Env, info.InjectAs, info.Kinds = allow, env, inject, kinds
