@@ -59,7 +59,8 @@ import kotlinx.coroutines.launch
 private val slug = Regex("^[a-z0-9-]+$")
 
 /** A service as one line, `name | port or URL | about`, and back: how the form edits the list. */
-private fun serviceLine(s: KnowledgeService): String = listOf(s.name, if (s.port != 0) s.port.toString() else s.url, s.about).joinToString(" | ").trimEnd(' ', '|')
+private fun serviceLine(s: KnowledgeService): String =
+    listOf(s.name, if (s.port != 0) s.port.toString() else s.url, s.about).dropLastWhile { it.isEmpty() }.joinToString(" | ")
 
 private fun parseService(line: String): KnowledgeService {
     val parts = line.split("|").map { it.trim() }
@@ -94,6 +95,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var secrets by remember(runtime.hostId) { mutableStateOf<List<SecretInfo>>(emptyList()) }
     var loaded by remember(runtime.hostId) { mutableStateOf(false) }
     var error by remember(runtime.hostId) { mutableStateOf("") }
+    var secretsError by remember(runtime.hostId) { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Editing?>(null) }
     var deleting by remember { mutableStateOf<AgentAction.DeleteKnowledge?>(null) }
@@ -104,9 +106,19 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
             status = k.status
             hosts = k.hostsList
             notes = k.notesList
-            // The secrets are the home's: a home that does not answer has none to list.
-            secrets = if (k.status.reachable) api.listSecrets() else emptyList()
             error = ""
+            // The secrets are the home's: a home that does not answer has none to list, and a failure of theirs shows in their group only.
+            secretsError = ""
+            secrets = emptyList()
+            if (k.status.reachable) {
+                try {
+                    secrets = api.listSecrets()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    secretsError = say(e)
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -156,8 +168,10 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                 items(notes, key = { "n:${it.name}" }) { n ->
                     Entry("knowledge-note-${n.name}", n.name, n.about, emptyList(), canAct, { editing = Editing.Note(n) }, { deleting = AgentAction.DeleteKnowledge("note", n.name) })
                 }
-                item(key = "secrets-head") { Header("Secrets (${secrets.size})", usable, "knowledge-add-secret") { editing = Editing.Secret(null) } }
-                if (secrets.isEmpty()) item(key = "secrets-empty") { Empty("No secret yet.") }
+                item(key = "secrets-head") { Header("Secrets (${secrets.size})", usable && secretsError.isEmpty(), "knowledge-add-secret") { editing = Editing.Secret(null) } }
+                if (secretsError.isNotEmpty()) item(key = "secrets-error") {
+                    Text(secretsError, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("knowledge-secrets-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                } else if (secrets.isEmpty()) item(key = "secrets-empty") { Empty("No secret yet.") }
                 items(secrets, key = { "s:${it.name}" }) { s ->
                     Entry(
                         "knowledge-secret-${s.name}", s.name, s.about,
@@ -167,7 +181,8 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             s.allowList.takeIf { it.isNotEmpty() }?.joinToString(", "),
                             s.lastUsedBy.takeIf { it.isNotEmpty() }?.let { "last used by $it" },
                         ),
-                        canAct, { editing = Editing.Secret(s) }, { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
+                        // An ssh key is a multi-line PEM: it is set with `mesh secret set --kind ssh_key`, not replaced from a single-line field.
+                        canAct, if (s.kind == "ssh_key") null else ({ editing = Editing.Secret(s) }), { deleting = AgentAction.DeleteKnowledge("secret", s.name) }, editLabel = "Replace the value",
                     )
                 }
             }
@@ -195,7 +210,7 @@ private fun Header(title: String, canAdd: Boolean, tag: String, onAdd: () -> Uni
 private fun Empty(text: String) = Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: () -> Unit, onDelete: () -> Unit, editLabel: String = "Edit") {
+private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: () -> Unit, editLabel: String = "Edit") {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)
@@ -203,7 +218,7 @@ private fun Entry(tag: String, name: String, about: String, bits: List<String>, 
             if (bits.isNotEmpty()) Text(bits.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (canAct) {
-            TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
+            if (onEdit != null) TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
             TextButton(onClick = onDelete, Modifier.heightIn(min = 44.dp).testTag("$tag-delete")) { Text("Delete") }
         }
     }
