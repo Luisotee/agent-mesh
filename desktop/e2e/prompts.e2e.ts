@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { AgentRole, AgentState } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -12,8 +11,7 @@ let bins: string
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins, { fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -23,7 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 // What an agent waits on that only the user answers shows as a card in its chat, and answering it gives the agent
@@ -37,7 +35,7 @@ test('a question, a plan and a push are answered from the chat', async () => {
   await until('the lead to be idle', async () => (await host.client().getAgent({ agent: id })).agent?.state === AgentState.IDLE)
 
   const dock = page.getByRole('region', { name: 'Live dock' })
-  await dock.getByRole('listitem', { name: 'repo-lead in the dock' }).getByRole('button', { name: /Idle/ }).click()
+  await dock.getByRole('listitem', { name: 'repo-lead in the dock' }).getByRole('button', { name: 'Open repo-lead' }).click()
   const panel = page.getByRole('article', { name: 'repo-lead' })
   await panel.getByRole('region', { name: 'Chat' }).waitFor({ state: 'visible' })
   const ask = (text: string) => host.client().promptAgent({ agent: id, text })

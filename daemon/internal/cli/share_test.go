@@ -33,6 +33,11 @@ func TestTheSharedProtocolNamesOnlyCommandsAndFlagsTheCLIHas(t *testing.T) {
 		flags[name].String("state", "", "")
 	}
 	flags["dir"].String("run", "", "")
+	for _, name := range []string{"ssh", "with-host"} { // the hand-written ones of cli/ssh.go
+		flags[name] = flag.NewFlagSet(name, flag.ContinueOnError)
+		flags[name].String("state", "", "")
+		flags[name].String("host", "", "")
+	}
 	positional := map[string]bool{}     // commands whose one bare argument is a field (`to` or `agent`)
 	positionalList := map[string]bool{} // commands whose bare arguments fill a repeated list (`names`)
 	for _, a := range reg.Actions() {
