@@ -1,6 +1,6 @@
-# The daemon's checks: daemon/scripts/check.sh (buf lint and breaking, generated code current, gofmt, vet, and
-# `go test -race`). Run the same script locally; this only runs it on a clean machine. It does not run the Python
-# suite (bin/mesh, tests/): nothing under proto/ or daemon/ touches it.
+# The daemon's checks: daemon/scripts/check.sh (buf lint and breaking, generated code current, gofmt, go build and
+# go vet; no test runs, the old suites are deprecated: root CLAUDE.md). Run the same script locally; this only runs it on a
+# clean machine (it does not run on this repo: no hosted CI).
 name: daemon
 
 on:
@@ -31,4 +31,4 @@ jobs:
           version: 1.75.0
           github_token: ${{ github.token }}
       # The runner has gcc as `cc`, which the race detector needs.
-      - run: SKIP_PYTEST=1 daemon/scripts/check.sh
+      - run: daemon/scripts/check.sh
