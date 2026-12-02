@@ -23,10 +23,19 @@ public interface RevertGuidanceResponseOrBuilder extends
 
   /**
    * <pre>
-   * False when the scope's text was already that version's: no version was made.
+   * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
    * </pre>
    *
-   * <code>bool changed = 2 [json_name = "changed"];</code>
+   * <code>optional bool changed = 2 [json_name = "changed"];</code>
+   * @return Whether the changed field is set.
+   */
+  boolean hasChanged();
+  /**
+   * <pre>
+   * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
+   * </pre>
+   *
+   * <code>optional bool changed = 2 [json_name = "changed"];</code>
    * @return The changed.
    */
   boolean getChanged();

@@ -238,6 +238,7 @@ function GroupItem({ group: g, many, filtering }: { group: GroupRow; many: boole
   const entries: MenuEntry[] = [
     ...startEntries(app, g.hostId, { group: g.name }, !up),
     'separator',
+    { label: 'Guidance…', onSelect: () => app.openGroupGuidance({ hostId: g.hostId, name: g.name }) },
     { label: 'Remove the super project', onSelect: () => app.removeSuperProject(g.hostId, g.name), destructive: true },
   ]
   return (

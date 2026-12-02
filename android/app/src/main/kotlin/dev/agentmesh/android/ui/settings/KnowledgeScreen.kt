@@ -49,6 +49,7 @@ import dev.agentmesh.android.ui.SkeletonLines
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.inScaffold
+import dev.agentmesh.gen.agentmesh.v1.GuidanceNote
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeHost
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeNote
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
@@ -78,6 +79,12 @@ private fun parseService(line: String): KnowledgeService {
     return KnowledgeService.newBuilder().setName(parts.firstOrNull().orEmpty()).setPort(port).setUrl(if (port == 0) where else "").setAbout(parts.drop(2).joinToString(" | ")).build()
 }
 
+/** A host's key or sudo password as its row says it: the secret's name, and that its confirmation is stale (an agent can't use it until it is confirmed again). */
+private fun secretBit(what: String, name: String, secrets: List<SecretInfo>): String {
+    val sec = secrets.firstOrNull { it.name == name }
+    return "$what: $name" + if (sec != null && sec.sshHost.isNotEmpty() && !sec.sshConfirmed) " (confirm again)" else ""
+}
+
 private fun kindsOf(s: String): List<String> = s.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
 
 /** What is being edited: a host or a note of the store, or the value of a secret (null: a new one). */
@@ -102,6 +109,8 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     var hosts by remember(runtime.hostId) { mutableStateOf<List<KnowledgeHost>>(emptyList()) }
     var notes by remember(runtime.hostId) { mutableStateOf<List<KnowledgeNote>>(emptyList()) }
     var secrets by remember(runtime.hostId) { mutableStateOf<List<SecretInfo>>(emptyList()) }
+    var guidance by remember(runtime.hostId) { mutableStateOf<List<GuidanceNote>>(emptyList()) }
+    var guidanceScope by remember { mutableStateOf<String?>(null) }
     var loaded by remember(runtime.hostId) { mutableStateOf(false) }
     var error by remember(runtime.hostId) { mutableStateOf("") }
     var secretsError by remember(runtime.hostId) { mutableStateOf("") }
@@ -116,6 +125,14 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
             hosts = k.hostsList
             notes = k.notesList
             error = ""
+            // The guidance is the home's too; its failure must not hide the hosts and notes, so it is read on its own.
+            guidance = try {
+                api.listGuidance()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
             // The secrets are the home's: a home that does not answer has none to list, and a failure of theirs shows in their group only.
             secretsError = ""
             secrets = emptyList()
@@ -159,6 +176,16 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
             if (!loaded) {
                 if (error.isEmpty()) item(key = "loading") { SkeletonLines("Reading the knowledge", Modifier.padding(16.dp), lines = 4) }
             } else if (error.isEmpty()) {
+                item(key = "guidance-head") { Header("Guidance", false, "") {} }
+                // "All projects" is always there, even with nothing in it yet; then every project and super project that has a note.
+                val scopes = listOf("all") + guidance.map { it.scope }.filter { it != "all" }
+                items(scopes, key = { "g:$it" }) { sc ->
+                    val note = guidance.firstOrNull { it.scope == sc }
+                    Entry(
+                        "knowledge-guidance-${sc.replace(':', '-')}", guidanceTitle(sc), note?.body?.lineSequence()?.firstOrNull { it.isNotBlank() }?.take(80) ?: "Nothing yet.",
+                        listOfNotNull(note?.updatedBy?.takeIf { it.isNotEmpty() }), canAct, { guidanceScope = sc }, null, editLabel = if (canAct) "Edit" else "View", editAlways = true,
+                    )
+                }
                 item(key = "hosts-head") { Header("Hosts (${hosts.size})", usable, "knowledge-add-host") { editing = Editing.Host(null) } }
                 if (hosts.isEmpty()) item(key = "hosts-empty") { Empty("No host yet.") }
                 items(hosts, key = { "h:${it.name}" }) { h ->
@@ -168,7 +195,8 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             (if (h.user.isNotEmpty()) "${h.user}@" else "") + h.address + (if (h.port != 0) ":${h.port}" else ""),
                             if (h.servicesCount > 0) "${h.servicesCount} ${if (h.servicesCount == 1) "service" else "services"}" else null,
                             ownerLabel(h),
-                            h.sshSecret.takeIf { it.isNotEmpty() }?.let { "ssh key: $it" },
+                            h.sshSecret.takeIf { it.isNotEmpty() }?.let { secretBit("ssh key", it, secrets) },
+                            h.sudoSecret.takeIf { it.isNotEmpty() }?.let { secretBit("sudo", it, secrets) },
                         ),
                         canAct, { editing = Editing.Host(h) }, { deleting = AgentAction.DeleteKnowledge("host", h.name) },
                     )
@@ -205,6 +233,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
         is Editing.Secret -> SecretDialog(runtime, e.secret, onClose = { editing = null }, onSaved = done)
         null -> {}
     }
+    guidanceScope?.let { sc -> GuidanceDialog(runtime, sc, canAct, onClose = { guidanceScope = null }, onChanged = { again++ }) }
     deleting?.let { a -> AgentActionDialog(runtime, a) { ok -> deleting = null; if (ok) again++ } }
 }
 
@@ -220,17 +249,15 @@ private fun Header(title: String, canAdd: Boolean, tag: String, onAdd: () -> Uni
 private fun Empty(text: String) = Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: () -> Unit, editLabel: String = "Edit") {
+private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editLabel: String = "Edit", editAlways: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)
             if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (bits.isNotEmpty()) Text(bits.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (canAct) {
-            if (onEdit != null) TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
-            TextButton(onClick = onDelete, Modifier.heightIn(min = 44.dp).testTag("$tag-delete")) { Text("Delete") }
-        }
+        if (onEdit != null && (canAct || editAlways)) TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
+        if (canAct && onDelete != null) TextButton(onClick = onDelete, Modifier.heightIn(min = 44.dp).testTag("$tag-delete")) { Text("Delete") }
     }
 }
 
@@ -300,7 +327,9 @@ private fun HostDialog(runtime: HostRuntime, initial: KnowledgeHost?, onClose: (
         save = {
             runtime.awaitApi().setKnowledgeHost(
                 KnowledgeHost.newBuilder().setName(name).setAddress(address.trim()).setPort(port.toIntOrNull() ?: 0).setUser(user.trim()).setAbout(about.trim())
-                    .addAllServices(services.lines().map { it.trim() }.filter { it.isNotEmpty() }.map(::parseService)).setNotes(notes).addAllKinds(kindsOf(kinds)).build(),
+                    .addAllServices(services.lines().map { it.trim() }.filter { it.isNotEmpty() }.map(::parseService)).setNotes(notes).addAllKinds(kindsOf(kinds))
+                    // The entry is replaced whole: the projects agents recorded on it go back as they were.
+                    .addAllProjects(initial?.projectsList ?: emptyList()).build(),
             )
             // The owner is kept apart from the entry (an edit keeps it): its own call, only when it changed.
             val newOrg = if (owner == KnowledgeOwner.KNOWLEDGE_OWNER_WORK) org.trim() else ""

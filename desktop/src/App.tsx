@@ -21,6 +21,7 @@ import { LocalSetup } from '@/components/local-setup'
 import { EmptyPane } from '@/components/empty-pane'
 import { ProjectSidebar } from '@/components/project-sidebar'
 import { FindBar } from '@/components/find-bar'
+import { GroupGuidanceDialog } from '@/components/guidance-editor'
 import { ProjectSettingsDialog } from '@/components/project-settings'
 import { ShellCloseDialog, ShellPanel } from '@/components/shell-panel'
 import { isShellTab } from '@/shells'
@@ -100,6 +101,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
           <Notices />
           <SuperProjectSlot />
           <ProjectSettingsDialog />
+          <GroupGuidanceDialog />
           <ShellCloseDialog />
           <SendMessageDialog />
         </>

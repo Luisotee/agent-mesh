@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/guidance.proto.
  */
 export const file_agentmesh_v1_guidance: GenFile = /*@__PURE__*/
-  fileDesc("ChthZ2VudG1lc2gvdjEvZ3VpZGFuY2UucHJvdG8SDGFnZW50bWVzaC52MSKAAQoMR3VpZGFuY2VOb3RlEg0KBXNjb3BlGAEgASgJEgwKBGJvZHkYAiABKAkSLgoKdXBkYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXBkYXRlZF9ieRgEIAEoCRIPCgd2ZXJzaW9uGAUgASgDInwKD0d1aWRhbmNlVmVyc2lvbhIKCgJpZBgBIAEoAxINCgVzY29wZRgCIAEoCRIMCgRib2R5GAMgASgJEgoKAmJ5GAQgASgJEiYKAmF0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRkaWZmGAYgASgJInAKEkdldEd1aWRhbmNlUmVxdWVzdBIRCgNkaXIYASABKAlCBJi1GAESDAoEa2luZBgCIAEoCRINCgVtb2RlbBgDIAEoCRIMCgRwYXJ0GAQgASgJEg4KBnNjb3BlcxgFIAMoCRIMCgRsaXN0GAYgASgIInMKE0dldEd1aWRhbmNlUmVzcG9uc2USDAoEdGV4dBgBIAEoCRIpCgVub3RlcxgCIAMoCzIaLmFnZW50bWVzaC52MS5HdWlkYW5jZU5vdGUSDgoGc2NvcGVzGAMgAygJEhMKC3VucmVhY2hhYmxlGAQgASgIIokBChJTZXRHdWlkYW5jZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVzY29wZRgCIAEoCRIMCgRib2R5GAMgASgJEg4KBmFwcGVuZBgEIAEoCBIRCgNkaXIYBSABKAlCBJi1GAESCgoCYnkYBiABKAkiUAoTU2V0R3VpZGFuY2VSZXNwb25zZRIoCgRub3RlGAEgASgLMhouYWdlbnRtZXNoLnYxLkd1aWRhbmNlTm90ZRIPCgdjaGFuZ2VkGAIgASgIIkUKEkd1aWRhbmNlTG9nUmVxdWVzdBINCgVzY29wZRgBIAEoCRIRCgNkaXIYAiABKAlCBJi1GAESDQoFbGltaXQYAyABKAUiRgoTR3VpZGFuY2VMb2dSZXNwb25zZRIvCgh2ZXJzaW9ucxgBIAMoCzIdLmFnZW50bWVzaC52MS5HdWlkYW5jZVZlcnNpb24ifwoVUmV2ZXJ0R3VpZGFuY2VSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDwoHdmVyc2lvbhgCIAEoAxIKCgJieRgDIAEoCRINCgVzY29wZRgEIAEoCRIRCgNkaXIYBSABKAlCBJi1GAEiUwoWUmV2ZXJ0R3VpZGFuY2VSZXNwb25zZRIoCgRub3RlGAEgASgLMhouYWdlbnRtZXNoLnYxLkd1aWRhbmNlTm90ZRIPCgdjaGFuZ2VkGAIgASgIYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChthZ2VudG1lc2gvdjEvZ3VpZGFuY2UucHJvdG8SDGFnZW50bWVzaC52MSKAAQoMR3VpZGFuY2VOb3RlEg0KBXNjb3BlGAEgASgJEgwKBGJvZHkYAiABKAkSLgoKdXBkYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXBkYXRlZF9ieRgEIAEoCRIPCgd2ZXJzaW9uGAUgASgDInwKD0d1aWRhbmNlVmVyc2lvbhIKCgJpZBgBIAEoAxINCgVzY29wZRgCIAEoCRIMCgRib2R5GAMgASgJEgoKAmJ5GAQgASgJEiYKAmF0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRkaWZmGAYgASgJInAKEkdldEd1aWRhbmNlUmVxdWVzdBIRCgNkaXIYASABKAlCBJi1GAESDAoEa2luZBgCIAEoCRINCgVtb2RlbBgDIAEoCRIMCgRwYXJ0GAQgASgJEg4KBnNjb3BlcxgFIAMoCRIMCgRsaXN0GAYgASgIInMKE0dldEd1aWRhbmNlUmVzcG9uc2USDAoEdGV4dBgBIAEoCRIpCgVub3RlcxgCIAMoCzIaLmFnZW50bWVzaC52MS5HdWlkYW5jZU5vdGUSDgoGc2NvcGVzGAMgAygJEhMKC3VucmVhY2hhYmxlGAQgASgIIokBChJTZXRHdWlkYW5jZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVzY29wZRgCIAEoCRIMCgRib2R5GAMgASgJEg4KBmFwcGVuZBgEIAEoCBIRCgNkaXIYBSABKAlCBJi1GAESCgoCYnkYBiABKAkiYQoTU2V0R3VpZGFuY2VSZXNwb25zZRIoCgRub3RlGAEgASgLMhouYWdlbnRtZXNoLnYxLkd1aWRhbmNlTm90ZRIUCgdjaGFuZ2VkGAIgASgISACIAQFCCgoIX2NoYW5nZWQiRQoSR3VpZGFuY2VMb2dSZXF1ZXN0Eg0KBXNjb3BlGAEgASgJEhEKA2RpchgCIAEoCUIEmLUYARINCgVsaW1pdBgDIAEoBSJGChNHdWlkYW5jZUxvZ1Jlc3BvbnNlEi8KCHZlcnNpb25zGAEgAygLMh0uYWdlbnRtZXNoLnYxLkd1aWRhbmNlVmVyc2lvbiJ/ChVSZXZlcnRHdWlkYW5jZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIPCgd2ZXJzaW9uGAIgASgDEgoKAmJ5GAMgASgJEg0KBXNjb3BlGAQgASgJEhEKA2RpchgFIAEoCUIEmLUYASJkChZSZXZlcnRHdWlkYW5jZVJlc3BvbnNlEigKBG5vdGUYASABKAsyGi5hZ2VudG1lc2gudjEuR3VpZGFuY2VOb3RlEhQKB2NoYW5nZWQYAiABKAhIAIgBAUIKCghfY2hhbmdlZGIGcHJvdG8z", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * The guidance of one scope.
@@ -274,11 +274,12 @@ export type SetGuidanceResponse = Message<"agentmesh.v1.SetGuidanceResponse"> & 
   note?: GuidanceNote | undefined;
 
   /**
-   * False when the text was already that: no version was made.
+   * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+   * changed, since a notice for a change that wasn't one is the lesser fault.
    *
-   * @generated from field: bool changed = 2;
+   * @generated from field: optional bool changed = 2;
    */
-  changed: boolean;
+  changed?: boolean | undefined;
 };
 
 /**
@@ -392,11 +393,11 @@ export type RevertGuidanceResponse = Message<"agentmesh.v1.RevertGuidanceRespons
   note?: GuidanceNote | undefined;
 
   /**
-   * False when the scope's text was already that version's: no version was made.
+   * False when the scope's text was already that version's: no version was made. Absent from an older host: read it as changed.
    *
-   * @generated from field: bool changed = 2;
+   * @generated from field: optional bool changed = 2;
    */
-  changed: boolean;
+  changed?: boolean | undefined;
 };
 
 /**

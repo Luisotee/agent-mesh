@@ -68,10 +68,24 @@ public  final class SetGuidanceResponse extends
   private boolean changed_;
   /**
    * <pre>
-   * False when the text was already that: no version was made.
+   * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+   * changed, since a notice for a change that wasn't one is the lesser fault.
    * </pre>
    *
-   * <code>bool changed = 2 [json_name = "changed"];</code>
+   * <code>optional bool changed = 2 [json_name = "changed"];</code>
+   * @return Whether the changed field is set.
+   */
+  @java.lang.Override
+  public boolean hasChanged() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+   * changed, since a notice for a change that wasn't one is the lesser fault.
+   * </pre>
+   *
+   * <code>optional bool changed = 2 [json_name = "changed"];</code>
    * @return The changed.
    */
   @java.lang.Override
@@ -80,25 +94,27 @@ public  final class SetGuidanceResponse extends
   }
   /**
    * <pre>
-   * False when the text was already that: no version was made.
+   * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+   * changed, since a notice for a change that wasn't one is the lesser fault.
    * </pre>
    *
-   * <code>bool changed = 2 [json_name = "changed"];</code>
+   * <code>optional bool changed = 2 [json_name = "changed"];</code>
    * @param value The changed to set.
    */
   private void setChanged(boolean value) {
-    
+    bitField0_ |= 0x00000002;
     changed_ = value;
   }
   /**
    * <pre>
-   * False when the text was already that: no version was made.
+   * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+   * changed, since a notice for a change that wasn't one is the lesser fault.
    * </pre>
    *
-   * <code>bool changed = 2 [json_name = "changed"];</code>
+   * <code>optional bool changed = 2 [json_name = "changed"];</code>
    */
   private void clearChanged() {
-
+    bitField0_ = (bitField0_ & ~0x00000002);
     changed_ = false;
   }
 
@@ -248,10 +264,24 @@ public  final class SetGuidanceResponse extends
 
     /**
      * <pre>
-     * False when the text was already that: no version was made.
+     * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+     * changed, since a notice for a change that wasn't one is the lesser fault.
      * </pre>
      *
-     * <code>bool changed = 2 [json_name = "changed"];</code>
+     * <code>optional bool changed = 2 [json_name = "changed"];</code>
+     * @return Whether the changed field is set.
+     */
+    @java.lang.Override
+    public boolean hasChanged() {
+      return instance.hasChanged();
+    }
+    /**
+     * <pre>
+     * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+     * changed, since a notice for a change that wasn't one is the lesser fault.
+     * </pre>
+     *
+     * <code>optional bool changed = 2 [json_name = "changed"];</code>
      * @return The changed.
      */
     @java.lang.Override
@@ -260,10 +290,11 @@ public  final class SetGuidanceResponse extends
     }
     /**
      * <pre>
-     * False when the text was already that: no version was made.
+     * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+     * changed, since a notice for a change that wasn't one is the lesser fault.
      * </pre>
      *
-     * <code>bool changed = 2 [json_name = "changed"];</code>
+     * <code>optional bool changed = 2 [json_name = "changed"];</code>
      * @param value The changed to set.
      * @return This builder for chaining.
      */
@@ -274,10 +305,11 @@ public  final class SetGuidanceResponse extends
     }
     /**
      * <pre>
-     * False when the text was already that: no version was made.
+     * False when the text was already that: no version was made. Absent from a host older than this field: read it as
+     * changed, since a notice for a change that wasn't one is the lesser fault.
      * </pre>
      *
-     * <code>bool changed = 2 [json_name = "changed"];</code>
+     * <code>optional bool changed = 2 [json_name = "changed"];</code>
      * @return This builder for chaining.
      */
     public Builder clearChanged() {
@@ -308,7 +340,7 @@ public  final class SetGuidanceResponse extends
           };
           java.lang.String info =
               "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0007";
+              "\u1007\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

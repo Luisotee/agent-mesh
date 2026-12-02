@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -543,8 +544,8 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 	if forwarded {
 		d.refreshKnowledgeSoon()
 	} else {
-		out = &v1.SetGuidanceResponse{Changed: true}
-		_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetGuidanceProcedure, out, func(t *store.Tx) error {
+		out = &v1.SetGuidanceResponse{Changed: proto.Bool(true)}
+		_, err = d.writeRedacted(ctx, m.Meta, agentmeshv1connect.MeshServiceSetGuidanceProcedure, out, func(t *store.Tx) error {
 			old, err := t.Reader.GetGuidance(scope)
 			if err != nil && !errors.Is(err, store.ErrNotFound) {
 				return err
@@ -564,7 +565,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 					return failedPrecondition("the store holds guidance for %d scopes already", guidanceMaxScopes)
 				}
 			} else if old.Body == next {
-				out.Note, out.Changed = old, false // nothing changed: no version, no notice
+				out.Note, out.Changed = old, proto.Bool(false) // nothing changed: no version, no notice
 				return nil
 			}
 			n, err := t.PutGuidance(scope, next, by, guidanceKeepVersions)
@@ -575,13 +576,13 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 			_, err = t.AppendEvent(&v1.Event{Payload: &v1.Event_KnowledgeChanged{KnowledgeChanged: &v1.KnowledgeChanged{
 				Kind: "guidance", Name: scope, Deleted: next == ""}}})
 			return err
-		})
+		}, storedUnchanged)
 		if err != nil {
 			return nil, err
 		}
 		d.syncRulesBlocks(ctx)
 	}
-	if out.Changed {
+	if guidanceChanged(out.Changed) {
 		d.tellGuidanceChange(ctx, who, scope, "changed")
 	}
 	return connect.NewResponse(out), nil
@@ -596,6 +597,25 @@ func checkGuidanceSize(scope, body string) error {
 		return invalid("a repo or group note is at most %d bytes (this is %d)", guidanceNoteMax, len(body))
 	}
 	return nil
+}
+
+// guidanceChanged reads a response's `changed`: an absent field (a home older than the field) counts as changed.
+func guidanceChanged(c *bool) bool { return c == nil || *c }
+
+// storedUnchanged is what a guidance write records for its mutation id: the response with `changed` false, so a replay
+// (this host's or, for a forwarded change, the home's) answers "no change" and tells the user nothing a second time.
+func storedUnchanged(m proto.Message) proto.Message {
+	switch r := m.(type) {
+	case *v1.SetGuidanceResponse:
+		c := proto.Clone(r).(*v1.SetGuidanceResponse)
+		c.Changed = proto.Bool(false)
+		return c
+	case *v1.RevertGuidanceResponse:
+		c := proto.Clone(r).(*v1.RevertGuidanceResponse)
+		c.Changed = proto.Bool(false)
+		return c
+	}
+	return m
 }
 
 // tellGuidanceChange tells the user that an agent changed their guidance (a change of the user's own is not news).
@@ -700,8 +720,8 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 	if forwarded {
 		d.refreshKnowledgeSoon()
 	} else {
-		out = &v1.RevertGuidanceResponse{Changed: true}
-		_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceRevertGuidanceProcedure, out, func(t *store.Tx) error {
+		out = &v1.RevertGuidanceResponse{Changed: proto.Bool(true)}
+		_, err = d.writeRedacted(ctx, m.Meta, agentmeshv1connect.MeshServiceRevertGuidanceProcedure, out, func(t *store.Tx) error {
 			v, err := t.Reader.GuidanceVersion(m.Version)
 			if errors.Is(err, store.ErrNotFound) {
 				return notFound("no guidance version %d (`mesh guidance log`)", m.Version)
@@ -713,7 +733,7 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 				return invalid("version %d is of %s, not %s", m.Version, v.Scope, scope)
 			}
 			if cur, err := t.Reader.GetGuidance(scope); err == nil && cur.Body == v.Body || errors.Is(err, store.ErrNotFound) && v.Body == "" {
-				out.Note, out.Changed = cur, false // already that text: no version, no notice
+				out.Note, out.Changed = cur, proto.Bool(false) // already that text: no version, no notice
 				return nil
 			}
 			n, err := t.PutGuidance(scope, v.Body, fmt.Sprintf("%s, revert to #%d", by, m.Version), guidanceKeepVersions)
@@ -724,13 +744,13 @@ func (d *Daemon) RevertGuidance(ctx context.Context, req *connect.Request[v1.Rev
 			_, err = t.AppendEvent(&v1.Event{Payload: &v1.Event_KnowledgeChanged{KnowledgeChanged: &v1.KnowledgeChanged{
 				Kind: "guidance", Name: scope, Deleted: v.Body == ""}}})
 			return err
-		})
+		}, storedUnchanged)
 		if err != nil {
 			return nil, err
 		}
 		d.syncRulesBlocks(ctx)
 	}
-	if out.Changed {
+	if guidanceChanged(out.Changed) {
 		d.tellGuidanceChange(ctx, who, scope, fmt.Sprintf("reverted (to #%d)", m.Version))
 	}
 	return connect.NewResponse(out), nil
