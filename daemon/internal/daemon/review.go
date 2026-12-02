@@ -297,7 +297,11 @@ func (d *Daemon) openCodeAvailable(r store.Reader, tier, top, freeOff string) (b
 		return false, "" // a tier or profile OpenCode has none of (a cross-kind profile): not for this slot
 	}
 	expanded := d.expandChain(opencode.Kind, chain)
-	chain = d.allowGoChain(r, d.reviewChain(opencode.Kind, expanded))
+	chain = d.reviewChain(opencode.Kind, expanded)
+	if tier == "strong" {
+		chain = d.dropFreeKeepPaid(chain)
+	}
+	chain = d.allowGoChain(r, chain)
 	if len(chain) == 0 {
 		if len(expanded) > 0 {
 			return false, fmt.Sprintf("every model of the opencode %s tier is an OpenCode Go model not in `opencode.go_models`", tier)
@@ -741,6 +745,8 @@ func (d *Daemon) summary(r store.Reader, a *v1.Ask) string {
 	for _, m := range a.Members {
 		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
 			fmt.Fprintf(&b, "- %s (%s): answered\n", m.Name, m.Kind)
+		} else if m.Type == "partial" {
+			fmt.Fprintf(&b, "- %s (%s): PARTIAL, read it before you judge: %s\n", m.Name, m.Kind, m.Line)
 		} else if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST {
 			fmt.Fprintf(&b, "- %s (%s): %s\n", m.Name, m.Kind, lostLine(m))
 		} else {

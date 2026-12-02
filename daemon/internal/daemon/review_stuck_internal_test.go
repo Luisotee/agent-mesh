@@ -53,3 +53,19 @@ func TestMemberTroubleSeparatesAQuietReviewerFromOneInALongToolCall(t *testing.T
 		t.Errorf("checks off: %q", why)
 	}
 }
+
+// A strong-tier review never walks to a free model while a paid one is in its chain; with no paid one it keeps the
+// chain as it is.
+func TestAStrongReviewsChainDropsFreeModelsWhileAPaidOneIsLeft(t *testing.T) {
+	t.Parallel()
+	d := &Daemon{rt: &runtime{}}
+	d.rt.openCode.freeModels = []string{"opencode/big-pickle"}
+	got := d.dropFreeKeepPaid([]string{"opencode/iceman-free", "opencode-go/deepseek-v4.1-flash", "opencode/big-pickle", "opencode/flint-40b-free"})
+	if len(got) != 1 || got[0] != "opencode-go/deepseek-v4.1-flash" {
+		t.Errorf("paid kept: %v", got)
+	}
+	only := []string{"opencode/iceman-free", "opencode/big-pickle"}
+	if got := d.dropFreeKeepPaid(only); len(got) != 2 {
+		t.Errorf("only free models: %v, want the chain unchanged", got)
+	}
+}
