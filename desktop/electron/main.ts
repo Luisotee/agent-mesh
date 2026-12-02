@@ -206,7 +206,7 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-/** Every five minutes, one line of the app's memory in `<userData>/metrics.jsonl` (see `metrics.ts`). */
+/** Every minute, one line of the app's memory in `<userData>/metrics.jsonl` (see `metrics.ts`). */
 function startMetrics(): void {
   const file = path.join(app.getPath('userData'), 'metrics.jsonl')
   const sample = async (): Promise<void> => {
@@ -219,10 +219,10 @@ function startMetrics(): void {
       private: p.memory?.privateBytes ?? 0,
       cpu: p.cpu?.percentCPUUsage ?? 0,
     }))
-    appendMetrics(file, metricsLine(new Date().toISOString(), apps, renderer))
+    appendMetrics(file, metricsLine(new Date().toISOString(), apps, renderer, app.getVersion()))
   }
   void sample()
-  const timer = setInterval(() => void sample(), 5 * 60_000)
+  const timer = setInterval(() => void sample(), 60_000)
   timer.unref?.()
 }
 
