@@ -1439,6 +1439,50 @@ public  final class Ask extends
 
   }
 
+  public static final int SECURITY_FIELD_NUMBER = 27;
+  private boolean security_;
+  /**
+   * <pre>
+   * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+   * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
+   * until its findings are judged.
+   * </pre>
+   *
+   * <code>bool security = 27 [json_name = "security"];</code>
+   * @return The security.
+   */
+  @java.lang.Override
+  public boolean getSecurity() {
+    return security_;
+  }
+  /**
+   * <pre>
+   * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+   * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
+   * until its findings are judged.
+   * </pre>
+   *
+   * <code>bool security = 27 [json_name = "security"];</code>
+   * @param value The security to set.
+   */
+  private void setSecurity(boolean value) {
+    
+    security_ = value;
+  }
+  /**
+   * <pre>
+   * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+   * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
+   * until its findings are judged.
+   * </pre>
+   *
+   * <code>bool security = 27 [json_name = "security"];</code>
+   */
+  private void clearSecurity() {
+
+    security_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Ask parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3008,6 +3052,52 @@ public  final class Ask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+     * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
+     * until its findings are judged.
+     * </pre>
+     *
+     * <code>bool security = 27 [json_name = "security"];</code>
+     * @return The security.
+     */
+    @java.lang.Override
+    public boolean getSecurity() {
+      return instance.getSecurity();
+    }
+    /**
+     * <pre>
+     * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+     * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
+     * until its findings are judged.
+     * </pre>
+     *
+     * <code>bool security = 27 [json_name = "security"];</code>
+     * @param value The security to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecurity(boolean value) {
+      copyOnWrite();
+      instance.setSecurity(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
+     * It is no round of the PR's (it uses none of `review.rounds.&lt;size&gt;`), and the PR's outcome line stays NEEDS YOU
+     * until its findings are judged.
+     * </pre>
+     *
+     * <code>bool security = 27 [json_name = "security"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecurity() {
+      copyOnWrite();
+      instance.clearSecurity();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Ask)
   }
   @java.lang.Override
@@ -3053,13 +3143,14 @@ public  final class Ask extends
             "context_",
             "relayStep_",
             "relayOf_",
+            "security_",
           };
           java.lang.String info =
-              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\f\u0006\f\u0007\u0208\b\u0004\t\u0208\n\u0208\u000b" +
               "\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u001b\u0010\u0007\u0011\u0208\u0012\u0004" +
               "\u0013\u001b\u0014\u1009\u0000\u0015\u1009\u0001\u0016\u1009\u0002\u0017\u0007\u0018" +
-              "\u0208\u0019\u0004\u001a\u0208";
+              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

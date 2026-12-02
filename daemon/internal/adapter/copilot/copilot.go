@@ -68,6 +68,20 @@ func DenyRules() []string {
 	return rules
 }
 
+// SecretRules are the `--deny-tool` rules every agent runs under: no `read` or `write` of the daemon's secret paths
+// (adapter.SecretPaths: the key of the stored secrets, the scratch folders of brokered runs, the host links). A rule
+// with a path does not apply to a shell command (`copilot help permissions`), so `cat` is not stopped: this is the
+// file tools' guard, as the other CLIs' are.
+func SecretRules(env map[string]string) []string {
+	var rules []string
+	for _, p := range adapter.SecretPaths(env) {
+		for _, tool := range []string{"read", "write"} {
+			rules = append(rules, tool+"("+p+")", tool+"("+p+"/**)")
+		}
+	}
+	return rules
+}
+
 // KillRules are the `--deny-tool` rules every agent runs under: no kill by pattern (`pkill`, `killall`), which on a
 // shared host signals other sessions' processes too. Copilot fires no hooks, so a prefix rule is all it has: it
 // misses `kill $(pgrep …)`, which the protocol's rule covers (whether it matches `sudo pkill` or `/usr/bin/pkill` is not live-checked).
@@ -151,6 +165,9 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	argv := []string{bin}
 	for _, rule := range KillRules() {
+		argv = append(argv, "--deny-tool="+rule)
+	}
+	for _, rule := range SecretRules(m.Env) {
 		argv = append(argv, "--deny-tool="+rule)
 	}
 	if adapter.ReadOnly(m.Role) || m.DenyEdits {

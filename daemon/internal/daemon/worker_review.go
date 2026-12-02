@@ -140,7 +140,7 @@ func (d *Daemon) workerGuard(ctx context.Context, r store.Reader, actor *v1.Acto
 	if d.reviewByOf(r, self) == reviewByRoot {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"your parent runs the reviews of your PR (review.by or --reviews root): "+
-				"don't ask a round; report `done` and it starts them"))
+				"don't ask a round or a security review; report `done` (say in it if the PR is security-sensitive) and your parent starts them"))
 	}
 	if d.reviewByOf(r, self) == reviewByRelay && !relay {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
@@ -280,7 +280,7 @@ func workerRoundsUsed(r store.Reader, callerID, pr, except string) (int, error) 
 	}
 	n := 0
 	for _, a := range all {
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except {
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except || a.Security { // a security review is no round
 			continue
 		}
 		if a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 || !a.Collected && a.CallerId == callerID && !gaveNoReview(r, a) {
@@ -482,6 +482,9 @@ type gitFacts struct {
 	over       map[string]bool // by PR key, the PRs of its rounds that are merged or closed
 }
 
+// secAfterKey is the key of a PR's commits after its security review in the map commitsAfterReview returns.
+func secAfterKey(k string) string { return "security " + k }
+
 // commitsAfterReview reads, for each PR of the worker's that it asked a round on, the commits the PR's head has past
 // the head that round reviewed, and which of those PRs are over (merged or closed). The head is the one GitHub says now (the recorded row's is the last read's: a fix pushed
 // just before the `done` is what this is for), the row's when GitHub can't be read.
@@ -491,12 +494,19 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 	if err != nil {
 		return nil, nil
 	}
-	reviewed := map[string]*v1.Ask{} // the worker's newest round on each PR
+	reviewed := map[string]*v1.Ask{} // the worker's newest round on each PR, and under secAfterKey the newest security review of it, whoever asked
 	for _, a := range asks {
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.CallerId != self.Id || a.Pr == "" || a.Head == "" {
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Pr == "" || a.Head == "" {
 			continue
 		}
-		if k := prKey(a.Pr); reviewed[k] == nil || a.CreatedAt.AsTime().After(reviewed[k].CreatedAt.AsTime()) {
+		k := prKey(a.Pr)
+		switch {
+		case a.Security:
+			k = secAfterKey(k) // a security review is no round: it counts its own commits after
+		case a.CallerId != self.Id:
+			continue
+		}
+		if reviewed[k] == nil || a.CreatedAt.AsTime().After(reviewed[k].CreatedAt.AsTime()) {
 			reviewed[k] = a
 		}
 	}
@@ -513,7 +523,7 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 	defer cancel()
 	after, over = map[string]int{}, map[string]bool{}
 	for k, a := range reviewed {
-		p := recorded[k] // none for a PR no reader recorded, or one a clean read forgot
+		p := recorded[prKey(a.Pr)] // none for a PR no reader recorded, or one a clean read forgot
 		state, head := "", ""
 		if p != nil {
 			state, head = p.State, p.Head
@@ -527,7 +537,9 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 			}
 		}
 		if state == "merged" || state == "closed" {
-			over[k] = true
+			if !a.Security {
+				over[k] = true
+			}
 			continue
 		}
 		if head == "" || head == a.Head {
@@ -584,6 +596,14 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 		}
 		byPR[k] = append(byPR[k], a)
 	}
+	// A security review of a PR counts whoever asked it: the root asks it when the worker may not. They join each
+	// PR's line below, so the brief (no `done` to name the PR) and a `done` without the link see them too.
+	secOf := map[string][]*v1.Ask{}
+	for _, a := range asks {
+		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Security && a.CallerId != self.Id && a.Pr != "" {
+			secOf[prKey(a.Pr)] = append(secOf[prKey(a.Pr)], a)
+		}
+	}
 	sort.Strings(prOrder)
 	recorded := map[string]*v1.PullRequest{}
 	if prs, err := r.AgentPRs(self.Id); err == nil {
@@ -626,7 +646,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			return
 		}
 		done[k] = true
-		l, st := d.reviewOutcome(r, self, prNumberOf(u), u, byPR[k], recorded[k], facts.after[k])
+		l, st := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)])
 		outs = append(outs, outcome{l, st})
 	}
 	for _, u := range urls {
@@ -679,26 +699,33 @@ func (d *Daemon) reviewWord(r store.Reader, a *v1.Agent) string {
 
 // reviewOutcome is the line for one PR of a worker: SETTLED with what the reviews came to, or NEEDS YOU with what is
 // open. rounds are the asks the worker made of it (none: the rounds others asked are named), p its recorded row.
-func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after int) (string, string) {
+func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int) (string, string) {
 	head := "[mesh reviews] PR #" + number + ": "
 	checks := "checks none"
 	if p != nil && p.Checks != "" {
 		checks = "checks " + p.Checks
+	}
+	rounds, sec := securitySplit(rounds)
+	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
+	secWhy, secSettled := securityOutcome(self, url, sec, d.securityRequired(r, self, sec))
+	secNote := ""
+	if len(secWhy) > 0 {
+		secNote = "; " + strings.Join(secWhy, "; ")
 	}
 	if len(rounds) == 0 {
 		others, err := prAsksByKey(r, url)
 		var by []string
 		if err == nil {
 			for _, a := range others {
-				if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !slices.Contains(by, a.CallerName) {
+				if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Security && !slices.Contains(by, a.CallerName) {
 					by = append(by, a.CallerName)
 				}
 			}
 		}
 		if len(by) == 0 {
-			return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + ": ask it why, or start one yourself.", "needs you"
+			return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + ": ask it why, or start one yourself." + secNote, "needs you"
 		}
-		return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + " itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`).", "needs you"
+		return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + " itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`)." + secNote, "needs you"
 	}
 	sort.SliceStable(rounds, func(i, j int) bool { return rounds[i].CreatedAt.AsTime().Before(rounds[j].CreatedAt.AsTime()) })
 	last := rounds[len(rounds)-1]
@@ -706,7 +733,8 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	collecting := false
 	var findings, agreed, other, disagreed, declinedBlocking int32
 	steps := 0
-	for _, a := range rounds {
+	why = append(why, secWhy...)
+	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
 		if a.Status == v1.AskStatus_ASK_STATUS_OPEN && !collecting {
 			why = append(why, "a round is still collecting its answers")
 			collecting = true
@@ -716,10 +744,12 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			steps = int(a.RelayStep)
 		}
 		for _, v := range a.Verdicts {
-			findings += v.Agree + v.Other + v.Disagree
-			agreed += v.Agree
-			other += v.Other
-			disagreed += v.Disagree
+			if !a.Security { // a security review's findings are counted in its own fragment
+				findings += v.Agree + v.Other + v.Disagree
+				agreed += v.Agree
+				other += v.Other
+				disagreed += v.Disagree
+			}
 			// The author's own count stands until the root judges the reviewer's findings (its verdict replaces it).
 			if v.Judge == judgeAuthor && v.DeclinedBlocking > 0 {
 				declinedBlocking += v.DeclinedBlocking
@@ -789,6 +819,15 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		late = fmt.Sprintf("; %d commit(s) after the last reviewed head", after)
 	case after < 0:
 		late = "; the PR's head is not the last reviewed head (commits after it, count unknown)"
+	}
+	if secSettled != "" {
+		checks += "; " + secSettled
+		switch { // the review read the PR as it was then: the commits since are no news only because nobody read them
+		case secAfter > 0:
+			checks += fmt.Sprintf("; %d commit(s) after the security review", secAfter)
+		case secAfter < 0:
+			checks += "; the PR's head is not the one the security review read (commits after it, count unknown)"
+		}
 	}
 	return head + fmt.Sprintf("SETTLED: %s (%s); %d finding(s): %d agreed, %d other, %d disagreed (%d blocking declined); %s%s",
 		what, strings.Join(kinds, ", "), findings, agreed, other, disagreed, declinedBlocking, checks, late), "settled"

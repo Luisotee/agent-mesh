@@ -612,6 +612,32 @@ func (a *Adapter) externalPermission(env map[string]string, cwd, repo string, al
 	return perm, nil
 }
 
+// denySecretPaths adds the daemon's secret paths (adapter.SecretPaths) to the `read` and `edit` permissions of every
+// agent: the key of the stored secrets, the scratch folders of brokered runs and the host links. A rule has no `*`
+// allow before it (OpenCode takes the last match, and a `*` allow would lift its own default of denying `.env`), and
+// each path is spelled absolute and, for an edit, relative to the worktree, which is how OpenCode matches one. The
+// external-directory rule already refuses these paths outside the worktree: this one holds if that is ever relaxed.
+func denySecretPaths(perm map[string]any, cwd string, env map[string]string) {
+	paths := adapter.SecretPaths(env)
+	if len(paths) == 0 {
+		return
+	}
+	read := map[string]string{}
+	edit, _ := perm["edit"].(map[string]string)
+	if edit == nil {
+		edit = map[string]string{}
+	}
+	for _, p := range paths {
+		read[p], read[p+"/**"] = "deny", "deny"
+		edit[p], edit[p+"/**"] = "deny", "deny"
+		if rel, ok := relFrom(cwd, p); ok {
+			read[rel], read[rel+"/**"] = "deny", "deny"
+			edit[rel], edit[rel+"/**"] = "deny", "deny"
+		}
+	}
+	perm["read"], perm["edit"] = read, edit
+}
+
 // relFrom is d as OpenCode writes a path in an edit's permission pattern: relative to the worktree (cwd).
 func relFrom(cwd, d string) (string, bool) {
 	if cwd == "" || d == "" {
@@ -891,6 +917,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			cfg["mcp"] = servers
 		}
 	}
+	denySecretPaths(perm, m.Cwd, env)
 	cfg["permission"] = perm
 	// The guards are files of the installed share; a meshd with no share has no protocol for its agents either, so it is
 	// no real launch. Every agent's bash refuses a kill by pattern (kill-guard.js); a read-only or planning agent's also

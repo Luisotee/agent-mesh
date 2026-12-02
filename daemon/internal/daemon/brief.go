@@ -547,6 +547,9 @@ func (d *Daemon) reviewerRecord(r store.Reader) []string {
 			continue
 		}
 		for _, ask := range asks {
+			if ask.Security { // its verdicts judge a security review, not an ordinary one: not how a reviewer model reviews
+				continue
+			}
 			for _, v := range ask.Verdicts {
 				if v.At != nil && v.At.AsTime().Before(since) {
 					continue
