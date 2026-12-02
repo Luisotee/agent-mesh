@@ -4,6 +4,7 @@ package agentmesh.v1;
 
 import "agentmesh/v1/actor.proto";
 import "agentmesh/v1/ask.proto";
+import "agentmesh/v1/bugs.proto";
 import "agentmesh/v1/chat.proto";
 import "agentmesh/v1/commands.proto";
 import "agentmesh/v1/context.proto";
@@ -1345,6 +1346,41 @@ service MeshService {
       write: true
       cli: "knowledge-scan"
       summary: "Read a file for the knowledge store, with likely secrets hidden"
+    };
+  }
+
+  // Look for issues in agent-mesh's own tracker before reporting a bug in agent-mesh (the daemon, `mesh`, the
+  // protocol, the skills or the apps, never the repo an agent works on). Needs the user's `gh` login and the
+  // `bugs.report` setting.
+  rpc SearchBugs(SearchBugsRequest) returns (SearchBugsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE
+      ]
+      cli: "bug-search"
+      summary: "Search agent-mesh's own bug reports before reporting one"
+    };
+  }
+
+  // Report a bug in agent-mesh itself: the daemon redacts the fields, builds the issue from a fixed template, and
+  // comments on the matching report (by signature, or the `issue` given) or files a new one, under the user's `gh`
+  // login. Never blocks: an error or a skip is the answer, and the agent carries on.
+  rpc ReportBug(ReportBugRequest) returns (ReportBugResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "bug-report"
+      summary: "Report a bug in agent-mesh itself (searches first, comments or files)"
     };
   }
 

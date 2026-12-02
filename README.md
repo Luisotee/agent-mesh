@@ -159,6 +159,15 @@ One **mode** (`budget`, `balanced`, `quality`: `mesh mode`, per run, per repo or
 
 **Defaults and you.** What ships is generic: nothing in the repo names a person, a server or a favourite model. You personalise in three places, each outside the repo: the host's **settings** (the models and tiers that plan, review and execute, the reserve, the mode; `mesh set`), your **preferences file** (how you like to work, in your words: `~/.config/agent-mesh-user/PREFERENCES.md`, or whatever the `preferences.file` setting names), and, for your servers and notes, the **knowledge store** (`mesh knowledge`: hosts, services and notes the daemon keeps on one *home host* you choose, `knowledge.home`; other hosts of yours use it over the host link once you mark that link as yours, `mesh host own`, and a host you merely link gets nothing). Your **secrets** (ssh keys, tokens, key files) go in the same store, sealed on the home: agents use them (`mesh secret run`, `mesh ssh`) and never read them, and no call returns a value; what that stops, and what it does not, is in `daemon/README.md`. Every agent's first message names the preferences file, so the knowledge isn't locked in one agent's memory; Claude, agy and paid OpenCode models are also pointed at the store, free or unknown-cost models never are, and an agent that was told is not moved onto a free model. Settings belong to one host: a paired phone or desktop sees that host's, another host has its own. The setup agent (the app's first run) finds your existing files, memories and plans itself, asks only what it can't find, and turns things on when you say yes in its chat.
 
+## Bug reports
+
+When an agent of yours hits a bug in agent-mesh itself (the daemon, `mesh`, the protocol, a skill, an app, the installer; never your own repo), it can report it on its own, and **this is on by default**. It first searches agent-mesh's public issues (`mesh bug search`), then adds a comment to the one that matches or files a new issue (`mesh bug report`), and carries on with its task.
+
+- **Under your own GitHub login.** The daemon posts through your `gh` login, on `Luisotee/agent-mesh`. With no `gh` or no login, nothing is sent and nothing is queued.
+- **What goes in:** a fixed template: the part, the command, the error, what happened against what was expected, the agent-mesh version and commit, your OS and architecture, and the agent's CLI and role. The daemon redacts it first: likely secrets, your home, user name, host name, repo and agent names, addresses, emails and every URL but agent-mesh's own. The scan is a heuristic, not a promise; agents are told to describe agent-mesh's behaviour, never your task, code or conversation. `mesh bug report --dry-run` shows the exact text without posting it.
+- **Limits per host:** 15 new issues and 40 comments a day, and one post per bug a week. You are told in the run each time something is posted (with the link), and the first time how to turn it off.
+- **Turn it off:** `mesh set --key bugs.report --value false` (or the host's settings screen), or set `DO_NOT_TRACK=1` in meshd's environment. Off means no call to GitHub at all, search included.
+
 ## Docs
 
 - [`daemon/README.md`](daemon/README.md): the daemon's reference: layout, installing, behaviour, settings, the protocol.
@@ -171,7 +180,7 @@ One **mode** (`budget`, `balanced`, `quality`: `mesh mode`, per run, per repo or
 ## Development
 
 ```bash
-daemon/scripts/check.sh       # buf, gofmt, vet, go test -race and the Python suite; desktop/ and android/ have their own check.sh
+scripts/check.sh              # lint, format, generated code current and compile of each part the branch touches (about a minute); no test suite
 uvx pytest -q tests           # install.sh, the plugin, the rules files, the release scripts; go, systemctl and herdr are stubbed
 scripts/release.sh --version v0.0.0-test --no-sign --allow-dirty --out dist   # a local test build; see docs/releases.md
 ```
