@@ -521,6 +521,10 @@ func TestTheFooterNamesWhoAskedTheRoundsOfAPRTheWorkerDidNot(t *testing.T) {
 	if !strings.Contains(got, a.worker.Name+" asked no review round itself; rounds of it were asked by "+a.lead.Name) {
 		t.Errorf("rounds the root asked: %s", got)
 	}
+	// A round the root asked is not the worker's to repeat: it gets no notice to ask one.
+	if got := a.infoTo(t, a.worker.Id); got != "" {
+		t.Errorf("a notice to the worker though the root asked the round: %q", got)
+	}
 	// An older PR of a reused worker is recorded; the done names a new one with no round on it at all.
 	err := a.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
 		return tx.PutAgentPR(&v1.PullRequest{AgentId: a.worker.Id, Url: strings.TrimSuffix(a.pr.url(), "7") + "6", Number: 6})
