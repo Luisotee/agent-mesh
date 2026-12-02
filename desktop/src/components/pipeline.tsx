@@ -98,12 +98,12 @@ export function NeedsYou({ host, items }: { host: HostRuntime; items: Waiting[] 
 function Track({ row }: { row: PipelineRow }) {
   const tone = TONE[row.tone]
   return (
-    <ol className="flex items-start" aria-label={`${row.steps.join(', ')}: ${row.at >= row.steps.length ? 'all passed' : `now at ${row.steps[row.at]}`}`}>
+    <span role="list" className="flex items-start" aria-label={`${row.steps.join(', ')}: ${row.at >= row.steps.length ? 'all passed' : `now at ${row.steps[row.at]}`}`}>
       {row.steps.map((step, i) => {
         const passed = i < row.at
         const current = i === row.at
         return (
-          <li key={step} aria-current={current ? 'step' : undefined} className="relative flex min-w-0 flex-1 flex-col items-center">
+          <span role="listitem" key={step} aria-current={current ? 'step' : undefined} className="relative flex min-w-0 flex-1 flex-col items-center">
             {i > 0 && <span aria-hidden className={cn('absolute right-1/2 top-[7px] h-px w-full', i <= row.at ? tone.bg : 'bg-border')} />}
             <span
               aria-hidden
@@ -117,10 +117,10 @@ function Track({ row }: { row: PipelineRow }) {
             </span>
             <span className={cn('mt-0.5 truncate text-xs', current ? cn('font-semibold', tone.text) : passed ? 'text-foreground' : 'text-muted-foreground')}>{step}</span>
             <span className="sr-only">{passed ? ', passed' : current ? ', now' : ', to come'}</span>
-          </li>
+          </span>
         )
       })}
-    </ol>
+    </span>
   )
 }
 
@@ -187,9 +187,9 @@ export function PipelineRows({ host, pipeline, openId }: { host: HostRuntime; pi
       {recent.length > 0 && (
         <ul aria-label="Merged" className="mt-1.5 space-y-0.5 px-1.5">
           {recent.map((m) => (
-            <li key={m.url} className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <li key={m.url || `${m.agentId}#${m.number}`} className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               <Check aria-hidden className={cn('size-3 shrink-0', TONE.merged.text)} />
-              <button type="button" onClick={() => window.desktop?.openExternal(m.url)} className="shrink-0 rounded text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">#{m.number} merged</button>
+              <button type="button" disabled={!m.url} onClick={() => window.desktop?.openExternal(m.url)} className="shrink-0 rounded text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">#{m.number} merged</button>
               <span className="truncate">{m.title}</span>
             </li>
           ))}

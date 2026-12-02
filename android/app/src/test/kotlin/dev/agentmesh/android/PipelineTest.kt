@@ -61,7 +61,7 @@ class PipelineTest {
         assertEquals(Triple("Ready to merge", 4, Tone.Review), word(pr(checks = "pass")))
         assertEquals("Held by you", word(pr(checks = "pass", held = true)).first)
         assertEquals(Triple("Checks", 3, Tone.Checks), word(pr(checks = "pending")))
-        assertEquals("Checks failing", word(pr(checks = "failing")).first)
+        assertEquals(Triple("Checks failing", 3, Tone.Failed), word(pr(checks = "failing")))
         assertEquals("Ready to merge", word(pr(checks = "pass"), AgentStage.AGENT_STAGE_UNSPECIFIED).first)
     }
 

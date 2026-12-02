@@ -149,8 +149,11 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
       doing = [`#${pr!.number}`, pr!.checks && `checks ${pr!.checks}`].filter(Boolean).join(' · ')
     }
   }
-  const tone: RowTone = stage === 'done' || !stage ? (at === MERGE ? 'review' : 'checks') : stage
-  return { ...base, kind: 'change', steps: CHANGE_STEPS, at, tone, word, doing, rank: stage === 'done' || !stage ? 1 : rank }
+  const resting = stage === 'done' || !stage
+  // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
+  const failing = resting && pr?.checks === 'failing'
+  const tone: RowTone = failing ? 'failed' : resting ? (at === MERGE ? 'review' : 'checks') : stage
+  return { ...base, kind: 'change', steps: CHANGE_STEPS, at, tone, word, doing, rank: failing ? STAGE_RANK.failed : resting ? 1 : rank }
 }
 
 /** The pipeline of a run from its overview; `repo` is the run's project, which short names drop from a worker's name. */
@@ -166,8 +169,10 @@ export function pipelineOf(o: RunOverview, repo: string): Pipeline {
   const recent: MergedRow[] = []
   const listed = new Set<string>()
   const add = (agentId: string, title: string, pr: PullRequest) => {
-    if (listed.has(pr.url)) return
-    listed.add(pr.url)
+    // Keyed on the URL, else the agent and number: two merged pull requests with no URL are two.
+    const key = pr.url || `${pr.agentId}#${pr.number}`
+    if (listed.has(key)) return
+    listed.add(key)
     recent.push({ agentId, title, number: pr.number, url: pr.url })
   }
   for (const p of o.donePrs) {
