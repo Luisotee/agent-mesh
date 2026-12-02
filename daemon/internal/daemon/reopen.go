@@ -1782,8 +1782,9 @@ func (d *Daemon) finishReopen(ctx context.Context, agentID string, r *v1.Reopen,
 		// The state is what the new process's hooks made it: it was set STARTING before the launch.
 		a.TerminalId, a.Model, a.Effort, a.DenyEdits = tid, r.Model, r.Effort, r.DenyEdits
 		a.Archived = false // its worktree was made again before the launch
-		// The old process's doorbells it never read are the new one's to be rung for.
-		if err := undeliverLost(tx, a.Id); err != nil {
+		// The old process's doorbells it never read are the new one's to be rung for, and so is any other unread mail:
+		// this process has never been rung for it, however long ago the old one was told.
+		if err := undeliverAllUnread(tx, a.Id); err != nil {
 			return err
 		}
 		if plan != nil && plan.SessionId != "" {
