@@ -2,7 +2,6 @@ import { ChevronDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { switchAgent } from '@/actions'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
@@ -76,7 +75,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
             {pending ? (
               <span className="flex items-center gap-1">
                 <VendorIcon kind={agent.kind} vendor={modelVendor(agent.kind, agent.model)} />
-                <Chip className="text-state-needs">{pendingLabel(agent)}</Chip>
+                <span className="text-state-needs">{pendingLabel(agent)}</span>
               </span>
             ) : (
               <ModelBadge kind={agent.kind} model={agent.model} effort={agent.effort} />

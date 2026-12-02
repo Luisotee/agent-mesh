@@ -1,8 +1,9 @@
 import { compareMessages } from './order'
 import { isLead } from './derive'
 import { AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
-import type { AgentWait, Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
+import { WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 import { NEW_FOR_MS, tabKey, type WorkspaceState } from './workspace'
+import { helpersOf, STAGE_RANK, stageOf, type Stage, type StageFacts } from './stage'
 
 /** What the dock needs of one host: its runs, agents and the messages the app has seen. */
 export interface HostView {
@@ -36,15 +37,32 @@ export interface Tile {
   waiting: boolean
   /** What the agent waits on while it is idle, as the host says: worded on the tile, and a background job or a declared wait keeps it live. */
   wait?: AgentWait
+  /** Where the agent is in its work (see `stage.ts`); none while it rests. */
+  stage?: Stage
+  /** What the stage was read from: also what its word links to and says. */
+  facts: StageFacts
+  /** The newest plan the agent sent, for the Planning link. */
+  plan?: Message
+  /** The repo of the run's lead: a card names its agent's repo only when it differs. */
+  leadRepo?: string
+  /** When the agent reported done or failed, in the host's clock (ms); 0 with no report. */
+  reportAt: number
 }
+
+/** A tile whose agent reported done leaves the dock after this long; Watch all keeps listing it. */
+export const DONE_LEAVES_MS = 60_000
+
+/** Whether a done card has been done long enough to leave the dock. */
+export const doneLong = (t: Pick<Tile, 'stage' | 'reportAt' | 'clockSkewMs'>, now: number): boolean => t.stage === 'done' && t.reportAt > 0 && now + t.clockSkewMs - t.reportAt > DONE_LEAVES_MS
 
 const alive = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
 const at = (a: Agent) => Number(a.lastActivity?.seconds ?? 0n) * 1000 + Math.floor((a.lastActivity?.nanos ?? 0) / 1e6)
+const msgAt = (m: Message) => Number(m.createdAt?.seconds ?? 0n) * 1000 + Math.floor((m.createdAt?.nanos ?? 0) / 1e6)
 const born = (a: Agent) => Number(a.createdAt?.seconds ?? 0n) * 1000 + Math.floor((a.createdAt?.nanos ?? 0) / 1e6)
 
 /**
- * A tile per live agent of the open runs on every host, newest agent first. The order never changes with what an agent does
- * (a tile that moved under the cursor was the complaint): what needs the user glows, and a new tile is marked. A tile the user
+ * A tile per live agent of the open runs on every host, the most urgent first (Needs you, then Review and Checks, then Building
+ * and Planning), the newest agent first within one stage. What needs the user glows, and a new tile is marked. A tile the user
  * dismissed stays away until the agent's state changes.
  */
 export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles' | 'dismissed'>, now: number): Tile[] {
@@ -56,13 +74,30 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
       const had = from ? lastSent.get(from) : undefined
       if (from && (!had || compareMessages(had, m) < 0)) lastSent.set(from, m)
     }
+    // Each agent's report for its current task (done or failed, until a task or an answer comes after it) and its newest plan.
+    const reports = new Map<string, Message>()
+    const plans = new Map<string, Message>()
+    for (const m of [...Object.values(h.messages)].sort(compareMessages)) {
+      if (m.toId && (m.type === MessageType.TASK || m.type === MessageType.ANSWER)) reports.delete(m.toId)
+      const from = m.from?.id
+      if (!from) continue
+      if (m.type === MessageType.DONE || m.type === MessageType.FAILED) reports.set(from, m)
+      else if (m.type === MessageType.PLAN) plans.set(from, m)
+    }
+    const leadRepo = new Map<string, string>()
+    for (const a of Object.values(h.agents)) if (isLead(a) && !leadRepo.has(a.runId)) leadRepo.set(a.runId, a.repo)
     const waiting = new Set((h.waitingAll ?? []).map((w) => w.agentId))
+    // What waits on the user, per agent: a plan, a question or a tool prompt (a pull request to merge is no stage).
+    const asks = new Map<string, WaitingRow>()
+    for (const w of h.waitingAll ?? []) if (w.forUser && w.kind !== WaitingKind.PR && !asks.has(w.agentId)) asks.set(w.agentId, w)
     for (const a of Object.values(h.agents)) {
       const run = h.runs[a.runId]
       if (!alive(a) || (run && run.status === RunStatus.CLOSED)) continue
       const key = tabKey({ hostId: h.hostId, agentId: a.id })
       if (key in ws.dismissed && ws.dismissed[key] === a.state) continue
       const marked = ws.newTiles[key]
+      const report = reports.get(a.id)
+      const facts: StageFacts = { ask: asks.get(a.id), wait: h.agentWaits?.[a.id], report, helpers: helpersOf(a, Object.values(h.agents)) }
       tiles.push({
         key,
         hostId: h.hostId,
@@ -75,10 +110,16 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
         lastSent: lastSent.get(a.id),
         waiting: waiting.has(a.id),
         wait: h.agentWaits?.[a.id],
+        stage: stageOf(a, facts),
+        facts,
+        plan: plans.get(a.id),
+        leadRepo: leadRepo.get(a.runId),
+        reportAt: report ? msgAt(report) : 0,
       })
     }
   }
-  return tiles.sort((x, y) => born(y.agent) - born(x.agent) || x.agent.name.localeCompare(y.agent.name))
+  // Most urgent first (what needs the user, then what is on its way to them, then what works); the newest agent first within one.
+  return tiles.sort((x, y) => STAGE_RANK[x.stage ?? 'none'] - STAGE_RANK[y.stage ?? 'none'] || born(y.agent) - born(x.agent) || x.agent.name.localeCompare(y.agent.name))
 }
 
 /**
@@ -97,7 +138,14 @@ export function sameTile(a: Tile, b: Tile): boolean {
     a.activity === b.activity &&
     a.lastSent === b.lastSent &&
     a.waiting === b.waiting &&
-    a.wait === b.wait
+    a.wait === b.wait &&
+    a.stage === b.stage &&
+    a.plan === b.plan &&
+    a.leadRepo === b.leadRepo &&
+    a.facts.ask === b.facts.ask &&
+    a.facts.report === b.facts.report &&
+    a.facts.helpers.length === b.facts.helpers.length &&
+    a.facts.helpers.every((h, i) => h === b.facts.helpers[i])
   )
 }
 

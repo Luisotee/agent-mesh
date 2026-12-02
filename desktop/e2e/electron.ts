@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright-core'
 
@@ -20,7 +20,7 @@ export interface App {
  * Starts the built app with a state dir for its one host (or none: a host list of its own, to add hosts to) and a user-data dir of its own, and drives it over the
  * Chrome DevTools Protocol. `--no-sandbox` is for the test machine only (WSL has no SUID helper for Chromium).
  */
-export async function launchApp(opts: { state?: string; home: string; /** Arguments after the flags, such as the pairing link that starts the app. */ args?: string[]; /** More environment for the app (a stand-in `wsl.exe`, say). */ env?: Record<string, string> }): Promise<App> {
+export async function launchApp(opts: { state?: string; home: string; /** The test made `home` for this app alone (not a host's): `stop()` removes it. */ ownsHome?: boolean; /** Arguments after the flags, such as the pairing link that starts the app. */ args?: string[]; /** More environment for the app (a stand-in `wsl.exe`, say). */ env?: Record<string, string> }): Promise<App> {
   const userData = path.join(opts.home, 'userData')
   const shellLog = path.join(opts.home, 'shell.log')
   mkdirSync(userData, { recursive: true })
@@ -77,6 +77,7 @@ export async function launchApp(opts: { state?: string; home: string; /** Argume
       await browser.close().catch(() => {})
       proc.kill('SIGTERM')
       await new Promise((r) => (proc.exitCode != null ? r(null) : proc.once('exit', r)))
+      if (opts.ownsHome) rmSync(opts.home, { recursive: true, force: true })
     },
   }
 }

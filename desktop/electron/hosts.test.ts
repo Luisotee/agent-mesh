@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { Hosts, toInfo, type Redeemed, type Redeemer } from './hosts'
 
 const FP = `sha256:${'ab'.repeat(32)}`
@@ -12,7 +12,15 @@ const redeemer = (log: string[] = []): Redeemer => async (l, deviceName): Promis
   log.push(`${l.route.hostId}:${l.token}:${deviceName}`)
   return { deviceId: 'dev_1', deviceName, token: `amt_${l.route.hostId}`, hostId: l.route.hostId, hostName: l.hostName, fingerprint: l.route.fingerprint }
 }
-const tmp = () => path.join(mkdtempSync(path.join(os.tmpdir(), 'amh-')), 'sub', 'hosts.json')
+const made: string[] = []
+const tmp = () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'amh-'))
+  made.push(dir)
+  return path.join(dir, 'sub', 'hosts.json')
+}
+afterAll(() => {
+  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true })
+})
 
 describe('Hosts', () => {
   it('saves a paired host privately and loads it again, with the token kept out of what the renderer sees', async () => {
