@@ -348,23 +348,13 @@ describe('a new run with autonomy of its own', () => {
 })
 
 describe('the side panel', () => {
-  it('lists the models the agent ran on, once it ran on more than one', async () => {
+  it('has no Model history or Files changed section, and never reads the history', async () => {
     const { host, client, wrap } = fixture()
     client.getAgent.mockResolvedValue(create(GetAgentResponseSchema, { modelHistory: [create(ModelSwapSchema, { model: 'opus', effort: 'high', why: 'spawned' }), create(ModelSwapSchema, { model: 'sonnet', effort: 'medium', why: 'plan approved' })] }))
     render(wrap(<SidePanel host={host} agentId="w1" />))
-    // Folded to its count until opened.
-    await userEvent.click(await screen.findByRole('button', { name: /Model history/ }))
-    const history = await screen.findByRole('list', { name: 'Model history' })
-    expect(within(history).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['opus · highspawned', 'sonnet · mediumplan approved'])
-    expect(lastReq(client.getAgent)).toMatchObject({ agent: 'w1' })
-  })
-
-  it('shows no history for a single model', async () => {
-    const { host, client, wrap } = fixture()
-    client.getAgent.mockResolvedValue(create(GetAgentResponseSchema, { modelHistory: [create(ModelSwapSchema, { model: 'opus', why: 'spawned' })] }))
-    render(wrap(<SidePanel host={host} agentId="w1" />))
-    await waitFor(() => expect(client.getAgent).toHaveBeenCalled())
-    expect(screen.queryByRole('list', { name: 'Model history' })).toBeNull()
+    await screen.findByRole('button', { name: /Details/ })
+    expect(screen.queryByRole('button', { name: /Model history/ })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Files changed' })).toBeNull()
   })
 })
 

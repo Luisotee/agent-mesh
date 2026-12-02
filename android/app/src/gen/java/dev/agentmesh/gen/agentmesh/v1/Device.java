@@ -341,6 +341,47 @@ public  final class Device extends
     bitField0_ = (bitField0_ & ~0x00000004);
   }
 
+  public static final int OWNED_FIELD_NUMBER = 7;
+  private boolean owned_;
+  /**
+   * <pre>
+   * For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+   * (`mesh host own`). Off by default.
+   * </pre>
+   *
+   * <code>bool owned = 7 [json_name = "owned"];</code>
+   * @return The owned.
+   */
+  @java.lang.Override
+  public boolean getOwned() {
+    return owned_;
+  }
+  /**
+   * <pre>
+   * For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+   * (`mesh host own`). Off by default.
+   * </pre>
+   *
+   * <code>bool owned = 7 [json_name = "owned"];</code>
+   * @param value The owned to set.
+   */
+  private void setOwned(boolean value) {
+    
+    owned_ = value;
+  }
+  /**
+   * <pre>
+   * For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+   * (`mesh host own`). Off by default.
+   * </pre>
+   *
+   * <code>bool owned = 7 [json_name = "owned"];</code>
+   */
+  private void clearOwned() {
+
+    owned_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Device parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -776,6 +817,49 @@ public  final class Device extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+     * (`mesh host own`). Off by default.
+     * </pre>
+     *
+     * <code>bool owned = 7 [json_name = "owned"];</code>
+     * @return The owned.
+     */
+    @java.lang.Override
+    public boolean getOwned() {
+      return instance.getOwned();
+    }
+    /**
+     * <pre>
+     * For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+     * (`mesh host own`). Off by default.
+     * </pre>
+     *
+     * <code>bool owned = 7 [json_name = "owned"];</code>
+     * @param value The owned to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOwned(boolean value) {
+      copyOnWrite();
+      instance.setOwned(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+     * (`mesh host own`). Off by default.
+     * </pre>
+     *
+     * <code>bool owned = 7 [json_name = "owned"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOwned() {
+      copyOnWrite();
+      instance.clearOwned();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Device)
   }
   @java.lang.Override
@@ -799,10 +883,11 @@ public  final class Device extends
             "createdAt_",
             "revokedAt_",
             "push_",
+            "owned_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u1009\u0002";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u1009\u0002\u0007\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

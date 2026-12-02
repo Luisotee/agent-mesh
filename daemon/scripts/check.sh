@@ -147,5 +147,6 @@ if [ -z "${SKIP_PYTEST:-}" ]; then
   run bash -c 'cd "$1" && exec uvx pytest -q tests' _ "$repo"
 fi
 
+gate_record_complete # every check passed: only now may the done marker and the record say so
 echo
 echo "check.sh: all passed"

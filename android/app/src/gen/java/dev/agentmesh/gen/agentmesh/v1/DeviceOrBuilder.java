@@ -93,4 +93,15 @@ public interface DeviceOrBuilder extends
    * @return The push.
    */
   dev.agentmesh.gen.agentmesh.v1.PushRegistration getPush();
+
+  /**
+   * <pre>
+   * For a paired host's link (class HOST): the user owns that host, so it may use this host's knowledge store
+   * (`mesh host own`). Off by default.
+   * </pre>
+   *
+   * <code>bool owned = 7 [json_name = "owned"];</code>
+   * @return The owned.
+   */
+  boolean getOwned();
 }

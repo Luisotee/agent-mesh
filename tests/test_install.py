@@ -489,21 +489,23 @@ def test_uninstall_reverses_the_install_and_keeps_both_state_dirs_and_the_users_
     assert all((s / "keep").read_text() == "runs" for s in states)
 
 
-def test_uninstall_also_removes_the_daemons_private_files_block_and_nothing_else(tmp_path):
+def test_uninstall_also_removes_the_daemons_knowledge_and_private_files_blocks_and_nothing_else(tmp_path):
     assert install(tmp_path).returncode == 0
     private = ("<!-- agent-mesh:private:begin (managed by meshd from the private.files setting) -->\n"
-               "## Private files\n\n- /srv/servers.md: my servers\n<!-- agent-mesh:private:end -->\n")
+               "## Private files\n\n- /srv/servers.md: my servers\n<!-- agent-mesh:private:end -->\n"
+               "\n<!-- agent-mesh:knowledge:begin (managed by meshd from the knowledge store) -->\n"
+               "## The user's servers and notes\n<!-- agent-mesh:knowledge:end -->\n")
     for rel in (".claude/CLAUDE.md", ".gemini/AGENTS.md"):
         f = tmp_path / rel
         f.write_text("# mine\n\nkeep me\n\n" + f.read_text() + "\n" + private)
     assert install(tmp_path, "--uninstall").returncode == 0
     for rel in (".claude/CLAUDE.md", ".gemini/AGENTS.md"):
         text = (tmp_path / rel).read_text()
-        assert "agent-mesh:private" not in text and "/srv/servers.md" not in text and "agent-mesh:begin" not in text
+        assert "agent-mesh:private" not in text and "agent-mesh:knowledge" not in text and "/srv/servers.md" not in text and "agent-mesh:begin" not in text
         assert text.strip() == "# mine\n\nkeep me"
 
 
-def test_install_keeps_the_daemons_private_files_block_and_the_snippet_names_the_preferences_file(tmp_path):
+def test_install_keeps_the_daemons_blocks_and_the_snippet_names_the_preferences_file(tmp_path):
     assert install(tmp_path).returncode == 0
     f = tmp_path / ".claude" / "CLAUDE.md"
     assert "preferences.file" in f.read_text()
