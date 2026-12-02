@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"golang.org/x/crypto/ssh"
@@ -35,23 +34,10 @@ import (
 const (
 	sudoMaxCommand  = 8 << 10
 	sudoDialTimeout = 15 * time.Second
-	sudoLogCommand  = 200
 	// sudoKeepalive is how often a quiet run asks the host whether it is still there: a host that went away ends the
 	// run instead of holding it until secrets.run_timeout.
 	sudoKeepalive = 30 * time.Second
 )
-
-// cutCommand is a command as the audit line keeps it: at most sudoLogCommand bytes, cut at a rune boundary.
-func cutCommand(c string) string {
-	if len(c) <= sudoLogCommand {
-		return c
-	}
-	n := sudoLogCommand
-	for n > 0 && !utf8.RuneStart(c[n]) {
-		n--
-	}
-	return c[:n] + "…"
-}
 
 // sudoProbe asks, on a session of its own and with no input, whether sudo needs a password at all (NOPASSWD).
 const sudoProbe = "sudo -n true"
@@ -207,10 +193,10 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	}
 
 	d.touchSecret(ctx, sudoInfo.Name, who.name)
-	// An audit line: which caller ran what as root where. The command is cut at sudoLogCommand bytes (it may be long,
-	// or hold a value of its own); its length and hash identify it all the same. The output is never logged.
+	// An audit line: which caller ran a command as root where. The command is not logged (it may hold a value of its
+	// own): its length and hash identify it. The output is never logged.
 	sum := sha256.Sum256([]byte(m.Command))
-	d.log.Info("sudo used", "secret", sudoInfo.Name, "host", host, "by", who.name, "command", cutCommand(m.Command),
+	d.log.Info("sudo used", "secret", sudoInfo.Name, "host", host, "by", who.name,
 		"command_len", len(m.Command), "command_sha256", hex.EncodeToString(sum[:8]))
 	runErr := d.runSudo(rctx, h, signer, hostKey, algos, input, m.Command, sudoInfo.Name, pw.expose(), stream, stop)
 
