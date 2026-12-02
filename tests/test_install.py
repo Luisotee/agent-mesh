@@ -86,6 +86,15 @@ def plugin_installed(home: Path, scope: str = "user", plugins: tuple[str, ...] =
 # ── a fresh install ──
 
 
+def test_install_stamps_the_build_with_the_commit_it_came_from(tmp_path):
+    """A bug report says which build it came from: the clone's commit and its time go in with -ldflags."""
+    done = install(tmp_path)
+    assert done.returncode == 0, done.stderr
+    log = (tmp_path / "go.log").read_text()
+    assert "-X github.com/Luisotee/agent-mesh/daemon/internal/version.Commit=" in log, log
+    assert "internal/version.CommitTime=" in log, log
+
+
 def test_install_builds_the_daemon_and_links_mesh_the_protocol_and_the_skills_into_it(tmp_path):
     done = install(tmp_path)
     assert done.returncode == 0, done.stderr

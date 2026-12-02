@@ -49,6 +49,55 @@ func stuckMember(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, after time.Duration,
 	return a.LastActivity == nil || !a.LastActivity.AsTime().After(ask.CreatedAt.AsTime())
 }
 
+// lastOutputOf is when an agent's terminal last drew anything: a CLI running a long tool call (a build, a test suite)
+// still draws its spinner and timer, so output is how a running tool shows; a hung one draws nothing.
+func (d *Daemon) lastOutputOf(a *v1.Agent) time.Time {
+	d.rt.mu.Lock()
+	defer d.rt.mu.Unlock()
+	out := d.rt.lastOutput[a.TerminalId]
+	if out.Before(d.startedAt) {
+		out = d.startedAt // the watch has not reported this terminal since meshd started: its quiet starts then, not at the epoch
+	}
+	return out
+}
+
+// troubleCfg is the windows memberTrouble judges by; a zero one is off.
+type troubleCfg struct{ stuck, idle time.Duration }
+
+// errorGrace is how long a reviewer whose turn failed is left at its prompt before it is replaced.
+const errorGrace = 30 * time.Second
+
+// memberTrouble says why a pending member of a collected review can't be waited for, and in words, or "" when it is
+// fine: it never began (stuck), began and has gone quiet (idle: no hook, no message and nothing drawn on its terminal,
+// so a long tool call that draws its spinner is not), its turn failed (errored), or it sits at a prompt (prompt). A
+// usage limit is not here: limitPass moves the agent in its conversation, and marks the member `limited` when it can't.
+func memberTrouble(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, c troubleCfg, now, lastOut time.Time) (why, reason string) {
+	if a == nil || stopped(a) {
+		return "", ""
+	}
+	quiet := func() time.Duration {
+		last := now
+		if a.LastActivity != nil {
+			last = a.LastActivity.AsTime()
+		}
+		if lastOut.After(last) {
+			last = lastOut
+		}
+		return now.Sub(last)
+	}
+	switch {
+	case c.stuck > 0 && stuckMember(a, m, ask, c.stuck, now):
+		return "stuck", fmt.Sprintf("began no work in %s (review.stuck_after)", c.stuck.Round(time.Second))
+	case a.State == v1.AgentState_AGENT_STATE_ERROR && quiet() >= errorGrace:
+		return "errored", fmt.Sprintf("its turn failed (%s)", orDash(a.StateDetail))
+	case a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT && c.stuck > 0 && quiet() >= c.stuck:
+		return "prompt", fmt.Sprintf("sat at a prompt for %s (review.stuck_after)", c.stuck.Round(time.Second))
+	case a.State == v1.AgentState_AGENT_STATE_WORKING && c.idle > 0 && quiet() >= c.idle:
+		return "idle", fmt.Sprintf("had no activity and drew nothing for %s (review.idle_after)", c.idle.Round(time.Second))
+	}
+	return "", ""
+}
+
 // replacedIn is how many members of the ask were replaced already (stuck or limited).
 func replacedIn(a *v1.Ask) int {
 	n := 0
@@ -64,7 +113,9 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 	r := d.store.Read(ctx)
 	secs, _ := d.Setting(r, "review.stuck_after")
 	f, _ := secs.(float64)
-	after := time.Duration(f * float64(time.Second)) // 0: no stuck check, a limited member is still replaced
+	idleSecs, _ := d.Setting(r, "review.idle_after")
+	idleF, _ := idleSecs.(float64)
+	cfg := troubleCfg{stuck: time.Duration(f * float64(time.Second)), idle: time.Duration(idleF * float64(time.Second))} // 0: that check is off; a limited member is still replaced
 	asks, err := r.OpenAsks()
 	if err != nil {
 		return
@@ -83,16 +134,18 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 			if err != nil {
 				continue
 			}
-			why := ""
+			why, reason := "", ""
 			switch {
 			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
-				why = "limited"
-			case !capped && after > 0 && stuckMember(ag, m, a, after, now):
-				why = "stuck"
+				why, reason = "limited", "was at its usage limit"
+			case !capped:
+				if why, reason = memberTrouble(ag, m, a, cfg, now, d.lastOutputOf(ag)); why == "" {
+					continue
+				}
 			default:
 				continue
 			}
-			d.replaceStuck(ctx, a.Id, m.AgentId, why, after)
+			d.replaceStuck(ctx, a.Id, m.AgentId, why, reason)
 			break // the ask changed: the next pass looks at it again
 		}
 	}
@@ -100,7 +153,7 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 
 // replaceStuck replaces one member of an ask: the pick, the new reviewer, then in one write the settled member, the
 // new one and the fresh deadline.
-func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why string, after time.Duration) {
+func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason string) {
 	r := d.store.Read(ctx)
 	a, err := r.GetAsk(askID)
 	if err != nil {
@@ -185,7 +238,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why string, a
 		giveUp()
 		return
 	}
-	var ring *v1.Message
+	var ring, told *v1.Message
 	var kept bool
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(a.Id)
@@ -195,10 +248,13 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why string, a
 		for _, m := range cur.Members {
 			if m.AgentId == stuckID && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
 				m.Status, m.Type = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, why
-				if why == "limited" {
-					m.Line = fmt.Sprintf("was at its usage limit and "+replacedMark+"%s (%s)", member.Name, pick.Kind)
-				} else {
-					m.Line = fmt.Sprintf("began no work in %s (review.stuck_after) and was "+replacedMark+"%s (%s)", after.Round(time.Second), member.Name, pick.Kind)
+				m.Line = fmt.Sprintf("%s and was "+replacedMark+"%s (%s)", reason, member.Name, pick.Kind)
+				// The asker hears it now, not in the round's message at the end.
+				if sa, gerr := tx.GetAgent(stuckID); gerr == nil {
+					var terr error
+					if told, terr = d.noteParentTx(tx, sa, "replaced", fmt.Sprintf("%s %s; %s (%s) takes its place in the same round.", sa.Name, reason, member.Name, pick.Kind)); terr != nil {
+						return terr
+					}
 				}
 				cur.Members = append(cur.Members, member)
 				if cur.Deadline != nil {
@@ -216,6 +272,9 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why string, a
 	}
 	if ring != nil && d.notify != nil {
 		d.notify(ring.ToId)
+	}
+	if told != nil && d.notify != nil {
+		d.notify(told.ToId)
 	}
 	retire := stuckID
 	if !kept {
