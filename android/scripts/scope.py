@@ -67,7 +67,7 @@ def scope(files, full=False):
     if not rel and not outside:
         return dict(tests="none", lint="0", release="0", why="no file of android/ or shared/ changed")
     release = any(BUILD.search("android/" + f) for f in rel)
-    wide = next((f for f in files if BUILD.search(f) or WIDE.match(f)), None)
+    wide = next((f for f in files if (f.startswith("android/") and BUILD.search(f)) or WIDE.match(f)), None)
     wide = wide or next((f for f in rel if f.startswith("app/src/test/") and Path(f).stem in HELPERS), None)
     unknown = next((f for f in rel if not f.endswith((".md", ".kt", ".java", ".kts", ".toml", ".pro", ".xml", ".sh", ".py"))
                     and not f.startswith(("maestro/", "gradle/"))), None)
@@ -81,7 +81,8 @@ def scope(files, full=False):
 
     main_names = {}
     for p in sources(MAIN_ROOTS):
-        main_names[str(p.relative_to(HERE))] = (names_of(p, p.read_text(errors="ignore")), set(TOKEN.findall(p.read_text(errors="ignore"))))
+        text = p.read_text(errors="ignore")
+        main_names[str(p.relative_to(HERE))] = (names_of(p, text), set(TOKEN.findall(text)))
     reach = set()
     for f in changed_main:
         if f in main_names:
