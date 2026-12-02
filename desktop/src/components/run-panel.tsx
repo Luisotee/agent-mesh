@@ -1,13 +1,12 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { getCost, setMode } from '@/actions'
-import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { Fold } from '@/components/ui/collapsible'
 import { Select } from '@/components/ui/input'
 import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
 import { Segment, Segments } from '@/components/ui/toggle-group'
 import { Tip } from '@/components/ui/tooltip'
-import { useApp, useHostState } from '@/context'
+import { useHostState } from '@/context'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { RunOverview, SetModeResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
@@ -15,10 +14,13 @@ import type { HostRuntime } from '@/model'
 import { repoName } from '@/derive'
 import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
-import { isMode, MODES, modeSourceText, planLines, projectModeValue, ROLE_NAME, runSummary, type Mode, type PlanLine } from '@/run-summary'
+import { sinceText } from '@/overview'
+import { pipelineOf } from '@/pipeline'
+import { isMode, MODES, modeSourceText, planLines, projectModeValue, ROLE_NAME, type Mode, type PlanLine } from '@/run-summary'
 import { useRunOverview } from '@/use-run-overview'
 import { BacklogList } from './backlog-list'
 import { DecisionList } from './decision-list'
+import { NeedsYou, PipelineRows, RunHeader } from './pipeline'
 import { VendorIcon } from './vendor-icon'
 
 /**
@@ -27,17 +29,17 @@ import { VendorIcon } from './vendor-icon'
  * (Whether the run may pass the quota reserve is on Usage and cost.) Everything is the host's (`GetRunOverview`,
  * `SetMode`, `GetCost`, `ListBacklog`), read again when the run's events move it, never on a timer.
  */
-export function RunPanel({ host, runId, repo }: { host: HostRuntime; runId: string; repo: string }) {
+export function RunPanel({ host, runId, repo, openId }: { host: HostRuntime; runId: string; repo: string; openId?: string }) {
   const setup = useHostState(host, (s) => !!s.runs[runId]?.setup)
   // A read-only device may list the held work but not act on it.
   const readOnly = useHostState(host, (s) => s.daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE)
   const read = useRunOverview(host, runId)
   return (
     <>
-      <Now host={host} read={read} />
+      <Header read={read} repo={repo} host={host} openId={openId} />
+      <Usage host={host} runId={runId} />
       <BacklogList host={host} runId={runId} readOnly={readOnly} />
       {!setup && <ModeSection host={host} runId={runId} repo={repo} />}
-      <Usage host={host} runId={runId} />
       <Decisions overview={read.overview} />
     </>
   )
@@ -52,40 +54,22 @@ function Block({ title, children, className }: { title: string; children: React.
   )
 }
 
-function Now({ host, read: { overview, error, since, sinceAt } }: { host: HostRuntime; read: ReturnType<typeof useRunOverview> }) {
-  const app = useApp()
-  if (!overview) {
+/** The run's top: how far it is, what waits on the user, and each worker's road to merged (`pipeline.ts`). */
+function Header({ host, read: { overview, error, since, sinceAt }, repo, openId }: { host: HostRuntime; read: ReturnType<typeof useRunOverview>; repo: string; openId?: string }) {
+  const pipeline = useMemo(() => (overview ? pipelineOf(overview, repo) : undefined), [overview, repo])
+  if (!overview || !pipeline) {
     return (
-      <Block title="Now">
+      <Block title="Run">
         {error ? <p role="alert" className="text-xs text-destructive">Couldn't read the run: {error}</p> : <SkeletonLines label="Reading the run" lines={3} />}
       </Block>
     )
   }
-  const s = runSummary(overview, since, sinceAt)
   return (
-    <Block title="Now">
-      <p className="text-[13px] whitespace-pre-line" data-testid="run-headline">{s.headline}</p>
-      {(s.counts || s.stale || s.needs > 0) && (
-        <Chips className="mt-1.5">
-          {s.counts && <Chip>{s.counts}</Chip>}
-          {s.stale && <Chip className="text-state-needs">{s.stale}</Chip>}
-        </Chips>
-      )}
-      {s.working.length > 0 && (
-        <ul className="mt-1.5 space-y-0.5" aria-label="Working now">
-          {s.working.map((w) => (
-            <li key={w.agentId}>
-              <button type="button" onClick={() => app.selectAgent(host.info.id, w.agentId)} className="flex w-full flex-col rounded px-1 py-0.5 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                <span className="font-medium">{w.name}</span>
-                {w.now && <span className="truncate text-muted-foreground">{w.now}</span>}
-              </button>
-            </li>
-          ))}
-          {s.more > 0 && <li className="px-1 text-xs text-muted-foreground">and {s.more} more</li>}
-        </ul>
-      )}
-      {s.since && <p className="mt-1.5 text-xs text-primary" data-testid="run-since">{s.since}</p>}
-    </Block>
+    <>
+      <RunHeader pipeline={pipeline} overview={overview} since={sinceText(since, sinceAt)} />
+      <NeedsYou host={host} items={overview.needsYou} />
+      <PipelineRows host={host} pipeline={pipeline} openId={openId} />
+    </>
   )
 }
 
