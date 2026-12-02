@@ -284,13 +284,15 @@ func (d *Daemon) workersCutLine(r store.Reader, root *v1.Agent) string {
 	if err != nil || !cut.Lean {
 		return ""
 	}
-	list := func(label string, xs []string) string {
+	// The line is re-read by every `mesh brief`: servers and connectors in full (what a task most often needs), the
+	// longer lists of tools, skills and plugins cut short (`mesh tools --agent <worker>` has them all).
+	list := func(label string, xs []string, max int) string {
 		if len(xs) == 0 {
 			return ""
 		}
 		more := ""
-		if len(xs) > toolsPointerMax {
-			xs, more = xs[:toolsPointerMax], ", and more"
+		if len(xs) > max {
+			xs, more = xs[:max], ", and more"
 		}
 		return " " + label + ": " + strings.Join(xs, ", ") + more + "."
 	}
@@ -298,10 +300,10 @@ func (d *Daemon) workersCutLine(r store.Reader, root *v1.Agent) string {
 	for _, c := range cut.Connectors {
 		short = append(short, claude.ConnectorShort(c.Name))
 	}
-	out := " TOOLS: you start with every tool, skill, plugin, MCP server and claude.ai connector; your workers, askers and reviewers start without some, to save cost, not for security." +
-		list("MCP servers a worker lacks", cut.McpCut) + list("claude.ai connectors a worker lacks (naming one adds them all)", short) +
-		list("tools a worker lacks", cut.Tools) + list("skills a worker lacks", cut.Skills) + list("plugins a worker lacks", cut.Plugins)
-	return out + " Give a worker what its task needs at spawn (`mesh spawn --mcp <server or connector>`) or later (`mesh tools add <name> --agent <worker>`); a worker may also add its own without asking (`mesh tools` lists what a worker lacks)."
+	out := " TOOLS: you start with every tool, skill, plugin, MCP server and claude.ai connector; your workers, askers and reviewers start without some, to save cost, not for security (for a worker in this repo)." +
+		list("MCP servers a worker lacks", cut.McpCut, toolsPointerMax) + list("claude.ai connectors a worker lacks (naming one adds them all)", short, toolsPointerMax) +
+		list("tools a worker lacks", cut.Tools, 6) + list("skills a worker lacks", cut.Skills, 4) + list("plugins a worker lacks", cut.Plugins, 4)
+	return out + " Give a worker what its task needs at spawn (`mesh spawn --mcp <server or connector>`) or later (`mesh tools add <name> --agent <worker>`); a worker may also add its own without asking (`mesh tools --agent <worker>` lists everything it lacks)."
 }
 
 // knowledgeHint tells an agent where the user's servers and notes are.

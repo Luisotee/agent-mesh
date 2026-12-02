@@ -789,6 +789,9 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		case last.Status == v1.AskStatus_ASK_STATUS_OPEN: // still collecting: said above, once
 		case last.Collected && m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED:
 			why = append(why, m.Name+" did not answer"+bracket(m.Line))
+		case v == nil && last.CallerId != self.Id:
+			// A relay step the root asked: the author cannot record a verdict on it (RecordVerdict), only the root can, so
+			// its missing verdict is no news of the worker's.
 		case v == nil: // answered (or asked alone, its done went to the asker) and not judged
 			why = append(why, m.Name+" answered and has no verdict recorded")
 		}
