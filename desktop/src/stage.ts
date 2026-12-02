@@ -20,7 +20,7 @@ export const STAGE_WORD: Record<Stage, string> = {
   failed: 'Failed',
 }
 
-/** The colour of a stage, as the text and the card's top edge, from the theme's existing state tokens. Never the only sign: the word says it too. */
+/** The colour of a stage, as the text and a dot, from the theme's existing state tokens. Never the only sign: the word says it too. */
 export const STAGE_TONE: Record<Stage, { text: string; bg: string }> = {
   planning: { text: 'text-primary', bg: 'bg-primary' },
   building: { text: 'text-state-working', bg: 'bg-state-working' },
@@ -29,6 +29,20 @@ export const STAGE_TONE: Record<Stage, { text: string; bg: string }> = {
   needs: { text: 'text-state-needs', bg: 'bg-state-needs' },
   done: { text: 'text-state-done', bg: 'bg-state-done' },
   failed: { text: 'text-destructive', bg: 'bg-destructive' },
+}
+
+/**
+ * The same colours as a whole card's tint, at the theme's `--tint` strength (`theme.ts`: low enough that muted text keeps 4.5:1).
+ * Written out whole, as Tailwind reads class names whole.
+ */
+export const STAGE_TINT: Record<Stage, string> = {
+  planning: 'bg-primary/(--tint)',
+  building: 'bg-state-working/(--tint)',
+  review: 'bg-state-unknown/(--tint)',
+  checks: 'bg-state-idle/(--tint)',
+  needs: 'bg-state-needs/(--tint)',
+  done: 'bg-state-done/(--tint)',
+  failed: 'bg-destructive/(--tint)',
 }
 
 /** How urgent a stage is for the user, 0 first: what needs them, then what is on its way to them, then what works, then what is over. */
