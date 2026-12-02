@@ -246,9 +246,9 @@ interface MeshApi {
     /**
      * Types [text] into the running agent as the user would. The host types it at once when the agent can take it, else
      * queues it (the answer: the queued prompt, typed at its next idle and withdrawable until then); null when typed.
-     * With [sendNow] it is never queued: the host puts it in ahead of the turn (Claude's send-now chord; agy and OpenCode
-     * interrupt the turn first) or refuses it (a draft in the box, someone typing, a prompt waiting, or a CLI that can do
-     * neither), and the text is left with the caller.
+     * With [sendNow] the host puts it in ahead of the turn (Claude's send-now chord, which sends its running commands to the
+     * background and cuts the reply in progress; agy's Alt+M, which joins the turn; OpenCode has its turn interrupted first)
+     * or, where it can't (a draft in the box, someone typing, a prompt waiting, a start, a CLI with no key), queues it.
      */
     suspend fun promptAgent(agent: String, text: String, sendNow: Boolean = false): QueuedPrompt?
 

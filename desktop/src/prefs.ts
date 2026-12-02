@@ -105,6 +105,26 @@ export const DEFAULT_CHAT_KEYS = { interrupt: 'Escape', recall: 'ArrowUp' } as c
 
 export type ChatKey = keyof typeof DEFAULT_CHAT_KEYS
 
+/** The CLIs for which Enter sends now while the agent works (`app.send_now`); the host's default until its settings arrive. */
+export const DEFAULT_SEND_NOW = ['claude', 'agy']
+
+export function sendNowKinds(settings: Record<string, Setting>): string[] {
+  const v = jsonOf(settings['app.send_now'])
+  return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : DEFAULT_SEND_NOW
+}
+
+/** What a send now does to the agent's turn, per CLI, as the host does it (`PromptAgentRequest.send_now`). */
+export function sendNowEffect(kind: string): string {
+  switch (kind) {
+    case 'claude':
+      return 'its running commands and subagents go to the background and the reply it was writing stops'
+    case 'agy':
+      return 'it joins the turn and the agent reads it after its current step'
+    default:
+      return 'its turn is stopped first'
+  }
+}
+
 /** The composer's keys as the host has them ("" is unbound); the default until the host's settings arrive. */
 export function chatKeys(settings: Record<string, Setting>): Record<ChatKey, string> {
   const out = { ...DEFAULT_CHAT_KEYS } as Record<ChatKey, string>

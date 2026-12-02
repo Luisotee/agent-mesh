@@ -30,6 +30,9 @@ const (
 	// CapSendNow is the capability of a CLI with a chord that sends the typed prompt at once, ahead of the running
 	// turn (Claude Code's chat:sendNow, Ctrl+X Ctrl+S).
 	CapSendNow = "send-now"
+	// CapSendNowAltM is the capability of a CLI whose Alt+M (`Esc m` in one write) sends the typed prompt at once as
+	// part of the running turn, without stopping it (agy, with its `Queued Messages` setting on Queue).
+	CapSendNowAltM = "send-now-alt-m"
 )
 
 // ReadOnly reports whether a role may not change code: an asker or a reviewer.

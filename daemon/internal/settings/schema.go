@@ -893,6 +893,9 @@ func ValidShortcut(s string) bool {
 	return len(seen) > 1 || (len(seen) == 1 && !seen["Shift"]) || function
 }
 
+// SendNowKinds are the CLIs app.send_now may name: Copilot has no key to send a prompt now.
+var SendNowKinds = []string{"claude", "agy", "opencode"}
+
 // DockNewAgents are the choices of app.dock.new_agents.
 var DockNewAgents = []string{"dock", "badge", "tab", "none"}
 
@@ -919,6 +922,8 @@ func AppLeaves() []Leaf {
 			Summary: "key in the chat's composer: interrupt the agent's turn while it works (Claude Code's Esc)"},
 		{Key: "app.chat_keys.recall", Label: "Take back the waiting prompt", Group: GroupShortcuts, Type: ChatKey, Default: "ArrowUp",
 			Summary: "key in the chat's composer, when it is empty: take back the newest prompt still waiting to be typed, to edit or drop it (Claude Code's Up arrow)"},
+		{Key: "app.send_now", Label: "Enter sends now for", Group: GroupShortcuts, Type: Kinds, Default: []any{"claude", "agy"}, Choices: SendNowKinds,
+			Summary: "In the chat, while the agent works, Enter sends the message now (and Ctrl+Enter waits for the turn to end) for the CLIs listed; for the others it is the other way round. Claude Code: its running commands and subagents go to the background and keep running, and the reply it was writing stops. agy: the message joins the turn and the agent reads it after its current step, nothing stops. OpenCode: its turn is stopped first, so it is not listed by default. Copilot has no key for it and always queues."},
 		{Key: "app.open_views", Label: "Let agents switch my view", Group: GroupAppearance, Type: Bool, Default: false,
 			Summary: "Let an agent or the CLI switch the app to a view it asked for, never while you type. Off, the app shows a toast you open or dismiss. Only you can change this, an agent can't."},
 		{Key: "app.keys.palette", Label: "Command palette", Group: GroupShortcuts, Type: Shortcut, Default: "Mod+Shift+P", Summary: "shortcut: open the command palette"},
