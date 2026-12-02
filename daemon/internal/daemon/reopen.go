@@ -186,6 +186,9 @@ func (d *Daemon) pickChain(r store.Reader, repo, freeOff, kind, tier string, rev
 	chain = d.expandChain(kind, chain)
 	if reviewer && kind == opencode.Kind {
 		chain = d.reviewChain(kind, chain)
+		if tier == "strong" {
+			chain = d.dropFreeKeepPaid(chain, nil)
+		}
 	}
 	if freeOff != "" && kind == opencode.Kind {
 		if chain, err = d.dropFree(repo, freeOff, chain); err != nil {
