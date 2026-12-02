@@ -570,6 +570,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if sendPlannedHook != nil {
 		sendPlannedHook()
 	}
+	var nudged string // the worker told it asked no round on its PR: rung with its parent
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
 		actor := t.Actor
 		var to *v1.Agent
@@ -816,6 +817,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					if _, err := tellTx(t, self, nudge); err != nil {
 						return err
 					}
+					nudged = self.Id
 				}
 			}
 		}
@@ -884,6 +886,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	}
 	if d.notify != nil && !replayed && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_WAIT {
 		d.notify(out.Message.ToId)
+		if nudged != "" {
+			d.notify(nudged)
+		}
 	}
 	if out.Message != nil && out.Message.Re != "" && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE ||
 		req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
