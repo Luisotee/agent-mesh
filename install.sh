@@ -121,6 +121,32 @@ PY
 }
 
 # ── the daemon ──
+# What a daemon install ships is installer-owned; a file under the installed share/ that it did not ship is the user's
+# (a token kept in ~/.config/agent-mesh, which links into share/protocol). share/.shipped lists each file an install
+# shipped, so keep_user_files carries every other file of the old tree into the new one, and uninstall removes only
+# the listed ones. With no old list (an install from before it) every file the new tree lacks is carried and named.
+# The files and links under a folder, relative, one per line, in bash alone (the installer may run with a bare PATH).
+tree_files() {
+  local dir="$1" f
+  shopt -s globstar dotglob nullglob
+  for f in "$dir"/**; do
+    if [[ -L "$f" || -f "$f" ]]; then printf '%s\n' "${f#"$dir"/}"; fi
+  done
+  shopt -u globstar dotglob nullglob
+}
+write_shipped() { tree_files "$1" | grep -vxF .shipped > "$1/.shipped" || true; }
+keep_user_files() {
+  local old="$1" new="$2" f rel
+  [[ -d "$old" ]] || return 0
+  while IFS= read -r rel; do
+    f="$old/$rel"
+    [[ "$rel" != .shipped && ! -e "$new/$rel" && ! -L "$new/$rel" ]] || continue
+    if [[ -f "$old/.shipped" ]] && grep -qxF -- "$rel" "$old/.shipped"; then continue; fi
+    mkdir -p "$new/$(dirname "$rel")" && cp -P -p "$f" "$new/$rel" || return 1
+    echo "kept $old/$rel (agent-mesh doesn't ship it; keep your own files in a folder of your own, e.g. ~/.config/agent-mesh-relay/)"
+  done < <(tree_files "$old")
+}
+
 # Builds daemon/ into $DAEMON_LIB/{bin,share}, copies the two systemd user units beside a drop-in holding the
 # installing shell's PATH (so the agents' CLIs are found), and starts meshd. It is versioned by install, not by
 # the checked-out branch. State is in ~/.local/state/agent-mesh-daemon.
@@ -206,6 +232,9 @@ daemon_install() {
   # Every fallible copy is made before the first replacement; what follows is renames.
   cp -R "$share_src" "$stage/share" \
     || { echo "install.sh: copying $share_src failed; nothing was changed" >&2; return 1; }
+  write_shipped "$stage/share" \
+    && keep_user_files "$DAEMON_LIB/share" "$stage/share" \
+    || { echo "install.sh: keeping the files in $DAEMON_LIB/share that agent-mesh doesn't ship failed; nothing was changed" >&2; return 1; }
   mkdir -p "$DAEMON_LIB/bin"
   # One rename per file: a running meshd or mesh-term keeps the old inode, so an upgrade never breaks it.
   local term_changed=0 had_term=0
@@ -272,6 +301,24 @@ clean_old_world() {
   fi
 }
 
+# Removes only the files the install shipped (share/.shipped), then the folders left empty; what remains is the user's.
+remove_shipped() {
+  local dir="$1" rel left
+  [[ -d "$dir" ]] || return 0
+  if [[ ! -f "$dir/.shipped" ]]; then
+    echo "note: $dir has no .shipped list (an install from before it), so it is left in place: delete it yourself once your own files are out of it" >&2
+    return 0
+  fi
+  while IFS= read -r rel; do rm -f -- "$dir/$rel"; done < "$dir/.shipped"
+  rm -f "$dir/.shipped"
+  left=$(tree_files "$dir")
+  shopt -s globstar dotglob nullglob
+  local i dirs=("$dir"/ "$dir"/**/)  # deepest first: a folder is removed once its children are
+  shopt -u globstar dotglob nullglob
+  for ((i = ${#dirs[@]} - 1; i >= 0; i--)); do rmdir "${dirs[i]}" 2>/dev/null || true; done
+  [[ -z "$left" ]] || echo "note: left the files agent-mesh doesn't ship (yours) in $dir/: ${left//$'\n'/, }" >&2
+}
+
 daemon_uninstall() {
   local unit b
   if has systemctl; then
@@ -285,7 +332,8 @@ daemon_uninstall() {
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
   for b in "${DAEMON_BINS[@]}"; do rm -f "$DAEMON_LIB/bin/$b"; done
   rmdir "$DAEMON_LIB/bin" 2>/dev/null || true
-  rm -rf "$DAEMON_LIB/share" "$DAEMON_LIB"/.stage.* "$DAEMON_LIB/share.old"
+  rm -rf "$DAEMON_LIB"/.stage.* "$DAEMON_LIB/share.old"
+  remove_shipped "$DAEMON_LIB/share"
   rmdir "$DAEMON_LIB" 2>/dev/null || true
   echo "daemon uninstalled (its state in ~/.local/state/agent-mesh-daemon is kept)"
 }
