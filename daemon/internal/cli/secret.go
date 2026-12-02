@@ -155,7 +155,8 @@ func SecretSet(env Env, state string, args []string) int {
 }
 
 // SecretRun runs a program the secret allows, on the home host, and relays its redacted output and exit code:
-// `mesh secret run --name oci -- /usr/bin/oci iam region list`.
+// `mesh secret run --name oci -- /usr/bin/oci iam region list`, or the short form `mesh secret run oci -- /usr/bin/oci ...`
+// (one bare word before -- is the name; the same word given with --name is accepted too).
 func SecretRun(env Env, state string, args []string) int {
 	own := args
 	var prog []string
@@ -169,14 +170,21 @@ func SecretRun(env Env, state string, args []string) int {
 	st := fs.String("state", state, "the daemon's state dir")
 	name := fs.String("name", "", "the secret to run the program with")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "usage: mesh secret run --name <secret> -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment; its output comes back with the value hidden.")
+		fmt.Fprintln(fs.Output(), "usage: mesh secret run <secret> -- <absolute path of a program the secret allows> [args]\n       mesh secret run --name <secret> -- <absolute path of a program the secret allows> [args]\nThe program runs on the home host with the secret in its environment; its output comes back with the value hidden.")
 		fs.PrintDefaults()
 	}
 	if code, done := parseHand(fs, own, env); done {
 		return code
 	}
-	if fs.NArg() > 0 || *name == "" || len(prog) == 0 {
-		fmt.Fprintln(env.Stderr, "mesh secret run: give --name and the program after -- (mesh help secret run)")
+	if fs.NArg() > 1 || (fs.NArg() == 1 && *name != "" && fs.Arg(0) != *name) {
+		fmt.Fprintln(env.Stderr, "mesh secret run: give one secret name, as <secret> or --name (not both, different), and the program after -- (mesh help secret run)")
+		return ExitUsage
+	}
+	if fs.NArg() == 1 {
+		*name = fs.Arg(0)
+	}
+	if *name == "" || len(prog) == 0 {
+		fmt.Fprintln(env.Stderr, "mesh secret run: give the secret's name and the program after -- (mesh help secret run)")
 		return ExitUsage
 	}
 	if *st == "" {
