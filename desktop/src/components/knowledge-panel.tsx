@@ -4,6 +4,7 @@ import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, listKnowledge, 
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
+import { GuidanceEditor } from '@/components/guidance-editor'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
@@ -24,6 +25,11 @@ function ownerLabel(h: KnowledgeHost): string {
   if (h.owner === KnowledgeOwner.PERSONAL) return 'personal'
   if (h.owner === KnowledgeOwner.WORK) return h.org ? `work · ${h.org}` : 'work'
   return 'owner unknown'
+}
+/** A host's key or sudo password as its row says it: the secret's name, and that its confirmation is stale (an agent can't use it until it is confirmed again). */
+function secretChip(what: string, name: string, byName: Map<string, SecretInfo>): string {
+  const sec = byName.get(name)
+  return `${what}: ${name}${sec && sec.sshHost && !sec.sshConfirmed ? ' (confirm again)' : ''}`
 }
 const splitKinds = (s: string) => s.split(/[\s,]+/).filter(Boolean)
 
@@ -93,6 +99,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
   }, [host, again])
   // An empty store is still one to fill: only a home that does not answer (its reason shows above) can't be edited.
   const usable = !!status?.reachable
+  const byName = new Map(secrets.map((x) => [x.name, x]))
   return (
     <section aria-label="Knowledge" className="flex flex-col gap-4">
       <div className="rounded-lg border bg-card px-4 py-3 text-xs text-muted-foreground">
@@ -107,6 +114,12 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
       {!loaded && !error && <SkeletonLines label="Reading the knowledge" lines={4} />}
       {loaded && !error && (
         <>
+          <section aria-label="Guidance for all projects" className="rounded-lg border bg-card px-4 py-3">
+            <h2 className="text-[13px] font-semibold">Guidance: all projects</h2>
+            <div className="mt-2">
+              <GuidanceEditor host={host} scope="all" hint="How you work, told to every agent in every project, free models included. Never a host, address, private path, organisation or project fact: those go in a project's own guidance or a note." />
+            </div>
+          </section>
           <Group title="Hosts" count={hosts.length} add={!readOnly && usable ? () => setEdit({ kind: 'host' }) : undefined}>
             {hosts.length === 0 && <Empty>No host yet.</Empty>}
             {hosts.map((h) => (
@@ -118,7 +131,8 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                     <Chip>{[h.user && `${h.user}@`, h.address, h.port ? `:${h.port}` : ''].join('')}</Chip>
                     {h.services.length > 0 && <Chip>{h.services.length} {h.services.length === 1 ? 'service' : 'services'}</Chip>}
                     <Chip>{ownerLabel(h)}</Chip>
-                    {h.sshSecret && <Chip>ssh key: {h.sshSecret}</Chip>}
+                    {h.sshSecret && <Chip>{secretChip('ssh key', h.sshSecret, byName)}</Chip>}
+                    {h.sudoSecret && <Chip>{secretChip('sudo', h.sudoSecret, byName)}</Chip>}
                   </Chips>
                 </div>
                 {!readOnly && <Row label={h.name} onEdit={() => setEdit({ kind: 'host', host: h })} onDelete={() => setGone({ kind: 'host', name: h.name })} />}
@@ -302,6 +316,8 @@ function HostForm({ host, initial, onClose, onSaved }: FormProps<KnowledgeHost>)
           services: lines(services).map(parseService),
           notes,
           kinds: splitKinds(kinds),
+          // The entry is replaced whole: the projects agents recorded on it go back as they were.
+          projects: initial?.projects ?? [],
         })
         // The owner is kept apart from the entry: an edit keeps it, so it is set by its own call, and only when it changed.
         if (ownerValue !== (initial?.owner ?? KnowledgeOwner.UNSPECIFIED) || (owner === 'work' && org.trim() !== (initial?.org ?? ''))) {

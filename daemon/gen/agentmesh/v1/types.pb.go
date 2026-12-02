@@ -3371,7 +3371,7 @@ func (x *PermissionChanged) GetState() string {
 // do or to know; a notice without it is only for the Activity list (a worker's plan to a root that decides it).
 type UserNotice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready.
+	// One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
 	Kind  string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// Plain text, at most 200 characters.

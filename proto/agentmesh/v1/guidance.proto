@@ -91,6 +91,10 @@ message SetGuidanceResponse {
   GuidanceNote note = 1;
   // False when the text was already that: no version was made.
   bool changed = 2;
+  // True when no version was made. A host older than this field leaves it false, so a reader that must tell "unchanged"
+  // from "not said" (the notice a forwarding host makes) reads this, not `changed`: a notice for a change that wasn't one
+  // is the lesser fault.
+  bool unchanged = 3;
 }
 
 message GuidanceLogRequest {
@@ -122,4 +126,6 @@ message RevertGuidanceResponse {
   GuidanceNote note = 1;
   // False when the scope's text was already that version's: no version was made.
   bool changed = 2;
+  // True when no version was made; see SetGuidanceResponse.unchanged.
+  bool unchanged = 3;
 }
