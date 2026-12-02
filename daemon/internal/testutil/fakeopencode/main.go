@@ -18,6 +18,7 @@
 //	/limit-pane    leaves the assistant reply open and draws the footer line OpenCode 1.19.6 shows under the input
 //	               box while it retries a limit in its own loop (`■■⬝⬝⬝⬝⬝⬝ Too Many Requests [retrying in 30s attempt #4]`)
 //	/limit-pane-free  the same with `Free usage exceeded, subscribe to Go [retrying in 5h 27m attempt #1]` (seen live)
+//	/limit-pane-noreply  the footer line of /limit-pane-free with the user's message in the DB and no reply row at all
 //	/limit-pane-gutter  the same line in the `┃` callout older versions drew
 //	/limit-go      the same with Go's shared `5 hour usage limit reached. It will reset in …` line, no DB row
 //	               FAKEOPENCODE_PANE_FIRST=1 draws the line first, writes the DB 600 ms later and the reply another 600 ms after the user's message (a limit on the screen before the DB has the reply)
@@ -336,6 +337,15 @@ func main() {
 			time.Sleep(600 * time.Millisecond)
 		}
 
+		if line == "/limit-pane-noreply" {
+			// A turn that never got a reply row: the user's message is in the DB, the model refused at once and the
+			// footer retries (an agent opened at its limit: the first reply has no row, so no model has replied yet).
+			fmt.Print(paneLine("/limit-pane-free"))
+			if db != nil {
+				db.Close()
+			}
+			continue
+		}
 		providerID, modelID, _ := strings.Cut(model, "/")
 		asstID := "msg_" + newHex(8)
 		created := writeAssistantMessage(db, sessionID, asstID, providerID, modelID, 0, "", nil)
