@@ -10,7 +10,7 @@ import { currentModel, familiesOf, modelChoices, modelLabel, pendingText, provid
 
 describe('models', () => {
   it('says what an agent runs on', () => {
-    expect(runsOn(create(AgentSchema, { kind: 'claude', model: 'sonnet', effort: 'high' }))).toBe('claude · sonnet · high')
+    expect(runsOn(create(AgentSchema, { kind: 'claude', model: 'sonnet', effort: 'high' }))).toBe('claude · Sonnet · high')
     expect(runsOn(create(AgentSchema, { kind: 'agy' }))).toBe('agy')
   })
 

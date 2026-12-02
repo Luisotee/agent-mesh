@@ -22,6 +22,7 @@ public  final class OverviewAgent extends
     now_ = "";
     pullRequests_ = emptyProtobufList();
     report_ = "";
+    stageDetail_ = "";
   }
   private int bitField0_;
   public static final int AGENT_ID_FIELD_NUMBER = 1;
@@ -634,6 +635,136 @@ public  final class OverviewAgent extends
   private void clearLastActivity() {
     lastActivity_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int STAGE_FIELD_NUMBER = 12;
+  private int stage_;
+  /**
+   * <pre>
+   * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+   * @return The enum numeric value on the wire for stage.
+   */
+  @java.lang.Override
+  public int getStageValue() {
+    return stage_;
+  }
+  /**
+   * <pre>
+   * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+   * @return The stage.
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AgentStage getStage() {
+    dev.agentmesh.gen.agentmesh.v1.AgentStage result = dev.agentmesh.gen.agentmesh.v1.AgentStage.forNumber(stage_);
+    return result == null ? dev.agentmesh.gen.agentmesh.v1.AgentStage.UNRECOGNIZED : result;
+  }
+  /**
+   * <pre>
+   * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+   * @param value The enum numeric value on the wire for stage to set.
+   */
+  private void setStageValue(int value) {
+      stage_ = value;
+  }
+  /**
+   * <pre>
+   * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+   * @param value The stage to set.
+   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+   */
+  private void setStage(dev.agentmesh.gen.agentmesh.v1.AgentStage value) {
+    stage_ = value.getNumber();
+
+  }
+  /**
+   * <pre>
+   * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+   */
+  private void clearStage() {
+
+    stage_ = 0;
+  }
+
+  public static final int STAGE_DETAIL_FIELD_NUMBER = 13;
+  private java.lang.String stageDetail_;
+  /**
+   * <pre>
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * </pre>
+   *
+   * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+   * @return The stageDetail.
+   */
+  @java.lang.Override
+  public java.lang.String getStageDetail() {
+    return stageDetail_;
+  }
+  /**
+   * <pre>
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * </pre>
+   *
+   * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+   * @return The bytes for stageDetail.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getStageDetailBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(stageDetail_);
+  }
+  /**
+   * <pre>
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * </pre>
+   *
+   * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+   * @param value The stageDetail to set.
+   */
+  private void setStageDetail(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    stageDetail_ = value;
+  }
+  /**
+   * <pre>
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * </pre>
+   *
+   * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+   */
+  private void clearStageDetail() {
+
+    stageDetail_ = getDefaultInstance().getStageDetail();
+  }
+  /**
+   * <pre>
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * </pre>
+   *
+   * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+   * @param value The bytes for stageDetail to set.
+   */
+  private void setStageDetailBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    stageDetail_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.OverviewAgent parseFrom(
@@ -1377,6 +1508,142 @@ public  final class OverviewAgent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+     * @return The enum numeric value on the wire for stage.
+     */
+    @java.lang.Override
+    public int getStageValue() {
+      return instance.getStageValue();
+    }
+    /**
+     * <pre>
+     * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+     * @param value The stage to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setStageValue(int value) {
+      copyOnWrite();
+      instance.setStageValue(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+     * @return The stage.
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AgentStage getStage() {
+      return instance.getStage();
+    }
+    /**
+     * <pre>
+     * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+     * @param value The enum numeric value on the wire for stage to set.
+     * @return This builder for chaining.
+     */
+    public Builder setStage(dev.agentmesh.gen.agentmesh.v1.AgentStage value) {
+      copyOnWrite();
+      instance.setStage(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearStage() {
+      copyOnWrite();
+      instance.clearStage();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * </pre>
+     *
+     * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+     * @return The stageDetail.
+     */
+    @java.lang.Override
+    public java.lang.String getStageDetail() {
+      return instance.getStageDetail();
+    }
+    /**
+     * <pre>
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * </pre>
+     *
+     * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+     * @return The bytes for stageDetail.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getStageDetailBytes() {
+      return instance.getStageDetailBytes();
+    }
+    /**
+     * <pre>
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * </pre>
+     *
+     * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+     * @param value The stageDetail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setStageDetail(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setStageDetail(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * </pre>
+     *
+     * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearStageDetail() {
+      copyOnWrite();
+      instance.clearStageDetail();
+      return this;
+    }
+    /**
+     * <pre>
+     * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+     * </pre>
+     *
+     * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+     * @param value The bytes for stageDetail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setStageDetailBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setStageDetailBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.OverviewAgent)
   }
   @java.lang.Override
@@ -1406,11 +1673,13 @@ public  final class OverviewAgent extends
             "report_",
             "reportType_",
             "lastActivity_",
+            "stage_",
+            "stageDetail_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\f\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u001b\t\u0208\n\f\u000b\u1009" +
-              "\u0000";
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\f" +
+              "\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u001b\t\u0208\n\f\u000b\u1009\u0000" +
+              "\f\f\r\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

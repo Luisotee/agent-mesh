@@ -277,6 +277,27 @@ enum AgentPhase {
   AGENT_PHASE_EXECUTING = 2;
 }
 
+// AgentStage is where an agent is in its work, in one word the apps colour (the agent card, the right panel): what the
+// host already sees, so it is derived, never set. First match wins: needs you, failed, done, review, checks, planning, building.
+enum AgentStage {
+  // Nothing to say: idle between tasks, starting, or over.
+  AGENT_STAGE_UNSPECIFIED = 0;
+  // The agent writes its plan (`AgentPhase` planning) and has not been approved.
+  AGENT_STAGE_PLANNING = 1;
+  // It works (`AgentPhase` executing, or a direct task).
+  AGENT_STAGE_BUILDING = 2;
+  // A reviewer or asker works for it, or its pull request waits for review.
+  AGENT_STAGE_REVIEW = 3;
+  // It waits on a gate: a background command or a declared wait on a gate slot or checks.
+  AGENT_STAGE_CHECKS = 4;
+  // The user must answer: a plan, a question, or a tool prompt of the user's.
+  AGENT_STAGE_NEEDS_YOU = 5;
+  // It reported done for its current task.
+  AGENT_STAGE_DONE = 6;
+  // It reported failed, or its last turn ended in an error.
+  AGENT_STAGE_FAILED = 7;
+}
+
 // Reopen is a relaunch of an agent's own conversation (`claude --resume <session>`) on another model, effort or
 // deny list. A model change is always a reopen of the same conversation, never a fresh agent.
 message Reopen {
