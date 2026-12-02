@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -26,20 +28,28 @@ import (
 // `mesh ssh --host H --sudo -- <command>` runs a command as root on a knowledge host with the host's sudo password,
 // which stays on the home host like every secret: the home's meshd opens the ssh connection itself (with the host's
 // ssh key, opened in memory as SSHSign does, and the host key checked against the home user's known_hosts), runs
-// sudoLine, and writes the password as the channel's only input. The password is never on the caller's host, in an
-// argument, a log or a response; the output is redacted as RunWithSecret's is.
+// sudoLine, and writes the password as the channel's only input when sudo needs it. The password is never on the
+// caller's host, in an argument, a log or a response; the output is redacted as RunWithSecret's is.
 
 const (
 	sudoMaxCommand  = 8 << 10
 	sudoDialTimeout = 15 * time.Second
 )
 
-// sudoLine is the remote command line: sudo reads the password from the channel (`-S`, no prompt), and the command's
-// own stdin is /dev/null before it runs, so it never reads the password, also when sudo did not need it (NOPASSWD, a
-// cached timestamp) and left it unread. The command is one single-quoted argument of `sh -c`: the login shell that
-// parses this line sees no character of it unquoted.
-func sudoLine(command string) string {
-	return "sudo -S -p '' -- sh -c " + shQuote("exec </dev/null; "+command)
+// sudoProbe asks, on a session of its own and with no input, whether sudo needs a password at all (NOPASSWD).
+const sudoProbe = "sudo -n true"
+
+// sudoLine is the remote command line. With the password, sudo reads it from the channel (`-S`, no prompt) up to its
+// line break, and the channel then ends, so nothing is left unread for the root command to find on sudo's stdin
+// (`/proc/$PPID/fd/0`); without it (the probe passed), `-n` and no input at all. Either way the command's own stdin is
+// /dev/null. The command is one single-quoted argument of `sh -c`: the login shell that parses this line sees no
+// character of it unquoted.
+func sudoLine(command string, withPassword bool) string {
+	sudo := "sudo -n --"
+	if withPassword {
+		sudo = "sudo -S -p '' --"
+	}
+	return sudo + " sh -c " + shQuote("exec </dev/null; "+command)
 }
 
 // shQuote quotes s as one POSIX shell word.
@@ -180,8 +190,10 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	}
 
 	d.touchSecret(ctx, sudoInfo.Name, who.name)
-	d.log.Info("sudo used", "secret", sudoInfo.Name, "host", host, "by", who.name)
-	runErr := d.runSudo(rctx, h, signer, hostKey, algos, input, sudoLine(m.Command), sudoInfo.Name, pw.expose(), stream, stop)
+	// The command is not logged (it may hold a secret of its own): its length and hash say which run did what.
+	sum := sha256.Sum256([]byte(m.Command))
+	d.log.Info("sudo used", "secret", sudoInfo.Name, "host", host, "by", who.name, "command_len", len(m.Command), "command_sha256", hex.EncodeToString(sum[:8]))
+	runErr := d.runSudo(rctx, h, signer, hostKey, algos, input, m.Command, sudoInfo.Name, pw.expose(), stream, stop)
 
 	stopMu.Lock()
 	se := stopErr
@@ -196,6 +208,9 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	case runErr == nil:
 	case errors.As(runErr, &ee):
 		done.ExitCode = int32(ee.ExitStatus())
+		if ee.Signal() != "" {
+			done.ExitCode, done.Error = -1, "killed by signal "+ee.Signal()
+		}
 	default:
 		done.ExitCode = -1
 		done.Error = "could not run on " + host + ": " + newSudoRedactor(sudoInfo.Name, pw.expose()).rep.Replace(runErr.Error())
@@ -203,10 +218,11 @@ func (d *Daemon) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoReq
 	return stream.Send(done)
 }
 
-// runSudo connects, runs the line with the password as its input and streams the output. The connection is closed
-// when the run ends or rctx does (a timeout, a cancelled caller, the output cap).
+// runSudo connects, probes whether sudo needs the password, runs the command (with the password as its input only
+// when it does) and streams the output. The connection is closed when the run ends or rctx does (a timeout, a
+// cancelled caller, the output cap), also during the handshake.
 func (d *Daemon) runSudo(rctx context.Context, h *v1.KnowledgeHost, signer ssh.Signer, hostKey ssh.HostKeyCallback, algos []string,
-	input []byte, line, name string, pw []byte, stream *connect.ServerStream[v1.SSHSudoResponse], stop func(error)) error {
+	input []byte, command, name string, pw []byte, stream *connect.ServerStream[v1.SSHSudoResponse], stop func(error)) error {
 	port := int(h.Port)
 	if port == 0 {
 		port = 22
@@ -218,6 +234,8 @@ func (d *Daemon) runSudo(rctx context.Context, h *v1.KnowledgeHost, signer ssh.S
 	if err != nil {
 		return err
 	}
+	stopClose := context.AfterFunc(rctx, func() { nc.Close() })
+	defer stopClose()
 	_ = nc.SetDeadline(time.Now().Add(sudoDialTimeout)) // the handshake; cleared once it is done
 	cfg := &ssh.ClientConfig{User: h.User, Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)}, HostKeyCallback: hostKey,
 		HostKeyAlgorithms: algos, Timeout: sudoDialTimeout}
@@ -229,8 +247,15 @@ func (d *Daemon) runSudo(rctx context.Context, h *v1.KnowledgeHost, signer ssh.S
 	_ = nc.SetDeadline(time.Time{})
 	client := ssh.NewClient(cc, chans, reqs)
 	defer client.Close()
-	stopClose := context.AfterFunc(rctx, func() { client.Close() })
-	defer stopClose()
+	probe, err := client.NewSession()
+	if err != nil {
+		return err
+	}
+	withPassword := probe.Run(sudoProbe) != nil
+	probe.Close()
+	if rctx.Err() != nil {
+		return rctx.Err()
+	}
 	sess, err := client.NewSession()
 	if err != nil {
 		return err
@@ -244,10 +269,12 @@ func (d *Daemon) runSudo(rctx context.Context, h *v1.KnowledgeHost, signer ssh.S
 	}
 	outS := &brokerSink{mu: &mu, red: newSudoRedactor(name, pw), send: send, written: &written, stop: stop}
 	errS := &brokerSink{mu: &mu, red: newSudoRedactor(name, pw), send: send, stderr: true, written: &written, stop: stop}
-	// The password, then EOF: the session copies the reader and closes the channel's write side.
-	sess.Stdin = bytes.NewReader(input)
+	// The password, then EOF (the session copies the reader and closes the channel's write side); or no input at all.
+	if withPassword {
+		sess.Stdin = bytes.NewReader(input)
+	}
 	sess.Stdout, sess.Stderr = outS, errS
-	runErr := sess.Run(line)
+	runErr := sess.Run(sudoLine(command, withPassword))
 	// As in RunWithSecret: the held-back tail goes out only when the run ended by itself, never after a cut.
 	mu.Lock()
 	if rctx.Err() == nil {
