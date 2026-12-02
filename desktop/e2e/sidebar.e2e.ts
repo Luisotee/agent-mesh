@@ -1,10 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { AgentRole } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -12,8 +11,7 @@ let bins: string
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins)
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -23,7 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 test('the sidebar shows the project, its run as the lead and the worker under it; the dock and the panel follow the open agent', async () => {
@@ -75,7 +73,7 @@ test('the sidebar shows the project, its run as the lead and the worker under it
   await page.getByRole('dialog', { name: /repo settings/ }).getByRole('button', { name: 'Done' }).click()
 
   // Watch all: a tile per live agent, the fake CLI's conversation under each.
-  await page.getByRole('button', { name: 'Watch all' }).click()
+  await page.getByRole('button', { name: /^Live:/ }).click()
   const grid = page.getByRole('region', { name: 'Watch all' })
   await grid.getByRole('listitem', { name: 'repo-fix in the grid' }).waitFor()
   expect(await grid.getByRole('listitem', { name: /in the grid/ }).count()).toBe(2)

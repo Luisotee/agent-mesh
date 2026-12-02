@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { launchApp, type App } from './electron'
-import { buildBinaries, fakeWsl, freePort, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, fakeWsl, freePort, makeHost, until, type Host } from './harness'
 
 // The first run: the app has no host, finds the daemon in a (stand-in) WSL distro, pairs with it through `mesh pair` run
 // inside it, and opens the setup agent's chat. The platform is told to be Windows and `wsl.exe` is a script that runs what
@@ -17,8 +17,7 @@ const hosts: Host[] = []
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   dir = mkdtempSync(path.join(os.tmpdir(), 'amd-w-'))
   mkdirSync(shots, { recursive: true })
   host = makeHost(bins, { listen: `127.0.0.1:${await freePort()}`, hostName: 'wsl-box', share: true })
@@ -30,7 +29,7 @@ afterAll(async () => {
   for (const a of apps) await a.stop()
   for (const h of hosts) await h.dispose()
   if (dir) rmSync(dir, { recursive: true, force: true })
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 async function launch(wsl: { exe: string }): Promise<App> {
