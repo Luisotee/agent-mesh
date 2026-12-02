@@ -1174,8 +1174,10 @@ type OverviewAgent struct {
 	LastActivity *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_activity,json=lastActivity,proto3" json:"last_activity,omitempty"`
 	// Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
 	Stage AgentStage `protobuf:"varint,12,opt,name=stage,proto3,enum=agentmesh.v1.AgentStage" json:"stage,omitempty"`
-	// A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
-	StageDetail   string `protobuf:"bytes,13,opt,name=stage_detail,json=stageDetail,proto3" json:"stage_detail,omitempty"`
+	// A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
+	StageDetail string `protobuf:"bytes,13,opt,name=stage_detail,json=stageDetail,proto3" json:"stage_detail,omitempty"`
+	// A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
+	Reviewed      bool `protobuf:"varint,14,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1299,6 +1301,13 @@ func (x *OverviewAgent) GetStageDetail() string {
 		return x.StageDetail
 	}
 	return ""
+}
+
+func (x *OverviewAgent) GetReviewed() bool {
+	if x != nil {
+		return x.Reviewed
+	}
+	return false
 }
 
 type OverviewPR struct {
@@ -12518,7 +12527,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04held\x18\x0f \x03(\v2\x16.agentmesh.v1.HeldTaskR\x04held\x123\n" +
 	"\abacklog\x18\x12 \x03(\v2\x19.agentmesh.v1.BacklogItemR\abacklog\x127\n" +
 	"\tdecisions\x18\x10 \x03(\v2\x19.agentmesh.v1.RunDecisionR\tdecisions\x121\n" +
-	"\x05since\x18\x11 \x01(\v2\x1b.agentmesh.v1.OverviewSinceR\x05since\"\xff\x03\n" +
+	"\x05since\x18\x11 \x01(\v2\x1b.agentmesh.v1.OverviewSinceR\x05since\"\x9b\x04\n" +
 	"\rOverviewAgent\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12+\n" +
@@ -12534,7 +12543,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"reportType\x12?\n" +
 	"\rlast_activity\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\flastActivity\x12.\n" +
 	"\x05stage\x18\f \x01(\x0e2\x18.agentmesh.v1.AgentStageR\x05stage\x12!\n" +
-	"\fstage_detail\x18\r \x01(\tR\vstageDetail\"\x7f\n" +
+	"\fstage_detail\x18\r \x01(\tR\vstageDetail\x12\x1a\n" +
+	"\breviewed\x18\x0e \x01(\bR\breviewed\"\x7f\n" +
 	"\n" +
 	"OverviewPR\x12<\n" +
 	"\fpull_request\x18\x01 \x01(\v2\x19.agentmesh.v1.PullRequestR\vpullRequest\x12\x1d\n" +
