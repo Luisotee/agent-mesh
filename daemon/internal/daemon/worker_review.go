@@ -453,7 +453,7 @@ func (d *Daemon) reviewFooter(r store.Reader, self *v1.Agent, body string, facts
 	var lines, missed []string
 	for _, o := range outs {
 		lines = append(lines, o.line)
-		if strings.Contains(o.line, noRoundWord+": ask it why") { // no round by anyone: one the root asked is not the worker's to repeat
+		if strings.Contains(o.line, noRoundWord) { // the worker's own round, whoever else asked one: the round is its to ask
 			missed = append(missed, strings.SplitN(strings.TrimPrefix(o.line, "[mesh reviews] PR "), ":", 2)[0])
 		}
 	}
@@ -723,7 +723,7 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			}
 		}
 		if len(by) == 0 {
-			return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + ": ask it why, or start one yourself." + secNote, "needs you"
+			return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + ": ask it why (the round is its own to ask, and it was told so); start one yourself only if it cannot." + secNote, "needs you"
 		}
 		return head + "NEEDS YOU: " + self.Name + " " + noRoundWord + " itself; rounds of it were asked by " + strings.Join(by, ", ") + " (`mesh asks`)." + secNote, "needs you"
 	}

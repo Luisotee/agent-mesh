@@ -23,14 +23,17 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -77,26 +80,47 @@ internal fun stageColor(stage: Stage): Color = when (stage) {
 }
 
 /**
+ * How strong a whole-surface tint is, as the desktop's `--tint` and `--tint-raised` (`theme.ts`): a light theme's surfaces take less
+ * before muted text drops under 4.5:1, and a raised card sits on the lighter popover surface, which takes less still (dark only).
+ * The cards' stage tint and the drawer's selected row share it.
+ */
+@Composable
+internal fun tintAlpha(raised: Boolean = false): Float = if (!LocalMeshTheme.current.dark) 0.06f else if (raised) 0.08f else 0.12f
+
+/** The solid "Needs you" pill of a card that waits on the user: the theme's glow colour, never a border or an edge. */
+@Composable
+internal fun NeedsYouPill(modifier: Modifier = Modifier) {
+    Surface(modifier.testTag("tile-needs"), shape = CircleShape, color = LocalMeshTheme.current.glow) {
+        Text(
+            "Needs you", Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1,
+        )
+    }
+}
+
+/**
  * The agent card (the desktop's, on its dock and in Watch all): the stage colour as a faint tint of the whole card, a short name (a crown on a lead)
  * whose long press shows the full `about`, the stage word (a link where it goes somewhere) with what the agent does now, how far
  * its todo list is (read only while the card is on screen and the agent works, from a CLI the host can read) and the model as a
  * footnote. The repo is named only when it differs from the run's lead's, the host when the dock spans several.
+ * A card with no stage has no tint (a project's hue shares the stage palette, so it would read as one). The selected card is
+ * raised: the lighter surface and a shadow, never a coloured ring, border or edge bar. A card waiting on the user says so in a
+ * solid "Needs you" pill, and a long press on the stage word says what the stage means.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onStage: (Tab) -> Unit = { onClick() }) {
+internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onStage: (Tab) -> Unit = { onClick() }, selected: Boolean = false) {
     val a = t.agent
     val stage = t.stage
-    val attention = stage == Stage.Needs || stage == Stage.Failed || a.state == AgentState.AGENT_STATE_NEEDS_INPUT || a.state == AgentState.AGENT_STATE_ERROR || a.state == AgentState.AGENT_STATE_LIMITED
     val doing = t.activity.ifEmpty { if (stage != null) stageNote(stage, a, t.facts) else statusSentence(a, t.facts.wait, t.workers) }
     val tab = stageTab(stage, t.facts)
     val todo = rememberTodoBar(runtime, a.id, a.state == AgentState.AGENT_STATE_WORKING)
-    val base = if (attention) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
-    // As the desktop's `--tint`: a light theme's surfaces take less before muted text drops under 4.5:1.
-    val tint = if (LocalMeshTheme.current.dark) 0.12f else 0.06f
+    val base = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+    val tint = tintAlpha(raised = selected)
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("tile"),
         colors = CardDefaults.cardColors(containerColor = if (stage != null) stageColor(stage).copy(alpha = tint).compositeOver(base) else base),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 6.dp else 0.dp),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,23 +133,30 @@ internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onSta
                 ) {
                     Text(shortName(a), Modifier.testTag("tile-name"), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (a.needsInput > 0 || stage == Stage.Needs) NeedsYouPill()
                 if (isLead(a)) Text("\u265B", Modifier.semantics { contentDescription = "Lead" }.testTag("tile-crown"), color = stateColors.needs, style = MaterialTheme.typography.titleSmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (stage != null) {
                     val tone = stageColor(stage)
                     Text("\u25CF ", color = tone, style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        stage.word,
-                        (if (tab != null) Modifier.clickable { onStage(tab) } else Modifier).testTag("tile-stage"),
-                        color = tone, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-                        textDecoration = if (tab != null) TextDecoration.Underline else null,
-                    )
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text("${stage.word}: ${stage.hint}") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        Text(
+                            stage.word,
+                            (if (tab != null) Modifier.clickable { onStage(tab) } else Modifier).testTag("tile-stage"),
+                            color = tone, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                            textDecoration = if (tab != null) TextDecoration.Underline else null,
+                        )
+                    }
                     if (doing.isNotEmpty()) Text(" \u00B7 ", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(
                     doing, Modifier.weight(1f, fill = false).testTag("tile-status"), style = MaterialTheme.typography.bodyMedium,
-                    color = if (attention) stateColors.needs else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             todo?.let { b ->
@@ -189,8 +220,10 @@ fun AllHostsDockScreen(onBack: () -> Unit, onAgent: (hostId: String, agentId: St
     val first = list.map { it to it.state.value }
     val states by statesFlow.collectAsStateWithLifecycleCompat(first)
     val tiles = remember(states, hostList) {
-        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages, st.agentWaits, waitingFor(st)) })
+        dockTilesAcross(states.map { (rt, st) -> DockHost(rt.hostId, hostList.firstOrNull { it.id == rt.hostId }?.name ?: rt.host?.name ?: "", st.clockSkewMs, st.runs, st.agents, st.messages, st.agentWaits, waitingFor(st), st.pullRequests) })
     }
+    // The card last opened, raised when the user comes back: the dock fills the window, so there is no agent beside it to follow.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val unreachable = states.count { (_, st) -> st.conn !is dev.agentmesh.android.store.ConnState.Ready }
     Scaffold(topBar = {
         TopAppBar(
@@ -211,10 +244,12 @@ fun AllHostsDockScreen(onBack: () -> Unit, onAgent: (hostId: String, agentId: St
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tiles, key = { it.hostId + "/" + it.agent.id }) { t ->
+                    val key = t.hostId + "/" + t.agent.id
                     TileCard(
                         t, runtimes[t.hostId],
-                        onClick = { onAgent(t.hostId, t.agent.id, if (t.agent.state == AgentState.AGENT_STATE_NEEDS_INPUT) Tab.Terminal else Tab.Chat) },
-                        onStage = { tab -> onAgent(t.hostId, t.agent.id, tab) },
+                        onClick = { opened = key; onAgent(t.hostId, t.agent.id, if (t.agent.state == AgentState.AGENT_STATE_NEEDS_INPUT) Tab.Terminal else Tab.Chat) },
+                        onStage = { tab -> opened = key; onAgent(t.hostId, t.agent.id, tab) },
+                        selected = opened == key,
                     )
                 }
             }

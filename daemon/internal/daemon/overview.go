@@ -32,8 +32,38 @@ func (d *Daemon) overviewAgent(a *v1.Agent, wait *v1.AgentWait, prs []*v1.PullRe
 		f.report = report
 	}
 	f.wait = wait
+	f.pr = hasOpenPR(prs)
 	row.Stage, row.StageDetail = stageOf(a, f)
 	return row
+}
+
+// hasOpenPR says whether one of the pull requests is open (or not yet read): the road to a merge is still ahead.
+func hasOpenPR(prs []*v1.PullRequest) bool {
+	for _, p := range prs {
+		if p.State == "open" || p.State == "unknown" {
+			return true
+		}
+	}
+	return false
+}
+
+// reviewedPR says whether a review round or relay step (not a security review) answered on one of the open pull requests.
+func reviewedPR(r store.Reader, prs []*v1.PullRequest) bool {
+	for _, p := range prs {
+		if p.State != "open" && p.State != "unknown" {
+			continue
+		}
+		asks, err := r.PRAsks(p.Url)
+		if err != nil {
+			continue
+		}
+		for _, a := range asks {
+			if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Security && answered(a) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // nowText is what an agent does or waits for, as one sentence (the apps' status sentence, from the host's own facts).
@@ -215,6 +245,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 			}
 			row.Now += givenUpText(given, now)
 		}
+		row.Reviewed = reviewedPR(r, prs)
 		for _, p := range prs {
 			op := &v1.OverviewPR{PullRequest: p, AgentName: a.Name, About: a.About}
 			switch p.State {
