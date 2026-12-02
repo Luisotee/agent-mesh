@@ -608,6 +608,7 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 		// The secret that holds the host's ssh key belongs to the secrets feature: an edit keeps it.
 		if old, err := t.Reader.GetKnowledgeHost(name); err == nil {
 			h.SshSecret = old.SshSecret
+			h.Owner, h.Org = old.Owner, old.Org // who owns it is set by SetKnowledgeHostOwner, not by an edit of the entry
 		} else if all, _ := t.Reader.ListKnowledgeHosts(); len(all) >= knowledgeMaxHosts {
 			return failedPrecondition("the knowledge store holds %d hosts already", knowledgeMaxHosts)
 		}
