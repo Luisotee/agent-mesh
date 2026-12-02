@@ -289,6 +289,24 @@ const (
 	// MeshServiceSetHostOwnedProcedure is the fully-qualified name of the MeshService's SetHostOwned
 	// RPC.
 	MeshServiceSetHostOwnedProcedure = "/agentmesh.v1.MeshService/SetHostOwned"
+	// MeshServiceListSecretsProcedure is the fully-qualified name of the MeshService's ListSecrets RPC.
+	MeshServiceListSecretsProcedure = "/agentmesh.v1.MeshService/ListSecrets"
+	// MeshServiceSetSecretProcedure is the fully-qualified name of the MeshService's SetSecret RPC.
+	MeshServiceSetSecretProcedure = "/agentmesh.v1.MeshService/SetSecret"
+	// MeshServiceDeleteSecretProcedure is the fully-qualified name of the MeshService's DeleteSecret
+	// RPC.
+	MeshServiceDeleteSecretProcedure = "/agentmesh.v1.MeshService/DeleteSecret"
+	// MeshServiceSetSecretPolicyProcedure is the fully-qualified name of the MeshService's
+	// SetSecretPolicy RPC.
+	MeshServiceSetSecretPolicyProcedure = "/agentmesh.v1.MeshService/SetSecretPolicy"
+	// MeshServiceSSHPublicKeyProcedure is the fully-qualified name of the MeshService's SSHPublicKey
+	// RPC.
+	MeshServiceSSHPublicKeyProcedure = "/agentmesh.v1.MeshService/SSHPublicKey"
+	// MeshServiceSSHSignProcedure is the fully-qualified name of the MeshService's SSHSign RPC.
+	MeshServiceSSHSignProcedure = "/agentmesh.v1.MeshService/SSHSign"
+	// MeshServiceRunWithSecretProcedure is the fully-qualified name of the MeshService's RunWithSecret
+	// RPC.
+	MeshServiceRunWithSecretProcedure = "/agentmesh.v1.MeshService/RunWithSecret"
 	// MeshServiceCreateGuestRunProcedure is the fully-qualified name of the MeshService's
 	// CreateGuestRun RPC.
 	MeshServiceCreateGuestRunProcedure = "/agentmesh.v1.MeshService/CreateGuestRun"
@@ -633,6 +651,23 @@ type MeshServiceClient interface {
 	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
 	// default. Only the host's own device may call it.
 	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
+	// The user's secrets, kept encrypted on the home host and never returned to anyone: an agent that may be told of the
+	// knowledge store may USE a secret (sign with an ssh key, run a listed program with a token) and never read it.
+	// Metadata only.
+	ListSecrets(context.Context, *connect.Request[v1.ListSecretsRequest]) (*connect.Response[v1.ListSecretsResponse], error)
+	// Store a secret's value on the home host (through the link when it is another host). `mesh secret set` is the
+	// way to give the value: it asks with no echo.
+	SetSecret(context.Context, *connect.Request[v1.SetSecretRequest]) (*connect.Response[v1.SetSecretResponse], error)
+	// Delete a secret. Only a device of the home host.
+	DeleteSecret(context.Context, *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error)
+	// Say what may use a secret: the programs, the environment, an ssh key's host. Only a device of the home host.
+	SetSecretPolicy(context.Context, *connect.Request[v1.SetSecretPolicyRequest]) (*connect.Response[v1.SetSecretPolicyResponse], error)
+	// A host's ssh key as its public half: `mesh ssh` serves it to `ssh` as an agent whose signatures come from SSHSign.
+	SSHPublicKey(context.Context, *connect.Request[v1.SSHPublicKeyRequest]) (*connect.Response[v1.SSHPublicKeyResponse], error)
+	// Sign with a host's ssh key on the home host: the key never leaves it.
+	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
+	// Run a listed program on the home host with a secret and stream its redacted output.
+	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest]) (*connect.ServerStreamForClient[v1.RunWithSecretResponse], error)
 	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
@@ -1321,6 +1356,48 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("SetHostOwned")),
 			connect.WithClientOptions(opts...),
 		),
+		listSecrets: connect.NewClient[v1.ListSecretsRequest, v1.ListSecretsResponse](
+			httpClient,
+			baseURL+MeshServiceListSecretsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListSecrets")),
+			connect.WithClientOptions(opts...),
+		),
+		setSecret: connect.NewClient[v1.SetSecretRequest, v1.SetSecretResponse](
+			httpClient,
+			baseURL+MeshServiceSetSecretProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetSecret")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSecret: connect.NewClient[v1.DeleteSecretRequest, v1.DeleteSecretResponse](
+			httpClient,
+			baseURL+MeshServiceDeleteSecretProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DeleteSecret")),
+			connect.WithClientOptions(opts...),
+		),
+		setSecretPolicy: connect.NewClient[v1.SetSecretPolicyRequest, v1.SetSecretPolicyResponse](
+			httpClient,
+			baseURL+MeshServiceSetSecretPolicyProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetSecretPolicy")),
+			connect.WithClientOptions(opts...),
+		),
+		sSHPublicKey: connect.NewClient[v1.SSHPublicKeyRequest, v1.SSHPublicKeyResponse](
+			httpClient,
+			baseURL+MeshServiceSSHPublicKeyProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SSHPublicKey")),
+			connect.WithClientOptions(opts...),
+		),
+		sSHSign: connect.NewClient[v1.SSHSignRequest, v1.SSHSignResponse](
+			httpClient,
+			baseURL+MeshServiceSSHSignProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SSHSign")),
+			connect.WithClientOptions(opts...),
+		),
+		runWithSecret: connect.NewClient[v1.RunWithSecretRequest, v1.RunWithSecretResponse](
+			httpClient,
+			baseURL+MeshServiceRunWithSecretProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
+			connect.WithClientOptions(opts...),
+		),
 		createGuestRun: connect.NewClient[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse](
 			httpClient,
 			baseURL+MeshServiceCreateGuestRunProcedure,
@@ -1560,6 +1637,13 @@ type meshServiceClient struct {
 	deleteKnowledgeNote *connect.Client[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse]
 	scanKnowledgeFile   *connect.Client[v1.ScanKnowledgeFileRequest, v1.ScanKnowledgeFileResponse]
 	setHostOwned        *connect.Client[v1.SetHostOwnedRequest, v1.SetHostOwnedResponse]
+	listSecrets         *connect.Client[v1.ListSecretsRequest, v1.ListSecretsResponse]
+	setSecret           *connect.Client[v1.SetSecretRequest, v1.SetSecretResponse]
+	deleteSecret        *connect.Client[v1.DeleteSecretRequest, v1.DeleteSecretResponse]
+	setSecretPolicy     *connect.Client[v1.SetSecretPolicyRequest, v1.SetSecretPolicyResponse]
+	sSHPublicKey        *connect.Client[v1.SSHPublicKeyRequest, v1.SSHPublicKeyResponse]
+	sSHSign             *connect.Client[v1.SSHSignRequest, v1.SSHSignResponse]
+	runWithSecret       *connect.Client[v1.RunWithSecretRequest, v1.RunWithSecretResponse]
 	createGuestRun      *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
 	closeGuestRun       *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
 	getCost             *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
@@ -2094,6 +2178,41 @@ func (c *meshServiceClient) SetHostOwned(ctx context.Context, req *connect.Reque
 	return c.setHostOwned.CallUnary(ctx, req)
 }
 
+// ListSecrets calls agentmesh.v1.MeshService.ListSecrets.
+func (c *meshServiceClient) ListSecrets(ctx context.Context, req *connect.Request[v1.ListSecretsRequest]) (*connect.Response[v1.ListSecretsResponse], error) {
+	return c.listSecrets.CallUnary(ctx, req)
+}
+
+// SetSecret calls agentmesh.v1.MeshService.SetSecret.
+func (c *meshServiceClient) SetSecret(ctx context.Context, req *connect.Request[v1.SetSecretRequest]) (*connect.Response[v1.SetSecretResponse], error) {
+	return c.setSecret.CallUnary(ctx, req)
+}
+
+// DeleteSecret calls agentmesh.v1.MeshService.DeleteSecret.
+func (c *meshServiceClient) DeleteSecret(ctx context.Context, req *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error) {
+	return c.deleteSecret.CallUnary(ctx, req)
+}
+
+// SetSecretPolicy calls agentmesh.v1.MeshService.SetSecretPolicy.
+func (c *meshServiceClient) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.SetSecretPolicyRequest]) (*connect.Response[v1.SetSecretPolicyResponse], error) {
+	return c.setSecretPolicy.CallUnary(ctx, req)
+}
+
+// SSHPublicKey calls agentmesh.v1.MeshService.SSHPublicKey.
+func (c *meshServiceClient) SSHPublicKey(ctx context.Context, req *connect.Request[v1.SSHPublicKeyRequest]) (*connect.Response[v1.SSHPublicKeyResponse], error) {
+	return c.sSHPublicKey.CallUnary(ctx, req)
+}
+
+// SSHSign calls agentmesh.v1.MeshService.SSHSign.
+func (c *meshServiceClient) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error) {
+	return c.sSHSign.CallUnary(ctx, req)
+}
+
+// RunWithSecret calls agentmesh.v1.MeshService.RunWithSecret.
+func (c *meshServiceClient) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunWithSecretRequest]) (*connect.ServerStreamForClient[v1.RunWithSecretResponse], error) {
+	return c.runWithSecret.CallServerStream(ctx, req)
+}
+
 // CreateGuestRun calls agentmesh.v1.MeshService.CreateGuestRun.
 func (c *meshServiceClient) CreateGuestRun(ctx context.Context, req *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {
 	return c.createGuestRun.CallUnary(ctx, req)
@@ -2488,6 +2607,23 @@ type MeshServiceHandler interface {
 	// Say whether a paired host's link is one the user owns: an owned host may use this host's knowledge store. Off by
 	// default. Only the host's own device may call it.
 	SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error)
+	// The user's secrets, kept encrypted on the home host and never returned to anyone: an agent that may be told of the
+	// knowledge store may USE a secret (sign with an ssh key, run a listed program with a token) and never read it.
+	// Metadata only.
+	ListSecrets(context.Context, *connect.Request[v1.ListSecretsRequest]) (*connect.Response[v1.ListSecretsResponse], error)
+	// Store a secret's value on the home host (through the link when it is another host). `mesh secret set` is the
+	// way to give the value: it asks with no echo.
+	SetSecret(context.Context, *connect.Request[v1.SetSecretRequest]) (*connect.Response[v1.SetSecretResponse], error)
+	// Delete a secret. Only a device of the home host.
+	DeleteSecret(context.Context, *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error)
+	// Say what may use a secret: the programs, the environment, an ssh key's host. Only a device of the home host.
+	SetSecretPolicy(context.Context, *connect.Request[v1.SetSecretPolicyRequest]) (*connect.Response[v1.SetSecretPolicyResponse], error)
+	// A host's ssh key as its public half: `mesh ssh` serves it to `ssh` as an agent whose signatures come from SSHSign.
+	SSHPublicKey(context.Context, *connect.Request[v1.SSHPublicKeyRequest]) (*connect.Response[v1.SSHPublicKeyResponse], error)
+	// Sign with a host's ssh key on the home host: the key never leaves it.
+	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
+	// Run a listed program on the home host with a secret and stream its redacted output.
+	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error
 	// Create a run on this host for the paired host that called: a root agent row with no process, terminal or
 	// worktree (the bridge), and a run-scoped root token for it, returned once. Only the bootstrap HOST token may
 	// call this; the token it returns is how the other host leads the run, restricted by the usual run scope.
@@ -3172,6 +3308,48 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("SetHostOwned")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListSecretsHandler := connect.NewUnaryHandler(
+		MeshServiceListSecretsProcedure,
+		svc.ListSecrets,
+		connect.WithSchema(meshServiceMethods.ByName("ListSecrets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetSecretHandler := connect.NewUnaryHandler(
+		MeshServiceSetSecretProcedure,
+		svc.SetSecret,
+		connect.WithSchema(meshServiceMethods.ByName("SetSecret")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDeleteSecretHandler := connect.NewUnaryHandler(
+		MeshServiceDeleteSecretProcedure,
+		svc.DeleteSecret,
+		connect.WithSchema(meshServiceMethods.ByName("DeleteSecret")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetSecretPolicyHandler := connect.NewUnaryHandler(
+		MeshServiceSetSecretPolicyProcedure,
+		svc.SetSecretPolicy,
+		connect.WithSchema(meshServiceMethods.ByName("SetSecretPolicy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSSHPublicKeyHandler := connect.NewUnaryHandler(
+		MeshServiceSSHPublicKeyProcedure,
+		svc.SSHPublicKey,
+		connect.WithSchema(meshServiceMethods.ByName("SSHPublicKey")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSSHSignHandler := connect.NewUnaryHandler(
+		MeshServiceSSHSignProcedure,
+		svc.SSHSign,
+		connect.WithSchema(meshServiceMethods.ByName("SSHSign")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRunWithSecretHandler := connect.NewServerStreamHandler(
+		MeshServiceRunWithSecretProcedure,
+		svc.RunWithSecret,
+		connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceCreateGuestRunHandler := connect.NewUnaryHandler(
 		MeshServiceCreateGuestRunProcedure,
 		svc.CreateGuestRun,
@@ -3510,6 +3688,20 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceScanKnowledgeFileHandler.ServeHTTP(w, r)
 		case MeshServiceSetHostOwnedProcedure:
 			meshServiceSetHostOwnedHandler.ServeHTTP(w, r)
+		case MeshServiceListSecretsProcedure:
+			meshServiceListSecretsHandler.ServeHTTP(w, r)
+		case MeshServiceSetSecretProcedure:
+			meshServiceSetSecretHandler.ServeHTTP(w, r)
+		case MeshServiceDeleteSecretProcedure:
+			meshServiceDeleteSecretHandler.ServeHTTP(w, r)
+		case MeshServiceSetSecretPolicyProcedure:
+			meshServiceSetSecretPolicyHandler.ServeHTTP(w, r)
+		case MeshServiceSSHPublicKeyProcedure:
+			meshServiceSSHPublicKeyHandler.ServeHTTP(w, r)
+		case MeshServiceSSHSignProcedure:
+			meshServiceSSHSignHandler.ServeHTTP(w, r)
+		case MeshServiceRunWithSecretProcedure:
+			meshServiceRunWithSecretHandler.ServeHTTP(w, r)
 		case MeshServiceCreateGuestRunProcedure:
 			meshServiceCreateGuestRunHandler.ServeHTTP(w, r)
 		case MeshServiceCloseGuestRunProcedure:
@@ -3969,6 +4161,34 @@ func (UnimplementedMeshServiceHandler) ScanKnowledgeFile(context.Context, *conne
 
 func (UnimplementedMeshServiceHandler) SetHostOwned(context.Context, *connect.Request[v1.SetHostOwnedRequest]) (*connect.Response[v1.SetHostOwnedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetHostOwned is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListSecrets(context.Context, *connect.Request[v1.ListSecretsRequest]) (*connect.Response[v1.ListSecretsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListSecrets is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetSecret(context.Context, *connect.Request[v1.SetSecretRequest]) (*connect.Response[v1.SetSecretResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetSecret is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DeleteSecret(context.Context, *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteSecret is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetSecretPolicy(context.Context, *connect.Request[v1.SetSecretPolicyRequest]) (*connect.Response[v1.SetSecretPolicyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetSecretPolicy is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SSHPublicKey(context.Context, *connect.Request[v1.SSHPublicKeyRequest]) (*connect.Response[v1.SSHPublicKeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SSHPublicKey is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SSHSign is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RunWithSecret is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CreateGuestRun(context.Context, *connect.Request[v1.CreateGuestRunRequest]) (*connect.Response[v1.CreateGuestRunResponse], error) {

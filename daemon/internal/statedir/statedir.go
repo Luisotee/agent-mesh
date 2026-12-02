@@ -66,6 +66,11 @@ var RunFolders = []string{"plans", "reports", "tasks"}
 func (p Paths) Agent(id string) string      { return filepath.Join(p.Dir, "agents", id) }
 func (p Paths) AgentToken(id string) string { return filepath.Join(p.Agent(id), "token") }
 
+// SecretsKey is the 32-byte key the home host's secrets are encrypted under (0600); SecretsRun holds the 0700
+// scratch dirs of a program run with a secret. Every agent's deny rules name both.
+func (p Paths) SecretsKey() string { return filepath.Join(p.Dir, "secrets.key") }
+func (p Paths) SecretsRun() string { return filepath.Join(p.Dir, "secrets-run") }
+
 // Hosts is where paired hosts' links live: the device token and relay route, never in the database.
 func (p Paths) Hosts() string { return filepath.Join(p.Dir, "hosts") }
 

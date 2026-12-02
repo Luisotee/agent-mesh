@@ -1,12 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { ActorClass } from '../src/gen/agentmesh/v1/actor_pb'
 import { TranscriptKind } from '../src/gen/agentmesh/v1/chat_pb'
 import { AgentRole, AgentState } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, type App } from './electron'
-import { buildBinaries, makeHost, until, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -14,8 +13,7 @@ let bins: string
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins, { fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -25,7 +23,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 async function agentId(name: string): Promise<string> {
@@ -51,7 +49,7 @@ test('the live dock: a tile per agent, a new worker pops in without taking focus
   await expect.poll(() => leadTile.innerText(), { timeout: 20_000 }).toContain('Idle')
 
   // A click opens the lead as a tab.
-  await leadTile.getByRole('button', { name: /Idle/ }).click()
+  await leadTile.getByRole('button', { name: 'Open repo-lead' }).click()
   const tabs = page.getByRole('tablist', { name: 'Open agents' })
   await tabs.getByRole('tab', { name: /repo-lead/ }).waitFor()
   await page.getByRole('article', { name: 'repo-lead' }).waitFor()
@@ -61,6 +59,8 @@ test('the live dock: a tile per agent, a new worker pops in without taking focus
   await asLead.spawnAgent({ about: 'test worker', repo: host.repo, slug: 'fix', role: AgentRole.WORKER, kind: 'claude', tier: 'mid' })
   const fixTile = dock.getByRole('listitem', { name: 'repo-fix in the dock' })
   await fixTile.waitFor()
+  // The most urgent tile is first, so the new one may sit under the pointer that opened the lead, which hides the mark: move away.
+  await page.mouse.move(640, 300)
   await fixTile.getByText('new', { exact: true }).waitFor()
   expect(await page.getByRole('article', { name: 'repo-lead' }).count()).toBe(1)
   expect(await tabs.getByRole('tab').count()).toBe(1)
@@ -79,7 +79,8 @@ test('the live dock: a tile per agent, a new worker pops in without taking focus
   await panel.getByTestId('terminal').click()
   await page.keyboard.type('/hold')
   await page.keyboard.press('Enter')
-  await expect.poll(() => fixTile.innerText(), { timeout: 20_000 }).toContain('Working: Bash')
+  // The card says the stage and what it is doing now: "Building · Bash".
+  await expect.poll(() => fixTile.innerText(), { timeout: 20_000 }).toMatch(/Building\s*·\s*Bash/)
   await page.screenshot({ path: path.join(shots, 'dock-working.png') })
   await page.keyboard.press('Enter') // the held turn ends
   await expect.poll(() => fixTile.innerText(), { timeout: 20_000 }).toContain('Idle')

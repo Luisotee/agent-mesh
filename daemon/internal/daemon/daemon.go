@@ -168,6 +168,7 @@ type Daemon struct {
 	perms         permTable      // permission prompts waiting for an answer (permission.go)
 	canaryRunning atomic.Bool    // one Claude Code canary pass at a time (canary.go)
 	kstate        knowledgeState // this host's last reading of its home host's knowledge store (knowledge_store.go)
+	secretKeyMu   sync.Mutex     // creating and reading the secrets key (secrets.go)
 	scans         scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
 }
 

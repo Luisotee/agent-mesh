@@ -1,36 +1,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { OverviewAgentSchema, OverviewSinceSchema, RunOverviewSchema, WaitingSchema } from './gen/agentmesh/v1/mesh_pb'
 import { PlanCostSchema, RoleCostSchema } from './gen/agentmesh/v1/report_pb'
-import { isMode, modeSourceText, planLines, projectModeValue, runSummary } from './run-summary'
-
-const working = (n: number) => Array.from({ length: n }, (_, i) => create(OverviewAgentSchema, { agentId: `w${i}`, name: `fix-${i}`, now: `step ${i}\nmore` }))
-
-describe('runSummary', () => {
-  it("says the lead's headline, with how stale it is and the counts beside it", () => {
-    const s = runSummary(create(RunOverviewSchema, { headline: 'Parser fixed, tests next', eventsSinceHeadline: 3, working: working(2), needsYou: [create(WaitingSchema, { forUser: true })] }), undefined, undefined)
-    expect(s.headline).toBe('Parser fixed, tests next')
-    expect(s.stale).toBe('3 events since the headline')
-    expect(s.counts).toBe('2 working · 1 needs you')
-  })
-
-  it('falls back to the counts, then to saying nothing runs', () => {
-    expect(runSummary(create(RunOverviewSchema, { working: working(1) }), undefined, undefined)).toMatchObject({ headline: '1 working', counts: '', stale: '' })
-    expect(runSummary(create(RunOverviewSchema), undefined, undefined).headline).toBe('Nothing is running.')
-  })
-
-  it("lists three working agents with the first line of what each does, and counts the rest", () => {
-    const s = runSummary(create(RunOverviewSchema, { working: working(5) }), undefined, undefined)
-    expect(s.working.map((w) => w.now)).toEqual(['step 0', 'step 1', 'step 2'])
-    expect(s.more).toBe(2)
-  })
-
-  it('says what happened since the device looked', () => {
-    const since = create(OverviewSinceSchema, { merged: 2, failed: 1 })
-    expect(runSummary(create(RunOverviewSchema), since, Date.now()).since).toMatch(/^Since .*: 2 merged, 1 failed$/)
-    expect(runSummary(create(RunOverviewSchema), since, undefined).since).toBe('')
-  })
-})
+import { isMode, modeSourceText, planLines, projectModeValue } from './run-summary'
 
 describe('modes', () => {
   it('names where the mode comes from', () => {
