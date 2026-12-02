@@ -3793,7 +3793,7 @@ export type ApproveAgentRequest = Message<"agentmesh.v1.ApproveAgentRequest"> & 
   profile: string;
 
   /**
-   * Mark the worker's PR security-sensitive from now on (see SpawnAgentRequest.security); false leaves it as it is.
+   * Mark the worker's PR security-sensitive at the approval of its plan (see SpawnAgentRequest.security); false leaves it as it is. A worker already executing cannot be marked: the root asks `mesh ask --security` for its PR.
    *
    * @generated from field: bool security = 12;
    */

@@ -342,6 +342,9 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		if err := d.securityGuard(ctx, d.store.Read(ctx), actor, top); err != nil {
 			return nil, err
 		}
+		if m.Tier != "" && m.Tier != "strong" && d.selfWorker(d.store.Read(ctx), actor) != nil {
+			return nil, invalid("a worker's security review runs on the strong tier: leave --tier out (your parent may pick another)")
+		}
 	}
 	if err := d.workerRepoGuard(ctx, d.store.Read(ctx), actor, top, m.Review); err != nil {
 		return nil, err

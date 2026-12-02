@@ -133,7 +133,7 @@ The code mostly doesn't, since most of `bin/mesh` is herdr and screen handling. 
 - the root and workers in their own worktrees;
 - plans approved, then the same conversation swapped to the execution model (within one CLI; a plan can also be handed to an executor of another CLI, the planner staying read-only);
 - mailboxes and reports;
-- review rounds sized by the PR; a PR that could let someone other than the user read, change or run something they shouldn't (secrets, authentication, network exposure, untrusted input, cryptography, infrastructure that sets access) also gets a security review in a repo the user opted in (`review.security.repos`, empty by default): `mesh ask --review <PR> --security`, one fresh Claude reviewer running gitleaks, osv-scanner and govulncheck where installed and Claude Code's `/security-review`, a worker's outcome line NEEDS YOU until it is judged (decided 2026-12-01);
+- review rounds sized by the PR; a PR that could let someone other than the user read, change or run something they shouldn't (secrets, authentication, network exposure, untrusted input, cryptography, infrastructure that sets access) also gets a security review in a repo the user opted in (`review.security.repos`, empty by default): `mesh ask --review <PR> --security`, one fresh Claude reviewer running gitleaks, osv-scanner and govulncheck where installed (the last two read the public vulnerability databases: its one network use) and Claude Code's `/security-review`, a worker's outcome line NEEDS YOU until it is judged (decided 2026-12-01);
 - the quota reserve and switching models on a limit;
 - peers;
 - cost per run, agent and phase.

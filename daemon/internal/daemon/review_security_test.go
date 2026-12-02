@@ -2,20 +2,23 @@ package daemon_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/daemon"
 )
 
 // startSecAuthor is startAuthor with the worker marked security-sensitive (what the root's `--security` does) and
 // the repo opted in to the security step (or not).
-func startSecAuthor(t *testing.T, reviews string, marked, optedIn bool) *authorWorld {
+func startSecAuthor(t *testing.T, reviews string, marked, optedIn bool, tweaks ...func(*daemon.AgentConfig)) *authorWorld {
 	t.Helper()
-	w := startReviews(t)
+	w := startReviews(t, tweaks...)
 	worker := w.spawnUnder(t, w.asRoot, "fix", &v1.SpawnAgentRequest{About: "test worker", Repo: w.pr.repo, Reviews: reviews, Security: marked})
 	w.pr.headRef = worker.Branch
 	a := &authorWorld{reviewWorld: w, worker: worker, asWorker: w.as(w.token(t, worker.Id))}
@@ -272,4 +275,51 @@ func TestASecurityReviewAloneIsNotAnOrdinaryRound(t *testing.T) {
 	if !strings.Contains(got, "asked no review round: ask it why") || strings.Contains(got, "rounds of it were asked by") {
 		t.Fatalf("a security review counted as a round: %s", got)
 	}
+}
+
+// A security review read the PR as it was: the commits pushed since are counted on the SETTLED line, as for a round.
+func TestASettledLineCountsCommitsAfterTheSecurityReview(t *testing.T) {
+	t.Parallel()
+	var prJSON atomic.Value // the fake PR's gh answer: its file
+	a := startSecAuthor(t, "", true, true, func(c *daemon.AgentConfig) {
+		c.Usage = &daemon.UsageOps{DisableClaudeNetwork: true, RunGH: func(_ context.Context, _ string, _ ...string) ([]byte, error) {
+			return os.ReadFile(prJSON.Load().(string))
+		}}
+	})
+	prJSON.Store(a.pr.json)
+	a.answeredRound(t)
+	round := filepath.Base(a.pr.repo) + "-review-7-claude"
+	if err := a.verdictFull(t, a.asWorker, round, 1, 0, 0, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	sec, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.verdictFull(t, a.asWorker, sec.Agents[0].Name, 1, 0, 0, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	const after = "commit(s) after the security review"
+	if got := a.doneNaming7(t); !strings.Contains(got, "SETTLED") || strings.Contains(got, after) {
+		t.Fatalf("the head is the one the security review read: %s", got)
+	}
+	a.pr.push(t, "the fix for a finding")
+	if got := a.doneNaming7(t); !strings.Contains(got, "SETTLED") || !strings.Contains(got, "; 1 "+after) {
+		t.Errorf("a commit after the security review: %s", got)
+	}
+}
+
+// A worker's security review runs on the strong tier; the root may pick another.
+func TestAWorkersSecurityReviewRefusesAWeakerTier(t *testing.T) {
+	t.Parallel()
+	a := startSecAuthor(t, "", true, true)
+	a.pr.push(t, "the feature")
+	a.commit(t)
+	if _, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true, Tier: "mid"}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("a worker's security review on mid: %v", err)
+	}
+	if _, err := a.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true, Tier: "strong"}); err != nil {
+		t.Errorf("a worker's security review on strong: %v", err)
+	}
+	a.reviewWorld.ask(t, &v1.AskRequest{Repo: a.pr.repo, Review: "7", Security: true, Tier: "mid"}) // the root: fatal if refused
 }

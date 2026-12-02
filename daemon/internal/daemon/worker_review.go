@@ -464,6 +464,9 @@ type gitFacts struct {
 	over       map[string]bool // by PR key, the PRs of its rounds that are merged or closed
 }
 
+// secAfterKey is the key of a PR's commits after its security review in the map commitsAfterReview returns.
+func secAfterKey(k string) string { return "security " + k }
+
 // commitsAfterReview reads, for each PR of the worker's that it asked a round on, the commits the PR's head has past
 // the head that round reviewed, and which of those PRs are over (merged or closed). The head is the one GitHub says now (the recorded row's is the last read's: a fix pushed
 // just before the `done` is what this is for), the row's when GitHub can't be read.
@@ -473,12 +476,19 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 	if err != nil {
 		return nil, nil
 	}
-	reviewed := map[string]*v1.Ask{} // the worker's newest round on each PR
+	reviewed := map[string]*v1.Ask{} // the worker's newest round on each PR, and under secAfterKey the newest security review of it, whoever asked
 	for _, a := range asks {
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.CallerId != self.Id || a.Pr == "" || a.Head == "" || a.Security { // a security review is no round: it reads no commits for one
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Pr == "" || a.Head == "" {
 			continue
 		}
-		if k := prKey(a.Pr); reviewed[k] == nil || a.CreatedAt.AsTime().After(reviewed[k].CreatedAt.AsTime()) {
+		k := prKey(a.Pr)
+		switch {
+		case a.Security:
+			k = secAfterKey(k) // a security review is no round: it counts its own commits after
+		case a.CallerId != self.Id:
+			continue
+		}
+		if reviewed[k] == nil || a.CreatedAt.AsTime().After(reviewed[k].CreatedAt.AsTime()) {
 			reviewed[k] = a
 		}
 	}
@@ -495,7 +505,7 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 	defer cancel()
 	after, over = map[string]int{}, map[string]bool{}
 	for k, a := range reviewed {
-		p := recorded[k] // none for a PR no reader recorded, or one a clean read forgot
+		p := recorded[prKey(a.Pr)] // none for a PR no reader recorded, or one a clean read forgot
 		state, head := "", ""
 		if p != nil {
 			state, head = p.State, p.Head
@@ -509,7 +519,9 @@ func (d *Daemon) commitsAfterReview(ctx context.Context, self *v1.Agent) (after 
 			}
 		}
 		if state == "merged" || state == "closed" {
-			over[k] = true
+			if !a.Security {
+				over[k] = true
+			}
 			continue
 		}
 		if head == "" || head == a.Head {
@@ -616,7 +628,7 @@ func (d *Daemon) reviewOutcomes(r store.Reader, self *v1.Agent, body string, fac
 			return
 		}
 		done[k] = true
-		l, st := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k])
+		l, st := d.reviewOutcome(r, self, prNumberOf(u), u, append(append([]*v1.Ask{}, byPR[k]...), secOf[k]...), recorded[k], facts.after[k], facts.after[secAfterKey(k)])
 		outs = append(outs, outcome{l, st})
 	}
 	for _, u := range urls {
@@ -669,7 +681,7 @@ func (d *Daemon) reviewWord(r store.Reader, a *v1.Agent) string {
 
 // reviewOutcome is the line for one PR of a worker: SETTLED with what the reviews came to, or NEEDS YOU with what is
 // open. rounds are the asks the worker made of it (none: the rounds others asked are named), p its recorded row.
-func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after int) (string, string) {
+func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url string, rounds []*v1.Ask, p *v1.PullRequest, after, secAfter int) (string, string) {
 	head := "[mesh reviews] PR #" + number + ": "
 	checks := "checks none"
 	if p != nil && p.Checks != "" {
@@ -792,6 +804,12 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	}
 	if secSettled != "" {
 		checks += "; " + secSettled
+		switch { // the review read the PR as it was then: the commits since are no news only because nobody read them
+		case secAfter > 0:
+			checks += fmt.Sprintf("; %d commit(s) after the security review", secAfter)
+		case secAfter < 0:
+			checks += "; the PR's head is not the one the security review read (commits after it, count unknown)"
+		}
 	}
 	return head + fmt.Sprintf("SETTLED: %s (%s); %d finding(s): %d agreed, %d other, %d disagreed (%d blocking declined); %s%s",
 		what, strings.Join(kinds, ", "), findings, agreed, other, disagreed, declinedBlocking, checks, late), "settled"
