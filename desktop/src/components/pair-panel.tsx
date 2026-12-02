@@ -1,6 +1,6 @@
 import { Check, Copy, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPairing, listDevices, revokeDevice } from '@/actions'
+import { createPairing, listDevices, revokeDevice, setHostOwned } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SkeletonLines } from '@/components/ui/skeleton'
@@ -253,6 +253,20 @@ function DeviceRow({ host, device }: { host: HostRuntime; device: Device }) {
       setBusy(false)
     }
   }
+  async function own(owned: boolean) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await setHostOwned(host.client, device.id, owned)
+      // The HostOwnedChanged event does the same; this is in case it is slow.
+      host.store.setState((s) => ({ devices: s.devices.map((x) => (x.id === device.id ? { ...x, owned } : x)) }))
+    } catch (e) {
+      setError(say(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <li className="flex items-center gap-3 px-3 py-2.5 text-[13px]">
       <Smartphone className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -261,6 +275,12 @@ function DeviceRow({ host, device }: { host: HostRuntime; device: Device }) {
           {device.name || device.id} {device.class === ActorClass.READ_ONLY_DEVICE && <Badge>read-only</Badge>}
         </p>
         <p className="truncate text-xs text-muted-foreground">Paired {when(device)}</p>
+        {device.class === ActorClass.HOST && (
+          <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            <input type="checkbox" checked={device.owned} disabled={busy} onChange={(e) => void own(e.target.checked)} aria-label={`${device.name || device.id} is my own host`} />
+            My own host: it may use this host's knowledge and secrets
+          </label>
+        )}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </div>
       {!isLocal &&
