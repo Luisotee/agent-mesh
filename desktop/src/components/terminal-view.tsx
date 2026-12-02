@@ -12,6 +12,7 @@ import { useApp, useHostState } from '@/context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { HostRuntime } from '@/model'
+import { terminalKey } from '@/terminal/keys'
 import { TerminalSession, type TermState } from '@/terminal/session'
 import { activeTheme, monoStack, onThemeChange } from '@/theme'
 
@@ -113,6 +114,16 @@ export function TerminalView({ host, agentId = '', shellId = '', active }: { hos
     t.loadAddon(new WebLinksAddon((_e, url) => window.desktop.openExternal(url)))
     t.open(el)
     term.current = t
+    // Paste and copy keys: xterm would send Ctrl+V and Ctrl+C to the program. Returning false leaves the key to the browser, whose paste
+    // event xterm then takes (`terminalKey` says which keys, and where).
+    t.attachCustomKeyEventHandler((e) => {
+      const what = terminalKey(e, { shell: !!shellId, selection: t.hasSelection() })
+      if (what === 'copy') {
+        e.preventDefault()
+        void app.copyText(t.getSelection(), 'the selection')
+      }
+      return what === undefined
+    })
     // Before xterm's own handlers (a capture listener on its parent): a clipboard or drop that holds files is not text for it.
     const onPaste = (e: ClipboardEvent) => {
       const list = pastedFiles(e.clipboardData)
