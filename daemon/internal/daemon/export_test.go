@@ -292,3 +292,9 @@ func (d *Daemon) ImportRemoteMessageForTest(ctx context.Context, runID, hostID, 
 
 // SameLine is sameLine for the tests.
 func SameLine(box, want string) bool { return sameLine(box, want) }
+
+// TypingError is typingError for the tests.
+func TypingError(a *v1.Agent, err error) error { return typingError(a, err) }
+
+// ErrNotSubmitted is errNotSubmitted for the tests.
+var ErrNotSubmitted = errNotSubmitted

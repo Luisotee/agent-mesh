@@ -76,3 +76,18 @@ func TestSameLineToleratesALongLineThatWasCutWhereItIsDrawn(t *testing.T) {
 		}
 	}
 }
+
+// A prompt whose line stayed in the box is not a retryable failure: a client that tried again would find the line as a
+// draft and queue a duplicate. It is a failed precondition that says what to do; any other typing failure stays
+// unavailable.
+func TestAPromptLeftInTheBoxIsAFailedPreconditionNotARetry(t *testing.T) {
+	t.Parallel()
+	a := &v1.Agent{Name: "lead"}
+	err := daemon.TypingError(a, daemon.ErrNotSubmitted)
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "Press Enter in its terminal") {
+		t.Errorf("a line left in the box = %v, want failed_precondition with the hint", err)
+	}
+	if got := connect.CodeOf(daemon.TypingError(a, context.DeadlineExceeded)); got != connect.CodeUnavailable {
+		t.Errorf("another typing failure = %v, want unavailable", got)
+	}
+}
