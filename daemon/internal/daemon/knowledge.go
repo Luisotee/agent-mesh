@@ -220,11 +220,10 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 		return ""
 	}
 	r := d.store.Read(context.Background())
-	var out string
+	out := d.toolsPointer(r, a) // first: it is the line an agent most often misses
 	if p := d.preferencesFile(r); p != "" {
 		out += " The user's own preferences are in " + p + ": read it once."
 	}
-	out += d.toolsPointer(r, a)
 	if d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r) {
 		d.markTold(r, a)
 		out += " " + knowledgeHint
@@ -242,6 +241,9 @@ const toolsPointerMax = 12
 func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
 	if a.Kind != claude.Kind {
 		return ""
+	}
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !d.leanForRole(r, a.Role) {
+		return d.workersCutLine(r, a) // a root has everything: it is told what its workers lack instead
 	}
 	ctx := context.Background()
 	cut, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
@@ -266,8 +268,42 @@ func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return " Tools are cut from your session to save cost, not for security: add what your task needs without asking" +
+	return " TOOLS: tools are cut from your session to save cost, not for security: add what your task needs without asking" +
 		" (`mesh tools add <name> --next \"<what to do after>\"`, then end your turn; `mesh tools` lists everything cut). " + strings.Join(parts, " ")
+}
+
+// workersCutLine tells a root that starts with everything what its workers start without, by name, and how to give
+// a worker one: the root knows the tools exist and that a worker can have them. Empty when the workers are not lean
+// either (`claude.lean` off), or for a root that is itself lean (its own pointer says what it lacks). Names only.
+func (d *Daemon) workersCutLine(r store.Reader, root *v1.Agent) string {
+	if root.Kind != claude.Kind || !d.leanSetting(r) || d.leanForRole(r, root.Role) {
+		return ""
+	}
+	worker := &v1.Agent{Kind: claude.Kind, Role: v1.AgentRole_AGENT_ROLE_WORKER, Repo: root.Repo}
+	cut, err := d.leanCut(context.Background(), r, worker, d.agentEnv(root, ""))
+	if err != nil || !cut.Lean {
+		return ""
+	}
+	// The line is re-read by every `mesh brief`: servers and connectors in full (what a task most often needs), the
+	// longer lists of tools, skills and plugins cut short (`mesh tools --agent <worker>` has them all).
+	list := func(label string, xs []string, max int) string {
+		if len(xs) == 0 {
+			return ""
+		}
+		more := ""
+		if len(xs) > max {
+			xs, more = xs[:max], ", and more"
+		}
+		return " " + label + ": " + strings.Join(xs, ", ") + more + "."
+	}
+	var short []string
+	for _, c := range cut.Connectors {
+		short = append(short, claude.ConnectorShort(c.Name))
+	}
+	out := " TOOLS: you start with every tool, skill, plugin, MCP server and claude.ai connector; your workers, askers and reviewers start without some, to save cost, not for security (for a worker in this repo)." +
+		list("MCP servers a worker lacks", cut.McpCut, toolsPointerMax) + list("claude.ai connectors a worker lacks (naming one adds them all)", short, toolsPointerMax) +
+		list("tools a worker lacks", cut.Tools, 6) + list("skills a worker lacks", cut.Skills, 4) + list("plugins a worker lacks", cut.Plugins, 4)
+	return out + " Give a worker what its task needs at spawn (`mesh spawn --mcp <server or connector>`) or later (`mesh tools add <name> --agent <worker>`); a worker may also add its own without asking (`mesh tools --agent <worker>` lists everything it lacks)."
 }
 
 // knowledgeHint tells an agent where the user's servers and notes are.
@@ -278,6 +314,9 @@ func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
 	var out []string
 	if p := d.preferencesFile(r); p != "" {
 		out = append(out, "user's preferences (`preferences.file`): "+p+": read it, and add a lasting preference the user states to it in their words (or to the setting that holds it)")
+	}
+	if line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.workersCutLine(r, root)), "TOOLS:")); line != "" {
+		out = append(out, "tools: "+line)
 	}
 	if d.knowledgeHolder(r, root) && d.hasKnowledgeStore(r) {
 		d.markTold(r, root)
