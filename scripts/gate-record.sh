@@ -58,6 +58,18 @@ gate_touches() {
 # gate_record_complete: the script got to its end with every check passed; call it last. Without it no pass is recorded.
 gate_record_complete() { _GATE_RECORD_COMPLETE=1; }
 
+# gate_record_skip PART REPO: the check was not run because the change cannot break the part (scripts/gate-scope.sh): the done
+# marker says so ({"exit": 0, "skipped": true}, so a waiter does not wait for a check that will never run) and no record is
+# written: a skip is not a pass, and `check` answers for it from the paths.
+gate_record_skip() {
+  local part=$1 repo=$2 gitdir head tmp
+  gitdir=$(gate_git_dir "$repo") || return 0
+  [ -n "$gitdir" ] || return 0
+  head=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)
+  tmp="$gitdir/gate-$part.done.$$"
+  printf '{"part": "%s", "exit": 0, "skipped": true, "head": "%s"}\n' "$part" "$head" >"$tmp" 2>/dev/null && mv -f "$tmp" "$gitdir/gate-$part.done" 2>/dev/null || true
+}
+
 # gate_record_end PART PARTIAL EXIT_CODE REPO
 gate_record_end() {
   local part=$1 partial=$2 rc=$3 repo=$4 gitdir head base tree dir tmp

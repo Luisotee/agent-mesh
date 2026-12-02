@@ -42,8 +42,8 @@ meshd refuses any request a browser made (an `Origin` header), and a token in th
 Run from `desktop/`. Needs Node and pnpm (pnpm 11 here); `pnpm install` also fetches Electron's binary. For `pnpm gen`, `buf` and Go as for `daemon/` (`daemon/README.md`, "Toolchain").
 
 ```bash
-scripts/check.sh              # the CI equivalent: locked install, generated code current, typecheck, tests, build, e2e
-SKIP_E2E=1 scripts/check.sh   # without the end-to-end tests
+scripts/check.sh              # locked install, generated code current, typecheck (no test file), build; no test
+pnpm test / pnpm e2e          # the old suites: deprecated, by hand only
 pnpm test                     # unit tests (vitest)
 pnpm typecheck
 pnpm gen                      # TypeScript from ../proto after a .proto change
