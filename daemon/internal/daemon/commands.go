@@ -77,7 +77,7 @@ func (d *Daemon) GetPromptSuggestion(ctx context.Context, req *connect.Request[v
 // turned off and the claude.ai skills (a hidden skill can still be typed, so those stay in the list). nil for another
 // CLI or with `claude.lean` off.
 func (d *Daemon) leanForCommands(ctx context.Context, a *v1.Agent) (*adapterv1.LeanLaunch, error) {
-	if a.Kind != claude.Kind || !d.leanOn(ctx) {
+	if a.Kind != claude.Kind || !d.leanForRole(d.store.Read(ctx), a.Role) {
 		return nil, nil
 	}
 	r := d.store.Read(ctx)

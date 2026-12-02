@@ -199,7 +199,7 @@ func (d *Daemon) knowledgePointer(a *v1.Agent) string {
 		return ""
 	}
 	r := d.store.Read(context.Background())
-	out := guidancePointer(a) + d.toolsPointer(r, a)
+	out := d.toolsPointer(r, a) + guidancePointer(a) // tools first: it is the line an agent most often misses
 	if d.knowledgeHolder(r, a) && d.hasKnowledgeStore(r) {
 		d.markTold(r, a)
 		out += " " + knowledgeHint
@@ -217,6 +217,9 @@ const toolsPointerMax = 12
 func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
 	if a.Kind != claude.Kind {
 		return ""
+	}
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !d.leanForRole(r, a.Role) {
+		return d.workersCutLine(r, a) // a root has everything: it is told what its workers lack instead
 	}
 	ctx := context.Background()
 	cut, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
@@ -241,8 +244,42 @@ func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return " Tools are cut from your session to save cost, not for security: add what your task needs without asking" +
+	return " TOOLS: tools are cut from your session to save cost, not for security: add what your task needs without asking" +
 		" (`mesh tools add <name> --next \"<what to do after>\"`, then end your turn; `mesh tools` lists everything cut). " + strings.Join(parts, " ")
+}
+
+// workersCutLine tells a root that starts with everything what its workers start without, by name, and how to give
+// a worker one: the root knows the tools exist and that a worker can have them. Empty when the workers are not lean
+// either (`claude.lean` off), or for a root that is itself lean (its own pointer says what it lacks). Names only.
+func (d *Daemon) workersCutLine(r store.Reader, root *v1.Agent) string {
+	if root.Kind != claude.Kind || !d.leanSetting(r) || d.leanForRole(r, root.Role) {
+		return ""
+	}
+	worker := &v1.Agent{Kind: claude.Kind, Role: v1.AgentRole_AGENT_ROLE_WORKER, Repo: root.Repo}
+	cut, err := d.leanCut(context.Background(), r, worker, d.agentEnv(root, ""))
+	if err != nil || !cut.Lean {
+		return ""
+	}
+	// The line is re-read by every `mesh brief`: servers and connectors in full (what a task most often needs), the
+	// longer lists of tools, skills and plugins cut short (`mesh tools --agent <worker>` has them all).
+	list := func(label string, xs []string, max int) string {
+		if len(xs) == 0 {
+			return ""
+		}
+		more := ""
+		if len(xs) > max {
+			xs, more = xs[:max], ", and more"
+		}
+		return " " + label + ": " + strings.Join(xs, ", ") + more + "."
+	}
+	var short []string
+	for _, c := range cut.Connectors {
+		short = append(short, claude.ConnectorShort(c.Name))
+	}
+	out := " TOOLS: you start with every tool, skill, plugin, MCP server and claude.ai connector; your workers, askers and reviewers start without some, to save cost, not for security (for a worker in this repo)." +
+		list("MCP servers a worker lacks", cut.McpCut, toolsPointerMax) + list("claude.ai connectors a worker lacks (naming one adds them all)", short, toolsPointerMax) +
+		list("tools a worker lacks", cut.Tools, 6) + list("skills a worker lacks", cut.Skills, 4) + list("plugins a worker lacks", cut.Plugins, 4)
+	return out + " Give a worker what its task needs at spawn (`mesh spawn --mcp <server or connector>`) or later (`mesh tools add <name> --agent <worker>`); a worker may also add its own without asking (`mesh tools --agent <worker>` lists everything it lacks)."
 }
 
 // knowledgeHint tells an agent where the user's servers and notes are.
@@ -251,6 +288,9 @@ const knowledgeHint = "The user's servers and notes are in agent-mesh's knowledg
 // knowledgeBriefLines are the root's brief lines for the same, so a root after a reset still knows.
 func (d *Daemon) knowledgeBriefLines(r store.Reader, root *v1.Agent) []string {
 	out := []string{"user's guidance: their preferences (the `all` scope) and this project's notes are in your context from the session's start (`mesh guidance` shows them again); record a lasting preference the user states with `mesh guidance set --scope all --append --body \"…\"` in their words (how they work only: a project fact goes in `--scope repo` or `group:<name>`), or in the setting that holds it"}
+	if line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.workersCutLine(r, root)), "TOOLS:")); line != "" {
+		out = append(out, "tools: "+line)
+	}
 	if d.knowledgeHolder(r, root) && d.hasKnowledgeStore(r) {
 		d.markTold(r, root)
 		out = append(out, "user's knowledge: "+knowledgeHint)
