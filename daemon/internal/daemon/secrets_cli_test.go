@@ -40,6 +40,10 @@ func TestSecretCommandsSetRunAndWithHost(t *testing.T) {
 	if code, _, errOut := run("", nil, "secret", "set", "--name", "tok", "--kind", "env", "--value", "x"); code != cli.ExitUsage {
 		t.Errorf("a value as a flag was accepted: %d %s", code, errOut)
 	}
+	// The registry's own name for the command reaches the hand-written one too: no value as a flag, whatever the spelling.
+	if code, _, errOut := run("", nil, "secret-set", "--name", "tok", "--kind", "env", "--value", "x"); code != cli.ExitUsage {
+		t.Errorf("secret-set took a value as a flag: %d %s", code, errOut)
+	}
 	// Run: refused until the policy lets a program.
 	if code, _, errOut := run("", nil, "secret", "run", "--name", "tok", "--", "/usr/bin/env"); code == cli.ExitOK || !strings.Contains(errOut, "policy") && !strings.Contains(errOut, "may be run") {
 		t.Errorf("run without a policy = %d %s", code, errOut)

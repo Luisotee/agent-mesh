@@ -576,3 +576,50 @@ func TestNoSecretResponseHasAValueField(t *testing.T) {
 }
 
 func marshalPEM(b *pem.Block) []byte { return pem.EncodeToMemory(b) }
+
+// A program that exits 0 but leaves a child holding its output must not read as a failure to run, and the child must
+// not outlive the run with the secret in its environment.
+func TestSecretRunKillsAChildTheProgramLeftBehind(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	putSecret(t, &harness{device: w.device}, "tok", testToken, "/bin/sh")
+	marker := filepath.Join(t.TempDir(), "survived")
+	_, _, done, err := runSecret(w.asRoot, "tok", "/bin/sh", "-c", "(sleep 4; touch "+marker+") & exit 0")
+	if err != nil || done == nil || done.ExitCode != 0 || done.Error != "" {
+		t.Fatalf("a run that left a child: %v, %+v", err, done)
+	}
+	time.Sleep(4500 * time.Millisecond)
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("a child of the program outlived the run")
+	}
+	_, _, done, err = runSecret(w.asRoot, "tok", "/bin/sh", "-c", "(sleep 4) & exit 3")
+	if err != nil || done == nil || done.ExitCode != 3 {
+		t.Errorf("the program's own exit code was lost: %v, %+v", err, done)
+	}
+}
+
+// Confirming an ssh key for a host names no kinds: the key keeps the ones the user set.
+func TestConfirmingAnSSHKeyKeepsItsKinds(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	ctx := context.Background()
+	addKnowledgeHost(t, w.device.Mesh, "vps")
+	_, priv, _ := ed25519.GenerateKey(rand.Reader)
+	blk, err := ssh.MarshalPrivateKey(priv, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.device.Mesh.SetSecret(ctx, connect.NewRequest(&v1.SetSecretRequest{Meta: meta("k1"), Name: "k", Kind: "ssh_key", Value: marshalPEM(blk)})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.device.Mesh.SetSecretPolicy(ctx, connect.NewRequest(&v1.SetSecretPolicyRequest{Meta: meta("k2"), Name: "k", Kinds: []string{"claude"}})); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := w.device.Mesh.SetSecretPolicy(ctx, connect.NewRequest(&v1.SetSecretPolicyRequest{Meta: meta("k3"), Name: "k", SshHost: "vps"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k := resp.Msg.Secret.Kinds; len(k) != 1 || k[0] != "claude" {
+		t.Errorf("confirming the host changed the kinds: %v", k)
+	}
+}

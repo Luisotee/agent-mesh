@@ -241,6 +241,19 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 	d.touchSecret(ctx, name, who.name)
 	d.log.Info("secret used", "secret", name, "by", who.name, "program", prog)
 	runErr := cmd.Run()
+	// A program that left a child behind (a daemon, `docker run -d`) must not keep the secret in its environment: the
+	// group dies with the run. A child holding the output open makes Run return ErrWaitDelay after the program itself
+	// exited, which is the program's own status, not a failure to run.
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	if errors.Is(runErr, exec.ErrWaitDelay) && cmd.ProcessState != nil {
+		if code := cmd.ProcessState.ExitCode(); code != 0 {
+			runErr = &exec.ExitError{ProcessState: cmd.ProcessState}
+		} else {
+			runErr = nil
+		}
+	}
 
 	mu.Lock()
 	_ = outS.emit(outS.red.flush())

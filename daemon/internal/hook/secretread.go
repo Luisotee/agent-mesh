@@ -2,6 +2,9 @@ package hook
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
@@ -12,7 +15,7 @@ import (
 // Claude's and agy's tools alike. It fails open (a payload it can't read passes) and guards against a careless read,
 // not a determined one: a path built in a variable, a `cd` and a relative name, or a script get past it.
 func secretRead(raw []byte, stateDir string) (bool, string) {
-	paths := adapter.SecretPathsOf(stateDir)
+	paths := withHomeForms(adapter.SecretPathsOf(stateDir))
 	if len(paths) == 0 {
 		return false, ""
 	}
@@ -75,4 +78,19 @@ func namesPath(s string, paths []string) string {
 
 func isNameByte(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '-' || b == '.'
+}
+
+// withHomeForms adds, for a path under the user's home, the spellings a shell expands: `~/…`, `$HOME/…`, `${HOME}/…`.
+func withHomeForms(paths []string) []string {
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) || home == "/" {
+		return paths
+	}
+	out := slices.Clone(paths)
+	for _, p := range paths {
+		if rest, ok := strings.CutPrefix(p, home+"/"); ok {
+			out = append(out, "~/"+rest, "$HOME/"+rest, "${HOME}/"+rest)
+		}
+	}
+	return out
 }
