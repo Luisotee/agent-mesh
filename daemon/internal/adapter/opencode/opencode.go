@@ -1317,6 +1317,11 @@ type LimitHit struct {
 	ResetIn  string
 	IsRate   bool
 	Evidence string
+	// Live is a pane banner drawn in the footer under the input box (after the spinner cells): OpenCode shows it
+	// only while it retries, so it is this turn's and never a line of the conversation's history above. A `┃`
+	// callout can be history (a resumed conversation redraws its earlier errors), so it needs a reply of this
+	// model in the DB to count.
+	Live bool
 }
 
 // OpenCode renders status, retry and error banners inside a heavy vertical-bar callout (`  ┃  ...`, U+2503).
@@ -1402,6 +1407,13 @@ func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int)
 	}, true
 }
 
+// paneFooterLine is whether a screen line is the retry footer: it starts with the spinner's cells, not the `┃` of a
+// callout.
+func paneFooterLine(line string) bool {
+	t := strings.TrimLeft(line, " \t")
+	return strings.HasPrefix(t, "\u25a0") || strings.HasPrefix(t, "\u2b1d")
+}
+
 // MatchPaneLimit inspects the last `limitLines` non-blank lines of a terminal screen for an OpenCode limit or
 // retry banner (newest first).
 func MatchPaneLimit(lines []string) (LimitHit, bool) {
@@ -1412,6 +1424,7 @@ func MatchPaneLimit(lines []string) (LimitHit, bool) {
 	tail := lines[start:]
 	for i := len(tail) - 1; i >= 0; i-- {
 		line := tail[i]
+		live := paneFooterLine(line)
 		if m := paneFreeLimitRE.FindString(line); m != "" {
 			hold := DefaultLimitHold
 			if rm := opencodeResetRE.FindStringSubmatch(m); rm != nil {
@@ -1424,6 +1437,7 @@ func MatchPaneLimit(lines []string) (LimitHit, bool) {
 				ResetIn:  hold.String(),
 				IsRate:   false,
 				Evidence: "pane:" + squeezeWS(m),
+				Live:     live,
 			}, true
 		}
 		if m := paneRateRetryRE.FindString(line); m != "" {
@@ -1432,6 +1446,7 @@ func MatchPaneLimit(lines []string) (LimitHit, bool) {
 				ResetIn:  DefaultRateHold.String(),
 				IsRate:   true,
 				Evidence: "pane:" + squeezeWS(m),
+				Live:     live,
 			}, true
 		}
 	}

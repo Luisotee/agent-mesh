@@ -204,11 +204,31 @@ func TestAFailedTurnIsToldAtOnceAndADeadLoginIsNotNudged(t *testing.T) {
 func TestTheLimitAlertSaysWhatMeshdDoesNext(t *testing.T) {
 	t.Parallel()
 	a := newAcct(t)
-	for auto, want := range map[string]string{
-		"off":      "`limits.auto` is off",
-		"continue": "continues it on the same model after the reset",
-		"switch":   "moves it to the next model of its chain",
+	session := func(id string) {
+		t.Helper()
+		if err := a.d.Store().Write(context.Background(), nil, "", func(tx *store.Tx) error {
+			w, err := tx.GetAgent("a-w1")
+			if err != nil {
+				return err
+			}
+			w.SessionId = id
+			return tx.PutAgent(w)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session("ses-1")
+	for _, tc := range []struct{ auto, want string }{ // in order: the last one takes the session away
+		{"off", "`limits.auto` is off"},
+		{"continue", "continues it on the same model after the reset"},
+		{"switch", "moves it to the next model of its chain"},
+		{"no session", "no conversation id yet"},
 	} {
+		auto, want := tc.auto, tc.want
+		if auto == "no session" {
+			session("") // opened at its limit: no conversation, so nothing for meshd to move
+			auto = "switch"
+		}
 		a.setting("limits.auto", auto)
 		a.state(v1.AgentState_AGENT_STATE_WORKING, time.Now())
 		time.Sleep(5 * time.Millisecond)

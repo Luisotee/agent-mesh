@@ -163,4 +163,43 @@ public interface OverviewAgentOrBuilder extends
    * @return The lastActivity.
    */
   com.google.protobuf.Timestamp getLastActivity();
+
+  /**
+   * <pre>
+   * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+   * @return The enum numeric value on the wire for stage.
+   */
+  int getStageValue();
+  /**
+   * <pre>
+   * Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStage stage = 12 [json_name = "stage"];</code>
+   * @return The stage.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentStage getStage();
+
+  /**
+   * <pre>
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * </pre>
+   *
+   * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+   * @return The stageDetail.
+   */
+  java.lang.String getStageDetail();
+  /**
+   * <pre>
+   * A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "2nd in the gate queue", "plan sent, waiting for approval".
+   * </pre>
+   *
+   * <code>string stage_detail = 13 [json_name = "stageDetail"];</code>
+   * @return The bytes for stageDetail.
+   */
+  com.google.protobuf.ByteString
+      getStageDetailBytes();
 }

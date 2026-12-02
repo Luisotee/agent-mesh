@@ -40,7 +40,7 @@ func TestAWorkerWithABackgroundCommandRunningIsNotNudged(t *testing.T) {
 		c.Env["FAKECLAUDE_BG_STOP"] = stop
 		c.Sys.ProcTable = proc.Table // the processes of this machine: the fake's job is a real child
 	})
-	w.set(t, "accountability.nudge_after", 3)
+	w.set(t, "accountability.nudge_after", 1)
 	wk := w.worker(t, "wk")
 	if _, err := w.asRoot.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{Meta: meta(""), To: wk.Id,
 		Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "Direct task (no plan): check it"})); err != nil {
@@ -52,7 +52,7 @@ func TestAWorkerWithABackgroundCommandRunningIsNotNudged(t *testing.T) {
 	waitFor(t, "the command started", func() bool { return strings.Contains(w.screen(t, wk), "background command started") })
 	w.waitState(wk.Id, v1.AgentState_AGENT_STATE_IDLE)
 
-	time.Sleep(8 * time.Second) // well past nudge_after
+	time.Sleep(4 * time.Second) // well past nudge_after (1 s)
 	if n := w.nudges(t, wk); n != 0 {
 		t.Fatalf("a worker with a background command running was nudged %d times", n)
 	}
@@ -66,7 +66,7 @@ func TestAWorkerWithABackgroundCommandRunningIsNotNudged(t *testing.T) {
 // A background command the agent forgot (a dev server, a watcher) is not waited on for hours: past the grace
 // from the agent's last activity it is nudged once, with a nudge that names the command, though it still runs.
 func TestAWorkerWithAForgottenBackgroundCommandIsNudgedOnceAboutIt(t *testing.T) {
-	old := daemon.SetBackgroundGrace(14 * time.Second)
+	old := daemon.SetBackgroundGrace(6 * time.Second)
 	t.Cleanup(func() { daemon.SetBackgroundGrace(old) })
 	stop := filepath.Join(t.TempDir(), "stop")
 	w := startReviews(t, func(c *daemon.AgentConfig) {
@@ -74,7 +74,7 @@ func TestAWorkerWithAForgottenBackgroundCommandIsNudgedOnceAboutIt(t *testing.T)
 		c.Sys.ProcTable = proc.Table
 	})
 	t.Cleanup(func() { _ = os.WriteFile(stop, nil, 0o600) })
-	w.set(t, "accountability.nudge_after", 3)
+	w.set(t, "accountability.nudge_after", 1.5)
 	wk := w.worker(t, "wk")
 	if _, err := w.asRoot.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{Meta: meta(""), To: wk.Id,
 		Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "Direct task (no plan): check it"})); err != nil {
@@ -100,11 +100,11 @@ func TestAWorkerWithAForgottenBackgroundCommandIsNudgedOnceAboutIt(t *testing.T)
 	if !strings.Contains(in[len(in)-1].Body, "reports/"+wk.Name+".md") && !anyContains(in, "reports/"+wk.Name+".md") {
 		t.Errorf("the nudge does not carry the agent's name: %v", in)
 	}
-	// The worker ignores it: the silent alert follows nudge_after after its turn ends, not another grace (14 s)
+	// The worker ignores it: the silent alert follows nudge_after after its turn ends, not another grace (6 s)
 	// later because that turn moved its last activity.
 	nudgedAt := time.Now()
 	waitFor(t, "the silent alert to the root", func() bool { return w.infoTo(t, w.lead, "[mesh alert silent") != nil })
-	if d := time.Since(nudgedAt); d > 10*time.Second {
+	if d := time.Since(nudgedAt); d > 4500*time.Millisecond {
 		t.Errorf("the silent alert came %s after the nudge: the grace held it again", d)
 	}
 	if n := w.nudges(t, wk); n != 1 {
@@ -126,7 +126,7 @@ func anyContains(msgs []*v1.Message, s string) bool {
 // reported, the wait is over and the agent is nudged, with the text for a wait.
 func TestAWaitOnAVisibleBackgroundCommandHoldsPastWaitUnseen(t *testing.T) {
 	// The grace a running command is let run without a wait is shorter than the test: a wait holds past it.
-	old := daemon.SetBackgroundGrace(2 * time.Second)
+	old := daemon.SetBackgroundGrace(time.Second)
 	t.Cleanup(func() { daemon.SetBackgroundGrace(old) })
 	stop := filepath.Join(t.TempDir(), "stop")
 	w := startReviews(t, func(c *daemon.AgentConfig) {
@@ -134,8 +134,8 @@ func TestAWaitOnAVisibleBackgroundCommandHoldsPastWaitUnseen(t *testing.T) {
 		c.Sys.ProcTable = proc.Table
 	})
 	t.Cleanup(func() { _ = os.WriteFile(stop, nil, 0o600) })
-	w.set(t, "accountability.nudge_after", 2)
-	w.set(t, "accountability.wait_unseen", 3)
+	w.set(t, "accountability.nudge_after", 1)
+	w.set(t, "accountability.wait_unseen", 2)
 	wk := w.worker(t, "wk")
 	if _, err := w.asRoot.SendMessage(context.Background(), connect.NewRequest(&v1.SendMessageRequest{Meta: meta(""), To: wk.Id,
 		Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: "Direct task (no plan): check it"})); err != nil {
@@ -152,7 +152,7 @@ func TestAWaitOnAVisibleBackgroundCommandHoldsPastWaitUnseen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	time.Sleep(8 * time.Second) // well past wait_unseen and nudge_after, the command still runs
+	time.Sleep(4 * time.Second) // well past wait_unseen (2 s) and nudge_after (1 s), the command still runs
 	if n := w.nudges(t, wk); n != 0 {
 		t.Fatalf("a wait on a running background command was nudged %d times", n)
 	}

@@ -413,6 +413,8 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.OverviewAgent.about":                      "What the agent is for (`Agent.about`).",
 	"agentmesh.v1.OverviewAgent.now":                        "What it is doing or waiting for, as one sentence: its state, its detail, what it declared it waits on.",
 	"agentmesh.v1.OverviewAgent.report":                     "The first line of its report to its parent (done or failed) since its last task; empty with none.",
+	"agentmesh.v1.OverviewAgent.stage":                      "Where it is in its work, as one stage the apps colour (`AgentStage`); unspecified when it is at rest.",
+	"agentmesh.v1.OverviewAgent.stage_detail":               "A short phrase beside the stage: \"round 2 · 1 of 3 answered\", \"checks pending\", \"2nd in the gate queue\", \"plan sent, waiting for approval\".",
 	"agentmesh.v1.OverviewPR.about":                         "The owning agent's about line.",
 	"agentmesh.v1.Peer.about":                               "What it is and what to ask it, at most 400 characters.",
 	"agentmesh.v1.Peer.cloned":                              "The daemon cloned it (`add-peer` of a URL): the only kind of clone `remove-peer --delete-clone` deletes.",
