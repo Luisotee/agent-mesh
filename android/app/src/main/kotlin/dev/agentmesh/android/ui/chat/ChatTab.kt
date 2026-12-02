@@ -593,6 +593,8 @@ private fun PromptComposer(
     val listed by remember(runtime, agent.kind) { runtime.state.map { sendsNow(it, agent.kind) }.distinctUntilChanged() }
         .collectAsStateWithLifecycleCompat(sendsNow(runtime.state.value, agent.kind))
     val nowFirst = canSendNow && listed
+    // The hint in the empty box says what the send does, so it can't wait for text (nowFirst needs some).
+    val nowFirstKind = working && !atPrompt && agent.kind != "copilot" && listed
     val asStop = working && !atPrompt && canStop && blank && !justSent && why.isEmpty()
 
     // ── Files the prompt names ──
@@ -808,7 +810,7 @@ private fun PromptComposer(
         // works has Stop where Send is; typing turns it back into Send, which queues.
         MarkdownField(
             draft, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp), onKey = onKey,
-            placeholder = when { why.isNotEmpty() -> ""; working -> (if (nowFirst) "Write to the agent: it is sent now; Later waits for its turn." else "Write to the agent: it is sent when it finishes its turn.") + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
+            placeholder = when { why.isNotEmpty() -> ""; working -> (if (nowFirstKind) "Write to the agent: it is sent now; Later waits for its turn." else "Write to the agent: it is sent when it finishes its turn.") + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
             trailing = {
                 if (asStop) IconButton(onClick = ::stop, enabled = !stopping && connected, modifier = Modifier.testTag("stop")) { Box(Modifier.size(16.dp).background(androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)).semantics { contentDescription = "Stop the agent" }) }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
