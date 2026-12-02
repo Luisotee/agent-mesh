@@ -55,3 +55,15 @@ func TestSecretReadSeesTheHomeSpellings(t *testing.T) {
 		}
 	}
 }
+
+func TestSecretReadSeesTheStateVariable(t *testing.T) {
+	state := t.TempDir()
+	for _, c := range []string{"cat $AGENT_MESH_STATE/secrets.key", "ls ${AGENT_MESH_STATE}/hosts", "cat $AGENT_MESH_STATE/secrets-run/a"} {
+		if d, _ := secretRead([]byte(`{"tool_name":"Bash","tool_input":{"command":"`+c+`"}}`), state); !d {
+			t.Errorf("%q passed", c)
+		}
+	}
+	if d, _ := secretRead([]byte(`{"tool_name":"Bash","tool_input":{"command":"ls $AGENT_MESH_STATE/runs"}}`), state); d {
+		t.Error("the runs dir was denied")
+	}
+}

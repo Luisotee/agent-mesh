@@ -255,9 +255,16 @@ func (d *Daemon) RunWithSecret(ctx context.Context, req *connect.Request[v1.RunW
 		}
 	}
 
+	// The held-back tail goes out only when the program ended by itself: a run the broker cut (output cap, timeout, a
+	// cancelled caller) may end in the middle of the value, and the tail would then be a prefix of it.
+	stopMu.Lock()
+	cut := stopErr != nil || rctx.Err() != nil
+	stopMu.Unlock()
 	mu.Lock()
-	_ = outS.emit(outS.red.flush())
-	_ = errS.emit(errS.red.flush())
+	if !cut {
+		_ = outS.emit(outS.red.flush())
+		_ = errS.emit(errS.red.flush())
+	}
 	mu.Unlock()
 	done := &v1.RunWithSecretResponse{Done: true}
 	var ee *exec.ExitError

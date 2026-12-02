@@ -623,3 +623,22 @@ func TestConfirmingAnSSHKeyKeepsItsKinds(t *testing.T) {
 		t.Errorf("confirming the host changed the kinds: %v", k)
 	}
 }
+
+// A run the broker cuts (here by the timeout) may stop in the middle of the value: what the redactor held back is a
+// prefix of it and is dropped, not flushed.
+func TestSecretRunCutShortFlushesNoPartOfTheValue(t *testing.T) {
+	t.Parallel()
+	w := startReviews(t)
+	ctx := context.Background()
+	putSecret(t, &harness{device: w.device}, "tok", testToken, "/bin/sh")
+	if _, err := w.device.Mesh.SetSetting(ctx, connect.NewRequest(&v1.SetSettingRequest{Meta: meta("rt"), Key: "secrets.run_timeout", Value: val(t, 1)})); err != nil {
+		t.Fatal(err)
+	}
+	out, _, done, err := runSecret(w.asRoot, "tok", "/bin/sh", "-c", `printf %s "$(printf %s "$TOKEN" | cut -c1-12)"; sleep 30`)
+	if err != nil || done == nil || done.ExitCode != -1 {
+		t.Fatalf("a cut run: %v, %+v", err, done)
+	}
+	if strings.Contains(out, testToken[:8]) {
+		t.Errorf("a prefix of the secret was flushed: %q", out)
+	}
+}

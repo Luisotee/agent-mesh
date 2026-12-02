@@ -158,7 +158,7 @@ func TestResumeCompactsABigStoppedConversationBeforeItsReopen(t *testing.T) {
 		t.Fatalf("compactions %v", runs)
 	}
 	argv := strings.Join(runs[0], "\x00")
-	for _, want := range []string{"-p\x00--resume\x00" + before.SessionId, "--dangerously-skip-permissions", `"promptCacheTtl":"5m"`} {
+	for _, want := range []string{"-p\x00--resume\x00" + before.SessionId, "--dangerously-skip-permissions", `"promptCacheTtl":"5m"`, "secrets.key"} {
 		if !strings.Contains(argv, want) {
 			t.Errorf("argv lacks %q: %q", want, runs[0])
 		}
