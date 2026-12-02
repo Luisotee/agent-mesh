@@ -150,6 +150,9 @@ import dev.agentmesh.android.derive.markPct
 import dev.agentmesh.android.derive.sizeText
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.store.HostState
+import dev.agentmesh.android.net.toJson
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import dev.agentmesh.android.ui.MonoSmall
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.messages.MarkdownCache
@@ -182,6 +185,15 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+/** The CLIs whose send sends now while the agent works, until the host's settings arrive (the daemon's `app.send_now` default). */
+val DEFAULT_SEND_NOW = setOf("claude", "agy")
+
+/** Whether the primary send sends now for a [kind] while its agent works (the host's `app.send_now`): its later send queues. */
+fun sendsNow(s: HostState, kind: String): Boolean {
+    val list = s.settings["app.send_now"]?.value?.toJson() as? JsonArray ?: return kind in DEFAULT_SEND_NOW
+    return list.any { (it as? JsonPrimitive)?.content == kind }
+}
 
 /** True for a device the host lets read but not act (it refuses a prompt, a switch or a hold). */
 fun isReadOnlyDevice(s: HostState): Boolean = s.daemon?.actor?.class_ == ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE
@@ -575,7 +587,12 @@ private fun PromptComposer(
     // Keyed on the count, so a second send within the second restarts the wait.
     LaunchedEffect(sends) { if (sends > 0) { justSent = true; delay(1_000); justSent = false } }
     // Send now: ahead of a running turn, for the CLIs the host can do it for (all but Copilot), never at a prompt the agent waits at.
+    // The host queues it itself where it can't (a draft, a start).
     val canSendNow = working && !atPrompt && agent.kind != "copilot" && connected && why.isEmpty() && !blank
+    // For the CLIs the host lists (`app.send_now`) the send button sends now and "Later" queues; for the others "Now" sends now and the send button queues.
+    val listed by remember(runtime, agent.kind) { runtime.state.map { sendsNow(it, agent.kind) }.distinctUntilChanged() }
+        .collectAsStateWithLifecycleCompat(sendsNow(runtime.state.value, agent.kind))
+    val nowFirst = canSendNow && listed
     val asStop = working && !atPrompt && canStop && blank && !justSent && why.isEmpty()
 
     // ── Files the prompt names ──
@@ -710,14 +727,16 @@ private fun PromptComposer(
         val cmd = invoked(splitRefs(body).second, commands)
         if (cmd != null && opensDialog(cmd.command, cmd.args)) commandNote = "That command opens a dialog in the terminal, which the chat can't show."
     }
-    fun send(now: Boolean = false) {
+    // [byButton]: the send button, which still queues a `/command` (those are for the agent's idle prompt).
+    fun send(now: Boolean = false, byButton: Boolean = false) {
         val typedBody = draft.text.toString().trim()
+        val asNow = now && !(byButton && typedBody.startsWith("/"))
         val body = (attachments.map { attachRef(it.path) } + listOfNotNull(typedBody.ifEmpty { null })).joinToString("\n")
         if (body.isEmpty()) return
         // `/exit` and the like end the CLI: ask first. Only the typed words can be a command (an attachment line is not),
         // and the list may not be here yet, so the question is still asked for the commands the CLIs have.
-        if (endsSession(splitRefs(body).second, commands)) { confirming = body; confirmingNow = now; return }
-        commit(body, now)
+        if (endsSession(splitRefs(body).second, commands)) { confirming = body; confirmingNow = asNow; return }
+        commit(body, asNow)
     }
     fun stop() {
         // One at a time: a second Esc at an agent that already stopped would open Claude's rewind menu.
@@ -789,12 +808,13 @@ private fun PromptComposer(
         // works has Stop where Send is; typing turns it back into Send, which queues.
         MarkdownField(
             draft, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp), onKey = onKey,
-            placeholder = when { why.isNotEmpty() -> ""; working -> "Write to the agent: it is sent when it finishes its turn." + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
+            placeholder = when { why.isNotEmpty() -> ""; working -> (if (nowFirst) "Write to the agent: it is sent now; Later waits for its turn." else "Write to the agent: it is sent when it finishes its turn.") + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
             trailing = {
                 if (asStop) IconButton(onClick = ::stop, enabled = !stopping && connected, modifier = Modifier.testTag("stop")) { Box(Modifier.size(16.dp).background(androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)).semantics { contentDescription = "Stop the agent" }) }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (canSendNow) TextButton(onClick = { send(now = true) }, Modifier.testTag("send-now").semantics { contentDescription = "Send now" }) { Text("Now") }
-                    IconButton(onClick = { send() }, enabled = why.isEmpty() && !blank, modifier = Modifier.testTag("send")) { Icon(Icons.AutoMirrored.Filled.Send, if (working) "Queue" else "Send") }
+                    if (nowFirst) TextButton(onClick = { send(now = false) }, Modifier.testTag("queue").semantics { contentDescription = "Queue: send when its turn ends" }) { Text("Later") }
+                    else if (canSendNow) TextButton(onClick = { send(now = true) }, Modifier.testTag("send-now").semantics { contentDescription = "Send now" }) { Text("Now") }
+                    IconButton(onClick = { send(now = nowFirst, byButton = true) }, enabled = why.isEmpty() && !blank, modifier = Modifier.testTag("send")) { Icon(Icons.AutoMirrored.Filled.Send, if (nowFirst) "Send now" else if (working) "Queue" else "Send") }
                 }
             },
         )

@@ -129,7 +129,7 @@ export const FIELD_LETTERS = new Set(['B', 'I', 'E', 'K'])
 /** What a key does in a markdown field, or undefined to leave it to the field. `sends` is a field that sends on Enter. */
 export function composerKey(f: Field, k: KeyPress, sends: boolean): Outcome {
   if (k.alt) return undefined
-  // Ctrl (Cmd) + Enter sends now, ahead of the agent's turn; a field that doesn't send leaves it alone.
+  // Ctrl (Cmd) + Enter is the other way to send (`sendNow`: the chat decides whether that is now or queued); a field that doesn't send leaves it alone.
   if (k.mod && !k.shift && k.key === 'Enter') return sends ? { kind: 'sendNow' } : undefined
   if (k.mod && !k.shift) {
     switch (k.key.toUpperCase()) {
