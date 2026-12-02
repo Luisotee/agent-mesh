@@ -36,6 +36,7 @@ If `mesh peers` lists them, the `orchestrators` group is this repo's peers: agen
 ```bash
 daemon/scripts/quick.sh                          # the daemon's quick check: gofmt, vet, test (cached, no -race) of the packages this branch changed and their dependents; about a minute
 android/scripts/quick.sh                         # the Android quick check: compile and the unit tests the branch's changes call for; `android/scripts/check.sh` scopes its gate the same way (`scope.py`), `--full` widens
+desktop/scripts/quick.sh                         # the desktop's quick check: typecheck and the unit tests of what the branch changed; `desktop/scripts/check.sh` scopes its gate the same way (`scope.mjs`), `--full` widens
 daemon/scripts/check.sh                          # the daemon's gate: buf lint and breaking, generated code current, gofmt, vet, test -race, pytest
 uvx pytest -q tests                              # the Python suite (install.sh, the plugin, rules files, the make-concise validator, the guard hook)
 uvx pytest -q tests -k install                   # tests matching a name
