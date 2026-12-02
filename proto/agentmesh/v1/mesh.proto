@@ -1310,6 +1310,16 @@ service MeshService {
     };
   }
 
+  // Say whether a host of the knowledge store is the user's own or an organisation's, without touching the rest of its entry.
+  rpc SetKnowledgeHostOwner(SetKnowledgeHostOwnerRequest) returns (SetKnowledgeHostOwnerResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "knowledge-host-owner"
+      summary: "Set whether a knowledge host is personal or work-owned"
+    };
+  }
+
   rpc DeleteKnowledgeHost(DeleteKnowledgeHostRequest) returns (DeleteKnowledgeHostResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]

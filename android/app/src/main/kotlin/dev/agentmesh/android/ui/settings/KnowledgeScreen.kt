@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +51,7 @@ import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.inScaffold
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeHost
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeNote
+import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeService
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeStatusInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
@@ -57,6 +59,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val slug = Regex("^[a-z0-9-]+$")
+
+/** A host's owner as its row shows it: `personal`, `work · TEIA`, or `owner unknown` when none is set. */
+private fun ownerLabel(h: KnowledgeHost): String = when (h.owner) {
+    KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL -> "personal"
+    KnowledgeOwner.KNOWLEDGE_OWNER_WORK -> if (h.org.isNotEmpty()) "work · ${h.org}" else "work"
+    else -> "owner unknown"
+}
 
 /** A service as one line, `name | port or URL | about`, and back: how the form edits the list. */
 private fun serviceLine(s: KnowledgeService): String =
@@ -158,6 +167,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                         listOfNotNull(
                             (if (h.user.isNotEmpty()) "${h.user}@" else "") + h.address + (if (h.port != 0) ":${h.port}" else ""),
                             if (h.servicesCount > 0) "${h.servicesCount} ${if (h.servicesCount == 1) "service" else "services"}" else null,
+                            ownerLabel(h),
                             h.sshSecret.takeIf { it.isNotEmpty() }?.let { "ssh key: $it" },
                         ),
                         canAct, { editing = Editing.Host(h) }, { deleting = AgentAction.DeleteKnowledge("host", h.name) },
@@ -282,18 +292,30 @@ private fun HostDialog(runtime: HostRuntime, initial: KnowledgeHost?, onClose: (
     var services by remember { mutableStateOf(initial?.servicesList?.joinToString("\n", transform = ::serviceLine) ?: "") }
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     var kinds by remember { mutableStateOf(initial?.kindsList?.joinToString(", ") ?: "") }
+    var owner by remember { mutableStateOf(initial?.owner?.takeIf { it == KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL || it == KnowledgeOwner.KNOWLEDGE_OWNER_WORK } ?: KnowledgeOwner.KNOWLEDGE_OWNER_UNSPECIFIED) }
+    var org by remember { mutableStateOf(initial?.org ?: "") }
     FormDialog(
         if (initial != null) "Edit ${initial.name}" else "Add a host", "A server your agents may need to reach. No password or key goes here: those are secrets.",
-        valid = slug.matches(name) && address.isNotBlank() && (port.isEmpty() || port.all(Char::isDigit)), onClose = onClose,
+        valid = slug.matches(name) && address.isNotBlank() && (port.isEmpty() || port.all(Char::isDigit)) && (owner != KnowledgeOwner.KNOWLEDGE_OWNER_WORK || org.isNotBlank()), onClose = onClose,
         save = {
             runtime.awaitApi().setKnowledgeHost(
                 KnowledgeHost.newBuilder().setName(name).setAddress(address.trim()).setPort(port.toIntOrNull() ?: 0).setUser(user.trim()).setAbout(about.trim())
                     .addAllServices(services.lines().map { it.trim() }.filter { it.isNotEmpty() }.map(::parseService)).setNotes(notes).addAllKinds(kindsOf(kinds)).build(),
             )
+            // The owner is kept apart from the entry (an edit keeps it): its own call, only when it changed.
+            val newOrg = if (owner == KnowledgeOwner.KNOWLEDGE_OWNER_WORK) org.trim() else ""
+            val was = initial?.owner?.takeIf { it == KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL || it == KnowledgeOwner.KNOWLEDGE_OWNER_WORK } ?: KnowledgeOwner.KNOWLEDGE_OWNER_UNSPECIFIED
+            if (owner != was || newOrg != (initial?.org ?: "")) runtime.awaitApi().setKnowledgeHostOwner(name, owner, newOrg)
             onSaved()
         },
     ) {
         Field("Name (lowercase, digits, dashes)", name, { name = it }, "knowledge-name", enabled = initial == null)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((value, label) in listOf(KnowledgeOwner.KNOWLEDGE_OWNER_UNSPECIFIED to "Unknown", KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL to "Personal", KnowledgeOwner.KNOWLEDGE_OWNER_WORK to "Work")) {
+                FilterChip(selected = owner == value, onClick = { owner = value }, label = { Text(label) }, modifier = Modifier.testTag("knowledge-owner-$label"))
+            }
+        }
+        if (owner == KnowledgeOwner.KNOWLEDGE_OWNER_WORK) Field("Organisation", org, { org = it }, "knowledge-org")
         Field("Address", address, { address = it }, "knowledge-address")
         Field("User", user, { user = it }, "knowledge-user")
         Field("Port (empty is 22)", port, { port = it }, "knowledge-port", numeric = true)

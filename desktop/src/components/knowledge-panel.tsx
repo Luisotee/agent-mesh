@@ -1,23 +1,30 @@
 import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, listKnowledge, listSecrets, setKnowledgeHost, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
+import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, listKnowledge, listSecrets, setKnowledgeHost, setKnowledgeHostOwner, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
+import { Segment, Segments } from '@/components/ui/toggle-group'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
 import { useHostState } from '@/context'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
-import type { KnowledgeHost, KnowledgeNote, KnowledgeService, KnowledgeStatusInfo } from '@/gen/agentmesh/v1/knowledge_pb'
+import { KnowledgeOwner, type KnowledgeHost, type KnowledgeNote, KnowledgeService, KnowledgeStatusInfo } from '@/gen/agentmesh/v1/knowledge_pb'
 import type { SecretInfo } from '@/gen/agentmesh/v1/secrets_pb'
 import type { HostRuntime } from '@/model'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean)
 const when = (t?: { seconds: bigint }) => (t ? new Date(Number(t.seconds) * 1000).toLocaleString() : '')
+/** A host's owner as the row shows it: `personal`, `work · TEIA`, or `owner unknown` when none is set. */
+function ownerLabel(h: KnowledgeHost): string {
+  if (h.owner === KnowledgeOwner.PERSONAL) return 'personal'
+  if (h.owner === KnowledgeOwner.WORK) return h.org ? `work · ${h.org}` : 'work'
+  return 'owner unknown'
+}
 const splitKinds = (s: string) => s.split(/[\s,]+/).filter(Boolean)
 
 /** A service as one line, `name | port or url | about`, and back. */
@@ -110,6 +117,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                   <Chips className="mt-1">
                     <Chip>{[h.user && `${h.user}@`, h.address, h.port ? `:${h.port}` : ''].join('')}</Chip>
                     {h.services.length > 0 && <Chip>{h.services.length} {h.services.length === 1 ? 'service' : 'services'}</Chip>}
+                    <Chip>{ownerLabel(h)}</Chip>
                     {h.sshSecret && <Chip>ssh key: {h.sshSecret}</Chip>}
                   </Chips>
                 </div>
@@ -275,12 +283,15 @@ function HostForm({ host, initial, onClose, onSaved }: FormProps<KnowledgeHost>)
   const [services, setServices] = useState((initial?.services ?? []).map(serviceLine).join('\n'))
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [kinds, setKinds] = useState((initial?.kinds ?? []).join(', '))
+  const [owner, setOwner] = useState<'unknown' | 'personal' | 'work'>(initial?.owner === KnowledgeOwner.PERSONAL ? 'personal' : initial?.owner === KnowledgeOwner.WORK ? 'work' : 'unknown')
+  const [org, setOrg] = useState(initial?.org ?? '')
+  const ownerValue = owner === 'personal' ? KnowledgeOwner.PERSONAL : owner === 'work' ? KnowledgeOwner.WORK : KnowledgeOwner.UNSPECIFIED
   return (
     <FormDialog
       title={initial ? `Edit ${initial.name}` : 'Add a host'}
       description="A server your agents may need to reach. No password or key goes here: those are secrets."
       onClose={onClose}
-      valid={/^[a-z0-9-]+$/.test(name) && address.trim() !== '' && (port === '' || /^\d+$/.test(port))}
+      valid={/^[a-z0-9-]+$/.test(name) && address.trim() !== '' && (port === '' || /^\d+$/.test(port)) && (owner !== 'work' || org.trim() !== '')}
       save={async () => {
         await setKnowledgeHost(host.client, {
           name,
@@ -292,12 +303,28 @@ function HostForm({ host, initial, onClose, onSaved }: FormProps<KnowledgeHost>)
           notes,
           kinds: splitKinds(kinds),
         })
+        // The owner is kept apart from the entry: an edit keeps it, so it is set by its own call, and only when it changed.
+        if (ownerValue !== (initial?.owner ?? KnowledgeOwner.UNSPECIFIED) || (owner === 'work' && org.trim() !== (initial?.org ?? ''))) {
+          await setKnowledgeHostOwner(host.client, name, ownerValue, owner === 'work' ? org.trim() : '')
+        }
         onSaved()
       }}
     >
       <Field label="Name" hint="Lowercase letters, digits and dashes.">
         <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!!initial} />
       </Field>
+      <Field label="Owner" hint="Agents use a work host only for that organisation's own projects. Unknown: they ask first.">
+        <Segments value={owner} onValueChange={setOwner} label="Owner">
+          <Segment value="unknown">Unknown</Segment>
+          <Segment value="personal">Personal</Segment>
+          <Segment value="work">Work</Segment>
+        </Segments>
+      </Field>
+      {owner === 'work' && (
+        <Field label="Organisation">
+          <Input value={org} onChange={(e) => setOrg(e.target.value)} placeholder="Who owns it" />
+        </Field>
+      )}
       <Field label="Address">
         <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="A DNS name or an IP address" />
       </Field>

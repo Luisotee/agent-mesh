@@ -76,6 +76,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SetAgentAbout
   /agentmesh.v1.MeshService/SetKnowledgeHost
+  /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetProfile
@@ -294,6 +295,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetAgentAbout
   /agentmesh.v1.MeshService/SetHostOwned
   /agentmesh.v1.MeshService/SetKnowledgeHost
+  /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetProfile
@@ -374,5 +376,6 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/SSHPublicKey
   /agentmesh.v1.MeshService/SSHSign
   /agentmesh.v1.MeshService/SetKnowledgeHost
+  /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SetSecret
