@@ -35,6 +35,11 @@ def repo(tmp_path):
     write(r, "daemon/internal/b/b.go", 'package b\n\nimport "example.com/m/internal/a"\n\nfunc B() int { return a.A() }\n')
     write(r, "daemon/internal/c/c.go", "package c\n")
     write(r, "daemon/internal/d/d.go", 'package d\n\nimport "os"\n\nfunc D() ([]byte, error) { return os.ReadFile("../../share/protocol/PROTOCOL.md") }\n')
+    write(r, "daemon/internal/t/t.go", "package t\n")
+    write(r, "daemon/internal/t/t_test.go", 'package t\n\nimport (\n\t"testing"\n\n\t_ "example.com/m/internal/c"\n)\n\nfunc TestT(t *testing.T) {}\n')
+    write(r, "daemon/internal/z/z.go", "package z\n")
+    write(r, "daemon/cmd/meshd/main.go", 'package main\n\nimport _ "example.com/m/internal/z"\n\nfunc main() {}\n')
+    write(r, "daemon/e2e/e2e_test.go", 'package e2e\n\nimport "testing"\n\nfunc TestE(t *testing.T) {}\n')
     write(r, "daemon/share/protocol/PROTOCOL.md", "p\n")
     for d in ("desktop", "android", "proto", "shared", "tests", "docs"):
         write(r, f"{d}/f.txt", "1\n")
@@ -93,10 +98,13 @@ def test_a_readme_only_branch_needs_no_go_package_and_only_pytest(repo):
     assert r.returncode == 0
 
 
-def test_a_go_only_change_needs_no_pytest(repo):
+def test_a_go_only_change_needs_no_pytest_except_the_go_files_it_reads(repo):
     change(repo, "daemon/internal/c/c.go")
     r = subprocess.run([str(repo / "scripts" / "gate-scope.sh"), "pytest"], cwd=repo)
     assert r.returncode == 1
+    change(repo, "daemon/internal/settings/schema.go")  # tests/test_docs.py reads it
+    r = subprocess.run([str(repo / "scripts" / "gate-scope.sh"), "pytest"], cwd=repo)
+    assert r.returncode == 0
 
 
 def test_a_changed_package_and_its_importers_are_selected(repo):
@@ -105,13 +113,23 @@ def test_a_changed_package_and_its_importers_are_selected(repo):
 
 
 def test_a_leaf_package_selects_only_itself(repo):
+    change(repo, "daemon/internal/t/t.go")
+    assert scope(repo, "go-packages") == ["example.com/m/internal/t"]
+
+
+def test_a_package_a_test_imports_selects_the_package_whose_test_imports_it(repo):
     change(repo, "daemon/internal/c/c.go")
-    assert scope(repo, "go-packages") == ["example.com/m/internal/c"]
+    assert sorted(scope(repo, "go-packages")) == ["example.com/m/internal/c", "example.com/m/internal/t"]
+
+
+def test_the_e2e_package_depends_on_the_binaries_its_test_builds(repo):
+    change(repo, "daemon/internal/z/z.go")
+    assert sorted(scope(repo, "go-packages")) == ["example.com/m/cmd/meshd", "example.com/m/e2e", "example.com/m/internal/z"]
 
 
 def test_a_testdata_file_belongs_to_the_package_that_holds_it(repo):
-    change(repo, "daemon/internal/c/testdata/x.json")
-    assert scope(repo, "go-packages") == ["example.com/m/internal/c"]
+    change(repo, "daemon/internal/t/testdata/x.json")
+    assert scope(repo, "go-packages") == ["example.com/m/internal/t"]
 
 
 def test_a_share_file_selects_the_packages_that_read_the_share_folder(repo):

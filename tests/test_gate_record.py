@@ -217,3 +217,12 @@ def test_a_skipped_gate_leaves_a_done_marker_that_says_so_and_no_record(repo):
     marker = json.loads((repo / ".git" / "gate-desktop.done").read_text())
     assert marker["exit"] == 0 and marker["skipped"] is True, marker
     assert not (repo / ".git" / "mesh-gates").exists()
+
+
+def test_a_scoped_pass_is_not_reused_when_the_full_gate_is_asked_for(repo):
+    commit(repo, "daemon/a.go", "x")
+    run_scoped_gate(repo, "daemon", "Go packages: internal/settings")
+    r = subprocess.run([str(repo / "scripts" / "gate-record.sh"), "check", "daemon"], cwd=repo, capture_output=True, text=True, env={**os.environ, "GATES_SCOPE": "full"})
+    assert r.returncode == 1 and r.stdout.startswith("run:"), r.stdout
+    code, out = check(repo, "daemon")
+    assert code == 0 and out.startswith("reuse"), out

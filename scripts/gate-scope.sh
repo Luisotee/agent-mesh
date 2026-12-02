@@ -76,13 +76,16 @@ gate_skip_unless_needed() {
 }
 
 # gate_pytest_needed [<base>]: the Python suite (install.sh, the plugins, the rules files, the docs, the scripts, the guard hook)
-# reads everything but the Go code, so a change that is only Go files under daemon/ cannot break it.
+# reads everything but the Go code (but for the two Go files named below), so a change that is only Go files under daemon/
+# cannot break it.
 gate_pytest_needed() {
   local changed
   gate_scope_full && return 0
   changed=$(gate_changed_files "${1:-}")
   [ -n "$changed" ] || return 0
-  printf '%s\n' "$changed" | grep -Evq '^daemon/(.*\.go|go\.mod|go\.sum)$'
+  # The Go files the Python suite itself reads (tests/test_docs.py, tests/test_install.py) count as non-Go here.
+  printf '%s\n' "$changed" | grep -Evq '^daemon/((.*\.go|go\.mod|go\.sum)$)' && return 0
+  printf '%s\n' "$changed" | grep -Eq '^daemon/internal/(settings/schema|tailnet/tailnet)\.go$'
 }
 
 # gate_go_packages [<base>]: see the header. Nothing when no Go package is affected.
@@ -110,10 +113,26 @@ gate_go_packages() {
   done | sort -u)
   [ -n "$dirs" ] || return 0
   module=$(cd "$daemon" && go list -m)
-  # The changed packages plus every package that imports one of them, directly or not.
-  (cd "$daemon" && go list -f '{{.ImportPath}} {{join .Deps " "}}' ./... | awk -v mod="$module" -v dirs="$dirs" '
-    BEGIN { n = split(dirs, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") want[mod "/" a[i]] = 1 }
-    { hit = ($1 in want); for (i = 2; i <= NF && !hit; i++) if ($i in want) hit = 1; if (hit) print $1 }')
+  # The changed packages plus every package that depends on one of them: through its imports (Deps, already transitive) or
+  # through the packages its tests import (direct only, so the closure is taken until nothing is added). daemon/e2e holds
+  # only a test, which builds the binaries and fakes below with `go build`: it depends on all they depend on.
+  (cd "$daemon" && go list -f '{{.ImportPath}} {{join .Deps " "}} @ {{join .TestImports " "}} {{join .XTestImports " "}}' ./... | awk -v mod="$module" -v dirs="$dirs" '
+    BEGIN { n = split(dirs, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") sel[mod "/" a[i]] = 1
+            nb = split("cmd/meshd cmd/mesh-term cmd/mesh cmd/mesh-relay internal/testutil/fakeclaude internal/testutil/fakeagy", b, " ") }
+    { pkg[NR] = $1; line[NR] = $0; row[$1] = NR; dep[$1] = $0 }
+    END {
+      e2e = mod "/e2e"
+      if (e2e in row) for (k = 1; k <= nb; k++) { p = mod "/" b[k]; if (p in dep) line[row[e2e]] = line[row[e2e]] " " p " " dep[p] }
+      do {
+        added = 0
+        for (r = 1; r <= NR; r++) {
+          if (pkg[r] in sel) continue
+          m = split(line[r], f, /[ ]+/)
+          for (i = 2; i <= m; i++) if (f[i] in sel) { sel[pkg[r]] = 1; added = 1; break }
+        }
+      } while (added)
+      for (r = 1; r <= NR; r++) if (pkg[r] in sel) print pkg[r]
+    }')
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

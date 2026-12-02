@@ -125,7 +125,9 @@ gate_check() {
     fi
   fi
   dir="$(gate_common_dir "$repo")/mesh-gates/$part"
-  if [ -s "$dir/$tree.json" ] && [ "$(gate_json_field "$dir/$tree.json" exit)" = 0 ]; then
+  # A scoped pass does not answer for a full gate asked for with GATES_SCOPE=full.
+  if [ -s "$dir/$tree.json" ] && [ "$(gate_json_field "$dir/$tree.json" exit)" = 0 ] \
+    && { [ "${GATES_SCOPE:-relevant}" != full ] || [ "$(gate_json_field "$dir/$tree.json" scope)" != scoped ]; }; then
     echo "reuse: the $part gate passed on this merge result (head $(gate_json_field "$dir/$tree.json" head | cut -c1-9) at $(gate_json_field "$dir/$tree.json" at))"
     return 0
   fi
