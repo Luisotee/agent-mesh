@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, beforeAll, afterAll } from 'vitest'
 import { AgentRole } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, type App } from './electron'
-import { buildBinaries, makeHost, type Host } from './harness'
+import { testBinaries, releaseBinaries, makeHost, type Host } from './harness'
 
 let host: Host
 let app: App
@@ -12,8 +11,7 @@ let bins: string
 const shots = path.resolve(import.meta.dirname, '../test-results')
 
 beforeAll(async () => {
-  bins = mkdtempSync(path.join(os.tmpdir(), 'amd-bins-'))
-  buildBinaries(bins)
+  bins = testBinaries()
   host = makeHost(bins, { fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1', FAKECLAUDE_SUGGESTION: 'run the tests again' } })
   await host.start()
   mkdirSync(shots, { recursive: true })
@@ -23,7 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.stop()
   await host?.dispose()
-  if (bins) rmSync(bins, { recursive: true, force: true })
+  releaseBinaries(bins)
 })
 
 test('the composer\'s / popup lists the agent\'s commands, completes one, shows what a command printed and takes the user to a dialog', async () => {
@@ -35,7 +33,7 @@ test('the composer\'s / popup lists the agent\'s commands, completes one, shows 
   const tile = dock.getByRole('listitem', { name: 'repo-lead in the dock' })
   await tile.waitFor()
   await expect.poll(() => tile.innerText(), { timeout: 20_000 }).toContain('Idle')
-  await tile.getByRole('button', { name: /Idle/ }).click()
+  await tile.getByRole('button', { name: 'Open repo-lead' }).click()
   const panel = page.getByRole('article', { name: 'repo-lead' })
   if (await panel.getByRole('region', { name: 'Terminal' }).isVisible()) await panel.getByRole('button', { name: 'Terminal' }).click()
   await panel.getByRole('region', { name: 'Chat' }).waitFor({ state: 'visible' })
