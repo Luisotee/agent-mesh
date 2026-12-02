@@ -262,7 +262,7 @@ func TestADoorbellLeftInTheBoxIsSubmittedWithEnterAlone(t *testing.T) {
 func TestAnAgentAtADialogGetsNoSecondEnterAndTheDoorbellIsGivenUp(t *testing.T) {
 	t.Parallel()
 	w, log := boxWorld(t, map[string]string{"FAKECLAUDE_DROP": "1", "FAKECLAUDE_DIALOG": "1"})
-	w.set(t, "delivery.confirm_after", 1)
+	w.set(t, "delivery.confirm_after", 0.5)
 	w.set(t, "delivery.ring_tries", 3)
 	run := startRun(t, w.device.Mesh, "")
 	_, asLead := w.root(t, run.Id)
@@ -272,7 +272,7 @@ func TestAnAgentAtADialogGetsNoSecondEnterAndTheDoorbellIsGivenUp(t *testing.T) 
 	waitFor(t, "the doorbell given up", func() bool {
 		return w.count(t, run.Id, func(ev *v1.Event) bool { return ev.GetDoorbellFailed() != nil }) > 0
 	})
-	time.Sleep(2500 * time.Millisecond) // well past another try: nothing more is typed at a dialog
+	time.Sleep(1500 * time.Millisecond) // three times confirm_after (0.5 s): well past another try, nothing more is typed at a dialog
 	if rung := doorbells(lines(t, log)); len(rung) != 1 {
 		t.Errorf("doorbells typed at a dialog: %q", rung)
 	}
