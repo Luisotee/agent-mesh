@@ -43,9 +43,8 @@ class StageTest {
             Triple("a done report on an idle agent", worker to StageFacts(report = report(MessageType.MESSAGE_TYPE_DONE)), Stage.Done),
             Triple("a done report on an agent that works again", working() to StageFacts(report = report(MessageType.MESSAGE_TYPE_DONE)), Stage.Building),
             Triple("a live reviewer", working() to StageFacts(helpers = listOf(reviewer())), Stage.Review),
-            Triple("a background command", worker to StageFacts(wait = wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, "make test")), Stage.Checks),
-            Triple("a wait for a gate slot", worker to StageFacts(wait = wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "desktop gate waiting for a gate slot")), Stage.Checks),
-            Triple("a declared wait on something else", worker to StageFacts(wait = wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "the user")), null),
+            Triple("a background command", worker to StageFacts(pr = true, wait = wait(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, "make test")), Stage.Checks),
+            Triple("a declared wait on something else", worker to StageFacts(wait = wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "the user")), Stage.Building),
             Triple("the planning phase", working().toBuilder().setPhase(AgentPhase.AGENT_PHASE_PLANNING).build() to StageFacts(), Stage.Planning),
             Triple("working", working() to StageFacts(), Stage.Building),
             Triple("idle with nothing to say", worker to StageFacts(), null),
@@ -63,7 +62,6 @@ class StageTest {
         assertNull(stageTab(Stage.Done, StageFacts()))
         assertEquals("it broke", stageNote(Stage.Failed, worker, StageFacts(report = report(MessageType.MESSAGE_TYPE_FAILED))))
         assertEquals("2 reviewers working", stageNote(Stage.Review, worker, StageFacts(helpers = listOf(reviewer(), reviewer()))))
-        assertEquals("waiting for a gate slot", stageNote(Stage.Checks, worker, StageFacts(wait = wait(AgentWaitKind.AGENT_WAIT_KIND_DECLARED, "gate waiting for a gate slot"))))
     }
 
     @Test fun `a short name drops the repo and reads as words`() {

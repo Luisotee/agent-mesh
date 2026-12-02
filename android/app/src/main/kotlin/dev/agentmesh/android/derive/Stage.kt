@@ -39,9 +39,9 @@ class StageFacts(
     val report: Message? = null,
     /** The live reviewers and askers that work for it. */
     val helpers: List<Agent> = emptyList(),
+    /** It has an open pull request: only then is a background command its checks (before one it is still building). */
+    val pr: Boolean = false,
 )
-
-private val ON_GATE = Regex("\\b(gates?|checks?|tests?|ci)\\b", RegexOption.IGNORE_CASE)
 
 fun stageOf(a: Agent, f: StageFacts): Stage? {
     if (f.ask != null || (a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.needsInput > 0)) return Stage.Needs
@@ -50,8 +50,10 @@ fun stageOf(a: Agent, f: StageFacts): Stage? {
     if (f.report?.type == MessageType.MESSAGE_TYPE_DONE && !busy) return Stage.Done
     if (f.helpers.isNotEmpty()) return Stage.Review
     val w = f.wait
-    if (w != null && (w.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND || (w.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED && ON_GATE.containsMatchIn(w.detail)))) return Stage.Checks
+    val waiting = w != null && (w.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND || w.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED)
+    if (waiting && f.pr) return Stage.Checks
     if (a.phase == AgentPhase.AGENT_PHASE_PLANNING && a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED) return Stage.Planning
+    if (waiting) return Stage.Building
     if (a.state == AgentState.AGENT_STATE_WORKING) return Stage.Building
     return null
 }
@@ -68,9 +70,9 @@ fun stageNote(stage: Stage?, a: Agent, f: StageFacts): String = when (stage) {
     Stage.Failed -> f.report?.let { firstLine(it.body) } ?: "its last turn ended in an error"
     Stage.Done -> "reported done"
     Stage.Review -> if (f.helpers.size == 1) f.helpers[0].about.ifEmpty { "a reviewer is working" } else "${f.helpers.size} reviewers working"
-    Stage.Checks -> if (Regex("gate slot", RegexOption.IGNORE_CASE).containsMatchIn(f.wait?.detail ?: "")) "waiting for a gate slot" else firstLine(f.wait?.detail ?: "").ifEmpty { "checks pending" }
+    Stage.Checks -> firstLine(f.wait?.detail ?: "").ifEmpty { "checks pending" }
     Stage.Planning -> "writing its plan"
-    Stage.Building -> a.stateDetail
+    Stage.Building -> f.wait.takeIf { !f.pr }?.let { if (it.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND) "running checks" else firstLine(it.detail).ifEmpty { "running checks" } } ?: a.stateDetail
     null -> ""
 }
 
