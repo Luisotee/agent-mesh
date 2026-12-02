@@ -531,17 +531,16 @@ private fun Chip(text: String, color: Color = MaterialTheme.colorScheme.onSurfac
 
 /**
  * An agent row's background, as the desktop's `AgentButtonView`: the open one takes its project's hue as a faint tint (the same
- * strength as a card's stage tint), and one that waits on the user a faint glow, which wins. No ring, border or edge bar.
+ * strength as a card's stage tint), and one that waits on the user a faint glow. An open row that also waits shows both (the glow
+ * over the hue), so the open one is never lost. No ring, border or edge bar.
  */
 @Composable
 private fun Modifier.agentRowTint(here: Boolean, repo: String, needsInput: Int): Modifier {
     val theme = LocalMeshTheme.current
     val tint = tintAlpha()
-    return when {
-        needsInput > 0 -> background(theme.glow.copy(alpha = 0.10f))
-        here -> background(theme.hues[hueOf(repo) - 1].copy(alpha = tint))
-        else -> this
-    }
+    return this
+        .then(if (here) Modifier.background(theme.hues[hueOf(repo) - 1].copy(alpha = tint)) else Modifier)
+        .then(if (needsInput > 0) Modifier.background(theme.glow.copy(alpha = 0.10f)) else Modifier)
 }
 
 /** A project's shell in the drawer: a terminal in its folder on the host, which keeps running when the app is closed. A long press offers to end it. */
