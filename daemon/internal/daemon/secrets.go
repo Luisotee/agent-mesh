@@ -385,8 +385,8 @@ func (d *Daemon) SetSecret(ctx context.Context, req *connect.Request[v1.SetSecre
 		}
 	}
 	if kind == "sudo" {
-		if len(value) < 1 || len(value) > sudoMaxLen {
-			return nil, invalid("a sudo password is 1 to %d bytes (it is %d)", sudoMaxLen, len(value))
+		if n := len(sudoPassword(value)); n < 1 || n > sudoMaxLen {
+			return nil, invalid("a sudo password is 1 to %d bytes, without its line break (it is %d)", sudoMaxLen, n)
 		}
 	} else if len(value) < secretMinLen || len(value) > secretMaxLen {
 		return nil, invalid("a secret's value is %d to %d bytes (it is %d)", secretMinLen, secretMaxLen, len(value))
@@ -513,10 +513,14 @@ func (d *Daemon) storeSecret(ctx context.Context, r store.Reader, m *v1.SetSecre
 			if old.Kind == kind {
 				info.Env, info.InjectAs, info.Allow, info.Kinds = old.Env, old.InjectAs, old.Allow, old.Kinds
 				info.LastUsedAt, info.LastUsedBy = old.LastUsedAt, old.LastUsedBy
-				// A sudo password has no fingerprint: a new value is always confirmed again, by a device of the home.
+				// A sudo password has no fingerprint: a new value is always confirmed again, by a device of the home. It
+				// keeps the host it was for, unbound, so an app can offer to confirm it again in one step.
 				if kind != "sudo" && old.Fingerprint == info.Fingerprint {
 					info.SshHost, info.BoundTo = old.SshHost, old.BoundTo
 				} else if old.SshHost != "" {
+					if kind == "sudo" {
+						info.SshHost = old.SshHost
+					}
 					what := "the ssh key is not the one"
 					if kind == "sudo" {
 						what = "a new sudo password is not the one"

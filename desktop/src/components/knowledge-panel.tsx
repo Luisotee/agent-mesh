@@ -148,7 +148,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                   {s.about && <p className="text-muted-foreground">{s.about}</p>}
                   <Chips className="mt-1">
                     <Chip>{s.kind}</Chip>
-                    {s.sshHost && <Chip>{s.sshConfirmed ? `ssh to ${s.sshHost}` : `ssh to ${s.sshHost}: confirm again`}</Chip>}
+                    {s.sshHost && <Chip>{`${s.kind === 'sudo' ? 'sudo on' : 'ssh to'} ${s.sshHost}${s.sshConfirmed ? '' : ': confirm again'}`}</Chip>}
                     {s.allow.length > 0 && <Chip>{s.allow.join(', ')}</Chip>}
                     {s.fingerprint && <Chip>{s.fingerprint}</Chip>}
                   </Chips>
@@ -395,7 +395,7 @@ function SecretForm({ host, initial, onClose, onSaved }: FormProps<SecretInfo>) 
       title={initial ? `Replace the value of ${initial.name}` : 'Add a secret'}
       description="The value is kept encrypted on the host that holds your knowledge and is never shown again. Agents use it through the host; they never read it."
       onClose={onClose}
-      valid={/^[a-z0-9-]+$/.test(name) && value.length >= 8}
+      valid={/^[a-z0-9-]+$/.test(name) && value.length >= (kind === 'sudo' ? 1 : 8)}
       save={async () => {
         await setSecret(host.client, name, kind, about.trim(), value)
         setValue('')
@@ -405,16 +405,17 @@ function SecretForm({ host, initial, onClose, onSaved }: FormProps<SecretInfo>) 
       <Field label="Name" hint="Lowercase letters, digits and dashes.">
         <Input value={name} onChange={(e) => setName(e.target.value)} disabled={!!initial} />
       </Field>
-      <Field label="Kind" hint="env: a value in an environment variable. file: a file the command is given the path of.">
+      <Field label="Kind" hint="env: a value in an environment variable. file: a file the command is given the path of. sudo: a host's sudo password, for `mesh ssh --sudo` on that host.">
         <select className="h-8 w-full rounded-md border border-input bg-surface px-2 text-[13px]" value={kind} onChange={(e) => setKind(e.target.value)} disabled={!!initial}>
           <option value="env">env</option>
           <option value="file">file</option>
+          <option value="sudo">sudo</option>
         </select>
       </Field>
       <Field label="About">
         <Input value={about} onChange={(e) => setAbout(e.target.value)} />
       </Field>
-      <Field label="Value" hint="At least 8 characters. A passphrase-protected ssh key is imported with `mesh secret set`.">
+      <Field label="Value" hint={kind === 'sudo' ? 'One line. A short password is hidden wherever it appears in a command\'s output, so it can garble that output.' : 'At least 8 characters. A passphrase-protected ssh key is imported with `mesh secret set`.'}>
         {kind === 'file' ? (
           <Textarea className="font-mono" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} />
         ) : (
@@ -436,7 +437,8 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
   const [injectAs, setInjectAs] = useState(secret.injectAs)
   const [reconfirm, setReconfirm] = useState(false)
   const [kinds, setKinds] = useState(secret.kinds.join(', '))
-  const ssh = secret.kind === 'ssh_key'
+  // An ssh key and a sudo password are confirmed for a host instead of programs.
+  const ssh = secret.kind === 'ssh_key' || secret.kind === 'sudo'
   return (
     <FormDialog
       title={`What may use ${secret.name}`}
@@ -457,7 +459,7 @@ function PolicyForm({ host, secret, onClose, onSaved }: { host: HostRuntime; sec
           {secret.sshHost && !secret.sshConfirmed && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={reconfirm} onChange={(e) => setReconfirm(e.target.checked)} />
-              The host's entry changed: confirm the key for it as it is now
+              {secret.kind === 'sudo' ? "The host's entry or the password changed: confirm the password for the host as it is now" : "The host's entry changed: confirm the key for it as it is now"}
             </label>
           )}
         </div>
