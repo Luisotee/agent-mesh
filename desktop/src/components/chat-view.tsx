@@ -606,7 +606,9 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   const first = useAppState((s) => s.hosts[0]) ?? host
   const settings = useHostState(first, (s) => s.settings)
   const keys = useMemo(() => chatKeys(settings), [settings])
-  const sendNowFor = useMemo(() => sendNowKinds(settings), [settings])
+  // Which CLIs send now is the agent's own host's list (the keys above follow the app's first host: they are the app's).
+  const ownSettings = useHostState(host, (s) => s.settings)
+  const sendNowFor = useMemo(() => sendNowKinds(ownSettings), [ownSettings])
   const fill = useAppState((s) => s.composerFill)
   // What was being written to this agent, kept on this device until it is sent.
   const [text, setTextNow] = useState(() => loadDraft(host.info.id, agentId))
