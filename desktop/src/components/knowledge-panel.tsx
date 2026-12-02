@@ -12,7 +12,7 @@ import { SkeletonLines } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
 import { useHostState } from '@/context'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
-import { KnowledgeOwner, type KnowledgeHost, type KnowledgeNote, KnowledgeService, KnowledgeStatusInfo } from '@/gen/agentmesh/v1/knowledge_pb'
+import { KnowledgeOwner, type KnowledgeHost, type KnowledgeNote, type KnowledgeService, type KnowledgeStatusInfo } from '@/gen/agentmesh/v1/knowledge_pb'
 import type { SecretInfo } from '@/gen/agentmesh/v1/secrets_pb'
 import type { HostRuntime } from '@/model'
 
