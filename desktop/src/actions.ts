@@ -2,7 +2,7 @@ import { create, fromJson, type JsonValue, type MessageInitShape } from '@bufbui
 import { ValueSchema, timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { createClient, type Client } from '@connectrpc/connect'
 import type { Transport } from '@connectrpc/connect'
-import type { SetKnowledgeHostRequestSchema, SetKnowledgeNoteRequestSchema } from './gen/agentmesh/v1/knowledge_pb'
+import type { KnowledgeOwner, SetKnowledgeHostRequestSchema, SetKnowledgeNoteRequestSchema } from './gen/agentmesh/v1/knowledge_pb'
 import { MeshService, type SpawnAgentRequest } from './gen/agentmesh/v1/mesh_pb'
 import type { SetSecretPolicyRequestSchema } from './gen/agentmesh/v1/secrets_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
@@ -17,7 +17,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'setKnowledgeHost', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy'] as const
+export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -264,6 +264,9 @@ export const removePlugin = (c: MeshClient, name: string) => c.removePlugin({ me
 export const listKnowledge = (c: MeshClient) => c.listKnowledge({})
 
 export const setKnowledgeHost = (c: MeshClient, h: Omit<MessageInitShape<typeof SetKnowledgeHostRequestSchema>, 'meta' | '$typeName'>) => c.setKnowledgeHost({ meta: meta(), ...h })
+
+/** Says whether a host of the store is the user's own or an organisation's, leaving the rest of its entry. */
+export const setKnowledgeHostOwner = (c: MeshClient, name: string, owner: KnowledgeOwner, org: string) => c.setKnowledgeHostOwner({ meta: meta(), name, owner, org })
 
 export const deleteKnowledgeHost = (c: MeshClient, name: string) => c.deleteKnowledgeHost({ meta: meta(), name })
 

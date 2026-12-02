@@ -337,7 +337,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 }
 
 // waitedSince reports whether the agent declared a wait to its parent after its report (a worker that said `done` and
-// then went back to work, waiting on a gate slot or a review): it is not idle, whatever its report says.
+// then went back to work, waiting on a gate or a review): it is not idle, whatever its report says.
 func waitedSince(r store.Reader, a *v1.Agent, report *v1.Message) bool {
 	msgs, err := r.RunMessages(a.RunId, "", -1)
 	if err != nil {

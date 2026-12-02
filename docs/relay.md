@@ -102,7 +102,7 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
   ```ini
   [Service]
   Environment=AGENT_MESH_TAILSCALE=1
-  Environment=AGENT_MESH_TAILSCALE_AUTH_KEY_FILE=%h/.config/agent-mesh/tailscale.key
+  Environment=AGENT_MESH_TAILSCALE_AUTH_KEY_FILE=%h/.config/agent-mesh-relay/tailscale.key
   ```
   Then `systemctl --user daemon-reload && systemctl --user restart agent-mesh` and `mesh tailnet`.
 - **Without tsnet:** a host that already runs Tailscale can use `meshd --listen <tailscale IP>:<port>` instead.
@@ -118,7 +118,7 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
 
 1. **Build or prepare the artifact locally:**
    - Binary: run `daemon/packaging/relay/build-arm64.sh` to produce `daemon/bin/mesh-relay-linux-arm64` (~10 MB static binary), or use `daemon/packaging/relay/Dockerfile` + `daemon/packaging/relay/compose.yaml` via Dockge.
-2. **Generate the relay shared secret** (keep mode `0600`):
+2. **Generate the relay shared secret** (keep mode `0600`). Keep it, and the Tailscale key below, in a folder of your own (`~/.config/agent-mesh-relay/`), never in `~/.config/agent-mesh`, which is the installer's and links into the installed `share/`:
    ```bash
    ./mesh-relay --gen-token > relay.token
    chmod 600 relay.token
@@ -136,7 +136,7 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
    meshd --state "$HOME/.local/state/agent-mesh-daemon" \
      --relay-url https://relay.example.com \
      --relay-tcp relay.example.com:8443 \
-     --relay-token-file "$HOME/.config/agent-mesh/relay.token"
+     --relay-token-file "$HOME/.config/agent-mesh-relay/relay.token"
    ```
 5. **Create a pairing payload on the home machine:**
    ```bash

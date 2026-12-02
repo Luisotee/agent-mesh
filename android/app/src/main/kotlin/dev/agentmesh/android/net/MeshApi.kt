@@ -29,10 +29,12 @@ import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteSecretRequest
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeHost
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeNote
+import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
 import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeRequest
 import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeResponse
 import dev.agentmesh.gen.agentmesh.v1.ListSecretsRequest
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
+import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostOwnerRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostRequest
 import dev.agentmesh.gen.agentmesh.v1.SetKnowledgeNoteRequest
 import dev.agentmesh.gen.agentmesh.v1.SetSecretRequest
@@ -151,7 +153,7 @@ val UI_ACTIONS = listOf(
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "setReserve", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
-    "listKnowledge", "setKnowledgeHost", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret",
+    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -350,6 +352,9 @@ interface MeshApi {
 
     /** Adds a host to the store, or replaces the whole entry of one that exists. */
     suspend fun setKnowledgeHost(host: KnowledgeHost) {}
+
+    /** Says whether a host of the store is the user's own or an organisation's, leaving the rest of its entry. */
+    suspend fun setKnowledgeHostOwner(name: String, owner: KnowledgeOwner, org: String) {}
 
     suspend fun deleteKnowledgeHost(name: String) {}
 
@@ -644,6 +649,10 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
             SetKnowledgeHostRequest.newBuilder().setMeta(newMeta()).setName(host.name).setAddress(host.address).setPort(host.port).setUser(host.user)
                 .setAbout(host.about).addAllServices(host.servicesList).setNotes(host.notes).addAllKinds(host.kindsList).build(),
         ).ok()
+    }
+
+    override suspend fun setKnowledgeHostOwner(name: String, owner: KnowledgeOwner, org: String) {
+        service.setKnowledgeHostOwner(SetKnowledgeHostOwnerRequest.newBuilder().setMeta(newMeta()).setName(name).setOwner(owner).setOrg(org).build()).ok()
     }
 
     override suspend fun deleteKnowledgeHost(name: String) {
