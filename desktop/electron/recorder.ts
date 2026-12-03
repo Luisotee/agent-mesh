@@ -56,6 +56,13 @@ export class Recorder {
     if (choice === 0) return true
     this.closing = true
     win.webContents.send('recorder:stop')
+    // The page has half a minute to send what is left and say it is idle; after that the window closes anyway.
+    setTimeout(() => {
+      if (!this.closing || win.isDestroyed()) return
+      this.closing = false
+      this.state = { phase: 'idle' }
+      win.close()
+    }, 30_000)
     return true
   }
 

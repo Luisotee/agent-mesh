@@ -265,8 +265,11 @@ type Recording struct {
 	RunId   string `protobuf:"bytes,10,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	AgentId string `protobuf:"bytes,11,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
 	// The project or super project the agent was opened in ("scratch" for the recordings project) and why.
-	OpenedIn      string `protobuf:"bytes,12,opt,name=opened_in,json=openedIn,proto3" json:"opened_in,omitempty"`
-	OpenedWhy     string `protobuf:"bytes,13,opt,name=opened_why,json=openedWhy,proto3" json:"opened_why,omitempty"`
+	OpenedIn  string `protobuf:"bytes,12,opt,name=opened_in,json=openedIn,proto3" json:"opened_in,omitempty"`
+	OpenedWhy string `protobuf:"bytes,13,opt,name=opened_why,json=openedWhy,proto3" json:"opened_why,omitempty"`
+	// The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+	// changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -390,6 +393,13 @@ func (x *Recording) GetOpenedWhy() string {
 		return x.OpenedWhy
 	}
 	return ""
+}
+
+func (x *Recording) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
 }
 
 type StartRecordingRequest struct {
@@ -1035,7 +1045,7 @@ const file_agentmesh_v1_voice_proto_rawDesc = "" +
 	"\x04data\x18\x02 \x01(\fR\x04data\"I\n" +
 	"\x17TranscribeAudioResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1a\n" +
-	"\blanguage\x18\x02 \x01(\tR\blanguage\"\xb0\x03\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\"\xeb\x03\n" +
 	"\tRecording\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x122\n" +
@@ -1052,7 +1062,9 @@ const file_agentmesh_v1_voice_proto_rawDesc = "" +
 	"\bagent_id\x18\v \x01(\tR\aagentId\x12\x1b\n" +
 	"\topened_in\x18\f \x01(\tR\bopenedIn\x12\x1d\n" +
 	"\n" +
-	"opened_why\x18\r \x01(\tR\topenedWhy\"\x92\x01\n" +
+	"opened_why\x18\r \x01(\tR\topenedWhy\x129\n" +
+	"\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x92\x01\n" +
 	"\x15StartRecordingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x124\n" +
@@ -1144,22 +1156,23 @@ var file_agentmesh_v1_voice_proto_depIdxs = []int32{
 	1,  // 0: agentmesh.v1.Recording.state:type_name -> agentmesh.v1.RecordingState
 	0,  // 1: agentmesh.v1.Recording.tracks:type_name -> agentmesh.v1.RecordingTrack
 	17, // 2: agentmesh.v1.Recording.started_at:type_name -> google.protobuf.Timestamp
-	18, // 3: agentmesh.v1.StartRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 4: agentmesh.v1.StartRecordingRequest.tracks:type_name -> agentmesh.v1.RecordingTrack
-	4,  // 5: agentmesh.v1.StartRecordingResponse.recording:type_name -> agentmesh.v1.Recording
-	18, // 6: agentmesh.v1.AddRecordingSegmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 7: agentmesh.v1.AddRecordingSegmentRequest.track:type_name -> agentmesh.v1.RecordingTrack
-	4,  // 8: agentmesh.v1.AddRecordingSegmentResponse.recording:type_name -> agentmesh.v1.Recording
-	18, // 9: agentmesh.v1.FinishRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	4,  // 10: agentmesh.v1.FinishRecordingResponse.recording:type_name -> agentmesh.v1.Recording
-	18, // 11: agentmesh.v1.DiscardRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	4,  // 12: agentmesh.v1.ListRecordingsResponse.recordings:type_name -> agentmesh.v1.Recording
-	18, // 13: agentmesh.v1.ReopenRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	17, // 3: agentmesh.v1.Recording.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 4: agentmesh.v1.StartRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 5: agentmesh.v1.StartRecordingRequest.tracks:type_name -> agentmesh.v1.RecordingTrack
+	4,  // 6: agentmesh.v1.StartRecordingResponse.recording:type_name -> agentmesh.v1.Recording
+	18, // 7: agentmesh.v1.AddRecordingSegmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 8: agentmesh.v1.AddRecordingSegmentRequest.track:type_name -> agentmesh.v1.RecordingTrack
+	4,  // 9: agentmesh.v1.AddRecordingSegmentResponse.recording:type_name -> agentmesh.v1.Recording
+	18, // 10: agentmesh.v1.FinishRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	4,  // 11: agentmesh.v1.FinishRecordingResponse.recording:type_name -> agentmesh.v1.Recording
+	18, // 12: agentmesh.v1.DiscardRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	4,  // 13: agentmesh.v1.ListRecordingsResponse.recordings:type_name -> agentmesh.v1.Recording
+	18, // 14: agentmesh.v1.ReopenRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_voice_proto_init() }

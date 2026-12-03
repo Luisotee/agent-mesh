@@ -174,7 +174,9 @@ type Daemon struct {
 	recMu         sync.Mutex     // a recording's meta.json and its segments' files (recordings.go)
 	recBusy       sync.Map       // recording id -> true: a worker transcribes it (recordings.go)
 	recAgain      sync.Map       // recording id -> true: a kick came while the worker ran
-	bugLoginMu    sync.Mutex     // guards bugLoginV: the user's GitHub login, asked of gh once
+	reopenMu      sync.Mutex     // ReopenRecording one at a time, and the answers it remembers for a retry (recording_pick.go)
+	reopened      map[string]reopenedAnswer
+	bugLoginMu    sync.Mutex // guards bugLoginV: the user's GitHub login, asked of gh once
 	bugLoginV     string
 }
 

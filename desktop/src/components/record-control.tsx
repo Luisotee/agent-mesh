@@ -12,6 +12,7 @@ import { captureProblem, clock, recordingSnapshot, startMeeting, stopMeeting, su
 
 // System audio is captured on Windows (WASAPI loopback through the browser engine); elsewhere only the microphone.
 const CAN_SYSTEM = /Windows/i.test(navigator.userAgent)
+const STILL_MS = 25 * 60_000
 
 /**
  * The Record button, in the sidebar's foot: a recording of a meeting, an interview or a note. While it runs the button is a red
@@ -37,7 +38,9 @@ export function RecordControl({ compact }: { compact?: boolean }) {
   useEffect(() => {
     if (!open || !host) return
     let live = true
-    void listRecordings(host.client).then((r) => live && setRows(r.recordings), () => {})
+    // One still being captured (by this or another device) changes every few minutes: only one still for longer than a segment and its retries is unfinished.
+    const still = (r: Recording) => r.state !== RecordingState.RECORDING || !r.updatedAt || Date.now() - Number(r.updatedAt.seconds) * 1000 > STILL_MS
+    void listRecordings(host.client).then((r) => live && setRows(r.recordings.filter(still)), () => {})
     return () => { live = false }
   }, [open, host, busy])
 
