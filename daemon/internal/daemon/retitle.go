@@ -33,6 +33,7 @@ import (
 const (
 	retitleEvery      = 5 * time.Minute // between passes
 	retitleMinTurns   = 6               // turn ends in a run since its last title
+	retitleMaxPages   = 20              // pages of 500 events read to count a run's turns
 	retitleMaxPerPass = 3               // runs named by one pass
 	retitleInputMax   = 1200
 	retitleEntryMax   = 250
@@ -51,7 +52,7 @@ func (d *Daemon) retitleModel(r store.Reader) string {
 	case "auto", "":
 		return titleHaikuName
 	}
-	if goModel(claude.Kind, v) || d.freeModel(claude.Kind, v) {
+	if strings.Contains(v, "/") { // an OpenCode id (a Go model or a free one), not a Claude model
 		return titleHaikuName
 	}
 	return v
@@ -128,19 +129,26 @@ func (d *Daemon) retitlePass(ctx context.Context) {
 	}
 }
 
-// turnEnds counts the turn ends of a run's agents after the event seq (up to a bound).
+// turnEnds counts the turn ends of a run's agents after the event seq, reading the log in pages and stopping once it
+// has retitleMinTurns (or after retitleMaxPages pages: a run that busy is due anyway).
 func (d *Daemon) turnEnds(r store.Reader, runID string, seq int64) int {
-	evs, err := r.EventsAfter(seq, runID, 500)
-	if err != nil {
-		return 0
-	}
 	n := 0
-	for _, e := range evs {
-		if c := e.GetAgentStateChanged(); c != nil && c.To == v1.AgentState_AGENT_STATE_IDLE && c.From != v1.AgentState_AGENT_STATE_IDLE {
-			n++
+	for page := 0; page < retitleMaxPages; page++ {
+		evs, err := r.EventsAfter(seq, runID, 500)
+		if err != nil || len(evs) == 0 {
+			return n
 		}
+		for _, e := range evs {
+			if c := e.GetAgentStateChanged(); c != nil && c.To == v1.AgentState_AGENT_STATE_IDLE && c.From != v1.AgentState_AGENT_STATE_IDLE {
+				n++
+			}
+		}
+		if n >= retitleMinTurns || len(evs) < 500 {
+			return n
+		}
+		seq = evs[len(evs)-1].Seq
 	}
-	return n
+	return retitleMinTurns
 }
 
 // retitleRun names one due run again. Its clock starts first, so a failure waits a whole interval.
