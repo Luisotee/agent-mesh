@@ -249,9 +249,11 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 		}
 		return nil, failedPrecondition("cannot reach host %s: %v", p.HostName, err)
 	}
+	// The name the user was shown (addHostSummary): the label, else the link's own name, cut the same way; never the
+	// name the other host answers with, which nobody approved.
 	name := strings.TrimSpace(label)
 	if name == "" {
-		name = strings.TrimSpace(agent.HostName)
+		name = cutLine(strings.TrimSpace(p.HostName), maxHostLabel)
 	}
 	if name == "" {
 		name = agent.HostID
@@ -306,14 +308,9 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 			return err
 		}
 		if knowledgeHome {
-			// By name, as the user sets it, unless another host has the same name: then by the record id.
-			ref := h.Name
-			if same, err := t.HostsNamed(h.Name); err != nil {
-				return err
-			} else if len(same) != 1 {
-				ref = h.Id
-			}
-			if _, err := d.changeSetting(t, homeLeaf, ref, false); err != nil {
+			// By the record id, never the name: a ref is looked up as an id first (hostByRef), so a name that is
+			// another host's id would point the home at that host instead of the one the user approved.
+			if _, err := d.changeSetting(t, homeLeaf, h.Id, false); err != nil {
 				return err
 			}
 		}
@@ -397,9 +394,9 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	if a.Bridge {
 		return nil, denied("a bridge root may not pair a host here")
 	}
-	// A root told of the knowledge store, or any root on a host that has none yet (a new machine pairing its home): the
-	// request discloses nothing to it, and the user's yes decides either way.
-	if !d.wasTold(r, a) && d.hasKnowledgeStore(r) {
+	// A root told of the knowledge store, or any root on a host that has none at all yet (`knowledge.home` unset and
+	// no local store: a new machine pairing its home). The request discloses nothing to it; the user's yes decides.
+	if !d.wasTold(r, a) && !d.noKnowledgeYet(r) {
 		return nil, denied("only a root told of the user's knowledge store may ask to pair a host: ask the user to run `mesh host add`")
 	}
 	if n := len([]rune(strings.TrimSpace(msg.Name))); n > maxHostLabel {
@@ -409,7 +406,10 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	if wait <= 0 {
 		return nil, failedPrecondition("permission.user_wait is 0, so nothing is held for the user: ask the user to run `mesh host add`")
 	}
-	pp := &pendingPermission{ch: make(chan permDecision, 1), daemonHeld: true}
+	if d.perms.heldHostFor(a.Id, p.HostID) {
+		return nil, failedPrecondition("a request of yours to pair host %s already waits for the user: wait for its answer", p.HostID)
+	}
+	pp := &pendingPermission{ch: make(chan permDecision, 1), daemonHeld: true, heldHost: p.HostID}
 	pp.Id, pp.RunId, pp.AgentId, pp.AgentName = ids.New("p", 8), a.RunId, a.Id, a.Name
 	pp.Kind, pp.Tool, pp.ForUser = v1.PermissionKind_PERMISSION_KIND_TOOL, addHostTool, true
 	pp.Summary = cutLine(addHostSummary(p, msg.Name, msg.KnowledgeHome), maxHeldSummary)
@@ -444,6 +444,16 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	}
 	d.log.Info("a root asks to pair a host: held for the user", "agent", a.Name, "permission", pp.Id, "host", p.HostID, "knowledge_home", knowledgeHome)
 	return connect.NewResponse(&v1.AddHostResponse{PermissionId: pp.Id}), nil
+}
+
+// noKnowledgeYet reports a host with no knowledge store at all: `knowledge.home` unset and nothing stored here.
+func (d *Daemon) noKnowledgeYet(r store.Reader) bool {
+	v, err := d.Setting(r, "knowledge.home")
+	if s, ok := v.(string); err != nil || !ok || strings.TrimSpace(s) != "" {
+		return false
+	}
+	h, n, _ := knowledgeCounts(r)
+	return h+n == 0
 }
 
 // maxHeldSummary is how much of a daemon-held request's summary the user is shown: more than a command's, since it

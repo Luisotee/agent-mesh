@@ -199,9 +199,15 @@ data class Waiting(val kind: WaitingKind, val agent: Agent, val run: Run?, val m
 /** Where a row of the waiting list opens: a pull request in its owner's Details (where the pull requests are), a prompt in the terminal, the rest in the messages. */
 fun Waiting.tab(): Tab = when (kind) {
     WaitingKind.Pr -> Tab.Details
-    WaitingKind.Input -> Tab.Terminal
+    WaitingKind.Input -> if (atCliPrompt()) Tab.Terminal else Tab.Messages
     else -> Tab.Messages
 }
+
+/**
+ * Whether an INPUT row is a prompt at the agent's CLI (answered in its terminal). One of an agent that is not at a prompt is a
+ * request the host holds for the user on the agent's call (a root pairing a host): its card is in the messages.
+ */
+fun Waiting.atCliPrompt(): Boolean = kind == WaitingKind.Input && agent.state == AgentState.AGENT_STATE_NEEDS_INPUT
 
 /**
  * What waits on the user (what `mesh status` calls waiting rows, for the person): a plan or a question sent to the
