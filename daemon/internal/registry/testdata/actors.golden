@@ -60,6 +60,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RenameRun
+  /agentmesh.v1.MeshService/ReopenRecording
   /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
   /agentmesh.v1.MeshService/RequestBacklogStart
@@ -206,6 +207,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/AddBacklogItem
   /agentmesh.v1.MeshService/AddHost
   /agentmesh.v1.MeshService/AddPeer
+  /agentmesh.v1.MeshService/AddRecordingSegment
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/AdoptSession
   /agentmesh.v1.MeshService/ApproveAgent
@@ -226,8 +228,10 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/DeleteSchedule
   /agentmesh.v1.MeshService/DeleteSecret
   /agentmesh.v1.MeshService/DisableSchedule
+  /agentmesh.v1.MeshService/DiscardRecording
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
+  /agentmesh.v1.MeshService/FinishRecording
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
   /agentmesh.v1.MeshService/GetAgentProgress
@@ -264,6 +268,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequests
+  /agentmesh.v1.MeshService/ListRecordings
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListScheduleRuns
   /agentmesh.v1.MeshService/ListSchedules
@@ -288,6 +293,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RemovePlugin
   /agentmesh.v1.MeshService/RenameRun
+  /agentmesh.v1.MeshService/ReopenRecording
   /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/RequestBacklogStart
   /agentmesh.v1.MeshService/ResetRoot
@@ -323,6 +329,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetSetting
   /agentmesh.v1.MeshService/SetTailnet
   /agentmesh.v1.MeshService/SpawnAgent
+  /agentmesh.v1.MeshService/StartRecording
   /agentmesh.v1.MeshService/StartRun
   /agentmesh.v1.MeshService/StartSetup
   /agentmesh.v1.MeshService/StopAgent
@@ -332,6 +339,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SwitchAgent
   /agentmesh.v1.MeshService/TailnetStatus
   /agentmesh.v1.MeshService/TestPush
+  /agentmesh.v1.MeshService/TranscribeAudio
   /agentmesh.v1.MeshService/UnregisterPush
   /agentmesh.v1.MeshService/UpdateSchedule
   /agentmesh.v1.MeshService/WithdrawPrompt

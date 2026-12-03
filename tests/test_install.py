@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASH = shutil.which("bash") or "bash"
-SKILLS = ["check-plan", "delegate", "delegate-review", "find-peers", "harvest-peers", "make-concise", "self-review", "server-audit"]
+SKILLS = ["check-plan", "delegate", "delegate-review", "find-peers", "harvest-peers", "interpret-recording", "make-concise", "self-review", "server-audit"]
 RETIRED = ["delegate-agy", "delegate-claude", "delegate-claude-agy"]
 
 # a go that builds the packages it is given into the -o folder, as `go build -o dir/ ./cmd/a ./cmd/b` does

@@ -16,6 +16,7 @@ import { VendorIcon } from './vendor-icon'
 import { AddHostDialog, RemoveHostDialog } from './host-dialogs'
 import { ActivityBell } from './activity-list'
 import { canPair, LOCAL_DEVICE } from './pair-panel'
+import { RecordControl } from './record-control'
 
 /** The sidebar's foot: the quota of each host as small meters, then Settings, the hosts and the + menu. */
 export function SidebarFooter() {
@@ -52,6 +53,7 @@ export function SidebarFooter() {
           </Button>
         </Tip>
         {host && <ActivityBell host={host} />}
+        <RecordControl />
         <ActionMenu side="top" entries={hostEntries} trigger={<Button size="icon" variant="ghost" aria-label="Hosts"><Server /></Button>} />
         <span className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">{host && <HostLine host={host} />}</span>
       </div>

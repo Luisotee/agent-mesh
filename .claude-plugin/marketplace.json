@@ -10,7 +10,7 @@
     {
       "name": "agent-mesh",
       "source": "./daemon/share",
-      "description": "agent-mesh's core skills: delegate, delegate-review, check-plan, self-review, find-peers, harvest-peers, server-audit."
+      "description": "agent-mesh's core skills: delegate, delegate-review, check-plan, self-review, find-peers, harvest-peers, server-audit, interpret-recording."
     },
     {
       "name": "make-concise",

@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// Voice messages and recordings. A voice message is audio sent for its text (`mesh transcribe`: the app puts the text
+// in the composer to edit and send). A recording is a long capture (a meeting, an interview, a note) sent in segments
+// as it goes: the host transcribes each segment as it arrives and deletes its audio, merges the segments into one
+// transcript when the recording is finished, and opens a plain agent that interprets it.
+
+message TranscribeAudioRequest {
+  // The audio's file name, for its extension (webm, ogg, m4a, mp3, wav, flac or mp4). The extension tells the service
+  // the container.
+  string name = 1;
+  // The audio itself, at most 10 MB. It is never stored: it is sent to the transcription service and dropped.
+  bytes data = 2;
+}
+
+message TranscribeAudioResponse {
+  // What was said, as plain text.
+  string text = 1;
+  // The language the service detected (an ISO-639-1 code), or the one the `transcribe.language` setting fixed; empty
+  // when the service doesn't say.
+  string language = 2;
+}
+
+// Which side of a conversation a track holds.
+enum RecordingTrack {
+  RECORDING_TRACK_UNSPECIFIED = 0;
+  // The user's microphone: "Me".
+  RECORDING_TRACK_MIC = 1;
+  // What the machine played (the other side of a call): "Them".
+  RECORDING_TRACK_SYSTEM = 2;
+  // One track with both sides mixed (a phone on speakerphone): not told apart.
+  RECORDING_TRACK_MIXED = 3;
+}
+
+enum RecordingState {
+  RECORDING_STATE_UNSPECIFIED = 0;
+  // Segments are arriving.
+  RECORDING_STATE_RECORDING = 1;
+  // Finished: the segments left are being transcribed, then the transcript is merged.
+  RECORDING_STATE_TRANSCRIBING = 2;
+  // A segment could not be transcribed after retries: its audio is kept, `error` says why. `FinishRecording` retries.
+  RECORDING_STATE_FAILED = 3;
+  // The transcript is done and an agent was opened on it; the recording's own folder is gone.
+  RECORDING_STATE_DONE = 4;
+}
+
+message Recording {
+  string id = 1;
+  // What the user called it (may be empty).
+  string title = 2;
+  RecordingState state = 3;
+  repeated RecordingTrack tracks = 4;
+  google.protobuf.Timestamp started_at = 5;
+  // Segments received, transcribed and failed so far.
+  int32 segments = 6;
+  int32 transcribed = 7;
+  int32 failed = 8;
+  // Why it failed, when state is FAILED.
+  string error = 9;
+  // When DONE: the run and the plain agent that interprets it, and where the pick put them.
+  string run_id = 10;
+  string agent_id = 11;
+  // The project or super project the agent was opened in ("scratch" for the recordings project) and why.
+  string opened_in = 12;
+  string opened_why = 13;
+  // The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+  // changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message StartRecordingRequest {
+  RequestMeta meta = 1;
+  // A hint for what it is about, shown in the list and given to the project pick and to the agent. Optional.
+  string title = 2;
+  // The tracks the client will send. Empty means mic only.
+  repeated RecordingTrack tracks = 3;
+}
+
+message StartRecordingResponse {
+  Recording recording = 1;
+}
+
+message AddRecordingSegmentRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+  RecordingTrack track = 3;
+  // The segment's number in its track, from 0: a segment sent again replaces the one with its number.
+  int32 index = 4;
+  // Where the segment starts in the recording, in milliseconds.
+  int64 start_ms = 5;
+  // The file's name, for its extension.
+  string name = 6;
+  // The audio, at most 10 MB.
+  bytes data = 7;
+}
+
+message AddRecordingSegmentResponse {
+  Recording recording = 1;
+}
+
+message FinishRecordingRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message FinishRecordingResponse {
+  Recording recording = 1;
+}
+
+message DiscardRecordingRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message DiscardRecordingResponse {}
+
+message ListRecordingsRequest {}
+
+message ListRecordingsResponse {
+  // The recordings still being captured, transcribed or failed, newest first.
+  repeated Recording recordings = 1;
+}
+
+message ReopenRecordingRequest {
+  RequestMeta meta = 1;
+  // The run the recording's agent was opened in (an agent names its own).
+  string run_id = 2;
+  // Where to open it: a project the host lists (`mesh projects`) or a super project, one of the two.
+  string project = 3;
+  string group = 4;
+}
+
+message ReopenRecordingResponse {
+  string run_id = 1;
+  string agent_id = 2;
+}

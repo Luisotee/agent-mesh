@@ -22,7 +22,7 @@ ROOT_CLIS=(claude agy)  # the CLI each SKILL_ROOTS / RULE_FILES entry belongs to
 # empty one would hide the user's CLAUDE.md from it).
 STALE_RULE_FILES=("${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md")
 OPENCODE_RULES="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
-SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise)
+SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording)
 # Which Claude Code plugin ships a skill: the seven mesh skills travel in the share folder's plugin, make-concise
 # in its own bundled plugin under share/plugins/. The two are separate marketplace plugins (and separate skill
 # links), so an install of one does not stand in for the other.
