@@ -51,7 +51,7 @@ type breakGlassFile struct {
 	User       string    `json:"user"`
 	HostKey    string    `json:"host_key"` // the host's key, authorized_keys form, as the home checked it
 	PublicKey  string    `json:"public_key"`
-	PrivateKey string    `json:"private_key"` // OpenSSH PEM
+	PrivateKey string    `json:"private_key"`     // OpenSSH PEM
 	Kinds      []string  `json:"kinds,omitempty"` // the CLI kinds the host's own key is for, as the home said
 	AddedAt    time.Time `json:"added_at"`
 	CheckedAt  time.Time `json:"checked_at,omitzero"`
