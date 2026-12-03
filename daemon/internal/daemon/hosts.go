@@ -341,12 +341,14 @@ const addHostTool = "mesh host add"
 // addHostSummary is what the user is shown of a root's pairing request: what the link names, never its tokens.
 // Making the host the knowledge home leads, since it is the part a misled root would ask for.
 func addHostSummary(p pairing.Payload, label string, knowledgeHome bool) string {
-	name := strings.TrimSpace(label)
-	if name == "" {
+	// The label is the root's text: quoted and short, so it can't pass for the daemon's words; the link's own name and
+	// the daemon id, from the link, follow it.
+	name := codeSpan(cutLine(label, 60))
+	if strings.TrimSpace(label) == "" {
 		name = strings.TrimSpace(p.HostName)
-	}
-	if name == "" {
-		name = p.HostID
+		if name == "" {
+			name = p.HostID
+		}
 	}
 	fp := strings.TrimPrefix(p.CertFingerprint, "sha256:")
 	if len(fp) > 16 {
@@ -368,7 +370,7 @@ func addHostSummary(p pairing.Payload, label string, knowledgeHome bool) string 
 	} else {
 		fmt.Fprintf(&b, "Pair %s with this host", who)
 	}
-	if name != p.HostName && p.HostName != "" {
+	if strings.TrimSpace(label) != "" && p.HostName != "" && strings.TrimSpace(label) != p.HostName {
 		fmt.Fprintf(&b, "; its link calls it %s", p.HostName)
 	}
 	if len(route) > 0 {
@@ -427,7 +429,8 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	}
 	if d.push != nil {
 		d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: pp.RunId, AgentId: pp.AgentId}, &notice.Notice{Kind: notice.Input,
-			Title: a.Name + " asks to pair a host", Body: notice.Brief(pp.Summary),
+			// Only what to do: the request names the user's hosts and routes, which a push payload never carries.
+			Title: a.Name + " asks to pair a host", Body: "Allow or deny it in the app.",
 			AgentID: pp.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "perm:" + pp.Id})
 	}
 	d.log.Info("a root asks to pair a host: held for the user", "agent", a.Name, "permission", pp.Id, "host", p.HostID, "knowledge_home", knowledgeHome)
