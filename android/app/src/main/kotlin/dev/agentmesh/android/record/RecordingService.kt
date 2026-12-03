@@ -44,7 +44,7 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopSignal.trySend(Unit)
+            if (job?.isActive == true) stopSignal.trySend(Unit) else stopSelf() // a Stop with nothing recording must not leave an idle service
             return START_NOT_STICKY
         }
         if (job?.isActive == true) return START_NOT_STICKY
@@ -100,6 +100,7 @@ class RecordingService : Service() {
         }
         val mic = MicRecorder(this)
         var index = 0
+        var sent = 0 // segments with audio
         var error = ""
         try {
             var last = false
@@ -118,6 +119,7 @@ class RecordingService : Service() {
                 last = withTimeoutOrNull(SEGMENT_MS) { stopSignal.receive() } != null
                 val done = mic.stop()
                 if (done != null) {
+                    sent++
                     RecordingHub.update { it.copy(pending = it.pending + 1) }
                     uploads.send(Segment(index, segStart, done))
                 }
@@ -138,7 +140,8 @@ class RecordingService : Service() {
                     if (error.isEmpty()) error = "Not connected to the host: $left part${if (left == 1) "" else "s"} of the recording could not be sent."
                 }
                 try {
-                    api.finishRecording(id)
+                    // Nothing was captured (the microphone refused, or Stop at once): there is nothing to transcribe, so the host forgets it.
+                    if (sent == 0) api.discardRecording(id) else api.finishRecording(id)
                 } catch (e: Exception) {
                     if (error.isEmpty()) error = "The recording was sent but the host did not finish it: ${e.message ?: e.javaClass.simpleName}. Finish it from the host's recordings."
                 }
