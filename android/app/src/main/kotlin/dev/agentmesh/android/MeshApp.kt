@@ -21,7 +21,6 @@ import dev.agentmesh.android.notify.PushChannel
 import dev.agentmesh.android.notify.PushPayload
 import dev.agentmesh.android.notify.PushRegistrar
 import dev.agentmesh.android.notify.UnifiedPushChannel
-import dev.agentmesh.android.notify.notifies
 import dev.agentmesh.android.theme.ThemeStore
 import dev.agentmesh.android.theme.followedTheme
 import kotlinx.coroutines.CoroutineScope
