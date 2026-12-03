@@ -56,7 +56,7 @@ fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit
     var phase by remember { mutableStateOf(VoicePhase.Idle) }
     var startedAt by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
-    DisposableEffect(Unit) { onDispose { recorder.cancel() } } // leaving the chat drops a message not sent
+    DisposableEffect(Unit) { onDispose { recorder.cancel(); RecordingHub.voice.value = false } } // leaving the chat drops a message not sent
 
     fun begin() {
         try {
@@ -64,6 +64,7 @@ fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit
             startedAt = System.currentTimeMillis()
             now = startedAt
             phase = VoicePhase.Recording
+            RecordingHub.voice.value = true
         } catch (e: Exception) {
             onError("The microphone could not be used: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -71,6 +72,7 @@ fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit
 
     fun finish() {
         val file = recorder.stop()
+        RecordingHub.voice.value = false
         if (file == null) {
             phase = VoicePhase.Idle
             onError("Nothing was recorded.")
@@ -96,6 +98,7 @@ fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit
 
     fun cancel() {
         recorder.cancel()
+        RecordingHub.voice.value = false
         phase = VoicePhase.Idle
     }
 

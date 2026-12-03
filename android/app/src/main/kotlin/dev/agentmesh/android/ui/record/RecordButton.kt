@@ -44,6 +44,7 @@ import kotlinx.coroutines.delay
 fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
     val context = LocalContext.current
     val rec by RecordingHub.state.collectAsStateWithLifecycleCompat()
+    val voice by RecordingHub.voice.collectAsStateWithLifecycleCompat()
     var asking by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -61,7 +62,8 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
     }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         // The microphone is needed; the notification (the indicator) is asked for with it, and a refusal of it only hides the indicator.
-        if (granted[Manifest.permission.RECORD_AUDIO] == true) start() else asking = false
+        // The map holds only what was asked: the microphone may have been granted before (the composer's mic), so read it, and start whatever the notification answer was.
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start() else asking = false
     }
     when {
         rec.phase == RecState.Phase.Recording && mine -> TextButton(
@@ -69,7 +71,7 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
             Modifier.testTag("record-stop").semantics { contentDescription = "Stop the recording" },
         ) { Text("● " + clock(now - rec.startedAt), color = MaterialTheme.colorScheme.error) }
         rec.phase == RecState.Phase.Finishing && mine -> Text("Sending…", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium)
-        else -> IconButton(onClick = { asking = true }, enabled = enabled && !RecordingHub.busy, modifier = Modifier.size(36.dp).testTag("record-$hostName")) {
+        else -> IconButton(onClick = { asking = true }, enabled = enabled && !RecordingHub.busy && !voice, modifier = Modifier.size(36.dp).testTag("record-$hostName")) {
             Text("⏺", Modifier.semantics { contentDescription = "Record a meeting or a note on $hostName" }, color = MaterialTheme.colorScheme.error)
         }
     }
