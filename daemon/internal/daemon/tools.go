@@ -15,6 +15,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/repoarg"
@@ -281,7 +282,7 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 		return nil, err
 	}
 	if a.Kind != claude.Kind {
-		return nil, failedPrecondition("%s is a %s agent: only Claude sessions start lean", a.Name, a.Kind)
+		return nil, notLeanKind(a)
 	}
 	out, err := d.leanCut(ctx, r, a, d.agentEnv(a, ""))
 	if err != nil {
@@ -355,7 +356,7 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			return err
 		}
 		if a.Kind != claude.Kind {
-			return failedPrecondition("%s is a %s agent: only Claude sessions start lean", a.Name, a.Kind)
+			return notLeanKind(a)
 		}
 		if stopped(a) {
 			return failedPrecondition("%s has stopped: resume it first, or pass --mcp on resume", a.Name)
@@ -565,4 +566,14 @@ func (d *Daemon) checkProfileTools(ctx context.Context, r store.Reader, kind str
 		}
 	}
 	return nil
+}
+
+// notLeanKind is the refusal of `mesh tools` for an agent that is not a Claude one. An OpenCode agent's tools and
+// skills are cut by settings (`opencode.deny_tools`, `opencode.skills_hidden`), not per agent; its MCP servers come
+// with `--mcp` on spawn or on `mesh resume`, which rebuilds its launch config from the settings and those names.
+func notLeanKind(a *v1.Agent) error {
+	if a.Kind == opencode.Kind {
+		return failedPrecondition("%s is an OpenCode agent: it has no per-agent tool list (the `opencode.deny_tools` and `opencode.skills_hidden` settings cut them); its MCP servers come with `mesh resume %s --mcp <name>`", a.Name, a.Name)
+	}
+	return failedPrecondition("%s is a %s agent: only Claude sessions start lean", a.Name, a.Kind)
 }
