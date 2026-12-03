@@ -1,5 +1,6 @@
 ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/AddBacklogItem
+  /agentmesh.v1.MeshService/AddHost
   /agentmesh.v1.MeshService/AddPeer
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/ApproveAgent
@@ -37,6 +38,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
+  /agentmesh.v1.MeshService/ListHosts
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListMessages

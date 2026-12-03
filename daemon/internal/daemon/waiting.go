@@ -122,6 +122,11 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 				// A worker's tool prompt its lead holds is the lead's to answer: the user's only once the hold ends.
 				prompts = append(prompts, &v1.Waiting{Kind: v1.WaitingKind_WAITING_KIND_INPUT, RunId: run.Id, AgentId: a.Id, Detail: a.StateDetail, ForUser: !d.perms.heldForParent(a.Id)})
 			}
+			// A request the daemon holds for the user on the agent's call (a root pairing a host): the agent itself
+			// went on, so its state says nothing of it.
+			for _, p := range d.perms.daemonHeldFor(a.Id) {
+				prompts = append(prompts, &v1.Waiting{Kind: v1.WaitingKind_WAITING_KIND_INPUT, RunId: run.Id, AgentId: a.Id, Detail: p.Tool + ": " + p.Summary, ForUser: true})
+			}
 		}
 		// A pull request ready to merge that the user merges.
 		for _, a := range agents {

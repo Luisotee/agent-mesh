@@ -11827,7 +11827,10 @@ type AddHostRequest struct {
 	// The host link (`agentmesh://pair?...&k=host`) from `mesh pair --for-host` on the other host.
 	Uri string `protobuf:"bytes,2,opt,name=uri,proto3" json:"uri,omitempty"`
 	// An optional label for the host here; the link's own name is used when empty.
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+	// notes and secrets for every host.
+	KnowledgeHome bool `protobuf:"varint,4,opt,name=knowledge_home,json=knowledgeHome,proto3" json:"knowledge_home,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11883,9 +11886,20 @@ func (x *AddHostRequest) GetName() string {
 	return ""
 }
 
+func (x *AddHostRequest) GetKnowledgeHome() bool {
+	if x != nil {
+		return x.KnowledgeHome
+	}
+	return false
+}
+
 type AddHostResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Host          *Host                  `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The paired host; empty while the request is held for the user.
+	Host *Host `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+	// only if the user allows it, and the root is told the outcome in a message.
+	PermissionId  string `protobuf:"bytes,2,opt,name=permission_id,json=permissionId,proto3" json:"permission_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11925,6 +11939,13 @@ func (x *AddHostResponse) GetHost() *Host {
 		return x.Host
 	}
 	return nil
+}
+
+func (x *AddHostResponse) GetPermissionId() string {
+	if x != nil {
+		return x.PermissionId
+	}
+	return ""
 }
 
 type ListHostsRequest struct {
@@ -13310,13 +13331,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\tlast_used\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\blastUsed\x12\x12\n" +
 	"\x04mode\x18\b \x01(\tR\x04mode\"I\n" +
 	"\x14ListProjectsResponse\x121\n" +
-	"\bprojects\x18\x01 \x03(\v2\x15.agentmesh.v1.ProjectR\bprojects\"e\n" +
+	"\bprojects\x18\x01 \x03(\v2\x15.agentmesh.v1.ProjectR\bprojects\"\x8c\x01\n" +
 	"\x0eAddHostRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x10\n" +
 	"\x03uri\x18\x02 \x01(\tR\x03uri\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"9\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12%\n" +
+	"\x0eknowledge_home\x18\x04 \x01(\bR\rknowledgeHome\"^\n" +
 	"\x0fAddHostResponse\x12&\n" +
-	"\x04host\x18\x01 \x01(\v2\x12.agentmesh.v1.HostR\x04host\"\x12\n" +
+	"\x04host\x18\x01 \x01(\v2\x12.agentmesh.v1.HostR\x04host\x12#\n" +
+	"\rpermission_id\x18\x02 \x01(\tR\fpermissionId\"\x12\n" +
 	"\x10ListHostsRequest\"=\n" +
 	"\x11ListHostsResponse\x12(\n" +
 	"\x05hosts\x18\x01 \x03(\v2\x12.agentmesh.v1.HostR\x05hosts\"V\n" +
@@ -13367,7 +13390,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x1bPERMISSION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
-	"\x14PERMISSION_KIND_PLAN\x10\x032\xc1\xbd\x01\n" +
+	"\x14PERMISSION_KIND_PLAN\x10\x032ý\x01\n" +
 	"\vMeshService\x12\x96\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"T\x8a\xb5\x18P\n" +
 	"\a\x01\x02\x03\x04\x05\x06\a\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -13585,11 +13608,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0eDeleteSchedule\x12#.agentmesh.v1.DeleteScheduleRequest\x1a$.agentmesh.v1.DeleteScheduleResponse\"=\x8a\xb5\x189\n" +
 	"\x01\x05\x10\x01\x1a\x0fschedule-remove\"!Delete a schedule and its history\x12\x98\x01\n" +
 	"\x10ListScheduleRuns\x12%.agentmesh.v1.ListScheduleRunsRequest\x1a&.agentmesh.v1.ListScheduleRunsResponse\"5\x8a\xb5\x181\n" +
-	"\x01\x05\x1a\rschedule-runs\"\x1dList a schedule's run history\x12\x81\x01\n" +
-	"\aAddHost\x12\x1c.agentmesh.v1.AddHostRequest\x1a\x1d.agentmesh.v1.AddHostResponse\"9\x8a\xb5\x185\n" +
-	"\x01\x05\x10\x01\x1a\bhost-add\"$Pair another host from its host link\x12\x83\x01\n" +
-	"\tListHosts\x12\x1e.agentmesh.v1.ListHostsRequest\x1a\x1f.agentmesh.v1.ListHostsResponse\"5\x8a\xb5\x181\n" +
-	"\x01\x05\x1a\thost-list\"!List the hosts paired to this one\x12}\n" +
+	"\x01\x05\x1a\rschedule-runs\"\x1dList a schedule's run history\x12\x82\x01\n" +
+	"\aAddHost\x12\x1c.agentmesh.v1.AddHostRequest\x1a\x1d.agentmesh.v1.AddHostResponse\":\x8a\xb5\x186\n" +
+	"\x02\x01\x05\x10\x01\x1a\bhost-add\"$Pair another host from its host link\x12\x84\x01\n" +
+	"\tListHosts\x12\x1e.agentmesh.v1.ListHostsRequest\x1a\x1f.agentmesh.v1.ListHostsResponse\"6\x8a\xb5\x182\n" +
+	"\x02\x01\x05\x1a\thost-list\"!List the hosts paired to this one\x12}\n" +
 	"\n" +
 	"RemoveHost\x12\x1f.agentmesh.v1.RemoveHostRequest\x1a .agentmesh.v1.RemoveHostResponse\",\x8a\xb5\x18(\n" +
 	"\x01\x05\x10\x01\x1a\vhost-remove\"\x14Forget a paired host\x12\x97\x01\n" +

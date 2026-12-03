@@ -200,6 +200,47 @@ public  final class AddHostRequest extends
 
   }
 
+  public static final int KNOWLEDGE_HOME_FIELD_NUMBER = 4;
+  private boolean knowledgeHome_;
+  /**
+   * <pre>
+   * Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+   * notes and secrets for every host.
+   * </pre>
+   *
+   * <code>bool knowledge_home = 4 [json_name = "knowledgeHome"];</code>
+   * @return The knowledgeHome.
+   */
+  @java.lang.Override
+  public boolean getKnowledgeHome() {
+    return knowledgeHome_;
+  }
+  /**
+   * <pre>
+   * Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+   * notes and secrets for every host.
+   * </pre>
+   *
+   * <code>bool knowledge_home = 4 [json_name = "knowledgeHome"];</code>
+   * @param value The knowledgeHome to set.
+   */
+  private void setKnowledgeHome(boolean value) {
+    
+    knowledgeHome_ = value;
+  }
+  /**
+   * <pre>
+   * Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+   * notes and secrets for every host.
+   * </pre>
+   *
+   * <code>bool knowledge_home = 4 [json_name = "knowledgeHome"];</code>
+   */
+  private void clearKnowledgeHome() {
+
+    knowledgeHome_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.AddHostRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -482,6 +523,49 @@ public  final class AddHostRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+     * notes and secrets for every host.
+     * </pre>
+     *
+     * <code>bool knowledge_home = 4 [json_name = "knowledgeHome"];</code>
+     * @return The knowledgeHome.
+     */
+    @java.lang.Override
+    public boolean getKnowledgeHome() {
+      return instance.getKnowledgeHome();
+    }
+    /**
+     * <pre>
+     * Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+     * notes and secrets for every host.
+     * </pre>
+     *
+     * <code>bool knowledge_home = 4 [json_name = "knowledgeHome"];</code>
+     * @param value The knowledgeHome to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKnowledgeHome(boolean value) {
+      copyOnWrite();
+      instance.setKnowledgeHome(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+     * notes and secrets for every host.
+     * </pre>
+     *
+     * <code>bool knowledge_home = 4 [json_name = "knowledgeHome"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKnowledgeHome() {
+      copyOnWrite();
+      instance.clearKnowledgeHome();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AddHostRequest)
   }
   @java.lang.Override
@@ -502,10 +586,11 @@ public  final class AddHostRequest extends
             "meta_",
             "uri_",
             "name_",
+            "knowledgeHome_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
