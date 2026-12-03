@@ -118,8 +118,8 @@ function resetWords(l: QuotaLine): string {
 }
 
 /**
- * One host's quota, a row per provider: its mark and name, one bar for its fullest window with a line at the reserve, and that
- * window's percent. Every window, its reset and the reserve are in the row's tip (and the bar's value text, for a screen
+ * One host's quota, a row per provider: its mark and name, one bar for its fullest window with a line at the reserve, a thin bar under it for the 5h (or
+ * the longer window when the 5h is the fullest), and the fullest window's percent. Every window, its reset and the reserve are in the row's tip (and the bar's value text, for a screen
  * reader). Green, amber from the reserve on, red when used up; a click opens Usage and cost.
  */
 function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
@@ -156,12 +156,18 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
         {q.sections.map((s) => {
           const w = quotaWorst(s.lines)
           const tone = toneOf(w)
+          // The short window (5h) as a thin second bar under the fullest one, so it shows without a second row; when the 5h is the fullest, the longest other window is the thin one.
+          const rest = s.lines.filter((l) => l !== w && !l.minor)
+          const side = rest.find((l) => l.label === '5h') ?? rest[0]
           return (
             <Tip key={s.name} side="right" label={<div className="flex flex-col gap-0.5">{s.lines.map((l) => <span key={l.title} className={l.minor ? 'text-muted-foreground' : undefined}>{lineTip(l)}</span>)}</div>}>
               <li className="grid grid-cols-[auto_5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 text-xs">
                 <VendorIcon vendor={s.vendor} decorative />
                 <span className="whitespace-nowrap text-muted-foreground">{s.name}</span>
-                <Meter label={`${s.name} ${w.label}`} valueText={s.lines.map(lineTip).join('; ')} value={w.used} tone={tone} mark={w.reserve} />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <Meter label={`${s.name} ${w.label}`} valueText={s.lines.map(lineTip).join('; ')} value={w.used} tone={tone} mark={w.reserve} />
+                  {side && <Meter label={`${s.name} ${side.label}`} value={side.used} tone={toneOf(side)} mark={side.reserve} className="[&>*:first-child]:h-1" />}
+                </div>
                 <span className={tone === 'ok' ? 'text-right tabular-nums text-muted-foreground' : 'text-right font-semibold tabular-nums text-state-needs'}>{Math.round(w.used)}%</span>
               </li>
             </Tip>
