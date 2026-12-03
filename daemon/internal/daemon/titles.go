@@ -93,11 +93,24 @@ func (d *Daemon) titleModel(ctx context.Context, r store.Reader) (model string, 
 
 // generateTitle runs the headless turn and returns the title it wrote, cleaned.
 func (d *Daemon) generateTitle(ctx context.Context, text string) (string, error) {
-	r := d.store.Read(ctx)
-	model, onGo := d.titleModel(ctx, r)
+	model, onGo := d.titleModel(ctx, d.store.Read(ctx))
 	if model == "" {
 		return "", nil
 	}
+	if rs := []rune(text); len(rs) > titleInputMax {
+		text = string(rs[:titleInputMax])
+	}
+	out, err := d.headlessTurn(ctx, model, onGo, titleSystem, text, titleTimeout)
+	if err != nil {
+		return "", err
+	}
+	return cleanTitle(out), nil
+}
+
+// headlessTurn runs one `claude -p` turn with no tools, no settings and no saved session, on model (onGo: an
+// OpenCode Go model through the canary's isolated config), and returns its answer. The text goes after `--`.
+func (d *Daemon) headlessTurn(ctx context.Context, model string, onGo bool, system, text string, timeout time.Duration) (string, error) {
+	r := d.store.Read(ctx)
 	bin := d.rt.cfg.Binaries[claude.Kind]
 	if bin == "" {
 		bin = "claude"
@@ -127,13 +140,10 @@ func (d *Daemon) generateTitle(ctx context.Context, text string) (string, error)
 		env["CLAUDE_CONFIG_DIR"] = dir
 		flag = bareGoModel(model)
 	}
-	if rs := []rune(text); len(rs) > titleInputMax {
-		text = string(rs[:titleInputMax])
-	}
 	// The text goes after `--`: a task that starts with a dash is a prompt, not an option (checked on the real CLI).
-	argv := []string{bin, "-p", "--model", flag, "--system-prompt", titleSystem, "--tools", "", "--setting-sources", "",
+	argv := []string{bin, "-p", "--model", flag, "--system-prompt", system, "--tools", "", "--setting-sources", "",
 		"--strict-mcp-config", "--no-session-persistence", "--output-format", "json", "--", text}
-	rctx, cancel := context.WithTimeout(ctx, titleTimeout)
+	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	run := d.rt.cfg.RunCLI
 	if run == nil {
@@ -153,7 +163,7 @@ func (d *Daemon) generateTitle(ctx context.Context, text string) (string, error)
 	if res.IsError {
 		return "", fmt.Errorf("the run reported an error: %s", lastChars(res.Result, 200))
 	}
-	return cleanTitle(res.Result), nil
+	return res.Result, nil
 }
 
 // cleanTitle is the first line of a model's answer, without quotes, markdown marks or a closing period, cut to a

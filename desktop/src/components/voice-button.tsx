@@ -1,0 +1,92 @@
+import { Loader2, Mic, Square, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Tip } from '@/components/ui/tooltip'
+import { useApp } from '@/context'
+import type { HostRuntime } from '@/model'
+import { refusal } from '@/models'
+import { captureProblem, clock, recordingBusy, startVoice, transcribeVoice, type VoiceTake } from '@/recorder'
+
+/**
+ * The composer's mic: click to record a voice message, click again to stop; the host's transcription service turns it into
+ * text, which `onText` puts in the composer to edit and send. The audio is sent on and dropped, never kept. A recording
+ * (the sidebar's Record button) holds the microphone, so the mic waits for it.
+ */
+export function VoiceButton({ host, disabled, onText }: { host: HostRuntime; disabled?: boolean; onText: (text: string) => void }) {
+  const app = useApp()
+  const [phase, setPhase] = useState<'idle' | 'recording' | 'sending'>('idle')
+  const [ms, setMs] = useState(0)
+  const take = useRef<VoiceTake>(undefined)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      take.current?.cancel() // leaving the chat drops a message not yet sent
+    }
+  }, [])
+  useEffect(() => {
+    if (phase !== 'recording') return
+    const t0 = Date.now()
+    const id = setInterval(() => setMs(Date.now() - t0), 250)
+    return () => clearInterval(id)
+  }, [phase])
+
+  async function begin() {
+    if (recordingBusy()) return app.notify('A recording is running: it holds the microphone.', 'error')
+    try {
+      take.current = await startVoice(() => void finish())
+      setMs(0)
+      setPhase('recording')
+    } catch (e) {
+      app.notify(captureProblem(e), 'error')
+    }
+  }
+
+  async function finish() {
+    const t = take.current
+    if (!t) return
+    take.current = undefined
+    setPhase('sending')
+    try {
+      const text = await transcribeVoice(host.client, await t.stop())
+      if (!alive.current) return
+      if (text) onText(text)
+      else app.notify('No speech was heard.', 'info')
+    } catch (e) {
+      app.notify(refusal(e), 'error')
+    } finally {
+      if (alive.current) setPhase('idle')
+    }
+  }
+
+  function cancel() {
+    take.current?.cancel()
+    take.current = undefined
+    setPhase('idle')
+  }
+
+  if (phase === 'recording') {
+    return (
+      <span className="flex items-center gap-1" role="status" aria-label="Recording a voice message">
+        <Tip side="top" label="Stop and write it out">
+          <Button type="button" size="sm" variant="destructive" className="h-8 gap-1.5 px-2 tabular-nums" aria-label="Stop the voice message" onClick={() => void finish()}>
+            <Square className="size-3 animate-pulse fill-current" /> {clock(ms)}
+          </Button>
+        </Tip>
+        <Tip side="top" label="Throw it away">
+          <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Cancel the voice message" onClick={cancel}>
+            <X />
+          </Button>
+        </Tip>
+      </span>
+    )
+  }
+  return (
+    <Tip side="top" label={phase === 'sending' ? 'Writing it out…' : 'Record a voice message'}>
+      <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Record a voice message" disabled={disabled || phase === 'sending'} onClick={() => void begin()}>
+        {phase === 'sending' ? <Loader2 className="animate-spin" /> : <Mic />}
+      </Button>
+    </Tip>
+  )
+}

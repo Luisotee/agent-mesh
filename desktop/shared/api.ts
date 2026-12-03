@@ -117,6 +117,23 @@ export interface ShellApi {
   onNotificationClick(cb: (n: NoticeClick) => void): () => void
 }
 
+/** The page's recorder, as main hears of it (`recorder:state`). `arming`: asking for the microphone and the screen's audio. */
+export interface RecorderState {
+  phase: 'idle' | 'arming' | 'recording'
+  /** A short line for the taskbar while recording ("Recording 12:34"). */
+  label?: string
+}
+
+export interface RecorderApi {
+  /**
+   * Tells main the recorder's phase. Main allows screen capture (the way Windows' system audio is reached) only while it is
+   * not idle, puts a red dot and the time on the taskbar, and asks before quitting with a recording running.
+   */
+  state(s: RecorderState): void
+  /** Main asks the page to stop and save the recording (the user chose "Stop and save" on quitting); returns how to stop listening. */
+  onStopRequest(cb: () => void): () => void
+}
+
 /** A pairing link the operating system opened the app with (`agentmesh://pair?...`), already read and checked by main. */
 export interface OpenedLink {
   link: string
@@ -158,6 +175,7 @@ export interface DesktopApi {
   /** Whether the focus is in a terminal: main then leaves its Ctrl zoom keys to the shell (Ctrl+- and Ctrl+_ are the shell's). */
   terminalFocus(on: boolean): void
   shell: ShellApi
+  recorder: RecorderApi
 }
 
 declare global {

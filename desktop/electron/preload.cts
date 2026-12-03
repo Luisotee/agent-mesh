@@ -110,6 +110,14 @@ const api: DesktopApi = {
       return () => ipcRenderer.removeListener('shell:click', handler)
     },
   },
+  recorder: {
+    state: (st) => ipcRenderer.send('recorder:state', st),
+    onStopRequest(cb) {
+      const handler = () => cb()
+      ipcRenderer.on('recorder:stop', handler)
+      return () => ipcRenderer.removeListener('recorder:stop', handler)
+    },
+  },
   request(hostId, req, onEvent) {
     const id = String(++next)
     listeners.set(id, onEvent)

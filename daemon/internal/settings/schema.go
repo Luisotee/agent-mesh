@@ -80,10 +80,11 @@ const (
 	GroupProjects      = "Projects and autonomy"
 	GroupLimits        = "Limits and quota"
 	GroupDelivery      = "Delivery"
+	GroupVoice         = "Voice and recordings"
 )
 
 // Groups lists every group a leaf may name.
-var Groups = []string{GroupAppearance, GroupNotifications, GroupShortcuts, GroupAgents, GroupReviews, GroupProjects, GroupLimits, GroupDelivery}
+var Groups = []string{GroupAppearance, GroupNotifications, GroupShortcuts, GroupAgents, GroupReviews, GroupProjects, GroupVoice, GroupLimits, GroupDelivery}
 
 // validLabel is a short name in sentence case: it starts with a capital letter (or a digit), has no trailing full
 // stop and is not a sentence of its own.
@@ -635,6 +636,23 @@ func DefaultLeaves() []Leaf {
 			Validate: checkProjectGroups},
 		Leaf{Key: "titles.model", Label: "Run titles", Group: GroupAgents, Type: String, Default: "auto",
 			Summary: "who names a run from its first message when the user gave it no title: `auto` is DeepSeek V4.1 Flash on OpenCode Go when the host has a Go key, else Claude Haiku; `off` keeps the first line of the message; any other value is a Claude model id"},
+		Leaf{Key: "transcribe.provider", Label: "Transcription service", Group: GroupVoice, Type: String, Default: "groq", Choices: []string{"groq", "openai", "custom"},
+			Summary: "who turns a voice message or a recording into text: `groq` or `openai` (their hosted API; needs a key in `transcribe.key_secret`), or `custom` " +
+				"(any server that answers an OpenAI-style `/audio/transcriptions`, at `transcribe.url`: a self-hosted faster-whisper-server, whisper.cpp or LocalAI, on this machine or on a server of yours)"},
+		Leaf{Key: "transcribe.url", Label: "Transcription server URL", Group: GroupVoice, Type: String, Default: "",
+			Summary: "for `custom`: the base URL of an OpenAI-compatible speech-to-text server, such as `http://localhost:8000/v1` (`/audio/transcriptions` is added); ignored by `groq` and `openai`"},
+		Leaf{Key: "transcribe.model", Label: "Transcription model", Group: GroupVoice, Type: String, Default: "",
+			Summary: "the speech-to-text model to ask for; empty means the service's usual one (`whisper-large-v3-turbo` on groq, `whisper-1` on openai, `whisper-1` on a custom server)"},
+		Leaf{Key: "transcribe.key_secret", Label: "Transcription API key", Group: GroupVoice, Type: String, Default: "",
+			Summary: "the name of an `env` secret in the knowledge store that holds the service's API key (`mesh secret set`; kept on the knowledge home, which is the host that transcribes); empty sends no key, for a local server"},
+		Leaf{Key: "transcribe.language", Label: "Spoken language", Group: GroupVoice, Type: String, Default: "auto",
+			Summary: "the language of the audio as an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it; a fixed language is faster and a little more accurate"},
+		Leaf{Key: "recordings.project", Label: "Open recordings in", Group: GroupVoice, Type: String, Default: "auto",
+			Summary: "where the agent that interprets a finished recording opens (so it has that project's rules, guidance and skills): `auto` picks the project or super project the recording is about from its transcript, and falls back to a scratch project; `scratch` always uses the scratch project; or a project's path or name, or `group:<name>` for a super project"},
+		Leaf{Key: "recordings.kind", Label: "Recording interpreter CLI", Group: GroupVoice, Advanced: true, Type: String, Default: "", Choices: []string{"", "claude", "agy", "opencode"},
+			Summary: "the CLI of the agent that interprets a recording; empty means the first installed of claude, opencode, agy"},
+		Leaf{Key: "recordings.pick_model", Label: "Project pick model", Group: GroupVoice, Advanced: true, Type: String, Default: "auto",
+			Summary: "the model that picks the project a recording is about, from its transcript (private text, so never a model that keeps or trains on prompts): `auto` is `titles.model`'s choice, with Claude Haiku in place of a free model; `off` never picks (the scratch project); any other value is a Claude model id"},
 		Leaf{Key: "retired.archive_after_hours", Label: "Archive retired workers after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 72.0,
 			Summary: "a retired worker's worktree is removed (its branch and conversation stay, and it can still be resumed, which makes the worktree again) this many hours after it retired, unless it holds uncommitted changes or commits not pushed; 0 never removes one"},
 		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
