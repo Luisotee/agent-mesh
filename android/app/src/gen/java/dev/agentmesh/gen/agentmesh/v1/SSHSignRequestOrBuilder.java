@@ -79,4 +79,14 @@ public interface SSHSignRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindBytes();
+
+  /**
+   * <pre>
+   * Sign with this host's break-glass key, here, never at the home.
+   * </pre>
+   *
+   * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+   * @return The breakGlass.
+   */
+  boolean getBreakGlass();
 }

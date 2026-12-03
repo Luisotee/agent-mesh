@@ -92,5 +92,17 @@ class Redeemed(
 
 /** The one call a device makes before it has a token: `PairingService/RedeemPairing`. */
 interface PairingApi {
-    suspend fun redeem(token: String, deviceName: String): Redeemed
+    /** [redeemId] is the id the top-level `redeemId` makes of this app's key and the token, or empty (a lost reply then spends the code). */
+    suspend fun redeem(token: String, deviceName: String, redeemId: String): Redeemed
+}
+
+/**
+ * The redeem id sent with a pairing code: hex(HMAC-SHA256(key, "agentmesh-redeem-v1\u0000" + token)), as the daemon
+ * and the desktop app compute it (`remote.RedeemID`). It is the same on every try of one code from this app, and nobody
+ * holding the code alone can make it.
+ */
+fun redeemId(key: ByteArray, token: String): String {
+    val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+    mac.init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
+    return mac.doFinal(("agentmesh-redeem-v1\u0000" + token).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }

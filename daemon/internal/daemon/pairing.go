@@ -2,10 +2,13 @@ package daemon
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -16,6 +19,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/relay"
@@ -273,6 +277,11 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 	// then be traced to when, and to which device, it was spent.
 	var pairingID, logDevice string
 	var logClass v1.ActorClass
+	var again bool // a retry of a redeem whose reply was lost
+	redeemID := strings.TrimSpace(req.Msg.RedeemId)
+	if len(redeemID) > maxRedeemID {
+		return nil, invalid("the redeem id is longer than %d bytes", maxRedeemID)
+	}
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		rec, err := tx.Pairing(auth.Hash(tok))
 		if errors.Is(err, store.ErrNotFound) {
@@ -282,12 +291,14 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 			return err
 		}
 		pairingID, logDevice, logClass = rec.ID, rec.DeviceID, rec.Class
-		if !rec.UsedAt.IsZero() {
-			// When is no secret to the one holding the token, and tells a lost answer from a stolen link.
-			return connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("pairing token already used (redeemed at %s)",
-				rec.UsedAt.UTC().Format(time.RFC3339)))
-		}
 		now := tx.Now()
+		if !rec.UsedAt.IsZero() {
+			if out, err = d.redeemAgain(tx, rec, redeemID, now); err == nil {
+				again = true
+				return nil
+			}
+			return err
+		}
 		if now.After(rec.ExpiresAt) {
 			return connect.NewError(connect.CodeUnauthenticated, errors.New("pairing token expired"))
 		}
@@ -303,7 +314,7 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 			devID = ids.New("dev", 10)
 		}
 		devTok := auth.NewToken()
-		if err := tx.MarkPairingUsed(rec.Hash, devID); err != nil {
+		if err := tx.MarkPairingUsed(rec.Hash, devID, redeemHash(redeemID)); err != nil {
 			return err
 		}
 		if err := tx.PutToken(auth.Hash(devTok), store.TokenRecord{
@@ -354,9 +365,71 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		}
 		return nil, err
 	}
+	if again {
+		// The relay's tokens hang on the device id, which a retry keeps: nothing to tell it.
+		d.log.Info("pairing redeemed again (a retry of a lost reply)", "pairing", pairingID, "device", logDevice, "class", logClass)
+		return connect.NewResponse(out), nil
+	}
 	d.log.Info("pairing redeemed", "pairing", pairingID, "device", logDevice, "class", logClass)
 	d.relayTokensChanged()
 	return connect.NewResponse(out), nil
+}
+
+const (
+	// maxRedeemID bounds a redeem id (the clients send 64 hex characters).
+	maxRedeemID = 256
+	// maxRedeemRetries is how many retries of one used link may be given a fresh device token.
+	maxRedeemRetries = 5
+)
+
+// redeemHash is what a pairing keeps of a redeem id: its SHA-256, or nothing for none.
+func redeemHash(id string) string {
+	if id == "" {
+		return ""
+	}
+	return auth.Hash(id)
+}
+
+// redeemAgain answers a redeem of a used pairing. It is the retry of the redeem that spent it, whose reply was lost,
+// only when it carries the same redeem id (a secret of that client's for this link), within the link's TTL, while the
+// device it made keeps its token and up to maxRedeemRetries times: the device gets a fresh token in place of the one
+// it never received. Anything else is the refusal it always was.
+func (d *Daemon) redeemAgain(tx *store.Tx, rec store.PairingRecord, redeemID string, now time.Time) (*v1.RedeemPairingResponse, error) {
+	// When is no secret to the one holding the token, and tells a lost answer from a stolen link.
+	used := connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("pairing token already used (redeemed at %s)",
+		rec.UsedAt.UTC().Format(time.RFC3339)))
+	if redeemID == "" || rec.RedeemHash == "" || rec.DeviceID == "" ||
+		subtle.ConstantTimeCompare([]byte(redeemHash(redeemID)), []byte(rec.RedeemHash)) != 1 {
+		return nil, used
+	}
+	if now.After(rec.ExpiresAt) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("pairing token already used, and too late to retry: it expired"))
+	}
+	if rec.Redeems >= maxRedeemRetries {
+		return nil, connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("pairing token already used, and retried %d times: make a new link", rec.Redeems))
+	}
+	devTok := auth.NewToken()
+	if err := tx.ReissueDeviceToken(rec.DeviceID, auth.Hash(devTok)); errors.Is(err, store.ErrNotFound) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("pairing token already used, and the device it paired was revoked since"))
+	} else if err != nil {
+		return nil, err
+	}
+	if err := tx.CountPairingRedeem(rec.Hash); err != nil {
+		return nil, err
+	}
+	tok, err := tx.Token(auth.Hash(devTok))
+	if err != nil {
+		return nil, err
+	}
+	return &v1.RedeemPairingResponse{
+		DeviceId:        rec.DeviceID,
+		DeviceName:      tok.Name,
+		Class:           tok.Class,
+		DeviceToken:     devTok,
+		HostId:          d.daemonID,
+		HostName:        d.hostName,
+		CertFingerprint: d.certFP,
+	}, nil
 }
 
 // ListDevices lists paired devices. Only the host's own device, or the root of the setup run, may call it.
@@ -540,4 +613,30 @@ func (d *Daemon) relayClientTokens() ([]*relayv1.ClientToken, error) {
 		out = append(out, entry(dev.Id, 0))
 	}
 	return out, nil
+}
+
+// redeemKey is this host's key for the redeem ids it sends (remote.RedeemID), made once: 32 random bytes in the
+// state dir, never logged or sent. A key that can't be read or made leaves the redeem without an id, as before.
+func (d *Daemon) redeemKey() ([]byte, error) {
+	d.redeemKeyMu.Lock()
+	defer d.redeemKeyMu.Unlock()
+	path := d.paths.RedeemKey()
+	key, err := os.ReadFile(path)
+	if err == nil {
+		if len(key) != 32 {
+			return nil, fmt.Errorf("%s is %d bytes, not 32", path, len(key))
+		}
+		return key, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	key = make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	if err := fsutil.WriteAtomic(path, key, 0o600); err != nil {
+		return nil, err
+	}
+	return key, nil
 }

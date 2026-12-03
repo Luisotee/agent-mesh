@@ -224,6 +224,44 @@ public  final class SSHPublicKeyRequest extends
 
   }
 
+  public static final int BREAK_GLASS_FIELD_NUMBER = 4;
+  private boolean breakGlass_;
+  /**
+   * <pre>
+   * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+   * </pre>
+   *
+   * <code>bool break_glass = 4 [json_name = "breakGlass"];</code>
+   * @return The breakGlass.
+   */
+  @java.lang.Override
+  public boolean getBreakGlass() {
+    return breakGlass_;
+  }
+  /**
+   * <pre>
+   * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+   * </pre>
+   *
+   * <code>bool break_glass = 4 [json_name = "breakGlass"];</code>
+   * @param value The breakGlass to set.
+   */
+  private void setBreakGlass(boolean value) {
+    
+    breakGlass_ = value;
+  }
+  /**
+   * <pre>
+   * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+   * </pre>
+   *
+   * <code>bool break_glass = 4 [json_name = "breakGlass"];</code>
+   */
+  private void clearBreakGlass() {
+
+    breakGlass_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SSHPublicKeyRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -532,6 +570,46 @@ public  final class SSHPublicKeyRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+     * </pre>
+     *
+     * <code>bool break_glass = 4 [json_name = "breakGlass"];</code>
+     * @return The breakGlass.
+     */
+    @java.lang.Override
+    public boolean getBreakGlass() {
+      return instance.getBreakGlass();
+    }
+    /**
+     * <pre>
+     * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+     * </pre>
+     *
+     * <code>bool break_glass = 4 [json_name = "breakGlass"];</code>
+     * @param value The breakGlass to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBreakGlass(boolean value) {
+      copyOnWrite();
+      instance.setBreakGlass(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+     * </pre>
+     *
+     * <code>bool break_glass = 4 [json_name = "breakGlass"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBreakGlass() {
+      copyOnWrite();
+      instance.clearBreakGlass();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SSHPublicKeyRequest)
   }
   @java.lang.Override
@@ -551,10 +629,11 @@ public  final class SSHPublicKeyRequest extends
             "host_",
             "onBehalfOf_",
             "kind_",
+            "breakGlass_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

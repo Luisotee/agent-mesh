@@ -49,7 +49,7 @@ class DefaultRouteConnector(private val base: OkHttpClient = OkHttpClient()) : R
     }
 
     /**
-     * The relay's raw TCP endpoint: every connection starts with the `MESH1` preamble ([RelaySocketFactory]) and then
+     * The relay's raw TCP endpoint: every connection starts with the `MESH2` preamble ([RelaySocketFactory]) and then
      * speaks TLS pinned to the host's certificate, so the relay sees only ciphertext. No proxy, no system trust and no
      * name check: the pin is the only way in.
      */

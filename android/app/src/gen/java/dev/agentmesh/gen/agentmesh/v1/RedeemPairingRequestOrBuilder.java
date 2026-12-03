@@ -49,4 +49,28 @@ public interface RedeemPairingRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getDeviceNameBytes();
+
+  /**
+   * <pre>
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   * </pre>
+   *
+   * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+   * @return The redeemId.
+   */
+  java.lang.String getRedeemId();
+  /**
+   * <pre>
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   * </pre>
+   *
+   * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+   * @return The bytes for redeemId.
+   */
+  com.google.protobuf.ByteString
+      getRedeemIdBytes();
 }

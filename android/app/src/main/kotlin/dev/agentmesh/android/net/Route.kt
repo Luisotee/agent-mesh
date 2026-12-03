@@ -19,8 +19,8 @@ sealed interface Route {
 
     /**
      * The relay's raw TCP endpoint ([relayTcp], `host:port`), the host's id there, the relay client token and the
-     * daemon certificate's fingerprint, all from the pairing code (docs/relay.md: the app sends
-     * `MESH1 <hostId> <token>`, reads `OK`, then runs pinned TLS on the same socket).
+     * daemon certificate's fingerprint, all from the pairing code (docs/relay.md: the app sends `MESH2 <hostId>`,
+     * answers `CHAL` with `AUTH <mac>`, reads `OK`, then runs pinned TLS on the same socket).
      */
     @Serializable
     data class Relay(val relayTcp: String, val hostId: String, val relayClientToken: String, val pinSha256: String) : Route {

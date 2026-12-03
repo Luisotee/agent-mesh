@@ -236,10 +236,18 @@ func (d *Daemon) parseHostLink(uri string) (pairing.Payload, error) {
 // the same write. ctx carries the actor the write is recorded under.
 func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Payload, label string, knowledgeHome bool) (*v1.Host, error) {
 	route := remote.FromPayload(p)
-	agent, err := remote.Redeem(ctx, route, p.Token)
+	// The same id on every try of this link from here: a try whose answer was lost is answered again by the host.
+	var redeemID string
+	if key, kerr := d.redeemKey(); kerr == nil {
+		redeemID = remote.RedeemID(key, p.Token)
+	} else {
+		d.log.Warn("no redeem key: this link can't be retried if its answer is lost", "err", kerr)
+	}
+	agent, err := remote.Redeem(ctx, route, p.Token, redeemID)
 	if err != nil {
 		if strings.Contains(err.Error(), "pairing token already used") {
-			// The link was redeemed before: by an earlier try from here whose answer was lost, or by someone else.
+			// The link was redeemed before, and not by a try from here the host could answer again: by someone else, a
+			// host that predates redeem ids, or a try too late or too often retried.
 			if old, gerr := d.store.Read(ctx).GetHostByHostID(p.HostID); gerr == nil {
 				return nil, failedPrecondition("cannot reach host %s: %v. This host already has a link to it, as %q: the user can check it with `mesh host ping %s`; else mint a new link there and pair again",
 					p.HostName, err, old.Name, old.Name)
