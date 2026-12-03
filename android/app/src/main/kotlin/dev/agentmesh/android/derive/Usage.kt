@@ -146,6 +146,7 @@ class FooterBar(val label: String, val line: QuotaLine)
 
 private val shortWindow = Regex("five|\\b5\\s?h|hour", RegexOption.IGNORE_CASE)
 private val weekWindow = Regex("week|\\b7\\s?d|\\bwk\\b", RegexOption.IGNORE_CASE)
+private val modelWindow = Regex("\\b(opus|sonnet)\\b", RegexOption.IGNORE_CASE)
 
 /**
  * The bars of a provider's footer row (the desktop's `quotaBars`): its five-hour window and its weekly window, each its own
@@ -155,8 +156,10 @@ private val weekWindow = Regex("week|\\b7\\s?d|\\bwk\\b", RegexOption.IGNORE_CAS
 fun quotaBars(lines: List<QuotaLine>): List<FooterBar> {
     val main = lines.filter { !it.minor }
     fun text(l: QuotaLine) = "${l.label} ${l.title}"
-    val short = main.firstOrNull { shortWindow.containsMatchIn(text(it)) && !Regex("\\b(opus|sonnet)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.label) }
-    val weekly = main.firstOrNull { it !== short && weekWindow.containsMatchIn(text(it)) }
+    val short = main.firstOrNull { shortWindow.containsMatchIn(text(it)) && !modelWindow.containsMatchIn(it.label) }
+    // A plain weekly window wins over a model's (7d Opus), which only shows once it is at its line.
+    fun isWeekly(l: QuotaLine) = l !== short && weekWindow.containsMatchIn(text(l))
+    val weekly = main.firstOrNull { isWeekly(it) && !modelWindow.containsMatchIn(it.label) } ?: main.firstOrNull { isWeekly(it) }
     val others = main.filter { it !== short && it !== weekly }
     val out = ArrayList<FooterBar>()
     if (short != null) out.add(FooterBar("5h", short))

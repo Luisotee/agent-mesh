@@ -303,6 +303,7 @@ export interface FooterBar {
 
 const SHORT_WINDOW = /five|\b5\s?h|hour/i
 const WEEK_WINDOW = /week|\b7\s?d|\bwk\b/i
+const MODEL_WINDOW = /\b(opus|sonnet)\b/i
 
 /**
  * The bars of a provider's footer row: its five-hour window and its weekly window, each its own (a provider with one shows one).
@@ -313,8 +314,10 @@ export function quotaBars(lines: QuotaLine[]): FooterBar[] {
   const main = lines.filter((l) => !l.minor)
   const text = (l: QuotaLine) => `${l.label} ${l.title}`
   // A label that says both ("5h and weekly") counts as the short one; a window of another length is neither.
-  const short = main.find((l) => SHORT_WINDOW.test(text(l)) && !/\b(opus|sonnet)\b/i.test(l.label))
-  const weekly = main.find((l) => l !== short && WEEK_WINDOW.test(text(l)))
+  const short = main.find((l) => SHORT_WINDOW.test(text(l)) && !MODEL_WINDOW.test(l.label))
+  // A plain weekly window wins over a model's (7d Opus), which only shows once it is at its line.
+  const isWeekly = (l: QuotaLine) => l !== short && WEEK_WINDOW.test(text(l))
+  const weekly = main.find((l) => isWeekly(l) && !MODEL_WINDOW.test(l.label)) ?? main.find(isWeekly)
   const others = main.filter((l) => l !== short && l !== weekly)
   const bar = (label: string, line: QuotaLine): FooterBar => ({ label, line, tone: quotaTone(line) })
   const out: FooterBar[] = []
