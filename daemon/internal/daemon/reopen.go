@@ -567,7 +567,17 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 	}
 	d.learnSession(ctx, actor, m.Agent, func(a *v1.Agent) bool { return mayMove(actor, a, "approve") == nil && !stopped(a) })
+	woken := "" // the idle-retired planner this approval launches: its place in the host's cap is held until the write is stored
+	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && stopped(a) && d.retiredAwaitingPlan(d.store.Read(ctx), a) {
+		// Its worktree comes back first, as a resume's does (an archive may have removed it); the write runs under its lock.
+		done, err := d.prepareWake(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { done(woken == "") }() // a worktree made for an approval that woke nothing goes again
+	}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceApproveAgentProcedure, out, func(tx *store.Tx) error {
+		woken = ""
 		a, err := d.FindAgent(tx.Reader, tx.Actor, m.Agent)
 		if err != nil {
 			return err
@@ -575,8 +585,10 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if err := mayMove(tx.Actor, a, "approve"); err != nil {
 			return err
 		}
-		if stopped(a) {
-			// Approving must not undo a stop: resume brings it back planning, then approve it.
+		// A planner the idle pass retired while its plan waited comes back with the approval, on the execution model
+		// (`retireIdle`); one stopped any other way stays stopped: approving must not undo a stop.
+		wakes := stopped(a) && d.retiredAwaitingPlan(tx.Reader, a)
+		if stopped(a) && !wakes {
 			return failedPrecondition("%s has stopped: resume it, then approve its plan", a.Name)
 		}
 		report, err := lastReport(tx.Reader, a)
@@ -657,10 +669,16 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		deny := adapter.ReadOnly(a.Role) // the planning reason goes; a read-only role keeps its list
 		cm, ce, cd := target(a)
-		reopen := model != cm || effort != ce || deny != cd
+		reopen := wakes || model != cm || effort != ce || deny != cd
 		if reopen && a.SessionId == "" {
 			return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened on its "+
 				"execution model: approve it again once it has started", a.Name)
+		}
+		if wakes {
+			if err := d.mayWake(tx, a, "waking"); err != nil {
+				return err
+			}
+			woken = a.Id
 		}
 		if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, model, effort, "approving "+a.Name, isReviewer(a)); err != nil {
 			return err
@@ -699,6 +717,9 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		return tx.PutAgent(a)
 	})
 	if err != nil {
+		if woken != "" {
+			d.rt.guard.release(woken) // the write failed after the guard passed: nothing was requested
+		}
 		return nil, err
 	}
 	d.deliverSoon(out.Agent.Id)

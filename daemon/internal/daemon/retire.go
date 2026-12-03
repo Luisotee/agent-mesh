@@ -261,6 +261,13 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 
 // ── idle retire ──
 
+// The reasons the idle pass gives for a retire. A planner retired for its plan is told by its reason: ApproveAgent
+// wakes it (`retiredAwaitingPlan`), but never one that was stopped by hand.
+const (
+	retireIdleReason         = "idle after its report"
+	retireAwaitingPlanReason = "idle while its plan waited for approval"
+)
+
 // retireQuiet is how often the retire pass runs by default.
 const retireQuiet = 10 * time.Second
 
@@ -272,12 +279,13 @@ const retireQuiet = 10 * time.Second
 // (the viewer rule: someone is looking); nor one that declared a wait to its parent after its report (`mesh send parent
 // --type wait`: it is still at work on a gate or a review, and a retire would end that).
 //
-// An agent whose newest report is a `question` is waiting on its parent: after `idle_retire.waiting` (0 never) it is
-// retired too, since the answer (an `answer`, which resumes a stopped agent) brings it back in its own conversation in a
-// few seconds. Not a `plan`: its reply, `mesh approve`, refuses a stopped agent (reopen.go, handover.go), so a retired
-// planner could not be approved without a `mesh resume` first. Never one that would lose its wake or its work (`holdsWaiting`): a worker that asked a review round
-// (the round's last message is an `info`, which does not resume), a planner an executor may ask, a queued prompt, or a
-// background command (it dies with the process); and never an asker or reviewer (their rounds are the ask logic's).
+// An agent whose newest report is a `question` or a `plan` is waiting on its parent: after `idle_retire.waiting` (0
+// never) it is retired too. An answer to the question (a message that resumes a stopped agent) brings it back in its own
+// conversation in a few seconds, and so does `mesh approve` for a plan (ApproveAgent wakes a planner retired for its
+// plan, on the execution model and effort the approval names; `retiredAwaitingPlan`). Never one that would lose its wake or its work
+// (`holdsWaiting`): a worker that asked a review round (the round's last message is an `info`, which does not resume),
+// a planner an executor may ask, a queued prompt, or a background command (it dies with the process); never one with
+// no conversation id to resume; and never an asker or reviewer (their rounds are the ask logic's).
 func (d *Daemon) retireIdle(ctx context.Context) {
 	if d.rt.term == nil {
 		return
@@ -317,7 +325,11 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if err != nil || report == nil {
 			continue
 		}
-		waiting := report.Type == v1.MessageType_MESSAGE_TYPE_QUESTION // a plan stays open: approving needs a live agent
+		reason := retireIdleReason
+		waiting := report.Type == v1.MessageType_MESSAGE_TYPE_QUESTION
+		if report.Type == v1.MessageType_MESSAGE_TYPE_PLAN {
+			waiting, reason = true, retireAwaitingPlanReason
+		}
 		if !waiting && report.Type != v1.MessageType_MESSAGE_TYPE_DONE && report.Type != v1.MessageType_MESSAGE_TYPE_FAILED {
 			continue
 		}
@@ -327,7 +339,8 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		after := afterWork
 		switch {
 		case waiting:
-			if afterWaiting <= 0 || a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER {
+			if afterWaiting <= 0 || a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER ||
+				a.SessionId == "" { // no conversation id: nothing to resume it from
 				continue
 			}
 			after = afterWaiting
@@ -355,7 +368,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if waiting && d.holdsWaiting(ctx, r, a, agents) {
 			continue
 		}
-		if err := d.autoRetire(ctx, a.Id, report.Id, after, waiting); err != nil && ctx.Err() == nil {
+		if err := d.autoRetire(ctx, a.Id, report.Id, after, waiting, reason); err != nil && ctx.Err() == nil {
 			d.log.Warn("idle retire", "agent", a.Name, "err", err)
 		}
 	}
@@ -407,6 +420,71 @@ func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
 	return false
 }
 
+// retiredAwaitingPlan reports whether the idle pass retired a planner (its newest `AgentRetired` event) while its plan
+// waited for approval: the one stopped agent an approval brings back.
+func (d *Daemon) retiredAwaitingPlan(r store.Reader, a *v1.Agent) bool {
+	if a.State != v1.AgentState_AGENT_STATE_RETIRED || a.PendingReopen != nil {
+		return false
+	}
+	evs, err := r.ListEvents(a.RunId)
+	if err != nil {
+		return false
+	}
+	var at time.Time
+	reason := ""
+	for _, ev := range evs {
+		if p := ev.GetAgentRetired(); p != nil && ev.AgentId == a.Id && ev.Time != nil && !ev.Time.AsTime().Before(at) {
+			at, reason = ev.Time.AsTime(), p.Reason
+		}
+	}
+	return reason == retireAwaitingPlanReason
+}
+
+// mayWake is the guards of a launch that wakes a retired agent, as a resume makes them (`revive`): it is not one whose
+// parent is gone, has a conversation, its run is open, its conversation and worktree are not in use by another process,
+// and the host's cap and memory floor leave room. Inside the write that stores the reopen, after `prepareWake`; the
+// caller releases the launch's reservation (`guard.release`) when that write fails.
+func (d *Daemon) mayWake(tx *store.Tx, a *v1.Agent, why string) error {
+	if name, gone, err := parentRetired(tx.Reader, a); err != nil {
+		return err
+	} else if gone {
+		return failedPrecondition("%s's parent %s was retired: it is not woken", a.Name, name)
+	}
+	if a.SessionId == "" {
+		return failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a.Name)
+	}
+	if run, err := tx.GetRun(a.RunId); err == nil && run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+		return failedPrecondition("run %s is closed", a.RunId)
+	}
+	if err := d.hasProcessOnSessionOrWorktree(tx.Reader, a); err != nil {
+		return err
+	}
+	return d.mayLaunch(tx.Reader, why+" "+a.Name, a.Id)
+}
+
+// prepareWake makes the worktree of a retired agent about to be woken exist again (an archive removed it, as it does a
+// retired reader's at once and a worker's after `retired.archive_after_hours`), as a resume does, and holds the
+// worktree's lock until the returned function runs. Call it outside a write, before it; the function says whether the
+// wake failed, in which case a worktree it made is removed again.
+func (d *Daemon) prepareWake(ctx context.Context, a *v1.Agent) (func(failed bool), error) {
+	if a.Worktree == "" {
+		return func(bool) {}, nil
+	}
+	mu := d.worktreeLock(a.Worktree)
+	mu.Lock()
+	prep, err := d.prepareWorktreeForTask(ctx, a, a.RunId, false)
+	if err != nil {
+		mu.Unlock()
+		return nil, failedPrecondition("preparing worktree for %s: %v", a.Name, err)
+	}
+	return func(failed bool) {
+		if failed {
+			prep.rollback(ctx, a.Repo, a.Worktree)
+		}
+		mu.Unlock()
+	}, nil
+}
+
 // viewedTerminals are the terminals a client with input rights is attached to.
 func (d *Daemon) viewedTerminals(ctx context.Context) (map[string]bool, error) {
 	res, err := d.rt.term.API.ListTerminals(ctx, connect.NewRequest(&termv1.ListTerminalsRequest{}))
@@ -423,7 +501,7 @@ func (d *Daemon) viewedTerminals(ctx context.Context) (map[string]bool, error) {
 // autoRetire retires an agent the pass found due, re-checking under the agent's lock and inside the transaction
 // that a message, a reopen or a turn didn't arrive since: either this sees it and the agent stays open, or the
 // message finds it retired and resumes it.
-func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after time.Duration, waiting bool) error {
+func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after time.Duration, waiting bool, reason string) error {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
@@ -471,7 +549,7 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 		if unread, err := tx.Inbox(a.Id, false); err != nil || len(unread) > 0 {
 			return err
 		}
-		retired, err = retireWithHelpersTx(tx, a, "idle after its report")
+		retired, err = retireWithHelpersTx(tx, a, reason)
 		return err
 	})
 	if err != nil || !retired {
