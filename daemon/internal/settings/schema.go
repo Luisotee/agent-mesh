@@ -666,6 +666,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds an agent idle after its done or failed stays open before it is retired; 0 never retires"},
 		Leaf{Key: "idle_retire.review", Label: "Retire idle reviewers and askers after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 15.0,
 			Summary: "seconds a reviewer or asker idle after its done or failed stays open before it is retired (the shorter of this and `idle_retire`; 0 uses `idle_retire`; `idle_retire` 0 turns every idle retire off, this too): nothing is waiting on it, and a re-review or a follow-up ask resumes the same conversation"},
+		Leaf{Key: "idle_retire.waiting", Label: "Retire agents waiting on a plan or question after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 600.0,
+			Summary: "seconds a worker idle after a plan or question to its parent stays open before it is retired; its answer resumes the same conversation in a few seconds. Never one with a review round open, a queued prompt, a background command, a declared wait, or a planner an executor may question; 0 keeps them open (`idle_retire` 0 turns every idle retire off, this too)"},
 		Leaf{Key: "accountability.nudge_after", Label: "Nudge a silent agent after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 30.0,
 			Summary: "seconds an agent idle after a task, with no report to its parent, waits before it is nudged once (and, if it ends another turn the same way, its parent told); 0 turns nudges off"},
 		Leaf{Key: "accountability.wait_max", Label: "Longest declared wait", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 14400.0,
