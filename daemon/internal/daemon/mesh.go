@@ -527,16 +527,25 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	var prepErr error
 	var prepLock *sync.Mutex
 	var resumedID string
-	if req.Msg.To != "" && req.Msg.To != "parent" && resumes(req.Msg.Type) {
+	if req.Msg.To != "" && resumes(req.Msg.Type) {
 		r := d.store.Read(ctx)
+		// `parent` is the sender's parent: a stopped one whose worktree an archive removed gets it back too, before the
+		// write below reopens it.
+		to, toParent := req.Msg.To, false
+		if to == "parent" {
+			to = ""
+			if me, merr := d.getAgent(r, actor.Id); IsAgent(actor.Class) && merr == nil {
+				to, toParent = me.ParentId, true
+			}
+		}
 		// A stopped asker or reviewer that this task makes a worker (takeChange, in the write below) gets the
 		// worktree a worker gets: recreated if StopRun removed it, moved off a finished PR's branch.
 		isTask := req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK
-		if cand, cerr := d.FindAgent(r, actor, req.Msg.To); cerr == nil && stopped(cand) &&
+		if cand, cerr := d.FindAgent(r, actor, to); to != "" && cerr == nil && stopped(cand) &&
 			(!adapter.ReadOnly(cand.Role) || isTask && d.becomesWorker(r, cand, req.Msg.Body)) &&
 			(cand.Role != v1.AgentRole_AGENT_ROLE_ROOT || d.ownWorktree(cand)) &&
 			cand.Worktree != "" && cand.Repo != "" &&
-			(!IsAgent(actor.Class) || cand.ParentId == actor.Id) {
+			(!IsAgent(actor.Class) || toParent || cand.ParentId == actor.Id) {
 			mu := d.worktreeLock(cand.Worktree)
 			mu.Lock()
 			r2 := d.store.Read(ctx)
