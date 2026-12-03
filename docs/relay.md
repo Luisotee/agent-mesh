@@ -86,7 +86,7 @@ Before a connection is authenticated it counts against its **source** (an IPv4 a
 
 - A new connection has 3 s to send its first line (the rest of the handshake, 10 s): a real client sends it at once.
 - At most 32 handshakes open at once per source; more get `ERR busy too many connections`. There is no cap over all sources, on purpose: one that idle connections could fill would let a few addresses lock every client out.
-- 20 failed handshakes within a minute hold the source off for a minute: `ERR busy too many failed attempts: wait a minute`. A failure is a wrong proof or token, a bad line, a stall (no full line in time, or the client gone) and an `ERR offline` answer, so a source that only holds slots, or only probes which hosts are online, is held off like one that guesses.
+- 20 failed handshakes within a minute hold the source off for a minute: `ERR busy too many failed attempts: wait a minute`. A failure is a wrong proof or token, a bad line, or a stall (no full line in time, or the client gone). An `ERR offline` answer has a budget of its own, 120 a minute: a client retrying a host that is switched off is not an attacker, but a source probing which hosts are online is still held off.
 - The source is the connection's remote address, so port 8443 must face clients directly: behind a TCP proxy or a NAT that hides the client address (Docker's userland proxy, say), every client shares one key and the limits apply to all of them together.
 - A connection that passed the handshake counts against none of this. A source behind a shared address is held off together: a revoked device that keeps retrying can block its neighbours for a minute.
 

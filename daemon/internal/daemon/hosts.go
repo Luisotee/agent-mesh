@@ -98,8 +98,8 @@ func (d *Daemon) learnHostRelay(hostID string, hello *v1.HelloResponse) {
 		if err != nil || f.RelayClientToken == "" {
 			return // no relay route to move
 		}
-		if url != "" && !validRelayURL(url) {
-			url = f.RelayURL
+		if url == "" || !validRelayURL(url) {
+			url = f.RelayURL // a host with only --relay-tcp says no URL: keep the one we have
 		}
 		// Dials that overlapped this one may have written it already, and so may an earlier answer.
 		if cur, err := d.store.Read(context.Background()).GetHostByHostID(hostID); err == nil && cur.RelayTcp == tcp && cur.RelayUrl == url {

@@ -325,11 +325,11 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 		return
 	}
 	released := false
-	failed := false
+	how := outcomeOK
 	release := func() {
 		if !released {
 			released = true
-			s.limits.release(key, failed)
+			s.limits.release(key, how)
 		}
 	}
 	defer release()
@@ -337,12 +337,15 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 	// included: a source that only holds slots, or only probes which hosts are online, is held off like one that
 	// guesses.
 	fail := func(code, msg string) {
-		failed = true
+		how = outcomeFailed
+		if code == "offline" {
+			how = outcomeOffline
+		}
 		s.log.Info("relay handshake refused", "source", key, "code", code)
 		writeTCPAbort(rawConn, code, msg)
 	}
 	readFailed := func(err error) {
-		failed = true
+		how = outcomeFailed
 		s.log.Info("relay handshake refused", "source", key, "code", "bad_request", "err", err)
 		writeTCPAbort(rawConn, "bad_request", err.Error())
 	}
@@ -374,6 +377,8 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 			var ce *clientError
 			if errors.As(err, &ce) {
 				fail(ce.code, ce.msg)
+			} else {
+				how = outcomeFailed // the client went before it could be sent its challenge
 			}
 			return
 		}
