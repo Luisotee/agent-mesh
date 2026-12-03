@@ -9,6 +9,10 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- A voice message and a recording: the microphone, asked when the user taps the mic or Record (never at install). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:name=".MeshApp"
         android:label="agent-mesh"
@@ -33,6 +37,8 @@
         <service android:name=".notify.ConnectionService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Holds the user's own agent-mesh hosts' event streams open to notify about plans, questions and reports; no push server of anyone else's is used." />
         </service>
+        <!-- A recording the user started: it keeps capturing with the screen off. Its notification (with the time and a Stop button) is the recording indicator. -->
+        <service android:name=".record.RecordingService" android:exported="false" android:foregroundServiceType="microphone" />
         <receiver android:name=".notify.NoticeActionReceiver" android:exported="false" />
         <!-- Where the UnifiedPush distributor (ntfy) delivers a host's pushes and endpoints; the library's own exported receiver calls it. -->
         <service android:name=".notify.MeshPushService" android:exported="false">
