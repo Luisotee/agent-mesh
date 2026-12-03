@@ -148,6 +148,9 @@ func reviewTask(s reviewSpec) string {
 		} else {
 			rng = "origin/HEAD.." + short(pr.Head) // never the head alone: that scans the whole history
 		}
+		if s.last != "" && s.narrow {
+			rng = short(s.last) + ".." + short(pr.Head) // a second review reads the fixes only, as the other reviews do
+		}
 		fmt.Fprintf(&b, securityReview, rng, rng)
 		if s.stayAt != "" || s.ownBranch {
 			fmt.Fprintf(&b, codeReviewOwn, head)

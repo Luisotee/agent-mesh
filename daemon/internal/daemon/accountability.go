@@ -420,7 +420,7 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 // Copilot policy", "not authorized to use this Copilot feature"), not a quota.
 func policyRefusal(detail string) bool {
 	l := strings.ToLower(detail)
-	return strings.Contains(l, "policy") || strings.Contains(l, "not authorized")
+	return strings.Contains(l, "copilot policy") || strings.Contains(l, "not authorized to use this copilot feature")
 }
 
 // alertOnce tells the parent about an agent once per stretch of silence: the same alert is not repeated while
