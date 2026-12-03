@@ -953,6 +953,8 @@ public class MeshServiceClient(
   /**
    *  Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
    *  sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+   *  A host that is not the knowledge home forwards its audio here over its owned host link (the home transcribes with
+   *  its own `transcribe.*` settings and key).
    */
   override suspend fun transcribeAudio(request: TranscribeAudioRequest, headers: Headers): ResponseMessage<TranscribeAudioResponse> = client.unary(
     request,

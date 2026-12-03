@@ -587,6 +587,8 @@ type MeshServiceClient interface {
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	// Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
 	// sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+	// A host that is not the knowledge home forwards its audio here over its owned host link (the home transcribes with
+	// its own `transcribe.*` settings and key).
 	TranscribeAudio(context.Context, *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error)
 	// Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
 	StartRecording(context.Context, *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error)
@@ -2789,6 +2791,8 @@ type MeshServiceHandler interface {
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
 	// Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
 	// sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+	// A host that is not the knowledge home forwards its audio here over its owned host link (the home transcribes with
+	// its own `transcribe.*` settings and key).
 	TranscribeAudio(context.Context, *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error)
 	// Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
 	StartRecording(context.Context, *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error)

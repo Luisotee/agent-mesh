@@ -198,7 +198,10 @@ type TranscribeAudioResponse struct {
 	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	// The language the service detected (an ISO-639-1 code), or the one the `transcribe.language` setting fixed; empty
 	// when the service doesn't say.
-	Language      string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	Language string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	// What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+	// recording's timings and no-speech marks; empty when the service sent none.
+	Segments      []*TranscribedSegment `protobuf:"bytes,3,rep,name=segments,proto3" json:"segments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -247,6 +250,84 @@ func (x *TranscribeAudioResponse) GetLanguage() string {
 	return ""
 }
 
+func (x *TranscribeAudioResponse) GetSegments() []*TranscribedSegment {
+	if x != nil {
+		return x.Segments
+	}
+	return nil
+}
+
+// One stretch of speech a transcription service timed.
+type TranscribedSegment struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Seconds from the start of the audio sent.
+	Start float64 `protobuf:"fixed64,1,opt,name=start,proto3" json:"start,omitempty"`
+	End   float64 `protobuf:"fixed64,2,opt,name=end,proto3" json:"end,omitempty"`
+	Text  string  `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// The service's chance that the stretch holds no speech, 0 to 1 (0 when it sends none).
+	NoSpeechProb  float64 `protobuf:"fixed64,4,opt,name=no_speech_prob,json=noSpeechProb,proto3" json:"no_speech_prob,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TranscribedSegment) Reset() {
+	*x = TranscribedSegment{}
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TranscribedSegment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TranscribedSegment) ProtoMessage() {}
+
+func (x *TranscribedSegment) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TranscribedSegment.ProtoReflect.Descriptor instead.
+func (*TranscribedSegment) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TranscribedSegment) GetStart() float64 {
+	if x != nil {
+		return x.Start
+	}
+	return 0
+}
+
+func (x *TranscribedSegment) GetEnd() float64 {
+	if x != nil {
+		return x.End
+	}
+	return 0
+}
+
+func (x *TranscribedSegment) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *TranscribedSegment) GetNoSpeechProb() float64 {
+	if x != nil {
+		return x.NoSpeechProb
+	}
+	return 0
+}
+
 type Recording struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -276,7 +357,7 @@ type Recording struct {
 
 func (x *Recording) Reset() {
 	*x = Recording{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[2]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -288,7 +369,7 @@ func (x *Recording) String() string {
 func (*Recording) ProtoMessage() {}
 
 func (x *Recording) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[2]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -301,7 +382,7 @@ func (x *Recording) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Recording.ProtoReflect.Descriptor instead.
 func (*Recording) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{2}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Recording) GetId() string {
@@ -415,7 +496,7 @@ type StartRecordingRequest struct {
 
 func (x *StartRecordingRequest) Reset() {
 	*x = StartRecordingRequest{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[3]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -427,7 +508,7 @@ func (x *StartRecordingRequest) String() string {
 func (*StartRecordingRequest) ProtoMessage() {}
 
 func (x *StartRecordingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[3]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -440,7 +521,7 @@ func (x *StartRecordingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRecordingRequest.ProtoReflect.Descriptor instead.
 func (*StartRecordingRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{3}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *StartRecordingRequest) GetMeta() *RequestMeta {
@@ -473,7 +554,7 @@ type StartRecordingResponse struct {
 
 func (x *StartRecordingResponse) Reset() {
 	*x = StartRecordingResponse{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[4]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +566,7 @@ func (x *StartRecordingResponse) String() string {
 func (*StartRecordingResponse) ProtoMessage() {}
 
 func (x *StartRecordingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[4]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +579,7 @@ func (x *StartRecordingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRecordingResponse.ProtoReflect.Descriptor instead.
 func (*StartRecordingResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{4}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *StartRecordingResponse) GetRecording() *Recording {
@@ -527,7 +608,7 @@ type AddRecordingSegmentRequest struct {
 
 func (x *AddRecordingSegmentRequest) Reset() {
 	*x = AddRecordingSegmentRequest{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -539,7 +620,7 @@ func (x *AddRecordingSegmentRequest) String() string {
 func (*AddRecordingSegmentRequest) ProtoMessage() {}
 
 func (x *AddRecordingSegmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[5]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -552,7 +633,7 @@ func (x *AddRecordingSegmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRecordingSegmentRequest.ProtoReflect.Descriptor instead.
 func (*AddRecordingSegmentRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{5}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AddRecordingSegmentRequest) GetMeta() *RequestMeta {
@@ -613,7 +694,7 @@ type AddRecordingSegmentResponse struct {
 
 func (x *AddRecordingSegmentResponse) Reset() {
 	*x = AddRecordingSegmentResponse{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -625,7 +706,7 @@ func (x *AddRecordingSegmentResponse) String() string {
 func (*AddRecordingSegmentResponse) ProtoMessage() {}
 
 func (x *AddRecordingSegmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[6]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -638,7 +719,7 @@ func (x *AddRecordingSegmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRecordingSegmentResponse.ProtoReflect.Descriptor instead.
 func (*AddRecordingSegmentResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{6}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AddRecordingSegmentResponse) GetRecording() *Recording {
@@ -658,7 +739,7 @@ type FinishRecordingRequest struct {
 
 func (x *FinishRecordingRequest) Reset() {
 	*x = FinishRecordingRequest{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +751,7 @@ func (x *FinishRecordingRequest) String() string {
 func (*FinishRecordingRequest) ProtoMessage() {}
 
 func (x *FinishRecordingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[7]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +764,7 @@ func (x *FinishRecordingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishRecordingRequest.ProtoReflect.Descriptor instead.
 func (*FinishRecordingRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{7}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *FinishRecordingRequest) GetMeta() *RequestMeta {
@@ -709,7 +790,7 @@ type FinishRecordingResponse struct {
 
 func (x *FinishRecordingResponse) Reset() {
 	*x = FinishRecordingResponse{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[8]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -721,7 +802,7 @@ func (x *FinishRecordingResponse) String() string {
 func (*FinishRecordingResponse) ProtoMessage() {}
 
 func (x *FinishRecordingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[8]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -734,7 +815,7 @@ func (x *FinishRecordingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishRecordingResponse.ProtoReflect.Descriptor instead.
 func (*FinishRecordingResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{8}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *FinishRecordingResponse) GetRecording() *Recording {
@@ -754,7 +835,7 @@ type DiscardRecordingRequest struct {
 
 func (x *DiscardRecordingRequest) Reset() {
 	*x = DiscardRecordingRequest{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[9]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -766,7 +847,7 @@ func (x *DiscardRecordingRequest) String() string {
 func (*DiscardRecordingRequest) ProtoMessage() {}
 
 func (x *DiscardRecordingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[9]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -779,7 +860,7 @@ func (x *DiscardRecordingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardRecordingRequest.ProtoReflect.Descriptor instead.
 func (*DiscardRecordingRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{9}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DiscardRecordingRequest) GetMeta() *RequestMeta {
@@ -804,7 +885,7 @@ type DiscardRecordingResponse struct {
 
 func (x *DiscardRecordingResponse) Reset() {
 	*x = DiscardRecordingResponse{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[10]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -816,7 +897,7 @@ func (x *DiscardRecordingResponse) String() string {
 func (*DiscardRecordingResponse) ProtoMessage() {}
 
 func (x *DiscardRecordingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[10]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -829,7 +910,7 @@ func (x *DiscardRecordingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardRecordingResponse.ProtoReflect.Descriptor instead.
 func (*DiscardRecordingResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{10}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{11}
 }
 
 type ListRecordingsRequest struct {
@@ -840,7 +921,7 @@ type ListRecordingsRequest struct {
 
 func (x *ListRecordingsRequest) Reset() {
 	*x = ListRecordingsRequest{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +933,7 @@ func (x *ListRecordingsRequest) String() string {
 func (*ListRecordingsRequest) ProtoMessage() {}
 
 func (x *ListRecordingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[11]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +946,7 @@ func (x *ListRecordingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecordingsRequest.ProtoReflect.Descriptor instead.
 func (*ListRecordingsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{11}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{12}
 }
 
 type ListRecordingsResponse struct {
@@ -878,7 +959,7 @@ type ListRecordingsResponse struct {
 
 func (x *ListRecordingsResponse) Reset() {
 	*x = ListRecordingsResponse{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +971,7 @@ func (x *ListRecordingsResponse) String() string {
 func (*ListRecordingsResponse) ProtoMessage() {}
 
 func (x *ListRecordingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[12]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +984,7 @@ func (x *ListRecordingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecordingsResponse.ProtoReflect.Descriptor instead.
 func (*ListRecordingsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{12}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListRecordingsResponse) GetRecordings() []*Recording {
@@ -927,7 +1008,7 @@ type ReopenRecordingRequest struct {
 
 func (x *ReopenRecordingRequest) Reset() {
 	*x = ReopenRecordingRequest{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1020,7 @@ func (x *ReopenRecordingRequest) String() string {
 func (*ReopenRecordingRequest) ProtoMessage() {}
 
 func (x *ReopenRecordingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[13]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1033,7 @@ func (x *ReopenRecordingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenRecordingRequest.ProtoReflect.Descriptor instead.
 func (*ReopenRecordingRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{13}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReopenRecordingRequest) GetMeta() *RequestMeta {
@@ -993,7 +1074,7 @@ type ReopenRecordingResponse struct {
 
 func (x *ReopenRecordingResponse) Reset() {
 	*x = ReopenRecordingResponse{}
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1005,7 +1086,7 @@ func (x *ReopenRecordingResponse) String() string {
 func (*ReopenRecordingResponse) ProtoMessage() {}
 
 func (x *ReopenRecordingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_voice_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_voice_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1018,7 +1099,7 @@ func (x *ReopenRecordingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenRecordingResponse.ProtoReflect.Descriptor instead.
 func (*ReopenRecordingResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{14}
+	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReopenRecordingResponse) GetRunId() string {
@@ -1042,10 +1123,16 @@ const file_agentmesh_v1_voice_proto_rawDesc = "" +
 	"\x18agentmesh/v1/voice.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"@\n" +
 	"\x16TranscribeAudioRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04data\x18\x02 \x01(\fR\x04data\"I\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data\"\x87\x01\n" +
 	"\x17TranscribeAudioResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1a\n" +
-	"\blanguage\x18\x02 \x01(\tR\blanguage\"\xeb\x03\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\x12<\n" +
+	"\bsegments\x18\x03 \x03(\v2 .agentmesh.v1.TranscribedSegmentR\bsegments\"v\n" +
+	"\x12TranscribedSegment\x12\x14\n" +
+	"\x05start\x18\x01 \x01(\x01R\x05start\x12\x10\n" +
+	"\x03end\x18\x02 \x01(\x01R\x03end\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12$\n" +
+	"\x0eno_speech_prob\x18\x04 \x01(\x01R\fnoSpeechProb\"\xeb\x03\n" +
 	"\tRecording\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x122\n" +
@@ -1130,49 +1217,51 @@ func file_agentmesh_v1_voice_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_voice_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_agentmesh_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_agentmesh_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_agentmesh_v1_voice_proto_goTypes = []any{
 	(RecordingTrack)(0),                 // 0: agentmesh.v1.RecordingTrack
 	(RecordingState)(0),                 // 1: agentmesh.v1.RecordingState
 	(*TranscribeAudioRequest)(nil),      // 2: agentmesh.v1.TranscribeAudioRequest
 	(*TranscribeAudioResponse)(nil),     // 3: agentmesh.v1.TranscribeAudioResponse
-	(*Recording)(nil),                   // 4: agentmesh.v1.Recording
-	(*StartRecordingRequest)(nil),       // 5: agentmesh.v1.StartRecordingRequest
-	(*StartRecordingResponse)(nil),      // 6: agentmesh.v1.StartRecordingResponse
-	(*AddRecordingSegmentRequest)(nil),  // 7: agentmesh.v1.AddRecordingSegmentRequest
-	(*AddRecordingSegmentResponse)(nil), // 8: agentmesh.v1.AddRecordingSegmentResponse
-	(*FinishRecordingRequest)(nil),      // 9: agentmesh.v1.FinishRecordingRequest
-	(*FinishRecordingResponse)(nil),     // 10: agentmesh.v1.FinishRecordingResponse
-	(*DiscardRecordingRequest)(nil),     // 11: agentmesh.v1.DiscardRecordingRequest
-	(*DiscardRecordingResponse)(nil),    // 12: agentmesh.v1.DiscardRecordingResponse
-	(*ListRecordingsRequest)(nil),       // 13: agentmesh.v1.ListRecordingsRequest
-	(*ListRecordingsResponse)(nil),      // 14: agentmesh.v1.ListRecordingsResponse
-	(*ReopenRecordingRequest)(nil),      // 15: agentmesh.v1.ReopenRecordingRequest
-	(*ReopenRecordingResponse)(nil),     // 16: agentmesh.v1.ReopenRecordingResponse
-	(*timestamppb.Timestamp)(nil),       // 17: google.protobuf.Timestamp
-	(*RequestMeta)(nil),                 // 18: agentmesh.v1.RequestMeta
+	(*TranscribedSegment)(nil),          // 4: agentmesh.v1.TranscribedSegment
+	(*Recording)(nil),                   // 5: agentmesh.v1.Recording
+	(*StartRecordingRequest)(nil),       // 6: agentmesh.v1.StartRecordingRequest
+	(*StartRecordingResponse)(nil),      // 7: agentmesh.v1.StartRecordingResponse
+	(*AddRecordingSegmentRequest)(nil),  // 8: agentmesh.v1.AddRecordingSegmentRequest
+	(*AddRecordingSegmentResponse)(nil), // 9: agentmesh.v1.AddRecordingSegmentResponse
+	(*FinishRecordingRequest)(nil),      // 10: agentmesh.v1.FinishRecordingRequest
+	(*FinishRecordingResponse)(nil),     // 11: agentmesh.v1.FinishRecordingResponse
+	(*DiscardRecordingRequest)(nil),     // 12: agentmesh.v1.DiscardRecordingRequest
+	(*DiscardRecordingResponse)(nil),    // 13: agentmesh.v1.DiscardRecordingResponse
+	(*ListRecordingsRequest)(nil),       // 14: agentmesh.v1.ListRecordingsRequest
+	(*ListRecordingsResponse)(nil),      // 15: agentmesh.v1.ListRecordingsResponse
+	(*ReopenRecordingRequest)(nil),      // 16: agentmesh.v1.ReopenRecordingRequest
+	(*ReopenRecordingResponse)(nil),     // 17: agentmesh.v1.ReopenRecordingResponse
+	(*timestamppb.Timestamp)(nil),       // 18: google.protobuf.Timestamp
+	(*RequestMeta)(nil),                 // 19: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_voice_proto_depIdxs = []int32{
-	1,  // 0: agentmesh.v1.Recording.state:type_name -> agentmesh.v1.RecordingState
-	0,  // 1: agentmesh.v1.Recording.tracks:type_name -> agentmesh.v1.RecordingTrack
-	17, // 2: agentmesh.v1.Recording.started_at:type_name -> google.protobuf.Timestamp
-	17, // 3: agentmesh.v1.Recording.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 4: agentmesh.v1.StartRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 5: agentmesh.v1.StartRecordingRequest.tracks:type_name -> agentmesh.v1.RecordingTrack
-	4,  // 6: agentmesh.v1.StartRecordingResponse.recording:type_name -> agentmesh.v1.Recording
-	18, // 7: agentmesh.v1.AddRecordingSegmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	0,  // 8: agentmesh.v1.AddRecordingSegmentRequest.track:type_name -> agentmesh.v1.RecordingTrack
-	4,  // 9: agentmesh.v1.AddRecordingSegmentResponse.recording:type_name -> agentmesh.v1.Recording
-	18, // 10: agentmesh.v1.FinishRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	4,  // 11: agentmesh.v1.FinishRecordingResponse.recording:type_name -> agentmesh.v1.Recording
-	18, // 12: agentmesh.v1.DiscardRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	4,  // 13: agentmesh.v1.ListRecordingsResponse.recordings:type_name -> agentmesh.v1.Recording
-	18, // 14: agentmesh.v1.ReopenRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	4,  // 0: agentmesh.v1.TranscribeAudioResponse.segments:type_name -> agentmesh.v1.TranscribedSegment
+	1,  // 1: agentmesh.v1.Recording.state:type_name -> agentmesh.v1.RecordingState
+	0,  // 2: agentmesh.v1.Recording.tracks:type_name -> agentmesh.v1.RecordingTrack
+	18, // 3: agentmesh.v1.Recording.started_at:type_name -> google.protobuf.Timestamp
+	18, // 4: agentmesh.v1.Recording.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 5: agentmesh.v1.StartRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 6: agentmesh.v1.StartRecordingRequest.tracks:type_name -> agentmesh.v1.RecordingTrack
+	5,  // 7: agentmesh.v1.StartRecordingResponse.recording:type_name -> agentmesh.v1.Recording
+	19, // 8: agentmesh.v1.AddRecordingSegmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	0,  // 9: agentmesh.v1.AddRecordingSegmentRequest.track:type_name -> agentmesh.v1.RecordingTrack
+	5,  // 10: agentmesh.v1.AddRecordingSegmentResponse.recording:type_name -> agentmesh.v1.Recording
+	19, // 11: agentmesh.v1.FinishRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	5,  // 12: agentmesh.v1.FinishRecordingResponse.recording:type_name -> agentmesh.v1.Recording
+	19, // 13: agentmesh.v1.DiscardRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	5,  // 14: agentmesh.v1.ListRecordingsResponse.recordings:type_name -> agentmesh.v1.Recording
+	19, // 15: agentmesh.v1.ReopenRecordingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_voice_proto_init() }
@@ -1187,7 +1276,7 @@ func file_agentmesh_v1_voice_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_voice_proto_rawDesc), len(file_agentmesh_v1_voice_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   15,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

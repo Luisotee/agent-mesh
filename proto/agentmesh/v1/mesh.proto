@@ -853,9 +853,14 @@ service MeshService {
 
   // Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
   // sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+  // A host that is not the knowledge home forwards its audio here over its owned host link (the home transcribes with
+  // its own `transcribe.*` settings and key).
   rpc TranscribeAudio(TranscribeAudioRequest) returns (TranscribeAudioResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
       cli: "transcribe"
       summary: "Transcribe a voice message (audio to text) with the host's transcription service"
     };
