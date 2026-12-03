@@ -60,14 +60,15 @@ type ServerConfig struct {
 	// default keeps it, so an app or daemon from before MESH2 still connects (docs/relay.md, "MESH2").
 	DisableMESH1 bool
 	// MaxHandshakesPerSource caps the handshakes one source (an IPv4 address, an IPv6 /64) has open at once on the
-	// raw TCP listener (default 32); MaxHandshakes caps them all (default 1024).
+	// raw TCP listener (default 32). There is no cap over all sources (limits.go).
 	MaxHandshakesPerSource int
-	MaxHandshakes          int
-	// FailLimit failed handshakes (a wrong token or a bad line) from one source within FailWindow hold it off for
-	// BlockFor (defaults 20, 1m, 1m).
-	FailLimit  int
-	FailWindow time.Duration
-	BlockFor   time.Duration
+	// FirstLineTimeout is how long a new connection has to send its first line (default 3s); PreambleTimeout then
+	// bounds the rest of the handshake. FailLimit failed handshakes (a wrong proof, a bad line, a stall, an offline
+	// host) from one source within FailWindow hold it off for BlockFor (defaults 20, 1m, 1m).
+	FirstLineTimeout time.Duration
+	FailLimit        int
+	FailWindow       time.Duration
+	BlockFor         time.Duration
 }
 
 type pendingStream struct {
@@ -208,8 +209,8 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	if cfg.MaxHandshakesPerSource == 0 {
 		cfg.MaxHandshakesPerSource = 32
 	}
-	if cfg.MaxHandshakes == 0 {
-		cfg.MaxHandshakes = 1024
+	if cfg.FirstLineTimeout == 0 {
+		cfg.FirstLineTimeout = 3 * time.Second
 	}
 	if cfg.FailLimit == 0 {
 		cfg.FailLimit = 20
@@ -316,6 +317,7 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 	key := sourceKey(rawConn.RemoteAddr())
 	if ok, why := s.limits.admit(key); !ok {
 		if why == "blocked" {
+			s.log.Warn("relay source held off", "source", key)
 			writeTCPAbort(rawConn, "busy", "too many failed attempts: wait a minute")
 		} else {
 			writeTCPAbort(rawConn, "busy", "too many connections")
@@ -331,23 +333,30 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 		}
 	}
 	defer release()
+	// Every refusal counts against the source, a stall (no full line in time, or the client gone) and an offline host
+	// included: a source that only holds slots, or only probes which hosts are online, is held off like one that
+	// guesses.
 	fail := func(code, msg string) {
-		failed = code == "auth" || code == "bad_request"
+		failed = true
+		s.log.Info("relay handshake refused", "source", key, "code", code)
 		writeTCPAbort(rawConn, code, msg)
 	}
 	readFailed := func(err error) {
-		failed = errors.Is(err, errPreambleTooLong)
+		failed = true
+		s.log.Info("relay handshake refused", "source", key, "code", "bad_request", "err", err)
 		writeTCPAbort(rawConn, "bad_request", err.Error())
 	}
 
-	// The whole handshake shares one deadline.
-	_ = rawConn.SetReadDeadline(time.Now().Add(s.cfg.PreambleTimeout))
+	// A first line comes at once from a real client; the rest of the handshake gets PreambleTimeout.
+	first := min(s.cfg.FirstLineTimeout, s.cfg.PreambleTimeout)
+	_ = rawConn.SetReadDeadline(time.Now().Add(first))
 	line, extra, err := readPreambleLine(rawConn, 512)
 	if err != nil {
 		_ = rawConn.SetReadDeadline(time.Time{})
 		readFailed(err)
 		return
 	}
+	_ = rawConn.SetReadDeadline(time.Now().Add(s.cfg.PreambleTimeout))
 	parts := strings.Fields(line)
 	var hostID string
 	switch {
@@ -448,10 +457,7 @@ func (s *Server) challenge(conn net.Conn, hostID string) ([]byte, error) {
 	}
 	line, extra, err := readPreambleLine(conn, 512)
 	if err != nil {
-		if errors.Is(err, errPreambleTooLong) {
-			return nil, &clientError{"bad_request", err.Error()}
-		}
-		return nil, &clientError{"io", err.Error()}
+		return nil, &clientError{"bad_request", err.Error()}
 	}
 	mac, ok := strings.CutPrefix(line, "AUTH ")
 	if !ok || strings.ContainsAny(mac, " \t") {
@@ -468,8 +474,7 @@ func (s *Server) challenge(conn net.Conn, hostID string) ([]byte, error) {
 
 var errBadClientToken = errors.New("invalid relay token")
 
-// errPreambleTooLong is a handshake line past its limit: the one read failure that counts as a bad attempt (a client
-// that drops or stalls is the limiter's open-handshake cap, not its failure count).
+// errPreambleTooLong is a handshake line past its limit.
 var errPreambleTooLong = errors.New("preamble line too long")
 
 // authorizeClient checks a client's relay token for hostID before any dial-back is asked for. A daemon that

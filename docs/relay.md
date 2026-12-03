@@ -84,8 +84,9 @@ Before MESH2 a device's relay token crossed port 8443 in cleartext, ahead of the
 
 Before a connection is authenticated it counts against its **source** (an IPv4 address, or an IPv6 `/64`):
 
-- At most 32 handshakes open at once per source and 1024 in all; more get `ERR busy too many connections`.
-- 20 failed handshakes (a wrong proof, a bad line) within a minute hold the source off for a minute: `ERR busy too many failed attempts: wait a minute`. A client that drops or stalls is not a failure; it only holds a slot until its 10 s run out.
+- A new connection has 3 s to send its first line (the rest of the handshake, 10 s): a real client sends it at once.
+- At most 32 handshakes open at once per source; more get `ERR busy too many connections`. There is no cap over all sources, on purpose: one that idle connections could fill would let a few addresses lock every client out.
+- 20 failed handshakes within a minute hold the source off for a minute: `ERR busy too many failed attempts: wait a minute`. A failure is a wrong proof or token, a bad line, a stall (no full line in time, or the client gone) and an `ERR offline` answer, so a source that only holds slots, or only probes which hosts are online, is held off like one that guesses.
 - The source is the connection's remote address, so port 8443 must face clients directly: behind a TCP proxy or a NAT that hides the client address (Docker's userland proxy, say), every client shares one key and the limits apply to all of them together.
 - A connection that passed the handshake counts against none of this. A source behind a shared address is held off together: a revoked device that keeps retrying can block its neighbours for a minute.
 
@@ -189,8 +190,9 @@ Update in this order, because a new client refuses an old relay and an old clien
 1. **Build** the relay binary: `cd daemon && CGO_ENABLED=0 go build -o bin/mesh-relay ./cmd/mesh-relay` (add `GOOS=linux GOARCH=arm64` for the VPS; `packaging/relay/build-arm64.sh` does the arm64 build; a release archive's `bin/mesh-relay` also works).
 2. **Copy** it to the relay host beside the running one and keep the old one: `scp bin/mesh-relay <relay>:/usr/local/bin/mesh-relay.new`, then on the host `mv mesh-relay mesh-relay.bak && mv mesh-relay.new mesh-relay` (adjust to the unit's `ExecStart`).
 3. **Restart** it: `systemctl restart agent-mesh-relay`. Each daemon reconnects by itself within a few seconds (backoff up to 30 s).
-4. **Verify:** `curl -fsS https://<relay>/healthz`; `journalctl -u agent-mesh-relay -n 20` shows `mesh-relay serving` and `daemon registered` for each host; an app that is not updated yet still connects (`MESH1`).
-5. **Update meshd** on every host: `./install.sh` (it restarts the daemon). Then `mesh host-ping --host <name>` from each host that links to another: it dials over the relay with MESH2.
-6. **Update the apps.** After every app and daemon has updated, set `--no-mesh1` on the relay (`ExecStart=… --no-mesh1`) so the cleartext line is refused.
-7. **Rollback:** `mv mesh-relay.bak mesh-relay && systemctl restart agent-mesh-relay`. A MESH2 client then reports "the relay is older than this app", and an old client works.
-8. **Optional:** to read the secret as a systemd credential, add `LoadCredential=relay.token:/etc/agent-mesh-relay/relay.token` to the unit, drop `--token-file`, and keep the console open for the first restart.
+4. **Check the source address.** The limits key on the connection's remote address, so port 8443 must reach `mesh-relay` with the real client address: with Docker, `network_mode: host` or the userland proxy off (`"userland-proxy": false` in `daemon.json`), and after the restart send one bad line from a machine of yours (`printf 'x\n' | nc <relay> 8443`): the log's `relay handshake refused` line must name that machine's address in `source=`, never the Docker bridge's gateway (`172.x.0.1`). A hidden address puts every client under one limit.
+5. **Verify:** `curl -fsS https://<relay>/healthz`; `journalctl -u agent-mesh-relay -n 20` shows `mesh-relay serving` and `daemon registered` for each host; an app that is not updated yet still connects (`MESH1`).
+6. **Update meshd** on every host: `./install.sh` (it restarts the daemon). Then `mesh host-ping --host <name>` from each host that links to another: it dials over the relay with MESH2.
+7. **Update the apps.** After every app and daemon has updated, set `--no-mesh1` on the relay (`ExecStart=… --no-mesh1`) so the cleartext line is refused.
+8. **Rollback:** `mv mesh-relay.bak mesh-relay && systemctl restart agent-mesh-relay`. A MESH2 client then reports "the relay is older than this app", and an old client works.
+9. **Optional:** to read the secret as a systemd credential, add `LoadCredential=relay.token:/etc/agent-mesh-relay/relay.token` to the unit, drop `--token-file`, and keep the console open for the first restart.
