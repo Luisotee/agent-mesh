@@ -307,4 +307,10 @@ public interface UpdateScheduleRequestOrBuilder extends
    * @return The catchUp.
    */
   boolean getCatchUp();
+
+  /**
+   * <code>bool security = 27 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }

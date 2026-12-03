@@ -1253,6 +1253,8 @@ func peerSummary(a *v1.Ask) string {
 	for _, m := range a.Members {
 		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
 			fmt.Fprintf(&b, "- %s: answered\n", m.Name)
+		} else if m.Type == "partial" {
+			fmt.Fprintf(&b, "- %s: PARTIAL, read it before you rely on it: %s\n", m.Name, m.Line)
 		} else if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST {
 			fmt.Fprintf(&b, "- %s: %s\n", m.Name, lostLine(m))
 		} else {

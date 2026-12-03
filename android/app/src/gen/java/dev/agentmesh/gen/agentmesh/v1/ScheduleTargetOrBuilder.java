@@ -313,4 +313,15 @@ public interface ScheduleTargetOrBuilder extends
    */
   com.google.protobuf.ByteString
       getReviewsBytes();
+
+  /**
+   * <pre>
+   * The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
+   * security review. A WORKER schedule only.
+   * </pre>
+   *
+   * <code>bool security = 16 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }

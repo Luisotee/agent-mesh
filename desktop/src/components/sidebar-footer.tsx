@@ -101,6 +101,8 @@ const lineTip = (l: QuotaLine) =>
     resetWords(l),
     l.reviewsOnly ? 'only PR reviews start on it now' : '',
     l.reserve < 100 ? `the host starts nothing new from ${l.reserve}%` : '',
+    l.pace,
+    l.worth ? `left: ${l.worth}` : '',
   ]
     .filter(Boolean)
     .join(', ')

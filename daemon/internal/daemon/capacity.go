@@ -80,10 +80,10 @@ func autoWorking(in hostInputs) int {
 	return min(max(minAutoWorking, int(float64(max(in.Cores, 1))*oversubscribe/in.cpuPerWorking())), maxAuto)
 }
 
-// autoAgents is the live agents the host holds: what its memory (and half its swap, above the floor) holds of
+// autoAgents is the live agents the host holds: what its memory (and a quarter of its swap, above the floor) holds of
 // agents of the measured size, but no more than agentsPerWorking beside each working worker.
 func autoAgents(in hostInputs, working int) int {
-	memCap := int((in.MemTotalMB + in.SwapTotalMB/2 - in.FloorMB) / in.agentMB())
+	memCap := int((in.MemTotalMB + in.SwapTotalMB/4 - in.FloorMB) / in.agentMB())
 	return min(max(minAutoAgents, min(memCap, agentsPerWorking*working)), maxAuto)
 }
 
