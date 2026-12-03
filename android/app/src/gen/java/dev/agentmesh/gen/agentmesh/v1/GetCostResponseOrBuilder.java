@@ -239,4 +239,33 @@ public interface GetCostResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.PlanCost plans = 16 [json_name = "plans"];</code>
    */
   int getPlansCount();
+
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary> 
+      getAuthorsList();
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary getAuthors(int index);
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  int getAuthorsCount();
 }

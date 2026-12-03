@@ -18,7 +18,8 @@ import (
 
 // Run titles written by a small model. A run the UI starts with `auto_title` begins with its first line as its title
 // (`Run.title_source` "auto"); once the lead has its task, or a plain agent its first message, one headless
-// `claude -p` turn names it ("ai"). A rename by anyone sets "user" and the title is never replaced again.
+// `claude -p` turn names it ("ai"). A rename by anyone sets "user" and the title is never replaced again; an "ai"
+// title is named again from time to time (retitle.go).
 //
 // The model (`titles.model`): `auto` is DeepSeek V4.1 Flash on OpenCode Go (through Claude Code's gateway, as a
 // Claude agent on a Go model runs) while Go has room and a key, else Claude Haiku on the user's own login; `off`
@@ -193,6 +194,10 @@ func (d *Daemon) setAITitle(ctx context.Context, runID, title string) error {
 		if run.TitleSource != "auto" {
 			return nil
 		}
-		return applyRunTitle(t, run, title, "ai")
+		if err := applyRunTitle(t, run, title, "ai"); err != nil {
+			return err
+		}
+		head, _ := t.Reader.LastSeq()
+		return putRetitleClock(t, runID, d.now(), head) // the clock of retitle.go starts at the first title
 	})
 }
