@@ -94,9 +94,20 @@ gate_record_end() {
     "$part" "$head" "$base" "$tree" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$tmp" 2>/dev/null && mv -f "$tmp" "$dir/$tree.json" 2>/dev/null || true
 }
 
+# gate_oom_prefer: make this gate (and every compile, link and tool it starts, which inherit it) the OOM killer's first
+# choice. An agent and meshd run at the unit's `OOMScoreAdjust=200` and an unprivileged process can only raise its own
+# value, so a spike kills a gate, not an agent. Best effort: never fails the check.
+gate_oom_prefer() {
+  local f=/proc/self/oom_score_adj cur
+  [ -w "$f" ] || return 0
+  cur=$(cat "$f" 2>/dev/null) || return 0
+  [ "$cur" -ge 900 ] 2>/dev/null || echo 900 >"$f" 2>/dev/null || true
+}
+
 # gate_record_begin PART [partial]: remove an old done marker, and write the markers when the script ends.
 gate_record_begin() {
   local part=$1 partial=${2:-} repo gitdir old
+  gate_oom_prefer
   _GATE_RECORD_COMPLETE=
   repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
   gitdir=$(gate_git_dir "$repo")

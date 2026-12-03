@@ -393,6 +393,10 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 		reset = " (resets in " + ago(until.Sub(now)) + ")"
 	}
 	head := fmt.Sprintf("%s stopped at a usage limit%s and is at its prompt.", a.Name, reset)
+	if detail := strings.TrimSpace(a.StateDetail); policyRefusal(detail) {
+		// A refusal by the account's policy (Copilot's 403) is no quota: say what the CLI said, not "usage limit".
+		head = fmt.Sprintf("%s was refused by its CLI's policy (%s)%s and is at its prompt.", a.Name, detail, reset)
+	}
 	if a.SessionId == "" {
 		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
 		// A fresh agent has none for a few seconds, so this says both.
@@ -410,6 +414,13 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 	}
 	return head + fmt.Sprintf(" Move it to another model (`mesh switch %s --next`) or wait for the reset (`limits.auto` is off: "+
 		"meshd does nothing).", a.Name)
+}
+
+// policyRefusal says whether a limit's detail is an account's policy refusing the CLI (Copilot's 403: "access denied by
+// Copilot policy", "not authorized to use this Copilot feature"), not a quota.
+func policyRefusal(detail string) bool {
+	l := strings.ToLower(detail)
+	return strings.Contains(l, "copilot policy") || strings.Contains(l, "not authorized to use this copilot feature")
 }
 
 // alertOnce tells the parent about an agent once per stretch of silence: the same alert is not repeated while
