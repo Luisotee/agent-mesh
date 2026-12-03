@@ -188,6 +188,32 @@ message GetCostResponse {
   repeated ProfileCost profiles = 15;
   // The tokens by subscription (plan), and where each went by role: what the run's right sidebar shows.
   repeated PlanCost plans = 16;
+  // The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+  // fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+  repeated AuthorCostSummary authors = 17;
+}
+
+// AuthorCostSummary is what review said of the PRs that agents of one kind, model, tier and effort wrote. The author
+// of a PR is the worker that asked its round, or, for a round the root asked, the worker that owns the PR.
+message AuthorCostSummary {
+  string kind = 1;
+  string model = 2;
+  // The execution tier the author ran its change on (its plan tier when it never had an execution one).
+  string tier = 3;
+  string effort = 4;
+  // Distinct PRs with a review round in the span, and the rounds asked on them (a relay's steps and security reviews
+  // are no rounds).
+  int64 prs = 5;
+  int64 rounds = 6;
+  // Of the rounds, how many had a finding the judge agreed with or found useful: the ones the author had a fix to make
+  // after.
+  int64 fix_rounds = 7;
+  // The judged findings of those PRs' rounds (agreed, other or disagreed), how many were agreed with or useful, how many
+  // of those blocking, and how many verdicts the root (or the user) gave rather than the author.
+  int64 findings = 8;
+  int64 agreed = 9;
+  int64 blocking = 10;
+  int64 by_root = 11;
 }
 
 // PlanCost is what the report's calls spent on one subscription, split by the role that spent it.
