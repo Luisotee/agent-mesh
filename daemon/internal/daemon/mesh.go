@@ -534,7 +534,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		isTask := req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK
 		if cand, cerr := d.FindAgent(r, actor, req.Msg.To); cerr == nil && stopped(cand) &&
 			(!adapter.ReadOnly(cand.Role) || isTask && d.becomesWorker(r, cand, req.Msg.Body)) &&
-			cand.Role != v1.AgentRole_AGENT_ROLE_ROOT &&
+			(cand.Role != v1.AgentRole_AGENT_ROLE_ROOT || d.ownWorktree(cand)) &&
 			cand.Worktree != "" && cand.Repo != "" &&
 			(!IsAgent(actor.Class) || cand.ParentId == actor.Id) {
 			mu := d.worktreeLock(cand.Worktree)
