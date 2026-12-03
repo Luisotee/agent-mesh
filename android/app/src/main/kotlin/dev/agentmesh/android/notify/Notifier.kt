@@ -40,6 +40,9 @@ class Notifier(private val context: Context) {
         sys.createNotificationChannel(NotificationChannel(CH_REPORTS, "Reports", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "Agents that finished, failed or died"
         })
+        sys.createNotificationChannel(NotificationChannel(CH_RECORDING, "Recording", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Shown while a recording captures the microphone"
+        })
         sys.createNotificationChannel(NotificationChannel(CH_CONNECTION, "Connection", NotificationManager.IMPORTANCE_LOW).apply {
             description = "Shown while the app keeps your hosts connected in the background"
         })
@@ -133,6 +136,7 @@ class Notifier(private val context: Context) {
         const val CH_WAITING = "waiting"
         const val CH_REPORTS = "reports"
         const val CH_CONNECTION = "connection"
+        const val CH_RECORDING = "recording"
         private const val POSTED_MAX = 256
     }
 }

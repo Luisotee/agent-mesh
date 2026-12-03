@@ -357,6 +357,45 @@ public interface MeshServiceClientInterface {
   public suspend fun addAttachment(request: AddAttachmentRequest, headers: Headers = emptyMap()): ResponseMessage<AddAttachmentResponse>
 
   /**
+   *  Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
+   *  sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+   */
+  public suspend fun transcribeAudio(request: TranscribeAudioRequest, headers: Headers = emptyMap()): ResponseMessage<TranscribeAudioResponse>
+
+  /**
+   *  Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
+   */
+  public suspend fun startRecording(request: StartRecordingRequest, headers: Headers = emptyMap()): ResponseMessage<StartRecordingResponse>
+
+  /**
+   *  Add one segment of audio to a recording. The host transcribes it at once and deletes its audio.
+   */
+  public suspend fun addRecordingSegment(request: AddRecordingSegmentRequest, headers: Headers = emptyMap()): ResponseMessage<AddRecordingSegmentResponse>
+
+  /**
+   *  End a recording: the host merges the transcripts of its segments (a failed one is tried again), picks the
+   *  project or super project it is about, and opens a plain agent there that interprets the transcript.
+   */
+  public suspend fun finishRecording(request: FinishRecordingRequest, headers: Headers = emptyMap()): ResponseMessage<FinishRecordingResponse>
+
+  /**
+   *  Throw a recording away: its audio, its transcripts and its folder.
+   */
+  public suspend fun discardRecording(request: DiscardRecordingRequest, headers: Headers = emptyMap()): ResponseMessage<DiscardRecordingResponse>
+
+  /**
+   *  The recordings that are being captured, transcribed or failed (a finished one is an agent's run).
+   */
+  public suspend fun listRecordings(request: ListRecordingsRequest, headers: Headers = emptyMap()): ResponseMessage<ListRecordingsResponse>
+
+  /**
+   *  Open a finished recording's transcript in another project or super project, when the pick was wrong. The user
+   *  (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
+   *  the host lists. The old agent is stopped and the new one told the correction.
+   */
+  public suspend fun reopenRecording(request: ReopenRecordingRequest, headers: Headers = emptyMap()): ResponseMessage<ReopenRecordingResponse>
+
+  /**
    *  Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
    *  the root of the setup run (`StartSetup`), may call this.
    */
