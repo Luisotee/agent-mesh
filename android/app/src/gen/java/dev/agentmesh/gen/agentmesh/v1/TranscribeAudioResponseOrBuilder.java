@@ -51,4 +51,33 @@ public interface TranscribeAudioResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLanguageBytes();
+
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.TranscribedSegment> 
+      getSegmentsList();
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.TranscribedSegment getSegments(int index);
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  int getSegmentsCount();
 }
