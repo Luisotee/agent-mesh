@@ -682,6 +682,17 @@ func DefaultLeaves() []Leaf {
 			Summary: "percent of a Claude window (any, the model's own) used at which Claude starts only reviewer-role agents (`mesh ask --review` members) and no task, resume of another role or other ask; between this and the stop reserve it is kept for PR reviews; 100 is off"},
 		Leaf{Key: "quota_reviews_only.agy", Label: "Only PR reviews on agy at", Group: GroupLimits, Type: Percent, Default: 100.0,
 			Summary: "percent of an agy model's quota (any row, the model's own) used at which it starts only reviewer-role agents (`mesh ask --review` members) and no task, resume of another role or other ask; between this and the stop reserve it is kept for PR reviews; 100 is off"},
+		Leaf{Key: "quota_reviews_only.models", Label: "Only PR reviews, per model", Group: GroupLimits, Advanced: true, Type: Strings, Default: []any{},
+			Summary: "a reviews-only line for one model of a CLI, each entry `kind:model=percent` (`claude:opus=70`, `agy:gemini-3-pro=60`; `kind` is claude or agy, `model` a case-insensitive part of the model's id or display name, the longest match wins, percent 0 to 100): that model starts only reviewer-role agents once a window it draws on is that percent used, in place of `quota_reviews_only.<kind>`, which stays the line of every model with no entry here; 100 turns the line off for that model",
+			Validate: func(v any) error {
+				list, _ := v.([]any)
+				for _, e := range list {
+					if _, _, _, err := ParseReviewsOnlyModel(fmt.Sprint(e)); err != nil {
+						return err
+					}
+				}
+				return nil
+			}},
 		Leaf{Key: "idle_retire", Label: "Retire idle agents after", Group: GroupAgents, Type: Seconds, Default: 300.0,
 			Summary: "seconds an agent idle after its done or failed stays open before it is retired; 0 never retires"},
 		Leaf{Key: "idle_retire.review", Label: "Retire idle reviewers and askers after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 15.0,
@@ -1005,4 +1016,26 @@ func slotEntry(v any, kinds []string) bool {
 		return slices.Contains(kinds, kind)
 	}
 	return slices.Contains(kinds, kind) && strings.TrimSpace(model) == model && model != ""
+}
+
+// ParseReviewsOnlyModel reads one entry of `quota_reviews_only.models`: `kind:model=percent`. The model is lowered
+// (it is matched as a case-insensitive part of a model's id or display name) and the percent is 0 to 100.
+func ParseReviewsOnlyModel(entry string) (kind, model string, percent float64, err error) {
+	bad := func() error {
+		return fmt.Errorf("quota_reviews_only.models entry %q must be kind:model=percent, kind claude or agy, percent 0 to 100 (claude:opus=70)", entry)
+	}
+	head, pct, ok := strings.Cut(entry, "=")
+	if !ok {
+		return "", "", 0, bad()
+	}
+	kind, model, ok = strings.Cut(head, ":")
+	kind, model = strings.TrimSpace(kind), strings.ToLower(strings.TrimSpace(model))
+	if !ok || model == "" || (kind != "claude" && kind != "agy") {
+		return "", "", 0, bad()
+	}
+	percent, perr := strconv.ParseFloat(strings.TrimSpace(pct), 64)
+	if perr != nil || percent < 0 || percent > 100 {
+		return "", "", 0, bad()
+	}
+	return kind, model, percent, nil
 }
