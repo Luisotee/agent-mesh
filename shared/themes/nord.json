@@ -27,7 +27,7 @@
     "destructive-foreground": "#2e3440",
     "state-working": "#5fa3e0",
     "state-needs": "#e08a4e",
-    "state-idle": "#616e88",
+    "state-idle": "#a195b1",
     "state-done": "#a3be8c",
     "state-failed": "#e5737f",
     "state-unknown": "#ebcb8b",
