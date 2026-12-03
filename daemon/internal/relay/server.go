@@ -572,9 +572,6 @@ func readPreambleLine(r io.Reader, maxBytes int) (string, []byte, error) {
 // refuseHTTP answers a request the per-source limits or a bad credential refuse, and logs it with its source.
 func (s *Server) refuseHTTP(w http.ResponseWriter, r *http.Request, key string, status int, msg string) {
 	s.log.Info("relay request refused", "source", key, "path", r.URL.Path, "status", status)
-	if status == http.StatusTooManyRequests {
-		w.Header().Set("Retry-After", strconv.Itoa(int(s.cfg.BlockFor.Seconds())))
-	}
 	http.Error(w, msg, status)
 }
 
@@ -586,6 +583,8 @@ func (s *Server) admitHTTP(w http.ResponseWriter, r *http.Request, key string) b
 	case ok:
 		return true
 	case why == "blocked":
+		// Only a block has a known end; a source at its open cap may retry as soon as one of them closes.
+		w.Header().Set("Retry-After", strconv.Itoa(int(s.cfg.BlockFor.Seconds())))
 		s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many failed attempts: wait a minute")
 	default:
 		s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many connections")
