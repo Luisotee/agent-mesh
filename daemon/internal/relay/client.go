@@ -30,6 +30,9 @@ var (
 	ErrRelayTooOld = errors.New("the relay is older than this client (it does not speak MESH2): update mesh-relay")
 	// ErrTimeout means the daemon did not dial back in time.
 	ErrTimeout = errors.New("relay dial-back timed out")
+	// ErrBusy means the relay holds this source off for now (too many failures or connections from it), or the host
+	// has too many streams waiting: retry later.
+	ErrBusy = errors.New("relay busy")
 )
 
 // DialRelayTCP opens a raw TCP connection to relayTCPAddr, completes the MESH1 preamble, and upgrades the
@@ -114,6 +117,8 @@ func parseRelayError(line string) error {
 		return fmt.Errorf("%w: %s", ErrOffline, msg)
 	case "timeout":
 		return fmt.Errorf("%w: %s", ErrTimeout, msg)
+	case "busy":
+		return fmt.Errorf("%w: %s", ErrBusy, msg)
 	default:
 		return fmt.Errorf("relay %s: %s", code, msg)
 	}
@@ -144,6 +149,8 @@ func DialRelayWS(ctx context.Context, relayHTTP *http.Client, relayURL, hostID, 
 				return nil, ErrOffline
 			case http.StatusGatewayTimeout:
 				return nil, ErrTimeout
+			case http.StatusTooManyRequests:
+				return nil, ErrBusy
 			}
 		}
 		return nil, err
