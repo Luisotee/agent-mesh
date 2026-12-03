@@ -73,6 +73,9 @@ func (l *handshakeLimiter) admit(key string) (ok bool, reason string) {
 		return false, "busy"
 	}
 	if s == nil {
+		if len(l.byIP) >= maxSources && !l.evictIdle(now) {
+			return false, "busy"
+		}
 		s = &sourceState{}
 		l.byIP[key] = s
 	}
@@ -105,11 +108,14 @@ func (l *handshakeLimiter) release(key string, failed bool) {
 	}
 }
 
+// maxSources caps how many sources the limiter tracks: past it, a new source evicts an idle one.
+const maxSources = 65536
+
 // prune drops the sources with nothing open, no live block and no recent failure, so the map stays small. It scans
-// only now and then, so a flood of new addresses costs one pass per thousand connections.
+// only once per thousand connections, however large the map is.
 func (l *handshakeLimiter) prune(now time.Time) {
 	l.opsN++
-	if l.opsN < 1000 && len(l.byIP) < 4096 {
+	if l.opsN < 1000 {
 		return
 	}
 	l.opsN = 0
@@ -118,4 +124,16 @@ func (l *handshakeLimiter) prune(now time.Time) {
 			delete(l.byIP, k)
 		}
 	}
+}
+
+// evictIdle makes room for one more source by dropping an arbitrary one with nothing open and no live block (a map
+// walk starts anywhere, so this is cheap). It reports whether it found one.
+func (l *handshakeLimiter) evictIdle(now time.Time) bool {
+	for k, s := range l.byIP {
+		if s.open == 0 && !now.Before(s.blockedUntil) {
+			delete(l.byIP, k)
+			return true
+		}
+	}
+	return false
 }
