@@ -98,6 +98,9 @@ message ScheduleTarget {
   repeated string mcp = 14;
   // Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
   string reviews = 15;
+  // The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
+  // security review. A WORKER schedule only.
+  bool security = 16;
   // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
 }
 
@@ -186,6 +189,8 @@ message CreateScheduleRequest {
   int32 daily_limit = 24;
   // Fire once for a cron slot missed while the daemon was down.
   bool catch_up = 25;
+  // Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+  bool security = 26;
 }
 
 message CreateScheduleResponse {
@@ -221,6 +226,7 @@ message UpdateScheduleRequest {
   string reviews = 24;
   int32 daily_limit = 25;
   bool catch_up = 26;
+  bool security = 27;
 }
 
 message UpdateScheduleResponse {

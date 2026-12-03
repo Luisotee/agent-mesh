@@ -393,6 +393,10 @@ func (d *Daemon) limitedText(ctx context.Context, a *v1.Agent) string {
 		reset = " (resets in " + ago(until.Sub(now)) + ")"
 	}
 	head := fmt.Sprintf("%s stopped at a usage limit%s and is at its prompt.", a.Name, reset)
+	if detail := strings.TrimSpace(a.StateDetail); detail != "" && strings.Contains(strings.ToLower(detail), "policy") {
+		// A refusal by the account's policy (Copilot's 403) is no quota: say what the CLI said, not "usage limit".
+		head = fmt.Sprintf("%s was refused by its CLI's policy (%s)%s and is at its prompt.", a.Name, detail, reset)
+	}
 	if a.SessionId == "" {
 		// Opened at its limit: its CLI has shown no conversation yet, and meshd moves an agent only in its conversation.
 		// A fresh agent has none for a few seconds, so this says both.
