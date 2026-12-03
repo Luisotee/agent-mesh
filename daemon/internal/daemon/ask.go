@@ -835,6 +835,14 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		// lock itself, so it is let go before.
 		mu := d.worktreeLock(reuse.Worktree)
 		mu.Lock()
+		// A retired reviewer's worktree was removed when it retired (archive.go): made again from its branch before it moves.
+		if holdsNothing(reuse) && d.ownWorktree(reuse) {
+			if recreated, _, err := ensureWorktree(ctx, reuse.Repo, reuse.Worktree, reuse.Branch, reuse.BaseCommit); err != nil {
+				d.log.Warn("making a reviewer's worktree again", "agent", reuse.Name, "err", err)
+			} else if recreated {
+				d.includeInto(ctx, reuse.Repo, reuse.Worktree)
+			}
+		}
 		if why := d.moveFencedWorktree(ctx, reuse, reviewedAt, j.pr.Head); why != "" {
 			spec.stayAt, spec.stayWhy = reviewedAt, why
 			if cur, err := git(ctx, reuse.Worktree, "rev-parse", "HEAD"); err == nil {
