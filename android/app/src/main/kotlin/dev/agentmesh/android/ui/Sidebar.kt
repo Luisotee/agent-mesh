@@ -337,6 +337,7 @@ private fun HostHeader(sec: HostSection, host: HostStatus?, many: Boolean, readO
         Text(sec.hostName.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!sec.up && !sec.loading) Chip("offline", stateColors.needs)
         Box(Modifier.weight(1f))
+        if (!readOnly && host != null) dev.agentmesh.android.ui.record.RecordButton(sec.hostId, sec.hostName, enabled = host.up)
         if (!readOnly && host != null) Box {
             IconButton(onClick = { menu = true }, Modifier.size(36.dp).testTag("host-new-${sec.hostName}")) { Icon(Icons.Default.Add, "New on ${sec.hostName}", Modifier.size(18.dp)) }
             DropdownMenu(menu, { menu = false }) { NewMenuItems(host, false, a) { menu = false } }

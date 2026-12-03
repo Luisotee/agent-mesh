@@ -778,6 +778,7 @@ private fun PromptComposer(
             IconButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = why.isEmpty() && !attaching && attachmentsUnsupported(agent.kind).isEmpty(), modifier = Modifier.testTag("attach")) {
                 Icon(Icons.Default.Add, "Attach a file")
             }
+            VoiceButton(runtime, enabled = why.isEmpty() && connected, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
             ModelChip(runtime, agent, canChange = why.isEmpty(), modifier = Modifier.widthIn(max = 190.dp))
             Box(Modifier.weight(1f))
             ContextMeterBar(runtime, agent)
