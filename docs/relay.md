@@ -86,6 +86,7 @@ Before a connection is authenticated it counts against its **source** (an IPv4 a
 
 - At most 32 handshakes open at once per source and 1024 in all; more get `ERR busy too many connections`.
 - 20 failed handshakes (a wrong proof, a bad line) within a minute hold the source off for a minute: `ERR busy too many failed attempts: wait a minute`. A client that drops or stalls is not a failure; it only holds a slot until its 10 s run out.
+- The source is the connection's remote address, so port 8443 must face clients directly: behind a TCP proxy or a NAT that hides the client address (Docker's userland proxy, say), every client shares one key and the limits apply to all of them together.
 - A connection that passed the handshake counts against none of this. A source behind a shared address is held off together: a revoked device that keeps retrying can block its neighbours for a minute.
 
 ## The secret file and systemd credentials

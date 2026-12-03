@@ -101,6 +101,10 @@ func (d *Daemon) learnHostRelay(hostID string, hello *v1.HelloResponse) {
 		if url != "" && !validRelayURL(url) {
 			url = f.RelayURL
 		}
+		// Dials that overlapped this one may have written it already, and so may an earlier answer.
+		if cur, err := d.store.Read(context.Background()).GetHostByHostID(hostID); err == nil && cur.RelayTcp == tcp && cur.RelayUrl == url {
+			return
+		}
 		// The row is what a dial reads, so it goes first: a failure here leaves both as they were, and the next dial tries again.
 		var old string
 		_, err = d.write(auth.WithActor(context.Background(), meshActor), nil, agentmeshv1connect.MeshServicePingHostProcedure, &v1.PingHostResponse{},
