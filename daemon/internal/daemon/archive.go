@@ -15,15 +15,15 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// ArchiveAgent retires a worker and removes its worktree, keeping the branch: the work stays in git, the disk is freed,
+// ArchiveAgent retires a worker (or a root, a plain agent included) and removes its worktree, keeping the branch: the work stays in git, the disk is freed,
 // and a message to the agent (or ResumeAgent) makes the worktree again from the branch (`ensureWorktree`), with the files of
 // `.worktreeinclude` copied back. It never discards work: a worktree with uncommitted changes always refuses, and
 // commits no remote branch has refuse unless `force` (the branch is kept either way, so `force` loses nothing a branch
 // holds, but a branch that is never pushed lives only on this machine).
 //
-// Only a worker's worktree is removed, and only one of the daemon's own (under its worktrees folder): never the user's own
-// checkout, which a root adopted from a Claude Code session runs in, and never a root's, asker's or reviewer's, which are
-// not made again when they are resumed. A worktree another agent shares (a follow-up run resumed the agent in it) stays while
+// Only a worker's or a root's worktree is removed (a plain agent is a root), and only one of the daemon's own (under its
+// worktrees folder): never the user's own checkout, which a root adopted from a Claude Code session runs in, and never an
+// asker's or reviewer's, which are not made again when they are resumed. A worktree another agent shares (a follow-up run resumed the agent in it) stays while
 // that agent is alive or its run is open.
 //
 // The call is recorded (its mutation, `archived`, the event) in one write, after the worktree is gone: a call that fails
@@ -137,13 +137,13 @@ func (d *Daemon) ArchiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 	return connect.NewResponse(out), nil
 }
 
-// archivable says why an agent's worktree must not be removed ("" error when it may): not a worker's, not the daemon's own,
-// archived already, or shared with an agent that is alive or in an open run.
+// archivable says why an agent's worktree must not be removed ("" error when it may): not a worker's or a root's, not the
+// daemon's own, archived already, or shared with an agent that is alive or in an open run.
 func (d *Daemon) archivable(ctx context.Context, a *v1.Agent) error {
 	switch {
-	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER:
-		return failedPrecondition("%s is not a worker: only a worker's worktree is archived (a root, asker or reviewer isn't made again when it is resumed)", a.Name)
-	case a.Peer || a.AdoptedPid != 0 || a.Worktree == "" || a.Repo == "" || !within(a.Worktree, d.worktrees()):
+	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER && a.Role != v1.AgentRole_AGENT_ROLE_ROOT:
+		return failedPrecondition("%s is not a worker or a root: only their worktrees are archived (an asker or reviewer isn't made again when it is resumed)", a.Name)
+	case !d.ownWorktree(a):
 		return failedPrecondition("%s has no worktree of the daemon's to archive", a.Name)
 	case a.Archived:
 		return failedPrecondition("%s is archived already", a.Name)
@@ -193,4 +193,10 @@ func (d *Daemon) removeKeepingBranchLocked(ctx context.Context, a *v1.Agent) err
 		return fmt.Errorf("git would not remove it: %s", firstLine(err.Error()))
 	}
 	return nil
+}
+
+// ownWorktree says whether an agent runs in a worktree the daemon made (under its worktrees folder), not the user's own
+// checkout (a root adopted from a Claude Code session, or a peer's): the only kind it may remove or make again.
+func (d *Daemon) ownWorktree(a *v1.Agent) bool {
+	return !a.Peer && a.AdoptedPid == 0 && a.Worktree != "" && a.Repo != "" && within(a.Worktree, d.worktrees())
 }
