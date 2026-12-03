@@ -259,11 +259,13 @@ func orClaude(kind string) string {
 // askKind is the CLI an ask runs on: the kind named, or the one a model id's prefix names (`opencode/`,
 // `opencode-go/`). A model with neither and no --kind is refused: the daemon would otherwise run it on Claude, which
 // is how `mesh ask --review --model opencode/hy4-flash-free` started a Claude reviewer. A kind that contradicts the
-// model's prefix (`--kind claude --model opencode/…`) is refused too.
+// model's prefix (`--kind claude --model opencode/…`) is refused too; `claude` with an `opencode-go/` model is Claude on Go.
 func askKind(kind, model string) (string, error) {
 	named := strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, "opencode-go/")
 	if kind != "" {
-		if named && kind != opencode.Kind {
+		// `opencode-go/` is also Claude on Go's model id (Claude Code through Go's gateway): only `opencode/` (Zen, the
+		// free models) belongs to OpenCode alone.
+		if strings.HasPrefix(model, "opencode/") && kind != opencode.Kind || strings.HasPrefix(model, "opencode-go/") && kind != opencode.Kind && kind != "claude" {
 			return "", invalid("--model %q is an OpenCode model id and --kind is %q: use --kind opencode, or leave --kind out", model, kind)
 		}
 		return kind, nil

@@ -139,6 +139,9 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
 				why, reason = "limited", "was at its usage limit"
 			case m.Type == "exited": // marked by alertAsMember: its process ended with no answer
+				if !stopped(ag) {
+					continue // resumed since (`mesh resume`): it answers for itself
+				}
 				why, reason = "exited", "exited before it answered"
 			case !capped:
 				if why, reason = memberTrouble(ag, m, a, cfg, now, d.lastOutputOf(ag)); why == "" {
