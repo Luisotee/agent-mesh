@@ -524,6 +524,18 @@ func renderCost(m proto.Message, w io.Writer) {
 		}
 		printTable(w, []string{"kind", "model", "tier", "effort", "reviews", "by author", "findings", "agreed", "blocking"}, rows)
 	}
+	if len(r.Authors) > 0 {
+		fmt.Fprintln(w, "\nreview of the PRs, by the author's execution tier (the root's verdicts and the rounds the author fixed after, joined to who wrote the PR):")
+		rows := make([][]string, 0, len(r.Authors))
+		for _, a := range r.Authors {
+			agreed := ""
+			if a.Findings > 0 {
+				agreed = fmt.Sprintf("%d%%", int(math.Round(100*float64(a.Agreed)/float64(a.Findings))))
+			}
+			rows = append(rows, []string{a.Kind, a.Model, dash(a.Tier), dash(a.Effort), fmt.Sprint(a.Prs), fmt.Sprint(a.Rounds), fmt.Sprint(a.FixRounds), fmt.Sprint(a.Findings), agreed, fmt.Sprint(a.Blocking), fmt.Sprint(a.ByRoot)})
+		}
+		printTable(w, []string{"kind", "model", "tier", "effort", "PRs", "rounds", "fix rounds", "findings", "agreed", "blocking", "by root"}, rows)
+	}
 	if rev := r.Reviews; rev != nil && (rev.ReviewedPrs > 0 || rev.Prs > 0) {
 		fmt.Fprintln(w)
 		if rev.ReviewedPrs > 0 {
