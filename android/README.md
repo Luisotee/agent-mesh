@@ -113,3 +113,15 @@ cd android && source scripts/env.sh && ./gradlew testDebugUnitTest      # one ta
 ## Emulator
 
 There is no emulator run: Compose screens run on the JVM under Robolectric. Maestro flows (`maestro/`) drive the installed APK on an emulator or a phone; WSL needs `/dev/kvm`, and this user isn't in the `kvm` group, so they haven't run here.
+
+## Pictures for the README
+
+`docs/media/android-{live,plan,chat,drawer}.png` are screenshots of the `.debug` APK on a phone over wireless adb, against a throwaway meshd with a made-up run, never the user's own daemon or app (the debug build has its own application id and storage). The same throwaway run the desktop's pictures use:
+
+1. On the phone: Developer options › Wireless debugging › Pair device with pairing code. `adb pair <ip:port> <code>`, then `adb connect <ip:port>` with the address on the main Wireless debugging screen (`adb mdns services` lists it). In WSL (mirrored networking) `adb start-server` can hang on the terminal: run `adb server nodaemon` in the background instead.
+2. On the host: `cd desktop && SHOTS_LISTEN=127.0.0.1:47831 SHOTS_HOLD=<dir> SHOTS_OUT=<dir> pnpm shots` stages the run (`e2e/readme.shots.ts`), writes `<dir>/pair.uri` and keeps the host up until `<dir>/release` exists (`touch` it when done). The host's Claude quota is a made-up `claude-usage.json` that goes stale after five minutes: rewrite it with a fresh `fetched` time before the drawer picture, or its Claude bars are missing.
+3. `adb install -r app/build/outputs/apk/debug/app-debug.apk`, `adb reverse tcp:47831 tcp:47831`, then open `<dir>/pair.uri` on the phone (`adb shell am start -a android.intent.action.VIEW -d '<uri>' dev.agentmesh.android.debug`) and tap Pair.
+4. Unlock the phone and raise its screen timeout while you work; take each screen with `adb exec-out screencap -p`. Crop the status and navigation bars (they carry the real clock, notification icons and location mark), scale to 720 px wide and save as a 256-colour PNG (about 50-110 KB each).
+5. Put the phone back: `adb reverse --remove-all`, `adb uninstall dev.agentmesh.android.debug`, the old screen timeout, and `touch <dir>/release`.
+
+`scripts/promo.py docs/media` (root `scripts/`) frames the desktop and Android pictures into `docs/media/promo/`.
