@@ -33,6 +33,7 @@ public  final class CreateScheduleRequest extends
     about_ = "";
     mcp_ = emptyProtobufList();
     reviews_ = "";
+    eventHost_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1396,6 +1397,73 @@ public  final class CreateScheduleRequest extends
   private void clearSecurity() {
 
     security_ = false;
+  }
+
+  public static final int EVENT_HOST_FIELD_NUMBER = 27;
+  private java.lang.String eventHost_;
+  /**
+   * <pre>
+   * Only events for this host name (a DEPLOYED event).
+   * </pre>
+   *
+   * <code>string event_host = 27 [json_name = "eventHost"];</code>
+   * @return The eventHost.
+   */
+  @java.lang.Override
+  public java.lang.String getEventHost() {
+    return eventHost_;
+  }
+  /**
+   * <pre>
+   * Only events for this host name (a DEPLOYED event).
+   * </pre>
+   *
+   * <code>string event_host = 27 [json_name = "eventHost"];</code>
+   * @return The bytes for eventHost.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getEventHostBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(eventHost_);
+  }
+  /**
+   * <pre>
+   * Only events for this host name (a DEPLOYED event).
+   * </pre>
+   *
+   * <code>string event_host = 27 [json_name = "eventHost"];</code>
+   * @param value The eventHost to set.
+   */
+  private void setEventHost(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    eventHost_ = value;
+  }
+  /**
+   * <pre>
+   * Only events for this host name (a DEPLOYED event).
+   * </pre>
+   *
+   * <code>string event_host = 27 [json_name = "eventHost"];</code>
+   */
+  private void clearEventHost() {
+
+    eventHost_ = getDefaultInstance().getEventHost();
+  }
+  /**
+   * <pre>
+   * Only events for this host name (a DEPLOYED event).
+   * </pre>
+   *
+   * <code>string event_host = 27 [json_name = "eventHost"];</code>
+   * @param value The bytes for eventHost to set.
+   */
+  private void setEventHostBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    eventHost_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CreateScheduleRequest parseFrom(
@@ -2909,6 +2977,75 @@ public  final class CreateScheduleRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Only events for this host name (a DEPLOYED event).
+     * </pre>
+     *
+     * <code>string event_host = 27 [json_name = "eventHost"];</code>
+     * @return The eventHost.
+     */
+    @java.lang.Override
+    public java.lang.String getEventHost() {
+      return instance.getEventHost();
+    }
+    /**
+     * <pre>
+     * Only events for this host name (a DEPLOYED event).
+     * </pre>
+     *
+     * <code>string event_host = 27 [json_name = "eventHost"];</code>
+     * @return The bytes for eventHost.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getEventHostBytes() {
+      return instance.getEventHostBytes();
+    }
+    /**
+     * <pre>
+     * Only events for this host name (a DEPLOYED event).
+     * </pre>
+     *
+     * <code>string event_host = 27 [json_name = "eventHost"];</code>
+     * @param value The eventHost to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEventHost(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setEventHost(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only events for this host name (a DEPLOYED event).
+     * </pre>
+     *
+     * <code>string event_host = 27 [json_name = "eventHost"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearEventHost() {
+      copyOnWrite();
+      instance.clearEventHost();
+      return this;
+    }
+    /**
+     * <pre>
+     * Only events for this host name (a DEPLOYED event).
+     * </pre>
+     *
+     * <code>string event_host = 27 [json_name = "eventHost"];</code>
+     * @param value The bytes for eventHost to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEventHostBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setEventHostBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CreateScheduleRequest)
   }
   @java.lang.Override
@@ -2952,13 +3089,14 @@ public  final class CreateScheduleRequest extends
             "dailyLimit_",
             "catchUp_",
             "security_",
+            "eventHost_",
           };
           java.lang.String info =
-              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0007\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u0208\t\f\n\u0208" +
               "\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0208\u0010\u0208\u0011\u0208\u0012" +
               "\u0208\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u021a\u0017\u0208\u0018\u0004\u0019" +
-              "\u0007\u001a\u0007";
+              "\u0007\u001a\u0007\u001b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -1033,9 +1033,14 @@ func scheduleTriggerText(s *v1.Schedule) string {
 		parts = append(parts, "ci_failed")
 	case v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_RUN_FINISHED:
 		parts = append(parts, "run_finished")
+	case v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_DEPLOYED:
+		parts = append(parts, "deployed")
 	}
 	if e.Repo != "" {
 		parts = append(parts, e.Repo)
+	}
+	if e.Host != "" {
+		parts = append(parts, "to "+e.Host)
 	}
 	if e.RunId != "" {
 		parts = append(parts, e.RunId)

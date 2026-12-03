@@ -71,6 +71,7 @@ public  final class Event extends
     KNOWLEDGE_CHANGED(48),
     HOST_OWNED_CHANGED(49),
     SECRET_CHANGED(50),
+    DEPLOYED(51),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -127,6 +128,7 @@ public  final class Event extends
         case 48: return KNOWLEDGE_CHANGED;
         case 49: return HOST_OWNED_CHANGED;
         case 50: return SECRET_CHANGED;
+        case 51: return DEPLOYED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2541,6 +2543,56 @@ public  final class Event extends
    */
   private void clearSecretChanged() {
     if (payloadCase_ == 50) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int DEPLOYED_FIELD_NUMBER = 51;
+  /**
+   * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+   */
+  @java.lang.Override
+  public boolean hasDeployed() {
+    return payloadCase_ == 51;
+  }
+  /**
+   * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.Deployed getDeployed() {
+    if (payloadCase_ == 51) {
+       return (dev.agentmesh.gen.agentmesh.v1.Deployed) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.Deployed.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+   */
+  private void setDeployed(dev.agentmesh.gen.agentmesh.v1.Deployed value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 51;
+  }
+  /**
+   * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+   */
+  private void mergeDeployed(dev.agentmesh.gen.agentmesh.v1.Deployed value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 51 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.Deployed.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.Deployed.newBuilder((dev.agentmesh.gen.agentmesh.v1.Deployed) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 51;
+  }
+  /**
+   * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+   */
+  private void clearDeployed() {
+    if (payloadCase_ == 51) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -4990,6 +5042,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+     */
+    @java.lang.Override
+    public boolean hasDeployed() {
+      return instance.hasDeployed();
+    }
+    /**
+     * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.Deployed getDeployed() {
+      return instance.getDeployed();
+    }
+    /**
+     * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+     */
+    public Builder setDeployed(dev.agentmesh.gen.agentmesh.v1.Deployed value) {
+      copyOnWrite();
+      instance.setDeployed(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+     */
+    public Builder setDeployed(
+        dev.agentmesh.gen.agentmesh.v1.Deployed.Builder builderForValue) {
+      copyOnWrite();
+      instance.setDeployed(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+     */
+    public Builder mergeDeployed(dev.agentmesh.gen.agentmesh.v1.Deployed value) {
+      copyOnWrite();
+      instance.mergeDeployed(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+     */
+    public Builder clearDeployed() {
+      copyOnWrite();
+      instance.clearDeployed();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -5057,15 +5157,17 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.KnowledgeChanged.class,
             dev.agentmesh.gen.agentmesh.v1.HostOwnedChanged.class,
             dev.agentmesh.gen.agentmesh.v1.SecretChanged.class,
+            dev.agentmesh.gen.agentmesh.v1.Deployed.class,
           };
           java.lang.String info =
-              "\u00000\u0001\u0001\u000120\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u00001\u0001\u0001\u000131\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
-              "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u0000";
+              "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

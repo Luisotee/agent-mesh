@@ -1262,6 +1262,18 @@ service MeshService {
     };
   }
 
+  // Report that a repository was deployed to a host, for an event schedule of kind DEPLOYED. A report names no
+  // schedule and starts nothing by itself; a schedule's own caps (the rolling-day limit, the quota reserve) bound
+  // what a spam of reports can start.
+  rpc RecordDeploy(RecordDeployRequest) returns (RecordDeployResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "deployed"
+      summary: "Report that a repository was deployed to a host (for an event schedule of kind DEPLOYED)"
+    };
+  }
+
   // Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
   // not replayed).
   rpc EnableSchedule(EnableScheduleRequest) returns (EnableScheduleResponse) {
@@ -1404,9 +1416,11 @@ service MeshService {
   }
 
   // Add or replace a note in the knowledge store.
+  // A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
+  // (`knowledgeCaller`); every other note is the user's or the setup agent's.
   rpc SetKnowledgeNote(SetKnowledgeNoteRequest) returns (SetKnowledgeNoteResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "knowledge-note-set"
       summary: "Add or replace a note in the knowledge store"
