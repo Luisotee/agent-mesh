@@ -78,9 +78,11 @@ func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask)
 
 // securityOutcome is what a PR's security reviews add to its outcome line: why it is not settled (no review, one
 // not judged yet, a blocking finding declined) and the fragment SETTLED shows. required says the PR needs one.
-func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required bool) (why []string, settled string) {
+func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noClaude bool) (why []string, settled string) {
 	if len(sec) == 0 {
-		if required {
+		if required && noClaude {
+			why = append(why, "no Claude: security review not run (this host has no Claude to run it; the PR's own review went on without it)")
+		} else if required {
 			why = append(why, fmt.Sprintf("it is security-sensitive and has no security review: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
 		}
 		return why, ""
@@ -226,6 +228,9 @@ func (d *Daemon) securityHeldError(pr *prInfo, step, why string, asked bool) err
 // claudeBlocked says why Claude cannot start a reviewer now for a run: its models are all held at a limit, or its quota
 // is at the reserve (`ReserveGuard`). "" when it can.
 func (d *Daemon) claudeBlocked(ctx context.Context, r store.Reader, runID string) string {
+	if !d.installed("claude") {
+		return "" // not a wait that ends: a host with no Claude is not held (the caller says so)
+	}
 	if until, _, err := r.ModelHold("claude", holdAll, d.now()); err == nil && !until.IsZero() {
 		return "Claude is at its usage limit until " + until.UTC().Format("2006-01-02T15:04:05Z")
 	}

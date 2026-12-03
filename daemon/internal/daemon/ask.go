@@ -458,6 +458,10 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if !replay {
 		d.warmOpenCodeModels(ctx, kind)
 		if sec {
+			if !d.installed("claude") {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+					"no Claude: the security review needs Claude, which this host has not installed, so it is not run (the PR's review line says so); go on with the PR's other reviews"))
+			}
 			// No other model stands in for a security review: a Claude that cannot run it holds the PR and asks the user.
 			if why := d.claudeBlocked(ctx, d.store.Read(ctx), actor.RunId); why != "" {
 				return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", why, false)
