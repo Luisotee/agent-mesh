@@ -129,7 +129,14 @@ class RecordingService : Service() {
                 RecordingHub.update { it.copy(phase = RecState.Phase.Finishing) }
                 getSystemService(android.app.NotificationManager::class.java).notify(ID, notification(this@RecordingService, startedAt, finishing = true))
                 uploads.close()
-                uploader.join()
+                // Waiting for a connection that does not come must not hold the notification for ever: three minutes, then what is
+                // left is given up (the host's transcript has a gap there).
+                if (withTimeoutOrNull(3 * 60_000L) { uploader.join() } == null) {
+                    uploader.cancel()
+                    val left = RecordingHub.state.value.pending
+                    RecordingHub.update { it.copy(pending = 0, failed = it.failed + left) }
+                    if (error.isEmpty()) error = "Not connected to the host: $left part${if (left == 1) "" else "s"} of the recording could not be sent."
+                }
                 try {
                     api.finishRecording(id)
                 } catch (e: Exception) {
