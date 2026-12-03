@@ -280,7 +280,7 @@ func workerRoundsUsed(r store.Reader, callerID, pr, except string) (int, error) 
 	}
 	n := 0
 	for _, a := range all {
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except || a.Security { // a security review is no round
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except || a.Security || a.RelayStep > 0 { // a security review and a relay step are no round
 			continue
 		}
 		if a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 || !a.Collected && a.CallerId == callerID && !gaveNoReview(r, a) {
@@ -331,8 +331,8 @@ func openRound(r store.Reader, pr, except string) (*v1.Ask, error) {
 
 // workerCeiling refuses a worker's round past `review.rounds.<size>`: the daemon's cap, not the author's; the
 // root may still run one. A round is also refused while another of the PR is open, or two asked together would
-// both pass the count of the finished ones.
-func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.RequestMeta, pr *prInfo, size string) error {
+// both pass the count of the finished ones. A relay step skips the count (relay).
+func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.RequestMeta, pr *prInfo, size string, relay bool) error {
 	if d.selfWorker(r, actor) == nil {
 		return nil
 	}
@@ -346,6 +346,9 @@ func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.Request
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"a review round of PR #%d is still open (ask %s by %s, until %s at the latest): wait for its answers",
 			pr.Number, open.Id, open.CallerName, open.Deadline.AsTime().UTC().Format("15:04:05Z")))
+	}
+	if relay {
+		return nil // a relay step is no round: `relaySteps` bounds the relay (relayStep counts by RelayStep)
 	}
 	max, err := d.settingInt(r, "review.rounds."+sizeKey(size))
 	if err != nil {
