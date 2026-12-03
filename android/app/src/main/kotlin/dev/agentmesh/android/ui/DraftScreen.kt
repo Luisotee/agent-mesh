@@ -132,8 +132,9 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 placeholder = if (spec.role == DraftRole.Agent) "Message ${cliName(kind)}" else "What should it do?", minLines = 2,
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
-                        IconButton(onClick = ::send, enabled = connected && !busy && text.text.isNotBlank(), modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                        // WhatsApp-style: the right-hand button is the mic while the text is empty, Send once there is some.
+                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }, yieldToSend = text.text.isNotBlank())
+                        if (text.text.isNotBlank()) IconButton(onClick = ::send, enabled = connected && !busy, modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
                     }
                 },
             )
