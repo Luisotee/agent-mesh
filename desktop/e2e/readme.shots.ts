@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
@@ -32,6 +32,16 @@ function makeRepo(name: string): string {
   git(repo, 'add', '.')
   git(repo, 'commit', '-q', '-m', 'init')
   return repo
+}
+
+/**
+ * Claude's quota windows as `mesh statusline` records them (`<state>/claude-usage.json`), made up: the five-hour window
+ * under pace, the weekly one under pace too. The host reads the file while it is under five minutes old.
+ */
+function stageQuota(): void {
+  const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+  const windows = { five_hour: { used: 31, resets: at(2 * 3_600_000) }, seven_day: { used: 47, resets: at(2.5 * 86_400_000) } }
+  writeFileSync(path.join(host.state, 'claude-usage.json'), JSON.stringify({ windows, fetched: Date.now() / 1000, source: 'statusline' }))
 }
 
 /** One turn of a Claude transcript, in the shapes Claude Code writes (the chat view reads this file). */
@@ -69,8 +79,11 @@ async function writeTranscript(prompt: string, steps: Step[]): Promise<void> {
 
 beforeAll(async () => {
   bins = testBinaries()
-  host = makeHost(bins, { hostName: 'workstation', fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
+  // Made-up quota readings for the footer's two bars per CLI: agy's rows here, Claude's file in `stageQuota`.
+  const agyUsage = ['Gemini 4 Neon\tFive-Hour Limit Remaining\t42%\t4h', 'Gemini 4 Neon\tWeekly Limit Remaining\t68%\t3d'].join('\n')
+  host = makeHost(bins, { hostName: 'workstation', agyUsage, listen: process.env.SHOTS_LISTEN, maxLifetime: process.env.SHOTS_HOLD ? '4h' : undefined, fakeClaudeEnv: { FAKECLAUDE_TRANSCRIPT: '1', FAKECLAUDE_BOX: '1' } })
   await host.start()
+  stageQuota() // before the app starts: the footer reads the quota when it connects, then once a minute
   projects = mkdtempSync(path.join(os.tmpdir(), 'amd-projects-'))
   mkdirSync(frames, { recursive: true })
   app = await launchApp({ state: host.state, home: host.home })
@@ -181,4 +194,17 @@ test('stage a run and take the README pictures', async () => {
   await settings.getByText('web-1', { exact: true }).first().waitFor({ timeout: 15_000 })
   await page.waitForTimeout(1200)
   await page.screenshot({ path: path.join(out, 'desktop-knowledge.png') })
-})
+
+  // The Android pictures are taken from a phone against this same run (`android/scripts/shots.sh`): SHOTS_HOLD=<dir> keeps the
+  // host up after the desktop pictures and writes a pairing link (for SHOTS_LISTEN, which the phone reaches by `adb reverse`)
+  // to <dir>/pair.link until <dir>/release exists.
+  const hold = process.env.SHOTS_HOLD
+  if (hold) {
+    const listen = process.env.SHOTS_LISTEN
+    if (!listen) throw new Error('SHOTS_HOLD needs SHOTS_LISTEN=127.0.0.1:<port>')
+    mkdirSync(hold, { recursive: true })
+    const pairing = await host.client().createPairing({ name: 'phone', ttlSeconds: 7200n, directUrl: `https://${listen}` })
+    writeFileSync(path.join(hold, 'pair.uri'), pairing.uri)
+    await until('the phone shots to finish', () => existsSync(path.join(hold, 'release')), 3 * 3_600_000)
+  }
+}, process.env.SHOTS_HOLD ? 4 * 3_600_000 : undefined)

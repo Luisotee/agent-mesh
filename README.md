@@ -75,6 +75,17 @@ The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) 
 
 ![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](docs/media/desktop-knowledge.png)
 
+The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer.
+
+<p align="center">
+<img src="docs/media/android-live.png" width="230" alt="Android: the live runs, with a plan waiting on you">
+<img src="docs/media/android-plan.png" width="230" alt="Android: a worker's plan with the Approve button">
+<img src="docs/media/android-chat.png" width="230" alt="Android: a worker's chat, with the model picker and the mic at the composer">
+<img src="docs/media/android-drawer.png" width="230" alt="Android: the drawer, with the projects, the agents and the quota bars of Claude and agy">
+</p>
+
+<sub>Taken on a phone against a throwaway daemon with a made-up run (`desktop/scripts/shots.sh`, `android/README.md` "Pictures for the README"); framed versions for sharing are in [`docs/media/promo/`](docs/media/promo/).</sub>
+
 Both apps are built from their folders (`desktop/README.md`, `android/README.md`): a deb, an AppImage, a Windows installer and zip (unsigned, so SmartScreen warns on the first run), and an Android APK. [`docs/releases.md`](docs/releases.md) has the runbook.
 
 ## Ways to use it
