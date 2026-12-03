@@ -26,6 +26,7 @@ public  final class GetCostResponse extends
     clis_ = emptyProtobufList();
     profiles_ = emptyProtobufList();
     plans_ = emptyProtobufList();
+    authors_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SCOPE_FIELD_NUMBER = 1;
@@ -1276,6 +1277,155 @@ public  final class GetCostResponse extends
   private void removePlans(int index) {
     ensurePlansIsMutable();
     plans_.remove(index);
+  }
+
+  public static final int AUTHORS_FIELD_NUMBER = 17;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary> authors_;
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary> getAuthorsList() {
+    return authors_;
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.AuthorCostSummaryOrBuilder> 
+      getAuthorsOrBuilderList() {
+    return authors_;
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  @java.lang.Override
+  public int getAuthorsCount() {
+    return authors_.size();
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary getAuthors(int index) {
+    return authors_.get(index);
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.AuthorCostSummaryOrBuilder getAuthorsOrBuilder(
+      int index) {
+    return authors_.get(index);
+  }
+  private void ensureAuthorsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary> tmp = authors_;
+    if (!tmp.isModifiable()) {
+      authors_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  private void setAuthors(
+      int index, dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAuthorsIsMutable();
+    authors_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  private void addAuthors(dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAuthorsIsMutable();
+    authors_.add(value);
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  private void addAuthors(
+      int index, dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAuthorsIsMutable();
+    authors_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  private void addAllAuthors(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary> values) {
+    ensureAuthorsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, authors_);
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  private void clearAuthors() {
+    authors_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+   * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+   */
+  private void removeAuthors(int index) {
+    ensureAuthorsIsMutable();
+    authors_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
@@ -2721,6 +2871,168 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary> getAuthorsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAuthorsList());
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    @java.lang.Override
+    public int getAuthorsCount() {
+      return instance.getAuthorsCount();
+    }/**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary getAuthors(int index) {
+      return instance.getAuthors(index);
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder setAuthors(
+        int index, dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary value) {
+      copyOnWrite();
+      instance.setAuthors(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder setAuthors(
+        int index, dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAuthors(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder addAuthors(dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary value) {
+      copyOnWrite();
+      instance.addAuthors(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder addAuthors(
+        int index, dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary value) {
+      copyOnWrite();
+      instance.addAuthors(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder addAuthors(
+        dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAuthors(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder addAuthors(
+        int index, dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAuthors(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder addAllAuthors(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary> values) {
+      copyOnWrite();
+      instance.addAllAuthors(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder clearAuthors() {
+      copyOnWrite();
+      instance.clearAuthors();
+      return this;
+    }
+    /**
+     * <pre>
+     * The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
+     * fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
+     */
+    public Builder removeAuthors(int index) {
+      copyOnWrite();
+      instance.removeAuthors(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -2763,11 +3075,14 @@ public  final class GetCostResponse extends
             dev.agentmesh.gen.agentmesh.v1.ProfileCost.class,
             "plans_",
             dev.agentmesh.gen.agentmesh.v1.PlanCost.class,
+            "authors_",
+            dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary.class,
           };
           java.lang.String info =
-              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\t\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\n\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
-              "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b";
+              "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u001b" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
