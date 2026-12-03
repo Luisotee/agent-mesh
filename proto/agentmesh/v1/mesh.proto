@@ -287,13 +287,29 @@ service MeshService {
   // Delete an ended run: its agents, messages, events, asks, queued prompts, pull-request marks and files on the host
   // (`runs/<id>/`: attachments, plans, reports), after the same worktree removal as StopRun (clean worktrees and branches
   // that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
-  // while an agent of the run has a process: stop the run first. There is no undo. A device only.
+  // while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
+  // one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
+  // `housekeeping.prune_ended_runs_days` (0: never). A device only.
   rpc DeleteRun(DeleteRunRequest) returns (DeleteRunResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_DEVICE]
       write: true
       cli: "delete-run"
       summary: "Delete an ended run and its agents, messages and files (work in git is never removed)"
+    };
+  }
+
+  // Delete an ended agent and the agents it started, all that have no process: their messages (sent and received), events,
+  // queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
+  // (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
+  // while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
+  // the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+  rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "delete-agent"
+      summary: "Delete an ended agent, the agents it started and their messages and files (work in git is never removed)"
     };
   }
 
@@ -2498,11 +2514,12 @@ message SendMessageRequest {
   // a newer task came since, after a done for the task, or for a second failed. Empty: the report answers your
   // current task. Only a plan, question, done or failed to your parent takes it.
   string re = 6;
-  // Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-  // The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-  // is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-  // told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-  // task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+  // Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+  // or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+  // sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+  // `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+  // a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+  // held and `mesh cancel-held` drops it.
   string after = 7;
   // Only for a task: what the agent is for from now on, when the task changes its job (`mesh send --about`). Without
   // it the agent keeps the about line it has, and the response says which (`about_note`).
@@ -2533,7 +2550,7 @@ message SendMessageResponse {
 message HeldTask {
   string id = 1;
   string run_id = 2;
-  // The task it waits for: a message id.
+  // The tasks it waits for: message ids, comma-separated (one, unless the send named several).
   string after = 3;
   // The agent it is for: its id.
   string to = 4;
@@ -3245,6 +3262,19 @@ message DeleteRunResponse {
   // What became of each agent's worktree: one that stayed (`branch_kept`, or a worktree not removed) holds work and is
   // still on disk, though the host no longer knows it.
   repeated WorktreeOutcome worktrees = 1;
+}
+
+message DeleteAgentRequest {
+  RequestMeta meta = 1;
+  // The agent, by name or id.
+  string agent = 2;
+}
+
+message DeleteAgentResponse {
+  // The agents deleted: the one asked and the ones it started, by name.
+  repeated string deleted = 1;
+  // What became of each one's worktree, as `DeleteRunResponse.worktrees` says.
+  repeated WorktreeOutcome worktrees = 2;
 }
 
 message WorktreeOutcome {

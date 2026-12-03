@@ -657,6 +657,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					d.archiveRetiredPass(ctx)
 					d.tmpSweepPass(ctx)
+					d.pruneEndedRunsPass(ctx)
 				})
 			}
 			select {

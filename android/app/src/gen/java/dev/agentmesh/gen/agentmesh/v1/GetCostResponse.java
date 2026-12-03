@@ -28,6 +28,7 @@ public  final class GetCostResponse extends
     plans_ = emptyProtobufList();
     authors_ = emptyProtobufList();
     askerVerdicts_ = emptyProtobufList();
+    deletedRuns_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SCOPE_FIELD_NUMBER = 1;
@@ -1576,6 +1577,166 @@ public  final class GetCostResponse extends
   private void removeAskerVerdicts(int index) {
     ensureAskerVerdictsIsMutable();
     askerVerdicts_.remove(index);
+  }
+
+  public static final int DELETED_RUNS_FIELD_NUMBER = 19;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> deletedRuns_;
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> getDeletedRunsList() {
+    return deletedRuns_;
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.DeletedRunCostOrBuilder> 
+      getDeletedRunsOrBuilderList() {
+    return deletedRuns_;
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  @java.lang.Override
+  public int getDeletedRunsCount() {
+    return deletedRuns_.size();
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.DeletedRunCost getDeletedRuns(int index) {
+    return deletedRuns_.get(index);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.DeletedRunCostOrBuilder getDeletedRunsOrBuilder(
+      int index) {
+    return deletedRuns_.get(index);
+  }
+  private void ensureDeletedRunsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> tmp = deletedRuns_;
+    if (!tmp.isModifiable()) {
+      deletedRuns_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void setDeletedRuns(
+      int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void addDeletedRuns(dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.add(value);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void addDeletedRuns(
+      int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void addAllDeletedRuns(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> values) {
+    ensureDeletedRunsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, deletedRuns_);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void clearDeletedRuns() {
+    deletedRuns_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void removeDeletedRuns(int index) {
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
@@ -3345,6 +3506,180 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> getDeletedRunsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getDeletedRunsList());
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    @java.lang.Override
+    public int getDeletedRunsCount() {
+      return instance.getDeletedRunsCount();
+    }/**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.DeletedRunCost getDeletedRuns(int index) {
+      return instance.getDeletedRuns(index);
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder setDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+      copyOnWrite();
+      instance.setDeletedRuns(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder setDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.setDeletedRuns(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+      copyOnWrite();
+      instance.addDeletedRuns(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+      copyOnWrite();
+      instance.addDeletedRuns(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(
+        dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addDeletedRuns(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addDeletedRuns(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addAllDeletedRuns(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> values) {
+      copyOnWrite();
+      instance.addAllDeletedRuns(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder clearDeletedRuns() {
+      copyOnWrite();
+      instance.clearDeletedRuns();
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder removeDeletedRuns(int index) {
+      copyOnWrite();
+      instance.removeDeletedRuns(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -3391,12 +3726,14 @@ public  final class GetCostResponse extends
             dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary.class,
             "askerVerdicts_",
             dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.class,
+            "deletedRuns_",
+            dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.class,
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u000b\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\f\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
               "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u001b" +
-              "\u0012\u001b";
+              "\u0012\u001b\u0013\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

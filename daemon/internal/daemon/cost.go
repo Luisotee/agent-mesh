@@ -1787,6 +1787,9 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	resp := buildCostReport(scope, tally, tokenTally, reviewed, resets, reviewers, verdicts)
 	resp.Authors = authorRows(authored)
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
+	if !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != "" {
+		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)
+	}
 	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
 		d.fillPlanPercents(ctx, resp.Plans)
 	}
@@ -2234,5 +2237,34 @@ func verdictRows(verdicts []*v1.Verdict) []*v1.VerdictCostSummary {
 		}
 		return out[i].Effort < out[j].Effort
 	})
+	return out
+}
+
+// deletedRunRows are the total rows of the deleted runs (`DeleteRun`) a report measures: the run asked for, or those whose
+// span (from its start to its newest event) meets the window, or all of them when there is none. Newest deleted first.
+func (d *Daemon) deletedRunRows(ctx context.Context, runID string, since, until time.Time) []*v1.DeletedRunCost {
+	all, err := d.store.Read(ctx).DeletedRuns()
+	if err != nil {
+		d.log.Warn("reading the deleted runs' totals", "err", err)
+		return nil
+	}
+	var out []*v1.DeletedRunCost
+	for _, dr := range all {
+		switch {
+		case runID != "":
+			if dr.RunId != runID {
+				continue
+			}
+		case !since.IsZero() || !until.IsZero():
+			end := dr.EndedAt.AsTime()
+			if dr.EndedAt == nil {
+				end = dr.DeletedAt.AsTime()
+			}
+			if !since.IsZero() && end.Before(since) || !until.IsZero() && dr.CreatedAt != nil && dr.CreatedAt.AsTime().After(until) {
+				continue
+			}
+		}
+		out = append(out, dr)
+	}
 	return out
 }

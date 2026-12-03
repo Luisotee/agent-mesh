@@ -425,6 +425,7 @@ message Event {
     HostOwnedChanged host_owned_changed = 49;
     SecretChanged secret_changed = 50;
     Deployed deployed = 51;
+    AgentsDeleted agents_deleted = 52;
   }
 }
 
@@ -647,6 +648,12 @@ message RunStopped {}
 // A run was deleted (`DeleteRun`): the run, its agents and messages are gone from the host. The event has the run's id and
 // is the only one of the run left; a client that was away reads it when it resumes, and drops what it holds of the run.
 message RunDeleted {}
+
+// Agents were deleted (`DeleteAgent`): the agent and the ones it started are gone from the host with their messages. The
+// event names them; a client drops what it holds of them.
+message AgentsDeleted {
+  repeated string agent_ids = 1;
+}
 
 // A run's quota reserve override changed (`mesh reserve on|off`).
 message ReserveChanged {

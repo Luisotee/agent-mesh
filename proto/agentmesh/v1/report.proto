@@ -199,6 +199,27 @@ message GetCostResponse {
   // The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
   // asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
   repeated VerdictCostSummary asker_verdicts = 18;
+  // The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+  // measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+  // `total_tokens` or any other row above: those read what the host still holds.
+  repeated DeletedRunCost deleted_runs = 19;
+}
+
+// What a deleted run cost, measured just before it was deleted.
+message DeletedRunCost {
+  string run_id = 1;
+  string title = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // The run's newest event: when it was last active.
+  google.protobuf.Timestamp ended_at = 4;
+  google.protobuf.Timestamp deleted_at = 5;
+  // The run's tokens over every CLI, as `GetCostResponse.total_tokens` and `total_read` count them.
+  int64 total_tokens = 6;
+  int64 total_read = 7;
+  // The run's Claude API-equivalent dollars (`GetCostResponse.usd`).
+  double usd = 8;
+  // Per CLI, as the run's own report gave them.
+  repeated CliCost clis = 9;
 }
 
 // AuthorCostSummary is what review said of the PRs that agents of one kind, model, tier and effort wrote. The author
