@@ -418,7 +418,12 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 				replaces = ref
 				if h, err := hostByRef(r, ref); err == nil {
 					replaces = h.Name
+					if h.HostId == p.HostID {
+						replaces = "" // the same host paired again: it stays the home
+					}
 				}
+			} else if !d.noKnowledgeYet(r) {
+				replaces = "this host's own store"
 			}
 		}
 	}
@@ -431,8 +436,11 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	listed := false
 	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
 		// Checked and added under one lock: two calls at once for the same host hold one prompt.
-		if !d.perms.addUnlessHeldHost(pp) {
+		switch d.perms.addUnlessHeldHost(pp, maxHeldPerAgent) {
+		case heldSameHost:
 			return failedPrecondition("a request of yours to pair host %s already waits for the user: wait for its answer", p.HostID)
+		case heldTooMany:
+			return failedPrecondition("%d requests of yours to pair a host already wait for the user: wait for their answers", maxHeldPerAgent)
 		}
 		listed = true
 		_, err := tx.AppendEvent(&v1.Event{RunId: pp.RunId, AgentId: pp.AgentId, Payload: &v1.Event_PermissionChanged{
@@ -461,6 +469,10 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	d.log.Info("a root asks to pair a host: held for the user", "agent", a.Name, "permission", pp.Id, "host", p.HostID, "knowledge_home", knowledgeHome)
 	return connect.NewResponse(&v1.AddHostResponse{PermissionId: pp.Id}), nil
 }
+
+// maxHeldPerAgent is how many pairing requests of one agent may wait for the user at once: each is a prompt and a
+// push notice, and a link is not checked with its host before it is held.
+const maxHeldPerAgent = 3
 
 // noKnowledgeYet reports a host with no knowledge store at all: `knowledge.home` unset and nothing stored here.
 func (d *Daemon) noKnowledgeYet(r store.Reader) bool {
