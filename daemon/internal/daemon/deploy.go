@@ -28,6 +28,9 @@ func (d *Daemon) RecordDeploy(ctx context.Context, req *connect.Request[v1.Recor
 	if err != nil {
 		return nil, err
 	}
+	if main := mainCheckout(top); main != "" {
+		top = main // a worker reports from its own worktree: the schedule names the repo's main checkout
+	}
 	runID := ""
 	if a := auth.ActorFrom(ctx); a != nil {
 		runID = a.RunId // an agent's report carries its run, so a schedule may be narrowed to one

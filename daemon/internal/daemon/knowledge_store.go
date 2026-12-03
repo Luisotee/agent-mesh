@@ -329,17 +329,18 @@ func auditNoteHost(name string) (string, bool) {
 // `knowledgeMaxAuditNote` with a fixed `about` and the default kinds. Nothing else is written through it: no other note, no
 // host, no deletion, no secret and no guidance. It returns refused when the actor or the name is not this case, so the
 // caller says its own refusal; "its own" is by name, the daemon records no audit task.
-func (d *Daemon) auditNoteCaller(ctx context.Context, r store.Reader, name string, refused error) (kcaller, error) {
+func (d *Daemon) auditNoteCaller(ctx context.Context, r store.Reader, name string, refused error) ([]string, error) {
 	a := auth.ActorFrom(ctx)
 	host, ok := auditNoteHost(name)
 	if a == nil || !ok || (a.Class != v1.ActorClass_ACTOR_CLASS_ROOT && a.Class != v1.ActorClass_ACTOR_CLASS_WORKER) {
-		return kcaller{}, refused
+		return nil, refused
 	}
 	who, err := d.knowledgeCaller(ctx, r, false) // the holder rule: a paid root or worker only
 	if err != nil {
-		return kcaller{}, err
+		return nil, err
 	}
 	var known bool
+	var kinds []string // the host's own: a note about a host is shown to the CLIs the host is
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{Name: host, Kind: who.kind}))
 		if err != nil {
@@ -349,20 +350,25 @@ func (d *Daemon) auditNoteCaller(ctx context.Context, r store.Reader, name strin
 			}
 			return err
 		}
-		known = len(resp.Msg.Hosts) > 0
+		if known = len(resp.Msg.Hosts) > 0; known {
+			kinds = resp.Msg.Hosts[0].Kinds
+		}
 		return nil
 	})
 	if err != nil {
-		return kcaller{}, err
+		return nil, err
 	}
 	if !forwarded {
 		h, herr := r.GetKnowledgeHost(host)
 		known = herr == nil && kindAllowed(h.Kinds, who.kind) // as the home's ListKnowledge answers a forwarded call
+		if known {
+			kinds = h.Kinds
+		}
 	}
 	if !known {
-		return kcaller{}, denied("no host %q in the knowledge store: an audit note is written for a host of it", host)
+		return nil, denied("no host %q in the knowledge store: an audit note is written for a host of it", host)
 	}
-	return who, nil
+	return kinds, nil
 }
 
 // withHome runs fn against the home host's client when the store is elsewhere, and reports ok=false (so the
@@ -812,13 +818,14 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 	name := strings.TrimSpace(m.Name)
 	if _, err := d.knowledgeCaller(ctx, r, true); err != nil {
 		// Not the user or the setup agent: an agent may still write its own `audit-<host>` note, in a smaller box.
-		if _, err := d.auditNoteCaller(ctx, r, name, err); err != nil {
+		kinds, err := d.auditNoteCaller(ctx, r, name, err)
+		if err != nil {
 			return nil, err
 		}
 		if len(m.Body) > knowledgeMaxAuditNote {
 			return nil, invalid("an audit note written by an agent is at most %d bytes of body", knowledgeMaxAuditNote)
 		}
-		m = &v1.SetKnowledgeNoteRequest{Meta: m.Meta, Name: name, About: knowledgeAuditAbout, Body: m.Body}
+		m = &v1.SetKnowledgeNoteRequest{Meta: m.Meta, Name: name, About: knowledgeAuditAbout, Body: m.Body, Kinds: kinds}
 	}
 	if !slugRE.MatchString(name) {
 		return nil, invalid("name %q: lowercase letters, digits and dashes", m.Name)
