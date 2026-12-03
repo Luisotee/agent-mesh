@@ -1217,6 +1217,32 @@ public  final class UpdateScheduleRequest extends
     catchUp_ = false;
   }
 
+  public static final int SECURITY_FIELD_NUMBER = 27;
+  private boolean security_;
+  /**
+   * <code>bool security = 27 [json_name = "security"];</code>
+   * @return The security.
+   */
+  @java.lang.Override
+  public boolean getSecurity() {
+    return security_;
+  }
+  /**
+   * <code>bool security = 27 [json_name = "security"];</code>
+   * @param value The security to set.
+   */
+  private void setSecurity(boolean value) {
+    
+    security_ = value;
+  }
+  /**
+   * <code>bool security = 27 [json_name = "security"];</code>
+   */
+  private void clearSecurity() {
+
+    security_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.UpdateScheduleRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2546,6 +2572,34 @@ public  final class UpdateScheduleRequest extends
       return this;
     }
 
+    /**
+     * <code>bool security = 27 [json_name = "security"];</code>
+     * @return The security.
+     */
+    @java.lang.Override
+    public boolean getSecurity() {
+      return instance.getSecurity();
+    }
+    /**
+     * <code>bool security = 27 [json_name = "security"];</code>
+     * @param value The security to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecurity(boolean value) {
+      copyOnWrite();
+      instance.setSecurity(value);
+      return this;
+    }
+    /**
+     * <code>bool security = 27 [json_name = "security"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecurity() {
+      copyOnWrite();
+      instance.clearSecurity();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.UpdateScheduleRequest)
   }
   @java.lang.Override
@@ -2589,13 +2643,14 @@ public  final class UpdateScheduleRequest extends
             "reviews_",
             "dailyLimit_",
             "catchUp_",
+            "security_",
           };
           java.lang.String info =
-              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0007\u0005\u0208\u0006\u0208\u0007\f\b\u0208\t\u0208\n" +
               "\f\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0208\u0010\u0208\u0011\u0208\u0012" +
               "\u0208\u0013\u0208\u0014\u0007\u0015\u0208\u0016\u0208\u0017\u021a\u0018\u0208\u0019" +
-              "\u0004\u001a\u0007";
+              "\u0004\u001a\u0007\u001b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

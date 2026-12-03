@@ -632,8 +632,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 			movedFrom, to.ParentId = to.ParentId, id
 		}
-		var asked *collectRef // the round this report answers, when it is a member's
-		var reTask string     // the task this report answers (a report to the sender's parent)
+		var asked *collectRef  // the round this report answers, when it is a member's
+		var reporter *v1.Agent // the sender, when it is an agent reporting `done` to its parent (a single reviewer's answer is recorded)
+		var reTask string      // the task this report answers (a report to the sender's parent)
 		if IsAgent(actor.Class) {
 			self, err := d.getAgent(t.Reader, actor.Id)
 			if err != nil {
@@ -642,6 +643,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			if to.Id == self.ParentId && isReport(req.Msg.Type) {
 				if asked, err = d.collectingRef(t.Reader, self, to); err != nil {
 					return err
+				}
+				if asked == nil && req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE {
+					reporter = self
 				}
 			}
 			if to.Id != self.ParentId && to.ParentId != self.Id && to.Id != self.PlannerId && to.Id != self.ExecutorId {
@@ -872,6 +876,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		out.AboutNote = note
 		if asked != nil {
 			if err := d.settleReport(t, asked, req.Msg.Type, req.Msg.Body); err != nil {
+				return err
+			}
+		} else if reporter != nil {
+			if err := recordSingleAnswer(t, reporter, to); err != nil {
 				return err
 			}
 		}
