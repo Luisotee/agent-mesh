@@ -49,7 +49,7 @@ private const val MAX_VOICE_MS = 15 * 60_000L
  * here is deleted at once. A recording (the host row's Record) holds the microphone, so the mic waits for it.
  */
 @Composable
-fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier, yieldToSend: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val recorder = remember { MicRecorder(context) }
@@ -125,7 +125,8 @@ fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit
             }
         }
         VoicePhase.Sending -> CircularProgressIndicator(modifier.size(20.dp).testTag("voice-sending"), strokeWidth = 2.dp)
-        VoicePhase.Idle -> IconButton(
+        // At the composer's right, where Send is once there is something to send: idle, the mic then gives the place up (it stays composed, so a message being recorded or written out is never lost).
+        VoicePhase.Idle -> if (!yieldToSend) IconButton(
             onClick = {
                 when {
                     RecordingHub.busy -> onError("A recording is running: it holds the microphone.")
