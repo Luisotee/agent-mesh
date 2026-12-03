@@ -140,8 +140,8 @@ function UsageOf({ host }: { host: HostRuntime }) {
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div className="flex flex-col gap-0.5">
             <p className="font-medium">An effort a tier asks for is not offered by a model of its chain</p>
-            {effortProblems.map((p) => (
-              <p key={p} className="text-xs text-muted-foreground">{p}</p>
+            {effortProblems.map((p, i) => (
+              <p key={`${i}:${p}`} className="text-xs text-muted-foreground">{p}</p>
             ))}
           </div>
         </div>

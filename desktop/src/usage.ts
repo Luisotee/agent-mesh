@@ -169,10 +169,10 @@ export function usageView(u: GetUsageResponse): UsageView {
   }
 }
 
-/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. */
+/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which the bar's elapsed mark already shows. */
 function paceText(p: string): string {
   if (p === 'ahead') return 'Running ahead of the window: it would hit the limit before the reset'
-  if (p === 'under') return 'Under pace for the window'
+  if (p === 'under') return ''
   return p
 }
 
