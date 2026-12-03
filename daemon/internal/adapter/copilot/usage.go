@@ -21,14 +21,18 @@ type Call struct {
 	Input, Read, Write int64
 	// Output is the tokens the model wrote (Copilot's `outputTokens`; its reasoning tokens are part of it).
 	Output int64
+	// Premium is the call's premium-request multiplier (Copilot's `cost`: 1 for a base model, more for a model billed
+	// at a higher rate; 0 when the record has none, which a free model's may).
+	Premium float64
 }
 
 type usageRecord struct {
-	Model            string `json:"model"`
-	InputTokens      int64  `json:"inputTokens"`
-	OutputTokens     int64  `json:"outputTokens"`
-	CacheReadTokens  int64  `json:"cacheReadTokens"`
-	CacheWriteTokens int64  `json:"cacheWriteTokens"`
+	Model            string  `json:"model"`
+	InputTokens      int64   `json:"inputTokens"`
+	OutputTokens     int64   `json:"outputTokens"`
+	CacheReadTokens  int64   `json:"cacheReadTokens"`
+	CacheWriteTokens int64   `json:"cacheWriteTokens"`
+	Cost             float64 `json:"cost"`
 }
 
 // SessionCalls reads every model call of a session from its events.jsonl, oldest first (nil when there is no file).
@@ -75,7 +79,7 @@ func usageCall(line []byte) (Call, bool) {
 		return Call{}, false
 	}
 	return Call{ID: ev.ID, Time: at, Model: u.Model, Input: max(0, u.InputTokens-u.CacheReadTokens-u.CacheWriteTokens),
-		Read: u.CacheReadTokens, Write: u.CacheWriteTokens, Output: u.OutputTokens}, true
+		Read: u.CacheReadTokens, Write: u.CacheWriteTokens, Output: u.OutputTokens, Premium: u.Cost}, true
 }
 
 // RecentSessions lists the sessions whose events.jsonl was written at or after since (all when zero).

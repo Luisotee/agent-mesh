@@ -2052,7 +2052,11 @@ type SessionStarted struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// "startup", "resume", "clear", "compact".
-	Source        string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// The model and the effort the CLI says it runs on, when it says (Claude Code's SessionStart `model` and the hook's
+	// `effort.level`): what an agent started on "the CLI's default" really runs on.
+	Model         string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Effort        string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2101,10 +2105,26 @@ func (x *SessionStarted) GetSource() string {
 	return ""
 }
 
+func (x *SessionStarted) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *SessionStarted) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
 type TurnStarted struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The turn began with a mesh doorbell (`📬 [mesh]`), not text the user typed. False when unknown.
-	ByMesh        bool `protobuf:"varint,1,opt,name=by_mesh,json=byMesh,proto3" json:"by_mesh,omitempty"`
+	ByMesh bool `protobuf:"varint,1,opt,name=by_mesh,json=byMesh,proto3" json:"by_mesh,omitempty"`
+	// The effort the CLI says the turn runs at, when it says (a `/effort` change shows here).
+	Effort        string `protobuf:"bytes,2,opt,name=effort,proto3" json:"effort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2144,6 +2164,13 @@ func (x *TurnStarted) GetByMesh() bool {
 		return x.ByMesh
 	}
 	return false
+}
+
+func (x *TurnStarted) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
 }
 
 // Something happened in a turn (a tool ran); keeps the agent from reading as unknown.
@@ -2237,7 +2264,10 @@ func (x *NeedsInput) GetReason() string {
 }
 
 type TurnEnded struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The model that wrote the turn's last reply, when the adapter can read it (Claude's transcript): a `/model` change
+	// shows here, not in the session's start.
+	Model         string `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2270,6 +2300,13 @@ func (x *TurnEnded) ProtoReflect() protoreflect.Message {
 // Deprecated: Use TurnEnded.ProtoReflect.Descriptor instead.
 func (*TurnEnded) Descriptor() ([]byte, []int) {
 	return file_agentmesh_adapter_v1_adapter_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *TurnEnded) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
 }
 
 type Compacting struct {
@@ -2763,19 +2800,23 @@ const file_agentmesh_adapter_v1_adapter_proto_rawDesc = "" +
 	"\frate_limited\x18\x13 \x01(\v2!.agentmesh.adapter.v1.RateLimitedH\x00R\vrateLimited\x12C\n" +
 	"\vturn_failed\x18\x14 \x01(\v2 .agentmesh.adapter.v1.TurnFailedH\x00R\n" +
 	"turnFailedB\x06\n" +
-	"\x04kind\"G\n" +
+	"\x04kind\"u\n" +
 	"\x0eSessionStarted\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
-	"\x06source\x18\x02 \x01(\tR\x06source\"&\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x14\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\x04 \x01(\tR\x06effort\">\n" +
 	"\vTurnStarted\x12\x17\n" +
-	"\aby_mesh\x18\x01 \x01(\bR\x06byMesh\"\"\n" +
+	"\aby_mesh\x18\x01 \x01(\bR\x06byMesh\x12\x16\n" +
+	"\x06effort\x18\x02 \x01(\tR\x06effort\"\"\n" +
 	"\bActivity\x12\x16\n" +
 	"\x06detail\x18\x01 \x01(\tR\x06detail\"$\n" +
 	"\n" +
 	"NeedsInput\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason\"\v\n" +
-	"\tTurnEnded\"\f\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"!\n" +
+	"\tTurnEnded\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\"\f\n" +
 	"\n" +
 	"Compacting\"&\n" +
 	"\fSessionEnded\x12\x16\n" +

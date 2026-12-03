@@ -550,7 +550,7 @@ func (d *Daemon) awaitAddHost(actor *v1.Actor, a *v1.Agent, pp *pendingPermissio
 	d.tellRoot(a, text)
 }
 
-// tellRoot sends the daemon's info to an agent and rings it. A failure is only logged: the outcome is in the log too.
+// tellRoot sends the daemon's info to an agent and rings it (a pairing request's outcome, a host that went unreachable). A failure is only logged: the outcome is in the log too.
 func (d *Daemon) tellRoot(a *v1.Agent, text string) {
 	var told *v1.Message
 	err := d.store.Write(context.Background(), meshdActor, "", func(tx *store.Tx) error {
@@ -562,7 +562,7 @@ func (d *Daemon) tellRoot(a *v1.Agent, text string) {
 		return err
 	})
 	if err != nil {
-		d.log.Warn("could not tell a root the outcome of its pairing request", "agent", a.Name, "err", err, "text", text)
+		d.log.Warn("could not tell a root", "agent", a.Name, "err", err, "text", text)
 		return
 	}
 	if told != nil && d.notify != nil {

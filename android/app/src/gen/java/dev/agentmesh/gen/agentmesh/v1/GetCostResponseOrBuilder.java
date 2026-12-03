@@ -268,4 +268,33 @@ public interface GetCostResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.AuthorCostSummary authors = 17 [json_name = "authors"];</code>
    */
   int getAuthorsCount();
+
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> 
+      getAskerVerdictsList();
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary getAskerVerdicts(int index);
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  int getAskerVerdictsCount();
 }

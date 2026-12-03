@@ -234,6 +234,8 @@ type costCall struct {
 	output int64
 	usd    float64 // used for paid OpenCode calls; Claude prices via claudeCallCost
 	cli    string  // "agy", "opencode" or "copilot"; empty is Claude
+	// premium is a Copilot call's premium-request multiplier.
+	premium float64
 }
 
 type claudeSessionInfo struct {
@@ -468,6 +470,8 @@ type runWindow struct {
 	reviews  []reviewTaskRecord
 	verdicts []verdictRecord
 	authored []authorRound
+	// askerVerdicts are the verdicts on askers' answers to plain questions (kind question asks), kept apart from a review's.
+	askerVerdicts []verdictRecord
 }
 
 func phaseLabel(p v1.AgentPhase) string {
@@ -684,6 +688,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 		// Collect review tasks and verdicts from Asks, plus manual `Review (read-only)` tasks from MessageSent.
 		var reviews []reviewTaskRecord
 		var verdicts []verdictRecord
+		var askerVerdicts []verdictRecord
 		var authored []authorRound
 		var owners map[string]*v1.Agent
 		ownersOf := func() map[string]*v1.Agent {
@@ -696,6 +701,16 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 		askReviewByAgent := map[string]bool{}
 
 		for _, ask := range runAsks {
+			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION {
+				for _, v := range ask.Verdicts {
+					vat := ask.CreatedAt.AsTime()
+					if v.At != nil {
+						vat = v.At.AsTime()
+					}
+					askerVerdicts = append(askerVerdicts, verdictRecord{at: vat, verdict: v})
+				}
+				continue
+			}
 			if ask.Kind != v1.AskKind_ASK_KIND_REVIEW {
 				continue
 			}
@@ -759,15 +774,16 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 		}
 
 		w := &runWindow{
-			start:    start,
-			end:      winEnd,
-			stopped:  stopped,
-			rootName: rootName,
-			cwds:     rootCwds,
-			resets:   resets,
-			reviews:  reviews,
-			verdicts: verdicts,
-			authored: authored,
+			start:         start,
+			end:           winEnd,
+			stopped:       stopped,
+			rootName:      rootName,
+			cwds:          rootCwds,
+			resets:        resets,
+			reviews:       reviews,
+			verdicts:      verdicts,
+			authored:      authored,
+			askerVerdicts: askerVerdicts,
 		}
 		windows[run.Id] = w
 
@@ -1017,6 +1033,7 @@ type tallyBucket struct {
 	cw1         int64
 	usd         float64
 	providerUSD float64
+	premium     float64 // Copilot's premium requests: the sum of its calls' multipliers
 	ctx         int64
 	plan        float64
 	exec        float64
@@ -1158,6 +1175,7 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 	if sub {
 		ab.subUSD += usd
 		ab.providerUSD += providerUSD
+		ab.premium += call.premium
 		// The subagent's tokens are the agent's work: they count in its total, so agent rows add up to total_tokens.
 		// Its calls, context and cold flags stay out of the agent's row, as its dollars do (sub $).
 		ab.input += call.input
@@ -1174,6 +1192,7 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 		b.calls++
 		b.usd += usd
 		b.providerUSD += providerUSD
+		b.premium += call.premium
 		b.ctx += ctx
 		b.input += call.input
 		b.w5 += call.w5
@@ -1668,7 +1687,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 			rawCalls := copilot.SessionCalls(env, sess)
 			calls := make([]costCall, len(rawCalls))
 			for i, rc := range rawCalls {
-				calls[i] = costCall{id: rc.ID, t: rc.Time, model: rc.Model, cli: "copilot", input: rc.Input, w5: rc.Write, read: rc.Read, output: rc.Output}
+				calls[i] = costCall{id: rc.ID, t: rc.Time, model: rc.Model, cli: "copilot", input: rc.Input, w5: rc.Write, read: rc.Read, output: rc.Output, premium: rc.Premium}
 			}
 			mine := segments[sess]
 			place := func(c costCall) *placedCall {
@@ -1708,7 +1727,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	var resets int32
 	reviewers := map[string]map[string]string{} // pr -> who -> kind
-	var verdicts []*v1.Verdict
+	var verdicts, askerVerdicts []*v1.Verdict
 	var authored []authorRound // the rounds and verdicts of the window, each verdict as it is within it
 
 	for rid, w := range windows {
@@ -1731,6 +1750,11 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 		for _, vr := range w.verdicts {
 			if withinWindow(vr.at, since, until) {
 				verdicts = append(verdicts, vr.verdict)
+			}
+		}
+		for _, vr := range w.askerVerdicts {
+			if withinWindow(vr.at, since, until) {
+				askerVerdicts = append(askerVerdicts, vr.verdict)
 			}
 		}
 		for _, ar := range w.authored {
@@ -1762,6 +1786,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	resp := buildCostReport(scope, tally, tokenTally, reviewed, resets, reviewers, verdicts)
 	resp.Authors = authorRows(authored)
+	resp.AskerVerdicts = verdictRows(askerVerdicts)
 	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
 		d.fillPlanPercents(ctx, resp.Plans)
 	}
@@ -1795,6 +1820,7 @@ func (b *tallyBucket) merge(o *tallyBucket) {
 	b.cw1 += o.cw1
 	b.usd += o.usd
 	b.providerUSD += o.providerUSD
+	b.premium += o.premium
 	b.ctx += o.ctx
 	b.plan += o.plan
 	b.exec += o.exec
@@ -1835,7 +1861,7 @@ var cliBasis = map[string]string{
 	"claude":   "exact: the API usage Claude Code records for each call (input, cache writes by TTL, cache reads, output)",
 	"opencode": "exact as the provider reports it to OpenCode (reasoning counts as output); its $ is what the provider reported, not an API-price estimate",
 	"agy":      "as agy records each step: no cache-write split, so cache writes sit in input; read it as an estimate",
-	"copilot":  "as Copilot reports each call (input without its cached tokens, cache reads and writes, output with reasoning); no price: it bills premium requests per call, so the call count is its cost",
+	"copilot":  "as Copilot reports each call (input without its cached tokens, cache reads and writes, output with reasoning); no dollar price: it bills premium requests, each call counting its model's multiplier (`premium_requests`, the `≈ $` column reads `N req`)",
 }
 
 func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[string]map[string]bool,
@@ -1978,20 +2004,21 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 			outPerCall = b.output / b.calls
 		}
 		byModel = append(byModel, &v1.ModelPhaseCost{
-			Model:       mp.model,
-			Phase:       mp.phase,
-			Effort:      mp.effort,
-			Calls:       b.calls,
-			Usd:         round2(b.usd),
-			ProviderUsd: round2(b.providerUSD),
-			CtxPerCall:  ctxPerCall,
-			OutPerCall:  outPerCall,
-			Input:       b.input,
-			W1:          b.w1,
-			W5:          b.w5,
-			Read:        b.read,
-			Output:      b.output,
-			Total:       b.tokens(),
+			Model:           mp.model,
+			Phase:           mp.phase,
+			Effort:          mp.effort,
+			Calls:           b.calls,
+			Usd:             round2(b.usd),
+			ProviderUsd:     round2(b.providerUSD),
+			PremiumRequests: round2(b.premium),
+			CtxPerCall:      ctxPerCall,
+			OutPerCall:      outPerCall,
+			Input:           b.input,
+			W1:              b.w1,
+			W5:              b.w5,
+			Read:            b.read,
+			Output:          b.output,
+			Total:           b.tokens(),
 		})
 	}
 	sort.Slice(byModel, func(i, j int) bool {
@@ -2026,7 +2053,7 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 		}
 		clis = append(clis, &v1.CliCost{
 			Cli: cli, Calls: b.calls, Input: b.input, W1: b.w1, W5: b.w5, Read: b.read, Output: b.output,
-			Total: b.tokens(), Basis: cliBasis[cli], Usd: round2(cliUSD),
+			Total: b.tokens(), Basis: cliBasis[cli], Usd: round2(cliUSD), PremiumRequests: round2(b.premium),
 		})
 		totalTokens += b.tokens()
 		totalRead += b.read

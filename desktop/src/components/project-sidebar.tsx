@@ -32,6 +32,7 @@ import { showUsage, SidebarFooter } from './sidebar-footer'
 import { cliKinds, cliName, hostClis } from '@/cli'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
+import { shownEffort, shownModel } from '../models'
 import { WaitingList } from './waiting-list'
 
 const NO_HIDDEN: Record<string, string[]> = {}
@@ -720,7 +721,7 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         <Chips className="mt-0.5 flex-wrap">
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}
-          <ModelBadge kind={a.kind} model={a.model} effort={a.effort} effortInTip iconClassName="size-3" />
+          <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} effortInTip iconClassName="size-3" />
         </Chips>
       </span>
     </button>

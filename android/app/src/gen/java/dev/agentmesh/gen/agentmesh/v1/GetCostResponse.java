@@ -27,6 +27,7 @@ public  final class GetCostResponse extends
     profiles_ = emptyProtobufList();
     plans_ = emptyProtobufList();
     authors_ = emptyProtobufList();
+    askerVerdicts_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SCOPE_FIELD_NUMBER = 1;
@@ -1426,6 +1427,155 @@ public  final class GetCostResponse extends
   private void removeAuthors(int index) {
     ensureAuthorsIsMutable();
     authors_.remove(index);
+  }
+
+  public static final int ASKER_VERDICTS_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> askerVerdicts_;
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> getAskerVerdictsList() {
+    return askerVerdicts_;
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.VerdictCostSummaryOrBuilder> 
+      getAskerVerdictsOrBuilderList() {
+    return askerVerdicts_;
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  @java.lang.Override
+  public int getAskerVerdictsCount() {
+    return askerVerdicts_.size();
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary getAskerVerdicts(int index) {
+    return askerVerdicts_.get(index);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.VerdictCostSummaryOrBuilder getAskerVerdictsOrBuilder(
+      int index) {
+    return askerVerdicts_.get(index);
+  }
+  private void ensureAskerVerdictsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> tmp = askerVerdicts_;
+    if (!tmp.isModifiable()) {
+      askerVerdicts_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void setAskerVerdicts(
+      int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void addAskerVerdicts(dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.add(value);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void addAskerVerdicts(
+      int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void addAllAskerVerdicts(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> values) {
+    ensureAskerVerdictsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, askerVerdicts_);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void clearAskerVerdicts() {
+    askerVerdicts_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void removeAskerVerdicts(int index) {
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
@@ -3033,6 +3183,168 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> getAskerVerdictsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAskerVerdictsList());
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    @java.lang.Override
+    public int getAskerVerdictsCount() {
+      return instance.getAskerVerdictsCount();
+    }/**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary getAskerVerdicts(int index) {
+      return instance.getAskerVerdicts(index);
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder setAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+      copyOnWrite();
+      instance.setAskerVerdicts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder setAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAskerVerdicts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+      copyOnWrite();
+      instance.addAskerVerdicts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+      copyOnWrite();
+      instance.addAskerVerdicts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(
+        dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAskerVerdicts(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAskerVerdicts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAllAskerVerdicts(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> values) {
+      copyOnWrite();
+      instance.addAllAskerVerdicts(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder clearAskerVerdicts() {
+      copyOnWrite();
+      instance.clearAskerVerdicts();
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder removeAskerVerdicts(int index) {
+      copyOnWrite();
+      instance.removeAskerVerdicts(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -3077,12 +3389,14 @@ public  final class GetCostResponse extends
             dev.agentmesh.gen.agentmesh.v1.PlanCost.class,
             "authors_",
             dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary.class,
+            "askerVerdicts_",
+            dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.class,
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\n\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u000b\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
               "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u001b" +
-              "";
+              "\u0012\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

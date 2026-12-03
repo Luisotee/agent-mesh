@@ -325,6 +325,16 @@ func (d *Daemon) quietToType(ctx context.Context, a *v1.Agent) (bool, error) {
 // session restarted with source compact).
 func noteHookEvents(a *v1.Agent, evs []*adapterv1.AgentEvent, now time.Time) {
 	for _, ev := range evs {
+		// What the CLI says it runs on (observed_model, observed_effort): the newest word of any event that has one.
+		if ss := ev.GetSessionStarted(); ss != nil {
+			a.ObservedModel, a.ObservedEffort = orKeep(ss.Model, a.ObservedModel), orKeep(ss.Effort, a.ObservedEffort)
+		}
+		if ts := ev.GetTurnStarted(); ts != nil {
+			a.ObservedEffort = orKeep(ts.Effort, a.ObservedEffort)
+		}
+		if te := ev.GetTurnEnded(); te != nil {
+			a.ObservedModel = orKeep(te.Model, a.ObservedModel)
+		}
 		if ts := ev.GetTurnStarted(); ts != nil {
 			a.LastTurnByMesh = ts.ByMesh
 		}
@@ -672,4 +682,12 @@ func (d *Daemon) contextPass(ctx context.Context) {
 		}
 	}
 	d.autoReset(ctx)
+}
+
+// orKeep is s, or old when s is empty.
+func orKeep(s, old string) string {
+	if s == "" {
+		return old
+	}
+	return s
 }

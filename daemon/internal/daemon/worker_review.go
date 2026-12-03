@@ -270,20 +270,52 @@ func worktreeBranch(_ context.Context, a *v1.Agent) string {
 	return headBranch(a.Worktree) // the HEAD file: one reader for this, the agents list, check and the stack (branch.go)
 }
 
+// modelSequenceMax is how many single reviewers (one model after another) a worker may ask of one head of its PR:
+// they are one round together (`workerRoundsUsed`), and a third is where a PR that needs more asks its parent.
+const modelSequenceMax = 3
+
 // workerRoundsUsed is how many reviews of the PR count against a worker's ceiling: the answered rounds (any
 // caller's, any run: rounds are the PR's) and the single reviewers the worker asked, which have no round to
-// count. The ask named except is left out (the one being described).
+// count. The single reviewers the worker asked of one head are a sequence of models over the same code and count as
+// one round together (a second model is not a second round: `workerCeiling` lets one join). The ask named except is
+// left out (the one being described).
 func workerRoundsUsed(r store.Reader, callerID, pr, except string) (int, error) {
 	all, err := r.PRAsks(pr)
 	if err != nil {
 		return 0, err
 	}
 	n := 0
+	sequences := map[string]bool{} // the heads a single reviewer of the worker's is counted at
 	for _, a := range all {
 		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Id == except || a.Security || a.RelayStep > 0 { // a security review and a relay step are no round
 			continue
 		}
-		if a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 || !a.Collected && a.CallerId == callerID && !gaveNoReview(r, a) {
+		switch {
+		case a.Collected:
+			if a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 {
+				n++
+			}
+		case a.CallerId == callerID && !gaveNoReview(r, a):
+			if !sequences[a.Head] {
+				sequences[a.Head] = true
+				n++
+			}
+		}
+	}
+	return n, nil
+}
+
+// singleSequenceAt is how many single reviewers the worker has asked of this head that count (one that gave no review
+// and will not does not): the models of a sequence so far.
+func singleSequenceAt(r store.Reader, callerID, pr, head string) (int, error) {
+	all, err := r.PRAsks(pr)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, a := range all {
+		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Collected && !a.Security && a.RelayStep == 0 && a.CallerId == callerID &&
+			a.Head == head && !gaveNoReview(r, a) {
 			n++
 		}
 	}
@@ -331,8 +363,9 @@ func openRound(r store.Reader, pr, except string) (*v1.Ask, error) {
 
 // workerCeiling refuses a worker's round past `review.rounds.<size>`: the daemon's cap, not the author's; the
 // root may still run one. A round is also refused while another of the PR is open, or two asked together would
-// both pass the count of the finished ones. A relay step skips the count (relay).
-func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.RequestMeta, pr *prInfo, size string, relay bool) error {
+// both pass the count of the finished ones. A relay step skips the count (relay). A single reviewer (single) of a head
+// that already has one of the worker's joins that sequence of models, one round, up to `modelSequenceMax`.
+func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.RequestMeta, pr *prInfo, size string, relay, single bool) error {
 	if d.selfWorker(r, actor) == nil {
 		return nil
 	}
@@ -357,6 +390,21 @@ func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.Request
 	used, err := workerRoundsUsed(r, actor.Id, pr.URL, "")
 	if err != nil {
 		return err
+	}
+	if single && used >= max {
+		// The reviewers of this head so far are one counted round: another model joins it, up to the sequence's end.
+		seq, err := singleSequenceAt(r, actor.Id, pr.URL, pr.Head)
+		if err != nil {
+			return err
+		}
+		if seq > 0 && seq < modelSequenceMax {
+			return nil
+		}
+		if seq >= modelSequenceMax {
+			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+				"PR #%d has had %d single reviewers of this head, a sequence's most: judge what they said, fix what you agree with and "+
+					"report `done`; your parent decides on more", pr.Number, seq))
+		}
 	}
 	if used >= max {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(

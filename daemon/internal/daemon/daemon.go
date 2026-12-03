@@ -159,6 +159,7 @@ type Daemon struct {
 	archiveTold  sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
 	archiveRetry sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
 
+	remoteDown     sync.Map       // paired host's row id -> time.Time: a host unreachable past `hosts.unreachable_after`; its mirrors read as unknown (remote.go)
 	remoteSpawnsMu sync.Mutex     // guards remoteSpawns
 	remoteSpawns   map[string]int // local run id -> remote spawns in flight (remote.go)
 	bgMu           sync.Mutex     // guards bgClosed: no goBG once close() waits
