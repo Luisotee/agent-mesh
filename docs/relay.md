@@ -117,7 +117,7 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
 ## Deploying `mesh-relay` to a VPS
 
 1. **Build or prepare the artifact locally:**
-   - Binary: run `daemon/packaging/relay/build-arm64.sh` to produce `daemon/bin/mesh-relay-linux-arm64` (~10 MB static binary), or use `daemon/packaging/relay/Dockerfile` + `daemon/packaging/relay/compose.yaml` via Dockge.
+   - Binary: a release archive's `bin/mesh-relay` (`scripts/release.sh` builds `linux/amd64` and `linux/arm64`, `docs/releases.md`), or `daemon/packaging/relay/build-arm64.sh` for `daemon/bin/mesh-relay-linux-arm64` (~10 MB static binary), or `daemon/packaging/relay/Dockerfile` + `daemon/packaging/relay/compose.yaml` via Dockge.
 2. **Generate the relay shared secret** (keep mode `0600`). Keep it, and the Tailscale key below, in a folder of your own (`~/.config/agent-mesh-relay/`), never in `~/.config/agent-mesh`, which is the installer's and links into the installed `share/`:
    ```bash
    ./mesh-relay --gen-token > relay.token
@@ -143,3 +143,12 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
    mesh --state "$HOME/.local/state/agent-mesh-daemon" pair --name "phone"
    ```
 6. **Monitoring:** point uptime-kuma at `https://relay.example.com/healthz`.
+
+## Moving the relay or the knowledge home
+
+Moving `mesh-relay`, or the daemon that holds the knowledge store and secrets, to another server keeps every token if the identities move with it; only the addresses change.
+
+- **The relay:** copy its shared secret (`--token-file`) to the new server. Per-device relay tokens are an HMAC of that secret ("Client relay tokens"), so they stay valid. Make a new TLS certificate for the new address and rebuild each daemon's `SSL_CERT_FILE` bundle (the system CAs plus that certificate; keep the old one in it while a rollback is possible). Keep the old relay running until the new one is verified.
+- **The home daemon:** stop it, then copy its whole state dir (without `meshd.sock`, `meshd.lock` and `term/`) and start the new one on the copy. `daemon.id`, `tls.{crt,key}` (the pinned fingerprint), `secrets.key` and `meshd.db` carry the host's identity, the store and the sealed secrets. systemd's `%S` is `~/.config` on systemd 249 and `~/.local/state` on newer ones, so the unit's `--state` path may differ between the two servers. Copy the home user's `~/.ssh/known_hosts` too: `mesh ssh --sudo` checks host keys there, and every program a secret's policy allows (`--allow`) must be at the same path.
+- **Order:** `mesh ssh` and `mesh with-host` sign at the home, so a copy made over them breaks the moment the old home stops. Open both connections first (or use a plain ssh key) and stop the old home from inside the copying session.
+- **Re-pair:** a host link keeps the `relay_tcp` it was paired over, and an app keeps its `rtcp`, so each one that reaches a moved relay pairs again (`mesh pair --for-host --owned` on the home, `mesh host add --uri` on the other host; `mesh pair` for an app), and `knowledge.home` follows the link's name. A direct or Tailscale route is not affected.
