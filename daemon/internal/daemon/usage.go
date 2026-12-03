@@ -96,6 +96,7 @@ type agyReserveHit struct {
 	label     string
 	// reviewsOnly: the row is under its reserve but past the reviews-only line, so only a reviewer may start on it.
 	reviewsOnly bool
+	reviewsKey  string // the setting that holds the reviews-only line, when reviewsOnly
 	weekly      bool
 	// line is the percent used the row was held at (its reserve, or the reviews-only line).
 	line float64
@@ -197,16 +198,59 @@ func (d *Daemon) reserveLimits(r store.Reader, kind string) reserveLimits {
 	}
 	if kind == "claude" || kind == "agy" {
 		l.reviews = d.percentSetting(r, "quota_reviews_only."+kind, 100)
+		l.reviewsKey = "quota_reviews_only." + kind
+		if entries, err := d.settingStrings(r, "quota_reviews_only.models"); err == nil {
+			for _, e := range entries {
+				if k, m, at, err := settings.ParseReviewsOnlyModel(e); err == nil && k == kind {
+					l.models = append(l.models, modelLine{match: m, at: at})
+				}
+			}
+		}
 	}
 	return l
 }
 
 type reserveLimits struct {
 	short, weekly, reviews float64
+	// reviewsKey names the setting `reviews` came from, for a message.
+	reviewsKey string
+	// models are the reviews-only lines of single models (`quota_reviews_only.models`), which forModel applies.
+	models []modelLine
 }
 
-// off reports there is nothing to enforce: no reserve on any window and no reviews-only line.
-func (l reserveLimits) off() bool { return l.short >= 100 && l.weekly >= 100 && l.reviews >= 100 }
+// modelLine is one model's reviews-only line: `match` (lower case) is a part of the model's id or display name.
+type modelLine struct {
+	match string
+	at    float64
+}
+
+// forModel is the limits for one model: its own reviews-only line in place of the CLI's, when `quota_reviews_only.models`
+// names it (a part of any of `names`, the longest part wins).
+func (l reserveLimits) forModel(names ...string) reserveLimits {
+	best := -1
+	for i, m := range l.models {
+		for _, n := range names {
+			if strings.Contains(strings.ToLower(n), m.match) && (best < 0 || len(m.match) > len(l.models[best].match)) {
+				best = i
+			}
+		}
+	}
+	if best >= 0 {
+		l.reviews, l.reviewsKey = l.models[best].at, "quota_reviews_only.models"
+	}
+	l.models = nil
+	return l
+}
+
+// off reports there is nothing to enforce: no reserve on any window and no reviews-only line (a model's included).
+func (l reserveLimits) off() bool {
+	for _, m := range l.models {
+		if m.at < 100 {
+			return false
+		}
+	}
+	return l.short >= 100 && l.weekly >= 100 && l.reviews >= 100
+}
 
 // stopLine is the percent used at which a window takes no new work of any sort: its reserve.
 func (l reserveLimits) stopLine(weekly bool) float64 {
@@ -795,6 +839,7 @@ func (d *Daemon) agyModelAtReserve(ctx context.Context, model, effort string, li
 }
 
 func agyHitOf(rows []agy.UsageRow, fetchedAt, now time.Time, id, disp string, lim reserveLimits, reviewer bool) *agyReserveHit {
+	lim = lim.forModel(id, disp)
 	q, line, ro, ok := agyRowHit(liveAgyRows(agy.ModelRows(id, disp, rows), fetchedAt, now), lim, reviewer)
 	if !ok {
 		return nil
@@ -807,6 +852,7 @@ func agyHitOf(rows []agy.UsageRow, fetchedAt, now time.Time, id, disp string, li
 		display:     disp,
 		label:       q.Label,
 		reviewsOnly: ro,
+		reviewsKey:  lim.reviewsKey,
 		weekly:      q.Weekly(),
 		line:        line,
 	}
@@ -835,6 +881,7 @@ type claudeHit struct {
 	used, line  float64
 	resets      string
 	reviewsOnly bool
+	reviewsKey  string // the setting that holds the reviews-only line, when reviewsOnly
 }
 
 // claudeAtReserve is the window of a Claude model's at its line for this sort of work: one at its reserve outranks
@@ -843,6 +890,7 @@ func (d *Daemon) claudeAtReserve(ctx context.Context, model string, lim reserveL
 	if lim.off() {
 		return claudeHit{}, false
 	}
+	lim = lim.forModel(model)
 	snap := d.claudeUsage(ctx, network, false)
 	if snap == nil {
 		return claudeHit{}, false
@@ -862,7 +910,7 @@ func (d *Daemon) claudeAtReserve(ctx context.Context, model string, lim reserveL
 		if !held {
 			continue
 		}
-		h := claudeHit{key: meta.key, label: meta.label, used: w.Used, line: line, resets: w.Resets, reviewsOnly: ro}
+		h := claudeHit{key: meta.key, label: meta.label, used: w.Used, line: line, resets: w.Resets, reviewsOnly: ro, reviewsKey: lim.reviewsKey}
 		if !ro {
 			return h, true
 		}
@@ -930,8 +978,8 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 				resetPart = ", resets " + h.resets
 			}
 			if h.reviewsOnly {
-				return exhausted("%s: claude %s is at %.0f%% (quota_reviews_only.claude %.0f%%%s): claude takes only PR reviews now; use another CLI, wait for reset or run `mesh reserve off`",
-					what, h.label, h.used, h.line, resetPart)
+				return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s): claude takes only PR reviews now; use another CLI, wait for reset or run `mesh reserve off`",
+					what, h.label, h.used, h.reviewsKey, h.line, resetPart)
 			}
 			return exhausted("%s: claude %s is at %.0f%% (%s %.0f%%%s); wait for reset or run `mesh reserve off`",
 				what, h.label, h.used, stopKey(h.key != "five_hour"), h.line, resetPart)
@@ -947,8 +995,8 @@ func (d *Daemon) reserveCheck(r store.Reader, runID, kind, model, effort, what s
 				resetPart = ", resets " + hit.resets
 			}
 			if hit.reviewsOnly {
-				return exhausted("%s: agy %s has %d%% left (%s, quota_reviews_only.agy %.0f%%%s): agy takes only PR reviews now; use another CLI, wait for reset or run `mesh reserve off`",
-					what, name, hit.left, hit.label, hit.line, resetPart)
+				return exhausted("%s: agy %s has %d%% left (%s, %s %.0f%%%s): agy takes only PR reviews now; use another CLI, wait for reset or run `mesh reserve off`",
+					what, name, hit.left, hit.label, hit.reviewsKey, hit.line, resetPart)
 			}
 			return exhausted("%s: agy %s has %d%% left (%s, %s %.0f%%%s); wait for reset or run `mesh reserve off`",
 				what, name, hit.left, hit.label, stopKey(hit.weekly), hit.line, resetPart)
@@ -1026,7 +1074,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			if stale := claudeWindowStale(w, now); !stale {
 				if w.Used >= line && line < 100 {
 					cu.AtReserve = append(cu.AtReserve, meta.label)
-				} else if climits.reviews < 100 && w.Used >= climits.reviews {
+				} else if wl := climits.forModel(meta.key); wl.reviews < 100 && w.Used >= wl.reviews { // a pool window (`seven_day_opus`) takes its model's line
 					cu.ReviewsOnly = append(cu.ReviewsOnly, meta.label)
 				}
 			}
@@ -1042,13 +1090,14 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		line := alimits.stopLine(row.Weekly())
 		stale := !agyAt.IsZero() && agyRowStale(row, agyAt, d.now()) // its window reset since the reading: full again
 		atReserve := !stale && line < 100 && row.Left <= int(math.Round(100-line))
+		rowLimits := alimits.forModel(row.Group, row.Label) // a model's own reviews-only line
 		ar := &v1.AgyUsageRow{
 			Group:       row.Group,
 			Label:       row.Label,
 			Left:        int32(row.Left),
 			Resets:      row.Resets,
 			AtReserve:   atReserve,
-			ReviewsOnly: !stale && !atReserve && alimits.reviews < 100 && row.Left <= int(math.Round(100-alimits.reviews)),
+			ReviewsOnly: !stale && !atReserve && rowLimits.reviews < 100 && row.Left <= int(math.Round(100-rowLimits.reviews)),
 		}
 		if !stale { // a window that reset since the reading is worth nothing more than it read
 			ar.Worth = d.worth(r, agyPool(row), float64(row.Left))
@@ -1227,8 +1276,12 @@ func (d *Daemon) SetReserve(ctx context.Context, req *connect.Request[v1.SetRese
 		}
 		s := "reserve on: new tasks stop at " + joined + " (5h/weekly, the plan's own keys)"
 		for _, kind := range []string{"claude", "agy"} {
-			if at := d.reserveLimits(r, kind).reviews; at < 100 {
-				s += fmt.Sprintf("; %s takes only PR reviews from %.0f%% (quota_reviews_only.%s)", kind, at, kind)
+			kl := d.reserveLimits(r, kind)
+			if kl.reviews < 100 {
+				s += fmt.Sprintf("; %s takes only PR reviews from %.0f%% (quota_reviews_only.%s)", kind, kl.reviews, kind)
+			}
+			for _, m := range kl.models {
+				s += fmt.Sprintf("; %s %s from %.0f%% (quota_reviews_only.models)", kind, m.match, m.at)
 			}
 		}
 		return s
@@ -1382,14 +1435,18 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 				weekly := meta.key != "five_hour"
 				stopLine := climits.stopLine(weekly)
 				atStop := stopLine < 100 && w.Used >= stopLine
-				reviewsOnly := !atStop && climits.reviews < 100 && w.Used >= climits.reviews
-				if !atStop && !reviewsOnly {
-					continue
-				}
-				applies := false
+				applies, reviewsOnly := false, false
+				reviewsAt, reviewsKey := climits.reviews, climits.reviewsKey
 				for m, nonReviewer := range models {
-					if claudeWindowApplies(meta.key, m) && (atStop || nonReviewer) {
+					if !claudeWindowApplies(meta.key, m) {
+						continue
+					}
+					if atStop {
 						applies = true
+						break
+					}
+					if ml := climits.forModel(m); nonReviewer && ml.reviews < 100 && w.Used >= ml.reviews {
+						applies, reviewsOnly, reviewsAt, reviewsKey = true, true, ml.reviews, ml.reviewsKey
 						break
 					}
 				}
@@ -1406,9 +1463,9 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 					meta.key, meta.label, w.Used, stopKey(weekly), stopLine, resetPart)
 				if reviewsOnly {
 					dedupeKey += ":reviews"
-					body = fmt.Sprintf("[mesh alert reserve claude-%s] claude %s is at %.0f%% (quota_reviews_only.claude %.0f%%%s). "+
+					body = fmt.Sprintf("[mesh alert reserve claude-%s] claude %s is at %.0f%% (%s %.0f%%%s). "+
 						"Claude now starts only PR reviews: send tasks to another CLI, wait for reset or `mesh reserve off`.",
-						meta.key, meta.label, w.Used, climits.reviews, resetPart)
+						meta.key, meta.label, w.Used, reviewsKey, reviewsAt, resetPart)
 				}
 				alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 			}
@@ -1440,9 +1497,9 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 					hit.model, name, hit.left, hit.label, stopKey(hit.weekly), hit.line, resetPart)
 				if hit.reviewsOnly {
 					dedupeKey += ":reviews"
-					body = fmt.Sprintf("[mesh alert reserve agy-%s] agy %s has %d%% left (%s, quota_reviews_only.agy %.0f%%%s). "+
+					body = fmt.Sprintf("[mesh alert reserve agy-%s] agy %s has %d%% left (%s, %s %.0f%%%s). "+
 						"This model now starts only PR reviews: send tasks to another model or CLI, wait for reset or `mesh reserve off`.",
-						hit.model, name, hit.left, hit.label, hit.line, resetPart)
+						hit.model, name, hit.left, hit.label, hit.reviewsKey, hit.line, resetPart)
 				}
 				alerts = append(alerts, alertItem{key: dedupeKey, expiresAt: expiresAt, body: body})
 			}
