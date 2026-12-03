@@ -9577,7 +9577,7 @@ func (x *DeleteRunResponse) GetWorktrees() []*WorktreeOutcome {
 type DeleteAgentRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The agent, by name or id.
+	// The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
 	Agent         string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

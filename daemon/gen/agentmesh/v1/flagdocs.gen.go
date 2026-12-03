@@ -243,7 +243,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.DecidePermissionRequest.id":               "The prompt's id, from the message the parent got or `mesh permissions`.",
 	"agentmesh.v1.DecidePermissionRequest.mode":             "What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`. Empty leaves the mode to the agent's CLI.",
 	"agentmesh.v1.DecidePermissionRequest.why":              "Why a prompt is denied, and what to do instead: the agent reads it.",
-	"agentmesh.v1.DeleteAgentRequest.agent":                 "The agent, by name or id.",
+	"agentmesh.v1.DeleteAgentRequest.agent":                 "The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).",
 	"agentmesh.v1.DeleteAgentResponse.deleted":              "The agents deleted: the one asked and the ones it started, by name.",
 	"agentmesh.v1.DeleteAgentResponse.worktrees":            "What became of each one's worktree, as `DeleteRunResponse.worktrees` says.",
 	"agentmesh.v1.DeleteRunResponse.worktrees":              "What became of each agent's worktree: one that stayed (`branch_kept`, or a worktree not removed) holds work and is still on disk, though the host no longer knows it.",

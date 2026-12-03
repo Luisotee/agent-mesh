@@ -23,7 +23,7 @@ public interface DeleteAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    * </pre>
    *
    * <code>string agent = 2 [json_name = "agent"];</code>
@@ -32,7 +32,7 @@ public interface DeleteAgentRequestOrBuilder extends
   java.lang.String getAgent();
   /**
    * <pre>
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    * </pre>
    *
    * <code>string agent = 2 [json_name = "agent"];</code>
