@@ -7,17 +7,17 @@ import (
 )
 
 // handshakeLimiter bounds what one source address can do on the raw TCP listener before it is authenticated:
-// how many handshakes it has open, and how many it may fail (a wrong token or a bad line) in a window before it is
-// held off. A source is one IPv4 address or one IPv6 /64. Connections already spliced count against none of it.
+// how many handshakes it has open, and how many it may fail (a wrong proof, a bad line, a stall, a host that is
+// offline) in a window before it is held off. A source is one IPv4 address or one IPv6 /64. There is deliberately no
+// cap over all sources: a cap that idle connections can fill would let a few addresses lock every client out, and
+// the per-source limits already hold each one to a few slots. Connections already spliced count against none of it.
 type handshakeLimiter struct {
 	maxOpenPerSource int
-	maxOpen          int
 	failLimit        int
 	failWindow       time.Duration
 	blockFor         time.Duration
 
 	mu    sync.Mutex
-	open  int
 	byIP  map[string]*sourceState
 	opsN  int
 	clock func() time.Time
@@ -33,7 +33,6 @@ type sourceState struct {
 func newHandshakeLimiter(cfg ServerConfig, clock func() time.Time) *handshakeLimiter {
 	return &handshakeLimiter{
 		maxOpenPerSource: cfg.MaxHandshakesPerSource,
-		maxOpen:          cfg.MaxHandshakes,
 		failLimit:        cfg.FailLimit,
 		failWindow:       cfg.FailWindow,
 		blockFor:         cfg.BlockFor,
@@ -59,7 +58,7 @@ func sourceKey(a net.Addr) string {
 }
 
 // admit reports whether a new handshake from key may start, and counts it open when it may. The reason is one of
-// "" (admitted), "blocked" (too many failures lately) or "busy" (too many open).
+// "" (admitted), "blocked" (too many failures lately) or "busy" (too many open from this source).
 func (l *handshakeLimiter) admit(key string) (ok bool, reason string) {
 	now := l.clock()
 	l.mu.Lock()
@@ -69,7 +68,7 @@ func (l *handshakeLimiter) admit(key string) (ok bool, reason string) {
 	if s != nil && now.Before(s.blockedUntil) {
 		return false, "blocked"
 	}
-	if l.open >= l.maxOpen || (s != nil && s.open >= l.maxOpenPerSource) {
+	if s != nil && s.open >= l.maxOpenPerSource {
 		return false, "busy"
 	}
 	if s == nil {
@@ -80,7 +79,6 @@ func (l *handshakeLimiter) admit(key string) (ok bool, reason string) {
 		l.byIP[key] = s
 	}
 	s.open++
-	l.open++
 	return true, ""
 }
 
@@ -89,7 +87,6 @@ func (l *handshakeLimiter) release(key string, failed bool) {
 	now := l.clock()
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.open--
 	s := l.byIP[key]
 	if s == nil {
 		return
