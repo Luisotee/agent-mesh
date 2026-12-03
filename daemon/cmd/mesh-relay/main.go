@@ -182,6 +182,9 @@ func parsePrefixes(list string) ([]netip.Prefix, error) {
 			if err != nil {
 				return nil, err
 			}
+			if a := p.Addr(); a.Is4In6() && p.Bits() >= 96 {
+				p = netip.PrefixFrom(a.Unmap(), p.Bits()-96) // addresses are matched unmapped (relay.inPrefixes)
+			}
 			out = append(out, p.Masked())
 			continue
 		}
