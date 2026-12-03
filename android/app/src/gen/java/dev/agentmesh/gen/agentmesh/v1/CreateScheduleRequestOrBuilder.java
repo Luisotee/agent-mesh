@@ -381,4 +381,24 @@ public interface CreateScheduleRequestOrBuilder extends
    * @return The security.
    */
   boolean getSecurity();
+
+  /**
+   * <pre>
+   * Only events for this host name (a DEPLOYED event).
+   * </pre>
+   *
+   * <code>string event_host = 27 [json_name = "eventHost"];</code>
+   * @return The eventHost.
+   */
+  java.lang.String getEventHost();
+  /**
+   * <pre>
+   * Only events for this host name (a DEPLOYED event).
+   * </pre>
+   *
+   * <code>string event_host = 27 [json_name = "eventHost"];</code>
+   * @return The bytes for eventHost.
+   */
+  com.google.protobuf.ByteString
+      getEventHostBytes();
 }

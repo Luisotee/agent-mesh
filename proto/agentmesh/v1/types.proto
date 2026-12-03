@@ -419,6 +419,7 @@ message Event {
     KnowledgeChanged knowledge_changed = 48;
     HostOwnedChanged host_owned_changed = 49;
     SecretChanged secret_changed = 50;
+    Deployed deployed = 51;
   }
 }
 
@@ -822,6 +823,15 @@ message HostOwnedChanged {
   string device_id = 1;
   string device_name = 2;
   bool owned = 3;
+}
+
+// Someone reported that a repository was deployed to a host (`RecordDeploy`). An event schedule of kind DEPLOYED
+// matches it; nothing else reads it.
+message Deployed {
+  // The repository's top-level folder.
+  string repo = 1;
+  // The host's name, as the knowledge store names it.
+  string host = 2;
 }
 
 // A secret was stored, its policy changed or it was deleted (metadata only: never a value).

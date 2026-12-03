@@ -96,6 +96,7 @@ type scheduleInput struct {
 	event      v1.ScheduleEventKind
 	eventRepo  string
 	eventRun   string
+	eventHost  string
 	mode       v1.ScheduleMode
 	title      string
 	runID      string
@@ -131,11 +132,22 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 	}
 	if in.event != v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED {
 		s.Trigger = &v1.ScheduleTrigger{Trigger: &v1.ScheduleTrigger_Event{Event: &v1.ScheduleEvent{
-			Kind: in.event, RunId: strings.TrimSpace(in.eventRun)}}}
+			Kind: in.event, RunId: strings.TrimSpace(in.eventRun), Host: strings.TrimSpace(in.eventHost)}}}
+		if h := s.Trigger.GetEvent().Host; h != "" {
+			if in.event != v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_DEPLOYED {
+				return nil, invalid("--event-host is for a deployed event")
+			}
+			if !slugRE.MatchString(h) {
+				return nil, invalid("--event-host %q: a host's name (lowercase letters, digits and dashes)", h)
+			}
+		}
 		if repo := strings.TrimSpace(in.eventRepo); repo != "" {
 			top, err := d.repoTop(ctx, repo)
 			if err != nil {
 				return nil, err
+			}
+			if main := mainCheckout(top); main != "" {
+				top = main // a deploy event names the main checkout, as the report of an agent in a worktree does
 			}
 			s.Trigger.GetEvent().Repo = top
 		}
@@ -143,6 +155,9 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 			return nil, invalid("--catch-up is for a cron schedule")
 		}
 	} else {
+		if strings.TrimSpace(in.eventHost) != "" {
+			return nil, invalid("--event-host is for an event schedule, not a cron one")
+		}
 		s.Trigger = &v1.ScheduleTrigger{Trigger: &v1.ScheduleTrigger_Cron{Cron: &v1.ScheduleCron{
 			Spec: strings.TrimSpace(in.cron), Timezone: strings.TrimSpace(in.tz)}}}
 	}
@@ -252,7 +267,7 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 func scheduleInputOfCreate(m *v1.CreateScheduleRequest) scheduleInput {
 	return scheduleInput{
 		name: m.Name, disabled: m.Disabled, cron: m.Cron, tz: m.Timezone, event: m.Event,
-		eventRepo: m.EventRepo, eventRun: m.EventRunId, mode: m.Mode, title: m.Title, runID: m.RunId,
+		eventRepo: m.EventRepo, eventRun: m.EventRunId, eventHost: m.EventHost, mode: m.Mode, title: m.Title, runID: m.RunId,
 		repo: m.Repo, slug: m.Slug, cli: m.Cli, tier: m.Tier, model: m.Model, effort: m.Effort, task: m.Task,
 		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, security: m.Security,
 		dailyLimit: m.DailyLimit, catchUp: m.CatchUp,
@@ -262,7 +277,7 @@ func scheduleInputOfCreate(m *v1.CreateScheduleRequest) scheduleInput {
 func scheduleInputOfUpdate(m *v1.UpdateScheduleRequest) scheduleInput {
 	return scheduleInput{
 		name: m.Name, disabled: m.Disabled, cron: m.Cron, tz: m.Timezone, event: m.Event,
-		eventRepo: m.EventRepo, eventRun: m.EventRunId, mode: m.Mode, title: m.Title, runID: m.RunId,
+		eventRepo: m.EventRepo, eventRun: m.EventRunId, eventHost: m.EventHost, mode: m.Mode, title: m.Title, runID: m.RunId,
 		repo: m.Repo, slug: m.Slug, cli: m.Cli, tier: m.Tier, model: m.Model, effort: m.Effort, task: m.Task,
 		plan: m.Plan, execTier: m.ExecTier, about: m.About, mcp: m.Mcp, reviews: m.Reviews, security: m.Security,
 		dailyLimit: m.DailyLimit, catchUp: m.CatchUp,
@@ -503,6 +518,7 @@ func (d *Daemon) fireScheduleEvents(ctx context.Context) {
 			}
 			cursor = ev.Seq
 			kind, detail, runID, repo := d.scheduleEventKind(r, ev)
+			host := ev.GetDeployed().GetHost() // only a deploy names a host
 			if kind == v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED {
 				continue
 			}
@@ -515,6 +531,9 @@ func (d *Daemon) fireScheduleEvents(ctx context.Context) {
 					continue
 				}
 				if e.Repo != "" && (repo == "" || filepath.Clean(e.Repo) != filepath.Clean(repo)) {
+					continue
+				}
+				if e.Host != "" && e.Host != host {
 					continue
 				}
 				d.fireSchedule(ctx, s, "event-"+strconv.FormatInt(ev.Seq, 10), detail, time.Time{}, ev)
@@ -530,6 +549,8 @@ func (d *Daemon) fireScheduleEvents(ctx context.Context) {
 // scheduleEventKind reads what an event is for a schedule: its kind, a one-line detail, the run and the repo.
 func (d *Daemon) scheduleEventKind(r store.Reader, ev *v1.Event) (v1.ScheduleEventKind, string, string, string) {
 	switch p := ev.Payload.(type) {
+	case *v1.Event_Deployed:
+		return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_DEPLOYED, "deployed " + p.Deployed.Repo + " to " + p.Deployed.Host, ev.RunId, p.Deployed.Repo
 	case *v1.Event_PullRequestChanged:
 		pr := p.PullRequestChanged.GetPullRequest()
 		if pr == nil {
