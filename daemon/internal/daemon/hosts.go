@@ -95,29 +95,31 @@ func (d *Daemon) learnHostRelay(hostID string, hello *v1.HelloResponse) {
 		d.learnMu.Lock()
 		defer d.learnMu.Unlock()
 		f, err := d.hostLink(hostID)
-		if err != nil || f.RelayClientToken == "" || (f.RelayTCP == tcp && f.RelayURL == url) {
-			return
+		if err != nil || f.RelayClientToken == "" {
+			return // no relay route to move
 		}
 		if url != "" && !validRelayURL(url) {
 			url = f.RelayURL
 		}
-		old := f.RelayTCP
-		f.RelayTCP, f.RelayURL = tcp, url
-		if err := d.putHostLink(f); err != nil {
-			d.log.Warn("could not save a host's new relay address", "host", hostID, "err", err)
-			return
-		}
-		_, err = d.write(context.Background(), nil, agentmeshv1connect.MeshServicePingHostProcedure, &v1.PingHostResponse{},
+		// The row is what a dial reads, so it goes first: a failure here leaves both as they were, and the next dial tries again.
+		var old string
+		_, err = d.write(auth.WithActor(context.Background(), meshActor), nil, agentmeshv1connect.MeshServicePingHostProcedure, &v1.PingHostResponse{},
 			func(t *store.Tx) error {
 				h, err := t.GetHostByHostID(hostID)
 				if err != nil {
 					return err
 				}
+				old = h.RelayTcp
 				h.RelayTcp, h.RelayUrl = tcp, url
 				return t.PutHost(h)
 			})
 		if err != nil {
 			d.log.Warn("could not record a host's new relay address", "host", hostID, "err", err)
+			return
+		}
+		f.RelayTCP, f.RelayURL = tcp, url
+		if err := d.putHostLink(f); err != nil {
+			d.log.Warn("could not save a host's new relay address", "host", hostID, "err", err)
 			return
 		}
 		d.log.Info("a paired host moved its relay: following it", "host", hostID, "from", old, "to", tcp)
