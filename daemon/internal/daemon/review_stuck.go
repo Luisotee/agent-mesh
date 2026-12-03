@@ -7,7 +7,7 @@ package daemon
 // replacement, another model family from the round's own, joins the same ask with a fresh deadline. A member is
 // replaced once and an ask has at most stuckReplacements replacements, so a host where every CLI is stuck ends in the
 // round's timeout and not in a loop. A pending member that settleLimitedMember marked `limited` (its usage limit
-// outlasts the round) is replaced the same way at once, setting or not: another CLI answers where the limit holds this
+// outlasts the round) or `exited` (its process ended with no answer) is replaced the same way at once, setting or not: another CLI answers where the limit holds this
 // one (a round with nothing left to ask settles the member as `limited`, as before).
 
 import (
@@ -138,6 +138,11 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 			switch {
 			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
 				why, reason = "limited", "was at its usage limit"
+			case m.Type == "exited": // marked by alertAsMember: its process ended with no answer
+				if !stopped(ag) {
+					continue // resumed since (`mesh resume`): it answers for itself
+				}
+				why, reason = "exited", "exited before it answered"
 			case !capped:
 				if why, reason = memberTrouble(ag, m, a, cfg, now, d.lastOutputOf(ag)); why == "" {
 					continue
@@ -159,9 +164,10 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	if err != nil {
 		return
 	}
-	// A limited member nothing can replace is settled as it was before: the round does not wait out its timeout.
+	// A limited or exited member nothing can replace is settled as it was before (`limited`, `lost`): the round does not
+	// wait out its timeout.
 	giveUp := func() {
-		if why != "limited" {
+		if why != "limited" && why != "exited" {
 			return
 		}
 		var ring *v1.Message
@@ -172,7 +178,11 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 			}
 			for i, m := range cur.Members {
 				if m.AgentId == stuckID && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
-					line := m.Line // the reason settleLimitedMember gave
+					line := m.Line // the reason settleLimitedMember or alertAsMember gave
+					if why == "exited" {
+						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST, "lost", orDash(line), "")
+						return err
+					}
 					if line == "" {
 						line = "at its usage limit, and no other reviewer could take its place"
 					}
