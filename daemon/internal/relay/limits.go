@@ -14,6 +14,7 @@ import (
 type handshakeLimiter struct {
 	maxOpenPerSource int
 	failLimit        int
+	offlineLimit     int
 	failWindow       time.Duration
 	blockFor         time.Duration
 
@@ -26,6 +27,7 @@ type handshakeLimiter struct {
 type sourceState struct {
 	open         int
 	fails        int
+	offline      int // `ERR offline` answers in the window: probing for hosts that are online, or a retry for one that is not
 	windowStart  time.Time
 	blockedUntil time.Time
 }
@@ -34,6 +36,7 @@ func newHandshakeLimiter(cfg ServerConfig, clock func() time.Time) *handshakeLim
 	return &handshakeLimiter{
 		maxOpenPerSource: cfg.MaxHandshakesPerSource,
 		failLimit:        cfg.FailLimit,
+		offlineLimit:     cfg.FailLimit * 6,
 		failWindow:       cfg.FailWindow,
 		blockFor:         cfg.BlockFor,
 		byIP:             map[string]*sourceState{},
@@ -82,8 +85,19 @@ func (l *handshakeLimiter) admit(key string) (ok bool, reason string) {
 	return true, ""
 }
 
-// release ends a handshake admitted for key; failed counts it against the source's failures.
-func (l *handshakeLimiter) release(key string, failed bool) {
+// outcome is how a handshake ended, for the limiter.
+type outcome int
+
+const (
+	outcomeOK      outcome = iota // spliced, or a refusal that is not the client's doing
+	outcomeFailed                 // a wrong proof, a bad line, a stall
+	outcomeOffline                // the host asked for is not connected
+)
+
+// release ends a handshake admitted for key and counts how it ended against the source. An offline answer has a
+// budget of its own, six times the failures': a client retrying a host that is switched off is not an attacker, but
+// a source probing which hosts are online is still held off.
+func (l *handshakeLimiter) release(key string, how outcome) {
 	now := l.clock()
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -92,16 +106,23 @@ func (l *handshakeLimiter) release(key string, failed bool) {
 		return
 	}
 	s.open--
-	if !failed {
+	if how == outcomeOK {
 		return
 	}
-	if s.fails == 0 || now.Sub(s.windowStart) > l.failWindow {
-		s.fails, s.windowStart = 0, now
+	if now.Sub(s.windowStart) > l.failWindow {
+		s.fails, s.offline, s.windowStart = 0, 0, now
 	}
-	s.fails++
-	if s.fails >= l.failLimit {
+	if s.fails == 0 && s.offline == 0 {
+		s.windowStart = now
+	}
+	if how == outcomeFailed {
+		s.fails++
+	} else {
+		s.offline++
+	}
+	if s.fails >= l.failLimit || s.offline >= l.offlineLimit {
 		s.blockedUntil = now.Add(l.blockFor)
-		s.fails = 0
+		s.fails, s.offline = 0, 0
 	}
 }
 
