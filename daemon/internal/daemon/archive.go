@@ -31,6 +31,13 @@ import (
 // The call is recorded (its mutation, `archived`, the event) in one write, after the worktree is gone: a call that fails
 // half way is retired, not archived, and a retry carries on; a retry of one that finished gets its first answer.
 func (d *Daemon) ArchiveAgent(ctx context.Context, req *connect.Request[v1.ArchiveAgentRequest]) (*connect.Response[v1.ArchiveAgentResponse], error) {
+	return d.archiveAgent(ctx, req, false)
+}
+
+// archiveAgent is ArchiveAgent; onlyRetired is for the daemon's own passes, which chose the agent from a snapshot: under the
+// agent's lock it refuses one that is not retired any more or has a reopen pending (a message or a resume came in since), so
+// a pass never retires an agent that was brought back.
+func (d *Daemon) archiveAgent(ctx context.Context, req *connect.Request[v1.ArchiveAgentRequest], onlyRetired bool) (*connect.Response[v1.ArchiveAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
 	found, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent)
@@ -64,6 +71,9 @@ func (d *Daemon) ArchiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 	cur, err := d.getAgent(d.store.Read(ctx), found.Id)
 	if err != nil {
 		return nil, err
+	}
+	if onlyRetired && (cur.State != v1.AgentState_AGENT_STATE_RETIRED || cur.PendingReopen != nil) {
+		return nil, failedPrecondition("%s is not retired any more: its worktree stays", cur.Name)
 	}
 	if err := d.archivable(ctx, cur); err != nil {
 		return nil, err
