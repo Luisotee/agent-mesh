@@ -10,6 +10,14 @@ import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import com.connectrpc.protocols.NetworkProtocol
 import dev.agentmesh.gen.agentmesh.v1.AddAttachmentRequest
+import dev.agentmesh.gen.agentmesh.v1.AddRecordingSegmentRequest
+import dev.agentmesh.gen.agentmesh.v1.DiscardRecordingRequest
+import dev.agentmesh.gen.agentmesh.v1.FinishRecordingRequest
+import dev.agentmesh.gen.agentmesh.v1.ListRecordingsRequest
+import dev.agentmesh.gen.agentmesh.v1.Recording
+import dev.agentmesh.gen.agentmesh.v1.RecordingTrack
+import dev.agentmesh.gen.agentmesh.v1.StartRecordingRequest
+import dev.agentmesh.gen.agentmesh.v1.TranscribeAudioRequest
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
@@ -135,6 +143,7 @@ import com.google.protobuf.Value
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** The API major version this app speaks (the daemon's `ProtocolVersion`). */
@@ -155,6 +164,7 @@ val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
+    "transcribeAudio", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
@@ -303,6 +313,24 @@ interface MeshApi {
      * extension (png, jpg, jpeg, gif, webp); any other file is kept under [name]. Returns the path the prompt names.
      */
     suspend fun addAttachment(agent: String, name: String, data: ByteArray): String
+
+    /** A voice message's text from the host's transcription service ([TranscribeAudio]): [data] at most 10 MB, never stored by the host. */
+    suspend fun transcribeAudio(name: String, data: ByteArray): String = throw UnsupportedOperationException("transcribeAudio")
+
+    /** Starts a recording on the host ([StartRecording]); returns its id. Its segments follow as [addRecordingSegment]. */
+    suspend fun startRecording(title: String, tracks: List<RecordingTrack>): String = throw UnsupportedOperationException("startRecording")
+
+    /** One segment of a recording (at most 10 MB): the host transcribes it at once and deletes its audio. */
+    suspend fun addRecordingSegment(id: String, track: RecordingTrack, index: Int, startMs: Long, name: String, data: ByteArray) {}
+
+    /** Ends a recording (or tries a failed one again): the host merges the transcript and opens an agent on it. */
+    suspend fun finishRecording(id: String) {}
+
+    /** Throws a recording away: its audio, its transcripts and its folder. */
+    suspend fun discardRecording(id: String) {}
+
+    /** The recordings still being captured, transcribed or failed on the host. */
+    suspend fun listRecordings(): List<Recording> = emptyList()
 
     /**
      * One run as the user who comes back to it needs it (the host derives it from stored state; `sinceSeq` is what this
@@ -459,6 +487,19 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         ),
     )
 
+    // The voice and recording calls carry megabytes of audio and the host transcribes before it answers: they get minutes, not seconds.
+    private val slowService = MeshServiceClient(
+        ProtocolClient(
+            ConnectOkHttpClient(connection.http),
+            ProtocolClientConfig(
+                host = connection.baseUrl,
+                serializationStrategy = GoogleJavaLiteProtobufStrategy(),
+                networkProtocol = NetworkProtocol.CONNECT,
+                timeoutOracle = simpleTimeouts(unaryTimeout = 3.minutes, streamTimeout = null),
+            ),
+        ),
+    )
+
     private fun <T> ResponseMessage<T>.ok(): T = when (this) {
         is ResponseMessage.Success -> message
         is ResponseMessage.Failure -> throw ApiException(cause.code, cause.message ?: cause.code.name.lowercase(), cause)
@@ -583,6 +624,29 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
             AddAttachmentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setName(name)
                 .setData(com.google.protobuf.ByteString.copyFrom(data)).build(),
         ).ok().path
+
+    override suspend fun transcribeAudio(name: String, data: ByteArray): String =
+        slowService.transcribeAudio(TranscribeAudioRequest.newBuilder().setName(name).setData(com.google.protobuf.ByteString.copyFrom(data)).build()).ok().text
+
+    override suspend fun startRecording(title: String, tracks: List<RecordingTrack>): String =
+        service.startRecording(StartRecordingRequest.newBuilder().setMeta(newMeta()).setTitle(title).addAllTracks(tracks).build()).ok().recording.id
+
+    override suspend fun addRecordingSegment(id: String, track: RecordingTrack, index: Int, startMs: Long, name: String, data: ByteArray) {
+        slowService.addRecordingSegment(
+            AddRecordingSegmentRequest.newBuilder().setMeta(newMeta(ttlMs = 9 * 60_000L)).setId(id).setTrack(track).setIndex(index).setStartMs(startMs).setName(name)
+                .setData(com.google.protobuf.ByteString.copyFrom(data)).build(),
+        ).ok()
+    }
+
+    override suspend fun finishRecording(id: String) {
+        service.finishRecording(FinishRecordingRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+    }
+
+    override suspend fun discardRecording(id: String) {
+        service.discardRecording(DiscardRecordingRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+    }
+
+    override suspend fun listRecordings(): List<Recording> = service.listRecordings(ListRecordingsRequest.getDefaultInstance()).ok().recordingsList
 
     override suspend fun getRunOverview(runId: String, sinceSeq: Long): RunOverview =
         service.getRunOverview(GetRunOverviewRequest.newBuilder().setRunId(runId).setSinceSeq(sinceSeq).build()).ok().overview
