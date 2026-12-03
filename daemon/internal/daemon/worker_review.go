@@ -769,7 +769,7 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	}
 	rounds, sec := securitySplit(rounds)
 	sort.SliceStable(sec, func(i, j int) bool { return sec[i].CreatedAt.AsTime().Before(sec[j].CreatedAt.AsTime()) })
-	secWhy, secSettled := securityOutcome(self, url, sec, d.securityRequired(r, self, sec))
+	secWhy, secSettled := securityOutcome(self, url, sec, d.securityRequired(r, self, sec), !d.installed("claude"))
 	secNote := ""
 	if len(secWhy) > 0 {
 		secNote = "; " + strings.Join(secWhy, "; ")
