@@ -11,13 +11,43 @@ public interface AddHostResponseOrBuilder extends
     com.google.protobuf.MessageLiteOrBuilder {
 
   /**
+   * <pre>
+   * The paired host; empty while the request is held for the user.
+   * </pre>
+   *
    * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
    * @return Whether the host field is set.
    */
   boolean hasHost();
   /**
+   * <pre>
+   * The paired host; empty while the request is held for the user.
+   * </pre>
+   *
    * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
    * @return The host.
    */
   dev.agentmesh.gen.agentmesh.v1.Host getHost();
+
+  /**
+   * <pre>
+   * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+   * only if the user allows it, and the root is told the outcome in a message.
+   * </pre>
+   *
+   * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+   * @return The permissionId.
+   */
+  java.lang.String getPermissionId();
+  /**
+   * <pre>
+   * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+   * only if the user allows it, and the root is told the outcome in a message.
+   * </pre>
+   *
+   * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+   * @return The bytes for permissionId.
+   */
+  com.google.protobuf.ByteString
+      getPermissionIdBytes();
 }
