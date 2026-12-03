@@ -19,13 +19,18 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
+// nudgePeerText is what a slow peer's asker is told.
+const nudgePeerText = "[meshd] Time is running out for this question. Write your answer now, with what you have so far: send it " +
+	"to your parent as your `done` (`mesh send parent --type done --body @<file>`) and stop. A partial answer sent now is " +
+	"worth more than a complete one that does not arrive."
+
 // nudgeText is what a slow reviewer is told.
 const nudgeText = "[meshd] Time is running out for this review. Write your findings now, with what you have so far: send them " +
 	"to your parent as your `done` (`mesh send parent --type done --body @<file>`) and stop. A partial review sent now is " +
 	"worth more than a complete one that does not arrive."
 
 // nudgeSlowReviewers asks each pending member of a collected review that is working past the soft deadline for its
-// findings, once. The asker is told as it happens.
+// findings, once. The asker is told as it happens. A peers ask has no size: its soft deadline is half of `ask.timeout`.
 func (d *Daemon) nudgeSlowReviewers(ctx context.Context) {
 	r := d.store.Read(ctx)
 	asks, err := r.OpenAsks()
@@ -34,15 +39,24 @@ func (d *Daemon) nudgeSlowReviewers(ctx context.Context) {
 	}
 	now := d.now()
 	for _, ask := range asks {
-		if ask.Kind != v1.AskKind_ASK_KIND_REVIEW || !ask.Collected || ask.Starting || ctx.Err() != nil {
+		if (ask.Kind != v1.AskKind_ASK_KIND_REVIEW && ask.Kind != v1.AskKind_ASK_KIND_PEERS) || !ask.Collected || ask.Starting || ctx.Err() != nil {
 			continue
 		}
-		v, _ := d.Setting(r, "review.soft_after."+sizeKey(ask.Size))
-		secs, _ := v.(float64)
-		if secs <= 0 {
+		peers := ask.Kind == v1.AskKind_ASK_KIND_PEERS
+		var soft time.Duration
+		if peers {
+			if ask.Deadline == nil || ask.CreatedAt == nil {
+				continue
+			}
+			soft = ask.Deadline.AsTime().Sub(ask.CreatedAt.AsTime()) / 2
+		} else {
+			v, _ := d.Setting(r, "review.soft_after."+sizeKey(ask.Size))
+			secs, _ := v.(float64)
+			soft = time.Duration(secs * float64(time.Second))
+		}
+		if soft <= 0 {
 			continue
 		}
-		soft := time.Duration(secs * float64(time.Second))
 		for _, m := range ask.Members {
 			if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING || m.AgentId == "" {
 				continue
@@ -61,7 +75,7 @@ func (d *Daemon) nudgeSlowReviewers(ctx context.Context) {
 			if _, done := d.reviewNudged.LoadOrStore(ask.Id+"/"+ag.Id, true); done {
 				continue
 			}
-			if !d.nudgeReviewer(ctx, ask.Id, ag.Id, soft) {
+			if !d.nudgeReviewer(ctx, ask.Id, ag.Id, soft, peers) {
 				d.reviewNudged.Delete(ask.Id + "/" + ag.Id) // the write failed: the next pass tries again
 			}
 		}
@@ -69,7 +83,7 @@ func (d *Daemon) nudgeSlowReviewers(ctx context.Context) {
 }
 
 // nudgeReviewer reports whether it is done with this reviewer (told, or nothing left to tell); false means try again.
-func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft time.Duration) bool {
+func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft time.Duration, peers bool) bool {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
@@ -90,12 +104,14 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 		if !pending {
 			return nil // it answered in the meantime
 		}
-		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, nudgeText); err != nil {
+		text, how := nudgeText, "it was asked to write its findings now with what it has (review.soft_after). If it sends nothing by the round's deadline (ask.timeout), its last words are kept as a partial answer."
+		if peers {
+			text, how = nudgePeerText, "it was asked to write its answer now with what it has (half of ask.timeout). If it sends nothing by the ask's deadline (ask.timeout), its last words are kept as a partial answer."
+		}
+		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, text); err != nil {
 			return err
 		}
-		told, err = d.noteParentTx(tx, a, "nudged", fmt.Sprintf("%s is still working %s into the round with nothing sent: it was asked to write its findings now "+
-			"with what it has (review.soft_after). If it sends nothing by the round's deadline (ask.timeout), its last words are kept as a partial answer.",
-			a.Name, soft.Round(time.Second)))
+		told, err = d.noteParentTx(tx, a, "nudged", fmt.Sprintf("%s is still working %s into the round with nothing sent: %s", a.Name, soft.Round(time.Second), how))
 		return err
 	})
 	if err != nil {

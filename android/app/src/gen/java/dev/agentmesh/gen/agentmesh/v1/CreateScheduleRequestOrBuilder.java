@@ -371,4 +371,14 @@ public interface CreateScheduleRequestOrBuilder extends
    * @return The catchUp.
    */
   boolean getCatchUp();
+
+  /**
+   * <pre>
+   * Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+   * </pre>
+   *
+   * <code>bool security = 26 [json_name = "security"];</code>
+   * @return The security.
+   */
+  boolean getSecurity();
 }

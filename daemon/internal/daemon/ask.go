@@ -82,8 +82,8 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		return nil, invalid("question picks the role of a fresh asker that names no tier, model or profile: it is not for a review, an existing agent, --continue or a named tier, model or profile")
 	}
 	if m.Security && (m.Review == "" || m.Agent != "" || m.Peers != "" || m.Relay || m.Reviewers != "" || m.Kind != "" || m.Model != "" ||
-		m.Profile != "" || m.Since != "" || m.Effort != "" || m.Size != "" || len(m.Mcp) > 0) {
-		return nil, invalid("a security review is one fresh Claude reviewer of a pull request: give --repo and --review (and optionally --tier and --body), and no agent, peers, relay, reviewers, kind, model, profile, since, effort, size or mcp")
+		m.Profile != "" || m.Effort != "" || m.Size != "" || len(m.Mcp) > 0) {
+		return nil, invalid("a security review is one fresh Claude reviewer of a pull request: give --repo and --review (and optionally --tier and --body), and no agent, peers, relay, reviewers, kind, model, profile, effort, size or mcp")
 	}
 	if m.Relay && (m.Review == "" || m.Agent != "" || m.Peers != "") {
 		return nil, invalid("a relay reviews a pull request of a repo: give --repo and --review, and no agent or peers")
@@ -258,12 +258,20 @@ func orClaude(kind string) string {
 
 // askKind is the CLI an ask runs on: the kind named, or the one a model id's prefix names (`opencode/`,
 // `opencode-go/`). A model with neither and no --kind is refused: the daemon would otherwise run it on Claude, which
-// is how `mesh ask --review --model opencode/hy4-flash-free` started a Claude reviewer.
+// is how `mesh ask --review --model opencode/hy4-flash-free` started a Claude reviewer. A kind that contradicts the
+// model's prefix (`--kind claude --model opencode/…`) is refused too.
 func askKind(kind, model string) (string, error) {
-	if kind != "" || model == "" {
+	named := strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, "opencode-go/")
+	if kind != "" {
+		if named && kind != opencode.Kind {
+			return "", invalid("--model %q is an OpenCode model id and --kind is %q: use --kind opencode, or leave --kind out", model, kind)
+		}
 		return kind, nil
 	}
-	if strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, "opencode-go/") {
+	if model == "" {
+		return kind, nil
+	}
+	if named {
 		return opencode.Kind, nil
 	}
 	return "", invalid("--model %q names no CLI: add --kind <cli> (an `opencode/` or `opencode-go/` model id names OpenCode)", model)
@@ -361,7 +369,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		if err := d.securityCeiling(r, actor, pr); err != nil {
 			return nil, err
 		}
-	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size); err != nil {
+	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, false); err != nil {
 		return nil, err
 	}
 	kind, err := askKind(m.Kind, m.Model)
@@ -444,7 +452,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			if err := d.securityCeiling(tx.Reader, actor, pr); err != nil {
 				return err
 			}
-		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size); err != nil {
+		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size, false); err != nil {
 			return err
 		}
 		return tx.PutAsk(ask)
@@ -492,7 +500,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerGuard(ctx, r, actor, pr, relay != nil); err != nil {
 		return nil, err
 	}
-	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size); err != nil {
+	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil); err != nil {
 		return nil, err
 	}
 	prior, err := roundsOf(r, pr.URL)
@@ -599,7 +607,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 					return err
 				}
 			}
-			return d.workerCeiling(r, actor, m.Meta, pr, m.Size)
+			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil)
 		})
 }
 

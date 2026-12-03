@@ -1360,6 +1360,44 @@ public  final class CreateScheduleRequest extends
     catchUp_ = false;
   }
 
+  public static final int SECURITY_FIELD_NUMBER = 26;
+  private boolean security_;
+  /**
+   * <pre>
+   * Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+   * </pre>
+   *
+   * <code>bool security = 26 [json_name = "security"];</code>
+   * @return The security.
+   */
+  @java.lang.Override
+  public boolean getSecurity() {
+    return security_;
+  }
+  /**
+   * <pre>
+   * Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+   * </pre>
+   *
+   * <code>bool security = 26 [json_name = "security"];</code>
+   * @param value The security to set.
+   */
+  private void setSecurity(boolean value) {
+    
+    security_ = value;
+  }
+  /**
+   * <pre>
+   * Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+   * </pre>
+   *
+   * <code>bool security = 26 [json_name = "security"];</code>
+   */
+  private void clearSecurity() {
+
+    security_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.CreateScheduleRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2831,6 +2869,46 @@ public  final class CreateScheduleRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+     * </pre>
+     *
+     * <code>bool security = 26 [json_name = "security"];</code>
+     * @return The security.
+     */
+    @java.lang.Override
+    public boolean getSecurity() {
+      return instance.getSecurity();
+    }
+    /**
+     * <pre>
+     * Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+     * </pre>
+     *
+     * <code>bool security = 26 [json_name = "security"];</code>
+     * @param value The security to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSecurity(boolean value) {
+      copyOnWrite();
+      instance.setSecurity(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+     * </pre>
+     *
+     * <code>bool security = 26 [json_name = "security"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSecurity() {
+      copyOnWrite();
+      instance.clearSecurity();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CreateScheduleRequest)
   }
   @java.lang.Override
@@ -2873,13 +2951,14 @@ public  final class CreateScheduleRequest extends
             "reviews_",
             "dailyLimit_",
             "catchUp_",
+            "security_",
           };
           java.lang.String info =
-              "\u0000\u0019\u0000\u0001\u0001\u0019\u0019\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0007\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u0208\t\f\n\u0208" +
               "\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0208\u0010\u0208\u0011\u0208\u0012" +
               "\u0208\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u021a\u0017\u0208\u0018\u0004\u0019" +
-              "\u0007";
+              "\u0007\u001a\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
