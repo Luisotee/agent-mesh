@@ -4765,7 +4765,7 @@ export type DeleteAgentRequest = Message<"agentmesh.v1.DeleteAgentRequest"> & {
   meta?: RequestMeta | undefined;
 
   /**
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    *
    * @generated from field: string agent = 2;
    */

@@ -69,7 +69,7 @@ public  final class DeleteAgentRequest extends
   private java.lang.String agent_;
   /**
    * <pre>
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    * </pre>
    *
    * <code>string agent = 2 [json_name = "agent"];</code>
@@ -81,7 +81,7 @@ public  final class DeleteAgentRequest extends
   }
   /**
    * <pre>
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    * </pre>
    *
    * <code>string agent = 2 [json_name = "agent"];</code>
@@ -94,7 +94,7 @@ public  final class DeleteAgentRequest extends
   }
   /**
    * <pre>
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    * </pre>
    *
    * <code>string agent = 2 [json_name = "agent"];</code>
@@ -108,7 +108,7 @@ public  final class DeleteAgentRequest extends
   }
   /**
    * <pre>
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    * </pre>
    *
    * <code>string agent = 2 [json_name = "agent"];</code>
@@ -119,7 +119,7 @@ public  final class DeleteAgentRequest extends
   }
   /**
    * <pre>
-   * The agent, by name or id.
+   * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
    * </pre>
    *
    * <code>string agent = 2 [json_name = "agent"];</code>
@@ -278,7 +278,7 @@ public  final class DeleteAgentRequest extends
 
     /**
      * <pre>
-     * The agent, by name or id.
+     * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
      * </pre>
      *
      * <code>string agent = 2 [json_name = "agent"];</code>
@@ -290,7 +290,7 @@ public  final class DeleteAgentRequest extends
     }
     /**
      * <pre>
-     * The agent, by name or id.
+     * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
      * </pre>
      *
      * <code>string agent = 2 [json_name = "agent"];</code>
@@ -303,7 +303,7 @@ public  final class DeleteAgentRequest extends
     }
     /**
      * <pre>
-     * The agent, by name or id.
+     * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
      * </pre>
      *
      * <code>string agent = 2 [json_name = "agent"];</code>
@@ -318,7 +318,7 @@ public  final class DeleteAgentRequest extends
     }
     /**
      * <pre>
-     * The agent, by name or id.
+     * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
      * </pre>
      *
      * <code>string agent = 2 [json_name = "agent"];</code>
@@ -331,7 +331,7 @@ public  final class DeleteAgentRequest extends
     }
     /**
      * <pre>
-     * The agent, by name or id.
+     * The agent's id, or its name when only one agent of an open run has it (an agent of a closed run is named by id).
      * </pre>
      *
      * <code>string agent = 2 [json_name = "agent"];</code>
