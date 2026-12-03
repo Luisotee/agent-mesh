@@ -55,7 +55,13 @@ class RecordingService : Service() {
         }
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         val startedAt = System.currentTimeMillis()
-        ServiceCompat.startForeground(this, ID, notification(this, startedAt, finishing = false), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        try {
+            ServiceCompat.startForeground(this, ID, notification(this, startedAt, finishing = false), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } catch (e: Exception) { // the microphone permission revoked since the tap, or the system refusing a start from the background
+            RecordingHub.end("The recording could not start: ${e.message ?: e.javaClass.simpleName}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         RecordingHub.update { RecState(RecState.Phase.Recording, hostId, startedAt) } // from the tap, so a second tap finds it busy
         job = scope.launch {
             try {
@@ -94,13 +100,14 @@ class RecordingService : Service() {
         val uploads = Channel<Segment>(Channel.UNLIMITED)
         val uploader = scope.launch {
             for (s in uploads) {
-                val ok = upload(runtime, id, s)
+                val ok = upload(runtime, id, s) { closing.get() }
                 RecordingHub.update { it.copy(pending = it.pending - 1, failed = it.failed + if (ok) 0 else 1) }
             }
         }
         val mic = MicRecorder(this)
         var index = 0
         var sent = 0 // segments with audio
+        val closing = java.util.concurrent.atomic.AtomicBoolean(false)
         var error = ""
         try {
             var last = false
@@ -108,7 +115,7 @@ class RecordingService : Service() {
                 val file = File(dir, "seg-$index.${mic.extension}")
                 val segStart = System.currentTimeMillis() - startedAt
                 try {
-                    mic.start(file)
+                    withContext(Dispatchers.Default) { mic.start(file) } // off the main thread: start and stop take a moment
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -117,7 +124,7 @@ class RecordingService : Service() {
                 }
                 // The segment ends at ten minutes (the next starts at once) or at Stop.
                 last = withTimeoutOrNull(SEGMENT_MS) { stopSignal.receive() } != null
-                val done = mic.stop()
+                val done = withContext(Dispatchers.Default) { mic.stop() }
                 if (done != null) {
                     sent++
                     RecordingHub.update { it.copy(pending = it.pending + 1) }
@@ -128,6 +135,7 @@ class RecordingService : Service() {
         } finally {
             mic.cancel()
             withContext(kotlinx.coroutines.NonCancellable) {
+                closing.set(true)
                 RecordingHub.update { it.copy(phase = RecState.Phase.Finishing) }
                 getSystemService(android.app.NotificationManager::class.java).notify(ID, notification(this@RecordingService, startedAt, finishing = true))
                 uploads.close()
@@ -152,9 +160,14 @@ class RecordingService : Service() {
     }
 
     /** Sends one segment, retrying with a growing wait; true when the host has it. The file goes either way once the recording ends. */
-    private suspend fun upload(runtime: dev.agentmesh.android.HostRuntime, id: String, s: Segment): Boolean {
+    private suspend fun upload(runtime: dev.agentmesh.android.HostRuntime, id: String, s: Segment, closing: () -> Boolean): Boolean {
         val bytes = withContext(Dispatchers.IO) { s.file.readBytes() }
-        for (attempt in 0..5) {
+        // While the recording goes on a segment waits for the host as long as it takes (the file is safe on disk; the host keys
+        // a segment by its number, so a retry after a lost answer replaces, never duplicates). Once the user has stopped there are two
+        // more tries, so Stop never waits on a host that is gone.
+        var attempt = 0
+        var afterClose = 0
+        while (true) {
             try {
                 runtime.awaitApi().addRecordingSegment(id, RecordingTrack.RECORDING_TRACK_MIC, s.index, s.startMs, s.file.name, bytes)
                 s.file.delete()
@@ -162,10 +175,10 @@ class RecordingService : Service() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                delay(minOf(30_000L, 1_000L shl attempt))
+                if (closing() && ++afterClose >= 2) return false
+                delay(minOf(30_000L, 1_000L shl minOf(attempt++, 5)))
             }
         }
-        return false
     }
 
     companion object {

@@ -24,6 +24,9 @@ object RecordingHub {
     private val _state = MutableStateFlow(RecState())
     val state: StateFlow<RecState> get() = _state
 
+    /** A voice message holds the microphone (the composer's mic): a recording waits for it, as it waits for a recording. */
+    val voice = MutableStateFlow(false)
+
     val busy: Boolean get() = _state.value.phase != RecState.Phase.Idle
 
     internal fun update(f: (RecState) -> RecState) = _state.update(f)
