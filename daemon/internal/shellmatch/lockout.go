@@ -36,15 +36,15 @@ func MatchHomeLockout(words []string) string {
 				}
 			}
 			if v := stopVerb(toks[i+1:]); v != "" && names {
-				return "systemctl " + v + " of agent-mesh"
+				return "stops or restarts agent-mesh (systemctl " + v + ")"
 			}
 		case "service", "docker", "podman", "docker-compose", "podman-compose":
 			if v := stopVerb(toks[i+1:]); v != "" && names {
-				return filepath.Base(t) + " " + v + " of agent-mesh"
+				return "stops or restarts agent-mesh (" + filepath.Base(t) + " " + v + ")"
 			}
 		case "kill", "pkill", "killall":
 			if names {
-				return filepath.Base(t) + " of agent-mesh"
+				return "kills agent-mesh (" + filepath.Base(t) + ")"
 			}
 		}
 	}

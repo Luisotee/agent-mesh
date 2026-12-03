@@ -147,7 +147,7 @@ func guardLockout(env Env, name, state, host string, rest []string) bool {
 		resp, err := conn.Mesh.CheckBreakGlass(context.Background(), connect.NewRequest(&v1.CheckBreakGlassRequest{Host: host}))
 		switch {
 		case err == nil && resp.Msg.Key.GetOk():
-			fmt.Fprintf(env.Stderr, "mesh %s: the command %s; this host's break-glass key for %s logs in, so there is a way back: going ahead\n", name, what, host)
+			fmt.Fprintf(env.Stderr, "mesh %s: this command %s on %s; this host's break-glass key for it logs in, so there is a way back: going ahead\n", name, what, host)
 			return true
 		case err == nil:
 			why = "this host's break-glass key for it did not log in just now (" + resp.Msg.Key.GetError() + ")"
@@ -155,7 +155,7 @@ func guardLockout(env Env, name, state, host string, rest []string) bool {
 			why = "its break-glass key could not be checked (" + err.Error() + ")"
 		}
 	}
-	fmt.Fprintf(env.Stderr, "mesh %s: refused: the command %s on %s. `mesh ssh` and `mesh with-host` sign at the knowledge home through its relay, so if what it stops does not come back, nobody gets in again, and %s. "+
+	fmt.Fprintf(env.Stderr, "mesh %s: refused: this command %s on %s. `mesh ssh` and `mesh with-host` sign at the knowledge home through its relay, so if what it stops does not come back, nobody gets in again, and %s. "+
 		"Make a second way in first: `mesh break-glass add --host %s` (a key this host logs in with on its own), then run it again.\n", name, what, host, why, host)
 	return false
 }
