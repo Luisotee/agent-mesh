@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -128,4 +129,108 @@ func securityReported(r store.Reader, a *v1.Ask) bool {
 		}
 	}
 	return false
+}
+
+// securityHoldMeta is the key under which a held step's question is remembered, so the user is asked once for a step of a
+// PR, not at every retry.
+func securityHoldMeta(runID, pr, step string) string {
+	return "security_hold:" + runID + ":" + pr + ":" + step
+}
+
+// holdSecurityStep is the answer to a Claude step of a security-sensitive PR that cannot run now (Claude is at a limit or
+// its reserve): the daemon never swaps in another model for it (the user's rule: a risky, security-sensitive PR does not go
+// on without Claude's security review, and agy's Hydrogen is the only fallback of a relay's Claude steps, taken by the
+// slot itself). The step is held: the run's lead is told, and the user is asked, once per step of the PR, what is blocked and
+// why, to postpone it until Claude's quota returns or to decide otherwise. The returned error is the caller's answer:
+// nothing was started, and it is not to review the PR another way.
+func (d *Daemon) holdSecurityStep(ctx context.Context, actor *v1.Actor, pr *prInfo, repo, step, why string, agyFallback bool) error {
+	r := d.store.Read(ctx)
+	key := securityHoldMeta(actor.RunId, pr.URL, step)
+	if v, err := r.Meta(key); err == nil && v != "" {
+		return d.securityHeldError(pr, step, why, false)
+	}
+	asked := false
+	var root *v1.Agent
+	if agents, err := r.ListAgents(actor.RunId); err == nil {
+		for _, a := range agents {
+			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !stopped(a) {
+				root = a
+				break
+			}
+		}
+	}
+	fallback := "The daemon does not use another model for it"
+	if agyFallback {
+		fallback = "The daemon does not use another model for it beyond agy's Hydrogen, the fallback of a relay's Claude step, which could not run either"
+	}
+	question := fmt.Sprintf("[mesh hold] PR #%d of %s is risky and security-sensitive, so its %s must run on Claude, and Claude cannot now: %s. "+
+		"%s, so the step is held. Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; "+
+		"or the PR is no longer marked security-sensitive).", pr.Number, repo, step, why, fallback)
+	if root != nil {
+		var told *v1.Message
+		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+			if err := tx.PutMeta(key, "1"); err != nil {
+				return err
+			}
+			// Put as a question of the run's lead to the user, so it waits in the user's list and the apps' notice as any
+			// lead's question does.
+			msg := &v1.Message{Id: ids.New("m", 10), RunId: root.RunId, ToId: userRecipient, ToName: userRecipient,
+				From: &v1.Actor{Id: root.Id, Name: root.Name, Class: v1.ActorClass_ACTOR_CLASS_ROOT, RunId: root.RunId},
+				Type: v1.MessageType_MESSAGE_TYPE_QUESTION, Body: question, CreatedAt: tsOf(tx.Now()), DeliveredAt: tsOf(tx.Now())}
+			if err := tx.PutMessage(msg); err != nil {
+				return err
+			}
+			if _, err := tx.AppendEvent(&v1.Event{RunId: root.RunId, AgentId: root.Id,
+				Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
+				return err
+			}
+			cur, err := tx.GetAgent(root.Id)
+			if err != nil || stopped(cur) {
+				return nil
+			}
+			told, err = tellTx(tx, cur, fmt.Sprintf("The %s of PR #%d is held (Claude cannot run it: %s) and the user was asked what to do. "+
+				"Do not review the PR another way; wait for the user's answer.", step, pr.Number, why))
+			return err
+		})
+		if err != nil {
+			d.log.Warn("could not ask the user about a held security step", "pr", pr.URL, "step", step, "err", err)
+		} else {
+			asked = true
+			if told != nil && d.notify != nil {
+				d.notify(root.Id)
+			}
+		}
+	}
+	return d.securityHeldError(pr, step, why, asked)
+}
+
+// clearSecurityHold forgets that a step was held, once it could start: a later block of the same step asks again.
+func (d *Daemon) clearSecurityHold(ctx context.Context, runID, pr, step string) {
+	key := securityHoldMeta(runID, pr, step)
+	if v, err := d.store.Read(ctx).Meta(key); err != nil || v == "" {
+		return
+	}
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(key, "") })
+}
+
+func (d *Daemon) securityHeldError(pr *prInfo, step, why string, asked bool) error {
+	told := "the user was asked earlier"
+	if asked {
+		told = "the user was asked what to do"
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+		"held: PR #%d is security-sensitive and its %s needs Claude, which cannot now (%s); %s. Do not review it another way: report `done` saying the step is held and wait for the user's answer",
+		pr.Number, step, why, told))
+}
+
+// claudeBlocked says why Claude cannot start a reviewer now for a run: its models are all held at a limit, or its quota
+// is at the reserve (`ReserveGuard`). "" when it can.
+func (d *Daemon) claudeBlocked(ctx context.Context, r store.Reader, runID string) string {
+	if until, _, err := r.ModelHold("claude", holdAll, d.now()); err == nil && !until.IsZero() {
+		return "Claude is at its usage limit until " + until.UTC().Format("2006-01-02T15:04:05Z")
+	}
+	if err := d.ReserveGuard(ctx, r, runID, "claude", "", "", "the security review", true); err != nil {
+		return firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: "))
+	}
+	return ""
 }

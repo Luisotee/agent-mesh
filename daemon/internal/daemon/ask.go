@@ -457,6 +457,12 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	if !replay {
 		d.warmOpenCodeModels(ctx, kind)
+		if sec {
+			// No other model stands in for a security review: a Claude that cannot run it holds the PR and asks the user.
+			if why := d.claudeBlocked(ctx, d.store.Read(ctx), actor.RunId); why != "" {
+				return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", why, false)
+			}
+		}
 		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, m.Model, effort, "a reviewer in "+top, true); err != nil {
 			return nil, err
 		}
@@ -468,7 +474,13 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
 	if err != nil {
+		if sec && connect.CodeOf(err) == connect.CodeResourceExhausted {
+			return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", firstLine(err.Error()), false)
+		}
 		return nil, err
+	}
+	if sec {
+		d.clearSecurityHold(ctx, actor.RunId, pr.URL, "security review")
 	}
 	now := d.now()
 	ask := &v1.Ask{Id: ids.New("k", 10), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,

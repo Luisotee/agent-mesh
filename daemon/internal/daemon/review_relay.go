@@ -169,9 +169,15 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if err != nil {
 		return nil, err
 	}
-	pick, notes, why := d.relaySlotPick(r, slot, failed, cm.Tier, top, off)
+	pick, notes, why := d.relaySlotPick(r, actor.RunId, slot, failed, cm.Tier, top, off)
 	if pick.Kind == "" && len(failed) > 0 { // every entry ran without a report: the first that can start tries again
-		pick, notes, why = d.relaySlotPick(r, slot, nil, cm.Tier, top, off)
+		pick, notes, why = d.relaySlotPick(r, actor.RunId, slot, nil, cm.Tier, top, off)
+	}
+	step := fmt.Sprintf("relay step %d", job.step)
+	if pick.Kind == "" && relayKey == "review.relay.security" && len(slot) > 0 && strings.HasPrefix(slot[0], "claude") {
+		// A Claude step of a security-sensitive PR's relay: its slot's own fallback (agy's Hydrogen) was passed by too, and
+		// nothing else may stand in for it.
+		return nil, d.holdSecurityStep(ctx, actor, pr, top, step, strings.Join(why, "; "), true)
 	}
 	if pick.Kind == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
@@ -193,6 +199,9 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	if af := author.family(); af != "" && pick.Family == af {
 		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `%s` names it, so it is used as a fresh session with its own context", job.step, pick.Family, relayKey))
+	}
+	if relayKey == "review.relay.security" {
+		d.clearSecurityHold(ctx, actor.RunId, pr.URL, step)
 	}
 	job.notes = notes
 	job.pick = &pick
@@ -255,7 +264,7 @@ func (d *Daemon) relaySlot(r store.Reader, key string, step int) ([]string, erro
 // relaySlotPick is the first entry of a slot that can review now: its CLI is installed and not held, the model it names
 // (or the kind's pick at the tier) is allowed and not held, and it is not one that already ran in this step without a
 // report (failed). The author's family does not exclude it: the setting names it. why says what passed an entry by.
-func (d *Daemon) relaySlotPick(r store.Reader, slot []string, failed []reviewerPick, tier, top, off string) (pick reviewerPick, notes, why []string) {
+func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, failed []reviewerPick, tier, top, off string) (pick reviewerPick, notes, why []string) {
 	for _, e := range slot {
 		k, model := splitSlot(e)
 		if !d.installed(k) {
@@ -266,6 +275,12 @@ func (d *Daemon) relaySlotPick(r store.Reader, slot []string, failed []reviewerP
 			return f.Kind == k && (model == "" || f.Model == model || f.Family == modelFamily(k, model))
 		}) {
 			why = append(why, e+" already ran in this step without a report")
+			continue
+		}
+		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step
+		// (the fallback a security relay's Claude step has is agy's Hydrogen).
+		if err := d.reserveCheck(r, runID, k, model, "", "a relay reviewer in "+top, true); err != nil {
+			why = append(why, e+": "+firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: ")))
 			continue
 		}
 		var p reviewerPick
