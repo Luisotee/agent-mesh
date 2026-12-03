@@ -572,6 +572,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Recording.run_id":                         "When DONE: the run and the plain agent that interprets it, and where the pick put them.",
 	"agentmesh.v1.Recording.segments":                       "Segments received, transcribed and failed so far.",
 	"agentmesh.v1.Recording.title":                          "What the user called it (may be empty).",
+	"agentmesh.v1.Recording.updated_at":                     "The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device changes every few minutes, so an app lists one that has been still for much longer as unfinished.",
 	"agentmesh.v1.RedeemPairingRequest.device_name":         "Optional device name chosen by the app (for example \"Pixel 9\").",
 	"agentmesh.v1.RedeemPairingRequest.token":               "The one-time pairing token (`amp_...`) from the QR code or pairing URI.",
 	"agentmesh.v1.RedeemPairingResponse.cert_fingerprint":   "Canonical leaf certificate fingerprint (`sha256:<64-hex>`).",

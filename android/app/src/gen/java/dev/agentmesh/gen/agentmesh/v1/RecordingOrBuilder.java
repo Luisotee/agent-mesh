@@ -198,4 +198,25 @@ public interface RecordingOrBuilder extends
    */
   com.google.protobuf.ByteString
       getOpenedWhyBytes();
+
+  /**
+   * <pre>
+   * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+   * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+   * @return Whether the updatedAt field is set.
+   */
+  boolean hasUpdatedAt();
+  /**
+   * <pre>
+   * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+   * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+   * @return The updatedAt.
+   */
+  com.google.protobuf.Timestamp getUpdatedAt();
 }

@@ -198,8 +198,12 @@ function createWindow(): BrowserWindow {
   const wc = win.webContents
   const id = wc.id
   wc.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => {
-    if (isMainFrame) abortAll(id)
+    if (isMainFrame) {
+      abortAll(id)
+      recorder.set({ phase: 'idle' }, win) // a reloaded page has no recorder: main must not keep allowing capture or holding the close
+    }
   })
+  wc.on('render-process-gone', () => recorder.set({ phase: 'idle' }, win))
   wc.once('destroyed', () => abortAll(id))
   win.on('close', (e) => {
     if (appShell.closing()) {

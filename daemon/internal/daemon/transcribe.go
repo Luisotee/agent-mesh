@@ -224,7 +224,11 @@ func transcribeOnce(ctx context.Context, t *transcribeTarget, name string, data 
 		case http.StatusBadRequest, http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge:
 			code = connect.CodeInvalidArgument
 		}
-		return nil, resp.StatusCode, connect.NewError(code, fmt.Errorf("the transcription service said %d: %s", resp.StatusCode, lastChars(strings.TrimSpace(string(raw)), 240)))
+		msg := fmt.Errorf("the transcription service said %d: %s", resp.StatusCode, lastChars(strings.TrimSpace(string(raw)), 240))
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
+			return nil, resp.StatusCode, connect.NewError(code, &refusedByService{msg}) // the service's own refusal of this audio, not a setting of ours
+		}
+		return nil, resp.StatusCode, connect.NewError(code, msg)
 	}
 	out := &spoken{}
 	if format == "text" || !json.Valid(raw) {
@@ -247,3 +251,7 @@ func (d *Daemon) TranscribeAudio(ctx context.Context, req *connect.Request[v1.Tr
 }
 
 var errNoSpeech = errors.New("no speech was found")
+
+// refusedByService marks an error that is the transcription service's own 400 or 422 about the audio it was sent (too
+// short, unreadable), as opposed to a setting of ours that is wrong.
+type refusedByService struct{ error }

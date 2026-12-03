@@ -32,14 +32,22 @@ export function VoiceButton({ host, disabled, onText }: { host: HostRuntime; dis
     return () => clearInterval(id)
   }, [phase])
 
+  // A second click while the microphone is being opened (the permission prompt) must not open it twice.
+  const opening = useRef(false)
   async function begin() {
     if (recordingBusy()) return app.notify('A recording is running: it holds the microphone.', 'error')
+    if (opening.current) return
+    opening.current = true
     try {
-      take.current = await startVoice(() => void finish())
+      const t = await startVoice(() => void finish())
+      if (!alive.current) return t.cancel() // the chat was left while the prompt was open
+      take.current = t
       setMs(0)
       setPhase('recording')
     } catch (e) {
       app.notify(captureProblem(e), 'error')
+    } finally {
+      opening.current = false
     }
   }
 

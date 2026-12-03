@@ -59,18 +59,18 @@ type recSeg struct {
 }
 
 type recMeta struct {
-	ID         string             `json:"id"`
-	Title      string             `json:"title"`
-	Tracks     []int32            `json:"tracks"`
-	StartedAt  time.Time          `json:"started_at"`
-	Finished   bool               `json:"finished"`
-	Err        string             `json:"err,omitempty"`
-	Segs       map[string]*recSeg `json:"segs"`
-	RunID      string             `json:"run_id,omitempty"`
-	AgentID    string             `json:"agent_id,omitempty"`
-	OpenedIn   string             `json:"opened_in,omitempty"`
-	OpenedWhy  string             `json:"opened_why,omitempty"`
-	lastActive time.Time
+	ID        string             `json:"id"`
+	Title     string             `json:"title"`
+	Tracks    []int32            `json:"tracks"`
+	StartedAt time.Time          `json:"started_at"`
+	Finished  bool               `json:"finished"`
+	Err       string             `json:"err,omitempty"`
+	Segs      map[string]*recSeg `json:"segs"`
+	RunID     string             `json:"run_id,omitempty"`
+	AgentID   string             `json:"agent_id,omitempty"`
+	OpenedIn  string             `json:"opened_in,omitempty"`
+	OpenedWhy string             `json:"opened_why,omitempty"`
+	UpdatedAt time.Time          `json:"updated_at"`
 }
 
 func segKey(track, index int32) string { return fmt.Sprintf("%d-%d", track, index) }
@@ -114,6 +114,7 @@ func (d *Daemon) recLoad(id string) (*recMeta, error) {
 
 // recSave writes the meta atomically. The caller holds recMu.
 func (d *Daemon) recSave(m *recMeta) error {
+	m.UpdatedAt = d.now()
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -124,7 +125,7 @@ func (d *Daemon) recSave(m *recMeta) error {
 // recView is a recording as the API shows it.
 func recView(m *recMeta) *v1.Recording {
 	out := &v1.Recording{Id: m.ID, Title: m.Title, StartedAt: timestamppb.New(m.StartedAt), RunId: m.RunID, AgentId: m.AgentID,
-		OpenedIn: m.OpenedIn, OpenedWhy: m.OpenedWhy, Error: m.Err}
+		OpenedIn: m.OpenedIn, OpenedWhy: m.OpenedWhy, Error: m.Err, UpdatedAt: timestamppb.New(m.UpdatedAt)}
 	for _, t := range m.Tracks {
 		out.Tracks = append(out.Tracks, v1.RecordingTrack(t))
 	}
@@ -233,7 +234,7 @@ func (d *Daemon) AddRecordingSegment(ctx context.Context, req *connect.Request[v
 		if old := rec.Segs[key]; old != nil && old.Audio != "" {
 			_ = os.Remove(filepath.Join(d.recordingDir(rec.ID), old.Audio))
 		}
-		file := fmt.Sprintf("seg-%s%s", key, ext)
+		file := fmt.Sprintf("seg-%s-%s%s", key, ids.New("", 4), ext) // a name of its own per upload: a replacement is seen by it
 		if err := fsutil.WriteAtomic(filepath.Join(d.recordingDir(rec.ID), file), m.Data, 0o600); err != nil {
 			return err
 		}
@@ -303,6 +304,7 @@ func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.D
 
 // ListRecordings lists the recordings that are not yet an agent's run, newest first.
 func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
+	d.recordingsSweep()
 	d.recMu.Lock()
 	defer d.recMu.Unlock()
 	entries, err := os.ReadDir(d.recordingsDir())
@@ -329,6 +331,7 @@ func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListR
 // recordingsResume picks up the recordings a restart left half way: segments not yet transcribed, and finished
 // recordings whose agent was not opened.
 func (d *Daemon) recordingsResume(ctx context.Context) {
+	d.recordingsSweep()
 	entries, err := os.ReadDir(d.recordingsDir())
 	if err != nil {
 		return
@@ -336,6 +339,33 @@ func (d *Daemon) recordingsResume(ctx context.Context) {
 	for _, e := range entries {
 		if e.IsDir() && recordingID.MatchString(e.Name()) {
 			d.recordingKick(e.Name())
+		}
+	}
+}
+
+// recordingExpiry is how long a recording nobody touched is kept: it holds the user's private words (and the audio of a
+// segment that failed), so one never finished or discarded goes after this, not "until the user remembers".
+const recordingExpiry = 14 * 24 * time.Hour
+
+// recordingsSweep deletes the recordings left untouched for recordingExpiry.
+func (d *Daemon) recordingsSweep() {
+	d.recMu.Lock()
+	defer d.recMu.Unlock()
+	entries, err := os.ReadDir(d.recordingsDir())
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !recordingID.MatchString(e.Name()) {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(d.recordingDir(e.Name()), "meta.json"))
+		if err == nil && d.now().Sub(info.ModTime()) < recordingExpiry {
+			continue
+		}
+		if err == nil || errors.Is(err, os.ErrNotExist) { // a folder with no meta is a cut-off start: nothing to keep
+			d.log.Info("recording: expired", "recording", e.Name())
+			_ = os.RemoveAll(d.recordingDir(e.Name()))
 		}
 	}
 }
@@ -413,8 +443,9 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 			var ce *connect.Error
 			if errors.As(err, &ce) && ce.Code() != connect.CodeUnavailable {
 				// A fault only the user can fix (a key, a setting): no retry would change it. A tiny trailing
-				// segment a service refuses as too short is silence, not a failure.
-				if ce.Code() == connect.CodeInvalidArgument && len(data) < 16<<10 {
+				// segment the service itself refuses (HTTP 400 or 422) is silence, not a failure; a bad setting is.
+				var refused *refusedByService
+				if errors.As(err, &refused) && len(data) < 16<<10 {
 					res, err = &spoken{}, nil
 				}
 				break

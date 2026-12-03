@@ -747,6 +747,78 @@ public  final class Recording extends
 
   }
 
+  public static final int UPDATED_AT_FIELD_NUMBER = 14;
+  private com.google.protobuf.Timestamp updatedAt_;
+  /**
+   * <pre>
+   * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+   * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasUpdatedAt() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+   * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getUpdatedAt() {
+    return updatedAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : updatedAt_;
+  }
+  /**
+   * <pre>
+   * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+   * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+   */
+  private void setUpdatedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    updatedAt_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+   * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeUpdatedAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (updatedAt_ != null &&
+        updatedAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      updatedAt_ =
+        com.google.protobuf.Timestamp.newBuilder(updatedAt_).mergeFrom(value).buildPartial();
+    } else {
+      updatedAt_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+   * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+   */
+  private void clearUpdatedAt() {
+    updatedAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Recording parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1578,6 +1650,83 @@ public  final class Recording extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+     * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasUpdatedAt() {
+      return instance.hasUpdatedAt();
+    }
+    /**
+     * <pre>
+     * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+     * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getUpdatedAt() {
+      return instance.getUpdatedAt();
+    }
+    /**
+     * <pre>
+     * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+     * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+     */
+    public Builder setUpdatedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setUpdatedAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+     * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+     */
+    public Builder setUpdatedAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setUpdatedAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+     * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+     */
+    public Builder mergeUpdatedAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeUpdatedAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+     * changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp updated_at = 14 [json_name = "updatedAt"];</code>
+     */
+    public Builder clearUpdatedAt() {  copyOnWrite();
+      instance.clearUpdatedAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Recording)
   }
   @java.lang.Override
@@ -1608,11 +1757,12 @@ public  final class Recording extends
             "agentId_",
             "openedIn_",
             "openedWhy_",
+            "updatedAt_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\f" +
-              "\u0004,\u0005\u1009\u0000\u0006\u0004\u0007\u0004\b\u0004\t\u0208\n\u0208\u000b\u0208" +
-              "\f\u0208\r\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\f\u0004,\u0005\u1009\u0000\u0006\u0004\u0007\u0004\b\u0004\t\u0208\n\u0208" +
+              "\u000b\u0208\f\u0208\r\u0208\u000e\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

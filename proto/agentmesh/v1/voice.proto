@@ -68,6 +68,9 @@ message Recording {
   // The project or super project the agent was opened in ("scratch" for the recordings project) and why.
   string opened_in = 12;
   string opened_why = 13;
+  // The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
+  // changes every few minutes, so an app lists one that has been still for much longer as unfinished.
+  google.protobuf.Timestamp updated_at = 14;
 }
 
 message StartRecordingRequest {
