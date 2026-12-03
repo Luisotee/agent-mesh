@@ -348,7 +348,8 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 	})
 	if err != nil {
 		var ce *connect.Error
-		if errors.As(err, &ce) && ce.Code() == connect.CodeUnauthenticated {
+		// A token no pairing has is not logged: anyone who reaches the listener can send one.
+		if errors.As(err, &ce) && ce.Code() == connect.CodeUnauthenticated && pairingID != "" {
 			d.log.Warn("pairing refused", "pairing", pairingID, "device", logDevice, "class", logClass, "why", ce.Message())
 		}
 		return nil, err
