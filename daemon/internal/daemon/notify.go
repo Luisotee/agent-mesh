@@ -21,10 +21,24 @@ import (
 // event into notices, each is stored as a UserNotice event, and the phones' pushes and the apps' notifications and
 // Activity list all follow that event. A notice with ForUser false is for the Activity list only.
 
-// needsInputGrace is how long a worker's "needs input" waits before the user is told: Claude may report the prompt
-// before the daemon lists it as held for the worker's lead (a variable for tests). A prompt the lead holds is the
-// lead's to answer; the user is told when the hold ends unanswered (`announcePermissionExpired`).
-var needsInputGrace = 3 * time.Second
+// needsInputGrace overrides `notify.stuck_after` when it is not zero (a variable for tests, which shorten it). A worker's
+// prompt the daemon holds for its lead is the lead's to answer, and the user is told when the hold ends unanswered
+// (`announcePermissionExpired`); one it never held waits `notify.stuck_after` (its lead has been told at
+// `accountability.input_after` and unsticks what it can) before the user is told it is stuck.
+var needsInputGrace time.Duration
+
+// stuckAfter is how long a worker may sit at a prompt nobody holds before the user is told.
+func (d *Daemon) stuckAfter(ctx context.Context) time.Duration {
+	if needsInputGrace > 0 {
+		return needsInputGrace
+	}
+	v, err := d.secondsSetting(ctx, "notify.stuck_after")
+	if err != nil {
+		d.log.Warn("notice: reading notify.stuck_after", "err", err)
+		return 300 * time.Second
+	}
+	return v
+}
 
 // runState is what decide remembers of a run: the lead's finish, told once until the run gets work again.
 type runState struct{ finished bool }
@@ -67,7 +81,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 					ctx, cancel := d.stopCtx()
 					defer cancel()
 					select {
-					case <-time.After(needsInputGrace):
+					case <-time.After(d.stuckAfter(ctx)):
 					case <-ctx.Done():
 						return
 					}
@@ -96,23 +110,22 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			if ch.From != v1.AgentState_AGENT_STATE_WORKING {
 				return nil
 			}
-			if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-				p.takeAnswerDue(a.Id)
+			// The user's own prompt from an app ended its turn: this is the answer, whoever the agent is (a worker's turn
+			// after the user typed to it too). Said once, then forgotten.
+			var out []*notice.Notice
+			if p.takeAnswerDue(a.Id) {
+				out = append(out, &notice.Notice{Kind: notice.Answered, Title: a.Name + " answered you", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
 			}
 			switch {
 			case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
-				answered := p.takeAnswerDue(a.Id)
 				if n := d.runFinished(r, p.runOf(a.RunId), a); n != nil {
-					return []*notice.Notice{n}
+					out = append(out, n)
 				}
-				if answered {
-					// The user typed to the lead and its turn ended without a word to them in the app: this is the answer.
-					return []*notice.Notice{{Kind: notice.Report, Title: a.Name + " answered you", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id}}
-				}
-			case a.ParentId == "":
-				// A plain agent (nobody to report to) ended a turn.
-				return []*notice.Notice{{Kind: notice.Finished, Title: a.Name + " finished", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id}}
+			case a.ParentId == "" && len(out) == 0:
+				// A plain agent (nobody to report to) ended a turn the user did not prompt.
+				out = append(out, &notice.Notice{Kind: notice.Finished, Title: a.Name + " finished", AgentID: a.Id, Tab: notice.TabChat, ForUser: true, Tag: a.Id})
 			}
+			return out
 		}
 	case *v1.Event_MessageSent:
 		m := pl.MessageSent.GetMessage()
@@ -123,8 +136,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		if from == nil {
 			return nil
 		}
+		answered := false
 		if m.ToId == userRecipient {
-			p.takeAnswerDue(from.Id) // it told the user in the app: that is its answer
+			answered = p.takeAnswerDue(from.Id) // it told the user in the app: that is its answer
 		}
 		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
 			p.runOf(e.RunId).finished = false
@@ -141,6 +155,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 				n.Kind, n.Title = notice.Plan, from.Name+" has a plan for you"
 			default:
 				n.Kind, n.Title = notice.Report, from.Name+" has news for you"
+				if answered {
+					n.Kind, n.Title = notice.Answered, from.Name+" answered you" // it spoke to the user after their prompt
+				}
 			}
 			return []*notice.Notice{&n}
 		}
@@ -388,7 +405,7 @@ func (d *Daemon) record(ctx context.Context, runID string, n *notice.Notice) (in
 	var seq int64
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		ev, err := tx.AppendEvent(&v1.Event{RunId: runID, AgentId: n.AgentID, Payload: &v1.Event_UserNotice{UserNotice: &v1.UserNotice{
-			Kind: n.Kind, Title: n.Title, Body: n.Body, AgentId: n.AgentID, Tab: n.Tab, ForUser: n.ForUser, Tag: n.Tag}}})
+			Kind: n.Kind, Title: n.Title, Body: n.Body, AgentId: n.AgentID, Tab: n.Tab, ForUser: n.ForUser, Tag: n.Tag, Notify: n.Notify}}})
 		if ev != nil {
 			seq = ev.Seq
 		}

@@ -68,7 +68,7 @@ class Notifier(private val context: Context) {
     fun post(hostId: String, hostName: String?, n: Notice) {
         if (!allowed() || repeat(hostId, n.seq)) return
         val nid = id(hostId, n.agentId)
-        val waiting = n.kind == NoticeKind.Plan || n.kind == NoticeKind.Question || n.kind == NoticeKind.Input
+        val waiting = n.kind in WAITING_KINDS
         val open = PendingIntent.getActivity(
             context, nid, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(EXTRA_HOST, hostId).putExtra(EXTRA_AGENT, n.agentId).putExtra(EXTRA_TAB, n.tab.name),
@@ -133,6 +133,8 @@ class Notifier(private val context: Context) {
     }
 
     companion object {
+        /** The kinds that ask something of the user (the "stuck" class and the questions): the loud channel. */
+        val WAITING_KINDS = setOf(NoticeKind.Plan, NoticeKind.Question, NoticeKind.Input, NoticeKind.Failed, NoticeKind.Error)
         const val CH_WAITING = "waiting"
         const val CH_REPORTS = "reports"
         const val CH_CONNECTION = "connection"

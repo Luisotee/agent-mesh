@@ -3387,7 +3387,10 @@ func (x *PermissionChanged) GetState() string {
 // do or to know; a notice without it is only for the Activity list (a worker's plan to a root that decides it).
 type UserNotice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+	// What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+	// changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+	// `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+	// they are): the apps follow `notify`, not the kind.
 	Kind  string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// Plain text, at most 200 characters.
@@ -3399,7 +3402,11 @@ type UserNotice struct {
 	// The user has something to do or to know. False: Activity only, never pushed or shown as a notification.
 	ForUser bool `protobuf:"varint,6,opt,name=for_user,json=forUser,proto3" json:"for_user,omitempty"`
 	// A later notice with the same tag replaces the earlier on a screen: one per agent, or one per run.
-	Tag           string `protobuf:"bytes,7,opt,name=tag,proto3" json:"tag,omitempty"`
+	Tag string `protobuf:"bytes,7,opt,name=tag,proto3" json:"tag,omitempty"`
+	// The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+	// host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+	// notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+	Notify        bool `protobuf:"varint,8,opt,name=notify,proto3" json:"notify,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3481,6 +3488,13 @@ func (x *UserNotice) GetTag() string {
 		return x.Tag
 	}
 	return ""
+}
+
+func (x *UserNotice) GetNotify() bool {
+	if x != nil {
+		return x.Notify
+	}
+	return false
 }
 
 // An agent was archived: its worktree removed, its branch kept (`ArchiveAgent`).
@@ -4958,7 +4972,8 @@ type PushRegistration struct {
 	LastError string `protobuf:"bytes,5,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	// Since when every push has failed; unset while pushes go through.
 	FailingSince *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=failing_since,json=failingSince,proto3" json:"failing_since,omitempty"`
-	// What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+	// Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+	// for an app that still sends a list.
 	Events        []string `protobuf:"bytes,7,rep,name=events,proto3" json:"events,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5891,7 +5906,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"agent_name\x18\x02 \x01(\tR\tagentName\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\"\xa4\x01\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\"\xbc\x01\n" +
 	"\n" +
 	"UserNotice\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
@@ -5900,7 +5915,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\bagent_id\x18\x04 \x01(\tR\aagentId\x12\x10\n" +
 	"\x03tab\x18\x05 \x01(\tR\x03tab\x12\x19\n" +
 	"\bfor_user\x18\x06 \x01(\bR\aforUser\x12\x10\n" +
-	"\x03tag\x18\a \x01(\tR\x03tag\"w\n" +
+	"\x03tag\x18\a \x01(\tR\x03tag\x12\x16\n" +
+	"\x06notify\x18\b \x01(\bR\x06notify\"w\n" +
 	"\rAgentArchived\x12\x1a\n" +
 	"\bworktree\x18\x01 \x01(\tR\bworktree\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x1a\n" +

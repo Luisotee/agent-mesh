@@ -32,7 +32,10 @@ public  final class UserNotice extends
   private java.lang.String kind_;
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+   * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+   * they are): the apps follow `notify`, not the kind.
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -44,7 +47,10 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+   * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+   * they are): the apps follow `notify`, not the kind.
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -57,7 +63,10 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+   * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+   * they are): the apps follow `notify`, not the kind.
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -71,7 +80,10 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+   * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+   * they are): the apps follow `notify`, not the kind.
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -82,7 +94,10 @@ public  final class UserNotice extends
   }
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+   * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+   * they are): the apps follow `notify`, not the kind.
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -448,6 +463,50 @@ public  final class UserNotice extends
 
   }
 
+  public static final int NOTIFY_FIELD_NUMBER = 8;
+  private boolean notify_;
+  /**
+   * <pre>
+   * The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+   * host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+   * notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+   * </pre>
+   *
+   * <code>bool notify = 8 [json_name = "notify"];</code>
+   * @return The notify.
+   */
+  @java.lang.Override
+  public boolean getNotify() {
+    return notify_;
+  }
+  /**
+   * <pre>
+   * The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+   * host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+   * notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+   * </pre>
+   *
+   * <code>bool notify = 8 [json_name = "notify"];</code>
+   * @param value The notify to set.
+   */
+  private void setNotify(boolean value) {
+    
+    notify_ = value;
+  }
+  /**
+   * <pre>
+   * The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+   * host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+   * notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+   * </pre>
+   *
+   * <code>bool notify = 8 [json_name = "notify"];</code>
+   */
+  private void clearNotify() {
+
+    notify_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.UserNotice parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -553,7 +612,10 @@ public  final class UserNotice extends
 
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+     * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+     * they are): the apps follow `notify`, not the kind.
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -565,7 +627,10 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+     * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+     * they are): the apps follow `notify`, not the kind.
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -578,7 +643,10 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+     * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+     * they are): the apps follow `notify`, not the kind.
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -593,7 +661,10 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+     * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+     * they are): the apps follow `notify`, not the kind.
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -606,7 +677,10 @@ public  final class UserNotice extends
     }
     /**
      * <pre>
-     * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+     * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+     * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+     * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+     * they are): the apps follow `notify`, not the kind.
      * </pre>
      *
      * <code>string kind = 1 [json_name = "kind"];</code>
@@ -985,6 +1059,52 @@ public  final class UserNotice extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+     * host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+     * notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+     * </pre>
+     *
+     * <code>bool notify = 8 [json_name = "notify"];</code>
+     * @return The notify.
+     */
+    @java.lang.Override
+    public boolean getNotify() {
+      return instance.getNotify();
+    }
+    /**
+     * <pre>
+     * The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+     * host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+     * notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+     * </pre>
+     *
+     * <code>bool notify = 8 [json_name = "notify"];</code>
+     * @param value The notify to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNotify(boolean value) {
+      copyOnWrite();
+      instance.setNotify(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+     * host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+     * notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+     * </pre>
+     *
+     * <code>bool notify = 8 [json_name = "notify"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNotify() {
+      copyOnWrite();
+      instance.clearNotify();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.UserNotice)
   }
   @java.lang.Override
@@ -1008,10 +1128,11 @@ public  final class UserNotice extends
             "tab_",
             "forUser_",
             "tag_",
+            "notify_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208";
+              "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

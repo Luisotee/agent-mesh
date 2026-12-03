@@ -3,10 +3,10 @@ package dev.agentmesh.android.notify
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Event
 
-/** What a notification is about; the host's `app.notify.events` setting names these (docs/apps.md, "Notifications"). */
+/** What a notification is about (docs/apps.md, "Notifications"); the host's `app.notify.events` names the classes that notify, and it marks each notice. */
 enum class NoticeKind(val key: String) {
     Input("input"), Plan("plan"), Question("question"), Report("report"), Failed("failed"), Exited("exited"), Limited("limited"), Error("error"),
-    Finished("finished"), Ready("ready"), Guidance("guidance"),
+    Finished("finished"), Ready("ready"), Guidance("guidance"), Answered("answered"),
 }
 
 /** Where an agent opens: its chat, its terminal, its messages, or its Details sheet (where its pull requests are). */
@@ -44,12 +44,13 @@ fun brief(text: String): String {
 
 /**
  * What an event means to the person: only the host's own decision, a `UserNotice` event (the daemon's `internal/notice`
- * decides once; the phones' pushes, the desktop's notifications and the Activity list follow it). It is shown only when it
- * is for the user (`for_user`) and live: history replayed after a reconnect stays quiet, and a notice of a kind this app
- * doesn't know (a newer daemon's) is the Activity list's alone. [clockSkewMs] is how far the host's clock is ahead of ours.
+ * decides once, and marks `notify` the notices its `app.notify.enabled` and `app.notify.events` let through; the phones'
+ * pushes, the desktop's notifications and the Activity list follow it). It is shown only when it notifies and is live:
+ * history replayed after a reconnect stays quiet, and a notice of a kind this app doesn't know (a newer daemon's) is the
+ * Activity list's alone. This app keeps no copy of the rule, so a host's setting governs every app. [clockSkewMs] is how far the host's clock is ahead of ours.
  */
 fun noticeFor(e: Event, nowMs: Long, clockSkewMs: Long = 0): Notice? {
-    if (e.payloadCase != Event.PayloadCase.USER_NOTICE || !e.userNotice.forUser) return null
+    if (e.payloadCase != Event.PayloadCase.USER_NOTICE || !e.userNotice.notify) return null
     val at = if (e.hasTime()) e.time.toMillis() else 0L
     // The event's time is the host's: compare it with the host's clock now, not ours.
     if (nowMs + clockSkewMs - at > LIVE_WITHIN_MS) return null

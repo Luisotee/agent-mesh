@@ -83,9 +83,9 @@ public interface RegisterPushRequestOrBuilder extends
 
   /**
    * <pre>
-   * What this device is pushed: kinds from the app.notify.events choices (input, plan, question, report, failed,
-   * exited, limited, error). Empty follows the host's app.notify.events; app.notify.enabled still switches every
-   * push off. A registration replaces the earlier one's list, so an app sends its current choice each time.
+   * Ignored since notifications follow the host's one setting (`app.notify.events`, applied by the host to each
+   * UserNotice as `notify`): a device is pushed what the host marks `notify`. An older app may still send a list; it is
+   * neither checked nor kept.
    * </pre>
    *
    * <code>repeated string events = 5 [json_name = "events"];</code>
@@ -95,9 +95,9 @@ public interface RegisterPushRequestOrBuilder extends
       getEventsList();
   /**
    * <pre>
-   * What this device is pushed: kinds from the app.notify.events choices (input, plan, question, report, failed,
-   * exited, limited, error). Empty follows the host's app.notify.events; app.notify.enabled still switches every
-   * push off. A registration replaces the earlier one's list, so an app sends its current choice each time.
+   * Ignored since notifications follow the host's one setting (`app.notify.events`, applied by the host to each
+   * UserNotice as `notify`): a device is pushed what the host marks `notify`. An older app may still send a list; it is
+   * neither checked nor kept.
    * </pre>
    *
    * <code>repeated string events = 5 [json_name = "events"];</code>
@@ -106,9 +106,9 @@ public interface RegisterPushRequestOrBuilder extends
   int getEventsCount();
   /**
    * <pre>
-   * What this device is pushed: kinds from the app.notify.events choices (input, plan, question, report, failed,
-   * exited, limited, error). Empty follows the host's app.notify.events; app.notify.enabled still switches every
-   * push off. A registration replaces the earlier one's list, so an app sends its current choice each time.
+   * Ignored since notifications follow the host's one setting (`app.notify.events`, applied by the host to each
+   * UserNotice as `notify`): a device is pushed what the host marks `notify`. An older app may still send a list; it is
+   * neither checked nor kept.
    * </pre>
    *
    * <code>repeated string events = 5 [json_name = "events"];</code>
@@ -118,9 +118,9 @@ public interface RegisterPushRequestOrBuilder extends
   java.lang.String getEvents(int index);
   /**
    * <pre>
-   * What this device is pushed: kinds from the app.notify.events choices (input, plan, question, report, failed,
-   * exited, limited, error). Empty follows the host's app.notify.events; app.notify.enabled still switches every
-   * push off. A registration replaces the earlier one's list, so an app sends its current choice each time.
+   * Ignored since notifications follow the host's one setting (`app.notify.events`, applied by the host to each
+   * UserNotice as `notify`): a device is pushed what the host marks `notify`. An older app may still send a list; it is
+   * neither checked nor kept.
    * </pre>
    *
    * <code>repeated string events = 5 [json_name = "events"];</code>
