@@ -128,6 +128,20 @@ export class Hosts {
     return { id: randomUUID(), name: name || link.hostName || 'host', kind: 'paired', deviceId: got.deviceId, token: got.token, route: link.route }
   }
 
+  /**
+   * Keeps a paired host's new relay address (the host said it moved its relay). The stored host is replaced by a copy,
+   * so the dialer kept with the old one is not reused for the new address; its open streams run on until they end.
+   */
+  async setRelay(id: string, to: { host: string; port: number }): Promise<void> {
+    if (this.fixed) return
+    const at = this.list.findIndex((h) => h.id === id)
+    const h = this.list[at]
+    if (!h || h.kind !== 'paired' || !h.route.relay) return
+    const next: StoredHost = { ...h, route: { ...h.route, relay: { ...h.route.relay, host: to.host, port: to.port } } }
+    this.list = this.list.map((x, i) => (i === at ? next : x))
+    await this.save()
+  }
+
   async remove(id: string): Promise<void> {
     if (this.fixed) throw new Error('the host list is fixed by the environment')
     this.list = this.list.filter((h) => h.id !== id)

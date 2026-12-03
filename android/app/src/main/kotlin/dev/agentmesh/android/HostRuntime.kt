@@ -31,6 +31,8 @@ import dev.agentmesh.android.net.HostConnection
 import dev.agentmesh.android.net.MeshApi
 import dev.agentmesh.android.net.Route
 import dev.agentmesh.android.net.RouteException
+import dev.agentmesh.android.net.isPreambleWord
+import dev.agentmesh.android.net.splitHostPort
 import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.store.Frame
 import dev.agentmesh.android.store.HostState
@@ -572,6 +574,9 @@ class HostRuntime(
             _state.update { HostState(conn = it.conn, daemon = hello, log = it.log) }
         }
         if (known != hello.daemonId) repo.setDaemonId(hostId, hello.daemonId)
+        // A host that moved its relay says where it is now: keep it, so the pairing survives (docs/relay.md). Unchecked on a phone.
+        val relayTcp = hello.relayTcp
+        if (relayTcp.isNotEmpty() && isPreambleWord(relayTcp) && splitHostPort(relayTcp) != null) repo.setRelayTcp(hostId, relayTcp)
         if (skew != null) _state.update { it.copy(clockSkewMs = skew) }
     }
 
