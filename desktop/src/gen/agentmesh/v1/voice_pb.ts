@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/voice.proto.
  */
 export const file_agentmesh_v1_voice: GenFile = /*@__PURE__*/
-  fileDesc("ChhhZ2VudG1lc2gvdjEvdm9pY2UucHJvdG8SDGFnZW50bWVzaC52MSI0ChZUcmFuc2NyaWJlQXVkaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEZGF0YRgCIAEoDCI5ChdUcmFuc2NyaWJlQXVkaW9SZXNwb25zZRIMCgR0ZXh0GAEgASgJEhAKCGxhbmd1YWdlGAIgASgJIvACCglSZWNvcmRpbmcSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSKwoFc3RhdGUYAyABKA4yHC5hZ2VudG1lc2gudjEuUmVjb3JkaW5nU3RhdGUSLAoGdHJhY2tzGAQgAygOMhwuYWdlbnRtZXNoLnYxLlJlY29yZGluZ1RyYWNrEi4KCnN0YXJ0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHNlZ21lbnRzGAYgASgFEhMKC3RyYW5zY3JpYmVkGAcgASgFEg4KBmZhaWxlZBgIIAEoBRINCgVlcnJvchgJIAEoCRIOCgZydW5faWQYCiABKAkSEAoIYWdlbnRfaWQYCyABKAkSEQoJb3BlbmVkX2luGAwgASgJEhIKCm9wZW5lZF93aHkYDSABKAkSLgoKdXBkYXRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAifQoVU3RhcnRSZWNvcmRpbmdSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDQoFdGl0bGUYAiABKAkSLAoGdHJhY2tzGAMgAygOMhwuYWdlbnRtZXNoLnYxLlJlY29yZGluZ1RyYWNrIkQKFlN0YXJ0UmVjb3JkaW5nUmVzcG9uc2USKgoJcmVjb3JkaW5nGAEgASgLMhcuYWdlbnRtZXNoLnYxLlJlY29yZGluZyK7AQoaQWRkUmVjb3JkaW5nU2VnbWVudFJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIKCgJpZBgCIAEoCRIrCgV0cmFjaxgDIAEoDjIcLmFnZW50bWVzaC52MS5SZWNvcmRpbmdUcmFjaxINCgVpbmRleBgEIAEoBRIQCghzdGFydF9tcxgFIAEoAxIMCgRuYW1lGAYgASgJEgwKBGRhdGEYByABKAwiSQobQWRkUmVjb3JkaW5nU2VnbWVudFJlc3BvbnNlEioKCXJlY29yZGluZxgBIAEoCzIXLmFnZW50bWVzaC52MS5SZWNvcmRpbmciTQoWRmluaXNoUmVjb3JkaW5nUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIkUKF0ZpbmlzaFJlY29yZGluZ1Jlc3BvbnNlEioKCXJlY29yZGluZxgBIAEoCzIXLmFnZW50bWVzaC52MS5SZWNvcmRpbmciTgoXRGlzY2FyZFJlY29yZGluZ1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIKCgJpZBgCIAEoCSIaChhEaXNjYXJkUmVjb3JkaW5nUmVzcG9uc2UiFwoVTGlzdFJlY29yZGluZ3NSZXF1ZXN0IkUKFkxpc3RSZWNvcmRpbmdzUmVzcG9uc2USKwoKcmVjb3JkaW5ncxgBIAMoCzIXLmFnZW50bWVzaC52MS5SZWNvcmRpbmcicQoWUmVvcGVuUmVjb3JkaW5nUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg4KBnJ1bl9pZBgCIAEoCRIPCgdwcm9qZWN0GAMgASgJEg0KBWdyb3VwGAQgASgJIjsKF1Jlb3BlblJlY29yZGluZ1Jlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIQCghhZ2VudF9pZBgCIAEoCSqBAQoOUmVjb3JkaW5nVHJhY2sSHwobUkVDT1JESU5HX1RSQUNLX1VOU1BFQ0lGSUVEEAASFwoTUkVDT1JESU5HX1RSQUNLX01JQxABEhoKFlJFQ09SRElOR19UUkFDS19TWVNURU0QAhIZChVSRUNPUkRJTkdfVFJBQ0tfTUlYRUQQAyqoAQoOUmVjb3JkaW5nU3RhdGUSHwobUkVDT1JESU5HX1NUQVRFX1VOU1BFQ0lGSUVEEAASHQoZUkVDT1JESU5HX1NUQVRFX1JFQ09SRElORxABEiAKHFJFQ09SRElOR19TVEFURV9UUkFOU0NSSUJJTkcQAhIaChZSRUNPUkRJTkdfU1RBVEVfRkFJTEVEEAMSGAoUUkVDT1JESU5HX1NUQVRFX0RPTkUQBGIGcHJvdG8z", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChhhZ2VudG1lc2gvdjEvdm9pY2UucHJvdG8SDGFnZW50bWVzaC52MSI0ChZUcmFuc2NyaWJlQXVkaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEZGF0YRgCIAEoDCJtChdUcmFuc2NyaWJlQXVkaW9SZXNwb25zZRIMCgR0ZXh0GAEgASgJEhAKCGxhbmd1YWdlGAIgASgJEjIKCHNlZ21lbnRzGAMgAygLMiAuYWdlbnRtZXNoLnYxLlRyYW5zY3JpYmVkU2VnbWVudCJWChJUcmFuc2NyaWJlZFNlZ21lbnQSDQoFc3RhcnQYASABKAESCwoDZW5kGAIgASgBEgwKBHRleHQYAyABKAkSFgoObm9fc3BlZWNoX3Byb2IYBCABKAEi8AIKCVJlY29yZGluZxIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIrCgVzdGF0ZRgDIAEoDjIcLmFnZW50bWVzaC52MS5SZWNvcmRpbmdTdGF0ZRIsCgZ0cmFja3MYBCADKA4yHC5hZ2VudG1lc2gudjEuUmVjb3JkaW5nVHJhY2sSLgoKc3RhcnRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIc2VnbWVudHMYBiABKAUSEwoLdHJhbnNjcmliZWQYByABKAUSDgoGZmFpbGVkGAggASgFEg0KBWVycm9yGAkgASgJEg4KBnJ1bl9pZBgKIAEoCRIQCghhZ2VudF9pZBgLIAEoCRIRCglvcGVuZWRfaW4YDCABKAkSEgoKb3BlbmVkX3doeRgNIAEoCRIuCgp1cGRhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJ9ChVTdGFydFJlY29yZGluZ1JlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgV0aXRsZRgCIAEoCRIsCgZ0cmFja3MYAyADKA4yHC5hZ2VudG1lc2gudjEuUmVjb3JkaW5nVHJhY2siRAoWU3RhcnRSZWNvcmRpbmdSZXNwb25zZRIqCglyZWNvcmRpbmcYASABKAsyFy5hZ2VudG1lc2gudjEuUmVjb3JkaW5nIrsBChpBZGRSZWNvcmRpbmdTZWdtZW50UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJEisKBXRyYWNrGAMgASgOMhwuYWdlbnRtZXNoLnYxLlJlY29yZGluZ1RyYWNrEg0KBWluZGV4GAQgASgFEhAKCHN0YXJ0X21zGAUgASgDEgwKBG5hbWUYBiABKAkSDAoEZGF0YRgHIAEoDCJJChtBZGRSZWNvcmRpbmdTZWdtZW50UmVzcG9uc2USKgoJcmVjb3JkaW5nGAEgASgLMhcuYWdlbnRtZXNoLnYxLlJlY29yZGluZyJNChZGaW5pc2hSZWNvcmRpbmdSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESCgoCaWQYAiABKAkiRQoXRmluaXNoUmVjb3JkaW5nUmVzcG9uc2USKgoJcmVjb3JkaW5nGAEgASgLMhcuYWdlbnRtZXNoLnYxLlJlY29yZGluZyJOChdEaXNjYXJkUmVjb3JkaW5nUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIhoKGERpc2NhcmRSZWNvcmRpbmdSZXNwb25zZSIXChVMaXN0UmVjb3JkaW5nc1JlcXVlc3QiRQoWTGlzdFJlY29yZGluZ3NSZXNwb25zZRIrCgpyZWNvcmRpbmdzGAEgAygLMhcuYWdlbnRtZXNoLnYxLlJlY29yZGluZyJxChZSZW9wZW5SZWNvcmRpbmdSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDgoGcnVuX2lkGAIgASgJEg8KB3Byb2plY3QYAyABKAkSDQoFZ3JvdXAYBCABKAkiOwoXUmVvcGVuUmVjb3JkaW5nUmVzcG9uc2USDgoGcnVuX2lkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJKoEBCg5SZWNvcmRpbmdUcmFjaxIfChtSRUNPUkRJTkdfVFJBQ0tfVU5TUEVDSUZJRUQQABIXChNSRUNPUkRJTkdfVFJBQ0tfTUlDEAESGgoWUkVDT1JESU5HX1RSQUNLX1NZU1RFTRACEhkKFVJFQ09SRElOR19UUkFDS19NSVhFRBADKqgBCg5SZWNvcmRpbmdTdGF0ZRIfChtSRUNPUkRJTkdfU1RBVEVfVU5TUEVDSUZJRUQQABIdChlSRUNPUkRJTkdfU1RBVEVfUkVDT1JESU5HEAESIAocUkVDT1JESU5HX1NUQVRFX1RSQU5TQ1JJQklORxACEhoKFlJFQ09SRElOR19TVEFURV9GQUlMRUQQAxIYChRSRUNPUkRJTkdfU1RBVEVfRE9ORRAEYgZwcm90bzM", [file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message agentmesh.v1.TranscribeAudioRequest
@@ -61,6 +61,14 @@ export type TranscribeAudioResponse = Message<"agentmesh.v1.TranscribeAudioRespo
    * @generated from field: string language = 2;
    */
   language: string;
+
+  /**
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   *
+   * @generated from field: repeated agentmesh.v1.TranscribedSegment segments = 3;
+   */
+  segments: TranscribedSegment[];
 };
 
 /**
@@ -69,6 +77,44 @@ export type TranscribeAudioResponse = Message<"agentmesh.v1.TranscribeAudioRespo
  */
 export const TranscribeAudioResponseSchema: GenMessage<TranscribeAudioResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_voice, 1);
+
+/**
+ * One stretch of speech a transcription service timed.
+ *
+ * @generated from message agentmesh.v1.TranscribedSegment
+ */
+export type TranscribedSegment = Message<"agentmesh.v1.TranscribedSegment"> & {
+  /**
+   * Seconds from the start of the audio sent.
+   *
+   * @generated from field: double start = 1;
+   */
+  start: number;
+
+  /**
+   * @generated from field: double end = 2;
+   */
+  end: number;
+
+  /**
+   * @generated from field: string text = 3;
+   */
+  text: string;
+
+  /**
+   * The service's chance that the stretch holds no speech, 0 to 1 (0 when it sends none).
+   *
+   * @generated from field: double no_speech_prob = 4;
+   */
+  noSpeechProb: number;
+};
+
+/**
+ * Describes the message agentmesh.v1.TranscribedSegment.
+ * Use `create(TranscribedSegmentSchema)` to create a new message.
+ */
+export const TranscribedSegmentSchema: GenMessage<TranscribedSegment> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_voice, 2);
 
 /**
  * @generated from message agentmesh.v1.Recording
@@ -163,7 +209,7 @@ export type Recording = Message<"agentmesh.v1.Recording"> & {
  * Use `create(RecordingSchema)` to create a new message.
  */
 export const RecordingSchema: GenMessage<Recording> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 2);
+  messageDesc(file_agentmesh_v1_voice, 3);
 
 /**
  * @generated from message agentmesh.v1.StartRecordingRequest
@@ -194,7 +240,7 @@ export type StartRecordingRequest = Message<"agentmesh.v1.StartRecordingRequest"
  * Use `create(StartRecordingRequestSchema)` to create a new message.
  */
 export const StartRecordingRequestSchema: GenMessage<StartRecordingRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 3);
+  messageDesc(file_agentmesh_v1_voice, 4);
 
 /**
  * @generated from message agentmesh.v1.StartRecordingResponse
@@ -211,7 +257,7 @@ export type StartRecordingResponse = Message<"agentmesh.v1.StartRecordingRespons
  * Use `create(StartRecordingResponseSchema)` to create a new message.
  */
 export const StartRecordingResponseSchema: GenMessage<StartRecordingResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 4);
+  messageDesc(file_agentmesh_v1_voice, 5);
 
 /**
  * @generated from message agentmesh.v1.AddRecordingSegmentRequest
@@ -266,7 +312,7 @@ export type AddRecordingSegmentRequest = Message<"agentmesh.v1.AddRecordingSegme
  * Use `create(AddRecordingSegmentRequestSchema)` to create a new message.
  */
 export const AddRecordingSegmentRequestSchema: GenMessage<AddRecordingSegmentRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 5);
+  messageDesc(file_agentmesh_v1_voice, 6);
 
 /**
  * @generated from message agentmesh.v1.AddRecordingSegmentResponse
@@ -283,7 +329,7 @@ export type AddRecordingSegmentResponse = Message<"agentmesh.v1.AddRecordingSegm
  * Use `create(AddRecordingSegmentResponseSchema)` to create a new message.
  */
 export const AddRecordingSegmentResponseSchema: GenMessage<AddRecordingSegmentResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 6);
+  messageDesc(file_agentmesh_v1_voice, 7);
 
 /**
  * @generated from message agentmesh.v1.FinishRecordingRequest
@@ -305,7 +351,7 @@ export type FinishRecordingRequest = Message<"agentmesh.v1.FinishRecordingReques
  * Use `create(FinishRecordingRequestSchema)` to create a new message.
  */
 export const FinishRecordingRequestSchema: GenMessage<FinishRecordingRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 7);
+  messageDesc(file_agentmesh_v1_voice, 8);
 
 /**
  * @generated from message agentmesh.v1.FinishRecordingResponse
@@ -322,7 +368,7 @@ export type FinishRecordingResponse = Message<"agentmesh.v1.FinishRecordingRespo
  * Use `create(FinishRecordingResponseSchema)` to create a new message.
  */
 export const FinishRecordingResponseSchema: GenMessage<FinishRecordingResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 8);
+  messageDesc(file_agentmesh_v1_voice, 9);
 
 /**
  * @generated from message agentmesh.v1.DiscardRecordingRequest
@@ -344,7 +390,7 @@ export type DiscardRecordingRequest = Message<"agentmesh.v1.DiscardRecordingRequ
  * Use `create(DiscardRecordingRequestSchema)` to create a new message.
  */
 export const DiscardRecordingRequestSchema: GenMessage<DiscardRecordingRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 9);
+  messageDesc(file_agentmesh_v1_voice, 10);
 
 /**
  * @generated from message agentmesh.v1.DiscardRecordingResponse
@@ -357,7 +403,7 @@ export type DiscardRecordingResponse = Message<"agentmesh.v1.DiscardRecordingRes
  * Use `create(DiscardRecordingResponseSchema)` to create a new message.
  */
 export const DiscardRecordingResponseSchema: GenMessage<DiscardRecordingResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 10);
+  messageDesc(file_agentmesh_v1_voice, 11);
 
 /**
  * @generated from message agentmesh.v1.ListRecordingsRequest
@@ -370,7 +416,7 @@ export type ListRecordingsRequest = Message<"agentmesh.v1.ListRecordingsRequest"
  * Use `create(ListRecordingsRequestSchema)` to create a new message.
  */
 export const ListRecordingsRequestSchema: GenMessage<ListRecordingsRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 11);
+  messageDesc(file_agentmesh_v1_voice, 12);
 
 /**
  * @generated from message agentmesh.v1.ListRecordingsResponse
@@ -389,7 +435,7 @@ export type ListRecordingsResponse = Message<"agentmesh.v1.ListRecordingsRespons
  * Use `create(ListRecordingsResponseSchema)` to create a new message.
  */
 export const ListRecordingsResponseSchema: GenMessage<ListRecordingsResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 12);
+  messageDesc(file_agentmesh_v1_voice, 13);
 
 /**
  * @generated from message agentmesh.v1.ReopenRecordingRequest
@@ -425,7 +471,7 @@ export type ReopenRecordingRequest = Message<"agentmesh.v1.ReopenRecordingReques
  * Use `create(ReopenRecordingRequestSchema)` to create a new message.
  */
 export const ReopenRecordingRequestSchema: GenMessage<ReopenRecordingRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 13);
+  messageDesc(file_agentmesh_v1_voice, 14);
 
 /**
  * @generated from message agentmesh.v1.ReopenRecordingResponse
@@ -447,7 +493,7 @@ export type ReopenRecordingResponse = Message<"agentmesh.v1.ReopenRecordingRespo
  * Use `create(ReopenRecordingResponseSchema)` to create a new message.
  */
 export const ReopenRecordingResponseSchema: GenMessage<ReopenRecordingResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_voice, 14);
+  messageDesc(file_agentmesh_v1_voice, 15);
 
 /**
  * Which side of a conversation a track holds.
