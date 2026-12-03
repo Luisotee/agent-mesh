@@ -180,7 +180,7 @@ function paceText(p: string): string {
 function poolLabel(pool: string): string {
   const [cli, ...rest] = pool.split(':')
   const span = rest.pop() ?? ''
-  const name = cli === 'claude' ? 'Claude' : cli
+  const name = cli === 'claude' ? 'Claude' : cli === 'opencode-go' ? 'OpenCode Go' : cli
   const when = /five|short/i.test(span) ? '5-hour' : /seven|week/i.test(span) ? 'week' : span
   return [name, ...rest, when].filter(Boolean).join(' ')
 }
