@@ -14,10 +14,18 @@ import { validNotice } from './shell-rules.js'
 import { Recorder } from './recorder.js'
 import { openSocket, type Socket } from './socket.js'
 import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
+import { followRelays } from './relay-follow.js'
 import { menuFor, nextZoom, zoomFrom, zoomOf } from './window-input.js'
 import { appendMetrics, metricsLine, validRendererMetrics, type ProcessLine } from './metrics.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+
+/** Follows a paired host that moved its relay (`relay-follow.ts`): now, and every ten minutes. */
+function startRelayFollow(): void {
+  const run = () => void followRelays(hosts, forward).catch(() => {})
+  run()
+  setInterval(run, 10 * 60_000).unref()
+}
 
 // Dev and tests give the app a state dir of its own and one fixed host; nothing else is read from the user's
 // real directories then.
@@ -304,6 +312,7 @@ if (!app.requestSingleInstanceLock()) {
     // user-data dir, or not packaged) must never take the scheme from the user's real install.
     if (app.isPackaged && !userData) app.setAsDefaultProtocolClient(PROTOCOL)
     await hosts.load()
+    startRelayFollow()
     wire()
     createWindow()
     startMetrics()

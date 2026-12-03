@@ -6,10 +6,22 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketAddress
+import java.security.MessageDigest
+import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import javax.net.SocketFactory
 
 /** True when [s] can sit in the one-line preamble as a single word: printable ASCII only (the preamble is written as ASCII; a link is untrusted text), and not absurdly long. */
 fun isPreambleWord(s: String): Boolean = s.isNotEmpty() && s.length <= 200 && s.all { it in '!'..'~' }
+
+/** The proof a MESH2 relay asks for: HMAC-SHA256 keyed by the SHA-256 of [token], over a label, the host id and the relay's [nonce]. */
+internal fun relayMac(token: String, hostId: String, nonce: ByteArray): String {
+    val key = MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.US_ASCII))
+    val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
+    mac.update("agentmesh-relay-v2\u0000$hostId\u0000".toByteArray(Charsets.US_ASCII))
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(nonce))
+}
 
 /** The relay answered the preamble with an error, or with nothing a relay says. [code] is the relay's word for it. */
 class RelayRefused(val code: String, message: String) : IOException(message)
@@ -63,7 +75,14 @@ private class RelaySocket(
             super.connect(InetSocketAddress(host, port), timeout)
             tcpNoDelay = true
             soTimeout = answerTimeoutMs
-            getOutputStream().apply { write("MESH1 $hostId $word\n".toByteArray(Charsets.US_ASCII)); flush() }
+            // MESH2 (docs/relay.md): the relay sends a nonce, we answer with an HMAC keyed by the token's hash, so the
+            // token never crosses the wire. No fallback to the old MESH1 line, which sends it in the clear.
+            val out = getOutputStream()
+            out.write("MESH2 $hostId\n".toByteArray(Charsets.US_ASCII)); out.flush()
+            val challenge = readLine()
+            val nonceText = challenge.removePrefix("CHAL ").takeIf { challenge.startsWith("CHAL ") } ?: throw refused(challenge)
+            val nonce = try { Base64.getUrlDecoder().decode(nonceText) } catch (e: IllegalArgumentException) { throw IOException("the relay's challenge is not valid") }
+            out.write("AUTH ${relayMac(word, hostId, nonce)}\n".toByteArray(Charsets.US_ASCII)); out.flush()
             val answer = readLine()
             if (answer != "OK") throw refused(answer)
             soTimeout = 0
@@ -92,6 +111,7 @@ private class RelaySocket(
         if (parts.firstOrNull() != "ERR" || parts.size < 2) return RelayRefused("protocol", "the relay answered something else than OK: \"${answer.take(60)}\"")
         val code = parts[1]
         val detail = parts.getOrNull(2).orEmpty()
+        if (code == "bad_request" && detail.contains("expected MESH1")) return RelayRefused("too_old", "the relay is older than this app (it does not speak MESH2): update mesh-relay")
         val say = when (code) {
             "auth" -> "the relay refused this device's client token"
             "offline" -> "the host is offline at the relay (is meshd running and connected to it?)"

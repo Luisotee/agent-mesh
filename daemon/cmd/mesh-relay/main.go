@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -22,9 +23,27 @@ import (
 )
 
 const (
-	tokenEnv     = "AGENT_MESH_RELAY_TOKEN"
-	tokenFileEnv = "AGENT_MESH_RELAY_TOKEN_FILE"
+	tokenEnv       = "AGENT_MESH_RELAY_TOKEN"
+	tokenFileEnv   = "AGENT_MESH_RELAY_TOKEN_FILE"
+	credentialsEnv = "CREDENTIALS_DIRECTORY"
+	credentialName = "relay.token"
 )
+
+// inCredentials reports whether path is a file in the unit's systemd credentials directory, where the service
+// manager's own group-read mode is expected.
+func inCredentials(path string) bool {
+	dir := os.Getenv(credentialsEnv)
+	if dir == "" {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Clean(dir), filepath.Clean(path))
+	return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.Mode().IsRegular()
+}
 
 func main() {
 	listen := flag.String("listen", ":8080", "HTTP/WebSocket listen address for daemon control, dial-back streams, and /healthz")
@@ -34,6 +53,7 @@ func main() {
 	tlsCert := flag.String("tls-cert", "", "optional TLS certificate for --listen (omit when behind nginx-proxy-manager)")
 	tlsKey := flag.String("tls-key", "", "optional TLS private key for --listen")
 	maxLife := flag.Duration("max-lifetime", 0, "exit after this long (tests)")
+	noMesh1 := flag.Bool("no-mesh1", false, "refuse the old MESH1 preamble, which sends a client token in the clear (only once every app and daemon speaks MESH2)")
 	flag.Parse()
 
 	if *genToken {
@@ -51,7 +71,7 @@ func main() {
 	}
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Logger: log})
+	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Logger: log, DisableMESH1: *noMesh1})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mesh-relay:", err)
 		os.Exit(1)
@@ -124,10 +144,19 @@ func main() {
 
 func loadSecret(path string) (string, error) {
 	if path != "" {
+		if inCredentials(path) {
+			return fsutil.ReadCredential(path)
+		}
 		return fsutil.ReadSecret(path)
 	}
 	if v := strings.TrimSpace(os.Getenv(tokenEnv)); v != "" {
 		return v, nil
 	}
-	return "", fmt.Errorf("give --token-file, $%s, or $%s", tokenFileEnv, tokenEnv)
+	// A systemd unit with `LoadCredential=relay.token:<file>` needs no flag.
+	if dir := os.Getenv(credentialsEnv); dir != "" {
+		if p := filepath.Join(dir, credentialName); fileExists(p) {
+			return fsutil.ReadCredential(p)
+		}
+	}
+	return "", fmt.Errorf("give --token-file, $%s, $%s, or a systemd credential named %s", tokenFileEnv, tokenEnv, credentialName)
 }

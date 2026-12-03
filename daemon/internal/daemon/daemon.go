@@ -54,6 +54,10 @@ type RelayConfig struct {
 	URL string
 	// TCP is the relay's raw TCP client address (host:port) advertised in pairing payloads.
 	TCP string
+	// OldURL, when set, is a relay this host stays registered with beside URL, for a move: devices and host links
+	// still holding the old relay's address reach the host there, hear the new one in `Hello` and switch. It uses
+	// the same secret, so every device token stays valid. Drop it once they have (docs/relay.md, "Moving the relay").
+	OldURL string
 	// Token is the relay shared secret.
 	Token string
 	// HostName is the readable host name advertised to the relay and paired devices (defaults to hostname).
@@ -131,6 +135,8 @@ type Daemon struct {
 	tlsCfg      *tls.Config
 	certFP      string
 	relay       *relay.Connector
+	learnMu     sync.Mutex       // learnHostRelay: one rewrite of a host link's relay at a time
+	relayOld    *relay.Connector // the relay being moved away from (Config.Relay.OldURL), or nil
 	mux         *http.ServeMux
 	stopping    chan struct{}
 	stopOnce    sync.Once
@@ -269,6 +275,20 @@ func New(cfg Config) (*Daemon, error) {
 			return nil, fmt.Errorf("relay: %w", err)
 		}
 		d.capabilities = append(d.capabilities, "relay")
+		if cfg.Relay.OldURL != "" && cfg.Relay.OldURL != cfg.Relay.URL {
+			d.relayOld, err = relay.NewConnector(relay.ConnectorConfig{
+				RelayURL:      cfg.Relay.OldURL,
+				Secret:        cfg.Relay.Token,
+				HostID:        d.daemonID,
+				HostName:      d.hostName,
+				DaemonVersion: Version,
+				Logger:        d.log,
+				ClientTokens:  d.relayClientTokens,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("old relay: %w", err)
+			}
+		}
 	}
 	if cfg.Tailnet != nil {
 		d.capabilities = append(d.capabilities, "tailscale")
@@ -498,6 +518,15 @@ func (d *Daemon) Serve(ctx context.Context) error {
 				errc <- err
 			}
 		}()
+	}
+	if d.relayOld != nil {
+		// The relay being moved away from: a failure there (it is down, or refuses the secret) never stops meshd.
+		d.goBG(func() {
+			if err := d.relayOld.Run(bg); err != nil && bg.Err() == nil {
+				d.log.Warn("the old relay's connection ended", "relay", d.cfg.Relay.OldURL, "err", err)
+			}
+		})
+		go func() { _ = tlsSrv.ServeTLS(d.relayOld.Listener(), "", "") }()
 	}
 	var serveErr error
 	select {

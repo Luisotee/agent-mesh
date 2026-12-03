@@ -492,6 +492,9 @@ func (d *Daemon) relayTokensChanged() {
 	if d.relay != nil {
 		d.relay.TokensChanged()
 	}
+	if d.relayOld != nil {
+		d.relayOld.TokensChanged()
+	}
 }
 
 // relayClientTokens is the set of client tokens the relay may accept for this host: every open pairing until it

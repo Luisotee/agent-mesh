@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	neturl "net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -70,7 +73,80 @@ func (d *Daemon) hostRoute(h *v1.Host) (remote.Route, string, error) {
 		RelayTCP:         h.RelayTcp,
 		RelayClientToken: f.RelayClientToken,
 		CertFingerprint:  h.CertFingerprint,
+		OnHello: func(hello *v1.HelloResponse) {
+			if hello.GetRelayTcp() != "" && (hello.GetRelayTcp() != h.RelayTcp || hello.GetRelayUrl() != h.RelayUrl) {
+				d.learnHostRelay(h.HostId, hello)
+			}
+		},
 	}, f.Token, nil
+}
+
+// learnHostRelay follows a paired host that moved its relay: the host names its relay in `Hello` (to a host link
+// only), and a link that reaches the host over a relay (it holds a relay token) keeps the new address instead of
+// the one it was paired over. The answer is trusted as far as the pinned certificate and the host's token are: a
+// relay never sees the token (MESH2 sends only a proof of it) and the inner TLS is pinned to the link's fingerprint,
+// so a wrong address costs reach, not secrecy. It runs in the background and never fails a dial.
+func (d *Daemon) learnHostRelay(hostID string, hello *v1.HelloResponse) {
+	tcp, url := strings.TrimSpace(hello.GetRelayTcp()), strings.TrimSpace(hello.GetRelayUrl())
+	if tcp == "" || hello.GetActor().GetClass() != v1.ActorClass_ACTOR_CLASS_HOST || !validRelayTCP(tcp) {
+		return
+	}
+	d.goBG(func() {
+		d.learnMu.Lock()
+		defer d.learnMu.Unlock()
+		f, err := d.hostLink(hostID)
+		if err != nil || f.RelayClientToken == "" {
+			return // no relay route to move
+		}
+		if url == "" || !validRelayURL(url) {
+			url = f.RelayURL // a host with only --relay-tcp says no URL: keep the one we have
+		}
+		// Dials that overlapped this one may have written it already, and so may an earlier answer.
+		if cur, err := d.store.Read(context.Background()).GetHostByHostID(hostID); err == nil && cur.RelayTcp == tcp && cur.RelayUrl == url {
+			return
+		}
+		// The row is what a dial reads, so it goes first: a failure here leaves both as they were, and the next dial tries again.
+		var old string
+		_, err = d.write(auth.WithActor(context.Background(), meshActor), nil, agentmeshv1connect.MeshServicePingHostProcedure, &v1.PingHostResponse{},
+			func(t *store.Tx) error {
+				h, err := t.GetHostByHostID(hostID)
+				if err != nil {
+					return err
+				}
+				old = h.RelayTcp
+				h.RelayTcp, h.RelayUrl = tcp, url
+				return t.PutHost(h)
+			})
+		if err != nil {
+			d.log.Warn("could not record a host's new relay address", "host", hostID, "err", err)
+			return
+		}
+		f.RelayTCP, f.RelayURL = tcp, url
+		if err := d.putHostLink(f); err != nil {
+			d.log.Warn("could not save a host's new relay address", "host", hostID, "err", err)
+			return
+		}
+		d.log.Info("a paired host moved its relay: following it", "host", hostID, "from", old, "to", tcp)
+	})
+}
+
+// validRelayTCP reports whether s is a `host:port` that is safe to dial and to write on the relay's one-line preamble.
+func validRelayTCP(s string) bool {
+	if strings.ContainsAny(s, " \t\r\n/\\@") {
+		return false
+	}
+	host, port, err := net.SplitHostPort(s)
+	if err != nil || host == "" {
+		return false
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n >= 1 && n <= 65535
+}
+
+// validRelayURL reports whether s is an http(s) URL with a host and no credentials.
+func validRelayURL(s string) bool {
+	u, err := neturl.Parse(s)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil
 }
 
 // hostByRef resolves a paired host by its record id or its name; a name must be unique.

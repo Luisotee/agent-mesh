@@ -40,6 +40,7 @@ func main() {
 	listen := flag.String("listen", os.Getenv("AGENT_MESH_LISTEN"), "opt-in TLS listen address for direct remote clients, e.g. :9443 (off by default)")
 	relayURL := flag.String("relay-url", os.Getenv("AGENT_MESH_RELAY_URL"), "self-hosted relay URL (for example https://relay.example.com)")
 	relayTCP := flag.String("relay-tcp", os.Getenv("AGENT_MESH_RELAY_TCP"), "relay raw TCP client address (for example relay.example.com:8443) for pairing payloads")
+	relayOldURL := flag.String("relay-old-url", os.Getenv("AGENT_MESH_RELAY_OLD_URL"), "a relay being moved away from: stay registered there too, so paired devices and host links still on it reach this host and learn the new relay (drop it once they have)")
 	relayTokenFile := flag.String("relay-token-file", takeEnv("AGENT_MESH_RELAY_TOKEN_FILE"), "file holding the relay shared secret (mode 0600, or $AGENT_MESH_RELAY_TOKEN)")
 	tsOn := flag.Bool("tailscale", envBool("AGENT_MESH_TAILSCALE"), "join a tailnet (Tailscale, or Headscale with --tailscale-control-url) and serve the TLS API there (or $AGENT_MESH_TAILSCALE=1)")
 	tsHost := flag.String("tailscale-hostname", os.Getenv("AGENT_MESH_TAILSCALE_HOSTNAME"), "the node's name on the tailnet (default mesh-<host name>)")
@@ -182,6 +183,7 @@ func main() {
 		Listen:     *listen,
 		Relay: daemon.RelayConfig{
 			URL:      *relayURL,
+			OldURL:   *relayOldURL,
 			TCP:      *relayTCP,
 			Token:    relaySecret,
 			HostName: *hostName,

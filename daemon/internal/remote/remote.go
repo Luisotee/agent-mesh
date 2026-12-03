@@ -27,6 +27,9 @@ type Route struct {
 	RelayTCP         string
 	RelayClientToken string
 	CertFingerprint  string
+	// OnHello, when set, is called with the host's answer to each successful `Hello` a Dial made, over any route.
+	// The daemon uses it to follow a host's moved relay (hosts.go, learnHostRelay); it must not block.
+	OnHello func(*v1.HelloResponse)
 }
 
 // FromPayload is the route a redeemed host link describes.
@@ -104,6 +107,9 @@ func Dial(ctx context.Context, r Route, token string) (*Client, error) {
 			return nil, err
 		}
 		c.Hello = hello.Msg
+		if r.OnHello != nil {
+			r.OnHello(hello.Msg)
+		}
 		return c, nil
 	}
 	if r.DirectURL != "" {
