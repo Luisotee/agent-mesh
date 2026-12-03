@@ -508,7 +508,7 @@ var (
 	workerLeanSkills = []string{"delegate", "delegate-review", "find-peers", "harvest-peers",
 		"agent-mesh:delegate", "agent-mesh:delegate-review", "agent-mesh:find-peers",
 		"agent-mesh:harvest-peers"}
-	leanPlugins = []string{"pr-review-toolkit", "feature-dev", "code-simplifier", "claude-code-setup"}
+	leanPlugins = []string{"pr-review-toolkit", "feature-dev", "claude-code-setup"}
 )
 
 var sizes = []string{"trivial", "small", "large"}
@@ -655,6 +655,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "the model that picks the project a recording is about, from its transcript (private text, so never a model that keeps or trains on prompts): `auto` is `titles.model`'s choice, with Claude Haiku in place of a free model; `off` never picks (the scratch project); any other value is a Claude model id"},
 		Leaf{Key: "retired.archive_after_hours", Label: "Archive retired workers after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 72.0,
 			Summary: "a retired worker's worktree is removed (its branch and conversation stay, and it can still be resumed, which makes the worktree again) this many hours after it retired, unless it holds uncommitted changes or commits not pushed; 0 never removes one"},
+		Leaf{Key: "retired.archive_after_hours_lead", Label: "Archive retired roots and plain agents after (hours)", Group: GroupAgents, Advanced: true, Type: Int, Default: 168.0,
+			Summary: "a retired root's or plain agent's worktree is removed (its branch and conversation stay, and it can still be resumed, which makes the worktree again) this many hours after it retired, unless it holds uncommitted changes or commits not pushed, or it runs in the user's own checkout; 0 never removes one"},
 		Leaf{Key: "opencode.go_cheap", Label: "OpenCode Go cheap models", Group: GroupAgents, Advanced: true, Type: Strings,
 			Default: chain(opencodeGoFirst...),
 			Summary: "the OpenCode Go models the host treats as cheaper than DeepSeek V4.1 Flash (a Go model is also allowed, whatever it is, when its listed input and output prices are at or below DeepSeek's): today's shipped reading of the user's DeepSeek-or-cheaper rule, with `opencode.go_models`"},

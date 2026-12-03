@@ -145,12 +145,29 @@ func ensureWorktree(ctx context.Context, repo, worktree, branch, baseCommit stri
 	return true, "", nil
 }
 
-// prepareWorktreeForTask ensures a change worker's worktree exists and, when `changeTask` is true and its
+// prepareWorktreeForTask ensures a change worker's (or a root's, which an archive removed) worktree exists and, when `changeTask` is true and its
 // branch's GitHub PR is already merged or closed (and none is open), moves it onto a fresh
 // `mesh/<targetRunID>/<slug>` branch. Must run under d.worktreeLock(a.Worktree) and OUTSIDE SQLite write locks.
 func (d *Daemon) prepareWorktreeForTask(ctx context.Context, a *v1.Agent, targetRunID string, changeTask bool) (*preparedWorktree, error) {
-	if adapter.ReadOnly(a.Role) || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.Worktree == "" || a.Repo == "" {
+	if adapter.ReadOnly(a.Role) || a.Worktree == "" || a.Repo == "" {
 		return &preparedWorktree{}, nil
+	}
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		// A root only gets its worktree back (an archive removed it): it never moves off a merged PR's branch. Not the user's
+		// own checkout, which an adopted root runs in.
+		if !d.ownWorktree(a) {
+			return &preparedWorktree{}, nil
+		}
+		recreated, createdBranch, err := ensureWorktree(ctx, a.Repo, a.Worktree, a.Branch, a.BaseCommit)
+		if err != nil {
+			return nil, err
+		}
+		prep := &preparedWorktree{recreated: recreated, createdBranch: createdBranch}
+		if recreated {
+			prep.note = fmt.Sprintf("recreated worktree %s", a.Worktree)
+			d.includeInto(ctx, a.Repo, a.Worktree)
+		}
+		return prep, nil
 	}
 	if targetRunID == "" {
 		targetRunID = a.RunId
