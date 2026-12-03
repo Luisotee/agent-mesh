@@ -116,6 +116,8 @@ class QuotaLine(
     val resetsAtMs: Long? = null,
     /** agy gives its reset as text ("1h"), not a time. */
     val resetsIn: String = "",
+    /** Told in the description only, never drawn in the bar or its tone: agy's Claude and GPT pool, when a Gemini pool is reported. */
+    val minor: Boolean = false,
 )
 
 /** A provider's bars, under its mark. */
@@ -155,14 +157,18 @@ private fun rowIsUsed(r: AgyRow, tiers: List<AgyTier>): Boolean {
     }
 }
 
-/** The window a provider's footer row is drawn from: one used up, then one at the reserve or kept for reviews, then the fullest (as the desktop's `quotaWorst`). */
+/** agy's Gemini pool, by its group name as the host reports it: the pool agy's own models run on. */
+private fun AgyRow.isGemini() = group.contains("gemini", ignoreCase = true)
+
+/** The window a provider's footer row is drawn from: one used up, then one at the reserve or kept for reviews, then the fullest. A minor line never is, unless every line is (as the desktop's `quotaWorst`). */
 fun quotaWorst(lines: List<QuotaLine>): QuotaLine? =
-    lines.maxWithOrNull(compareBy<QuotaLine>({ if (it.used >= 100) 2 else if (it.atReserve || it.reviewsOnly) 1 else 0 }, { it.used }))
+    lines.filter { !it.minor }.ifEmpty { lines }.maxWithOrNull(compareBy<QuotaLine>({ if (it.used >= 100) 2 else if (it.atReserve || it.reviewsOnly) 1 else 0 }, { it.used }))
 
 /**
  * What the drawer's footer shows of the quota, a section per provider (the desktop's `quotaSections`): Claude's short
  * windows ("5h", "7d"; its Opus and Sonnet windows wait until one is at the reserve or reviews-only) and the agy rows a
- * tier of the chain starts on (else the fullest row). With no reading, no sections.
+ * tier of the chain starts on (else the fullest row); agy's bar is drawn from its Gemini pool, its other pools being minor
+ * lines. With no reading, no sections.
  */
 fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val v = usageView(u)
@@ -174,13 +180,20 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     // With no tier to say what is used, the fullest row stands for agy; with tiers, the rows they start on.
     val named = if (v.tiers.any { it.model.isNotEmpty() }) v.agy.filter { it.atReserve || it.reviewsOnly || rowIsUsed(it, v.tiers) } else emptyList()
     val used = if (named.isNotEmpty()) named else v.agy.sortedBy { it.left }.take(1)
-    val chosen = used.sortedBy { it.left }.take(3)
+    val byLeft = used.sortedBy { it.left }
+    val gemini = v.agy.any { it.isGemini() }
+    // With a Gemini pool, its rows come first (the fullest one when no tier uses it), the other pools after as minor lines.
+    val chosen = if (gemini) {
+        val main = byLeft.filter { it.isGemini() }.ifEmpty { v.agy.filter { it.isGemini() }.sortedBy { it.left }.take(1) }
+        (main + byLeft.filter { !it.isGemini() }).take(3)
+    } else byLeft.take(3)
     // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
     fun clash(r: AgyRow) = chosen.count { (it.label.ifEmpty { it.group }) == (r.label.ifEmpty { r.group }) } > 1
     val agy = chosen.map {
         QuotaLine(
             if (clash(it)) "${it.group} ${it.label}".trim() else it.label.ifEmpty { it.group },
             "agy ${it.group} ${it.label}".trim(), 100.0 - it.left, it.atReserve, it.reserve, it.reviewsOnly, resetsIn = it.resets,
+            minor = gemini && !it.isGemini(),
         )
     }
     if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy", agy))
