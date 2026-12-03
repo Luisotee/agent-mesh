@@ -449,6 +449,15 @@ type verdictRecord struct {
 	verdict *v1.Verdict
 }
 
+// authorRound is a review ask joined to the agent that wrote the PR: the rounds and verdicts per author tier.
+type authorRound struct {
+	at       time.Time
+	pr       string
+	author   *v1.Agent
+	round    bool // a round of the PR's (a relay's step is not one)
+	verdicts []verdictRecord
+}
+
 type runWindow struct {
 	start    time.Time
 	end      time.Time
@@ -458,6 +467,7 @@ type runWindow struct {
 	resets   []time.Time
 	reviews  []reviewTaskRecord
 	verdicts []verdictRecord
+	authored []authorRound
 }
 
 func phaseLabel(p v1.AgentPhase) string {
@@ -674,6 +684,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 		// Collect review tasks and verdicts from Asks, plus manual `Review (read-only)` tasks from MessageSent.
 		var reviews []reviewTaskRecord
 		var verdicts []verdictRecord
+		var authored []authorRound
 		agentPRs := map[string]map[string]bool{}
 		askReviewByAgent := map[string]bool{}
 
@@ -701,12 +712,19 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 					})
 				}
 			}
+			var askVerdicts []verdictRecord
 			for _, v := range ask.Verdicts {
 				vat := askAt
 				if v.At != nil {
 					vat = v.At.AsTime()
 				}
 				verdicts = append(verdicts, verdictRecord{at: vat, verdict: v})
+				askVerdicts = append(askVerdicts, verdictRecord{at: vat, verdict: v})
+			}
+			if !ask.Security && pk != "" {
+				if author := d.askAuthor(r, byID, runAgents, ask); author != nil {
+					authored = append(authored, authorRound{at: askAt, pr: pk, author: author, round: ask.RelayStep == 0, verdicts: askVerdicts})
+				}
 			}
 		}
 
@@ -742,6 +760,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			resets:   resets,
 			reviews:  reviews,
 			verdicts: verdicts,
+			authored: authored,
 		}
 		windows[run.Id] = w
 
@@ -1273,6 +1292,33 @@ func withinWindow(t, since, until time.Time) bool {
 	return true
 }
 
+// askAuthor is the worker that wrote the PR a review ask is about: the one that asked its round, or, for a round the
+// root asked (a relay, `review.by` root), the worker of the run that owns the PR. nil when none is known.
+func (d *Daemon) askAuthor(r store.Reader, byID map[string]*v1.Agent, runAgents []*v1.Agent, ask *v1.Ask) *v1.Agent {
+	if c := byID[ask.CallerId]; c != nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		return c
+	}
+	if ask.Pr == "" {
+		return nil
+	}
+	want := store.PRKey(ask.Pr)
+	for _, a := range runAgents {
+		if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.Peer {
+			continue
+		}
+		prs, err := r.AgentPRs(a.Id)
+		if err != nil {
+			continue
+		}
+		for _, p := range prs {
+			if store.PRKey(p.Url) == want {
+				return a
+			}
+		}
+	}
+	return nil
+}
+
 // GetCost computes spend per agent, kind, model, phase, reviews, and verdicts for one run or a time window.
 func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
 	m := req.Msg
@@ -1648,6 +1694,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	var resets int32
 	reviewers := map[string]map[string]string{} // pr -> who -> kind
 	var verdicts []*v1.Verdict
+	var authored []authorRound // the rounds and verdicts of the window, each verdict as it is within it
 
 	for rid, w := range windows {
 		if runID != "" && rid != runID {
@@ -1671,6 +1718,17 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 				verdicts = append(verdicts, vr.verdict)
 			}
 		}
+		for _, ar := range w.authored {
+			in := authorRound{at: ar.at, pr: ar.pr, author: ar.author, round: ar.round && withinWindow(ar.at, since, until)}
+			for _, vr := range ar.verdicts {
+				if withinWindow(vr.at, since, until) {
+					in.verdicts = append(in.verdicts, vr)
+				}
+			}
+			if in.round || len(in.verdicts) > 0 {
+				authored = append(authored, in)
+			}
+		}
 	}
 
 	scope := "every session"
@@ -1688,6 +1746,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	}
 
 	resp := buildCostReport(scope, tally, tokenTally, reviewed, resets, reviewers, verdicts)
+	resp.Authors = authorRows(authored)
 	if !hasWindow { // a windowed report is what the size estimate itself reads: no percent there
 		d.fillPlanPercents(ctx, resp.Plans)
 	}
@@ -2026,6 +2085,68 @@ func buildCostReport(scope string, tally, tokenTally *costTally, reviewed map[st
 		Profiles:    profiles,
 		Plans:       planRows(tally, tokenTally),
 	}
+}
+
+// authorRows joins the rounds and verdicts of a span to the execution tier of the agent that wrote each PR.
+func authorRows(rounds []authorRound) []*v1.AuthorCostSummary {
+	type aKey struct{ kind, model, tier, effort string }
+	rows := map[aKey]*v1.AuthorCostSummary{}
+	prs := map[aKey]map[string]bool{}
+	for _, ar := range rounds {
+		a := ar.author
+		tier := a.ExecTier
+		if tier == "" {
+			tier = a.Tier
+		}
+		k := aKey{kind: a.Kind, model: costModelFamily(a.Model), tier: tier, effort: a.Effort}
+		row := rows[k]
+		if row == nil {
+			row = &v1.AuthorCostSummary{Kind: k.kind, Model: k.model, Tier: k.tier, Effort: k.effort}
+			rows[k] = row
+			prs[k] = map[string]bool{}
+		}
+		prs[k][ar.pr] = true
+		if ar.round {
+			row.Rounds++
+		}
+		fixed := false
+		for _, vr := range ar.verdicts {
+			v := vr.verdict
+			row.Findings += int64(v.Agree + v.Other + v.Disagree)
+			row.Agreed += int64(v.Agree + v.Other)
+			row.Blocking += int64(v.Blocking)
+			if v.Judge != judgeAuthor {
+				row.ByRoot++
+			}
+			if v.Agree+v.Other > 0 {
+				fixed = true
+			}
+		}
+		if ar.round && fixed {
+			row.FixRounds++
+		}
+	}
+	out := make([]*v1.AuthorCostSummary, 0, len(rows))
+	for k, row := range rows {
+		row.Prs = int64(len(prs[k]))
+		out = append(out, row)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Prs != out[j].Prs {
+			return out[i].Prs > out[j].Prs
+		}
+		if out[i].Kind != out[j].Kind {
+			return out[i].Kind < out[j].Kind
+		}
+		if out[i].Model != out[j].Model {
+			return out[i].Model < out[j].Model
+		}
+		if out[i].Tier != out[j].Tier {
+			return out[i].Tier < out[j].Tier
+		}
+		return out[i].Effort < out[j].Effort
+	})
+	return out
 }
 
 func verdictRows(verdicts []*v1.Verdict) []*v1.VerdictCostSummary {
