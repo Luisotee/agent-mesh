@@ -241,7 +241,7 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 		if strings.Contains(err.Error(), "pairing token already used") {
 			// The link was redeemed before: by an earlier try from here whose answer was lost, or by someone else.
 			if old, gerr := d.store.Read(ctx).GetHostByHostID(p.HostID); gerr == nil {
-				return nil, failedPrecondition("cannot reach host %s: %v. This host already has a link to it, as %q: check it with `mesh host ping %s`, or mint a new link there and pair again",
+				return nil, failedPrecondition("cannot reach host %s: %v. This host already has a link to it, as %q: the user can check it with `mesh host ping %s`; else mint a new link there and pair again",
 					p.HostName, err, old.Name, old.Name)
 			}
 			return nil, failedPrecondition("cannot reach host %s: %v. Mint a new link there (`mesh pair --for-host`) and pair again; its log (`pairing refused` or `pairing redeemed`) says when this one was spent",
@@ -335,6 +335,10 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 	return h, nil
 }
 
+// maxHostLabel is the longest name a root may give a host it asks to pair: the prompt shows it whole, so the user
+// approves the name that is stored.
+const maxHostLabel = 60
+
 // addHostTool names a root's held pairing request in the prompt lists.
 const addHostTool = "mesh host add"
 
@@ -343,25 +347,25 @@ const addHostTool = "mesh host add"
 func addHostSummary(p pairing.Payload, label string, knowledgeHome bool) string {
 	// The label is the root's text: quoted and short, so it can't pass for the daemon's words; the link's own name and
 	// the daemon id, from the link, follow it.
-	name := codeSpan(cutLine(label, 60))
+	// Every string but the daemon id (checked by parseHostLink) comes from the link or the root: each is quoted and
+	// cut, so a crafted link can't write words of its own into what the user approves.
+	quote := func(s string, n int) string { return codeSpan(cutLine(s, n)) }
+	name := quote(label, maxHostLabel)
 	if strings.TrimSpace(label) == "" {
-		name = strings.TrimSpace(p.HostName)
-		if name == "" {
-			name = p.HostID
+		name = p.HostID
+		if strings.TrimSpace(p.HostName) != "" {
+			name = quote(p.HostName, maxHostLabel)
 		}
 	}
-	fp := strings.TrimPrefix(p.CertFingerprint, "sha256:")
-	if len(fp) > 16 {
-		fp = fp[:16]
-	}
+	fp := quote(strings.TrimPrefix(p.CertFingerprint, "sha256:"), 16)
 	var route []string
 	if p.RelayTCP != "" {
-		route = append(route, "relay "+p.RelayTCP)
+		route = append(route, "relay "+quote(p.RelayTCP, 120))
 	} else if p.RelayURL != "" {
-		route = append(route, "relay "+p.RelayURL)
+		route = append(route, "relay "+quote(p.RelayURL, 120))
 	}
 	if p.DirectURL != "" {
-		route = append(route, "direct "+p.DirectURL)
+		route = append(route, "direct "+quote(p.DirectURL, 120))
 	}
 	who := fmt.Sprintf("%s (%s, fingerprint %s)", name, p.HostID, fp)
 	var b strings.Builder
@@ -371,7 +375,7 @@ func addHostSummary(p pairing.Payload, label string, knowledgeHome bool) string 
 		fmt.Fprintf(&b, "Pair %s with this host", who)
 	}
 	if strings.TrimSpace(label) != "" && p.HostName != "" && strings.TrimSpace(label) != p.HostName {
-		fmt.Fprintf(&b, "; its link calls it %s", p.HostName)
+		fmt.Fprintf(&b, "; its link calls it %s", quote(p.HostName, maxHostLabel))
 	}
 	if len(route) > 0 {
 		fmt.Fprintf(&b, "; reached by %s", strings.Join(route, ", "))
@@ -393,8 +397,13 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	if a.Bridge {
 		return nil, denied("a bridge root may not pair a host here")
 	}
-	if !d.wasTold(r, a) {
+	// A root told of the knowledge store, or any root on a host that has none yet (a new machine pairing its home): the
+	// request discloses nothing to it, and the user's yes decides either way.
+	if !d.wasTold(r, a) && d.hasKnowledgeStore(r) {
 		return nil, denied("only a root told of the user's knowledge store may ask to pair a host: ask the user to run `mesh host add`")
+	}
+	if n := len([]rune(strings.TrimSpace(msg.Name))); n > maxHostLabel {
+		return nil, invalid("a host's name is at most %d characters (this one has %d)", maxHostLabel, n)
 	}
 	wait := d.permissionWait(r, true)
 	if wait <= 0 {
