@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/schedule.proto.
  */
 export const file_agentmesh_v1_schedule: GenFile = /*@__PURE__*/
-  fileDesc("ChthZ2VudG1lc2gvdjEvc2NoZWR1bGUucHJvdG8SDGFnZW50bWVzaC52MSKiAwoIU2NoZWR1bGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEi4KB3RyaWdnZXIYBCABKAsyHS5hZ2VudG1lc2gudjEuU2NoZWR1bGVUcmlnZ2VyEiwKBnRhcmdldBgFIAEoCzIcLmFnZW50bWVzaC52MS5TY2hlZHVsZVRhcmdldBInCgpjcmVhdGVkX2J5GAYgASgLMhMuYWdlbnRtZXNoLnYxLkFjdG9yEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDG5leHRfZmlyZV9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZGFpbHlfbGltaXQYCiABKAUSEAoIY2F0Y2hfdXAYCyABKAgSKwoIbGFzdF9ydW4YDCABKAsyGS5hZ2VudG1lc2gudjEuU2NoZWR1bGVSdW4idgoPU2NoZWR1bGVUcmlnZ2VyEioKBGNyb24YASABKAsyGi5hZ2VudG1lc2gudjEuU2NoZWR1bGVDcm9uSAASLAoFZXZlbnQYAiABKAsyGy5hZ2VudG1lc2gudjEuU2NoZWR1bGVFdmVudEgAQgkKB3RyaWdnZXIiLgoMU2NoZWR1bGVDcm9uEgwKBHNwZWMYASABKAkSEAoIdGltZXpvbmUYAiABKAkiZgoNU2NoZWR1bGVFdmVudBItCgRraW5kGAEgASgOMh8uYWdlbnRtZXNoLnYxLlNjaGVkdWxlRXZlbnRLaW5kEhYKBHJlcG8YAiABKAlCCJi1GAGgtRgBEg4KBnJ1bl9pZBgDIAEoCSKnAgoOU2NoZWR1bGVUYXJnZXQSKAoEbW9kZRgBIAEoDjIaLmFnZW50bWVzaC52MS5TY2hlZHVsZU1vZGUSDQoFdGl0bGUYAiABKAkSDgoGcnVuX2lkGAMgASgJEhYKBHJlcG8YBCABKAlCCJi1GAGgtRgBEgwKBHNsdWcYBSABKAkSCwoDY2xpGAYgASgJEgwKBHRpZXIYByABKAkSDQoFbW9kZWwYCCABKAkSDgoGZWZmb3J0GAkgASgJEgwKBHRhc2sYCiABKAkSDAoEcGxhbhgLIAEoCBIRCglleGVjX3RpZXIYDCABKAkSDQoFYWJvdXQYDSABKAkSCwoDbWNwGA4gAygJEg8KB3Jldmlld3MYDyABKAkSEAoIc2VjdXJpdHkYECABKAgi3AEKC1NjaGVkdWxlUnVuEgoKAmlkGAEgASgJEhMKC3NjaGVkdWxlX2lkGAIgASgJEiYKAmF0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgZzdGF0dXMYBCABKA4yHy5hZ2VudG1lc2gudjEuU2NoZWR1bGVSdW5TdGF0dXMSDgoGZGV0YWlsGAUgASgJEg4KBnJ1bl9pZBgGIAEoCRIQCghhZ2VudF9pZBgHIAEoCRIPCgd0cmlnZ2VyGAggASgJEhAKCGZpcmVfa2V5GAkgASgJIqIEChVDcmVhdGVTY2hlZHVsZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIMCgRuYW1lGAIgASgJEhAKCGRpc2FibGVkGAMgASgIEgwKBGNyb24YBCABKAkSEAoIdGltZXpvbmUYBSABKAkSLgoFZXZlbnQYBiABKA4yHy5hZ2VudG1lc2gudjEuU2NoZWR1bGVFdmVudEtpbmQSHAoKZXZlbnRfcmVwbxgHIAEoCUIImLUYAaC1GAESFAoMZXZlbnRfcnVuX2lkGAggASgJEigKBG1vZGUYCSABKA4yGi5hZ2VudG1lc2gudjEuU2NoZWR1bGVNb2RlEg0KBXRpdGxlGAogASgJEg4KBnJ1bl9pZBgLIAEoCRIWCgRyZXBvGAwgASgJQgiYtRgBoLUYARIMCgRzbHVnGA0gASgJEgsKA2NsaRgOIAEoCRIMCgR0aWVyGA8gASgJEg0KBW1vZGVsGBAgASgJEg4KBmVmZm9ydBgRIAEoCRIMCgR0YXNrGBIgASgJEgwKBHBsYW4YEyABKAgSEQoJZXhlY190aWVyGBQgASgJEg0KBWFib3V0GBUgASgJEgsKA21jcBgWIAMoCRIPCgdyZXZpZXdzGBcgASgJEhMKC2RhaWx5X2xpbWl0GBggASgFEhAKCGNhdGNoX3VwGBkgASgIEhAKCHNlY3VyaXR5GBogASgIIkIKFkNyZWF0ZVNjaGVkdWxlUmVzcG9uc2USKAoIc2NoZWR1bGUYASABKAsyFi5hZ2VudG1lc2gudjEuU2NoZWR1bGUirgQKFVVwZGF0ZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIZGlzYWJsZWQYBCABKAgSDAoEY3JvbhgFIAEoCRIQCgh0aW1lem9uZRgGIAEoCRIuCgVldmVudBgHIAEoDjIfLmFnZW50bWVzaC52MS5TY2hlZHVsZUV2ZW50S2luZBIcCgpldmVudF9yZXBvGAggASgJQgiYtRgBoLUYARIUCgxldmVudF9ydW5faWQYCSABKAkSKAoEbW9kZRgKIAEoDjIaLmFnZW50bWVzaC52MS5TY2hlZHVsZU1vZGUSDQoFdGl0bGUYCyABKAkSDgoGcnVuX2lkGAwgASgJEhYKBHJlcG8YDSABKAlCCJi1GAGgtRgBEgwKBHNsdWcYDiABKAkSCwoDY2xpGA8gASgJEgwKBHRpZXIYECABKAkSDQoFbW9kZWwYESABKAkSDgoGZWZmb3J0GBIgASgJEgwKBHRhc2sYEyABKAkSDAoEcGxhbhgUIAEoCBIRCglleGVjX3RpZXIYFSABKAkSDQoFYWJvdXQYFiABKAkSCwoDbWNwGBcgAygJEg8KB3Jldmlld3MYGCABKAkSEwoLZGFpbHlfbGltaXQYGSABKAUSEAoIY2F0Y2hfdXAYGiABKAgSEAoIc2VjdXJpdHkYGyABKAgiQgoWVXBkYXRlU2NoZWR1bGVSZXNwb25zZRIoCghzY2hlZHVsZRgBIAEoCzIWLmFnZW50bWVzaC52MS5TY2hlZHVsZSIWChRMaXN0U2NoZWR1bGVzUmVxdWVzdCJCChVMaXN0U2NoZWR1bGVzUmVzcG9uc2USKQoJc2NoZWR1bGVzGAEgAygLMhYuYWdlbnRtZXNoLnYxLlNjaGVkdWxlIiAKEkdldFNjaGVkdWxlUmVxdWVzdBIKCgJpZBgBIAEoCSI/ChNHZXRTY2hlZHVsZVJlc3BvbnNlEigKCHNjaGVkdWxlGAEgASgLMhYuYWdlbnRtZXNoLnYxLlNjaGVkdWxlIkwKFUVuYWJsZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIkIKFkVuYWJsZVNjaGVkdWxlUmVzcG9uc2USKAoIc2NoZWR1bGUYASABKAsyFi5hZ2VudG1lc2gudjEuU2NoZWR1bGUiTQoWRGlzYWJsZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIkMKF0Rpc2FibGVTY2hlZHVsZVJlc3BvbnNlEigKCHNjaGVkdWxlGAEgASgLMhYuYWdlbnRtZXNoLnYxLlNjaGVkdWxlIkwKFURlbGV0ZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIhgKFkRlbGV0ZVNjaGVkdWxlUmVzcG9uc2UiPQoXTGlzdFNjaGVkdWxlUnVuc1JlcXVlc3QSEwoLc2NoZWR1bGVfaWQYASABKAkSDQoFbGltaXQYAiABKAUiQwoYTGlzdFNjaGVkdWxlUnVuc1Jlc3BvbnNlEicKBHJ1bnMYASADKAsyGS5hZ2VudG1lc2gudjEuU2NoZWR1bGVSdW4qpAEKEVNjaGVkdWxlRXZlbnRLaW5kEiMKH1NDSEVEVUxFX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1TQ0hFRFVMRV9FVkVOVF9LSU5EX1BSX09QRU5FRBABEiEKHVNDSEVEVUxFX0VWRU5UX0tJTkRfQ0lfRkFJTEVEEAISJAogU0NIRURVTEVfRVZFTlRfS0lORF9SVU5fRklOSVNIRUQQAypeCgxTY2hlZHVsZU1vZGUSHQoZU0NIRURVTEVfTU9ERV9VTlNQRUNJRklFRBAAEhUKEVNDSEVEVUxFX01PREVfUlVOEAESGAoUU0NIRURVTEVfTU9ERV9XT1JLRVIQAiqqAwoRU2NoZWR1bGVSdW5TdGF0dXMSIwofU0NIRURVTEVfUlVOX1NUQVRVU19VTlNQRUNJRklFRBAAEiMKH1NDSEVEVUxFX1JVTl9TVEFUVVNfRElTUEFUQ0hJTkcQARIfChtTQ0hFRFVMRV9SVU5fU1RBVFVTX1NUQVJURUQQAhIfChtTQ0hFRFVMRV9SVU5fU1RBVFVTX1NLSVBQRUQQAxInCiNTQ0hFRFVMRV9SVU5fU1RBVFVTX1NLSVBQRURfUkVTRVJWRRAEEiMKH1NDSEVEVUxFX1JVTl9TVEFUVVNfU0tJUFBFRF9DQVAQBRInCiNTQ0hFRFVMRV9SVU5fU1RBVFVTX1NLSVBQRURfT1ZFUkxBUBAGEiUKIVNDSEVEVUxFX1JVTl9TVEFUVVNfU0tJUFBFRF9MSU1JVBAHEiYKIlNDSEVEVUxFX1JVTl9TVEFUVVNfU0tJUFBFRF9NSVNTRUQQCBIjCh9TQ0hFRFVMRV9SVU5fU1RBVFVTX0lOVEVSUlVQVEVEEAkSHgoaU0NIRURVTEVfUlVOX1NUQVRVU19GQUlMRUQQCmIGcHJvdG8z", [file_google_protobuf_timestamp, file_agentmesh_v1_actor, file_agentmesh_v1_options, file_agentmesh_v1_types]);
+  fileDesc("ChthZ2VudG1lc2gvdjEvc2NoZWR1bGUucHJvdG8SDGFnZW50bWVzaC52MSKiAwoIU2NoZWR1bGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEi4KB3RyaWdnZXIYBCABKAsyHS5hZ2VudG1lc2gudjEuU2NoZWR1bGVUcmlnZ2VyEiwKBnRhcmdldBgFIAEoCzIcLmFnZW50bWVzaC52MS5TY2hlZHVsZVRhcmdldBInCgpjcmVhdGVkX2J5GAYgASgLMhMuYWdlbnRtZXNoLnYxLkFjdG9yEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDG5leHRfZmlyZV9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZGFpbHlfbGltaXQYCiABKAUSEAoIY2F0Y2hfdXAYCyABKAgSKwoIbGFzdF9ydW4YDCABKAsyGS5hZ2VudG1lc2gudjEuU2NoZWR1bGVSdW4idgoPU2NoZWR1bGVUcmlnZ2VyEioKBGNyb24YASABKAsyGi5hZ2VudG1lc2gudjEuU2NoZWR1bGVDcm9uSAASLAoFZXZlbnQYAiABKAsyGy5hZ2VudG1lc2gudjEuU2NoZWR1bGVFdmVudEgAQgkKB3RyaWdnZXIiLgoMU2NoZWR1bGVDcm9uEgwKBHNwZWMYASABKAkSEAoIdGltZXpvbmUYAiABKAkidAoNU2NoZWR1bGVFdmVudBItCgRraW5kGAEgASgOMh8uYWdlbnRtZXNoLnYxLlNjaGVkdWxlRXZlbnRLaW5kEhYKBHJlcG8YAiABKAlCCJi1GAGgtRgBEg4KBnJ1bl9pZBgDIAEoCRIMCgRob3N0GAQgASgJIqcCCg5TY2hlZHVsZVRhcmdldBIoCgRtb2RlGAEgASgOMhouYWdlbnRtZXNoLnYxLlNjaGVkdWxlTW9kZRINCgV0aXRsZRgCIAEoCRIOCgZydW5faWQYAyABKAkSFgoEcmVwbxgEIAEoCUIImLUYAaC1GAESDAoEc2x1ZxgFIAEoCRILCgNjbGkYBiABKAkSDAoEdGllchgHIAEoCRINCgVtb2RlbBgIIAEoCRIOCgZlZmZvcnQYCSABKAkSDAoEdGFzaxgKIAEoCRIMCgRwbGFuGAsgASgIEhEKCWV4ZWNfdGllchgMIAEoCRINCgVhYm91dBgNIAEoCRILCgNtY3AYDiADKAkSDwoHcmV2aWV3cxgPIAEoCRIQCghzZWN1cml0eRgQIAEoCCLcAQoLU2NoZWR1bGVSdW4SCgoCaWQYASABKAkSEwoLc2NoZWR1bGVfaWQYAiABKAkSJgoCYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBnN0YXR1cxgEIAEoDjIfLmFnZW50bWVzaC52MS5TY2hlZHVsZVJ1blN0YXR1cxIOCgZkZXRhaWwYBSABKAkSDgoGcnVuX2lkGAYgASgJEhAKCGFnZW50X2lkGAcgASgJEg8KB3RyaWdnZXIYCCABKAkSEAoIZmlyZV9rZXkYCSABKAkitgQKFUNyZWF0ZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBG5hbWUYAiABKAkSEAoIZGlzYWJsZWQYAyABKAgSDAoEY3JvbhgEIAEoCRIQCgh0aW1lem9uZRgFIAEoCRIuCgVldmVudBgGIAEoDjIfLmFnZW50bWVzaC52MS5TY2hlZHVsZUV2ZW50S2luZBIcCgpldmVudF9yZXBvGAcgASgJQgiYtRgBoLUYARIUCgxldmVudF9ydW5faWQYCCABKAkSKAoEbW9kZRgJIAEoDjIaLmFnZW50bWVzaC52MS5TY2hlZHVsZU1vZGUSDQoFdGl0bGUYCiABKAkSDgoGcnVuX2lkGAsgASgJEhYKBHJlcG8YDCABKAlCCJi1GAGgtRgBEgwKBHNsdWcYDSABKAkSCwoDY2xpGA4gASgJEgwKBHRpZXIYDyABKAkSDQoFbW9kZWwYECABKAkSDgoGZWZmb3J0GBEgASgJEgwKBHRhc2sYEiABKAkSDAoEcGxhbhgTIAEoCBIRCglleGVjX3RpZXIYFCABKAkSDQoFYWJvdXQYFSABKAkSCwoDbWNwGBYgAygJEg8KB3Jldmlld3MYFyABKAkSEwoLZGFpbHlfbGltaXQYGCABKAUSEAoIY2F0Y2hfdXAYGSABKAgSEAoIc2VjdXJpdHkYGiABKAgSEgoKZXZlbnRfaG9zdBgbIAEoCSJCChZDcmVhdGVTY2hlZHVsZVJlc3BvbnNlEigKCHNjaGVkdWxlGAEgASgLMhYuYWdlbnRtZXNoLnYxLlNjaGVkdWxlIsIEChVVcGRhdGVTY2hlZHVsZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIKCgJpZBgCIAEoCRIMCgRuYW1lGAMgASgJEhAKCGRpc2FibGVkGAQgASgIEgwKBGNyb24YBSABKAkSEAoIdGltZXpvbmUYBiABKAkSLgoFZXZlbnQYByABKA4yHy5hZ2VudG1lc2gudjEuU2NoZWR1bGVFdmVudEtpbmQSHAoKZXZlbnRfcmVwbxgIIAEoCUIImLUYAaC1GAESFAoMZXZlbnRfcnVuX2lkGAkgASgJEigKBG1vZGUYCiABKA4yGi5hZ2VudG1lc2gudjEuU2NoZWR1bGVNb2RlEg0KBXRpdGxlGAsgASgJEg4KBnJ1bl9pZBgMIAEoCRIWCgRyZXBvGA0gASgJQgiYtRgBoLUYARIMCgRzbHVnGA4gASgJEgsKA2NsaRgPIAEoCRIMCgR0aWVyGBAgASgJEg0KBW1vZGVsGBEgASgJEg4KBmVmZm9ydBgSIAEoCRIMCgR0YXNrGBMgASgJEgwKBHBsYW4YFCABKAgSEQoJZXhlY190aWVyGBUgASgJEg0KBWFib3V0GBYgASgJEgsKA21jcBgXIAMoCRIPCgdyZXZpZXdzGBggASgJEhMKC2RhaWx5X2xpbWl0GBkgASgFEhAKCGNhdGNoX3VwGBogASgIEhAKCHNlY3VyaXR5GBsgASgIEhIKCmV2ZW50X2hvc3QYHCABKAkiQgoWVXBkYXRlU2NoZWR1bGVSZXNwb25zZRIoCghzY2hlZHVsZRgBIAEoCzIWLmFnZW50bWVzaC52MS5TY2hlZHVsZSIWChRMaXN0U2NoZWR1bGVzUmVxdWVzdCJCChVMaXN0U2NoZWR1bGVzUmVzcG9uc2USKQoJc2NoZWR1bGVzGAEgAygLMhYuYWdlbnRtZXNoLnYxLlNjaGVkdWxlIiAKEkdldFNjaGVkdWxlUmVxdWVzdBIKCgJpZBgBIAEoCSI/ChNHZXRTY2hlZHVsZVJlc3BvbnNlEigKCHNjaGVkdWxlGAEgASgLMhYuYWdlbnRtZXNoLnYxLlNjaGVkdWxlImQKE1JlY29yZERlcGxveVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRIWCgRyZXBvGAIgASgJQgiYtRgBoLUYARIMCgRob3N0GAMgASgJIhYKFFJlY29yZERlcGxveVJlc3BvbnNlIkwKFUVuYWJsZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIkIKFkVuYWJsZVNjaGVkdWxlUmVzcG9uc2USKAoIc2NoZWR1bGUYASABKAsyFi5hZ2VudG1lc2gudjEuU2NoZWR1bGUiTQoWRGlzYWJsZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIkMKF0Rpc2FibGVTY2hlZHVsZVJlc3BvbnNlEigKCHNjaGVkdWxlGAEgASgLMhYuYWdlbnRtZXNoLnYxLlNjaGVkdWxlIkwKFURlbGV0ZVNjaGVkdWxlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgoKAmlkGAIgASgJIhgKFkRlbGV0ZVNjaGVkdWxlUmVzcG9uc2UiPQoXTGlzdFNjaGVkdWxlUnVuc1JlcXVlc3QSEwoLc2NoZWR1bGVfaWQYASABKAkSDQoFbGltaXQYAiABKAUiQwoYTGlzdFNjaGVkdWxlUnVuc1Jlc3BvbnNlEicKBHJ1bnMYASADKAsyGS5hZ2VudG1lc2gudjEuU2NoZWR1bGVSdW4qxgEKEVNjaGVkdWxlRXZlbnRLaW5kEiMKH1NDSEVEVUxFX0VWRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1TQ0hFRFVMRV9FVkVOVF9LSU5EX1BSX09QRU5FRBABEiEKHVNDSEVEVUxFX0VWRU5UX0tJTkRfQ0lfRkFJTEVEEAISJAogU0NIRURVTEVfRVZFTlRfS0lORF9SVU5fRklOSVNIRUQQAxIgChxTQ0hFRFVMRV9FVkVOVF9LSU5EX0RFUExPWUVEEAQqXgoMU2NoZWR1bGVNb2RlEh0KGVNDSEVEVUxFX01PREVfVU5TUEVDSUZJRUQQABIVChFTQ0hFRFVMRV9NT0RFX1JVThABEhgKFFNDSEVEVUxFX01PREVfV09SS0VSEAIqqgMKEVNjaGVkdWxlUnVuU3RhdHVzEiMKH1NDSEVEVUxFX1JVTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIjCh9TQ0hFRFVMRV9SVU5fU1RBVFVTX0RJU1BBVENISU5HEAESHwobU0NIRURVTEVfUlVOX1NUQVRVU19TVEFSVEVEEAISHwobU0NIRURVTEVfUlVOX1NUQVRVU19TS0lQUEVEEAMSJwojU0NIRURVTEVfUlVOX1NUQVRVU19TS0lQUEVEX1JFU0VSVkUQBBIjCh9TQ0hFRFVMRV9SVU5fU1RBVFVTX1NLSVBQRURfQ0FQEAUSJwojU0NIRURVTEVfUlVOX1NUQVRVU19TS0lQUEVEX09WRVJMQVAQBhIlCiFTQ0hFRFVMRV9SVU5fU1RBVFVTX1NLSVBQRURfTElNSVQQBxImCiJTQ0hFRFVMRV9SVU5fU1RBVFVTX1NLSVBQRURfTUlTU0VEEAgSIwofU0NIRURVTEVfUlVOX1NUQVRVU19JTlRFUlJVUFRFRBAJEh4KGlNDSEVEVUxFX1JVTl9TVEFUVVNfRkFJTEVEEApiBnByb3RvMw", [file_google_protobuf_timestamp, file_agentmesh_v1_actor, file_agentmesh_v1_options, file_agentmesh_v1_types]);
 
 /**
  * A schedule starts a run or a worker on a cron spec or on an event of this host. It is the daemon's, not a run's:
@@ -186,6 +186,13 @@ export type ScheduleEvent = Message<"agentmesh.v1.ScheduleEvent"> & {
    * @generated from field: string run_id = 3;
    */
   runId: string;
+
+  /**
+   * Only events for this host's name (a DEPLOYED event names the host it went to); empty means any host.
+   *
+   * @generated from field: string host = 4;
+   */
+  host: string;
 };
 
 /**
@@ -547,6 +554,13 @@ export type CreateScheduleRequest = Message<"agentmesh.v1.CreateScheduleRequest"
    * @generated from field: bool security = 26;
    */
   security: boolean;
+
+  /**
+   * Only events for this host name (a DEPLOYED event).
+   *
+   * @generated from field: string event_host = 27;
+   */
+  eventHost: string;
 };
 
 /**
@@ -714,6 +728,11 @@ export type UpdateScheduleRequest = Message<"agentmesh.v1.UpdateScheduleRequest"
    * @generated from field: bool security = 27;
    */
   security: boolean;
+
+  /**
+   * @generated from field: string event_host = 28;
+   */
+  eventHost: string;
 };
 
 /**
@@ -805,6 +824,53 @@ export const GetScheduleResponseSchema: GenMessage<GetScheduleResponse> = /*@__P
   messageDesc(file_agentmesh_v1_schedule, 13);
 
 /**
+ * Report that a repository was deployed to a host: an event schedule of kind DEPLOYED (an audit after a deploy)
+ * matches it. A report starts nothing by itself.
+ *
+ * @generated from message agentmesh.v1.RecordDeployRequest
+ */
+export type RecordDeployRequest = Message<"agentmesh.v1.RecordDeployRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * The repository that was deployed (a path, or a bare name of a folder of `repos.dir`).
+   *
+   * @generated from field: string repo = 2;
+   */
+  repo: string;
+
+  /**
+   * The host it went to, by the name the knowledge store gives it (lowercase letters, digits and dashes).
+   *
+   * @generated from field: string host = 3;
+   */
+  host: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.RecordDeployRequest.
+ * Use `create(RecordDeployRequestSchema)` to create a new message.
+ */
+export const RecordDeployRequestSchema: GenMessage<RecordDeployRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_schedule, 14);
+
+/**
+ * @generated from message agentmesh.v1.RecordDeployResponse
+ */
+export type RecordDeployResponse = Message<"agentmesh.v1.RecordDeployResponse"> & {
+};
+
+/**
+ * Describes the message agentmesh.v1.RecordDeployResponse.
+ * Use `create(RecordDeployResponseSchema)` to create a new message.
+ */
+export const RecordDeployResponseSchema: GenMessage<RecordDeployResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_schedule, 15);
+
+/**
  * @generated from message agentmesh.v1.EnableScheduleRequest
  */
 export type EnableScheduleRequest = Message<"agentmesh.v1.EnableScheduleRequest"> & {
@@ -824,7 +890,7 @@ export type EnableScheduleRequest = Message<"agentmesh.v1.EnableScheduleRequest"
  * Use `create(EnableScheduleRequestSchema)` to create a new message.
  */
 export const EnableScheduleRequestSchema: GenMessage<EnableScheduleRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 14);
+  messageDesc(file_agentmesh_v1_schedule, 16);
 
 /**
  * @generated from message agentmesh.v1.EnableScheduleResponse
@@ -841,7 +907,7 @@ export type EnableScheduleResponse = Message<"agentmesh.v1.EnableScheduleRespons
  * Use `create(EnableScheduleResponseSchema)` to create a new message.
  */
 export const EnableScheduleResponseSchema: GenMessage<EnableScheduleResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 15);
+  messageDesc(file_agentmesh_v1_schedule, 17);
 
 /**
  * @generated from message agentmesh.v1.DisableScheduleRequest
@@ -863,7 +929,7 @@ export type DisableScheduleRequest = Message<"agentmesh.v1.DisableScheduleReques
  * Use `create(DisableScheduleRequestSchema)` to create a new message.
  */
 export const DisableScheduleRequestSchema: GenMessage<DisableScheduleRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 16);
+  messageDesc(file_agentmesh_v1_schedule, 18);
 
 /**
  * @generated from message agentmesh.v1.DisableScheduleResponse
@@ -880,7 +946,7 @@ export type DisableScheduleResponse = Message<"agentmesh.v1.DisableScheduleRespo
  * Use `create(DisableScheduleResponseSchema)` to create a new message.
  */
 export const DisableScheduleResponseSchema: GenMessage<DisableScheduleResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 17);
+  messageDesc(file_agentmesh_v1_schedule, 19);
 
 /**
  * @generated from message agentmesh.v1.DeleteScheduleRequest
@@ -902,7 +968,7 @@ export type DeleteScheduleRequest = Message<"agentmesh.v1.DeleteScheduleRequest"
  * Use `create(DeleteScheduleRequestSchema)` to create a new message.
  */
 export const DeleteScheduleRequestSchema: GenMessage<DeleteScheduleRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 18);
+  messageDesc(file_agentmesh_v1_schedule, 20);
 
 /**
  * @generated from message agentmesh.v1.DeleteScheduleResponse
@@ -915,7 +981,7 @@ export type DeleteScheduleResponse = Message<"agentmesh.v1.DeleteScheduleRespons
  * Use `create(DeleteScheduleResponseSchema)` to create a new message.
  */
 export const DeleteScheduleResponseSchema: GenMessage<DeleteScheduleResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 19);
+  messageDesc(file_agentmesh_v1_schedule, 21);
 
 /**
  * @generated from message agentmesh.v1.ListScheduleRunsRequest
@@ -939,7 +1005,7 @@ export type ListScheduleRunsRequest = Message<"agentmesh.v1.ListScheduleRunsRequ
  * Use `create(ListScheduleRunsRequestSchema)` to create a new message.
  */
 export const ListScheduleRunsRequestSchema: GenMessage<ListScheduleRunsRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 20);
+  messageDesc(file_agentmesh_v1_schedule, 22);
 
 /**
  * @generated from message agentmesh.v1.ListScheduleRunsResponse
@@ -956,7 +1022,7 @@ export type ListScheduleRunsResponse = Message<"agentmesh.v1.ListScheduleRunsRes
  * Use `create(ListScheduleRunsResponseSchema)` to create a new message.
  */
 export const ListScheduleRunsResponseSchema: GenMessage<ListScheduleRunsResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_schedule, 21);
+  messageDesc(file_agentmesh_v1_schedule, 23);
 
 /**
  * @generated from enum agentmesh.v1.ScheduleEventKind
@@ -987,6 +1053,13 @@ export enum ScheduleEventKind {
    * @generated from enum value: SCHEDULE_EVENT_KIND_RUN_FINISHED = 3;
    */
   RUN_FINISHED = 3,
+
+  /**
+   * Someone reported a deploy of a repository to a host (`RecordDeploy`, `mesh deployed`).
+   *
+   * @generated from enum value: SCHEDULE_EVENT_KIND_DEPLOYED = 4;
+   */
+  DEPLOYED = 4,
 }
 
 /**

@@ -1483,6 +1483,23 @@ public class MeshServiceClient(
 
 
   /**
+   *  Report that a repository was deployed to a host, for an event schedule of kind DEPLOYED. A report names no
+   *  schedule and starts nothing by itself; a schedule's own caps (the rolling-day limit, the quota reserve) bound
+   *  what a spam of reports can start.
+   */
+  override suspend fun recordDeploy(request: RecordDeployRequest, headers: Headers): ResponseMessage<RecordDeployResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RecordDeploy",
+      dev.agentmesh.gen.agentmesh.v1.RecordDeployRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RecordDeployResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
    *  not replayed).
    */
@@ -1680,6 +1697,8 @@ public class MeshServiceClient(
 
   /**
    *  Add or replace a note in the knowledge store.
+   *  A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
+   *  (`knowledgeCaller`); every other note is the user's or the setup agent's.
    */
   override suspend fun setKnowledgeNote(request: SetKnowledgeNoteRequest, headers: Headers): ResponseMessage<SetKnowledgeNoteResponse> = client.unary(
     request,

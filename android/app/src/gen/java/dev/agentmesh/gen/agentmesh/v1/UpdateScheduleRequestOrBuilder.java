@@ -313,4 +313,16 @@ public interface UpdateScheduleRequestOrBuilder extends
    * @return The security.
    */
   boolean getSecurity();
+
+  /**
+   * <code>string event_host = 28 [json_name = "eventHost"];</code>
+   * @return The eventHost.
+   */
+  java.lang.String getEventHost();
+  /**
+   * <code>string event_host = 28 [json_name = "eventHost"];</code>
+   * @return The bytes for eventHost.
+   */
+  com.google.protobuf.ByteString
+      getEventHostBytes();
 }

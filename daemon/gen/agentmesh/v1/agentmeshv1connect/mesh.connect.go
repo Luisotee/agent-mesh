@@ -266,6 +266,9 @@ const (
 	MeshServiceListSchedulesProcedure = "/agentmesh.v1.MeshService/ListSchedules"
 	// MeshServiceGetScheduleProcedure is the fully-qualified name of the MeshService's GetSchedule RPC.
 	MeshServiceGetScheduleProcedure = "/agentmesh.v1.MeshService/GetSchedule"
+	// MeshServiceRecordDeployProcedure is the fully-qualified name of the MeshService's RecordDeploy
+	// RPC.
+	MeshServiceRecordDeployProcedure = "/agentmesh.v1.MeshService/RecordDeploy"
 	// MeshServiceEnableScheduleProcedure is the fully-qualified name of the MeshService's
 	// EnableSchedule RPC.
 	MeshServiceEnableScheduleProcedure = "/agentmesh.v1.MeshService/EnableSchedule"
@@ -672,6 +675,10 @@ type MeshServiceClient interface {
 	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
 	// One schedule by id.
 	GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error)
+	// Report that a repository was deployed to a host, for an event schedule of kind DEPLOYED. A report names no
+	// schedule and starts nothing by itself; a schedule's own caps (the rolling-day limit, the quota reserve) bound
+	// what a spam of reports can start.
+	RecordDeploy(context.Context, *connect.Request[v1.RecordDeployRequest]) (*connect.Response[v1.RecordDeployResponse], error)
 	// Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
 	// not replayed).
 	EnableSchedule(context.Context, *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error)
@@ -702,6 +709,8 @@ type MeshServiceClient interface {
 	SetKnowledgeHostOwner(context.Context, *connect.Request[v1.SetKnowledgeHostOwnerRequest]) (*connect.Response[v1.SetKnowledgeHostOwnerResponse], error)
 	DeleteKnowledgeHost(context.Context, *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error)
 	// Add or replace a note in the knowledge store.
+	// A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
+	// (`knowledgeCaller`); every other note is the user's or the setup agent's.
 	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
 	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
@@ -1386,6 +1395,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("GetSchedule")),
 			connect.WithClientOptions(opts...),
 		),
+		recordDeploy: connect.NewClient[v1.RecordDeployRequest, v1.RecordDeployResponse](
+			httpClient,
+			baseURL+MeshServiceRecordDeployProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RecordDeploy")),
+			connect.WithClientOptions(opts...),
+		),
 		enableSchedule: connect.NewClient[v1.EnableScheduleRequest, v1.EnableScheduleResponse](
 			httpClient,
 			baseURL+MeshServiceEnableScheduleProcedure,
@@ -1802,6 +1817,7 @@ type meshServiceClient struct {
 	updateSchedule        *connect.Client[v1.UpdateScheduleRequest, v1.UpdateScheduleResponse]
 	listSchedules         *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
 	getSchedule           *connect.Client[v1.GetScheduleRequest, v1.GetScheduleResponse]
+	recordDeploy          *connect.Client[v1.RecordDeployRequest, v1.RecordDeployResponse]
 	enableSchedule        *connect.Client[v1.EnableScheduleRequest, v1.EnableScheduleResponse]
 	disableSchedule       *connect.Client[v1.DisableScheduleRequest, v1.DisableScheduleResponse]
 	deleteSchedule        *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
@@ -2320,6 +2336,11 @@ func (c *meshServiceClient) ListSchedules(ctx context.Context, req *connect.Requ
 // GetSchedule calls agentmesh.v1.MeshService.GetSchedule.
 func (c *meshServiceClient) GetSchedule(ctx context.Context, req *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error) {
 	return c.getSchedule.CallUnary(ctx, req)
+}
+
+// RecordDeploy calls agentmesh.v1.MeshService.RecordDeploy.
+func (c *meshServiceClient) RecordDeploy(ctx context.Context, req *connect.Request[v1.RecordDeployRequest]) (*connect.Response[v1.RecordDeployResponse], error) {
+	return c.recordDeploy.CallUnary(ctx, req)
 }
 
 // EnableSchedule calls agentmesh.v1.MeshService.EnableSchedule.
@@ -2853,6 +2874,10 @@ type MeshServiceHandler interface {
 	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
 	// One schedule by id.
 	GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error)
+	// Report that a repository was deployed to a host, for an event schedule of kind DEPLOYED. A report names no
+	// schedule and starts nothing by itself; a schedule's own caps (the rolling-day limit, the quota reserve) bound
+	// what a spam of reports can start.
+	RecordDeploy(context.Context, *connect.Request[v1.RecordDeployRequest]) (*connect.Response[v1.RecordDeployResponse], error)
 	// Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
 	// not replayed).
 	EnableSchedule(context.Context, *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error)
@@ -2883,6 +2908,8 @@ type MeshServiceHandler interface {
 	SetKnowledgeHostOwner(context.Context, *connect.Request[v1.SetKnowledgeHostOwnerRequest]) (*connect.Response[v1.SetKnowledgeHostOwnerResponse], error)
 	DeleteKnowledgeHost(context.Context, *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error)
 	// Add or replace a note in the knowledge store.
+	// A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
+	// (`knowledgeCaller`); every other note is the user's or the setup agent's.
 	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
 	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
@@ -3563,6 +3590,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("GetSchedule")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceRecordDeployHandler := connect.NewUnaryHandler(
+		MeshServiceRecordDeployProcedure,
+		svc.RecordDeploy,
+		connect.WithSchema(meshServiceMethods.ByName("RecordDeploy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceEnableScheduleHandler := connect.NewUnaryHandler(
 		MeshServiceEnableScheduleProcedure,
 		svc.EnableSchedule,
@@ -4069,6 +4102,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListSchedulesHandler.ServeHTTP(w, r)
 		case MeshServiceGetScheduleProcedure:
 			meshServiceGetScheduleHandler.ServeHTTP(w, r)
+		case MeshServiceRecordDeployProcedure:
+			meshServiceRecordDeployHandler.ServeHTTP(w, r)
 		case MeshServiceEnableScheduleProcedure:
 			meshServiceEnableScheduleHandler.ServeHTTP(w, r)
 		case MeshServiceDisableScheduleProcedure:
@@ -4554,6 +4589,10 @@ func (UnimplementedMeshServiceHandler) ListSchedules(context.Context, *connect.R
 
 func (UnimplementedMeshServiceHandler) GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.GetScheduleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetSchedule is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RecordDeploy(context.Context, *connect.Request[v1.RecordDeployRequest]) (*connect.Response[v1.RecordDeployResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RecordDeploy is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) EnableSchedule(context.Context, *connect.Request[v1.EnableScheduleRequest]) (*connect.Response[v1.EnableScheduleResponse], error) {

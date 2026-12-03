@@ -62,4 +62,24 @@ public interface ScheduleEventOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunIdBytes();
+
+  /**
+   * <pre>
+   * Only events for this host's name (a DEPLOYED event names the host it went to); empty means any host.
+   * </pre>
+   *
+   * <code>string host = 4 [json_name = "host"];</code>
+   * @return The host.
+   */
+  java.lang.String getHost();
+  /**
+   * <pre>
+   * Only events for this host's name (a DEPLOYED event names the host it went to); empty means any host.
+   * </pre>
+   *
+   * <code>string host = 4 [json_name = "host"];</code>
+   * @return The bytes for host.
+   */
+  com.google.protobuf.ByteString
+      getHostBytes();
 }

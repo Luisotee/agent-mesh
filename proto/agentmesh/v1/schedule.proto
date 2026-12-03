@@ -54,6 +54,8 @@ message ScheduleEvent {
   string repo = 2 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
   // Only events of this run; empty means any run of the host.
   string run_id = 3;
+  // Only events for this host's name (a DEPLOYED event names the host it went to); empty means any host.
+  string host = 4;
 }
 
 enum ScheduleEventKind {
@@ -64,6 +66,8 @@ enum ScheduleEventKind {
   SCHEDULE_EVENT_KIND_CI_FAILED = 2;
   // A run of this host stopped, or its lead reported done with nothing left working.
   SCHEDULE_EVENT_KIND_RUN_FINISHED = 3;
+  // Someone reported a deploy of a repository to a host (`RecordDeploy`, `mesh deployed`).
+  SCHEDULE_EVENT_KIND_DEPLOYED = 4;
 }
 
 // What a fire starts.
@@ -191,6 +195,8 @@ message CreateScheduleRequest {
   bool catch_up = 25;
   // Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
   bool security = 26;
+  // Only events for this host name (a DEPLOYED event).
+  string event_host = 27;
 }
 
 message CreateScheduleResponse {
@@ -227,6 +233,7 @@ message UpdateScheduleRequest {
   int32 daily_limit = 25;
   bool catch_up = 26;
   bool security = 27;
+  string event_host = 28;
 }
 
 message UpdateScheduleResponse {
@@ -246,6 +253,18 @@ message GetScheduleRequest {
 message GetScheduleResponse {
   Schedule schedule = 1;
 }
+
+// Report that a repository was deployed to a host: an event schedule of kind DEPLOYED (an audit after a deploy)
+// matches it. A report starts nothing by itself.
+message RecordDeployRequest {
+  RequestMeta meta = 1;
+  // The repository that was deployed (a path, or a bare name of a folder of `repos.dir`).
+  string repo = 2 [(agentmesh.v1.path) = true, (agentmesh.v1.repo_name) = true];
+  // The host it went to, by the name the knowledge store gives it (lowercase letters, digits and dashes).
+  string host = 3;
+}
+
+message RecordDeployResponse {}
 
 message EnableScheduleRequest {
   RequestMeta meta = 1;

@@ -56,6 +56,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/ReadTranscript
   /agentmesh.v1.MeshService/RecordDecision
+  /agentmesh.v1.MeshService/RecordDeploy
   /agentmesh.v1.MeshService/RecordVerdict
   /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemovePeer
@@ -125,6 +126,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ReadInbox
+  /agentmesh.v1.MeshService/RecordDeploy
   /agentmesh.v1.MeshService/RecordVerdict
   /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
@@ -141,6 +143,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SetGuidance
+  /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SpawnAgent
   /agentmesh.v1.MeshService/StopAgent
   /agentmesh.v1.MeshService/StreamLog
@@ -286,6 +289,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/PromptAgent
   /agentmesh.v1.MeshService/ReadTranscript
   /agentmesh.v1.MeshService/RecordDecision
+  /agentmesh.v1.MeshService/RecordDeploy
   /agentmesh.v1.MeshService/RecordVerdict
   /agentmesh.v1.MeshService/RegisterPush
   /agentmesh.v1.MeshService/RemoveBacklogItem

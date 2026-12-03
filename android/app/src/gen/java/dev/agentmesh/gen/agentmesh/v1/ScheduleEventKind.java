@@ -39,6 +39,14 @@ public enum ScheduleEventKind
    * <code>SCHEDULE_EVENT_KIND_RUN_FINISHED = 3;</code>
    */
   SCHEDULE_EVENT_KIND_RUN_FINISHED(3),
+  /**
+   * <pre>
+   * Someone reported a deploy of a repository to a host (`RecordDeploy`, `mesh deployed`).
+   * </pre>
+   *
+   * <code>SCHEDULE_EVENT_KIND_DEPLOYED = 4;</code>
+   */
+  SCHEDULE_EVENT_KIND_DEPLOYED(4),
   UNRECOGNIZED(-1),
   ;
 
@@ -70,6 +78,14 @@ public enum ScheduleEventKind
    * <code>SCHEDULE_EVENT_KIND_RUN_FINISHED = 3;</code>
    */
   public static final int SCHEDULE_EVENT_KIND_RUN_FINISHED_VALUE = 3;
+  /**
+   * <pre>
+   * Someone reported a deploy of a repository to a host (`RecordDeploy`, `mesh deployed`).
+   * </pre>
+   *
+   * <code>SCHEDULE_EVENT_KIND_DEPLOYED = 4;</code>
+   */
+  public static final int SCHEDULE_EVENT_KIND_DEPLOYED_VALUE = 4;
 
 
   @java.lang.Override
@@ -96,6 +112,7 @@ public enum ScheduleEventKind
       case 1: return SCHEDULE_EVENT_KIND_PR_OPENED;
       case 2: return SCHEDULE_EVENT_KIND_CI_FAILED;
       case 3: return SCHEDULE_EVENT_KIND_RUN_FINISHED;
+      case 4: return SCHEDULE_EVENT_KIND_DEPLOYED;
       default: return null;
     }
   }

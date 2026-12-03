@@ -87,14 +87,14 @@ Write `$(mesh dir)/reports/server-audit-<host>-<date>.md`:
 6. **Not checked,** with the reason, and **Installed or pulled** by this audit (the images and the temp dir's removal).
 7. **Collected at:** the UTC time from `inside.txt`.
 
-Then write `$(mesh dir)/reports/audit-<host>-note.md`: the new summary for the store, short: the date and each finding's ID, one line and its state (open, fixed, accepted). **A worker cannot write the store** (only the user's device or the setup agent can): give the parent the one command for the user, `mesh knowledge note-set --name audit-<host> --about "last server audit" --body @<that file>`, with the file's path. Send `mesh send parent --type info --body "server audit of <host>: <n> critical, <n> high, <n> medium, <n> low; report <path>; note command <…>"`.
+Then write `$(mesh dir)/reports/audit-<host>-note.md`: the new summary for the store, short: the date and each finding's ID, one line and its state (open, fixed, accepted). Store it yourself: `mesh knowledge note-set --name audit-<host> --body @<that file>`. A worker may write only the `audit-<host>` note of a host that is in the store, at most 8 KiB (the daemon sets its `about`); nothing else of the store is yours. If the daemon refuses it, give the parent the same command for the user, with the file's path. Send `mesh send parent --type info --body "server audit of <host>: <n> critical, <n> high, <n> medium, <n> low; report <path>; note stored (or its command, when refused)"`.
 
 ## 8. Fixes, one by one
 
 1. Send the fix list to the parent as a `plan` (`mesh send parent --type plan --body @<file>`), each item with its id, so the root puts it to the user. Approval is per item and has one form: an `answer` that names the items, `approved: C1, C3`. **A bare `approved`, a yes or `mesh approve` approves no item:** reply with a `question` asking which. "Approve all" is the user's to say (`approved: all`), never yours to assume. An item not named is not approved. After an item-list answer do not send the plan again.
 2. Apply **only** the approved items, **one at a time**, in the order that keeps access: change what could lock the user out (SSH, firewall) last, keep a second session open, and test an SSH setting with `sshd -t` before reloading.
 3. **After each item, re-run the tool that found it** and show the result in the report: nmap `-sV -p <port>` on the port (the same pinned image `outside.sh` uses), `ssh-audit -p <port>`, `testssl` on the port, nuclei on the target, or `collect.sh` (several minutes; for a change in an inside section). Check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's undo and tell the parent; do not start the next item.
-4. Record each applied item (id, time, the tool's result) in the report under "Applied", and update the note file: the state of that ID is now `fixed`, with the command for the user to store it. A change the user did not approve is never applied, even a trivial one and even if you are sure.
+4. Record each applied item (id, time, the tool's result) in the report under "Applied", and update the note file: the state of that ID is now `fixed`, and store it as in step 7. A change the user did not approve is never applied, even a trivial one and even if you are sure.
 
 ## Ad hoc reads
 
@@ -116,4 +116,4 @@ To move a tool to a newer version: change the version and its digest or sha256 i
 
 ## Scheduling
 
-An audit is on demand: the user says "audit <host>". It needs root on the server and a login with `sudo`, which a restricted read-only key cannot give, so there is no scheduled or forced-command form.
+An audit is on demand ("audit <host>") or after a deploy: a worker schedule on the `deployed` event (`mesh schedule add --event deployed --event-repo <repo> --event-host <host> --mode worker --task "audit <host>"`) starts one when a deploy step reports it with `mesh deployed --repo <repo> --host <host>`. It needs root on the server and a login with `sudo`, which a restricted read-only key cannot give, so there is no forced-command form. A scheduled audit has nobody to answer step 8's plan at once: it stops at the report and the fix list, and applies nothing.
