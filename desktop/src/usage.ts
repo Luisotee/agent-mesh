@@ -209,6 +209,8 @@ export interface QuotaLine {
   /** Words when use runs ahead of the window; empty on pace. */
   pace: string
   worth: string
+  /** Shown in the tip only, never drawn in the bar or its colour: agy's Claude and GPT pool, when a Gemini pool is reported. */
+  minor?: boolean
 }
 
 /** A provider's windows, under its mark. */
@@ -242,10 +244,15 @@ function rowIsUsed(r: AgyRow, tiers: AgyTier[]): boolean {
   })
 }
 
+/** agy's Gemini pool, by its group name as the host reports it: the pool agy's own models run on. */
+const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
+
 /**
  * What the sidebar's footer shows of the quota, a section per provider (one row each, drawn from its fullest window: `quotaWorst`; OpenCode's free models have no percent and stay in Usage and cost): Claude's windows (the short ones, "5h" and "7d")
  * and the agy rows a tier of the chain starts on (the row the host matched to the tier, else the names compared here; when none matches, the fullest row stands for agy). The minor ones (Claude's Opus and Sonnet windows, an agy pool no tier
  * uses) are left out until one is at the reserve; Usage and cost has them all. With no reading, no sections.
+ * agy's bar is drawn from its Gemini pool (the group name says "Gemini"): its other pools (Claude and GPT) stay in the tip as
+ * minor lines and never drive the bar, even when used up. With no Gemini pool reported, the rows are chosen as above.
  */
 export function quotaSections(u: GetUsageResponse): { reserve: number; sections: QuotaSection[] } {
   const v = usageView(u)
@@ -257,20 +264,25 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
   // With no tier to say what is used, the fullest row stands for agy; with tiers, the rows they start on.
   const named = v.tiers.some((t) => t.model) ? v.agy.filter((r) => r.atReserve || r.reviewsOnly || rowIsUsed(r, v.tiers)) : []
   const used = named.length > 0 ? named : [...v.agy].sort((x, y) => x.left - y.left).slice(0, 1)
-  const chosen = used.sort((x, y) => x.left - y.left).slice(0, 3)
+  const byLeft = [...used].sort((x, y) => x.left - y.left)
+  const gemini = v.agy.some(isGeminiRow)
+  // With a Gemini pool, its rows come first (the fullest one when no tier uses it), the other pools after as minor lines.
+  const main = gemini ? (byLeft.some(isGeminiRow) ? byLeft.filter(isGeminiRow) : [...v.agy].filter(isGeminiRow).sort((x, y) => x.left - y.left).slice(0, 1)) : byLeft
+  const chosen = (gemini ? [...main, ...byLeft.filter((r) => !isGeminiRow(r))] : main).slice(0, 3)
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
-  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets, elapsed: r.elapsed, pace: r.pace, worth: r.worth }))
+  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets, elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
   if (agy.length > 0) sections.push({ vendor: 'gemini', name: 'agy', lines: agy })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
   if (go.length > 0) sections.push({ vendor: 'opencode', name: 'OpenCode Go', lines: go })
   return { reserve: v.reserve, sections }
 }
 
-/** The window a provider's footer row is drawn from: one used up, then one at the reserve or kept for reviews, then the fullest. */
+/** The window a provider's footer row is drawn from: one used up, then one at the reserve or kept for reviews, then the fullest. A minor line never is, unless every line is. */
 export function quotaWorst(lines: QuotaLine[]): QuotaLine {
   const rank = (l: QuotaLine) => (l.used >= 100 ? 2 : l.atReserve || l.reviewsOnly ? 1 : 0)
-  return lines.reduce((w, l) => (rank(l) > rank(w) || (rank(l) === rank(w) && l.used > w.used) ? l : w))
+  const main = lines.filter((l) => !l.minor)
+  return (main.length > 0 ? main : lines).reduce((w, l) => (rank(l) > rank(w) || (rank(l) === rank(w) && l.used > w.used) ? l : w))
 }
 
 /** When a window resets, as a span from `now` ("resets in 2 h 10 min") within a day, else the day and time. */
