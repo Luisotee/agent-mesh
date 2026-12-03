@@ -268,9 +268,16 @@ const retireQuiet = 10 * time.Second
 // reviewer or an asker after `idle_retire.review` instead when that is the shorter (nothing comes back for it: a
 // re-review or a follow-up ask resumes the same conversation). Not: a root; one with a reopen pending; one with
 // unread mail (work is coming, or a doorbell was lost); one whose newest report since its last task or answer isn't
-// done or failed (a plan or question waits on its parent); or one a client with input rights is attached to (the
-// viewer rule: someone is looking); nor one that declared a wait to its parent after its report (`mesh send parent
+// done or failed (a plan or question waits on its parent: see below for the question); or one a client with input rights is attached to
+// (the viewer rule: someone is looking); nor one that declared a wait to its parent after its report (`mesh send parent
 // --type wait`: it is still at work on a gate or a review, and a retire would end that).
+//
+// An agent whose newest report is a `question` is waiting on its parent: after `idle_retire.waiting` (0 never) it is
+// retired too, since the answer (an `answer`, which resumes a stopped agent) brings it back in its own conversation in a
+// few seconds. Not a `plan`: its reply, `mesh approve`, refuses a stopped agent (reopen.go, handover.go), so a retired
+// planner could not be approved without a `mesh resume` first. Never one that would lose its wake or its work (`holdsWaiting`): a worker that asked a review round
+// (the round's last message is an `info`, which does not resume), a planner an executor may ask, a queued prompt, or a
+// background command (it dies with the process); and never an asker or reviewer (their rounds are the ask logic's).
 func (d *Daemon) retireIdle(ctx context.Context) {
 	if d.rt.term == nil {
 		return
@@ -290,6 +297,12 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 			afterReview = min(afterWork, time.Duration(f*float64(time.Second)))
 		}
 	}
+	var afterWaiting time.Duration // 0: a question waits open
+	if v, err := d.Setting(r, "idle_retire.waiting"); err == nil {
+		if f, ok := v.(float64); ok && f > 0 {
+			afterWaiting = time.Duration(f * float64(time.Second))
+		}
+	}
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return
@@ -301,15 +314,24 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 			continue
 		}
 		report, err := lastReport(r, a)
-		if err != nil || report == nil ||
-			(report.Type != v1.MessageType_MESSAGE_TYPE_DONE && report.Type != v1.MessageType_MESSAGE_TYPE_FAILED) {
+		if err != nil || report == nil {
+			continue
+		}
+		waiting := report.Type == v1.MessageType_MESSAGE_TYPE_QUESTION // a plan stays open: approving needs a live agent
+		if !waiting && report.Type != v1.MessageType_MESSAGE_TYPE_DONE && report.Type != v1.MessageType_MESSAGE_TYPE_FAILED {
 			continue
 		}
 		if waitedSince(r, a, report) {
 			continue
 		}
 		after := afterWork
-		if a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER {
+		switch {
+		case waiting:
+			if afterWaiting <= 0 || a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER {
+				continue
+			}
+			after = afterWaiting
+		case a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER:
 			after = afterReview
 		}
 		since := report.CreatedAt.AsTime()
@@ -330,7 +352,10 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if viewed[a.TerminalId] {
 			continue
 		}
-		if err := d.autoRetire(ctx, a.Id, report.Id, after); err != nil && ctx.Err() == nil {
+		if waiting && d.holdsWaiting(ctx, r, a, agents) {
+			continue
+		}
+		if err := d.autoRetire(ctx, a.Id, report.Id, after, waiting); err != nil && ctx.Err() == nil {
 			d.log.Warn("idle retire", "agent", a.Name, "err", err)
 		}
 	}
@@ -345,6 +370,37 @@ func waitedSince(r store.Reader, a *v1.Agent, report *v1.Message) bool {
 	}
 	for _, m := range msgs {
 		if m.From.GetId() == a.Id && m.ToId == a.ParentId && m.Type == v1.MessageType_MESSAGE_TYPE_WAIT && m.CreatedAt.AsTime().After(report.CreatedAt.AsTime()) {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsWaiting reports whether an agent waiting on its parent (a question) has something a retire would lose,
+// which paseo's idle eviction lost (its CHANGELOG: crons and wakeups, a pending delivery): a prompt queued for it, an
+// open ask it called (the round's closing message is an `info`, which never resumes a stopped agent), a planner a live
+// executor may question, or a background command of its own (it dies with the process). `all` is the agents of the host.
+func (d *Daemon) holdsWaiting(ctx context.Context, r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
+	return holdsWaitingInStore(r, a, all) || d.backgroundWork(ctx, a)
+}
+
+// holdsWaitingInStore is holdsWaiting without the background command, which reads the terminals and the process table
+// and so is asked outside a write; a store error counts as holding.
+func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
+	if q, err := r.QueuedPrompts(a.Id); err != nil || len(q) > 0 {
+		return true
+	}
+	if asks, err := r.OpenAsks(); err != nil {
+		return true
+	} else {
+		for _, k := range asks {
+			if k.CallerId == a.Id {
+				return true
+			}
+		}
+	}
+	for _, o := range all {
+		if o.PlannerId == a.Id && !stopped(o) {
 			return true
 		}
 	}
@@ -367,7 +423,7 @@ func (d *Daemon) viewedTerminals(ctx context.Context) (map[string]bool, error) {
 // autoRetire retires an agent the pass found due, re-checking under the agent's lock and inside the transaction
 // that a message, a reopen or a turn didn't arrive since: either this sees it and the agent stays open, or the
 // message finds it retired and resumes it.
-func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after time.Duration) error {
+func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after time.Duration, waiting bool) error {
 	mu := d.agentLock(agentID)
 	mu.Lock()
 	defer mu.Unlock()
@@ -375,6 +431,9 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 	if cur, err := d.store.Read(ctx).GetAgent(agentID); err == nil && cur.TerminalId != "" {
 		if viewed, err := d.viewedTerminals(ctx); err != nil || viewed[cur.TerminalId] {
 			return err
+		}
+		if waiting && d.backgroundWork(ctx, cur) {
+			return nil
 		}
 	}
 	retired := false
@@ -385,6 +444,17 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 		}
 		if !atPrompt(a.State) || a.PendingReopen != nil {
 			return nil
+		}
+		if waiting {
+			// What would be lost is looked at again inside the write, under the agent's lock: an ask called, an
+			// executor started or a prompt queued since the pass looked keeps it open.
+			all, err := tx.Reader.ListAgents("")
+			if err != nil {
+				return err
+			}
+			if holdsWaitingInStore(tx.Reader, a, all) {
+				return nil
+			}
 		}
 		report, err := lastReport(tx.Reader, a)
 		if err != nil || report == nil || report.Id != reportID || waitedSince(tx.Reader, a, report) {
