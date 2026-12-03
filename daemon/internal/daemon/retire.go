@@ -268,13 +268,14 @@ const retireQuiet = 10 * time.Second
 // reviewer or an asker after `idle_retire.review` instead when that is the shorter (nothing comes back for it: a
 // re-review or a follow-up ask resumes the same conversation). Not: a root; one with a reopen pending; one with
 // unread mail (work is coming, or a doorbell was lost); one whose newest report since its last task or answer isn't
-// done or failed (a plan or question waits on its parent: see below); or one a client with input rights is attached to
+// done or failed (a plan or question waits on its parent: see below for the question); or one a client with input rights is attached to
 // (the viewer rule: someone is looking); nor one that declared a wait to its parent after its report (`mesh send parent
 // --type wait`: it is still at work on a gate or a review, and a retire would end that).
 //
-// An agent whose newest report is a `plan` or `question` is waiting on its parent: after `idle_retire.waiting` (0 never)
-// it is retired too, since the answer (an `answer`, which resumes a stopped agent) brings it back in its own conversation
-// in a few seconds. Never one that would lose its wake or its work (`holdsWaiting`): a worker that asked a review round
+// An agent whose newest report is a `question` is waiting on its parent: after `idle_retire.waiting` (0 never) it is
+// retired too, since the answer (an `answer`, which resumes a stopped agent) brings it back in its own conversation in a
+// few seconds. Not a `plan`: its reply, `mesh approve`, refuses a stopped agent (reopen.go, handover.go), so a retired
+// planner could not be approved without a `mesh resume` first. Never one that would lose its wake or its work (`holdsWaiting`): a worker that asked a review round
 // (the round's last message is an `info`, which does not resume), a planner an executor may ask, a queued prompt, or a
 // background command (it dies with the process); and never an asker or reviewer (their rounds are the ask logic's).
 func (d *Daemon) retireIdle(ctx context.Context) {
@@ -296,7 +297,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 			afterReview = min(afterWork, time.Duration(f*float64(time.Second)))
 		}
 	}
-	var afterWaiting time.Duration // 0: a plan or question waits open
+	var afterWaiting time.Duration // 0: a question waits open
 	if v, err := d.Setting(r, "idle_retire.waiting"); err == nil {
 		if f, ok := v.(float64); ok && f > 0 {
 			afterWaiting = time.Duration(f * float64(time.Second))
@@ -316,7 +317,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if err != nil || report == nil {
 			continue
 		}
-		waiting := report.Type == v1.MessageType_MESSAGE_TYPE_PLAN || report.Type == v1.MessageType_MESSAGE_TYPE_QUESTION
+		waiting := report.Type == v1.MessageType_MESSAGE_TYPE_QUESTION // a plan stays open: approving needs a live agent
 		if !waiting && report.Type != v1.MessageType_MESSAGE_TYPE_DONE && report.Type != v1.MessageType_MESSAGE_TYPE_FAILED {
 			continue
 		}
@@ -375,7 +376,7 @@ func waitedSince(r store.Reader, a *v1.Agent, report *v1.Message) bool {
 	return false
 }
 
-// holdsWaiting reports whether an agent waiting on its parent (a plan or question) has something a retire would lose,
+// holdsWaiting reports whether an agent waiting on its parent (a question) has something a retire would lose,
 // which paseo's idle eviction lost (its CHANGELOG: crons and wakeups, a pending delivery): a prompt queued for it, an
 // open ask it called (the round's closing message is an `info`, which never resumes a stopped agent), a planner a live
 // executor may question, or a background command of its own (it dies with the process). `all` is the agents of the host.
