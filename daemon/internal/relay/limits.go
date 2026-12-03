@@ -2,6 +2,9 @@ package relay
 
 import (
 	"net"
+	"net/http"
+	"net/netip"
+	"strings"
 	"sync"
 	"time"
 )
@@ -50,14 +53,64 @@ func sourceKey(a net.Addr) string {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	ip := net.ParseIP(host)
-	if ip == nil {
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
 		return host
 	}
-	if v4 := ip.To4(); v4 != nil {
-		return v4.String()
+	return addrKey(ip)
+}
+
+// addrKey is sourceKey for a parsed address: an IPv4 address (a v4-mapped IPv6 one included) as is, an IPv6 one cut
+// to its /64.
+func addrKey(ip netip.Addr) string {
+	ip = ip.Unmap().WithZone("")
+	if ip.Is4() {
+		return ip.String()
 	}
-	return ip.Mask(net.CIDRMask(64, 128)).String()
+	p, _ := ip.Prefix(64)
+	return p.Addr().String()
+}
+
+// httpSourceKey is the limiter's key for a request on the HTTP listener. A request from a trusted proxy (its peer
+// address is in trusted) is keyed by the client the proxy names: the rightmost X-Forwarded-For entry that is not a
+// trusted proxy itself, since a proxy appends the address it saw and a client can only forge the entries before it.
+// Any other request, or one whose header names no usable address, is keyed by its peer address.
+func httpSourceKey(r *http.Request, trusted []netip.Prefix) string {
+	host := r.RemoteAddr
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	if !inPrefixes(peer, trusted) {
+		return addrKey(peer)
+	}
+	var hops []string
+	for _, v := range r.Header.Values("X-Forwarded-For") {
+		hops = append(hops, strings.Split(v, ",")...)
+	}
+	for i := len(hops) - 1; i >= 0; i-- {
+		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break // a malformed entry: what is left of it can't be trusted
+		}
+		if !inPrefixes(a, trusted) {
+			return addrKey(a)
+		}
+	}
+	return addrKey(peer)
+}
+
+func inPrefixes(a netip.Addr, ps []netip.Prefix) bool {
+	a = a.Unmap().WithZone("")
+	for _, p := range ps {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	return false
 }
 
 // admit reports whether a new handshake from key may start, and counts it open when it may. The reason is one of
