@@ -120,7 +120,9 @@ export function stageTarget(stage: Stage | undefined, a: Agent, f: StageFacts, p
   switch (stage) {
     case 'needs':
       if (f.ask?.message) return { kind: 'message', agentId: a.id, messageId: f.ask.message.id }
-      return { kind: f.ask?.kind === WaitingKind.INPUT || !f.ask ? 'terminal' : 'chat', agentId: a.id }
+      // A prompt at the agent's CLI is answered in its terminal; an INPUT row of an agent that is not at one is a
+      // request the host holds for the user on the agent's call (a root pairing a host), whose card is in the chat.
+      return { kind: !f.ask || (f.ask.kind === WaitingKind.INPUT && a.state === AgentState.NEEDS_INPUT) ? 'terminal' : 'chat', agentId: a.id }
     case 'planning':
       return plan ? { kind: 'message', agentId: a.id, messageId: plan.id } : { kind: 'chat', agentId: a.id }
     case 'review':
