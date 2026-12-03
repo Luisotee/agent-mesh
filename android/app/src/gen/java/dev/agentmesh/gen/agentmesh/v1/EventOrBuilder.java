@@ -553,5 +553,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.SecretChanged getSecretChanged();
 
+  /**
+   * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+   * @return Whether the deployed field is set.
+   */
+  boolean hasDeployed();
+  /**
+   * <code>.agentmesh.v1.Deployed deployed = 51 [json_name = "deployed"];</code>
+   * @return The deployed.
+   */
+  dev.agentmesh.gen.agentmesh.v1.Deployed getDeployed();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

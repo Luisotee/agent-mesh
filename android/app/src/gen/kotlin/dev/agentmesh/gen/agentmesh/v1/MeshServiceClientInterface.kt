@@ -549,6 +549,13 @@ public interface MeshServiceClientInterface {
   public suspend fun getSchedule(request: GetScheduleRequest, headers: Headers = emptyMap()): ResponseMessage<GetScheduleResponse>
 
   /**
+   *  Report that a repository was deployed to a host, for an event schedule of kind DEPLOYED. A report names no
+   *  schedule and starts nothing by itself; a schedule's own caps (the rolling-day limit, the quota reserve) bound
+   *  what a spam of reports can start.
+   */
+  public suspend fun recordDeploy(request: RecordDeployRequest, headers: Headers = emptyMap()): ResponseMessage<RecordDeployResponse>
+
+  /**
    *  Turn a schedule on; an enabled cron's next fire is computed from now (a slot that passed while it was off is
    *  not replayed).
    */
@@ -616,6 +623,8 @@ public interface MeshServiceClientInterface {
 
   /**
    *  Add or replace a note in the knowledge store.
+   *  A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
+   *  (`knowledgeCaller`); every other note is the user's or the setup agent's.
    */
   public suspend fun setKnowledgeNote(request: SetKnowledgeNoteRequest, headers: Headers = emptyMap()): ResponseMessage<SetKnowledgeNoteResponse>
 

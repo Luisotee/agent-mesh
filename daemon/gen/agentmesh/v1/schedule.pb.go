@@ -32,6 +32,8 @@ const (
 	ScheduleEventKind_SCHEDULE_EVENT_KIND_CI_FAILED ScheduleEventKind = 2
 	// A run of this host stopped, or its lead reported done with nothing left working.
 	ScheduleEventKind_SCHEDULE_EVENT_KIND_RUN_FINISHED ScheduleEventKind = 3
+	// Someone reported a deploy of a repository to a host (`RecordDeploy`, `mesh deployed`).
+	ScheduleEventKind_SCHEDULE_EVENT_KIND_DEPLOYED ScheduleEventKind = 4
 )
 
 // Enum value maps for ScheduleEventKind.
@@ -41,12 +43,14 @@ var (
 		1: "SCHEDULE_EVENT_KIND_PR_OPENED",
 		2: "SCHEDULE_EVENT_KIND_CI_FAILED",
 		3: "SCHEDULE_EVENT_KIND_RUN_FINISHED",
+		4: "SCHEDULE_EVENT_KIND_DEPLOYED",
 	}
 	ScheduleEventKind_value = map[string]int32{
 		"SCHEDULE_EVENT_KIND_UNSPECIFIED":  0,
 		"SCHEDULE_EVENT_KIND_PR_OPENED":    1,
 		"SCHEDULE_EVENT_KIND_CI_FAILED":    2,
 		"SCHEDULE_EVENT_KIND_RUN_FINISHED": 3,
+		"SCHEDULE_EVENT_KIND_DEPLOYED":     4,
 	}
 )
 
@@ -495,7 +499,9 @@ type ScheduleEvent struct {
 	// repository of the host. For RUN_FINISHED, a run matches when its lead's repository is this one.
 	Repo string `protobuf:"bytes,2,opt,name=repo,proto3" json:"repo,omitempty"`
 	// Only events of this run; empty means any run of the host.
-	RunId         string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// Only events for this host's name (a DEPLOYED event names the host it went to); empty means any host.
+	Host          string `protobuf:"bytes,4,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -547,6 +553,13 @@ func (x *ScheduleEvent) GetRepo() string {
 func (x *ScheduleEvent) GetRunId() string {
 	if x != nil {
 		return x.RunId
+	}
+	return ""
+}
+
+func (x *ScheduleEvent) GetHost() string {
+	if x != nil {
+		return x.Host
 	}
 	return ""
 }
@@ -885,7 +898,9 @@ type CreateScheduleRequest struct {
 	// Fire once for a cron slot missed while the daemon was down.
 	CatchUp bool `protobuf:"varint,25,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
 	// Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
-	Security      bool `protobuf:"varint,26,opt,name=security,proto3" json:"security,omitempty"`
+	Security bool `protobuf:"varint,26,opt,name=security,proto3" json:"security,omitempty"`
+	// Only events for this host name (a DEPLOYED event).
+	EventHost     string `protobuf:"bytes,27,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1102,6 +1117,13 @@ func (x *CreateScheduleRequest) GetSecurity() bool {
 	return false
 }
 
+func (x *CreateScheduleRequest) GetEventHost() string {
+	if x != nil {
+		return x.EventHost
+	}
+	return ""
+}
+
 type CreateScheduleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Schedule      *Schedule              `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
@@ -1177,6 +1199,7 @@ type UpdateScheduleRequest struct {
 	DailyLimit    int32                  `protobuf:"varint,25,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
 	CatchUp       bool                   `protobuf:"varint,26,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
 	Security      bool                   `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
+	EventHost     string                 `protobuf:"bytes,28,opt,name=event_host,json=eventHost,proto3" json:"event_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1400,6 +1423,13 @@ func (x *UpdateScheduleRequest) GetSecurity() bool {
 	return false
 }
 
+func (x *UpdateScheduleRequest) GetEventHost() string {
+	if x != nil {
+		return x.EventHost
+	}
+	return ""
+}
+
 type UpdateScheduleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Schedule      *Schedule              `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
@@ -1612,6 +1642,106 @@ func (x *GetScheduleResponse) GetSchedule() *Schedule {
 	return nil
 }
 
+// Report that a repository was deployed to a host: an event schedule of kind DEPLOYED (an audit after a deploy)
+// matches it. A report starts nothing by itself.
+type RecordDeployRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// The repository that was deployed (a path, or a bare name of a folder of `repos.dir`).
+	Repo string `protobuf:"bytes,2,opt,name=repo,proto3" json:"repo,omitempty"`
+	// The host it went to, by the name the knowledge store gives it (lowercase letters, digits and dashes).
+	Host          string `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordDeployRequest) Reset() {
+	*x = RecordDeployRequest{}
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordDeployRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordDeployRequest) ProtoMessage() {}
+
+func (x *RecordDeployRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordDeployRequest.ProtoReflect.Descriptor instead.
+func (*RecordDeployRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RecordDeployRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *RecordDeployRequest) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *RecordDeployRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+type RecordDeployResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordDeployResponse) Reset() {
+	*x = RecordDeployResponse{}
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordDeployResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordDeployResponse) ProtoMessage() {}
+
+func (x *RecordDeployResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordDeployResponse.ProtoReflect.Descriptor instead.
+func (*RecordDeployResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{15}
+}
+
 type EnableScheduleRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -1622,7 +1752,7 @@ type EnableScheduleRequest struct {
 
 func (x *EnableScheduleRequest) Reset() {
 	*x = EnableScheduleRequest{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1634,7 +1764,7 @@ func (x *EnableScheduleRequest) String() string {
 func (*EnableScheduleRequest) ProtoMessage() {}
 
 func (x *EnableScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[14]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1647,7 +1777,7 @@ func (x *EnableScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableScheduleRequest.ProtoReflect.Descriptor instead.
 func (*EnableScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{14}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *EnableScheduleRequest) GetMeta() *RequestMeta {
@@ -1673,7 +1803,7 @@ type EnableScheduleResponse struct {
 
 func (x *EnableScheduleResponse) Reset() {
 	*x = EnableScheduleResponse{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1815,7 @@ func (x *EnableScheduleResponse) String() string {
 func (*EnableScheduleResponse) ProtoMessage() {}
 
 func (x *EnableScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[15]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1828,7 @@ func (x *EnableScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableScheduleResponse.ProtoReflect.Descriptor instead.
 func (*EnableScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{15}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EnableScheduleResponse) GetSchedule() *Schedule {
@@ -1718,7 +1848,7 @@ type DisableScheduleRequest struct {
 
 func (x *DisableScheduleRequest) Reset() {
 	*x = DisableScheduleRequest{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +1860,7 @@ func (x *DisableScheduleRequest) String() string {
 func (*DisableScheduleRequest) ProtoMessage() {}
 
 func (x *DisableScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[16]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1873,7 @@ func (x *DisableScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableScheduleRequest.ProtoReflect.Descriptor instead.
 func (*DisableScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{16}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DisableScheduleRequest) GetMeta() *RequestMeta {
@@ -1769,7 +1899,7 @@ type DisableScheduleResponse struct {
 
 func (x *DisableScheduleResponse) Reset() {
 	*x = DisableScheduleResponse{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1781,7 +1911,7 @@ func (x *DisableScheduleResponse) String() string {
 func (*DisableScheduleResponse) ProtoMessage() {}
 
 func (x *DisableScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[17]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1794,7 +1924,7 @@ func (x *DisableScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableScheduleResponse.ProtoReflect.Descriptor instead.
 func (*DisableScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{17}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DisableScheduleResponse) GetSchedule() *Schedule {
@@ -1814,7 +1944,7 @@ type DeleteScheduleRequest struct {
 
 func (x *DeleteScheduleRequest) Reset() {
 	*x = DeleteScheduleRequest{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1826,7 +1956,7 @@ func (x *DeleteScheduleRequest) String() string {
 func (*DeleteScheduleRequest) ProtoMessage() {}
 
 func (x *DeleteScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[18]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1839,7 +1969,7 @@ func (x *DeleteScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScheduleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{18}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeleteScheduleRequest) GetMeta() *RequestMeta {
@@ -1864,7 +1994,7 @@ type DeleteScheduleResponse struct {
 
 func (x *DeleteScheduleResponse) Reset() {
 	*x = DeleteScheduleResponse{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1876,7 +2006,7 @@ func (x *DeleteScheduleResponse) String() string {
 func (*DeleteScheduleResponse) ProtoMessage() {}
 
 func (x *DeleteScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[19]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1889,7 +2019,7 @@ func (x *DeleteScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScheduleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{19}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{21}
 }
 
 type ListScheduleRunsRequest struct {
@@ -1903,7 +2033,7 @@ type ListScheduleRunsRequest struct {
 
 func (x *ListScheduleRunsRequest) Reset() {
 	*x = ListScheduleRunsRequest{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +2045,7 @@ func (x *ListScheduleRunsRequest) String() string {
 func (*ListScheduleRunsRequest) ProtoMessage() {}
 
 func (x *ListScheduleRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[20]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +2058,7 @@ func (x *ListScheduleRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduleRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListScheduleRunsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{20}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListScheduleRunsRequest) GetScheduleId() string {
@@ -1954,7 +2084,7 @@ type ListScheduleRunsResponse struct {
 
 func (x *ListScheduleRunsResponse) Reset() {
 	*x = ListScheduleRunsResponse{}
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1966,7 +2096,7 @@ func (x *ListScheduleRunsResponse) String() string {
 func (*ListScheduleRunsResponse) ProtoMessage() {}
 
 func (x *ListScheduleRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_schedule_proto_msgTypes[21]
+	mi := &file_agentmesh_v1_schedule_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1979,7 +2109,7 @@ func (x *ListScheduleRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduleRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListScheduleRunsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{21}
+	return file_agentmesh_v1_schedule_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListScheduleRunsResponse) GetRuns() []*ScheduleRun {
@@ -2019,11 +2149,12 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\atrigger\">\n" +
 	"\fScheduleCron\x12\x12\n" +
 	"\x04spec\x18\x01 \x01(\tR\x04spec\x12\x1a\n" +
-	"\btimezone\x18\x02 \x01(\tR\btimezone\"y\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\"\x8d\x01\n" +
 	"\rScheduleEvent\x123\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x04kind\x12\x1c\n" +
 	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\x96\x03\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04host\x18\x04 \x01(\tR\x04host\"\x96\x03\n" +
 	"\x0eScheduleTarget\x12.\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1a.agentmesh.v1.ScheduleModeR\x04mode\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x15\n" +
@@ -2052,7 +2183,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x19\n" +
 	"\bagent_id\x18\a \x01(\tR\aagentId\x12\x18\n" +
 	"\atrigger\x18\b \x01(\tR\atrigger\x12\x19\n" +
-	"\bfire_key\x18\t \x01(\tR\afireKey\"\xea\x05\n" +
+	"\bfire_key\x18\t \x01(\tR\afireKey\"\x89\x06\n" +
 	"\x15CreateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2083,9 +2214,11 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\vdaily_limit\x18\x18 \x01(\x05R\n" +
 	"dailyLimit\x12\x19\n" +
 	"\bcatch_up\x18\x19 \x01(\bR\acatchUp\x12\x1a\n" +
-	"\bsecurity\x18\x1a \x01(\bR\bsecurity\"L\n" +
+	"\bsecurity\x18\x1a \x01(\bR\bsecurity\x12\x1d\n" +
+	"\n" +
+	"event_host\x18\x1b \x01(\tR\teventHost\"L\n" +
 	"\x16CreateScheduleResponse\x122\n" +
-	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xfa\x05\n" +
+	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\x99\x06\n" +
 	"\x15UpdateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -2117,7 +2250,9 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\vdaily_limit\x18\x19 \x01(\x05R\n" +
 	"dailyLimit\x12\x19\n" +
 	"\bcatch_up\x18\x1a \x01(\bR\acatchUp\x12\x1a\n" +
-	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"L\n" +
+	"\bsecurity\x18\x1b \x01(\bR\bsecurity\x12\x1d\n" +
+	"\n" +
+	"event_host\x18\x1c \x01(\tR\teventHost\"L\n" +
 	"\x16UpdateScheduleResponse\x122\n" +
 	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\x16\n" +
 	"\x14ListSchedulesRequest\"M\n" +
@@ -2126,7 +2261,12 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x12GetScheduleRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"I\n" +
 	"\x13GetScheduleResponse\x122\n" +
-	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"V\n" +
+	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"v\n" +
+	"\x13RecordDeployRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x1c\n" +
+	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x12\n" +
+	"\x04host\x18\x03 \x01(\tR\x04host\"\x16\n" +
+	"\x14RecordDeployResponse\"V\n" +
 	"\x15EnableScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"L\n" +
@@ -2146,12 +2286,13 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"scheduleId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\"I\n" +
 	"\x18ListScheduleRunsResponse\x12-\n" +
-	"\x04runs\x18\x01 \x03(\v2\x19.agentmesh.v1.ScheduleRunR\x04runs*\xa4\x01\n" +
+	"\x04runs\x18\x01 \x03(\v2\x19.agentmesh.v1.ScheduleRunR\x04runs*\xc6\x01\n" +
 	"\x11ScheduleEventKind\x12#\n" +
 	"\x1fSCHEDULE_EVENT_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSCHEDULE_EVENT_KIND_PR_OPENED\x10\x01\x12!\n" +
 	"\x1dSCHEDULE_EVENT_KIND_CI_FAILED\x10\x02\x12$\n" +
-	" SCHEDULE_EVENT_KIND_RUN_FINISHED\x10\x03*^\n" +
+	" SCHEDULE_EVENT_KIND_RUN_FINISHED\x10\x03\x12 \n" +
+	"\x1cSCHEDULE_EVENT_KIND_DEPLOYED\x10\x04*^\n" +
 	"\fScheduleMode\x12\x1d\n" +
 	"\x19SCHEDULE_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SCHEDULE_MODE_RUN\x10\x01\x12\x18\n" +
@@ -2184,7 +2325,7 @@ func file_agentmesh_v1_schedule_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_schedule_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_agentmesh_v1_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_agentmesh_v1_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_agentmesh_v1_schedule_proto_goTypes = []any{
 	(ScheduleEventKind)(0),           // 0: agentmesh.v1.ScheduleEventKind
 	(ScheduleMode)(0),                // 1: agentmesh.v1.ScheduleMode
@@ -2203,53 +2344,56 @@ var file_agentmesh_v1_schedule_proto_goTypes = []any{
 	(*ListSchedulesResponse)(nil),    // 14: agentmesh.v1.ListSchedulesResponse
 	(*GetScheduleRequest)(nil),       // 15: agentmesh.v1.GetScheduleRequest
 	(*GetScheduleResponse)(nil),      // 16: agentmesh.v1.GetScheduleResponse
-	(*EnableScheduleRequest)(nil),    // 17: agentmesh.v1.EnableScheduleRequest
-	(*EnableScheduleResponse)(nil),   // 18: agentmesh.v1.EnableScheduleResponse
-	(*DisableScheduleRequest)(nil),   // 19: agentmesh.v1.DisableScheduleRequest
-	(*DisableScheduleResponse)(nil),  // 20: agentmesh.v1.DisableScheduleResponse
-	(*DeleteScheduleRequest)(nil),    // 21: agentmesh.v1.DeleteScheduleRequest
-	(*DeleteScheduleResponse)(nil),   // 22: agentmesh.v1.DeleteScheduleResponse
-	(*ListScheduleRunsRequest)(nil),  // 23: agentmesh.v1.ListScheduleRunsRequest
-	(*ListScheduleRunsResponse)(nil), // 24: agentmesh.v1.ListScheduleRunsResponse
-	(*Actor)(nil),                    // 25: agentmesh.v1.Actor
-	(*timestamppb.Timestamp)(nil),    // 26: google.protobuf.Timestamp
-	(*RequestMeta)(nil),              // 27: agentmesh.v1.RequestMeta
+	(*RecordDeployRequest)(nil),      // 17: agentmesh.v1.RecordDeployRequest
+	(*RecordDeployResponse)(nil),     // 18: agentmesh.v1.RecordDeployResponse
+	(*EnableScheduleRequest)(nil),    // 19: agentmesh.v1.EnableScheduleRequest
+	(*EnableScheduleResponse)(nil),   // 20: agentmesh.v1.EnableScheduleResponse
+	(*DisableScheduleRequest)(nil),   // 21: agentmesh.v1.DisableScheduleRequest
+	(*DisableScheduleResponse)(nil),  // 22: agentmesh.v1.DisableScheduleResponse
+	(*DeleteScheduleRequest)(nil),    // 23: agentmesh.v1.DeleteScheduleRequest
+	(*DeleteScheduleResponse)(nil),   // 24: agentmesh.v1.DeleteScheduleResponse
+	(*ListScheduleRunsRequest)(nil),  // 25: agentmesh.v1.ListScheduleRunsRequest
+	(*ListScheduleRunsResponse)(nil), // 26: agentmesh.v1.ListScheduleRunsResponse
+	(*Actor)(nil),                    // 27: agentmesh.v1.Actor
+	(*timestamppb.Timestamp)(nil),    // 28: google.protobuf.Timestamp
+	(*RequestMeta)(nil),              // 29: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_schedule_proto_depIdxs = []int32{
 	4,  // 0: agentmesh.v1.Schedule.trigger:type_name -> agentmesh.v1.ScheduleTrigger
 	7,  // 1: agentmesh.v1.Schedule.target:type_name -> agentmesh.v1.ScheduleTarget
-	25, // 2: agentmesh.v1.Schedule.created_by:type_name -> agentmesh.v1.Actor
-	26, // 3: agentmesh.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
-	26, // 4: agentmesh.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
-	26, // 5: agentmesh.v1.Schedule.next_fire_at:type_name -> google.protobuf.Timestamp
+	27, // 2: agentmesh.v1.Schedule.created_by:type_name -> agentmesh.v1.Actor
+	28, // 3: agentmesh.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
+	28, // 4: agentmesh.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
+	28, // 5: agentmesh.v1.Schedule.next_fire_at:type_name -> google.protobuf.Timestamp
 	8,  // 6: agentmesh.v1.Schedule.last_run:type_name -> agentmesh.v1.ScheduleRun
 	5,  // 7: agentmesh.v1.ScheduleTrigger.cron:type_name -> agentmesh.v1.ScheduleCron
 	6,  // 8: agentmesh.v1.ScheduleTrigger.event:type_name -> agentmesh.v1.ScheduleEvent
 	0,  // 9: agentmesh.v1.ScheduleEvent.kind:type_name -> agentmesh.v1.ScheduleEventKind
 	1,  // 10: agentmesh.v1.ScheduleTarget.mode:type_name -> agentmesh.v1.ScheduleMode
-	26, // 11: agentmesh.v1.ScheduleRun.at:type_name -> google.protobuf.Timestamp
+	28, // 11: agentmesh.v1.ScheduleRun.at:type_name -> google.protobuf.Timestamp
 	2,  // 12: agentmesh.v1.ScheduleRun.status:type_name -> agentmesh.v1.ScheduleRunStatus
-	27, // 13: agentmesh.v1.CreateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 13: agentmesh.v1.CreateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 14: agentmesh.v1.CreateScheduleRequest.event:type_name -> agentmesh.v1.ScheduleEventKind
 	1,  // 15: agentmesh.v1.CreateScheduleRequest.mode:type_name -> agentmesh.v1.ScheduleMode
 	3,  // 16: agentmesh.v1.CreateScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	27, // 17: agentmesh.v1.UpdateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 17: agentmesh.v1.UpdateScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 18: agentmesh.v1.UpdateScheduleRequest.event:type_name -> agentmesh.v1.ScheduleEventKind
 	1,  // 19: agentmesh.v1.UpdateScheduleRequest.mode:type_name -> agentmesh.v1.ScheduleMode
 	3,  // 20: agentmesh.v1.UpdateScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
 	3,  // 21: agentmesh.v1.ListSchedulesResponse.schedules:type_name -> agentmesh.v1.Schedule
 	3,  // 22: agentmesh.v1.GetScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	27, // 23: agentmesh.v1.EnableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	3,  // 24: agentmesh.v1.EnableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	27, // 25: agentmesh.v1.DisableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	3,  // 26: agentmesh.v1.DisableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
-	27, // 27: agentmesh.v1.DeleteScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	8,  // 28: agentmesh.v1.ListScheduleRunsResponse.runs:type_name -> agentmesh.v1.ScheduleRun
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	29, // 23: agentmesh.v1.RecordDeployRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 24: agentmesh.v1.EnableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	3,  // 25: agentmesh.v1.EnableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
+	29, // 26: agentmesh.v1.DisableScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	3,  // 27: agentmesh.v1.DisableScheduleResponse.schedule:type_name -> agentmesh.v1.Schedule
+	29, // 28: agentmesh.v1.DeleteScheduleRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	8,  // 29: agentmesh.v1.ListScheduleRunsResponse.runs:type_name -> agentmesh.v1.ScheduleRun
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_schedule_proto_init() }
@@ -2270,7 +2414,7 @@ func file_agentmesh_v1_schedule_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_schedule_proto_rawDesc), len(file_agentmesh_v1_schedule_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   22,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
