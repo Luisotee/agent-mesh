@@ -149,8 +149,25 @@ func ensureWorktree(ctx context.Context, repo, worktree, branch, baseCommit stri
 // branch's GitHub PR is already merged or closed (and none is open), moves it onto a fresh
 // `mesh/<targetRunID>/<slug>` branch. Must run under d.worktreeLock(a.Worktree) and OUTSIDE SQLite write locks.
 func (d *Daemon) prepareWorktreeForTask(ctx context.Context, a *v1.Agent, targetRunID string, changeTask bool) (*preparedWorktree, error) {
-	if adapter.ReadOnly(a.Role) || a.Worktree == "" || a.Repo == "" {
+	if a.Worktree == "" || a.Repo == "" {
 		return &preparedWorktree{}, nil
+	}
+	if adapter.ReadOnly(a.Role) {
+		// An asker or reviewer keeps its worktree off its branch, but an archive removed it when it retired (archive.go): it gets
+		// it back from its branch, which the archive kept. Not a peer's, which is the peer's own and never removed.
+		if !holdsNothing(a) || !d.ownWorktree(a) {
+			return &preparedWorktree{}, nil
+		}
+		recreated, createdBranch, err := ensureWorktree(ctx, a.Repo, a.Worktree, a.Branch, a.BaseCommit)
+		if err != nil {
+			return nil, err
+		}
+		prep := &preparedWorktree{recreated: recreated, createdBranch: createdBranch}
+		if recreated {
+			prep.note = fmt.Sprintf("recreated worktree %s", a.Worktree)
+			d.includeInto(ctx, a.Repo, a.Worktree)
+		}
+		return prep, nil
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 		// A root only gets its worktree back (an archive removed it): it never moves off a merged PR's branch. Not the user's

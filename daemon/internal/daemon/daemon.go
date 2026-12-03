@@ -157,6 +157,7 @@ type Daemon struct {
 	sizeEst      sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
 	titled       sync.Map      // run id -> true: a run an AI title was tried for in this process
 	archiveTold  sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
+	archiveRetry sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
 
 	remoteSpawnsMu sync.Mutex     // guards remoteSpawns
 	remoteSpawns   map[string]int // local run id -> remote spawns in flight (remote.go)

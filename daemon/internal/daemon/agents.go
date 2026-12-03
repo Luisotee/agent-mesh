@@ -105,6 +105,9 @@ type AgentConfig struct {
 	NoTerminalWatch bool
 	// Usage overrides external quota/GitHub calls (for tests).
 	Usage *UsageOps
+	// TmpDirs are the temp dirs the leftover-folder sweep reads (tmpsweep.go); nil is $TMPDIR, /tmp and /var/tmp (and none
+	// under `go test`, which never sweeps the host's own).
+	TmpDirs []string
 	// ReserveEvery is how often reserve alerts check open runs (default 15m).
 	ReserveEvery time.Duration
 	// CompactQuietWait, CompactStartWait and CompactTimeout override how long a live compaction waits for a user to
@@ -526,7 +529,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() {
 		t := time.NewTicker(d.rt.cfg.SpoolEvery)
 		defer t.Stop()
-		var pruned, retired, limited, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
+		var pruned, retired, readersArchived, limited, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
 		accountEvery := d.rt.cfg.AccountEvery
 		if accountEvery == 0 {
 			accountEvery = accountEveryDefault
@@ -535,7 +538,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, sampling, watchingPRs, retitling atomic.Bool
+		var retiring, archivingReaders, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, sampling, watchingPRs, retitling atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -577,6 +580,14 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					d.retireIdle(ctx)
 				})
 			}
+			if now := d.now(); now.Sub(readersArchived) >= retireEvery && archivingReaders.CompareAndSwap(false, true) {
+				readersArchived = now
+				// Its own goroutine: each archive takes seconds (git, a process stop), and the retire pass must not wait for a backlog.
+				d.goBG(func() {
+					defer archivingReaders.Store(false)
+					d.archiveReadOnlyPass(ctx)
+				})
+			}
 			if now := d.now(); now.Sub(accounted) >= accountEvery {
 				accounted = now
 				d.accountability(ctx)
@@ -596,6 +607,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					defer alertRunning.Store(false)
 					d.reserveAlertPass(ctx)
 					d.agyLoginAlertPass(ctx)
+					d.diskAlertPass(ctx)
 					d.goBG(func() { d.claudeCanaryPass(ctx) })
 				})
 			}
@@ -629,7 +641,10 @@ func (d *Daemon) runBackground(ctx context.Context) {
 			if now := d.now(); now.Sub(pruned) > time.Hour {
 				pruned = now
 				d.pruneMutations(ctx)
-				d.goBG(func() { d.archiveRetiredPass(ctx) })
+				d.goBG(func() {
+					d.archiveRetiredPass(ctx)
+					d.tmpSweepPass(ctx)
+				})
 			}
 			select {
 			case <-ctx.Done():
