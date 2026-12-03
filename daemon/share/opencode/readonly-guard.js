@@ -29,11 +29,13 @@ const under = (p, dir) => {
   return d === "/" ? true : p === d || p.startsWith(d + "/")
 }
 const SENSITIVE = ["/etc", "/root", "/home", "/var", "/proc", "/sys", "/mnt", "/srv", "/boot"]
-const reads = (command, cwd, env) => {
+const reads = (command, cwd, workdir, env) => {
   const home = env.HOME || ""
   const allowed = [cwd, env.AGENT_MESH_RUN_DIR, env.AGENT_MESH_SHARE, env.TMPDIR, ...(env.AGENT_MESH_READ_DIRS || "").split(":"), "/tmp", "/var/tmp", "/usr/local/go", "/usr/lib/go"]
   for (const rel of [".local/go", "go", ".cache/go-build", ".local/opt"]) if (home) allowed.push(home + "/" + rel)
   const ok = (p) => allowed.some((a) => a && under(p, a))
+  // The directory the command runs in is checked like any path: a `workdir` outside the worktree must not become the base.
+  if (workdir && !ok(workdir) && ((home && under(workdir, home)) || SENSITIVE.some((s) => under(workdir, s)))) return workdir
   // Every word that starts like a path (an absolute one, `~`, `$HOME`, or a relative one with `..`), quotes stripped.
   for (let w of command.split(/[\s;&|()<`]+/)) {
     w = w.replace(/^["']+|["']+$/g, "")
@@ -42,7 +44,7 @@ const reads = (command, cwd, env) => {
     let p = ""
     if (/^(~|\$HOME|\$\{HOME\})(\/|$)/.test(w)) p = norm(home + "/" + w.replace(/^(~|\$HOME|\$\{HOME\})/, ""))
     else if (w.startsWith("/")) p = norm(w)
-    else if (/(^|\/)\.\.(\/|$)/.test(w) && cwd) p = norm(cwd + "/" + w)
+    else if (/(^|\/)\.\.(\/|$)/.test(w) && workdir) p = norm(workdir + "/" + w)
     else continue
     if (ok(p)) continue
     if (home && under(p, home)) return p
@@ -57,8 +59,9 @@ export const ReadOnlyGuard = async ({ directory } = {}) => ({
     if (command.includes(">")) {
       throw new Error("agent-mesh: a read-only agent's bash takes no redirect (a `>` in the command), so it can't write a file")
     }
-    const cwd = output.args?.workdir ? norm(String(output.args.workdir)) : directory ? norm(directory) : ""
-    const outside = reads(command, cwd, process.env)
+    const cwd = directory ? norm(directory) : ""
+    const workdir = output.args?.workdir ? norm(String(output.args.workdir)) : cwd
+    const outside = reads(command, cwd, workdir, process.env)
     if (outside) {
       throw new Error(`agent-mesh: a read-only agent's bash reads only its worktree, the run's folder, the share and the toolchain: ${outside} is outside them`)
     }
