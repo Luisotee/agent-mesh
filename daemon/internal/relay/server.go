@@ -44,7 +44,8 @@ type ServerConfig struct {
 	Secret string
 	Logger *slog.Logger
 	Now    func() time.Time
-	// PreambleTimeout bounds how long a raw TCP client has to send its MESH1 line (default 10s).
+	// PreambleTimeout bounds the handshake on the raw TCP listener after its first line, the MESH2 answer (default 10s);
+	// FirstLineTimeout bounds the first line.
 	PreambleTimeout time.Duration
 	// TicketTTL bounds how long a dial-back ticket remains valid (default 15s).
 	TicketTTL time.Duration
@@ -345,7 +346,11 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 		writeTCPAbort(rawConn, code, msg)
 	}
 	readFailed := func(err error) {
-		how = outcomeFailed
+		// A connection closed before a full line (a TCP health check, a port probe, a client that died) holds its slot
+		// only until it closes, so it counts for nothing; a stall (the deadline) and a line too long do.
+		if !errors.Is(err, io.EOF) {
+			how = outcomeFailed
+		}
 		s.log.Info("relay handshake refused", "source", key, "code", "bad_request", "err", err)
 		writeTCPAbort(rawConn, "bad_request", err.Error())
 	}
