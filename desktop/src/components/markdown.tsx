@@ -64,7 +64,12 @@ const components = {
   p: ({ children: c }: El<'p'>) => <p>{c}</p>,
   strong: ({ children: c }: El<'strong'>) => <strong className="font-semibold">{c}</strong>,
   ul: ({ children: c }: El<'ul'>) => <ul className="list-disc pl-5">{c}</ul>,
-  ol: ({ children: c }: El<'ol'>) => <ol className="list-decimal pl-5">{c}</ol>,
+  // `start` is kept: a list typed as "2. …" keeps its own numbers.
+  ol: ({ children: c, start }: El<'ol'>) => (
+    <ol start={start} className="list-decimal pl-5">
+      {c}
+    </ol>
+  ),
   li: ({ children: c }: El<'li'>) => <li className="my-0.5">{c}</li>,
   blockquote: ({ children: c }: El<'blockquote'>) => <blockquote className="border-l-2 pl-3 text-muted-foreground">{c}</blockquote>,
   hr: () => <hr className="my-2" />,
