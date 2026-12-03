@@ -6,7 +6,7 @@ package daemon
 // head, how many steps) so the root passes no --since and no note, and a step is no round of the PR's
 // (`roundsOf` leaves it out).
 //
-// Each step's reviewer is its slot of `review.relay` (default: Sonnet, DeepSeek V4.1 Flash, Sonnet), the slot's first
+// Each step's reviewer is its slot of `review.relay` (a security-sensitive PR's: `review.relay.security`), the slot's first
 // entry that is installed, free and has not failed in this step: a reviewer that exited with no report, or hit a limit,
 // sends the same step to the next entry.
 //
@@ -164,7 +164,8 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			}
 		}
 	}
-	slot, err := d.relaySlot(r, job.step)
+	relayKey := d.relaySetting(ctx, r, actor, top, pr.HeadRef)
+	slot, err := d.relaySlot(r, relayKey, job.step)
 	if err != nil {
 		return nil, err
 	}
@@ -174,8 +175,8 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	if pick.Kind == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"relay step %d: no entry of its slot (`review.relay`) can review now: %s. Wait, change the setting, or review it yourself",
-			job.step, strings.Join(append(why, "(installed, free and not failed in this step: none)"), "; ")))
+			"relay step %d: no entry of its slot (`%s`) can review now: %s. Wait, change the setting, or review it yourself",
+			job.step, relayKey, strings.Join(append(why, "(installed, free and not failed in this step: none)"), "; ")))
 	}
 	note := ""
 	switch job.step {
@@ -191,7 +192,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	if af := author.family(); af != "" && pick.Family == af {
-		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `review.relay` names it, so it is used as a fresh session with its own context", job.step, pick.Family))
+		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `%s` names it, so it is used as a fresh session with its own context", job.step, pick.Family, relayKey))
 	}
 	job.notes = notes
 	job.pick = &pick
@@ -217,15 +218,29 @@ func answeringPick(a *v1.Ask) reviewerPick {
 	return reviewerPick{}
 }
 
-// relaySlot is the entries of step n's slot of `review.relay` (the last slot serves a step beyond the list).
-func (d *Daemon) relaySlot(r store.Reader, step int) ([]string, error) {
-	v, err := d.Setting(r, "review.relay")
+// relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when its author's worker was
+// started with `--security` and its repo opted in (`review.security.repos`), else `review.relay`. The author is found as
+// reviewAuthor finds it: the worker whose branch the PR is from, else the caller when it is a worker.
+func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) string {
+	a := prAuthorAgent(ctx, r, top, headRef)
+	if a == nil {
+		a = d.selfWorker(r, actor)
+	}
+	if a != nil && a.Security && d.securityOptedIn(r, a.Repo) {
+		return "review.relay.security"
+	}
+	return "review.relay"
+}
+
+// relaySlot is the entries of step n's slot of the relay setting `key` (the last slot serves a step beyond the list).
+func (d *Daemon) relaySlot(r store.Reader, key string, step int) ([]string, error) {
+	v, err := d.Setting(r, key)
 	if err != nil {
 		return nil, err
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		return nil, invalid("review.relay has no slot")
+		return nil, invalid("%s has no slot", key)
 	}
 	sl, _ := slots[min(step, len(slots))-1].([]any)
 	var out []string
