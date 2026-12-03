@@ -152,11 +152,18 @@ func (d *Daemon) Hello(ctx context.Context, req *connect.Request[v1.HelloRequest
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			fmt.Errorf("protocol %d is not this daemon's %d: upgrade %s", v, ProtocolVersion, side))
 	}
-	return connect.NewResponse(&v1.HelloResponse{
+	out := &v1.HelloResponse{
 		DaemonId: d.daemonID, InstanceId: d.instanceID, StartedAt: tsOf(d.startedAt),
 		ProtocolVersion: ProtocolVersion, Version: Version, Capabilities: d.capabilities,
 		Actor: auth.ActorFrom(ctx), ServerTime: tsOf(d.now()), Clis: d.installedCLIs(),
-	}), nil
+	}
+	// The relay's address goes to a paired device or host link only, so a relay move reaches them; an agent (a free
+	// model included) is never told a server address.
+	switch out.Actor.GetClass() {
+	case v1.ActorClass_ACTOR_CLASS_DEVICE, v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE, v1.ActorClass_ACTOR_CLASS_HOST:
+		out.RelayUrl, out.RelayTcp = d.cfg.Relay.URL, d.cfg.Relay.TCP
+	}
+	return connect.NewResponse(out), nil
 }
 
 // installedCLIs are the agent CLIs this host can launch, in the usual order: those whose binary is found (the

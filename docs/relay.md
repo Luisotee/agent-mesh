@@ -35,14 +35,19 @@ Typed WebSocket close codes sent after upgrade on `/v1/daemon/control`:
 Native apps (Android OkHttp, desktop Node) connect here directly over TCP (`TCP_NODELAY`) so they do not have to layer TLS over a WebSocket:
 
 1. Client connects via TCP to `<relay_host>:8443`.
-2. Client sends one ASCII line (max 512 bytes, 10 s timeout):
+2. **MESH2** (every client of this version): the token never crosses the wire. Each line is ASCII, at most 512 bytes, and the whole handshake has 10 s:
    ```text
-   MESH1 <host_id> <relay_client_token>\n
+   C: MESH2 <host_id>\n
+   S: CHAL <nonce>\n          (32 random bytes, base64url without padding)
+   C: AUTH <mac>\n            (base64url, no padding)
+   S: OK\n
    ```
-   The `relay_client_token` (`amr_...`) is the paired device's own token ("Client relay tokens"). It authorizes connections only to `<host_id>`, and cannot register daemons or access other hosts.
+   `mac = HMAC-SHA256(key = SHA-256(relay_client_token), "agentmesh-relay-v2\0" + host_id + "\0" + nonce)`. The `relay_client_token` (`amr_...`) is the paired device's own token ("Client relay tokens"). It authorizes connections only to `<host_id>`, and cannot register daemons or access other hosts. The relay checks the MAC against the hash of every token the host accepts ("Client relay tokens"), so it never needs the token.
+   - **Old clients, `MESH1`:** `MESH1 <host_id> <relay_client_token>\n`, sent in the clear, is still answered (see "Versions" below) until the relay runs with `--no-mesh1`. A new client never falls back to it: a relay that answers a `MESH2` line with `ERR bad_request expected MESH1 …` is older than the client, and the client says so ("update mesh-relay") instead of sending the token.
+   - Nothing may follow the `MESH2` line before the challenge arrives, and the relay sends no challenge for a host that is not connected (`ERR offline`).
 3. Relay replies with one line:
    - `OK\n` — the daemon dialed back and the raw TCP socket is now spliced directly to the daemon's TLS listener.
-   - `ERR <code> <message>\n` (`bad_request`, `auth`, `offline`, `busy`, `timeout`, `unavailable`) — connection closes immediately.
+   - `ERR <code> <message>\n` (`bad_request`, `auth`, `offline`, `busy`, `timeout`, `unavailable`) — connection closes immediately. `busy` is also what a source gets from the limits below.
 4. Immediately after reading `OK\n`, the client starts a TLS 1.2+ handshake (`h2` or `http/1.1` ALPN) on the same socket, verifying that the server's leaf certificate SHA-256 matches the pinned `cert_fingerprint` from the pairing payload (`tlsutil.ErrPinMismatch` on mismatch).
 5. Inside TLS, the client speaks standard ConnectRPC (`POST /agentmesh.v1.PairingService/RedeemPairing`, `POST /agentmesh.v1.MeshService/<Method>`) and terminal WebSockets (`GET /v1/term/<agent>?ticket=...`, using `http/1.1` ALPN).
 
@@ -62,10 +67,32 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
   - A host that isn't connected answers `offline` / `503` to any token, since its set is unknown.
   - `CreatePairing` returns before the relay has the new pairing's token (the push follows within moments), so a client that redeems a link over the relay at once, a script or a test, must retry `ERR auth` / `401` for a few seconds.
 - **Versions:**
-  - The preamble is unchanged (`MESH1 <host_id> <token>`).
+  - The preamble is `MESH2` ("Relay raw TCP client listener"); the relay still answers the old `MESH1 <host_id> <token>` line.
   - A new relay serves an old daemon by the host-wide token.
-  - An old relay ignores the new fields and frame and refuses the new tokens, so upgrade the relay first.
+  - An old relay ignores the new fields and frame and refuses the new tokens, so upgrade the relay first. It also does not speak `MESH2`: a client of this version says "the relay is older than this app" rather than sending its token in the clear.
   - A device paired before per-device tokens holds the host-wide token, which a new daemon's relay refuses: it re-pairs to use the relay (direct routes are unaffected). So does a link made before the upgrade and not yet redeemed.
+
+## MESH2: what it protects, and what it does not
+
+Before MESH2 a device's relay token crossed port 8443 in cleartext, ahead of the inner TLS, so anyone on the path could read it and dial the host through the relay. Now only a proof of it does, bound to the relay's fresh nonce and the host id, so a capture can't be replayed.
+
+- **What a token reaches:** the relay asks the host to dial back, and the inner TLS (pinned to the host's certificate) and the device's API token still guard everything after that. A leaked relay token costs an attacker the dial-back load on that one host, not its data; revoking the device refuses the token at once.
+- **A relay's own copy:** the relay keeps each token as `SHA-256(token)` (`ClientToken.sha256`), and MESH2 uses that hash as the HMAC key, so a stolen hash is now enough to pass the preamble (under MESH1 a stolen hash was useless). That reaches the same dial-back and nothing more; the relay already holds the shared secret that derives every token, so it could mint any of them anyway. The hash only ever sits in the relay's memory (the daemon sends it on its control connection, which is over the relay's own TLS), never on disk.
+- **A downgrade:** a client never sends MESH1, so someone on the path who answers `MESH2` with an old-relay error learns nothing. Only an old client still sends the token in the clear: update it, then run the relay with `--no-mesh1`.
+
+## Limits on the raw TCP listener
+
+Before a connection is authenticated it counts against its **source** (an IPv4 address, or an IPv6 `/64`):
+
+- A new connection has 3 s to send its first line (the rest of the handshake, 10 s): a real client sends it at once.
+- At most 32 handshakes open at once per source; more get `ERR busy too many connections`. There is no cap over all sources, on purpose: one that idle connections could fill would let a few addresses lock every client out.
+- 20 failed handshakes within a minute hold the source off for a minute: `ERR busy too many failed attempts: wait a minute`. A failure is a wrong proof or token, a bad line, or a stall (no full line in time, or the client gone). An `ERR offline` answer has a budget of its own, 120 a minute: a client retrying a host that is switched off is not an attacker, but a source probing which hosts are online is still held off.
+- The source is the connection's remote address, so port 8443 must face clients directly: behind a TCP proxy or a NAT that hides the client address (Docker's userland proxy, say), every client shares one key and the limits apply to all of them together.
+- A connection that passed the handshake counts against none of this. A source behind a shared address is held off together: a revoked device that keeps retrying can block its neighbours for a minute.
+
+## The secret file and systemd credentials
+
+`mesh-relay` refuses a secret file readable by others (mode `0600` or `0400`). A file inside `$CREDENTIALS_DIRECTORY` (a unit's `LoadCredential=`) may also be group-readable (`0440`, `0640`), since the service manager sets it so for the unit's user; a group write bit, or any bit for others, is still refused. With no `--token-file` and no `$AGENT_MESH_RELAY_TOKEN`, it reads `$CREDENTIALS_DIRECTORY/relay.token` when that exists, so a unit with `LoadCredential=relay.token:/path/to/relay.token` needs no flag.
 
 ## Pairing flow and URI contract
 
@@ -111,8 +138,8 @@ Each paired device has a relay token of its own, so the relay refuses a revoked 
 
 - **Android (`android/`):**
   - `Route.Direct(httpsUrl, pinSha256)`: OkHttp client with custom `X509TrustManager` (checks `MessageDigest.getInstance("SHA-256")` of `chain[0].encoded` against `pinSha256`) and permissive `HostnameVerifier` (pinned leaf cert replaces DNS SAN checks).
-  - `Route.Relay(relayTcpHostPort, hostId, relayClientToken, pinSha256)`: OkHttp `SocketFactory` subclass whose `createSocket()` opens a TCP `Socket` with `tcpNoDelay = true`, writes `MESH1 <hostId> <relayClientToken>\n`, reads a line expecting `OK`, and returns that connected `Socket` to OkHttp's `SSLSocketFactory` + the same pinning `TrustManager` (use HTTP/2 for ConnectRPC and HTTP/1.1 for terminal WebSockets).
-- **Desktop (`desktop/`):** done. On the host's own device (`device-local`, a state-dir host) the "Pair a device" screen calls `CreatePairing` (name, read-only, lifetime, direct address), shows the link as a QR code and text, lists `ListDevices` and revokes with `RevokeDevice`, following `DevicePaired` and `DeviceRevoked`. Another machine adds the host by pasting the link: main (`electron/route.ts`, `electron/pair.ts`) parses and checks it, redeems the one-time token as Connect JSON over the link's route, and keeps `{host id, device id, token, pin, direct address, relay}`. Every request and terminal stream then goes over TLS pinned to the link's fingerprint: direct (`d`) first, the relay's raw TCP route (`MESH1`, `OK`) when direct can't be reached (and for a minute after), never an unpinned connection. A paired app is refused `CreatePairing`, `ListDevices`, `RevokeDevice` and `TailnetStatus` by the host, so it has no Pair a device screen. On the host's own device that screen also shows the built-in Tailscale node (`TailnetStatus`: state, login link and QR code, addresses) and fills the pairing form's address from it; the Android app labels a tailnet route (`100.64.0.0/10`, `*.ts.net`) and says the Tailscale app must be on the phone. `desktop/e2e/pairing.e2e.ts` runs both routes against a real `meshd` and `mesh-relay`.
+  - `Route.Relay(relayTcpHostPort, hostId, relayClientToken, pinSha256)`: OkHttp `SocketFactory` subclass whose `createSocket()` opens a TCP `Socket` with `tcpNoDelay = true`, sends `MESH2 <hostId>\n`, answers the relay's `CHAL` with `AUTH <mac>`, reads a line expecting `OK`, and returns that connected `Socket` to OkHttp's `SSLSocketFactory` + the same pinning `TrustManager` (use HTTP/2 for ConnectRPC and HTTP/1.1 for terminal WebSockets).
+- **Desktop (`desktop/`):** done. On the host's own device (`device-local`, a state-dir host) the "Pair a device" screen calls `CreatePairing` (name, read-only, lifetime, direct address), shows the link as a QR code and text, lists `ListDevices` and revokes with `RevokeDevice`, following `DevicePaired` and `DeviceRevoked`. Another machine adds the host by pasting the link: main (`electron/route.ts`, `electron/pair.ts`) parses and checks it, redeems the one-time token as Connect JSON over the link's route, and keeps `{host id, device id, token, pin, direct address, relay}`. Every request and terminal stream then goes over TLS pinned to the link's fingerprint: direct (`d`) first, the relay's raw TCP route (`MESH2`, `OK`) when direct can't be reached (and for a minute after), never an unpinned connection. A paired app is refused `CreatePairing`, `ListDevices`, `RevokeDevice` and `TailnetStatus` by the host, so it has no Pair a device screen. On the host's own device that screen also shows the built-in Tailscale node (`TailnetStatus`: state, login link and QR code, addresses) and fills the pairing form's address from it; the Android app labels a tailnet route (`100.64.0.0/10`, `*.ts.net`) and says the Tailscale app must be on the phone. `desktop/e2e/pairing.e2e.ts` runs both routes against a real `meshd` and `mesh-relay`.
 
 ## Deploying `mesh-relay` to a VPS
 
@@ -151,4 +178,21 @@ Moving `mesh-relay`, or the daemon that holds the knowledge store and secrets, t
 - **The relay:** copy its shared secret (`--token-file`) to the new server. Per-device relay tokens are an HMAC of that secret ("Client relay tokens"), so they stay valid. A relay behind a proxy with a public certificate needs nothing more. A relay serving its own self-signed certificate (`--tls-cert`, `--tls-key`) needs a new one for the new address, and each daemon's `SSL_CERT_FILE` (set in its systemd drop-in beside `AGENT_MESH_RELAY_URL`) rebuilt as the system CAs plus that certificate; keep the old one in the bundle while a rollback is possible. Keep the old relay running until the new one is verified.
 - **The home daemon:** stop it, then copy its state dir and start the new one on the copy. Leave out `meshd.sock`, `meshd.lock`, `term/`, and on a host that ran agents `worktrees/`, `adopted/` and `probe/`, which point at paths and processes of the old server. `daemon.id`, `tls.{crt,key}` (the pinned fingerprint), `secrets.key`, `meshd.db` (with its `-wal` and `-shm` when present; a clean stop usually leaves none) and `hosts/` carry the host's identity, the store, the sealed secrets and its links. systemd's `%S` was `~/.config` on systemd 249 (Ubuntu 22.04) and is `~/.local/state` on systemd 255 (Ubuntu 24.04), so the unit's `--state` path may differ between the two servers. Copy the home user's `~/.ssh/known_hosts` too: `mesh ssh --sudo` checks host keys there, and every program a secret's policy allows (`--allow`) must be at the same path.
 - **Order:** `mesh ssh` and `mesh with-host` sign at the home, so a copy made over them breaks the moment the old home stops. Open both connections first (or use a plain ssh key) and stop the old home from inside the copying session. The same holds for anything on the home's path afterwards: a relay restart or a unit drop-in that keeps the relay or the home from starting cuts `mesh ssh` with no way back, so make such changes with a plain ssh key or the provider's console open.
-- **Re-pair:** a host link keeps the `relay_tcp` it was paired over, and an app keeps its `rtcp`. A relay that keeps its DNS names (`--relay-url`, `--relay-tcp`, with a certificate still valid for them) needs no re-pair; a changed address does: each link or app that reaches the moved relay pairs again (`mesh pair --for-host --owned` on the home, `mesh host add --uri` on the other host; `mesh pair` for an app). `knowledge.home` names the link by name or id: re-add it under the same `--name`, or set `knowledge.home` to the new one. A direct or Tailscale route is not affected.
+- **The relay's address follows the host:** a host names the relay it uses (`--relay-url`, `--relay-tcp`) in `Hello` to a paired device or host link (never to an agent), and each one that holds a relay route keeps it: a host link rewrites its row and link file, the desktop app (`electron/relay-follow.ts`, at start and every ten minutes) and the Android app (at each `Hello`) their stored route. The pin and tokens stay, so nothing is paired again. To move a relay:
+  1. Start the new relay with the same secret (`--token-file`), and give meshd `--relay-url`/`--relay-tcp` for it and `--relay-old-url <old relay URL>` (`AGENT_MESH_RELAY_OLD_URL`). meshd then stays registered with both, with the same device tokens.
+  2. Wait until every device and host link has connected over the old relay once and followed (`mesh devices` shows `last_used`; a host link logs "a paired host moved its relay"; the desktop follows within ten minutes of being open). A phone follows the next time it connects.
+  3. Drop `--relay-old-url` and stop the old relay. A device or link that did not connect in between still holds the old address and pairs again (`mesh pair --for-host --owned` on the home, `mesh host add --uri` on the other host; `mesh pair` for an app), and so does one whose host was already on a relay older than this change. `knowledge.home` names the link by name or id: re-add it under the same `--name`, or set `knowledge.home` to the new one. A direct or Tailscale route is not affected.
+
+## Deploying the MESH2 relay (root, after merge)
+
+Update in this order, because a new client refuses an old relay and an old client still works with a new one: **the relay, then meshd, then the apps.** Keep a plain ssh key or the provider's console open: `mesh ssh` signs through the home, so a relay restart that goes wrong cuts it with no way back.
+
+1. **Build** the relay binary: `cd daemon && CGO_ENABLED=0 go build -o bin/mesh-relay ./cmd/mesh-relay` (add `GOOS=linux GOARCH=arm64` for the VPS; `packaging/relay/build-arm64.sh` does the arm64 build; a release archive's `bin/mesh-relay` also works).
+2. **Copy** it to the relay host beside the running one and keep the old one: `scp bin/mesh-relay <relay>:/usr/local/bin/mesh-relay.new`, then on the host `mv mesh-relay mesh-relay.bak && mv mesh-relay.new mesh-relay` (adjust to the unit's `ExecStart`).
+3. **Restart** it: `systemctl restart agent-mesh-relay`. Each daemon reconnects by itself within a few seconds (backoff up to 30 s).
+4. **Check the source address.** The limits key on the connection's remote address, so port 8443 must reach `mesh-relay` with the real client address: with Docker, `network_mode: host` or the userland proxy off (`"userland-proxy": false` in `daemon.json`), and after the restart send one bad line from a machine of yours (`printf 'x\n' | nc <relay> 8443`): the log's `relay handshake refused` line must name that machine's address in `source=`, never the Docker bridge's gateway (`172.x.0.1`). A hidden address puts every client under one limit.
+5. **Verify:** `curl -fsS https://<relay>/healthz`; `journalctl -u agent-mesh-relay -n 20` shows `mesh-relay serving` and `daemon registered` for each host; an app that is not updated yet still connects (`MESH1`).
+6. **Update meshd** on every host: `./install.sh` (it restarts the daemon). Then `mesh host-ping --host <name>` from each host that links to another: it dials over the relay with MESH2.
+7. **Update the apps.** After every app and daemon has updated, set `--no-mesh1` on the relay (`ExecStart=… --no-mesh1`) so the cleartext line is refused.
+8. **Rollback:** `mv mesh-relay.bak mesh-relay && systemctl restart agent-mesh-relay`. A MESH2 client then reports "the relay is older than this app", and an old client works.
+9. **Optional:** to read the secret as a systemd credential, add `LoadCredential=relay.token:/etc/agent-mesh-relay/relay.token` to the unit, drop `--token-file`, and keep the console open for the first restart.
