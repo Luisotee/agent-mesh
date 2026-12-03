@@ -152,6 +152,9 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 			return nil, invalid("--catch-up is for a cron schedule")
 		}
 	} else {
+		if strings.TrimSpace(in.eventHost) != "" {
+			return nil, invalid("--event-host is for an event schedule, not a cron one")
+		}
 		s.Trigger = &v1.ScheduleTrigger{Trigger: &v1.ScheduleTrigger_Cron{Cron: &v1.ScheduleCron{
 			Spec: strings.TrimSpace(in.cron), Timezone: strings.TrimSpace(in.tz)}}}
 	}

@@ -87,7 +87,7 @@ Write `$(mesh dir)/reports/server-audit-<host>-<date>.md`:
 6. **Not checked,** with the reason, and **Installed or pulled** by this audit (the images and the temp dir's removal).
 7. **Collected at:** the UTC time from `inside.txt`.
 
-Then write `$(mesh dir)/reports/audit-<host>-note.md`: the new summary for the store, short: the date and each finding's ID, one line and its state (open, fixed, accepted). Store it yourself: `mesh knowledge note-set --name audit-<host> --body @<that file>`. A worker may write only the `audit-<host>` note of a host that is in the store, at most 8 KiB (the daemon sets its `about`); nothing else of the store is yours. If the daemon refuses it, give the parent the same command for the user, with the file's path. Send `mesh send parent --type info --body "server audit of <host>: <n> critical, <n> high, <n> medium, <n> low; report <path>; note stored (or its command, when refused)"`.
+Then write `$(mesh dir)/reports/audit-<host>-note.md`: the new summary for the store, short: the date and each finding's ID, one line and its state (open, fixed, accepted). Store it yourself: `mesh knowledge note-set --name audit-<host> --body @<that file>`. A worker may write only the `audit-<host>` note of a host that is in the store, at most 8 KiB (the daemon sets its `about` and its kinds); nothing else of the store is yours. If the daemon refuses it, give the parent the same command for the user, with the file's path. Send `mesh send parent --type info --body "server audit of <host>: <n> critical, <n> high, <n> medium, <n> low; report <path>; note stored (or its command, when refused)"`.
 
 ## 8. Fixes, one by one
 
