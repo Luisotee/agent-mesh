@@ -225,7 +225,7 @@ func transcribeOnce(ctx context.Context, t *transcribeTarget, name string, data 
 			code = connect.CodeInvalidArgument
 		}
 		msg := fmt.Errorf("the transcription service said %d: %s", resp.StatusCode, lastChars(strings.TrimSpace(string(raw)), 240))
-		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity || resp.StatusCode == http.StatusRequestEntityTooLarge {
 			return nil, resp.StatusCode, connect.NewError(code, &refusedByService{msg}) // the service's own refusal of this audio, not a setting of ours
 		}
 		return nil, resp.StatusCode, connect.NewError(code, msg)

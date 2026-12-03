@@ -224,6 +224,8 @@ var agentBarredSettings = map[string]bool{
 	"transcribe.url":         true,
 	"transcribe.key_secret":  true,
 	"recordings.pick_model":  true, // which model reads a recording's private text to pick its project (recording_pick.go)
+	"recordings.project":     true, // where a recording's private transcript is opened: an agent that could set it could steer every later one
+	"recordings.kind":        true, // which CLI (and so which model, possibly a free one) reads the whole transcript
 }
 
 // userOnlySettings may be changed by the user or by the setup agent (which sets them on the user's yes in the chat), never by
