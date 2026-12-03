@@ -121,21 +121,36 @@ func (t *permTable) daemonHeldFor(agentID string) []*v1.PendingPermission {
 	return out
 }
 
-// addUnlessHeldHost adds a held pairing request unless one of the same agent for the same host already waits, in
-// one step, so two calls at once hold one prompt. It reports whether it added it.
-func (t *permTable) addUnlessHeldHost(np *pendingPermission) bool {
+// Why addUnlessHeldHost did not add a request.
+const (
+	heldAdded = iota
+	heldSameHost
+	heldTooMany
+)
+
+// addUnlessHeldHost adds a held pairing request unless one of the same agent for the same host already waits, or max
+// of its requests do, in one step, so two calls at once hold one prompt.
+func (t *permTable) addUnlessHeldHost(np *pendingPermission, max int) int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	n := 0
 	for _, p := range t.pending {
-		if p.daemonHeld && p.AgentId == np.AgentId && p.heldHost == np.heldHost {
-			return false
+		if !p.daemonHeld || p.AgentId != np.AgentId {
+			continue
 		}
+		if p.heldHost == np.heldHost {
+			return heldSameHost
+		}
+		n++
+	}
+	if n >= max {
+		return heldTooMany
 	}
 	if t.pending == nil {
 		t.pending = map[string]*pendingPermission{}
 	}
 	t.pending[np.Id] = np
-	return true
+	return heldAdded
 }
 
 func (t *permTable) isDaemonHeld(id string) bool {
