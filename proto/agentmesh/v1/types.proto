@@ -517,7 +517,10 @@ message PermissionChanged {
 // the phones' pushes and the apps' Activity list all follow this one event. `for_user` says the user has something to
 // do or to know; a notice without it is only for the Activity list (a worker's plan to a root that decides it).
 message UserNotice {
-  // One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+  // What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+  // changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+  // `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+  // they are): the apps follow `notify`, not the kind.
   string kind = 1;
   string title = 2;
   // Plain text, at most 200 characters.
@@ -530,6 +533,10 @@ message UserNotice {
   bool for_user = 6;
   // A later notice with the same tag replaces the earlier on a screen: one per agent, or one per run.
   string tag = 7;
+  // The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+  // host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+  // notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+  bool notify = 8;
 }
 
 // An agent was archived: its worktree removed, its branch kept (`ArchiveAgent`).
@@ -750,7 +757,8 @@ message PushRegistration {
   string last_error = 5;
   // Since when every push has failed; unset while pushes go through.
   google.protobuf.Timestamp failing_since = 6;
-  // What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+  // Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+  // for an app that still sends a list.
   repeated string events = 7;
 }
 

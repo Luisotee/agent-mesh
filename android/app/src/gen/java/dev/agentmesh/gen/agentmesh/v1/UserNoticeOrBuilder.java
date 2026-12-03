@@ -12,7 +12,10 @@ public interface UserNoticeOrBuilder extends
 
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+   * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+   * they are): the apps follow `notify`, not the kind.
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -21,7 +24,10 @@ public interface UserNoticeOrBuilder extends
   java.lang.String getKind();
   /**
    * <pre>
-   * One of the `app.notify.events` kinds: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent changed the user's guidance).
+   * What it is about: input, plan, question, report, failed, exited, limited, error, finished, ready, guidance (an agent
+   * changed the user's guidance), or answered (an agent's turn ended after the user's own prompt from an app). The host's
+   * `app.notify.events` names the classes that notify (stuck: input, plan, question, failed, error; answered; the rest as
+   * they are): the apps follow `notify`, not the kind.
    * </pre>
    *
    * <code>string kind = 1 [json_name = "kind"];</code>
@@ -131,4 +137,16 @@ public interface UserNoticeOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTagBytes();
+
+  /**
+   * <pre>
+   * The host decided this one notifies: `for_user`, `app.notify.enabled` on and its class in `app.notify.events`, as the
+   * host's settings were when it was recorded. An app shows a notification (and the phones are pushed) for these only; every
+   * notice is in Activity. A host from before this field never sets it, so an app built for it shows no notification of one.
+   * </pre>
+   *
+   * <code>bool notify = 8 [json_name = "notify"];</code>
+   * @return The notify.
+   */
+  boolean getNotify();
 }

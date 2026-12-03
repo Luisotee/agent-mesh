@@ -8799,9 +8799,9 @@ type RegisterPushRequest struct {
 	P256Dh string `protobuf:"bytes,3,opt,name=p256dh,proto3" json:"p256dh,omitempty"`
 	// The 16-byte authentication secret, base64url (RFC 8291 `auth`).
 	Auth string `protobuf:"bytes,4,opt,name=auth,proto3" json:"auth,omitempty"`
-	// What this device is pushed: kinds from the app.notify.events choices (input, plan, question, report, failed,
-	// exited, limited, error). Empty follows the host's app.notify.events; app.notify.enabled still switches every
-	// push off. A registration replaces the earlier one's list, so an app sends its current choice each time.
+	// Ignored since notifications follow the host's one setting (`app.notify.events`, applied by the host to each
+	// UserNotice as `notify`): a device is pushed what the host marks `notify`. An older app may still send a list; it is
+	// neither checked nor kept.
 	Events        []string `protobuf:"bytes,5,rep,name=events,proto3" json:"events,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

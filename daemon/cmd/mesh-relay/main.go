@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -53,6 +54,7 @@ func main() {
 	tlsCert := flag.String("tls-cert", "", "optional TLS certificate for --listen (omit when behind nginx-proxy-manager)")
 	tlsKey := flag.String("tls-key", "", "optional TLS private key for --listen")
 	maxLife := flag.Duration("max-lifetime", 0, "exit after this long (tests)")
+	trustedProxy := flag.String("trusted-proxy", "127.0.0.1/32,::1/128", "comma-separated CIDRs or addresses of reverse proxies in front of --listen whose X-Forwarded-For names the client for the per-source limits (empty: trust none)")
 	noMesh1 := flag.Bool("no-mesh1", false, "refuse the old MESH1 preamble, which sends a client token in the clear (only once every app and daemon speaks MESH2)")
 	flag.Parse()
 
@@ -70,8 +72,14 @@ func main() {
 		os.Exit(2)
 	}
 
+	trusted, err := parsePrefixes(*trustedProxy)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mesh-relay: --trusted-proxy:", err)
+		os.Exit(2)
+	}
+
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Logger: log, DisableMESH1: *noMesh1})
+	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Logger: log, DisableMESH1: *noMesh1, TrustedProxies: trusted})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mesh-relay:", err)
 		os.Exit(1)
@@ -159,4 +167,33 @@ func loadSecret(path string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("give --token-file, $%s, $%s, or a systemd credential named %s", tokenFileEnv, tokenEnv, credentialName)
+}
+
+// parsePrefixes reads a comma-separated list of CIDRs or bare addresses (a bare address is its own /32 or /128).
+func parsePrefixes(list string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, f := range strings.Split(list, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		if strings.Contains(f, "/") {
+			p, err := netip.ParsePrefix(f)
+			if err != nil {
+				return nil, err
+			}
+			if a := p.Addr(); a.Is4In6() && p.Bits() >= 96 {
+				p = netip.PrefixFrom(a.Unmap(), p.Bits()-96) // addresses are matched unmapped (relay.inPrefixes)
+			}
+			out = append(out, p.Masked())
+			continue
+		}
+		a, err := netip.ParseAddr(f)
+		if err != nil {
+			return nil, err
+		}
+		a = a.Unmap()
+		out = append(out, netip.PrefixFrom(a, a.BitLen()))
+	}
+	return out, nil
 }

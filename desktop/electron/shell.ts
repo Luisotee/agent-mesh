@@ -86,6 +86,8 @@ export class Shell {
     note.on('close', () => {
       if (this.shown.get(n.tag) === note) this.shown.delete(n.tag)
     })
+    // Windows and macOS say when the OS refused it (nothing else shows why a toast never came).
+    note.on('failed', (_e, error) => console.warn(`notification failed: ${error}`))
     this.shown.set(n.tag, note)
     note.show()
   }

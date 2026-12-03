@@ -12,6 +12,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -70,6 +72,10 @@ type ServerConfig struct {
 	FailLimit        int
 	FailWindow       time.Duration
 	BlockFor         time.Duration
+	// TrustedProxies are the peers on the HTTP listener whose X-Forwarded-For names the client for the per-source
+	// limits (httpSourceKey): a reverse proxy in front of --listen. Empty trusts none, so every request is keyed by
+	// its peer address.
+	TrustedProxies []netip.Prefix
 }
 
 type pendingStream struct {
@@ -563,9 +569,47 @@ func readPreambleLine(r io.Reader, maxBytes int) (string, []byte, error) {
 	return "", nil, errPreambleTooLong
 }
 
+// refuseHTTP answers a request the per-source limits or a bad credential refuse, and logs it with its source.
+func (s *Server) refuseHTTP(w http.ResponseWriter, r *http.Request, key string, status int, msg string) {
+	s.log.Info("relay request refused", "source", key, "path", r.URL.Path, "status", status)
+	http.Error(w, msg, status)
+}
+
+// admitHTTP starts an unauthenticated request of key on the per-source limiter, as a raw TCP handshake is, and
+// answers 429 when the source is held off or has too many open.
+func (s *Server) admitHTTP(w http.ResponseWriter, r *http.Request, key string) bool {
+	ok, why := s.limits.admit(key)
+	switch {
+	case ok:
+		return true
+	case why == "blocked":
+		// Only a block has a known end; a source at its open cap may retry as soon as one of them closes.
+		w.Header().Set("Retry-After", strconv.Itoa(int(s.cfg.BlockFor.Seconds())))
+		s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many failed attempts: wait a minute")
+	default:
+		s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many connections")
+	}
+	return false
+}
+
+// checkDaemonSecret checks a daemon endpoint's bearer secret. A right secret always passes and counts against
+// nothing, so a daemon behind an address it shares with a misbehaving client is never held off. A wrong one counts
+// as a failed handshake of its source (shared with the raw TCP listener), and a source held off hears 429.
+func (s *Server) checkDaemonSecret(w http.ResponseWriter, r *http.Request) bool {
+	if ValidSecret(s.cfg.Secret, auth.BearerToken(r.Header)) {
+		return true
+	}
+	key := httpSourceKey(r, s.cfg.TrustedProxies)
+	if !s.admitHTTP(w, r, key) {
+		return false
+	}
+	s.limits.release(key, outcomeFailed)
+	s.refuseHTTP(w, r, key, http.StatusUnauthorized, "invalid relay token")
+	return false
+}
+
 func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
-	if !ValidSecret(s.cfg.Secret, auth.BearerToken(r.Header)) {
-		http.Error(w, "invalid relay token", http.StatusUnauthorized)
+	if !s.checkDaemonSecret(w, r) {
 		return
 	}
 	ws, err := websocket.Accept(w, r, nil)
@@ -664,8 +708,7 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
-	if !ValidSecret(s.cfg.Secret, auth.BearerToken(r.Header)) {
-		http.Error(w, "invalid relay token", http.StatusUnauthorized)
+	if !s.checkDaemonSecret(w, r) {
 		return
 	}
 	tk := r.URL.Query().Get("ticket")
@@ -715,20 +758,31 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 
 // serveClientWS is an optional WebSocket client endpoint (/v1/client/connect?host_id=...) for future browser
 // clients; native clients use ServeClientTCP directly.
+//
+// Until its token is checked a request counts against its source like a raw TCP handshake, on the same limiter
+// (docs/relay.md, "Per-source limits"): a source held off there is held off here, and the other way round.
 func (s *Server) serveClientWS(w http.ResponseWriter, r *http.Request) {
+	key := httpSourceKey(r, s.cfg.TrustedProxies)
+	if !s.admitHTTP(w, r, key) {
+		return
+	}
 	hostID := r.URL.Query().Get("host_id")
 	if hostID == "" {
-		http.Error(w, "missing host_id", http.StatusBadRequest)
+		s.limits.release(key, outcomeFailed)
+		s.refuseHTTP(w, r, key, http.StatusBadRequest, "missing host_id")
 		return
 	}
 	if err := s.authorizeClient(hostID, auth.BearerToken(r.Header)); err != nil {
 		if errors.Is(err, errDaemonOffline) {
-			http.Error(w, "daemon offline", http.StatusServiceUnavailable)
+			s.limits.release(key, outcomeOffline)
+			s.refuseHTTP(w, r, key, http.StatusServiceUnavailable, "daemon offline")
 		} else {
-			http.Error(w, "invalid relay token", http.StatusUnauthorized)
+			s.limits.release(key, outcomeFailed)
+			s.refuseHTTP(w, r, key, http.StatusUnauthorized, "invalid relay token")
 		}
 		return
 	}
+	s.limits.release(key, outcomeOK) // authorized: the dial-back wait and the splice count against no limit
 	ps, err := s.openStream(r.Context(), hostID)
 	if err != nil {
 		switch {

@@ -1,6 +1,7 @@
 // Package notice holds what a notification is made of: its kinds, tabs and plain-text bodies. What deserves one is
 // decided in internal/daemon (notify.go), once, as a UserNotice event that the apps and the phones' pushes follow.
-// Android's own local rules (android/.../notify/Notice.kt) still follow the older per-event rules (TODO.md).
+// A notice carries `Notify`, the host's one decision that it notifies (app.notify.enabled and app.notify.events), which
+// the apps and the pushes follow with no copy of the rule.
 package notice
 
 import (
@@ -10,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// The kinds, as the host's app.notify.events setting names them (settings.NotifyEvents).
+// The kinds of a notice. `Class` maps one to the choice of the host's app.notify.events (settings.NotifyEvents) that lets it notify.
 const (
 	Input    = "input"
 	Plan     = "plan"
@@ -24,6 +25,8 @@ const (
 	Finished = "finished"
 	// Ready: a pull request is ready to merge where the user merges, or is one the user holds.
 	Ready = "ready"
+	// Answered: an agent's turn ended after the user's own prompt from an app (the answer to it).
+	Answered = "answered"
 	// Guidance: an agent changed the user's guidance (`mesh guidance log` shows it, `mesh guidance revert` undoes it).
 	Guidance = "guidance"
 )
@@ -48,6 +51,18 @@ type Notice struct {
 	ForUser bool
 	// Tag: a later notice with the same tag replaces the earlier one on a screen.
 	Tag string
+	// Notify: ForUser, and its Class is one the host's app.notify.events lists with app.notify.enabled on. Set when it is recorded.
+	Notify bool
+}
+
+// Class is the choice of app.notify.events a kind belongs to: a prompt, plan, question, failure or error is `stuck`
+// (something only the user can clear), an `answered` is its own, and the rest are their own.
+func Class(kind string) string {
+	switch kind {
+	case Input, Plan, Question, Failed, Error:
+		return "stuck"
+	}
+	return kind
 }
 
 // Waiting reports whether the notice asks something of the user (a plan, a question, a prompt).
