@@ -21,7 +21,6 @@ import dev.agentmesh.android.notify.PushChannel
 import dev.agentmesh.android.notify.PushPayload
 import dev.agentmesh.android.notify.PushRegistrar
 import dev.agentmesh.android.notify.UnifiedPushChannel
-import dev.agentmesh.android.notify.notifies
 import dev.agentmesh.android.theme.ThemeStore
 import dev.agentmesh.android.theme.followedTheme
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +73,7 @@ class AppContainer(
     val runtimes: StateFlow<Map<String, HostRuntime>> get() = _runtimes
 
     /** Gives each host this device's push endpoint, while push is on. */
-    val pushRegistrar = PushRegistrar(pushStore, runtimes, prefs.push, prefs.notifyEvents, scope)
+    val pushRegistrar = PushRegistrar(pushStore, runtimes, prefs.push, scope)
 
     init {
         // The host's `app.theme`: the first host (in list order) that has set one itself (followedTheme).
@@ -109,10 +108,10 @@ class AppContainer(
 
     private val noticeJobs = HashMap<String, Job>()
 
-    /** What happens on a host that the user may want to hear about, filtered by that host's own notify settings. */
+    /** What happens on a host that the user may want to hear about: the notices the host marked `notify` (its own settings). */
     private fun watchNotices(rt: HostRuntime) {
         noticeJobs[rt.hostId] = scope.launch {
-            rt.notices.collect { n -> if (notifies(rt.state.value, n.kind, prefs.notifyEvents.value)) show(rt.hostId, n) }
+            rt.notices.collect { n -> show(rt.hostId, n) }
         }
     }
 

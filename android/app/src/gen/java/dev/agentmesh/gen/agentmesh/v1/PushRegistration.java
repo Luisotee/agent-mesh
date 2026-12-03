@@ -372,7 +372,8 @@ public  final class PushRegistration extends
   private com.google.protobuf.Internal.ProtobufList<java.lang.String> events_;
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -384,7 +385,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -396,7 +398,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -409,7 +412,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -431,7 +435,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -446,7 +451,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -460,7 +466,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -474,7 +481,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -484,7 +492,8 @@ public  final class PushRegistration extends
   }
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -957,7 +966,8 @@ public  final class PushRegistration extends
 
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -971,7 +981,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -983,7 +994,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -996,7 +1008,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -1010,7 +1023,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -1026,7 +1040,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -1041,7 +1056,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -1056,7 +1072,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -1069,7 +1086,8 @@ public  final class PushRegistration extends
     }
     /**
      * <pre>
-     * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+     * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+     * for an app that still sends a list.
      * </pre>
      *
      * <code>repeated string events = 7 [json_name = "events"];</code>

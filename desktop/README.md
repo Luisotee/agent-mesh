@@ -73,6 +73,8 @@ pnpm build
 AGENT_MESH_DESKTOP_STATE=$state AGENT_MESH_DESKTOP_USERDATA=$(mktemp -d) pnpm start -- --no-sandbox
 ```
 
+**Windows notifications** need the app's AppUserModelID to match a Start-menu shortcut's: main calls `app.setAppUserModelId('dev.agentmesh.desktop')` (the `appId` of `electron-builder.json`; keep them equal), which the NSIS installer's shortcuts carry. Without the call Electron posts as `electron.app.agent-mesh` and Windows drops every toast silently (found on a real install, 2026-12-03). The zip and an `electron .` run have no shortcut, so they show none; use the installer. Which notices notify is the host's mark on each `UserNotice` (`notify`), not a setting this app reads.
+
 `AGENT_MESH_DESKTOP_SHELL_LOG=<file>` makes main record what it was asked to notify, count and configure instead of showing notifications (the e2e tests read it). `AGENT_MESH_DESKTOP_STATE` makes the state dir the app's one fixed host (no host list is read or written); without it the app asks for a host and keeps the list in its user-data dir.
 
 ## Building the Windows installer from WSL

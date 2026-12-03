@@ -23,7 +23,7 @@ type PushRecord struct {
 	LastOKAt     time.Time // zero: never
 	LastError    string
 	FailingSince time.Time // zero: not failing
-	// Events is what the device chose to be pushed (migration 0014): notice kinds; empty follows the host's list.
+	// Events is what a device once chose to be pushed (migration 0014); no longer read or written, the host marks each notice `notify`.
 	Events []string
 }
 

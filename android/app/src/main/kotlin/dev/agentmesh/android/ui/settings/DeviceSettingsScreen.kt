@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.theme.ThemeStore
 import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.ui.LocalContainer
-import dev.agentmesh.android.notify.DEFAULT_EVENTS
 import dev.agentmesh.android.ui.SectionHeader
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import kotlinx.coroutines.launch
@@ -132,7 +131,6 @@ private fun NotificationSettings() {
     SettingDivider()
     PushSettings()
     SettingDivider()
-    NotifyKindsSettings()
     if (!allowed) {
         SettingDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,61 +144,6 @@ private fun NotificationSettings() {
         }
     }
 }
-
-/** What each kind of notice is called on the settings screen, in the order of the host's `app.notify.events`. */
-val NOTICE_LABELS = listOf(
-    "input" to "An agent stopped at a prompt in its terminal",
-    "plan" to "A plan to approve",
-    "question" to "A question to answer",
-    "report" to "A report (an agent is done)",
-    "failed" to "A failure",
-    "error" to "An agent whose last turn ended in an error",
-    "limited" to "An agent at its usage limit",
-    "exited" to "Any agent's clean exit",
-    "finished" to "A lead or a run that finished its work",
-    "ready" to "A pull request ready to merge",
-    "guidance" to "An agent changed your guidance",
-)
-
-/**
- * What this phone is told of, for notifications on the phone and for pushes: follow each host's own list (its
- * `app.notify.events`), or choose here, one list for every host. The host's `app.notify.enabled` still silences everything.
- */
-@Composable
-private fun NotifyKindsSettings() {
-    val container = LocalContainer.current
-    val chosen by container.prefs.notifyEvents.collectAsStateWithLifecycleCompat()
-    val follow = chosen == null
-    SettingRow(
-        "What to be told of",
-        if (follow) "Follows each host's own list (its app.notify.events)." else "One list for this phone, whatever a host's own says; it goes to every host for pushes.",
-    ) {
-        androidx.compose.material3.Switch(
-            !follow, { on -> container.prefs.setNotifyEvents(if (on) DEFAULT_CHOICE else null) },
-            modifier = Modifier.testTag("choose-events"),
-        )
-    }
-    if (!follow) {
-        val set = chosen.orEmpty()
-        Text(
-            "At least one kind stays on. To hear nothing, turn notifications off on the host (its app.notify.enabled setting).",
-            Modifier.padding(horizontal = 32.dp).testTag("events-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        NOTICE_LABELS.forEach { (key, label) ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                // At least one stays on: none at all is the host's own "notifications off" switch, not a list (said below).
-                androidx.compose.material3.Switch(
-                    key in set, { on -> container.prefs.setNotifyEvents(if (on) set + key else if (set.size > 1) set - key else set) },
-                    enabled = !(key in set && set.size == 1), modifier = Modifier.testTag("event-$key"),
-                )
-            }
-        }
-    }
-}
-
-/** What turning the choice on starts with: the default list (the daemon's `DefaultNotifyEvents`, which `DEFAULT_EVENTS` mirrors). */
-private val DEFAULT_CHOICE = DEFAULT_EVENTS.map { it.key }.toSet()
 
 /**
  * Notifications with the app closed, through UnifiedPush: a switch, what it runs through (or that a distributor
