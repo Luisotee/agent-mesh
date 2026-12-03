@@ -139,7 +139,7 @@ func securityHoldMeta(runID, pr, step string) string {
 
 // holdSecurityStep is the answer to a Claude step of a security-sensitive PR that cannot run now (Claude is at a limit or
 // its reserve): the daemon never swaps in another model for it (the user's rule: a risky, security-sensitive PR does not go
-// on without Claude's security review, and agy's Hydrogen is the only fallback of a relay's Claude steps, taken by the
+// on without Claude's security review, and agy is the only fallback of a relay's Claude steps, taken by the
 // slot itself). The step is held: the run's lead is told, and the user is asked, once per step of the PR, what is blocked and
 // why, to postpone it until Claude's quota returns or to decide otherwise. The returned error is the caller's answer:
 // nothing was started, and it is not to review the PR another way.
@@ -161,7 +161,7 @@ func (d *Daemon) holdSecurityStep(ctx context.Context, actor *v1.Actor, pr *prIn
 	}
 	fallback := "The daemon does not use another model for it"
 	if agyFallback {
-		fallback = "The daemon does not use another model for it beyond agy's Hydrogen, the fallback of a relay's Claude step, which could not run either"
+		fallback = "The daemon does not use another model for it beyond agy, the fallback of a relay's Claude step, which could not run either"
 	}
 	question := fmt.Sprintf("[mesh hold] PR #%d of %s is risky and security-sensitive, so its %s must run on Claude, and Claude cannot now: %s. "+
 		"%s, so the step is held. Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; "+
