@@ -583,7 +583,10 @@ type ScheduleTarget struct {
 	// The user's MCP servers the agent loads (Claude only, with `claude.lean` on).
 	Mcp []string `protobuf:"bytes,14,rep,name=mcp,proto3" json:"mcp,omitempty"`
 	// Who runs the reviews of the worker's PR: "worker", "relay" or "root"; empty means the `review.by` setting.
-	Reviews       string `protobuf:"bytes,15,opt,name=reviews,proto3" json:"reviews,omitempty"` // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
+	Reviews string `protobuf:"bytes,15,opt,name=reviews,proto3" json:"reviews,omitempty"`
+	// The worker's PR is security-sensitive (`SpawnAgentRequest.security`): in a repo of `review.security.repos` it gets a
+	// security review. A WORKER schedule only.
+	Security      bool `protobuf:"varint,16,opt,name=security,proto3" json:"security,omitempty"` // A nonsensical mode/field combination (a WORKER without a run, say) is refused when the schedule is made.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -721,6 +724,13 @@ func (x *ScheduleTarget) GetReviews() string {
 		return x.Reviews
 	}
 	return ""
+}
+
+func (x *ScheduleTarget) GetSecurity() bool {
+	if x != nil {
+		return x.Security
+	}
+	return false
 }
 
 // One firing of a schedule: the daemon's run history for it.
@@ -873,7 +883,9 @@ type CreateScheduleRequest struct {
 	// The rolling-day cap: 0 means the default (10 for an event schedule, none for cron), -1 none.
 	DailyLimit int32 `protobuf:"varint,24,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
 	// Fire once for a cron slot missed while the daemon was down.
-	CatchUp       bool `protobuf:"varint,25,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
+	CatchUp bool `protobuf:"varint,25,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
+	// Mark each fired worker's PR security-sensitive (a WORKER schedule only; `SpawnAgentRequest.security`).
+	Security      bool `protobuf:"varint,26,opt,name=security,proto3" json:"security,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1083,6 +1095,13 @@ func (x *CreateScheduleRequest) GetCatchUp() bool {
 	return false
 }
 
+func (x *CreateScheduleRequest) GetSecurity() bool {
+	if x != nil {
+		return x.Security
+	}
+	return false
+}
+
 type CreateScheduleResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Schedule      *Schedule              `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
@@ -1157,6 +1176,7 @@ type UpdateScheduleRequest struct {
 	Reviews       string                 `protobuf:"bytes,24,opt,name=reviews,proto3" json:"reviews,omitempty"`
 	DailyLimit    int32                  `protobuf:"varint,25,opt,name=daily_limit,json=dailyLimit,proto3" json:"daily_limit,omitempty"`
 	CatchUp       bool                   `protobuf:"varint,26,opt,name=catch_up,json=catchUp,proto3" json:"catch_up,omitempty"`
+	Security      bool                   `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1369,6 +1389,13 @@ func (x *UpdateScheduleRequest) GetDailyLimit() int32 {
 func (x *UpdateScheduleRequest) GetCatchUp() bool {
 	if x != nil {
 		return x.CatchUp
+	}
+	return false
+}
+
+func (x *UpdateScheduleRequest) GetSecurity() bool {
+	if x != nil {
+		return x.Security
 	}
 	return false
 }
@@ -1996,7 +2023,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\rScheduleEvent\x123\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1f.agentmesh.v1.ScheduleEventKindR\x04kind\x12\x1c\n" +
 	"\x04repo\x18\x02 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xfa\x02\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\x96\x03\n" +
 	"\x0eScheduleTarget\x12.\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1a.agentmesh.v1.ScheduleModeR\x04mode\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x15\n" +
@@ -2013,7 +2040,8 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\texec_tier\x18\f \x01(\tR\bexecTier\x12\x14\n" +
 	"\x05about\x18\r \x01(\tR\x05about\x12\x10\n" +
 	"\x03mcp\x18\x0e \x03(\tR\x03mcp\x12\x18\n" +
-	"\areviews\x18\x0f \x01(\tR\areviews\"\xa2\x02\n" +
+	"\areviews\x18\x0f \x01(\tR\areviews\x12\x1a\n" +
+	"\bsecurity\x18\x10 \x01(\bR\bsecurity\"\xa2\x02\n" +
 	"\vScheduleRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vschedule_id\x18\x02 \x01(\tR\n" +
@@ -2024,7 +2052,7 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x19\n" +
 	"\bagent_id\x18\a \x01(\tR\aagentId\x12\x18\n" +
 	"\atrigger\x18\b \x01(\tR\atrigger\x12\x19\n" +
-	"\bfire_key\x18\t \x01(\tR\afireKey\"\xce\x05\n" +
+	"\bfire_key\x18\t \x01(\tR\afireKey\"\xea\x05\n" +
 	"\x15CreateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2054,9 +2082,10 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\areviews\x18\x17 \x01(\tR\areviews\x12\x1f\n" +
 	"\vdaily_limit\x18\x18 \x01(\x05R\n" +
 	"dailyLimit\x12\x19\n" +
-	"\bcatch_up\x18\x19 \x01(\bR\acatchUp\"L\n" +
+	"\bcatch_up\x18\x19 \x01(\bR\acatchUp\x12\x1a\n" +
+	"\bsecurity\x18\x1a \x01(\bR\bsecurity\"L\n" +
 	"\x16CreateScheduleResponse\x122\n" +
-	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xde\x05\n" +
+	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\xfa\x05\n" +
 	"\x15UpdateScheduleRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -2087,7 +2116,8 @@ const file_agentmesh_v1_schedule_proto_rawDesc = "" +
 	"\areviews\x18\x18 \x01(\tR\areviews\x12\x1f\n" +
 	"\vdaily_limit\x18\x19 \x01(\x05R\n" +
 	"dailyLimit\x12\x19\n" +
-	"\bcatch_up\x18\x1a \x01(\bR\acatchUp\"L\n" +
+	"\bcatch_up\x18\x1a \x01(\bR\acatchUp\x12\x1a\n" +
+	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"L\n" +
 	"\x16UpdateScheduleResponse\x122\n" +
 	"\bschedule\x18\x01 \x01(\v2\x16.agentmesh.v1.ScheduleR\bschedule\"\x16\n" +
 	"\x14ListSchedulesRequest\"M\n" +
