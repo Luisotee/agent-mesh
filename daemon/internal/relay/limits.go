@@ -92,8 +92,8 @@ func httpSourceKey(r *http.Request, trusted []netip.Prefix) string {
 		hops = append(hops, strings.Split(v, ",")...)
 	}
 	for i := len(hops) - 1; i >= 0; i-- {
-		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
-		if err != nil {
+		a, ok := parseHop(strings.TrimSpace(hops[i]))
+		if !ok {
 			break // a malformed entry: what is left of it can't be trusted
 		}
 		if !inPrefixes(a, trusted) {
@@ -101,6 +101,18 @@ func httpSourceKey(r *http.Request, trusted []netip.Prefix) string {
 		}
 	}
 	return addrKey(peer)
+}
+
+// parseHop reads one X-Forwarded-For entry: an address, or one with a port (`1.2.3.4:5678`, `[2001:db8::1]:5678`),
+// which some proxies send.
+func parseHop(h string) (netip.Addr, bool) {
+	if a, err := netip.ParseAddr(h); err == nil {
+		return a, true
+	}
+	if ap, err := netip.ParseAddrPort(h); err == nil {
+		return ap.Addr(), true
+	}
+	return netip.Addr{}, false
 }
 
 func inPrefixes(a netip.Addr, ps []netip.Prefix) bool {

@@ -578,6 +578,21 @@ func (s *Server) refuseHTTP(w http.ResponseWriter, r *http.Request, key string, 
 	http.Error(w, msg, status)
 }
 
+// admitHTTP starts an unauthenticated request of key on the per-source limiter, as a raw TCP handshake is, and
+// answers 429 when the source is held off or has too many open.
+func (s *Server) admitHTTP(w http.ResponseWriter, r *http.Request, key string) bool {
+	ok, why := s.limits.admit(key)
+	switch {
+	case ok:
+		return true
+	case why == "blocked":
+		s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many failed attempts: wait a minute")
+	default:
+		s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many connections")
+	}
+	return false
+}
+
 // checkDaemonSecret checks a daemon endpoint's bearer secret. A right secret always passes and counts against
 // nothing, so a daemon behind an address it shares with a misbehaving client is never held off. A wrong one counts
 // as a failed handshake of its source (shared with the raw TCP listener), and a source held off hears 429.
@@ -586,12 +601,7 @@ func (s *Server) checkDaemonSecret(w http.ResponseWriter, r *http.Request) bool 
 		return true
 	}
 	key := httpSourceKey(r, s.cfg.TrustedProxies)
-	if ok, why := s.limits.admit(key); !ok {
-		if why == "blocked" {
-			s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many failed attempts: wait a minute")
-		} else {
-			s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many connections")
-		}
+	if !s.admitHTTP(w, r, key) {
 		return false
 	}
 	s.limits.release(key, outcomeFailed)
@@ -754,12 +764,7 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 // (docs/relay.md, "Per-source limits"): a source held off there is held off here, and the other way round.
 func (s *Server) serveClientWS(w http.ResponseWriter, r *http.Request) {
 	key := httpSourceKey(r, s.cfg.TrustedProxies)
-	if ok, why := s.limits.admit(key); !ok {
-		if why == "blocked" {
-			s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many failed attempts: wait a minute")
-		} else {
-			s.refuseHTTP(w, r, key, http.StatusTooManyRequests, "too many connections")
-		}
+	if !s.admitHTTP(w, r, key) {
 		return
 	}
 	hostID := r.URL.Query().Get("host_id")
