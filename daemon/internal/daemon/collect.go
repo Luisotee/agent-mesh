@@ -122,6 +122,12 @@ func (d *Daemon) alertAsMember(tx *store.Tx, member *v1.Agent, kind, text string
 	if err != nil || a == nil {
 		return nil, false, err
 	}
+	if kind == "exited" && a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Starting && replacedIn(a) < stuckReplacements {
+		// Another CLI takes the place of a reviewer that exited: marked here (the member stays pending, so the round is
+		// not finished under it), done by replaceStuckReviewers, which settles it `lost` when none can.
+		a.Members[idx].Type, a.Members[idx].Line = "exited", lineOf(text)
+		return nil, true, tx.PutAsk(a)
+	}
 	status, typ := v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, kind
 	if kind == "exited" {
 		status, typ = v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST, "lost" // its process ended: the answer is not coming
@@ -144,10 +150,10 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 		if !a.Collected || ctx.Err() != nil {
 			continue
 		}
-		// A review past its deadline keeps what its silent members last said, read before the write that settles them
+		// A review or peers ask past its deadline keeps what its silent members last said, read before the write that settles them
 		// (the write holds the store's one writer).
 		partials := map[string]string{}
-		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Deadline != nil && !now.Before(a.Deadline.AsTime()) {
+		if (a.Kind == v1.AskKind_ASK_KIND_REVIEW || a.Kind == v1.AskKind_ASK_KIND_PEERS) && a.Deadline != nil && !now.Before(a.Deadline.AsTime()) {
 			for _, m := range a.Members {
 				if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING || m.AgentId == "" {
 					continue
@@ -181,7 +187,7 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 				switch {
 				case member != nil && d.bootHeld(member.Id):
 					continue // lost in a machine restart and about to be resumed (or told lost: restart.go): not stopped on purpose
-				case member == nil || stopped(member) && member.PendingReopen == nil:
+				case member == nil || stopped(member) && member.PendingReopen == nil && !(m.Type == "exited" && !due): // an exited member marked for replacement is left to replaceStuckReviewers
 					if member != nil {
 						if rep, err := lastReport(tx.Reader, member); err != nil || rep != nil {
 							// It reported (an answer held, or a question): the report settles it, not this pass.
@@ -261,4 +267,31 @@ func (d *Daemon) settleReport(tx *store.Tx, c *collectRef, typ v1.MessageType, b
 	// The finishing message (if this was the last member) rings with the caller's other mail: SendMessage notifies it.
 	_, err := d.settleMember(tx, c.ask, c.idx, status, name, line, body)
 	return err
+}
+
+// recordSingleAnswer marks a single reviewer's member ANSWERED when it sends its `done` to the worker that asked it. A
+// single review is no collected round (its `done` rings the asker as an ordinary report), so nothing else settles its
+// member; `workerRoundsUsed` and `reviewedPR` read the status. The newest still-pending member of the agent wins (a
+// reviewer asked again has one ask per time).
+func recordSingleAnswer(tx *store.Tx, reviewer, caller *v1.Agent) error {
+	if reviewer.Role != v1.AgentRole_AGENT_ROLE_REVIEWER {
+		return nil
+	}
+	asks, err := tx.RunAsks(reviewer.RunId)
+	if err != nil {
+		return err
+	}
+	for i := len(asks) - 1; i >= 0; i-- {
+		a := asks[i]
+		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Collected || a.CallerId != caller.Id {
+			continue
+		}
+		for _, m := range a.Members {
+			if m.AgentId == reviewer.Id && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+				m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED, "done", "answered: its `done` came to you directly"
+				return tx.PutAsk(a)
+			}
+		}
+	}
+	return nil
 }
