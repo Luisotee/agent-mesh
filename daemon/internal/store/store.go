@@ -1218,6 +1218,13 @@ func (t *Tx) AddModelLimitHit(kind, model string, hitAt, resetsAt time.Time, tok
 	return err
 }
 
+// SetModelLimitHitTokens writes the tokens counted for a recorded hit (the count runs after the hit is stored).
+func (t *Tx) SetModelLimitHitTokens(kind, model string, hitAt time.Time, tokens int64) error {
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE model_limit_hits SET tokens_since_reset = ?
+		WHERE kind = ? AND model = ? AND hit_at = ?`, tokens, kind, model, nanos(hitAt))
+	return err
+}
+
 // PruneModelLimitHits drops free-model hits older than `before` (they are only shown for 7 days).
 func (t *Tx) PruneModelLimitHits(before time.Time) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM model_limit_hits WHERE hit_at < ?`, nanos(before))
