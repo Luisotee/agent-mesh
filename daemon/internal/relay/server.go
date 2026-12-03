@@ -3,7 +3,9 @@ package relay
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -54,6 +56,18 @@ type ServerConfig struct {
 	// three of the daemon's 25s pings), so a daemon whose link died silently is offline here instead of answering
 	// every client with a dial-back timeout until the kernel gives up on the socket.
 	ControlIdleTimeout time.Duration
+	// DisableMESH1 refuses the old preamble (`MESH1 <host_id> <token>`, which sends the token in the clear). The
+	// default keeps it, so an app or daemon from before MESH2 still connects (docs/relay.md, "MESH2").
+	DisableMESH1 bool
+	// MaxHandshakesPerSource caps the handshakes one source (an IPv4 address, an IPv6 /64) has open at once on the
+	// raw TCP listener (default 32); MaxHandshakes caps them all (default 1024).
+	MaxHandshakesPerSource int
+	MaxHandshakes          int
+	// FailLimit failed handshakes (a wrong token or a bad line) from one source within FailWindow hold it off for
+	// BlockFor (defaults 20, 1m, 1m).
+	FailLimit  int
+	FailWindow time.Duration
+	BlockFor   time.Duration
 }
 
 type pendingStream struct {
@@ -118,6 +132,25 @@ func (h *hostSession) acceptsToken(token string, now time.Time) bool {
 	return ok && (exp.IsZero() || !now.After(exp))
 }
 
+// acceptsMAC reports whether mac answers the challenge for any token in the host's live set. It checks every entry
+// (at most MaxClientTokens) with no early exit on a mismatch, and stops only at the first match.
+func (h *hostSession) acceptsMAC(hostID string, nonce []byte, mac string, now time.Time) bool {
+	h.tokensMu.Lock()
+	keys := make([][sha256.Size]byte, 0, len(h.tokens))
+	for k, exp := range h.tokens {
+		if exp.IsZero() || !now.After(exp) {
+			keys = append(keys, k)
+		}
+	}
+	h.tokensMu.Unlock()
+	for _, k := range keys {
+		if validPreambleMAC(k, hostID, nonce, mac) {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *hostSession) sendFrame(ctx context.Context, f *relayv1.ControlFrame) error {
 	b, err := proto.Marshal(f)
 	if err != nil {
@@ -136,6 +169,8 @@ type Server struct {
 	log *slog.Logger
 	now func() time.Time
 	mux *http.ServeMux
+
+	limits *handshakeLimiter
 
 	mu       sync.Mutex
 	hosts    map[string]*hostSession
@@ -170,8 +205,24 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	if cfg.ControlIdleTimeout == 0 {
 		cfg.ControlIdleTimeout = 90 * time.Second
 	}
+	if cfg.MaxHandshakesPerSource == 0 {
+		cfg.MaxHandshakesPerSource = 32
+	}
+	if cfg.MaxHandshakes == 0 {
+		cfg.MaxHandshakes = 1024
+	}
+	if cfg.FailLimit == 0 {
+		cfg.FailLimit = 20
+	}
+	if cfg.FailWindow == 0 {
+		cfg.FailWindow = time.Minute
+	}
+	if cfg.BlockFor == 0 {
+		cfg.BlockFor = time.Minute
+	}
 	s := &Server{
 		cfg:      cfg,
+		limits:   newHandshakeLimiter(cfg, cfg.Now),
 		log:      cfg.Logger,
 		now:      cfg.Now,
 		mux:      http.NewServeMux(),
@@ -262,27 +313,82 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 	setNoDelay(rawConn)
 	defer rawConn.Close()
 
-	_ = rawConn.SetReadDeadline(time.Now().Add(s.cfg.PreambleTimeout))
-	line, extra, err := readPreambleLine(rawConn, 512)
-	_ = rawConn.SetReadDeadline(time.Time{})
-	if err != nil {
-		writeTCPAbort(rawConn, "bad_request", err.Error())
-		return
-	}
-	parts := strings.Fields(line)
-	if len(parts) != 3 || parts[0] != "MESH1" {
-		writeTCPAbort(rawConn, "bad_request", "expected MESH1 <host_id> <token>")
-		return
-	}
-	hostID, tok := parts[1], parts[2]
-	if err := s.authorizeClient(hostID, tok); err != nil {
-		if errors.Is(err, errDaemonOffline) {
-			writeTCPAbort(rawConn, "offline", "daemon offline")
+	key := sourceKey(rawConn.RemoteAddr())
+	if ok, why := s.limits.admit(key); !ok {
+		if why == "blocked" {
+			writeTCPAbort(rawConn, "busy", "too many failed attempts: wait a minute")
 		} else {
-			writeTCPAbort(rawConn, "auth", "invalid relay token")
+			writeTCPAbort(rawConn, "busy", "too many connections")
 		}
 		return
 	}
+	released := false
+	failed := false
+	release := func() {
+		if !released {
+			released = true
+			s.limits.release(key, failed)
+		}
+	}
+	defer release()
+	fail := func(code, msg string) {
+		failed = code == "auth" || code == "bad_request"
+		writeTCPAbort(rawConn, code, msg)
+	}
+	readFailed := func(err error) {
+		failed = errors.Is(err, errPreambleTooLong)
+		writeTCPAbort(rawConn, "bad_request", err.Error())
+	}
+
+	// The whole handshake shares one deadline.
+	_ = rawConn.SetReadDeadline(time.Now().Add(s.cfg.PreambleTimeout))
+	line, extra, err := readPreambleLine(rawConn, 512)
+	if err != nil {
+		_ = rawConn.SetReadDeadline(time.Time{})
+		readFailed(err)
+		return
+	}
+	parts := strings.Fields(line)
+	var hostID string
+	switch {
+	case len(parts) == 2 && parts[0] == "MESH2":
+		hostID = parts[1]
+		if len(extra) > 0 {
+			_ = rawConn.SetReadDeadline(time.Time{})
+			fail("bad_request", "nothing may follow the MESH2 line until the challenge")
+			return
+		}
+		var err error
+		extra, err = s.challenge(rawConn, hostID)
+		_ = rawConn.SetReadDeadline(time.Time{})
+		if err != nil {
+			var ce *clientError
+			if errors.As(err, &ce) {
+				fail(ce.code, ce.msg)
+			}
+			return
+		}
+	case len(parts) == 3 && parts[0] == "MESH1" && !s.cfg.DisableMESH1:
+		_ = rawConn.SetReadDeadline(time.Time{})
+		hostID = parts[1]
+		if err := s.authorizeClient(hostID, parts[2]); err != nil {
+			if errors.Is(err, errDaemonOffline) {
+				fail("offline", "daemon offline")
+			} else {
+				fail("auth", "invalid relay token")
+			}
+			return
+		}
+	default:
+		_ = rawConn.SetReadDeadline(time.Time{})
+		msg := "expected MESH2 <host_id>"
+		if !s.cfg.DisableMESH1 {
+			msg = "expected MESH2 <host_id> or MESH1 <host_id> <token>"
+		}
+		fail("bad_request", msg)
+		return
+	}
+	release() // the handshake is over: the dial-back wait and the splice count against no limit
 
 	ps, err := s.openStream(ctx, hostID)
 	if err != nil {
@@ -315,7 +421,56 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 	Splice(ctx, clientConn, ps.conn)
 }
 
+// clientError is a handshake refusal that is told to the client as `ERR <code> <msg>`.
+type clientError struct{ code, msg string }
+
+func (e *clientError) Error() string { return e.code + ": " + e.msg }
+
+// challenge runs the rest of the MESH2 handshake on conn (docs/relay.md, "MESH2"): the relay sends a fresh nonce,
+// the client answers with an HMAC of it keyed by its token's hash, and only then does the relay ask for a dial-back.
+// It returns any bytes the client sent behind its answer. The read deadline is the caller's.
+func (s *Server) challenge(conn net.Conn, hostID string) ([]byte, error) {
+	s.mu.Lock()
+	sess := s.hosts[hostID]
+	s.mu.Unlock()
+	if sess == nil {
+		return nil, &clientError{"offline", "daemon offline"}
+	}
+	nonce := make([]byte, 32)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, &clientError{"unavailable", "no randomness"}
+	}
+	_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	_, err := fmt.Fprintf(conn, "CHAL %s\n", base64.RawURLEncoding.EncodeToString(nonce))
+	_ = conn.SetWriteDeadline(time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	line, extra, err := readPreambleLine(conn, 512)
+	if err != nil {
+		if errors.Is(err, errPreambleTooLong) {
+			return nil, &clientError{"bad_request", err.Error()}
+		}
+		return nil, &clientError{"io", err.Error()}
+	}
+	mac, ok := strings.CutPrefix(line, "AUTH ")
+	if !ok || strings.ContainsAny(mac, " \t") {
+		return nil, &clientError{"bad_request", "expected AUTH <mac>"}
+	}
+	if err := s.authorizeClientMAC(hostID, nonce, mac); err != nil {
+		if errors.Is(err, errDaemonOffline) {
+			return nil, &clientError{"offline", "daemon offline"}
+		}
+		return nil, &clientError{"auth", "invalid relay token"}
+	}
+	return extra, nil
+}
+
 var errBadClientToken = errors.New("invalid relay token")
+
+// errPreambleTooLong is a handshake line past its limit: the one read failure that counts as a bad attempt (a client
+// that drops or stalls is the limiter's open-handshake cap, not its failure count).
+var errPreambleTooLong = errors.New("preamble line too long")
 
 // authorizeClient checks a client's relay token for hostID before any dial-back is asked for. A daemon that
 // gives its devices' tokens is held to them; one that doesn't (an older daemon) to the host-wide token.
@@ -334,6 +489,27 @@ func (s *Server) authorizeClient(hostID, tok string) error {
 		return errBadClientToken
 	}
 	if ValidClientToken(s.cfg.Secret, hostID, tok) {
+		return nil
+	}
+	return errBadClientToken
+}
+
+// authorizeClientMAC is authorizeClient for a MESH2 answer: the MAC must match the hash of one token the host
+// accepts (every live entry of a device-token host's set, else the host-wide token's hash).
+func (s *Server) authorizeClientMAC(hostID string, nonce []byte, mac string) error {
+	s.mu.Lock()
+	sess := s.hosts[hostID]
+	s.mu.Unlock()
+	if sess == nil {
+		return errDaemonOffline
+	}
+	if !sess.deviceTokens {
+		if validPreambleMAC(PreambleMACKey(ClientToken(s.cfg.Secret, hostID)), hostID, nonce, mac) {
+			return nil
+		}
+		return errBadClientToken
+	}
+	if sess.acceptsMAC(hostID, nonce, mac, s.now()) {
 		return nil
 	}
 	return errBadClientToken
@@ -369,7 +545,7 @@ func readPreambleLine(r io.Reader, maxBytes int) (string, []byte, error) {
 			return "", nil, err
 		}
 	}
-	return "", nil, errors.New("preamble line too long")
+	return "", nil, errPreambleTooLong
 }
 
 func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {

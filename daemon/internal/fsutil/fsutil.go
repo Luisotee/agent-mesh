@@ -88,12 +88,23 @@ func (l *Lock) Release() {
 
 // ReadSecret reads a secret file, refusing one that others can read. An empty file (a crash while it was first
 // written) reads as missing, so it is made again.
-func ReadSecret(path string) (string, error) {
+func ReadSecret(path string) (string, error) { return readSecret(path, false) }
+
+// ReadCredential is ReadSecret for a file in a systemd credentials directory (`LoadCredential=`, the unit's
+// $CREDENTIALS_DIRECTORY): the service manager makes it readable to the unit's user through its group, so a group read
+// bit (mode 0440, 0640) is accepted. A group write bit, or any bit for others, is still refused.
+func ReadCredential(path string) (string, error) { return readSecret(path, true) }
+
+func readSecret(path string, groupRead bool) (string, error) {
 	st, err := os.Stat(path)
 	if err != nil {
 		return "", err
 	}
-	if st.Mode().Perm()&0o077 != 0 {
+	deny := os.FileMode(0o077)
+	if groupRead {
+		deny = 0o037
+	}
+	if st.Mode().Perm()&deny != 0 {
 		return "", fmt.Errorf("%s is readable by others (mode %v): refusing it", path, st.Mode().Perm())
 	}
 	b, err := os.ReadFile(path)

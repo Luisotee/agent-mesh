@@ -1903,6 +1903,11 @@ message HelloResponse {
   // empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
   // offers every CLI the host has tiers for.
   repeated string clis = 9;
+  // The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+  // agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+  // host has no relay, or the caller may not see it.
+  string relay_url = 10;
+  string relay_tcp = 11;
 }
 
 message StartRunRequest {

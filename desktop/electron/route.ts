@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import http from 'node:http'
 import net from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -157,7 +157,17 @@ function pinned(pin: string, to: { host?: string; port?: number; socket?: net.So
   })
 }
 
-/** The relay's preamble (docs/relay.md): `MESH1 <host> <token>\n`, then `OK\n`, after which the socket is the host's. */
+/**
+ * The relay's MESH2 preamble (docs/relay.md): `MESH2 <host>\n`, the relay's `CHAL <nonce>\n`, our `AUTH <mac>\n` (an
+ * HMAC over the nonce keyed by the SHA-256 of the relay token, so the token itself never crosses the wire), then
+ * `OK\n`, after which the socket is the host's. There is no fallback to the old MESH1 line, which sends the token in
+ * the clear.
+ */
+export function relayMac(token: string, hostId: string, nonce: Buffer): string {
+  const key = createHash('sha256').update(token).digest()
+  return createHmac('sha256', key).update(`agentmesh-relay-v2\0${hostId}\0`).update(nonce).digest('base64url')
+}
+
 function throughRelay(route: Route): Promise<net.Socket> {
   const r = route.relay!
   return new Promise((resolve, reject) => {
@@ -165,6 +175,7 @@ function throughRelay(route: Route): Promise<net.Socket> {
     raw.setNoDelay(true)
     const timer = setTimeout(() => raw.destroy(new RouteError('unreachable', 'the relay did not answer in time')), RELAY_TIMEOUT_MS)
     let buf = Buffer.alloc(0)
+    let sentAuth = false
     const done = (err?: Error) => {
       clearTimeout(timer)
       raw.off('data', onData)
@@ -175,6 +186,15 @@ function throughRelay(route: Route): Promise<net.Socket> {
       }
     }
     const onError = (e: Error) => done(e instanceof RouteError ? e : fail(e, 'the relay'))
+    const refuse = (line: string) => {
+      const [, code = '', ...msg] = /^ERR\s/.test(line) ? line.split(' ') : ['', '']
+      const text = msg.join(' ') || line
+      if (code === 'bad_request' && /expected MESH1/.test(text)) {
+        done(new RouteError('failed', 'the relay is older than this app (it does not speak MESH2): update mesh-relay'))
+        return
+      }
+      done(new RouteError(code === 'offline' || code === 'timeout' || code === 'unavailable' || code === 'busy' ? 'unreachable' : code === 'auth' ? 'refused' : 'failed', `the relay says: ${text}`))
+    }
     const onData = (chunk: Buffer) => {
       buf = Buffer.concat([buf, chunk])
       const nl = buf.indexOf(0x0a)
@@ -184,10 +204,20 @@ function throughRelay(route: Route): Promise<net.Socket> {
       }
       const line = buf.subarray(0, nl).toString('latin1').trim()
       const rest = buf.subarray(nl + 1)
+      if (!sentAuth) {
+        // The relay's challenge, and nothing may follow it until our answer.
+        const m = /^CHAL ([A-Za-z0-9_-]{22,86})$/.exec(line)
+        if (!m || rest.length) {
+          refuse(line)
+          return
+        }
+        sentAuth = true
+        buf = Buffer.alloc(0)
+        raw.write(`AUTH ${relayMac(r.token, route.hostId, Buffer.from(m[1]!, 'base64url'))}\n`)
+        return
+      }
       if (line !== 'OK') {
-        const [, code = '', ...msg] = /^ERR\s/.test(line) ? line.split(' ') : ['', '']
-        const text = msg.join(' ') || line
-        done(new RouteError(code === 'offline' || code === 'timeout' || code === 'unavailable' || code === 'busy' ? 'unreachable' : code === 'auth' ? 'refused' : 'failed', `the relay says: ${text}`))
+        refuse(line)
         return
       }
       done()
@@ -196,7 +226,7 @@ function throughRelay(route: Route): Promise<net.Socket> {
       if (rest.length) raw.unshift(rest)
       resolve(raw)
     }
-    raw.once('connect', () => raw.write(`MESH1 ${route.hostId} ${r.token}\n`))
+    raw.once('connect', () => raw.write(`MESH2 ${route.hostId}\n`))
     raw.on('data', onData)
     raw.on('error', onError)
   })

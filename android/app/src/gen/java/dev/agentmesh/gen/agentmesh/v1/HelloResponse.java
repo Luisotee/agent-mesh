@@ -20,6 +20,8 @@ public  final class HelloResponse extends
     version_ = "";
     capabilities_ = emptyProtobufList();
     clis_ = emptyProtobufList();
+    relayUrl_ = "";
+    relayTcp_ = "";
   }
   private int bitField0_;
   public static final int DAEMON_ID_FIELD_NUMBER = 1;
@@ -662,6 +664,130 @@ public  final class HelloResponse extends
     checkByteStringIsUtf8(value);
     ensureClisIsMutable();
     clis_.add(value.toStringUtf8());
+  }
+
+  public static final int RELAY_URL_FIELD_NUMBER = 10;
+  private java.lang.String relayUrl_;
+  /**
+   * <pre>
+   * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+   * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+   * host has no relay, or the caller may not see it.
+   * </pre>
+   *
+   * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+   * @return The relayUrl.
+   */
+  @java.lang.Override
+  public java.lang.String getRelayUrl() {
+    return relayUrl_;
+  }
+  /**
+   * <pre>
+   * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+   * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+   * host has no relay, or the caller may not see it.
+   * </pre>
+   *
+   * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+   * @return The bytes for relayUrl.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRelayUrlBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(relayUrl_);
+  }
+  /**
+   * <pre>
+   * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+   * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+   * host has no relay, or the caller may not see it.
+   * </pre>
+   *
+   * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+   * @param value The relayUrl to set.
+   */
+  private void setRelayUrl(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    relayUrl_ = value;
+  }
+  /**
+   * <pre>
+   * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+   * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+   * host has no relay, or the caller may not see it.
+   * </pre>
+   *
+   * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+   */
+  private void clearRelayUrl() {
+
+    relayUrl_ = getDefaultInstance().getRelayUrl();
+  }
+  /**
+   * <pre>
+   * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+   * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+   * host has no relay, or the caller may not see it.
+   * </pre>
+   *
+   * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+   * @param value The bytes for relayUrl to set.
+   */
+  private void setRelayUrlBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    relayUrl_ = value.toStringUtf8();
+
+  }
+
+  public static final int RELAY_TCP_FIELD_NUMBER = 11;
+  private java.lang.String relayTcp_;
+  /**
+   * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+   * @return The relayTcp.
+   */
+  @java.lang.Override
+  public java.lang.String getRelayTcp() {
+    return relayTcp_;
+  }
+  /**
+   * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+   * @return The bytes for relayTcp.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRelayTcpBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(relayTcp_);
+  }
+  /**
+   * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+   * @param value The relayTcp to set.
+   */
+  private void setRelayTcp(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    relayTcp_ = value;
+  }
+  /**
+   * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+   */
+  private void clearRelayTcp() {
+
+    relayTcp_ = getDefaultInstance().getRelayTcp();
+  }
+  /**
+   * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+   * @param value The bytes for relayTcp to set.
+   */
+  private void setRelayTcpBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    relayTcp_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HelloResponse parseFrom(
@@ -1418,6 +1544,134 @@ public  final class HelloResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+     * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+     * host has no relay, or the caller may not see it.
+     * </pre>
+     *
+     * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+     * @return The relayUrl.
+     */
+    @java.lang.Override
+    public java.lang.String getRelayUrl() {
+      return instance.getRelayUrl();
+    }
+    /**
+     * <pre>
+     * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+     * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+     * host has no relay, or the caller may not see it.
+     * </pre>
+     *
+     * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+     * @return The bytes for relayUrl.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRelayUrlBytes() {
+      return instance.getRelayUrlBytes();
+    }
+    /**
+     * <pre>
+     * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+     * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+     * host has no relay, or the caller may not see it.
+     * </pre>
+     *
+     * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+     * @param value The relayUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayUrl(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRelayUrl(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+     * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+     * host has no relay, or the caller may not see it.
+     * </pre>
+     *
+     * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRelayUrl() {
+      copyOnWrite();
+      instance.clearRelayUrl();
+      return this;
+    }
+    /**
+     * <pre>
+     * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+     * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+     * host has no relay, or the caller may not see it.
+     * </pre>
+     *
+     * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+     * @param value The bytes for relayUrl to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayUrlBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRelayUrlBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+     * @return The relayTcp.
+     */
+    @java.lang.Override
+    public java.lang.String getRelayTcp() {
+      return instance.getRelayTcp();
+    }
+    /**
+     * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+     * @return The bytes for relayTcp.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRelayTcpBytes() {
+      return instance.getRelayTcpBytes();
+    }
+    /**
+     * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+     * @param value The relayTcp to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayTcp(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRelayTcp(value);
+      return this;
+    }
+    /**
+     * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRelayTcp() {
+      copyOnWrite();
+      instance.clearRelayTcp();
+      return this;
+    }
+    /**
+     * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+     * @param value The bytes for relayTcp to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRelayTcpBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRelayTcpBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HelloResponse)
   }
   @java.lang.Override
@@ -1444,11 +1698,13 @@ public  final class HelloResponse extends
             "actor_",
             "serverTime_",
             "clis_",
+            "relayUrl_",
+            "relayTcp_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\u1009" +
-              "\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009\u0002\t\u021a" +
-              "";
+              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u1009\u0000\u0004\u0004\u0005\u0208\u0006\u021a\u0007\u1009\u0001\b\u1009" +
+              "\u0002\t\u021a\n\u0208\u000b\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

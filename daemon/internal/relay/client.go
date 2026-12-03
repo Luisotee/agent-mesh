@@ -3,6 +3,7 @@ package relay
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -25,6 +26,8 @@ var (
 	ErrAuth = errors.New("relay rejected client token")
 	// ErrOffline means the target daemon is not connected to the relay.
 	ErrOffline = errors.New("daemon offline on relay")
+	// ErrRelayTooOld means the relay does not speak MESH2: it is older than this client, so update mesh-relay first.
+	ErrRelayTooOld = errors.New("the relay is older than this client (it does not speak MESH2): update mesh-relay")
 	// ErrTimeout means the daemon did not dial back in time.
 	ErrTimeout = errors.New("relay dial-back timed out")
 )
@@ -47,11 +50,35 @@ func DialRelayTCP(ctx context.Context, relayTCPAddr, hostID, clientToken, certFi
 		}
 	}()
 
+	// MESH2 (docs/relay.md): the relay sends a nonce and the client answers with an HMAC keyed by its token's hash, so
+	// the token is never on the wire. There is no fallback to MESH1: that sends the token in the clear, and a relay
+	// that wanted it could just say it speaks nothing else.
+	if strings.ContainsAny(hostID, " \t\r\n") || hostID == "" || strings.ContainsAny(clientToken, " \t\r\n") || clientToken == "" {
+		return nil, errors.New("the host id or relay token holds characters the relay protocol can't carry")
+	}
 	_ = raw.SetDeadline(time.Now().Add(15 * time.Second))
-	if _, err := fmt.Fprintf(raw, "MESH1 %s %s\n", hostID, clientToken); err != nil {
+	if _, err := fmt.Fprintf(raw, "MESH2 %s\n", hostID); err != nil {
 		return nil, err
 	}
 	line, extra, err := readPreambleLine(raw, 512)
+	if err != nil {
+		return nil, fmt.Errorf("relay handshake: %w", err)
+	}
+	if len(extra) > 0 {
+		return nil, errors.New("relay handshake: unexpected bytes behind the challenge")
+	}
+	nonceText, isChal := strings.CutPrefix(line, "CHAL ")
+	if !isChal {
+		return nil, parseRelayError(line)
+	}
+	nonce, err := base64.RawURLEncoding.DecodeString(nonceText)
+	if err != nil || len(nonce) < 16 {
+		return nil, errors.New("relay handshake: bad challenge")
+	}
+	if _, err := fmt.Fprintf(raw, "AUTH %s\n", PreambleMAC(clientToken, hostID, nonce)); err != nil {
+		return nil, err
+	}
+	line, extra, err = readPreambleLine(raw, 512)
 	if err != nil {
 		return nil, fmt.Errorf("relay handshake: %w", err)
 	}
@@ -77,6 +104,9 @@ func parseRelayError(line string) error {
 		return fmt.Errorf("unexpected relay response %q", line)
 	}
 	code, msg, _ := strings.Cut(rest, " ")
+	if code == "bad_request" && strings.Contains(msg, "expected MESH1") {
+		return ErrRelayTooOld
+	}
 	switch code {
 	case "auth":
 		return fmt.Errorf("%w: %s", ErrAuth, msg)

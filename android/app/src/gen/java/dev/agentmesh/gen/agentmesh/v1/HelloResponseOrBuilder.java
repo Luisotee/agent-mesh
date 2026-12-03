@@ -196,4 +196,40 @@ public interface HelloResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getClisBytes(int index);
+
+  /**
+   * <pre>
+   * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+   * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+   * host has no relay, or the caller may not see it.
+   * </pre>
+   *
+   * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+   * @return The relayUrl.
+   */
+  java.lang.String getRelayUrl();
+  /**
+   * <pre>
+   * The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+   * agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+   * host has no relay, or the caller may not see it.
+   * </pre>
+   *
+   * <code>string relay_url = 10 [json_name = "relayUrl"];</code>
+   * @return The bytes for relayUrl.
+   */
+  com.google.protobuf.ByteString
+      getRelayUrlBytes();
+
+  /**
+   * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+   * @return The relayTcp.
+   */
+  java.lang.String getRelayTcp();
+  /**
+   * <code>string relay_tcp = 11 [json_name = "relayTcp"];</code>
+   * @return The bytes for relayTcp.
+   */
+  com.google.protobuf.ByteString
+      getRelayTcpBytes();
 }

@@ -274,7 +274,12 @@ type HelloResponse struct {
 	// that order. A client offers these for a new agent. A daemon that says so has the `clis` capability, and then an
 	// empty list means none is installed; without the capability (an older daemon) the list says nothing and a client
 	// offers every CLI the host has tiers for.
-	Clis          []string `protobuf:"bytes,9,rep,name=clis,proto3" json:"clis,omitempty"`
+	Clis []string `protobuf:"bytes,9,rep,name=clis,proto3" json:"clis,omitempty"`
+	// The relay this host uses now (`--relay-url`, `--relay-tcp`), told to a paired device or host link only (never to an
+	// agent): a link or app that holds another relay address, because the relay moved, switches to it. Empty when the
+	// host has no relay, or the caller may not see it.
+	RelayUrl      string `protobuf:"bytes,10,opt,name=relay_url,json=relayUrl,proto3" json:"relay_url,omitempty"`
+	RelayTcp      string `protobuf:"bytes,11,opt,name=relay_tcp,json=relayTcp,proto3" json:"relay_tcp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -370,6 +375,20 @@ func (x *HelloResponse) GetClis() []string {
 		return x.Clis
 	}
 	return nil
+}
+
+func (x *HelloResponse) GetRelayUrl() string {
+	if x != nil {
+		return x.RelayUrl
+	}
+	return ""
+}
+
+func (x *HelloResponse) GetRelayTcp() string {
+	if x != nil {
+		return x.RelayTcp
+	}
+	return ""
 }
 
 type StartRunRequest struct {
@@ -12458,7 +12477,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x17agentmesh/v1/mesh.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\x1a\x16agentmesh/v1/ask.proto\x1a\x17agentmesh/v1/bugs.proto\x1a\x17agentmesh/v1/chat.proto\x1a\x1bagentmesh/v1/commands.proto\x1a\x1aagentmesh/v1/context.proto\x1a\x1bagentmesh/v1/guidance.proto\x1a\x1cagentmesh/v1/knowledge.proto\x1a\x1aagentmesh/v1/options.proto\x1a\x19agentmesh/v1/plugin.proto\x1a\x15agentmesh/v1/pr.proto\x1a\x19agentmesh/v1/report.proto\x1a\x1bagentmesh/v1/schedule.proto\x1a\x1aagentmesh/v1/secrets.proto\x1a\x18agentmesh/v1/tools.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
 	"\fHelloRequest\x12\x16\n" +
 	"\x06client\x18\x01 \x01(\tR\x06client\x12)\n" +
-	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xed\x02\n" +
+	"\x10protocol_version\x18\x02 \x01(\x05R\x0fprotocolVersion\"\xa7\x03\n" +
 	"\rHelloResponse\x12\x1b\n" +
 	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\x12\x1f\n" +
 	"\vinstance_id\x18\x02 \x01(\tR\n" +
@@ -12471,7 +12490,10 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05actor\x18\a \x01(\v2\x13.agentmesh.v1.ActorR\x05actor\x12;\n" +
 	"\vserver_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"serverTime\x12\x12\n" +
-	"\x04clis\x18\t \x03(\tR\x04clis\"\xac\x01\n" +
+	"\x04clis\x18\t \x03(\tR\x04clis\x12\x1b\n" +
+	"\trelay_url\x18\n" +
+	" \x01(\tR\brelayUrl\x12\x1b\n" +
+	"\trelay_tcp\x18\v \x01(\tR\brelayTcp\"\xac\x01\n" +
 	"\x0fStartRunRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x125\n" +

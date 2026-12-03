@@ -115,6 +115,14 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
         commit(Stash(stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(daemonId = daemonId)) else it }))
     }
 
+    /** The host moved its relay and said so (`Hello`): keep the new address; the pin and tokens stay. Used at the next connection. */
+    fun setRelayTcp(id: String, relayTcp: String) = synchronized(lock) {
+        val cur = stash.hosts.firstOrNull { it.host.id == id } ?: return@synchronized
+        if (cur.host.routes.none { it is Route.Relay && it.relayTcp != relayTcp }) return@synchronized
+        val routes = cur.host.routes.map { if (it is Route.Relay) it.copy(relayTcp = relayTcp) else it }
+        commit(Stash(stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(routes = routes)) else it }))
+    }
+
     fun remove(id: String) = synchronized(lock) {
         commit(Stash(stash.hosts.filterNot { it.host.id == id }))
     }
