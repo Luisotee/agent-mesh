@@ -97,6 +97,7 @@ class RecordingService : Service() {
         }
         RecordingHub.update { RecState(RecState.Phase.Recording, hostId, startedAt) }
         val dir = File(cacheDir, "recordings/$id").apply { mkdirs() }
+        val closing = java.util.concurrent.atomic.AtomicBoolean(false)
         val uploads = Channel<Segment>(Channel.UNLIMITED)
         val uploader = scope.launch {
             for (s in uploads) {
@@ -107,7 +108,6 @@ class RecordingService : Service() {
         val mic = MicRecorder(this)
         var index = 0
         var sent = 0 // segments with audio
-        val closing = java.util.concurrent.atomic.AtomicBoolean(false)
         var error = ""
         try {
             var last = false
