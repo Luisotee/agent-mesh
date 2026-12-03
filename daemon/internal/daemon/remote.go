@@ -282,7 +282,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	about, _ := spawnAbout(m, role, run)
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: m.Kind, Model: m.Model, Effort: m.Effort,
-		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Security: m.Security,
+		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Security: m.Security, Title: capTitle(m.Title),
 		Profile: m.Profile, ExecProfile: m.ExecProfile, Task: m.Task, Meta: m.Meta,
 	}))
 	if err != nil {
@@ -338,7 +338,7 @@ func mirrorOf(runID string, h *v1.Host, actor *v1.Actor, a *v1.Agent, now time.T
 	m := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: a.Name, Role: a.Role, Kind: a.Kind,
 		Repo: a.Repo, Branch: a.Branch, Model: a.Model, Effort: a.Effort, Tier: a.Tier, ExecTier: a.ExecTier,
 		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, Plain: a.Plain,
-		Mcp: a.Mcp, About: a.About, AboutSource: a.AboutSource, HostId: h.Id, RemoteId: a.Id, Security: a.Security,
+		Mcp: a.Mcp, About: a.About, AboutSource: a.AboutSource, Title: a.Title, HostId: h.Id, RemoteId: a.Id, Security: a.Security,
 		CreatedAt: a.CreatedAt, LastActivity: a.LastActivity}
 	if m.CreatedAt == nil {
 		m.CreatedAt = tsOf(now)

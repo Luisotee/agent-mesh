@@ -112,7 +112,7 @@ private fun afterBuild(pr: PullRequest): Pair<Int, String> = when {
 private fun rowOf(a: OverviewAgent, repo: String): PipelineRow {
     val stage = stageOfOverview(a.stage)
     val pr = prOf(a, stage)
-    val title = shortName(a.name, repo)
+    val title = shortName(a.name, repo, a.title)
     fun row(change: Boolean, steps: List<String>, at: Int, tone: Tone, word: String, doing: String, rank: Int) =
         PipelineRow(a.agentId, title, a.about, change, steps, at, tone, word, doing, pr, stage == Stage.Needs, rank)
     if (pr?.state == "merged") return row(true, CHANGE_STEPS, CHANGE_STEPS.size, Tone.Merged, "Merged", "#${pr.number} merged", 5)
