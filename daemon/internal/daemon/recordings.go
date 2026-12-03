@@ -1,0 +1,621 @@
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+)
+
+// Recordings: a long capture (a meeting, an interview, a note) the client sends in segments as it goes. Each segment
+// is transcribed as it arrives and its audio deleted at once, so audio lives for minutes, never for the whole
+// meeting. When the client finishes it, the host merges the segments into one transcript, picks the project the
+// recording is about (recording_pick.go) and opens a plain agent there that interprets it.
+//
+// The state is a folder per recording, no database: <state>/recordings/<id>/meta.json, with the audio of a segment
+// not yet transcribed beside it. A finished recording's folder is deleted once its transcript is in the run's own
+// folder (runs/<run>/recordings/<id>/transcript.md, removed with the run).
+
+var recordingID = regexp.MustCompile(`^r[a-z0-9]{6,20}$`)
+
+const (
+	recordingRetries = 3
+	// noSpeechProb is the chance above which a timed stretch counts as silence: a service often "hears" a phrase of
+	// its own ("Thank you.") on a track with nobody talking.
+	noSpeechProb = 0.6
+	// speakerGap joins two lines of one speaker that follow each other within this many seconds.
+	speakerGap = 6.0
+)
+
+// recSeg is one segment of one track.
+type recSeg struct {
+	Track    int32   `json:"track"`
+	Index    int32   `json:"index"`
+	StartMs  int64   `json:"start_ms"`
+	Name     string  `json:"name"`
+	Audio    string  `json:"audio,omitempty"` // the file in the recording's folder, until it is transcribed
+	Done     bool    `json:"done,omitempty"`
+	Failed   bool    `json:"failed,omitempty"`
+	Attempts int     `json:"attempts,omitempty"`
+	Err      string  `json:"err,omitempty"`
+	Spoken   *spoken `json:"spoken,omitempty"`
+}
+
+type recMeta struct {
+	ID         string             `json:"id"`
+	Title      string             `json:"title"`
+	Tracks     []int32            `json:"tracks"`
+	StartedAt  time.Time          `json:"started_at"`
+	Finished   bool               `json:"finished"`
+	Err        string             `json:"err,omitempty"`
+	Segs       map[string]*recSeg `json:"segs"`
+	RunID      string             `json:"run_id,omitempty"`
+	AgentID    string             `json:"agent_id,omitempty"`
+	OpenedIn   string             `json:"opened_in,omitempty"`
+	OpenedWhy  string             `json:"opened_why,omitempty"`
+	lastActive time.Time
+}
+
+func segKey(track, index int32) string { return fmt.Sprintf("%d-%d", track, index) }
+
+func (d *Daemon) recordingsDir() string { return filepath.Join(d.paths.Dir, "recordings") }
+
+func (d *Daemon) recordingDir(id string) string { return filepath.Join(d.recordingsDir(), id) }
+
+// isRecordingsFolder says whether a path is the scratch repo recordings open in when no project fits.
+func (d *Daemon) isRecordingsFolder(p string) bool {
+	return sameDir(p, d.recordingsRepoDir())
+}
+
+func (d *Daemon) recordingsRepoDir() string { return filepath.Join(d.paths.Dir, "recordings-project") }
+
+func checkRecordingID(id string) error {
+	if !recordingID.MatchString(id) {
+		return invalid("%q is not a recording's id (`mesh recordings`)", id)
+	}
+	return nil
+}
+
+// recLoad reads a recording's meta. The caller holds recMu.
+func (d *Daemon) recLoad(id string) (*recMeta, error) {
+	raw, err := os.ReadFile(filepath.Join(d.recordingDir(id), "meta.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, notFound("no recording %q (`mesh recordings`): it was finished and opened, or discarded", id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	m := &recMeta{}
+	if err := json.Unmarshal(raw, m); err != nil {
+		return nil, fmt.Errorf("recording %s: unreadable meta: %w", id, err)
+	}
+	if m.Segs == nil {
+		m.Segs = map[string]*recSeg{}
+	}
+	return m, nil
+}
+
+// recSave writes the meta atomically. The caller holds recMu.
+func (d *Daemon) recSave(m *recMeta) error {
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return fsutil.WriteAtomic(filepath.Join(d.recordingDir(m.ID), "meta.json"), raw, 0o600)
+}
+
+// recView is a recording as the API shows it.
+func recView(m *recMeta) *v1.Recording {
+	out := &v1.Recording{Id: m.ID, Title: m.Title, StartedAt: timestamppb.New(m.StartedAt), RunId: m.RunID, AgentId: m.AgentID,
+		OpenedIn: m.OpenedIn, OpenedWhy: m.OpenedWhy, Error: m.Err}
+	for _, t := range m.Tracks {
+		out.Tracks = append(out.Tracks, v1.RecordingTrack(t))
+	}
+	pending := 0
+	var firstErr string
+	for _, s := range m.Segs {
+		out.Segments++
+		switch {
+		case s.Done:
+			out.Transcribed++
+		case s.Failed:
+			out.Failed++
+			if firstErr == "" || s.Err < firstErr {
+				firstErr = s.Err
+			}
+		default:
+			pending++
+		}
+	}
+	switch {
+	case m.RunID != "":
+		out.State = v1.RecordingState_RECORDING_STATE_DONE
+	case out.Failed > 0 && pending == 0:
+		out.State = v1.RecordingState_RECORDING_STATE_FAILED
+		if out.Error == "" {
+			out.Error = firstErr
+		}
+	case m.Finished && m.Err != "" && pending == 0:
+		out.State = v1.RecordingState_RECORDING_STATE_FAILED
+	case m.Finished:
+		out.State = v1.RecordingState_RECORDING_STATE_TRANSCRIBING
+	default:
+		out.State = v1.RecordingState_RECORDING_STATE_RECORDING
+	}
+	return out
+}
+
+// StartRecording makes a recording's folder.
+func (d *Daemon) StartRecording(ctx context.Context, req *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error) {
+	m := &recMeta{ID: ids.New("r", 10), Title: strings.TrimSpace(req.Msg.Title), StartedAt: d.now(), Segs: map[string]*recSeg{}}
+	if len([]rune(m.Title)) > 120 {
+		return nil, invalid("the title is at most 120 characters")
+	}
+	for _, t := range req.Msg.Tracks {
+		if t == v1.RecordingTrack_RECORDING_TRACK_UNSPECIFIED {
+			return nil, invalid("a track is mic, system or mixed")
+		}
+		m.Tracks = append(m.Tracks, int32(t))
+	}
+	if len(m.Tracks) == 0 {
+		m.Tracks = []int32{int32(v1.RecordingTrack_RECORDING_TRACK_MIC)}
+	}
+	out := &v1.StartRecordingResponse{}
+	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceStartRecordingProcedure, out, func(*store.Tx) error {
+		d.recMu.Lock()
+		defer d.recMu.Unlock()
+		if err := os.MkdirAll(d.recordingDir(m.ID), 0o700); err != nil {
+			return err
+		}
+		out.Recording = recView(m)
+		return d.recSave(m)
+	}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+// AddRecordingSegment stores a segment's audio and has it transcribed. A segment sent again replaces the one with its
+// number (a client's retry after a lost answer).
+func (d *Daemon) AddRecordingSegment(ctx context.Context, req *connect.Request[v1.AddRecordingSegmentRequest]) (*connect.Response[v1.AddRecordingSegmentResponse], error) {
+	m := req.Msg
+	if err := checkRecordingID(m.Id); err != nil {
+		return nil, err
+	}
+	switch {
+	case len(m.Data) == 0:
+		return nil, invalid("the segment is empty")
+	case len(m.Data) > maxVoiceAudio:
+		return nil, invalid("a segment is at most 10 MB: cut the recording into shorter segments")
+	case m.Index < 0 || m.StartMs < 0:
+		return nil, invalid("a segment's index and start are not negative")
+	}
+	ext := strings.ToLower(fileExt(m.Name))
+	if _, ok := audioExt[ext]; !ok {
+		ext = ".webm"
+	}
+	out := &v1.AddRecordingSegmentResponse{}
+	if _, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAddRecordingSegmentProcedure, out, func(*store.Tx) error {
+		d.recMu.Lock()
+		defer d.recMu.Unlock()
+		rec, err := d.recLoad(m.Id)
+		if err != nil {
+			return err
+		}
+		if rec.Finished {
+			return connect.NewError(connect.CodeFailedPrecondition, errors.New("this recording is finished: start another"))
+		}
+		known := false
+		for _, t := range rec.Tracks {
+			known = known || t == int32(m.Track)
+		}
+		if !known {
+			return invalid("this recording has no %s track", strings.ToLower(strings.TrimPrefix(m.Track.String(), "RECORDING_TRACK_")))
+		}
+		key := segKey(int32(m.Track), m.Index)
+		if old := rec.Segs[key]; old != nil && old.Audio != "" {
+			_ = os.Remove(filepath.Join(d.recordingDir(rec.ID), old.Audio))
+		}
+		file := fmt.Sprintf("seg-%s%s", key, ext)
+		if err := fsutil.WriteAtomic(filepath.Join(d.recordingDir(rec.ID), file), m.Data, 0o600); err != nil {
+			return err
+		}
+		rec.Segs[key] = &recSeg{Track: int32(m.Track), Index: m.Index, StartMs: m.StartMs, Name: file, Audio: file}
+		if err := d.recSave(rec); err != nil {
+			return err
+		}
+		out.Recording = recView(rec)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	d.recordingKick(m.Id)
+	return connect.NewResponse(out), nil
+}
+
+// FinishRecording ends the capture. Segments that failed are tried again, and once every one is transcribed the host
+// merges the transcript and opens the agent.
+func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.FinishRecordingRequest]) (*connect.Response[v1.FinishRecordingResponse], error) {
+	if err := checkRecordingID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	out := &v1.FinishRecordingResponse{}
+	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceFinishRecordingProcedure, out, func(*store.Tx) error {
+		d.recMu.Lock()
+		defer d.recMu.Unlock()
+		rec, err := d.recLoad(req.Msg.Id)
+		if err != nil {
+			return err
+		}
+		rec.Finished, rec.Err = true, ""
+		for _, s := range rec.Segs {
+			if s.Failed && s.Audio != "" {
+				s.Failed, s.Attempts, s.Err = false, 0, ""
+			}
+		}
+		if err := d.recSave(rec); err != nil {
+			return err
+		}
+		out.Recording = recView(rec)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	d.recordingKick(req.Msg.Id)
+	return connect.NewResponse(out), nil
+}
+
+// DiscardRecording deletes a recording and everything kept of it.
+func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.DiscardRecordingRequest]) (*connect.Response[v1.DiscardRecordingResponse], error) {
+	if err := checkRecordingID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	out := &v1.DiscardRecordingResponse{}
+	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDiscardRecordingProcedure, out, func(*store.Tx) error {
+		d.recMu.Lock()
+		defer d.recMu.Unlock()
+		if _, err := d.recLoad(req.Msg.Id); err != nil {
+			return err
+		}
+		return os.RemoveAll(d.recordingDir(req.Msg.Id))
+	}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+// ListRecordings lists the recordings that are not yet an agent's run, newest first.
+func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
+	d.recMu.Lock()
+	defer d.recMu.Unlock()
+	entries, err := os.ReadDir(d.recordingsDir())
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	var all []*recMeta
+	for _, e := range entries {
+		if !e.IsDir() || !recordingID.MatchString(e.Name()) {
+			continue
+		}
+		if m, err := d.recLoad(e.Name()); err == nil {
+			all = append(all, m)
+		}
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].StartedAt.After(all[j].StartedAt) })
+	out := &v1.ListRecordingsResponse{}
+	for _, m := range all {
+		out.Recordings = append(out.Recordings, recView(m))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// recordingsResume picks up the recordings a restart left half way: segments not yet transcribed, and finished
+// recordings whose agent was not opened.
+func (d *Daemon) recordingsResume(ctx context.Context) {
+	entries, err := os.ReadDir(d.recordingsDir())
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() && recordingID.MatchString(e.Name()) {
+			d.recordingKick(e.Name())
+		}
+	}
+}
+
+// recordingKick has a recording's pending segments transcribed, and its agent opened once it is finished and every
+// segment is. One worker per recording at a time; a kick while it works makes it look again.
+func (d *Daemon) recordingKick(id string) {
+	if _, busy := d.recBusy.LoadOrStore(id, true); busy {
+		d.recAgain.Store(id, true)
+		return
+	}
+	if !d.goBG(func() {
+		for {
+			d.recordingWork(id)
+			if _, again := d.recAgain.LoadAndDelete(id); !again {
+				break
+			}
+		}
+		d.recBusy.Delete(id)
+		if _, again := d.recAgain.LoadAndDelete(id); again {
+			d.recordingKick(id) // a kick came between the last look and the release
+		}
+	}) {
+		d.recBusy.Delete(id)
+	}
+}
+
+// recordingWork transcribes what is pending, then completes a finished recording.
+func (d *Daemon) recordingWork(id string) {
+	ctx, stop := d.stopCtx()
+	defer stop()
+	for ctx.Err() == nil {
+		d.recMu.Lock()
+		m, err := d.recLoad(id)
+		var seg *recSeg
+		if err == nil {
+			keys := make([]string, 0, len(m.Segs))
+			for k := range m.Segs {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				if s := m.Segs[k]; !s.Done && !s.Failed && s.Audio != "" {
+					seg = &recSeg{}
+					*seg = *s
+					break
+				}
+			}
+		}
+		d.recMu.Unlock()
+		if err != nil {
+			return // discarded, or opened
+		}
+		if seg == nil {
+			break
+		}
+		d.recordingSegment(ctx, id, seg)
+	}
+	if ctx.Err() == nil {
+		d.recordingComplete(ctx, id)
+	}
+}
+
+// recordingSegment transcribes one segment with retries, then records the result.
+func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
+	path := filepath.Join(d.recordingDir(id), seg.Audio)
+	data, err := os.ReadFile(path)
+	var res *spoken
+	if err == nil {
+		for try := 1; try <= recordingRetries; try++ {
+			res, err = d.transcribe(ctx, seg.Name, data)
+			if err == nil || ctx.Err() != nil {
+				break
+			}
+			var ce *connect.Error
+			if errors.As(err, &ce) && ce.Code() != connect.CodeUnavailable {
+				// A fault only the user can fix (a key, a setting): no retry would change it. A tiny trailing
+				// segment a service refuses as too short is silence, not a failure.
+				if ce.Code() == connect.CodeInvalidArgument && len(data) < 16<<10 {
+					res, err = &spoken{}, nil
+				}
+				break
+			}
+			if try < recordingRetries {
+				select {
+				case <-ctx.Done():
+				case <-time.After(time.Duration(try*try) * 3 * time.Second):
+				}
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	d.recMu.Lock()
+	defer d.recMu.Unlock()
+	m, lerr := d.recLoad(id)
+	if lerr != nil {
+		return
+	}
+	cur := m.Segs[segKey(seg.Track, seg.Index)]
+	if cur == nil || cur.Audio != seg.Audio || cur.StartMs != seg.StartMs {
+		return // replaced while it was sent
+	}
+	if err != nil {
+		cur.Attempts += recordingRetries
+		cur.Failed, cur.Err = true, errText(err)
+		d.log.Warn("recording: segment not transcribed", "recording", id, "segment", segKey(seg.Track, seg.Index), "err", err)
+	} else {
+		cur.Done, cur.Spoken, cur.Audio = true, res, ""
+		_ = os.Remove(path)
+	}
+	_ = d.recSave(m)
+}
+
+func errText(err error) string {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce.Message()
+	}
+	return err.Error()
+}
+
+// transcriptLine is one speaker's words, from second at (since the recording began).
+type transcriptLine struct {
+	at, end float64
+	who     string
+	text    string
+}
+
+func speakerOf(track int32) string {
+	switch v1.RecordingTrack(track) {
+	case v1.RecordingTrack_RECORDING_TRACK_MIC:
+		return "Me"
+	case v1.RecordingTrack_RECORDING_TRACK_SYSTEM:
+		return "Them"
+	}
+	return "Speaker"
+}
+
+// buildTranscript merges the segments into Markdown: a header, then one line per stretch of speech, in time order,
+// as `[hh:mm:ss] Me: …`. The speakers are free-text labels, so a later diarization can write `Them 1` or a name.
+func buildTranscript(m *recMeta, end time.Time) (md string, lines int) {
+	var all []transcriptLine
+	lang := ""
+	for _, s := range m.Segs {
+		if s.Spoken == nil {
+			continue
+		}
+		if lang == "" {
+			lang = s.Spoken.Language
+		}
+		base := float64(s.StartMs) / 1000
+		for _, sp := range s.Spoken.Segments {
+			text := strings.TrimSpace(sp.Text)
+			if text == "" || sp.NoSpeechProb > noSpeechProb {
+				continue
+			}
+			all = append(all, transcriptLine{at: base + sp.Start, end: base + sp.End, who: speakerOf(s.Track), text: text})
+		}
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].at < all[j].at })
+	var merged []transcriptLine
+	for _, l := range all {
+		if n := len(merged); n > 0 && merged[n-1].who == l.who && l.at-merged[n-1].end <= speakerGap {
+			merged[n-1].text += " " + l.text
+			merged[n-1].end = l.end
+			continue
+		}
+		merged = append(merged, l)
+	}
+	var b strings.Builder
+	speakers := []string{}
+	for _, t := range m.Tracks {
+		if w := speakerOf(t); !contains(speakers, w) {
+			speakers = append(speakers, w)
+		}
+	}
+	tracks := []string{}
+	for _, t := range m.Tracks {
+		tracks = append(tracks, strings.ToLower(strings.TrimPrefix(v1.RecordingTrack(t).String(), "RECORDING_TRACK_")))
+	}
+	dur := end.Sub(m.StartedAt)
+	if n := len(merged); n > 0 {
+		if last := time.Duration(merged[n-1].end * float64(time.Second)); last > dur {
+			dur = last
+		}
+	}
+	fmt.Fprintf(&b, "---\nrecording: %s\ntitle: %s\ndate: %s\nduration: %s\ntracks: [%s]\nspeakers: [%s]\n", m.ID, yamlString(m.Title),
+		m.StartedAt.Format(time.RFC3339), clock(dur.Seconds()), strings.Join(tracks, ", "), strings.Join(speakers, ", "))
+	if lang != "" {
+		fmt.Fprintf(&b, "language: %s\n", lang)
+	}
+	b.WriteString("---\n\n")
+	for _, l := range merged {
+		fmt.Fprintf(&b, "[%s] %s: %s\n", clock(l.at), l.who, l.text)
+	}
+	return b.String(), len(merged)
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func yamlString(s string) string {
+	if s == "" {
+		return `""`
+	}
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+func clock(sec float64) string {
+	n := int(sec)
+	if n < 0 {
+		n = 0
+	}
+	return fmt.Sprintf("%02d:%02d:%02d", n/3600, n%3600/60, n%60)
+}
+
+// recordingComplete opens the agent once the recording is finished and every segment is transcribed.
+func (d *Daemon) recordingComplete(ctx context.Context, id string) {
+	d.recMu.Lock()
+	m, err := d.recLoad(id)
+	d.recMu.Unlock()
+	if err != nil || !m.Finished {
+		return
+	}
+	if m.RunID != "" { // opened before a restart cut the cleanup short
+		d.recMu.Lock()
+		_ = os.RemoveAll(d.recordingDir(id))
+		d.recMu.Unlock()
+		return
+	}
+	for _, s := range m.Segs {
+		if !s.Done {
+			return // a failed one waits for Retry (FinishRecording)
+		}
+	}
+	md, lines := buildTranscript(m, d.now())
+	fail := func(msg string) {
+		d.recMu.Lock()
+		defer d.recMu.Unlock()
+		if cur, err := d.recLoad(id); err == nil {
+			cur.Err = msg
+			_ = d.recSave(cur)
+		}
+	}
+	if lines == 0 {
+		fail(errNoSpeech.Error() + " (discard it, or finish it again after a segment is added)")
+		return
+	}
+	body := md
+	if i := strings.Index(md, "\n---\n\n"); i >= 0 {
+		body = md[i+6:]
+	}
+	actx := recordingActor(ctx)
+	at := d.pickPlace(actx, m.Title, body)
+	opened, err := d.openRecording(actx, at, recordingOpen{id: id, title: m.Title, started: m.StartedAt, transcript: md, tracks: m.Tracks})
+	if err != nil {
+		d.log.Warn("recording: opening the agent", "recording", id, "err", err)
+		fail("opening the agent failed: " + errText(err) + " (Retry to try again)")
+		return
+	}
+	d.recMu.Lock()
+	defer d.recMu.Unlock()
+	if cur, err := d.recLoad(id); err == nil { // told first: a crash before the cleanup must not open it twice
+		cur.RunID, cur.AgentID, cur.OpenedIn, cur.OpenedWhy = opened.runID, opened.agentID, at.label(), at.why
+		_ = d.recSave(cur)
+	}
+	_ = os.RemoveAll(d.recordingDir(id))
+	d.log.Info("recording: opened", "recording", id, "run", opened.runID, "agent", opened.agentID, "in", at.label())
+}
+
+// recordingActor is the daemon itself acting for the user's recording: a device, as the title and retire jobs are.
+func recordingActor(ctx context.Context) context.Context {
+	return auth.WithActor(ctx, &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_DEVICE, Id: "recordings", Name: "mesh"})
+}

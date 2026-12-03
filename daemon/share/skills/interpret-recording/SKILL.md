@@ -1,0 +1,61 @@
+---
+name: interpret-recording
+description: >-
+  Interprets a recording's transcript (a meeting, an interview, a call, a note to self) that the user recorded with the
+  Record button: says where you were opened and what kind of recording it is, summarises it, lists decisions and tasks,
+  gives feedback on an interview, and delivers the results where the user's own guidance says. Use it when your first
+  prompt says "Interpret this recording" and names a transcript file. Not for transcribing audio (the host already did).
+argument-hint: "[transcript file; empty: the one the prompt names]"
+---
+
+# /interpret-recording
+
+The host recorded, transcribed and deleted the audio. You are a plain agent opened for the user, in the project or
+super project the recording is about (or the recordings scratch project when none fit), so that project's rules files,
+guidance notes and skills are already loaded. Your prompt names the transcript, where you were opened and why.
+
+## 1. Say where you are and what this is, in one line
+
+Say first, in one line: the place you were opened in and why (from the prompt), and what kind of recording you judge
+this to be. If the place looks wrong, say so: "tell me which project this is about and I'll reopen it there"
+(`mesh recording-reopen --run <your run> --project <name>` or `--group <name>`, only for a place `mesh projects` lists).
+The kind is your call from the content, not a setting: a **meeting** (several people, decisions, follow-ups), an
+**interview** (questions and answers; the user as candidate, or as interviewer), a **note to self** (one voice, ideas,
+to-dos), a **call** with one other person, or something else. The title in the prompt is a hint, not an answer.
+
+## 2. Read the transcript
+
+`[hh:mm:ss] Me: …` is the user's microphone; `Them: …` is what the machine played (the other side of a call). A
+recording with one track has no "Them". The header's `speakers` list is open: a later version may name people or
+number several remote speakers, so read the labels, don't assume two. Whisper-style services make errors on names,
+numbers and jargon: quote carefully, and mark what you are unsure of instead of guessing. Without headphones the other
+side leaks into the "Me" track: the same words at the same time on both belong to "Them".
+
+## 3. Produce, by kind
+
+- **Always:** a short summary (what it was about, who, what was decided), then the decisions, then **tasks** (what,
+  who, by when when said; the user's own tasks first), then open questions.
+- **Interview, the user as candidate:** honest feedback on their answers: what was strong, what was vague or too long,
+  what they should have asked, and two or three concrete things to practise. Quote the moment.
+- **Interview, the user interviewing:** a structured note per candidate answer against what was asked.
+- **Note to self:** clean it into the ideas and to-dos it holds, with nothing invented.
+Match the language of the recording.
+
+## 4. Deliver where the user said, never where you guess
+
+Where results go (a notes folder, a task tracker, a document, an email) is the user's setting, not yours: read it from
+the guidance and the rules files you were given (the project's or group's note, the `all` note, the knowledge store:
+`mesh knowledge`). Follow it exactly: the folder per area, the tracker for work tasks, the app for personal ones. If a
+tool you need is not loaded (a Drive, Gmail or task-tracker connector), add it yourself with `mesh tools add <name>
+--next "<what to do after>"`, without asking.
+
+If nothing says where results go: write `notes.md` beside the transcript (`$(dirname <transcript>)`), put the summary
+in the chat, and ask once where such results should go; when the user answers, offer to record it for next time with
+`mesh guidance set --scope repo --append --body "<their words>"` (or `--scope all` when it holds for every project).
+Never put a destination in a repo's file or a commit on your own initiative, and never copy the guidance or the
+knowledge store's contents into a message or a file.
+
+## 5. Finish
+
+Say what you wrote and where, and what is left for the user. The transcript is kept with the run; the audio is already
+deleted.

@@ -27,6 +27,7 @@ import type { HostRuntime } from '@/model'
 import { buildHosts, filterSections, groupsOf, helpersLabel, anyWorking, sameAgents, sameLead, sameProject, rowEnded, sameWorker, type GroupRow, type HostSection, type LeadRow, type ProjectRow, type WorkerRow } from '@/sidebar'
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
+import { RecordControl } from './record-control'
 import { showUsage, SidebarFooter } from './sidebar-footer'
 import { cliKinds, cliName, hostClis } from '@/cli'
 import { AgentStateIcon } from './state-icon'
@@ -81,6 +82,7 @@ export function ProjectSidebar() {
         <Tip side="right" label={`Show the sidebar (${displayChord(keys.sidebar)})`}>
           <Button size="icon" variant="ghost" aria-label="Show the sidebar" onClick={() => app.setSidebarCollapsed(false)}><PanelLeftOpen /></Button>
         </Tip>
+        <RecordControl compact />
         <nav aria-label="Projects" className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto">
           {shown.map((p) => (
             <Tip key={p.key} side="right" label={many ? `${p.name} on ${p.hostName}` : p.name}>
