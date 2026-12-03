@@ -153,11 +153,11 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte) (*spo
 		return nil, invalid("audio is at most 10 MB: send a shorter piece")
 	}
 	r := d.store.Read(ctx)
-	if name, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(name) != "" {
+	if keyName, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(keyName) != "" {
 		if local, h, err := d.knowledgeHome(r); err != nil {
 			return nil, err
 		} else if !local {
-			return d.forwardTranscribe(ctx, h, name, data)
+			return d.forwardTranscribe(ctx, h, name, data) // name is the audio's file name: never the key's name
 		}
 	}
 	t, err := d.transcribeConfig(ctx, r)
@@ -193,15 +193,25 @@ const refusedHeader = "Mesh-Refused-By-Service"
 // as owned there (`knowledgeCaller`). The call is bounded as `forwardSudo` is: a dial of 30 s, then two requests of
 // the service (verbose_json, then json) and a margin.
 func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string, data []byte) (*spoken, error) {
+	// A link that does not answer is Unavailable, as a service that does not answer is, so a recording's segment is
+	// tried again; the text is knowledgeUnreachable's.
+	unreachable := func(cause error) error {
+		err := d.knowledgeUnreachable(h, cause)
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			err = errors.New(ce.Message())
+		}
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
 	route, token, err := d.hostRoute(h)
 	if err != nil {
-		return nil, d.knowledgeUnreachable(h, err)
+		return nil, unreachable(err)
 	}
 	dctx, dcancel := context.WithTimeout(ctx, 30*time.Second)
 	c, err := remote.Dial(dctx, route, token)
 	dcancel()
 	if err != nil {
-		return nil, d.knowledgeUnreachable(h, err)
+		return nil, unreachable(err)
 	}
 	defer c.HTTP.CloseIdleConnections()
 	cctx, cancel := context.WithTimeout(ctx, 2*transcribeTimeout+forwardWaitMargin)
@@ -214,7 +224,7 @@ func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string,
 		}
 		if !connect.IsWireError(err) {
 			if ce.Code() == connect.CodeUnavailable || ce.Code() == connect.CodeDeadlineExceeded {
-				return nil, d.knowledgeUnreachable(h, err) // the link, not the home, did not answer
+				return nil, unreachable(err) // the link, not the home, did not answer
 			}
 			return nil, err
 		}
