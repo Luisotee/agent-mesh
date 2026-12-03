@@ -1,6 +1,7 @@
 package dev.agentmesh.android.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -128,7 +130,12 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
             MarkdownField(
                 text, Modifier.fillMaxWidth().padding(bottom = 8.dp), tag = "draft-text", enabled = !busy,
                 placeholder = if (spec.role == DraftRole.Agent) "Message ${cliName(kind)}" else "What should it do?", minLines = 2,
-                trailing = { IconButton(onClick = ::send, enabled = connected && !busy && text.text.isNotBlank(), modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") } },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                        IconButton(onClick = ::send, enabled = connected && !busy && text.text.isNotBlank(), modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                    }
+                },
             )
         }
     }
