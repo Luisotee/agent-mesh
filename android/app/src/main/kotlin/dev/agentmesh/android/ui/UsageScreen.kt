@@ -237,7 +237,7 @@ private fun Bar(b: QuotaBar, now: Long) {
             Text("${Math.round(b.used)}% used", color = if (b.atReserve) stateColors.needs else MaterialTheme.colorScheme.onSurface)
         }
         // The bar, a tick at the reserve (where the host stops starting work) and one at how far through its window it is.
-        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(8.dp)) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(4.dp)) {
             LinearProgressIndicator(progress = { used }, Modifier.fillMaxWidth(), color = if (b.atReserve) stateColors.needs else MaterialTheme.colorScheme.primary)
             Canvas(Modifier.matchParentSize()) {
                 if (b.reserve in 1..99) drawLine(line, Offset(size.width * b.reserve / 100f, -2.dp.toPx()), Offset(size.width * b.reserve / 100f, size.height + 2.dp.toPx()), strokeWidth = 2.dp.toPx())
