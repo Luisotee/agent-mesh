@@ -636,6 +636,10 @@ func DefaultLeaves() []Leaf {
 			Validate: checkProjectGroups},
 		Leaf{Key: "titles.model", Label: "Run titles", Group: GroupAgents, Type: String, Default: "auto",
 			Summary: "who names a run from its first message when the user gave it no title: `auto` is DeepSeek V4.1 Flash on OpenCode Go when the host has a Go key, else Claude Haiku; `off` keeps the first line of the message; any other value is a Claude model id"},
+		Leaf{Key: "titles.retitle", Label: "Rename runs as their work moves on", Group: GroupAgents, Type: Bool, Default: true,
+			Summary: "name a run again from time to time from what it is doing now (a run, a chat, a lead's line), when a small model wrote its title; a title you or a lead set by hand is never replaced. It reads the run's transcript and messages, which can carry server details, so it always uses Claude Haiku on your own login (or a non-free Claude model `titles.model` names), never OpenCode Go or a free model; `titles.model` `off` turns it off too"},
+		Leaf{Key: "titles.retitle_every", Label: "Rename a run at most every", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 1800.0,
+			Summary: "seconds between a run's titles; a run is named again only after this long and at least 6 turns since its last title"},
 		Leaf{Key: "transcribe.provider", Label: "Transcription service", Group: GroupVoice, Type: String, Default: "groq", Choices: []string{"groq", "openai", "custom"},
 			Summary: "who turns a voice message or a recording into text: `groq` or `openai` (their hosted API; needs a key in `transcribe.key_secret`), or `custom` " +
 				"(any server that answers an OpenAI-style `/audio/transcriptions`, at `transcribe.url`: a self-hosted faster-whisper-server, whisper.cpp or LocalAI, on this machine or on a server of yours)"},
