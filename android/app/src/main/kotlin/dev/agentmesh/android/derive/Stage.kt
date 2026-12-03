@@ -94,13 +94,14 @@ fun helpersOf(a: Agent, agents: Collection<Agent>): List<Agent> = agents.filter 
 }
 
 /**
- * A short name for a card, two to four words: the agent's name without its repo's prefix, in words ("agent-mesh-knowledge-vault"
+ * A short name for a card, two to four words: the one its starter wrote (`spawn --title`), else the agent's name without its repo's prefix, in words ("agent-mesh-knowledge-vault"
  * in the repo `agent-mesh` is "Knowledge vault"). A name that is only the repo, or has no repo prefix, is read as it is.
  */
-fun shortName(a: Agent): String = shortName(a.name, a.repo)
+fun shortName(a: Agent): String = shortName(a.name, a.repo, a.title)
 
 /** [shortName] from a name and its repo path (the run overview's workers carry no repo of their own). */
-fun shortName(name: String, repoPath: String): String {
+fun shortName(name: String, repoPath: String, title: String = ""): String {
+    if (title.isNotBlank()) return title.trim()
     val repo = repoName(repoPath)
     var rest = name
     if (repo.isNotEmpty() && rest.startsWith("$repo-", ignoreCase = true) && rest.length > repo.length + 1) rest = rest.substring(repo.length + 1)

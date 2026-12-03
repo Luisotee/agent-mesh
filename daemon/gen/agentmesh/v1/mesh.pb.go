@@ -1196,7 +1196,9 @@ type OverviewAgent struct {
 	// A short phrase beside the stage: "round 2 · 1 of 3 answered", "checks pending", "running checks", "plan sent, waiting for approval".
 	StageDetail string `protobuf:"bytes,13,opt,name=stage_detail,json=stageDetail,proto3" json:"stage_detail,omitempty"`
 	// A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
-	Reviewed      bool `protobuf:"varint,14,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
+	Reviewed bool `protobuf:"varint,14,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
+	// The short name of its card (`Agent.title`); empty: the apps make one from the name.
+	Title         string `protobuf:"bytes,15,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1327,6 +1329,13 @@ func (x *OverviewAgent) GetReviewed() bool {
 		return x.Reviewed
 	}
 	return false
+}
+
+func (x *OverviewAgent) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 type OverviewPR struct {
@@ -2006,7 +2015,10 @@ type SpawnAgentRequest struct {
 	// The PR this worker makes is security-sensitive (ORCHESTRATE.md, "Security-sensitive"): in a repo of
 	// `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
 	// until that is judged. A worker only.
-	Security      bool `protobuf:"varint,23,opt,name=security,proto3" json:"security,omitempty"`
+	Security bool `protobuf:"varint,23,opt,name=security,proto3" json:"security,omitempty"`
+	// A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+	// characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+	Title         string `protobuf:"bytes,24,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2200,6 +2212,13 @@ func (x *SpawnAgentRequest) GetSecurity() bool {
 		return x.Security
 	}
 	return false
+}
+
+func (x *SpawnAgentRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -12680,7 +12699,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04held\x18\x0f \x03(\v2\x16.agentmesh.v1.HeldTaskR\x04held\x123\n" +
 	"\abacklog\x18\x12 \x03(\v2\x19.agentmesh.v1.BacklogItemR\abacklog\x127\n" +
 	"\tdecisions\x18\x10 \x03(\v2\x19.agentmesh.v1.RunDecisionR\tdecisions\x121\n" +
-	"\x05since\x18\x11 \x01(\v2\x1b.agentmesh.v1.OverviewSinceR\x05since\"\x9b\x04\n" +
+	"\x05since\x18\x11 \x01(\v2\x1b.agentmesh.v1.OverviewSinceR\x05since\"\xb1\x04\n" +
 	"\rOverviewAgent\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12+\n" +
@@ -12697,7 +12716,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\rlast_activity\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\flastActivity\x12.\n" +
 	"\x05stage\x18\f \x01(\x0e2\x18.agentmesh.v1.AgentStageR\x05stage\x12!\n" +
 	"\fstage_detail\x18\r \x01(\tR\vstageDetail\x12\x1a\n" +
-	"\breviewed\x18\x0e \x01(\bR\breviewed\"\x7f\n" +
+	"\breviewed\x18\x0e \x01(\bR\breviewed\x12\x14\n" +
+	"\x05title\x18\x0f \x01(\tR\x05title\"\x7f\n" +
 	"\n" +
 	"OverviewPR\x12<\n" +
 	"\fpull_request\x18\x01 \x01(\v2\x19.agentmesh.v1.PullRequestR\vpullRequest\x12\x1d\n" +
@@ -12739,7 +12759,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xf4\x04\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\x8a\x05\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -12764,7 +12784,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04host\x18\x14 \x01(\tR\x04host\x120\n" +
 	"\x06launch\x18\x15 \x01(\v2\x18.agentmesh.v1.LaunchArgsR\x06launch\x12\x14\n" +
 	"\x05group\x18\x16 \x01(\tR\x05group\x12\x1a\n" +
-	"\bsecurity\x18\x17 \x01(\bR\bsecurity\" \n" +
+	"\bsecurity\x18\x17 \x01(\bR\bsecurity\x12\x14\n" +
+	"\x05title\x18\x18 \x01(\tR\x05title\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
 	"\x04args\x18\x01 \x03(\tR\x04args\"[\n" +

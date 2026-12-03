@@ -23,6 +23,7 @@ public  final class OverviewAgent extends
     pullRequests_ = emptyProtobufList();
     report_ = "";
     stageDetail_ = "";
+    title_ = "";
   }
   private int bitField0_;
   public static final int AGENT_ID_FIELD_NUMBER = 1;
@@ -803,6 +804,73 @@ public  final class OverviewAgent extends
   private void clearReviewed() {
 
     reviewed_ = false;
+  }
+
+  public static final int TITLE_FIELD_NUMBER = 15;
+  private java.lang.String title_;
+  /**
+   * <pre>
+   * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 15 [json_name = "title"];</code>
+   * @return The title.
+   */
+  @java.lang.Override
+  public java.lang.String getTitle() {
+    return title_;
+  }
+  /**
+   * <pre>
+   * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 15 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTitleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(title_);
+  }
+  /**
+   * <pre>
+   * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 15 [json_name = "title"];</code>
+   * @param value The title to set.
+   */
+  private void setTitle(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    title_ = value;
+  }
+  /**
+   * <pre>
+   * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 15 [json_name = "title"];</code>
+   */
+  private void clearTitle() {
+
+    title_ = getDefaultInstance().getTitle();
+  }
+  /**
+   * <pre>
+   * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 15 [json_name = "title"];</code>
+   * @param value The bytes for title to set.
+   */
+  private void setTitleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    title_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.OverviewAgent parseFrom(
@@ -1722,6 +1790,75 @@ public  final class OverviewAgent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 15 [json_name = "title"];</code>
+     * @return The title.
+     */
+    @java.lang.Override
+    public java.lang.String getTitle() {
+      return instance.getTitle();
+    }
+    /**
+     * <pre>
+     * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 15 [json_name = "title"];</code>
+     * @return The bytes for title.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTitleBytes() {
+      return instance.getTitleBytes();
+    }
+    /**
+     * <pre>
+     * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 15 [json_name = "title"];</code>
+     * @param value The title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitle(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTitle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 15 [json_name = "title"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTitle() {
+      copyOnWrite();
+      instance.clearTitle();
+      return this;
+    }
+    /**
+     * <pre>
+     * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 15 [json_name = "title"];</code>
+     * @param value The bytes for title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTitleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.OverviewAgent)
   }
   @java.lang.Override
@@ -1754,11 +1891,12 @@ public  final class OverviewAgent extends
             "stage_",
             "stageDetail_",
             "reviewed_",
+            "title_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u001b\t\u0208\n\f\u000b\u1009" +
-              "\u0000\f\f\r\u0208\u000e\u0007";
+              "\u0000\f\f\r\u0208\u000e\u0007\u000f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
