@@ -17,18 +17,36 @@ import (
 // back to a lead's conversation more often. It never forces: an agent with uncommitted or unpushed work keeps its worktree
 // and is tried again at the next pass; the user's own checkout (an adopted root) is never one of the daemon's worktrees,
 // so it is skipped.
+//
+// The pass has no cap: one run archives every retired agent that is due, one after another, and says how many it archived
+// and kept. An asker or reviewer is read-only and holds nothing to keep, so its worktree goes at once, not after hours
+// (`archiveReadOnlyPass`, every retire tick); only a refusal (uncommitted changes, a shared worktree) keeps it, and it is
+// tried again an hour later.
 
-// retiredSince is when an agent was retired: its newest `AgentRetired` event, else its last activity.
-func (d *Daemon) retiredSince(ctx context.Context, a *v1.Agent) time.Time {
-	t := a.LastActivity.AsTime()
-	evs, err := d.store.Read(ctx).ListEvents(a.RunId)
-	if err != nil {
-		return t
-	}
-	for _, ev := range evs {
-		if ev.AgentId == a.Id && ev.GetAgentRetired() != nil && ev.Time != nil && ev.Time.AsTime().After(t) {
-			t = ev.Time.AsTime()
+// archiveRetryAfter is how long a read-only agent whose archive was refused waits before the next try.
+const archiveRetryAfter = time.Hour
+
+// retiredTimes holds, per run, when each of its agents was last retired (its newest `AgentRetired` event), read once per run
+// for a pass, not once per agent.
+type retiredTimes map[string]map[string]time.Time
+
+// retiredAt is when an agent was retired: its newest `AgentRetired` event, else its last activity.
+func (d *Daemon) retiredAt(ctx context.Context, cache retiredTimes, a *v1.Agent) time.Time {
+	byAgent, ok := cache[a.RunId]
+	if !ok {
+		byAgent = map[string]time.Time{}
+		cache[a.RunId] = byAgent
+		if evs, err := d.store.Read(ctx).ListEvents(a.RunId); err == nil {
+			for _, ev := range evs {
+				if ev.GetAgentRetired() != nil && ev.Time != nil && ev.Time.AsTime().After(byAgent[ev.AgentId]) {
+					byAgent[ev.AgentId] = ev.Time.AsTime()
+				}
+			}
 		}
+	}
+	t := a.LastActivity.AsTime()
+	if r := byAgent[a.Id]; r.After(t) {
+		t = r
 	}
 	return t
 }
@@ -55,9 +73,11 @@ func (d *Daemon) archiveRetiredAt(ctx context.Context, now time.Time) {
 		return
 	}
 	actx := auth.WithActor(ctx, &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_DEVICE, Id: "retire-ttl", Name: "mesh"})
+	times := retiredTimes{}
+	archived, kept := 0, 0
 	for _, a := range agents {
 		if ctx.Err() != nil {
-			return
+			break
 		}
 		hours := workerHours
 		switch a.Role {
@@ -65,22 +85,69 @@ func (d *Daemon) archiveRetiredAt(ctx context.Context, now time.Time) {
 		case v1.AgentRole_AGENT_ROLE_ROOT:
 			hours = leadHours
 		default:
-			continue
+			continue // an asker's or reviewer's goes at once (archiveReadOnlyPass)
 		}
 		cutoff := now.Add(-time.Duration(hours) * time.Hour)
 		if hours <= 0 || a.State != v1.AgentState_AGENT_STATE_RETIRED || a.Archived || a.PendingReopen != nil ||
-			a.LastActivity.AsTime().After(cutoff) || a.Worktree == "" {
+			a.LastActivity.AsTime().After(cutoff) || !d.ownWorktree(a) {
 			continue
 		}
-		if d.archivable(ctx, a) != nil || d.retiredSince(ctx, a).After(cutoff) {
+		if d.retiredAt(ctx, times, a).After(cutoff) {
 			continue
 		}
-		if _, err := d.ArchiveAgent(actx, connect.NewRequest(&v1.ArchiveAgentRequest{Agent: a.Id})); err != nil {
-			if _, told := d.archiveTold.LoadOrStore(a.Id, true); !told {
-				d.log.Info("a retired agent's worktree stays", "agent", a.Name, "why", errMessage(err))
-			}
-			continue
+		if d.tryArchive(actx, a) {
+			archived++
+			d.log.Info("archived a retired agent", "agent", a.Name, "after_hours", hours)
+		} else {
+			kept++
 		}
-		d.log.Info("archived a retired agent", "agent", a.Name, "after_hours", hours)
 	}
+	if archived+kept > 0 {
+		d.log.Info("retired agents' worktrees", "archived", archived, "kept", kept)
+	}
+}
+
+// archiveReadOnlyPass removes the worktree of every retired asker and reviewer as soon as it is retired: it reads only and
+// holds nothing to keep, and a resume makes the worktree again. It runs at each retire tick, so it looks first at what is
+// in memory and only then at git; one that was refused (uncommitted changes, a shared worktree) is tried again an hour later.
+func (d *Daemon) archiveReadOnlyPass(ctx context.Context) {
+	agents, err := d.store.Read(ctx).AllAgents()
+	if err != nil {
+		return
+	}
+	var actx context.Context
+	now := d.now()
+	for _, a := range agents {
+		if ctx.Err() != nil {
+			return
+		}
+		if !holdsNothing(a) || a.State != v1.AgentState_AGENT_STATE_RETIRED || a.Archived || a.PendingReopen != nil || !d.ownWorktree(a) {
+			continue
+		}
+		if at, ok := d.archiveRetry.Load(a.Id); ok && now.Before(at.(time.Time)) {
+			continue
+		}
+		if actx == nil {
+			actx = auth.WithActor(ctx, &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_DEVICE, Id: "retire-ttl", Name: "mesh"})
+		}
+		if d.tryArchive(actx, a) {
+			d.archiveRetry.Delete(a.Id)
+			d.log.Info("archived a retired reader's worktree", "agent", a.Name, "role", a.Role.String())
+		} else {
+			d.archiveRetry.Store(a.Id, now.Add(archiveRetryAfter))
+		}
+	}
+}
+
+// tryArchive archives one retired agent the way a user's call would (`archiveAgent`, so the same safety rules, and it refuses an agent that
+// was brought back since the pass read it), and
+// tells a refusal once in the log. It reports whether the worktree is gone.
+func (d *Daemon) tryArchive(ctx context.Context, a *v1.Agent) bool {
+	if _, err := d.archiveAgent(ctx, connect.NewRequest(&v1.ArchiveAgentRequest{Agent: a.Id}), true); err != nil {
+		if _, told := d.archiveTold.LoadOrStore(a.Id, true); !told {
+			d.log.Info("a retired agent's worktree stays", "agent", a.Name, "why", errMessage(err))
+		}
+		return false
+	}
+	return true
 }
