@@ -105,6 +105,9 @@ type AgentConfig struct {
 	NoTerminalWatch bool
 	// Usage overrides external quota/GitHub calls (for tests).
 	Usage *UsageOps
+	// TmpDirs are the temp dirs the leftover-folder sweep reads (tmpsweep.go); nil is $TMPDIR, /tmp and /var/tmp (and none
+	// under `go test`, which never sweeps the host's own).
+	TmpDirs []string
 	// ReserveEvery is how often reserve alerts check open runs (default 15m).
 	ReserveEvery time.Duration
 	// CompactQuietWait, CompactStartWait and CompactTimeout override how long a live compaction waits for a user to
@@ -575,6 +578,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					defer retiring.Store(false)
 					d.retireIdle(ctx)
+					d.archiveReadOnlyPass(ctx)
 				})
 			}
 			if now := d.now(); now.Sub(accounted) >= accountEvery {
@@ -596,6 +600,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					defer alertRunning.Store(false)
 					d.reserveAlertPass(ctx)
 					d.agyLoginAlertPass(ctx)
+					d.diskAlertPass(ctx)
 					d.goBG(func() { d.claudeCanaryPass(ctx) })
 				})
 			}
@@ -629,7 +634,10 @@ func (d *Daemon) runBackground(ctx context.Context) {
 			if now := d.now(); now.Sub(pruned) > time.Hour {
 				pruned = now
 				d.pruneMutations(ctx)
-				d.goBG(func() { d.archiveRetiredPass(ctx) })
+				d.goBG(func() {
+					d.archiveRetiredPass(ctx)
+					d.tmpSweepPass(ctx)
+				})
 			}
 			select {
 			case <-ctx.Done():

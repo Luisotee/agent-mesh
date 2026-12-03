@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -21,10 +22,11 @@ import (
 // commits no remote branch has refuse unless `force` (the branch is kept either way, so `force` loses nothing a branch
 // holds, but a branch that is never pushed lives only on this machine).
 //
-// Only a worker's or a root's worktree is removed (a plain agent is a root), and only one of the daemon's own (under its
-// worktrees folder): never the user's own checkout, which a root adopted from a Claude Code session runs in, and never an
-// asker's or reviewer's, which are not made again when they are resumed. A worktree another agent shares (a follow-up run resumed the agent in it) stays while
-// that agent is alive or its run is open.
+// Only a worker's, a root's (a plain agent is a root) or an asker's or reviewer's worktree is removed, and only one of the
+// daemon's own (under its worktrees folder): never the user's own checkout, which a root adopted from a Claude Code session
+// runs in, and never a peer's, which its askers share. An asker or reviewer is read-only, so its worktree holds nothing to keep
+// and an unpushed commit does not refuse it (`holdsNothing`); a resume makes the worktree again (`prepareWorktreeForTask`). A
+// worktree another agent shares (a follow-up run resumed the agent in it) stays while that agent is alive or its run is open.
 //
 // The call is recorded (its mutation, `archived`, the event) in one write, after the worktree is gone: a call that fails
 // half way is retired, not archived, and a retry carries on; a retry of one that finished gets its first answer.
@@ -66,7 +68,8 @@ func (d *Daemon) ArchiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 	if err := d.archivable(ctx, cur); err != nil {
 		return nil, err
 	}
-	if err := archiveRefusal(agentChanges(ctx, cur), cur.Name, m.Force); err != nil {
+	force := m.Force || holdsNothing(cur) // a read-only agent's commits are not work to keep
+	if err := archiveRefusal(agentChanges(ctx, cur), cur.Name, force); err != nil {
 		return nil, err
 	}
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
@@ -108,8 +111,16 @@ func (d *Daemon) ArchiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 	if err := d.archivable(ctx, cur); err != nil {
 		return nil, failedPrecondition("%v (it is retired; its worktree stays)", errMessage(err))
 	}
+	if holdsNothing(cur) {
+		// What the daemon set aside for a read-only agent (its fences) comes back first: they are not the agent's changes.
+		if _, serr := os.Stat(cur.Worktree); serr == nil {
+			if rerr := restoreReadOnlyFences(ctx, d.paths.Agent(cur.Id), cur.Worktree); rerr != nil {
+				d.log.Warn("restoring the fenced files before archiving", "agent", cur.Name, "err", rerr)
+			}
+		}
+	}
 	ch := agentChanges(ctx, cur)
-	if err := archiveRefusal(ch, cur.Name, m.Force); err != nil {
+	if err := archiveRefusal(ch, cur.Name, force); err != nil {
 		return nil, failedPrecondition("%s (it is retired; its worktree stays)", errMessage(err))
 	}
 	if err := d.removeKeepingBranchLocked(ctx, cur); err != nil {
@@ -137,12 +148,16 @@ func (d *Daemon) ArchiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 	return connect.NewResponse(out), nil
 }
 
-// archivable says why an agent's worktree must not be removed ("" error when it may): not a worker's or a root's, not the
-// daemon's own, archived already, or shared with an agent that is alive or in an open run.
+// holdsNothing says whether an agent is read-only (an asker or a reviewer) in a worktree of its own: it keeps nothing worth
+// a worktree once it is retired, so that goes at once and a commit no remote has does not refuse it.
+func holdsNothing(a *v1.Agent) bool { return adapter.ReadOnly(a.Role) && !a.Peer }
+
+// archivable says why an agent's worktree must not be removed ("" error when it may): not a worker's, a root's or a read-only
+// agent's, not the daemon's own, archived already, or shared with an agent that is alive or in an open run.
 func (d *Daemon) archivable(ctx context.Context, a *v1.Agent) error {
 	switch {
-	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER && a.Role != v1.AgentRole_AGENT_ROLE_ROOT:
-		return failedPrecondition("%s is not a worker or a root: only their worktrees are archived (an asker or reviewer isn't made again when it is resumed)", a.Name)
+	case a.Role != v1.AgentRole_AGENT_ROLE_WORKER && a.Role != v1.AgentRole_AGENT_ROLE_ROOT && !holdsNothing(a):
+		return failedPrecondition("%s is not a worker, a root, an asker or a reviewer: only their worktrees are archived", a.Name)
 	case !d.ownWorktree(a):
 		return failedPrecondition("%s has no worktree of the daemon's to archive", a.Name)
 	case a.Archived:
