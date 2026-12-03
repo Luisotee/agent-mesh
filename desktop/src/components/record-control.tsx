@@ -1,4 +1,4 @@
-import { CircleDot, Loader2, Square } from 'lucide-react'
+import { AudioLines, Loader2 } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { discardRecording, finishRecording, listRecordings } from '@/actions'
 import { Button } from '@/components/ui/button'
@@ -15,8 +15,9 @@ const CAN_SYSTEM = /Windows/i.test(navigator.userAgent)
 const STILL_MS = 25 * 60_000
 
 /**
- * The Record button, in the sidebar's foot: a recording of a meeting, an interview or a note. While it runs the button is a red
- * pill with the time (click to stop); the host transcribes as it goes, and a finished recording opens an agent on the transcript.
+ * The Record button, in the sidebar's foot: a recording of a meeting, an interview or a note. It is a pill that says "Record"
+ * beside a waveform (an icon alone in the folded sidebar). While it runs the button is a red pill with a pulsing dot and the time
+ * (click to stop); the host transcribes as it goes, and a finished recording opens an agent on the transcript.
  * The popover starts one (with an optional title as a hint) and lists the host's unfinished or failed recordings.
  */
 export function RecordControl({ compact }: { compact?: boolean }) {
@@ -75,8 +76,8 @@ export function RecordControl({ compact }: { compact?: boolean }) {
     const finishing = snap.phase === 'finishing'
     return (
       <Tip side="top" label={finishing ? 'Sending the last of it…' : 'Stop the recording'}>
-        <Button type="button" size="sm" variant="destructive" className="h-8 gap-1.5 px-2 tabular-nums" aria-label="Stop the recording" disabled={finishing} onClick={() => void stop()}>
-          {finishing ? <Loader2 className="animate-spin" /> : <Square className="size-3 animate-pulse fill-current" />}
+        <Button type="button" size="sm" variant="destructive" className="h-8 gap-1.5 rounded-full px-3 tabular-nums" aria-label="Stop the recording" disabled={finishing} onClick={() => void stop()}>
+          {finishing ? <Loader2 className="animate-spin" /> : <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-current motion-reduce:animate-none" />}
           {!compact && (finishing ? 'Sending' : clock(now - snap.startedAt))}
           {!compact && snap.pending > 0 && !finishing && <span className="text-xs opacity-80">· {snap.pending} sending</span>}
         </Button>
@@ -90,8 +91,9 @@ export function RecordControl({ compact }: { compact?: boolean }) {
       onOpenChange={setOpen}
       className="w-80"
       trigger={
-        <Button type="button" size="icon" variant="ghost" aria-label="Record a meeting or a note" disabled={!host || snap.phase === 'starting'}>
-          {snap.phase === 'starting' ? <Loader2 className="animate-spin" /> : <CircleDot />}
+        <Button type="button" size={compact ? 'icon' : 'sm'} variant={compact ? 'ghost' : 'outline'} className={compact ? undefined : 'h-8 gap-1.5 rounded-full px-3'} aria-label="Record a meeting or a note" disabled={!host || snap.phase === 'starting'}>
+          {snap.phase === 'starting' ? <Loader2 className="animate-spin" /> : <AudioLines />}
+          {!compact && 'Record'}
         </Button>
       }
     >
@@ -110,7 +112,7 @@ export function RecordControl({ compact }: { compact?: boolean }) {
           </label>
         )}
         <Button type="submit" size="sm" disabled={busy}>
-          <CircleDot /> {busy ? 'Starting…' : 'Start recording'}
+          <AudioLines /> {busy ? 'Starting…' : 'Start recording'}
         </Button>
         {rows.length > 0 && (
           <ul aria-label="Unfinished recordings" className="flex flex-col gap-1 border-t pt-2">

@@ -21,6 +21,10 @@ class QuotaBar(
     val reviewsOnly: Boolean = false,
     /** The percent used at which this window's reserve is: `quota_stop` for the five-hour one, `quota_stop_weekly` for a weekly one. */
     val reserve: Int = 100,
+    /** Percent of the window already gone, 0 when unknown. */
+    val elapsed: Double = 0.0,
+    /** Words when use runs ahead of the window; empty on pace. */
+    val pace: String = "",
 )
 
 class AgyRow(
@@ -28,6 +32,8 @@ class AgyRow(
     val reviewsOnly: Boolean = false,
     /** The percent used at which this row's reserve is: `quota_stop` for a short row, `quota_stop_weekly` for a weekly one. */
     val reserve: Int = 100,
+    val elapsed: Double = 0.0,
+    val pace: String = "",
 )
 
 class AgyTier(
@@ -36,7 +42,7 @@ class AgyTier(
     val group: String = "", val label: String = "",
 )
 
-class GoWindow(val key: String, val label: String, val used: Double, val status: String, val reserve: Int, val resetsAtMs: Long?)
+class GoWindow(val key: String, val label: String, val used: Double, val status: String, val reserve: Int, val resetsAtMs: Long?, val elapsed: Double = 0.0, val pace: String = "")
 
 class FreeLimit(val model: String, val hits: Int, val lastHitMs: Long?, val resetsAtMs: Long?, val estDailyTokens: Long)
 
@@ -78,6 +84,7 @@ fun usageView(u: GetUsageResponse): UsageView {
             w.key, w.label, w.used, w.label in u.claude.atReserveList, if (w.hasResetsAt()) w.resetsAt.toMillis() else null,
             w.label in u.claude.reviewsOnlyList,
             if (split) w.reserve else if (w.key == "five_hour") reserve else reserveWeekly,
+            w.elapsed, w.pace,
         )
     }
     // agy reports what is left; the host says which rows are at their line (a weekly row has the weekly reserve). A host that
@@ -86,10 +93,11 @@ fun usageView(u: GetUsageResponse): UsageView {
         AgyRow(
             it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly,
             if (Regex("week", RegexOption.IGNORE_CASE).containsMatchIn(it.label)) reserveWeekly else reserve,
+            it.elapsed, it.pace,
         )
     }
     val tiers = u.agyTiersList.map { AgyTier(it.tier, it.model, if (it.hasLeft) it.left else null, it.notesList, it.group, it.label) }
-    val go = u.goList.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null) }
+    val go = u.goList.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.elapsed, if (it.pace == "ahead") "ahead" else "") }
     val freeLimits = u.freeLimitsList.map { FreeLimit(it.model, it.hits, if (it.hasLastHit()) it.lastHit.toMillis() else null, if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.estDailyTokens) }
     val warnings = claude.filter { it.atReserve }.map { "Claude ${it.label}" } + agy.filter { it.atReserve }.map { "agy ${it.group} ${it.label}" }
     val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { "Claude ${it.label}" } + agy.filter { it.reviewsOnly }.map { "agy ${it.group} ${it.label}" }
@@ -118,15 +126,49 @@ class QuotaLine(
     val resetsIn: String = "",
     /** Told in the description only, never drawn in the bar or its tone: agy's Claude and GPT pool, when a Gemini pool is reported. */
     val minor: Boolean = false,
+    /** Percent of the window already gone, 0 when unknown: the pace tick. */
+    val elapsed: Double = 0.0,
+    /** Words when use runs ahead of the window; empty on pace. */
+    val pace: String = "",
 )
 
 /** A provider's bars, under its mark. */
 class QuotaSection(val vendor: String, val name: String, val lines: List<QuotaLine>)
 
-/** The tone of a quota line: ok below the reserve, warn from it on, over when used up. */
+/** The tone of a quota line: ok on pace, warn when the host sees it running ahead of its window, over near the stop reserve (the desktop's `quotaTone`). */
 enum class QuotaTone { Ok, Warn, Over }
 
-val QuotaLine.tone: QuotaTone get() = if (used >= 100) QuotaTone.Over else if (atReserve || reviewsOnly) QuotaTone.Warn else QuotaTone.Ok
+val QuotaLine.tone: QuotaTone
+    get() = if (used >= 100 || atReserve || reviewsOnly || (reserve < 100 && used >= reserve - 5)) QuotaTone.Over else if (pace.isNotEmpty()) QuotaTone.Warn else QuotaTone.Ok
+
+/** One thin bar of a provider's footer row: "5h", "wk" or the window's own label, and its line (the desktop's `FooterBar`). */
+class FooterBar(val label: String, val line: QuotaLine)
+
+private val shortWindow = Regex("five|\\b5\\s?h|hour", RegexOption.IGNORE_CASE)
+private val weekWindow = Regex("week|\\b7\\s?d|\\bwk\\b", RegexOption.IGNORE_CASE)
+private val modelWindow = Regex("\\b(opus|sonnet)\\b", RegexOption.IGNORE_CASE)
+
+/**
+ * The bars of a provider's footer row (the desktop's `quotaBars`): its five-hour window and its weekly window, each its own
+ * (a provider with one shows one). A minor line is left to the description, and so is any other window (OpenCode Go's month)
+ * until it is near its stop; a provider with neither window draws its fullest other one.
+ */
+fun quotaBars(lines: List<QuotaLine>): List<FooterBar> {
+    val main = lines.filter { !it.minor }
+    fun text(l: QuotaLine) = "${l.label} ${l.title}"
+    val short = main.firstOrNull { shortWindow.containsMatchIn(text(it)) && !modelWindow.containsMatchIn(it.label) }
+    // A plain weekly window wins over a model's (7d Opus), which only shows once it is at its line.
+    fun isWeekly(l: QuotaLine) = l !== short && weekWindow.containsMatchIn(text(l))
+    val weekly = main.firstOrNull { isWeekly(it) && !modelWindow.containsMatchIn(it.label) } ?: main.firstOrNull { isWeekly(it) }
+    val others = main.filter { it !== short && it !== weekly }
+    val out = ArrayList<FooterBar>()
+    if (short != null) out.add(FooterBar("5h", short))
+    if (weekly != null) out.add(FooterBar("wk", weekly))
+    if (out.isEmpty() && others.isNotEmpty()) quotaWorst(others)?.let { out.add(FooterBar(it.label, it)) }
+    else others.filter { it.tone == QuotaTone.Over }.forEach { out.add(FooterBar(it.label, it)) }
+    if (out.isEmpty()) quotaWorst(lines)?.let { out.add(FooterBar(it.label, it)) }
+    return out
+}
 
 /** "five_hour" and "seven-day window" read "5h" and "7d"; the model windows keep their model ("7d Opus"). */
 private fun windowLabel(key: String, label: String): String {
@@ -175,7 +217,7 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val sections = ArrayList<QuotaSection>()
     val claude = v.claude
         .filter { !minorWindow(it.key, it.label) || it.atReserve || it.reviewsOnly }
-        .map { QuotaLine(windowLabel(it.key, it.label), "Claude ${it.label}", it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs) }
+        .map { QuotaLine(windowLabel(it.key, it.label), "Claude ${it.label}", it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace) }
     if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude", claude))
     // With no tier to say what is used, the fullest row stands for agy; with tiers, the rows they start on.
     val named = if (v.tiers.any { it.model.isNotEmpty() }) v.agy.filter { it.atReserve || it.reviewsOnly || rowIsUsed(it, v.tiers) } else emptyList()
@@ -193,11 +235,11 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
         QuotaLine(
             if (clash(it)) "${it.group} ${it.label}".trim() else it.label.ifEmpty { it.group },
             "agy ${it.group} ${it.label}".trim(), 100.0 - it.left, it.atReserve, it.reserve, it.reviewsOnly, resetsIn = it.resets,
-            minor = gemini && !it.isGemini(),
+            minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace,
         )
     }
     if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy", agy))
-    val go = v.go.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs) }
+    val go = v.go.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
     if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go", go))
     return sections
 }
