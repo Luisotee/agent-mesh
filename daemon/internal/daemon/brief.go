@@ -547,6 +547,9 @@ func (d *Daemon) reviewerRecord(r store.Reader) []string {
 			continue
 		}
 		for _, ask := range asks {
+			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION { // an answer's verdicts are not how a reviewer model reviews (`mesh cost` shows them apart)
+				continue
+			}
 			if ask.Security { // its verdicts judge a security review, not an ordinary one: not how a reviewer model reviews
 				continue
 			}

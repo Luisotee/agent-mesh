@@ -1095,7 +1095,7 @@ service MeshService {
       ]
       write: true
       cli: "verdict"
-      summary: "Record your verdict on a reviewer's findings of a PR's latest round"
+      summary: "Record your verdict on a reviewer's findings of a PR's latest round, or (--ask) on an asker's answer to a plain question"
     };
   }
 
@@ -3554,12 +3554,14 @@ message ListProjectsRequest {
 message ProjectPullRequest {
   int32 number = 1;
   string title = 2;
-  // The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+  // The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+  // (`cross_repository`) `refs/pull/<n>/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+  // whose head could not be fetched.
   string head_ref = 3;
   string url = 4;
   bool draft = 5;
-  // The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-  // started from by it.
+  // The head is a branch of a fork. `head_ref` is then `refs/pull/<n>/head` (fetched from the repo's remote), so the PR
+  // can be started from like any other; it is empty when that fetch failed.
   bool cross_repository = 6;
 }
 

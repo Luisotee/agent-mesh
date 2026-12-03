@@ -6,6 +6,7 @@ import (
 	"math"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -399,7 +400,7 @@ func renderCost(m proto.Message, w io.Writer) {
 		fmt.Fprintln(w)
 		rows := make([][]string, 0, len(r.Clis))
 		for _, c := range r.Clis {
-			rows = append(rows, []string{c.Cli, fmt.Sprint(c.Calls), tokensText(c.Input), tokensText(c.W1 + c.W5), tokensText(c.Output), tokensText(c.Total), tokensText(c.Read), fmt.Sprintf("%.2f", c.Usd)})
+			rows = append(rows, []string{c.Cli, fmt.Sprint(c.Calls), tokensText(c.Input), tokensText(c.W1 + c.W5), tokensText(c.Output), tokensText(c.Total), tokensText(c.Read), cliCostCell(c)})
 		}
 		printTable(w, []string{"cli", "calls", "input", "cache write", "output", "total", "cache read", "≈ $"}, rows)
 		for _, c := range r.Clis {
@@ -523,6 +524,18 @@ func renderCost(m proto.Message, w io.Writer) {
 			rows = append(rows, []string{v.Kind, v.Model, v.Tier, dash(v.Effort), fmt.Sprint(v.Reviews), fmt.Sprint(v.ByAuthor), fmt.Sprint(v.Findings), agreed, fmt.Sprint(v.Blocking)})
 		}
 		printTable(w, []string{"kind", "model", "tier", "effort", "reviews", "by author", "findings", "agreed", "blocking"}, rows)
+	}
+	if len(r.AskerVerdicts) > 0 {
+		fmt.Fprintln(w, "\nanswers of askers to plain questions, by the judge's verdict (`mesh verdict --ask`; claims, not review findings):")
+		rows := make([][]string, 0, len(r.AskerVerdicts))
+		for _, v := range r.AskerVerdicts {
+			agreed := ""
+			if v.HasAgreedPct {
+				agreed = fmt.Sprintf("%d%%", v.AgreedPct)
+			}
+			rows = append(rows, []string{v.Kind, v.Model, v.Tier, dash(v.Effort), fmt.Sprint(v.Reviews), fmt.Sprint(v.ByAuthor), fmt.Sprint(v.Findings), agreed})
+		}
+		printTable(w, []string{"kind", "model", "tier", "effort", "answers", "by asker", "claims", "agreed"}, rows)
 	}
 	if len(r.Authors) > 0 {
 		fmt.Fprintln(w, "\nreview of the PRs, by the author's execution tier (the root's verdicts and the rounds the author fixed after, joined to who wrote the PR):")
@@ -1002,9 +1015,25 @@ func renderProfiles(m proto.Message, w io.Writer) {
 	}
 }
 
+// premiumText is Copilot's premium requests as a cell ("12 req", "2.5 req").
+func premiumText(n float64) string {
+	return strconv.FormatFloat(n, 'f', -1, 64) + " req"
+}
+
+// cliCostCell is a CLI row's dollars, or Copilot's premium requests.
+func cliCostCell(c *v1.CliCost) string {
+	if c.PremiumRequests != 0 {
+		return premiumText(c.PremiumRequests)
+	}
+	return fmt.Sprintf("%.2f", c.Usd)
+}
+
 // costCell is a by-model row's dollars: Claude's API-equivalent price, or the OpenCode provider's own (reported or
 // estimated), marked as Go or free.
 func costCell(bm *v1.ModelPhaseCost) string {
+	if bm.PremiumRequests != 0 {
+		return premiumText(bm.PremiumRequests) // Copilot bills premium requests, not dollars
+	}
 	if bm.ProviderUsd != 0 || strings.HasPrefix(bm.Model, "opencode-go/") || strings.HasPrefix(bm.Model, "opencode/") {
 		kind := "free"
 		if strings.HasPrefix(bm.Model, "opencode-go/") {

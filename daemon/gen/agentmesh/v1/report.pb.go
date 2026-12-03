@@ -642,9 +642,12 @@ type ModelPhaseCost struct {
 	Effort string `protobuf:"bytes,13,opt,name=effort,proto3" json:"effort,omitempty"`
 	// What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
 	// 0 for every other CLI. `usd` stays Claude's API-equivalent price.
-	ProviderUsd   float64 `protobuf:"fixed64,14,opt,name=provider_usd,json=providerUsd,proto3" json:"provider_usd,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ProviderUsd float64 `protobuf:"fixed64,14,opt,name=provider_usd,json=providerUsd,proto3" json:"provider_usd,omitempty"`
+	// Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+	// for a base model, more for one billed at a higher rate); 0 for every other CLI.
+	PremiumRequests float64 `protobuf:"fixed64,15,opt,name=premium_requests,json=premiumRequests,proto3" json:"premium_requests,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ModelPhaseCost) Reset() {
@@ -771,6 +774,13 @@ func (x *ModelPhaseCost) GetEffort() string {
 func (x *ModelPhaseCost) GetProviderUsd() float64 {
 	if x != nil {
 		return x.ProviderUsd
+	}
+	return 0
+}
+
+func (x *ModelPhaseCost) GetPremiumRequests() float64 {
+	if x != nil {
+		return x.PremiumRequests
 	}
 	return 0
 }
@@ -1129,9 +1139,11 @@ type CliCost struct {
 	Basis string `protobuf:"bytes,9,opt,name=basis,proto3" json:"basis,omitempty"`
 	// Claude: its API-equivalent price. OpenCode: what the provider reported (zero for a free model). agy: none. Only
 	// here do an OpenCode provider's dollars appear: the rows and the response's usd are Claude's priced dollars.
-	Usd           float64 `protobuf:"fixed64,10,opt,name=usd,proto3" json:"usd,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Usd float64 `protobuf:"fixed64,10,opt,name=usd,proto3" json:"usd,omitempty"`
+	// Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+	PremiumRequests float64 `protobuf:"fixed64,11,opt,name=premium_requests,json=premiumRequests,proto3" json:"premium_requests,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CliCost) Reset() {
@@ -1234,6 +1246,13 @@ func (x *CliCost) GetUsd() float64 {
 	return 0
 }
 
+func (x *CliCost) GetPremiumRequests() float64 {
+	if x != nil {
+		return x.PremiumRequests
+	}
+	return 0
+}
+
 type GetCostResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Scope      string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
@@ -1262,7 +1281,10 @@ type GetCostResponse struct {
 	Plans []*PlanCost `protobuf:"bytes,16,rep,name=plans,proto3" json:"plans,omitempty"`
 	// The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
 	// fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
-	Authors       []*AuthorCostSummary `protobuf:"bytes,17,rep,name=authors,proto3" json:"authors,omitempty"`
+	Authors []*AuthorCostSummary `protobuf:"bytes,17,rep,name=authors,proto3" json:"authors,omitempty"`
+	// The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+	// asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+	AskerVerdicts []*VerdictCostSummary `protobuf:"bytes,18,rep,name=asker_verdicts,json=askerVerdicts,proto3" json:"asker_verdicts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1414,6 +1436,13 @@ func (x *GetCostResponse) GetPlans() []*PlanCost {
 func (x *GetCostResponse) GetAuthors() []*AuthorCostSummary {
 	if x != nil {
 		return x.Authors
+	}
+	return nil
+}
+
+func (x *GetCostResponse) GetAskerVerdicts() []*VerdictCostSummary {
+	if x != nil {
+		return x.AskerVerdicts
 	}
 	return nil
 }
@@ -2538,7 +2567,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x05input\x18\x04 \x01(\x03R\x05input\x12\x12\n" +
 	"\x04read\x18\x05 \x01(\x03R\x04read\x12\x16\n" +
 	"\x06output\x18\x06 \x01(\x03R\x06output\x12\x10\n" +
-	"\x03usd\x18\a \x01(\x01R\x03usd:\x02\x18\x01\"\xdb\x02\n" +
+	"\x03usd\x18\a \x01(\x01R\x03usd:\x02\x18\x01\"\x86\x03\n" +
 	"\x0eModelPhaseCost\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
 	"\x05phase\x18\x02 \x01(\tR\x05phase\x12\x14\n" +
@@ -2556,7 +2585,8 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x06output\x18\v \x01(\x03R\x06output\x12\x14\n" +
 	"\x05total\x18\f \x01(\x03R\x05total\x12\x16\n" +
 	"\x06effort\x18\r \x01(\tR\x06effort\x12!\n" +
-	"\fprovider_usd\x18\x0e \x01(\x01R\vproviderUsd\"\xaf\x01\n" +
+	"\fprovider_usd\x18\x0e \x01(\x01R\vproviderUsd\x12)\n" +
+	"\x10premium_requests\x18\x0f \x01(\x01R\x0fpremiumRequests\"\xaf\x01\n" +
 	"\x13TokenModelPhaseCost\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
 	"\x05phase\x18\x02 \x01(\tR\x05phase\x12\x14\n" +
@@ -2594,7 +2624,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	" \x01(\x05R\tagreedPct\x12$\n" +
 	"\x0ehas_agreed_pct\x18\v \x01(\bR\fhasAgreedPct\x12\x1b\n" +
 	"\tby_author\x18\f \x01(\x03R\bbyAuthor\x12\x16\n" +
-	"\x06effort\x18\r \x01(\tR\x06effort\"\xd1\x01\n" +
+	"\x06effort\x18\r \x01(\tR\x06effort\"\xfc\x01\n" +
 	"\aCliCost\x12\x10\n" +
 	"\x03cli\x18\x01 \x01(\tR\x03cli\x12\x14\n" +
 	"\x05calls\x18\x02 \x01(\x03R\x05calls\x12\x14\n" +
@@ -2606,7 +2636,8 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x05total\x18\b \x01(\x03R\x05total\x12\x14\n" +
 	"\x05basis\x18\t \x01(\tR\x05basis\x12\x10\n" +
 	"\x03usd\x18\n" +
-	" \x01(\x01R\x03usd\"\xa2\x06\n" +
+	" \x01(\x01R\x03usd\x12)\n" +
+	"\x10premium_requests\x18\v \x01(\x01R\x0fpremiumRequests\"\xeb\x06\n" +
 	"\x0fGetCostResponse\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12 \n" +
 	"\fprices_as_of\x18\x02 \x01(\tR\n" +
@@ -2628,7 +2659,8 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x04clis\x18\x0e \x03(\v2\x15.agentmesh.v1.CliCostR\x04clis\x125\n" +
 	"\bprofiles\x18\x0f \x03(\v2\x19.agentmesh.v1.ProfileCostR\bprofiles\x12,\n" +
 	"\x05plans\x18\x10 \x03(\v2\x16.agentmesh.v1.PlanCostR\x05plans\x129\n" +
-	"\aauthors\x18\x11 \x03(\v2\x1f.agentmesh.v1.AuthorCostSummaryR\aauthors\"\x9b\x02\n" +
+	"\aauthors\x18\x11 \x03(\v2\x1f.agentmesh.v1.AuthorCostSummaryR\aauthors\x12G\n" +
+	"\x0easker_verdicts\x18\x12 \x03(\v2 .agentmesh.v1.VerdictCostSummaryR\raskerVerdicts\"\x9b\x02\n" +
 	"\x11AuthorCostSummary\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x12\n" +
@@ -2776,20 +2808,21 @@ var file_agentmesh_v1_report_proto_depIdxs = []int32{
 	14, // 9: agentmesh.v1.GetCostResponse.profiles:type_name -> agentmesh.v1.ProfileCost
 	12, // 10: agentmesh.v1.GetCostResponse.plans:type_name -> agentmesh.v1.PlanCost
 	11, // 11: agentmesh.v1.GetCostResponse.authors:type_name -> agentmesh.v1.AuthorCostSummary
-	13, // 12: agentmesh.v1.PlanCost.roles:type_name -> agentmesh.v1.RoleCost
-	26, // 13: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	16, // 14: agentmesh.v1.KindModels.listed:type_name -> agentmesh.v1.ModelFamilyEntry
-	27, // 15: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
-	17, // 16: agentmesh.v1.CheckModelsResponse.kinds:type_name -> agentmesh.v1.KindModels
-	20, // 17: agentmesh.v1.ResolveModelResponse.chain:type_name -> agentmesh.v1.ChainModel
-	0,  // 18: agentmesh.v1.BranchConflict.kind:type_name -> agentmesh.v1.ConflictKind
-	23, // 19: agentmesh.v1.CheckConflictsResponse.conflicts:type_name -> agentmesh.v1.BranchConflict
-	23, // 20: agentmesh.v1.CheckConflictsResponse.overlaps:type_name -> agentmesh.v1.BranchConflict
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	8,  // 12: agentmesh.v1.GetCostResponse.asker_verdicts:type_name -> agentmesh.v1.VerdictCostSummary
+	13, // 13: agentmesh.v1.PlanCost.roles:type_name -> agentmesh.v1.RoleCost
+	26, // 14: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	16, // 15: agentmesh.v1.KindModels.listed:type_name -> agentmesh.v1.ModelFamilyEntry
+	27, // 16: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
+	17, // 17: agentmesh.v1.CheckModelsResponse.kinds:type_name -> agentmesh.v1.KindModels
+	20, // 18: agentmesh.v1.ResolveModelResponse.chain:type_name -> agentmesh.v1.ChainModel
+	0,  // 19: agentmesh.v1.BranchConflict.kind:type_name -> agentmesh.v1.ConflictKind
+	23, // 20: agentmesh.v1.CheckConflictsResponse.conflicts:type_name -> agentmesh.v1.BranchConflict
+	23, // 21: agentmesh.v1.CheckConflictsResponse.overlaps:type_name -> agentmesh.v1.BranchConflict
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_report_proto_init() }

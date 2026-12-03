@@ -874,9 +874,14 @@ type Agent struct {
 	// The PR this worker makes is security-sensitive (it could let someone other than the user read, change or run
 	// something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
 	// review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
-	Security      bool `protobuf:"varint,55,opt,name=security,proto3" json:"security,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Security bool `protobuf:"varint,55,opt,name=security,proto3" json:"security,omitempty"`
+	// The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+	// on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+	// are never what a switch or a reopen takes (those use `model` and `effort`).
+	ObservedModel  string `protobuf:"bytes,56,opt,name=observed_model,json=observedModel,proto3" json:"observed_model,omitempty"`
+	ObservedEffort string `protobuf:"bytes,57,opt,name=observed_effort,json=observedEffort,proto3" json:"observed_effort,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Agent) Reset() {
@@ -1292,6 +1297,20 @@ func (x *Agent) GetSecurity() bool {
 		return x.Security
 	}
 	return false
+}
+
+func (x *Agent) GetObservedModel() string {
+	if x != nil {
+		return x.ObservedModel
+	}
+	return ""
+}
+
+func (x *Agent) GetObservedEffort() string {
+	if x != nil {
+		return x.ObservedEffort
+	}
+	return ""
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -5664,7 +5683,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xf1\x0e\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xc1\x0f\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -5734,7 +5753,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\tremote_id\x185 \x01(\tR\bremoteId\x12\x1f\n" +
 	"\vlaunch_args\x186 \x03(\tR\n" +
 	"launchArgs\x12\x1a\n" +
-	"\bsecurity\x187 \x01(\bR\bsecurity\"\xa8\x03\n" +
+	"\bsecurity\x187 \x01(\bR\bsecurity\x12%\n" +
+	"\x0eobserved_model\x188 \x01(\tR\robservedModel\x12'\n" +
+	"\x0fobserved_effort\x189 \x01(\tR\x0eobservedEffort\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +

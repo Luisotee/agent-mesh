@@ -103,6 +103,9 @@ type AgentConfig struct {
 	// makes reconcile terminals. For tests of those paths: the host's watch replays exited terminals, which
 	// would pass them either way.
 	NoTerminalWatch bool
+	// SeedOpenCodeDeps makes the daemon build the OpenCode install template at start (opencodedeps.go); meshd sets it, a
+	// test daemon never runs `npm`.
+	SeedOpenCodeDeps bool
 	// Usage overrides external quota/GitHub calls (for tests).
 	Usage *UsageOps
 	// TmpDirs are the temp dirs the leftover-folder sweep reads (tmpsweep.go); nil is $TMPDIR, /tmp and /var/tmp (and none
@@ -229,11 +232,18 @@ func (d *Daemon) view(a *v1.Agent) *v1.Agent {
 	d.rt.mu.Unlock()
 	shown := reducer.Display(reducer.Of(a), d.now(), out, d.rt.cfg.UnknownAfter)
 	moved := movedBranch(a)
-	if shown == a.State && moved == "" {
+	downSince, down := d.mirrorHostDown(a)
+	if down {
+		shown = v1.AgentState_AGENT_STATE_UNKNOWN // the host it runs on can't be reached: its last state may be stale
+	}
+	if shown == a.State && moved == "" && !down {
 		return a
 	}
 	a = proto.Clone(a).(*v1.Agent)
 	a.State = shown
+	if down {
+		a.StateDetail = "host unreachable since " + downSince.Local().Format("15:04")
+	}
 	if moved != "" {
 		a.Branch = moved // the branch it is on now, not the one it was spawned on (branch.go)
 	}
@@ -521,8 +531,11 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left
 	d.goBG(func() { d.resumeRemoteMirrors(ctx) }) // the mirrors of guest runs led from here (remote.go)
 	d.goBG(func() { d.claudeCanaryPass(ctx) })    // whether this Claude Code version still runs the Go models (canary.go)
-	d.sweepSecretsRun()                           // the scratch dirs of programs a stopped daemon left (broker.go)
-	d.goBG(func() { d.watchKnowledge(ctx) })      // whether the home host lets this host use its knowledge store (knowledge_store.go)
+	if d.rt.cfg.SeedOpenCodeDeps {
+		d.goBG(func() { d.seedOpenCodeTemplate(ctx) }) // the install every OpenCode launch is seeded with (opencodedeps.go)
+	}
+	d.sweepSecretsRun()                      // the scratch dirs of programs a stopped daemon left (broker.go)
+	d.goBG(func() { d.watchKnowledge(ctx) }) // whether the home host lets this host use its knowledge store (knowledge_store.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}

@@ -103,6 +103,9 @@ message ModelPhaseCost {
   // What an OpenCode provider billed for this row (reported, or estimated from its listed prices when it reports 0);
   // 0 for every other CLI. `usd` stays Claude's API-equivalent price.
   double provider_usd = 14;
+  // Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+  // for a base model, more for one billed at a higher rate); 0 for every other CLI.
+  double premium_requests = 15;
 }
 
 // Deprecated: GetCostResponse.by_model now carries agy and OpenCode as well; this list is no longer filled.
@@ -163,6 +166,8 @@ message CliCost {
   // Claude: its API-equivalent price. OpenCode: what the provider reported (zero for a free model). agy: none. Only
   // here do an OpenCode provider's dollars appear: the rows and the response's usd are Claude's priced dollars.
   double usd = 10;
+  // Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+  double premium_requests = 11;
 }
 
 message GetCostResponse {
@@ -191,6 +196,9 @@ message GetCostResponse {
   // The review rounds and verdicts of each PR joined to its author's execution tier: how a cheaper executor's work
   // fares in review. Rows are per kind, model, tier and effort of the author (verdicts, above, are per reviewer).
   repeated AuthorCostSummary authors = 17;
+  // The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+  // asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+  repeated VerdictCostSummary asker_verdicts = 18;
 }
 
 // AuthorCostSummary is what review said of the PRs that agents of one kind, model, tier and effort wrote. The author

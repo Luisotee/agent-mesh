@@ -227,6 +227,11 @@ message Agent {
   // something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
   // review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
   bool security = 55;
+  // The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+  // on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+  // are never what a switch or a reopen takes (those use `model` and `effort`).
+  string observed_model = 56;
+  string observed_effort = 57;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and

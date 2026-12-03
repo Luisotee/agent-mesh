@@ -318,11 +318,17 @@ message SessionStarted {
   string session_id = 1;
   // "startup", "resume", "clear", "compact".
   string source = 2;
+  // The model and the effort the CLI says it runs on, when it says (Claude Code's SessionStart `model` and the hook's
+  // `effort.level`): what an agent started on "the CLI's default" really runs on.
+  string model = 3;
+  string effort = 4;
 }
 
 message TurnStarted {
   // The turn began with a mesh doorbell (`📬 [mesh]`), not text the user typed. False when unknown.
   bool by_mesh = 1;
+  // The effort the CLI says the turn runs at, when it says (a `/effort` change shows here).
+  string effort = 2;
 }
 
 // Something happened in a turn (a tool ran); keeps the agent from reading as unknown.
@@ -335,7 +341,11 @@ message NeedsInput {
   string reason = 1;
 }
 
-message TurnEnded {}
+message TurnEnded {
+  // The model that wrote the turn's last reply, when the adapter can read it (Claude's transcript): a `/model` change
+  // shows here, not in the session's start.
+  string model = 1;
+}
 
 message Compacting {}
 

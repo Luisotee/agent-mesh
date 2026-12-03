@@ -11585,12 +11585,14 @@ type ProjectPullRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Number int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	Title  string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+	// The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+	// (`cross_repository`) `refs/pull/<n>/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+	// whose head could not be fetched.
 	HeadRef string `protobuf:"bytes,3,opt,name=head_ref,json=headRef,proto3" json:"head_ref,omitempty"`
 	Url     string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
 	Draft   bool   `protobuf:"varint,5,opt,name=draft,proto3" json:"draft,omitempty"`
-	// The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-	// started from by it.
+	// The head is a branch of a fork. `head_ref` is then `refs/pull/<n>/head` (fetched from the repo's remote), so the PR
+	// can be started from like any other; it is empty when that fetch failed.
 	CrossRepository bool `protobuf:"varint,6,opt,name=cross_repository,json=crossRepository,proto3" json:"cross_repository,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -13390,7 +13392,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x1bPERMISSION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
-	"\x14PERMISSION_KIND_PLAN\x10\x032Ľ\x01\n" +
+	"\x14PERMISSION_KIND_PLAN\x10\x032\xfb\xbd\x01\n" +
 	"\vMeshService\x12\x96\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"T\x8a\xb5\x18P\n" +
 	"\a\x01\x02\x03\x04\x05\x06\a\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -13569,9 +13571,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\aSetMode\x12\x1c.agentmesh.v1.SetModeRequest\x1a\x1d.agentmesh.v1.SetModeResponse\"W\x8a\xb5\x18S\n" +
 	"\x02\x01\x05\x10\x01\x1a\x04mode\"ERead or set the mode (budget, balanced or quality) of a run or a repo\x12\xb3\x01\n" +
 	"\x03Ask\x12\x18.agentmesh.v1.AskRequest\x1a\x19.agentmesh.v1.AskResponse\"w\x8a\xb5\x18s\n" +
-	"\x02\x01\x02\x10\x01\x1a\x03ask\"fAsk a question or have a PR reviewed (a round of reviewers is collected into one file and one message)\x12\xb3\x01\n" +
-	"\rRecordVerdict\x12\".agentmesh.v1.RecordVerdictRequest\x1a#.agentmesh.v1.RecordVerdictResponse\"Y\x8a\xb5\x18U\n" +
-	"\x03\x01\x02\x05\x10\x01\x1a\averdict\"CRecord your verdict on a reviewer's findings of a PR's latest round\x12\x98\x01\n" +
+	"\x02\x01\x02\x10\x01\x1a\x03ask\"fAsk a question or have a PR reviewed (a round of reviewers is collected into one file and one message)\x12\xea\x01\n" +
+	"\rRecordVerdict\x12\".agentmesh.v1.RecordVerdictRequest\x1a#.agentmesh.v1.RecordVerdictResponse\"\x8f\x01\x8a\xb5\x18\x8a\x01\n" +
+	"\x03\x01\x02\x05\x10\x01\x1a\averdict\"xRecord your verdict on a reviewer's findings of a PR's latest round, or (--ask) on an asker's answer to a plain question\x12\x98\x01\n" +
 	"\bListAsks\x12\x1d.agentmesh.v1.ListAsksRequest\x1a\x1e.agentmesh.v1.ListAsksResponse\"M\x8a\xb5\x18I\n" +
 	"\x04\x01\x02\x05\x06\x1a\x04asks\";List the asks and review rounds of a run, with who answered\x12\xc2\x01\n" +
 	"\tListPeers\x12\x1e.agentmesh.v1.ListPeersRequest\x1a\x1f.agentmesh.v1.ListPeersResponse\"t\x8a\xb5\x18p\n" +

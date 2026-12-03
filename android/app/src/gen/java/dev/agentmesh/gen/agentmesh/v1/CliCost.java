@@ -391,6 +391,44 @@ public  final class CliCost extends
     usd_ = 0D;
   }
 
+  public static final int PREMIUM_REQUESTS_FIELD_NUMBER = 11;
+  private double premiumRequests_;
+  /**
+   * <pre>
+   * Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+   * </pre>
+   *
+   * <code>double premium_requests = 11 [json_name = "premiumRequests"];</code>
+   * @return The premiumRequests.
+   */
+  @java.lang.Override
+  public double getPremiumRequests() {
+    return premiumRequests_;
+  }
+  /**
+   * <pre>
+   * Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+   * </pre>
+   *
+   * <code>double premium_requests = 11 [json_name = "premiumRequests"];</code>
+   * @param value The premiumRequests to set.
+   */
+  private void setPremiumRequests(double value) {
+    
+    premiumRequests_ = value;
+  }
+  /**
+   * <pre>
+   * Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+   * </pre>
+   *
+   * <code>double premium_requests = 11 [json_name = "premiumRequests"];</code>
+   */
+  private void clearPremiumRequests() {
+
+    premiumRequests_ = 0D;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.CliCost parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -881,6 +919,46 @@ public  final class CliCost extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+     * </pre>
+     *
+     * <code>double premium_requests = 11 [json_name = "premiumRequests"];</code>
+     * @return The premiumRequests.
+     */
+    @java.lang.Override
+    public double getPremiumRequests() {
+      return instance.getPremiumRequests();
+    }
+    /**
+     * <pre>
+     * Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+     * </pre>
+     *
+     * <code>double premium_requests = 11 [json_name = "premiumRequests"];</code>
+     * @param value The premiumRequests to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPremiumRequests(double value) {
+      copyOnWrite();
+      instance.setPremiumRequests(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+     * </pre>
+     *
+     * <code>double premium_requests = 11 [json_name = "premiumRequests"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPremiumRequests() {
+      copyOnWrite();
+      instance.clearPremiumRequests();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CliCost)
   }
   @java.lang.Override
@@ -907,10 +985,12 @@ public  final class CliCost extends
             "total_",
             "basis_",
             "usd_",
+            "premiumRequests_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u0002\u0003\u0002" +
-              "\u0004\u0002\u0005\u0002\u0006\u0002\u0007\u0002\b\u0002\t\u0208\n\u0000";
+              "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0002" +
+              "\u0003\u0002\u0004\u0002\u0005\u0002\u0006\u0002\u0007\u0002\b\u0002\t\u0208\n\u0000" +
+              "\u000b\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
