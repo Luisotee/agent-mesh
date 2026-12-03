@@ -21,7 +21,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
-	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"github.com/Luisotee/agent-mesh/daemon/internal/webpush"
 )
@@ -215,35 +214,24 @@ func relevant(e *v1.Event) bool {
 	return false
 }
 
-// announce stores a notice as a UserNotice event, then pushes it to the phones that take its kind, when it is for the user.
+// announce marks a notice `notify` when it is for the user and the host's settings let its class notify, stores it as a
+// UserNotice event, and pushes it to every registered phone when it notifies. The apps follow the mark on the event, so
+// the host's one setting (app.notify.enabled and app.notify.events) governs the desktop and the phones alike.
 func (p *pusher) announce(ctx context.Context, e *v1.Event, n *notice.Notice) {
+	r := p.d.store.Read(ctx)
+	n.Notify = n.ForUser && p.notifies(r, n.Kind)
 	seq, err := p.d.record(ctx, e.RunId, n)
 	if err != nil {
 		p.d.log.Warn("notice: storing", "err", err)
 	}
-	if !n.ForUser {
+	if !n.Notify {
 		return
 	}
-	r := p.d.store.Read(ctx)
-	regs, err := r.ListPush()
-	if err != nil || len(regs) == 0 {
+	to, err := r.ListPush()
+	if err != nil || len(to) == 0 {
 		if err != nil {
 			p.d.log.Warn("push: reading endpoints", "err", err)
 		}
-		return
-	}
-	kinds, ok := p.notifyKinds(r)
-	if !ok {
-		return
-	}
-	// A device that chose its own list is pushed by it; one that didn't, by the host's.
-	var to []store.PushRecord
-	for _, reg := range regs {
-		if pushedKind(reg, n.Kind, kinds) {
-			to = append(to, reg)
-		}
-	}
-	if len(to) == 0 {
 		return
 	}
 	at := p.d.now()
@@ -259,15 +247,6 @@ func (p *pusher) announce(ctx context.Context, e *v1.Event, n *notice.Notice) {
 		Agent: n.AgentID, Tab: tab, At: at.UnixMilli()}, n.Waiting())
 }
 
-// pushedKind reports whether a registration is pushed a notice of this kind: by its own list when it chose one, else by the
-// host's (hostKinds).
-func pushedKind(reg store.PushRecord, kind string, hostKinds map[string]bool) bool {
-	if len(reg.Events) > 0 {
-		return slices.Contains(reg.Events, kind)
-	}
-	return hostKinds[kind]
-}
-
 // allowPrivate reads push.allow_private_endpoints, at each dial.
 func (p *pusher) allowPrivate() bool {
 	v, err := p.d.Setting(p.d.store.Read(context.Background()), "push.allow_private_endpoints")
@@ -275,29 +254,24 @@ func (p *pusher) allowPrivate() bool {
 	return err == nil && b
 }
 
-// notifyKinds reads the host's app.notify.enabled and app.notify.events: what every client of this host notifies.
-func (p *pusher) notifyKinds(r store.Reader) (map[string]bool, bool) {
+// notifies reads the host's app.notify.enabled and app.notify.events: whether a notice of this kind notifies. A setting
+// that can't be read says no (and logs), never a notification the user turned off.
+func (p *pusher) notifies(r store.Reader, kind string) bool {
 	on, err := p.d.Setting(r, "app.notify.enabled")
 	if err != nil {
-		p.d.log.Warn("push: reading app.notify.enabled", "err", err)
-		return nil, false
+		p.d.log.Warn("notify: reading app.notify.enabled", "err", err)
+		return false
 	}
 	if b, _ := on.(bool); !b {
-		return nil, false
+		return false
 	}
 	evs, err := p.d.Setting(r, "app.notify.events")
 	if err != nil {
-		p.d.log.Warn("push: reading app.notify.events", "err", err)
-		return nil, false
+		p.d.log.Warn("notify: reading app.notify.events", "err", err)
+		return false
 	}
-	kinds := map[string]bool{}
 	list, _ := evs.([]any)
-	for _, k := range list {
-		if s, ok := k.(string); ok {
-			kinds[s] = true
-		}
-	}
-	return kinds, true
+	return slices.Contains(list, any(notice.Class(kind)))
 }
 
 // pushMessage encrypts a payload for one registration.
@@ -542,10 +516,6 @@ func (d *Daemon) RegisterPush(ctx context.Context, req *connect.Request[v1.Regis
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
-	events, err := pushEvents(req.Msg.Events)
-	if err != nil {
-		return nil, err
-	}
 	out := &v1.RegisterPushResponse{}
 	rekeyed := false
 	replayed, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRegisterPushProcedure, out, func(t *store.Tx) error {
@@ -554,7 +524,7 @@ func (d *Daemon) RegisterPush(ctx context.Context, req *connect.Request[v1.Regis
 			return err
 		}
 		rekeyed = err == nil && old.Endpoint == endpoint && (!bytes.Equal(old.P256dh, pub) || !bytes.Equal(old.Auth, secret))
-		if err := t.PutPush(device, endpoint, pub, secret, events); err != nil {
+		if err := t.PutPush(device, endpoint, pub, secret, nil); err != nil {
 			return err
 		}
 		reg, err := t.Push(device)
@@ -577,24 +547,6 @@ func (d *Daemon) RegisterPush(ctx context.Context, req *connect.Request[v1.Regis
 		d.push.stop(device, endpoint)
 	}
 	return connect.NewResponse(out), nil
-}
-
-// pushEvents checks the kinds a device chose to be pushed against the ones app.notify.events knows, and drops a repeat:
-// an unknown kind is refused (a typo would silently push nothing), and none means follow the host's list.
-func pushEvents(in []string) ([]string, error) {
-	var out []string
-	seen := map[string]bool{}
-	for _, k := range in {
-		k = strings.TrimSpace(k)
-		if !slices.Contains(settings.NotifyEvents, k) {
-			return nil, invalid("unknown event %q: one of %s", k, strings.Join(settings.NotifyEvents, ", "))
-		}
-		if !seen[k] {
-			seen[k] = true
-			out = append(out, k)
-		}
-	}
-	return out, nil
 }
 
 // UnregisterPush removes a device's push endpoint.

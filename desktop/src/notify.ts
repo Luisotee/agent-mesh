@@ -1,7 +1,7 @@
 import type { Event } from './gen/agentmesh/v1/types_pb'
 import type { AgentTabId } from '../shared/api'
 
-export type NotifyKind = 'input' | 'plan' | 'question' | 'report' | 'failed' | 'exited' | 'limited' | 'error' | 'finished' | 'ready' | 'guidance'
+export type NotifyKind = 'input' | 'plan' | 'question' | 'report' | 'failed' | 'exited' | 'limited' | 'error' | 'finished' | 'ready' | 'guidance' | 'answered'
 
 export interface Notice {
   kind: NotifyKind
@@ -24,13 +24,14 @@ export function isLive(e: Event, now: number, clockSkewMs = 0): boolean {
 
 /**
  * What an event means to the person: only the host's own decision, a `UserNotice` event (`internal/notice` on the host
- * decides once; the phones' pushes and this follow it). A notice is shown only when it is for the user and live
+ * decides once, and marks `notify` the ones its `app.notify.enabled` and `app.notify.events` let through; the phones'
+ * pushes and this follow the mark, with no copy of the rule here). A notice is shown only when it notifies and is live
  * (history replayed after a reconnect stays quiet); the others are for the Activity list. `clockSkewMs` is how far the
  * host's clock is ahead of ours.
  */
 export function noticeFor(e: Event, now: number, clockSkewMs = 0): Notice | undefined {
   const p = e.payload
-  if (p.case !== 'userNotice' || !p.value.forUser || !isLive(e, now, clockSkewMs)) return undefined
+  if (p.case !== 'userNotice' || !p.value.notify || !isLive(e, now, clockSkewMs)) return undefined
   const n = p.value
   return { kind: n.kind as NotifyKind, tag: n.tag || n.agentId, title: n.title, body: n.body, agentId: n.agentId, tab: n.tab === 'terminal' ? 'terminal' : 'chat' }
 }
