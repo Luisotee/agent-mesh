@@ -65,7 +65,7 @@ fun stageNote(stage: Stage?, a: Agent, f: StageFacts): String = when (stage) {
     Stage.Needs -> when (f.ask?.kind) {
         WaitingKind.Plan -> "plan waiting for approval"
         WaitingKind.Question -> "question waiting"
-        else -> a.stateDetail.ifEmpty { "stopped at a prompt" }
+        else -> if (f.ask != null && !f.ask.atCliPrompt()) firstLine(f.ask.detail) else a.stateDetail.ifEmpty { "stopped at a prompt" }
     }
     Stage.Failed -> f.report?.let { firstLine(it.body) } ?: "its last turn ended in an error"
     Stage.Done -> "reported done"
@@ -81,7 +81,7 @@ fun stageNote(stage: Stage?, a: Agent, f: StageFacts): String = when (stage) {
  * Planning to the chat, Review to the pull requests in Details. The rest are no link.
  */
 fun stageTab(stage: Stage?, f: StageFacts): Tab? = when (stage) {
-    Stage.Needs -> if (f.ask == null || f.ask.kind == WaitingKind.Input) Tab.Terminal else Tab.Messages
+    Stage.Needs -> if (f.ask == null || f.ask.atCliPrompt()) Tab.Terminal else Tab.Messages
     Stage.Planning -> Tab.Messages
     Stage.Review -> Tab.Details
     else -> null

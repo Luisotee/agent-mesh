@@ -52,6 +52,7 @@ type pendingPermission struct {
 	// daemonHeld is a request the daemon holds for the user on an agent's call (a root pairing a host, hosts.go), not
 	// a CLI's dialog: the agent does not wait at it, so its turn ending, its hooks and its state leave it alone.
 	daemonHeld bool
+	heldHost   string // the daemon id a held pairing request is for: one at a time per agent and host
 }
 
 // permTable is the prompts waiting for their agents' parents.
@@ -118,6 +119,18 @@ func (t *permTable) daemonHeldFor(agentID string) []*v1.PendingPermission {
 		}
 	}
 	return out
+}
+
+// heldHostFor says whether a pairing request of the agent for that host already waits for the user.
+func (t *permTable) heldHostFor(agentID, hostID string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.pending {
+		if p.daemonHeld && p.AgentId == agentID && p.heldHost == hostID {
+			return true
+		}
+	}
+	return false
 }
 
 func (t *permTable) isDaemonHeld(id string) bool {

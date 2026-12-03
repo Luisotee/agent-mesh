@@ -91,6 +91,7 @@ export function stageOf(a: Agent, f: StageFacts): Stage | undefined {
 export function stageNote(stage: Stage | undefined, a: Agent, f: StageFacts): string {
   switch (stage) {
     case 'needs':
+      if (f.ask?.kind === WaitingKind.INPUT && a.state !== AgentState.NEEDS_INPUT) return firstLine(f.ask.detail) // a request the host holds for the user
       return f.ask?.kind === WaitingKind.PLAN ? 'plan waiting for approval' : f.ask?.kind === WaitingKind.QUESTION ? 'question waiting' : a.stateDetail || 'stopped at a prompt'
     case 'failed':
       return f.report ? firstLine(f.report.body) : 'its last turn ended in an error'
