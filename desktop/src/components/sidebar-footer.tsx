@@ -155,7 +155,7 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
           const w = quotaWorst(s.lines)
           const tone = toneOf(w)
           return (
-            <Tip key={s.name} side="right" label={<div className="flex flex-col gap-0.5">{s.lines.map((l) => <span key={l.title}>{lineTip(l)}</span>)}</div>}>
+            <Tip key={s.name} side="right" label={<div className="flex flex-col gap-0.5">{s.lines.map((l) => <span key={l.title} className={l.minor ? 'text-muted-foreground' : undefined}>{lineTip(l)}</span>)}</div>}>
               <li className="grid grid-cols-[auto_5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 text-xs">
                 <VendorIcon vendor={s.vendor} decorative />
                 <span className="whitespace-nowrap text-muted-foreground">{s.name}</span>
