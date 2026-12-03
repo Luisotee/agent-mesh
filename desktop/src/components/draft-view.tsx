@@ -17,6 +17,7 @@ import { modelVendor } from '@/vendor'
 import { LaunchOptions } from './launch-options'
 import { modelMenuEntries, useModelsRead } from './model-menu'
 import { VendorIcon } from './vendor-icon'
+import { VoiceButton } from './voice-button'
 
 const WHAT: Record<Draft['role'], string> = { lead: 'New lead', agent: 'New agent', worker: 'New worker' }
 
@@ -100,6 +101,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             onSend={() => void send()}
           />
           <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
+            <VoiceButton host={host} disabled={busy} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
             <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
             <LaunchOptions
               kind={kind}

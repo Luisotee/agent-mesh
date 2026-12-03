@@ -18,6 +18,7 @@ import "agentmesh/v1/schedule.proto";
 import "agentmesh/v1/secrets.proto";
 import "agentmesh/v1/tools.proto";
 import "agentmesh/v1/types.proto";
+import "agentmesh/v1/voice.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -847,6 +848,78 @@ service MeshService {
       write: true
       cli: "attach"
       summary: "Store a file (an image or any other) on the host for a prompt to an agent"
+    };
+  }
+
+  // Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
+  // sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+  rpc TranscribeAudio(TranscribeAudioRequest) returns (TranscribeAudioResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "transcribe"
+      summary: "Transcribe a voice message (audio to text) with the host's transcription service"
+    };
+  }
+
+  // Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
+  rpc StartRecording(StartRecordingRequest) returns (StartRecordingResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "recording-start"
+      summary: "Start a recording whose segments the client then sends"
+    };
+  }
+
+  // Add one segment of audio to a recording. The host transcribes it at once and deletes its audio.
+  rpc AddRecordingSegment(AddRecordingSegmentRequest) returns (AddRecordingSegmentResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "recording-segment"
+      summary: "Add a segment of audio to a recording"
+    };
+  }
+
+  // End a recording: the host merges the transcripts of its segments (a failed one is tried again), picks the
+  // project or super project it is about, and opens a plain agent there that interprets the transcript.
+  rpc FinishRecording(FinishRecordingRequest) returns (FinishRecordingResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "recording-finish"
+      summary: "Finish a recording: transcribe what is left and open an agent on the transcript"
+    };
+  }
+
+  // Throw a recording away: its audio, its transcripts and its folder.
+  rpc DiscardRecording(DiscardRecordingRequest) returns (DiscardRecordingResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "recording-discard"
+      summary: "Discard a recording and everything kept of it"
+    };
+  }
+
+  // The recordings that are being captured, transcribed or failed (a finished one is an agent's run).
+  rpc ListRecordings(ListRecordingsRequest) returns (ListRecordingsResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "recordings"
+      summary: "List the recordings in progress or failed"
+    };
+  }
+
+  // Open a finished recording's transcript in another project or super project, when the pick was wrong. The user
+  // (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
+  // the host lists. The old agent is stopped and the new one told the correction.
+  rpc ReopenRecording(ReopenRecordingRequest) returns (ReopenRecordingResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "recording-reopen"
+      summary: "Open a recording's transcript in another project or super project"
     };
   }
 
