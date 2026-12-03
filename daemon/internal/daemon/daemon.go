@@ -177,7 +177,12 @@ type Daemon struct {
 	secretKeyMu   sync.Mutex     // creating and reading the secrets key (secrets.go)
 	scans         scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
 	bugMu         sync.Mutex     // one bug report at a time (bugs.go)
-	bugLoginMu    sync.Mutex     // guards bugLoginV: the user's GitHub login, asked of gh once
+	recMu         sync.Mutex     // a recording's meta.json and its segments' files (recordings.go)
+	recBusy       sync.Map       // recording id -> true: a worker transcribes it (recordings.go)
+	recAgain      sync.Map       // recording id -> true: a kick came while the worker ran
+	reopenMu      sync.Mutex     // ReopenRecording one at a time, and the answers it remembers for a retry (recording_pick.go)
+	reopened      map[string]reopenedAnswer
+	bugLoginMu    sync.Mutex // guards bugLoginV: the user's GitHub login, asked of gh once
 	bugLoginV     string
 }
 
@@ -500,6 +505,7 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	d.runBackground(bg)
 	// In bgWG: close() closes the store only once the pusher and its senders, which read it, have stopped.
 	d.goBG(func() { d.push.run(bg) })
+	d.goBG(func() { d.recordingsResume(bg) })
 	if d.cfg.Tailnet != nil {
 		d.serveTailnet(bg, tlsSrv)
 	}

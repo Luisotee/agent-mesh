@@ -951,6 +951,115 @@ public class MeshServiceClient(
 
 
   /**
+   *  Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
+   *  sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+   */
+  override suspend fun transcribeAudio(request: TranscribeAudioRequest, headers: Headers): ResponseMessage<TranscribeAudioResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/TranscribeAudio",
+      dev.agentmesh.gen.agentmesh.v1.TranscribeAudioRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.TranscribeAudioResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
+   */
+  override suspend fun startRecording(request: StartRecordingRequest, headers: Headers): ResponseMessage<StartRecordingResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/StartRecording",
+      dev.agentmesh.gen.agentmesh.v1.StartRecordingRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.StartRecordingResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Add one segment of audio to a recording. The host transcribes it at once and deletes its audio.
+   */
+  override suspend fun addRecordingSegment(request: AddRecordingSegmentRequest, headers: Headers): ResponseMessage<AddRecordingSegmentResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AddRecordingSegment",
+      dev.agentmesh.gen.agentmesh.v1.AddRecordingSegmentRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AddRecordingSegmentResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  End a recording: the host merges the transcripts of its segments (a failed one is tried again), picks the
+   *  project or super project it is about, and opens a plain agent there that interprets the transcript.
+   */
+  override suspend fun finishRecording(request: FinishRecordingRequest, headers: Headers): ResponseMessage<FinishRecordingResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/FinishRecording",
+      dev.agentmesh.gen.agentmesh.v1.FinishRecordingRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.FinishRecordingResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Throw a recording away: its audio, its transcripts and its folder.
+   */
+  override suspend fun discardRecording(request: DiscardRecordingRequest, headers: Headers): ResponseMessage<DiscardRecordingResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DiscardRecording",
+      dev.agentmesh.gen.agentmesh.v1.DiscardRecordingRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DiscardRecordingResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The recordings that are being captured, transcribed or failed (a finished one is an agent's run).
+   */
+  override suspend fun listRecordings(request: ListRecordingsRequest, headers: Headers): ResponseMessage<ListRecordingsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListRecordings",
+      dev.agentmesh.gen.agentmesh.v1.ListRecordingsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListRecordingsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Open a finished recording's transcript in another project or super project, when the pick was wrong. The user
+   *  (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
+   *  the host lists. The old agent is stopped and the new one told the correction.
+   */
+  override suspend fun reopenRecording(request: ReopenRecordingRequest, headers: Headers): ResponseMessage<ReopenRecordingResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ReopenRecording",
+      dev.agentmesh.gen.agentmesh.v1.ReopenRecordingRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ReopenRecordingResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
    *  the root of the setup run (`StartSetup`), may call this.
    */

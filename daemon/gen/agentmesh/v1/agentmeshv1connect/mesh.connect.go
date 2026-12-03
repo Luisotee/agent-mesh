@@ -180,6 +180,27 @@ const (
 	// MeshServiceAddAttachmentProcedure is the fully-qualified name of the MeshService's AddAttachment
 	// RPC.
 	MeshServiceAddAttachmentProcedure = "/agentmesh.v1.MeshService/AddAttachment"
+	// MeshServiceTranscribeAudioProcedure is the fully-qualified name of the MeshService's
+	// TranscribeAudio RPC.
+	MeshServiceTranscribeAudioProcedure = "/agentmesh.v1.MeshService/TranscribeAudio"
+	// MeshServiceStartRecordingProcedure is the fully-qualified name of the MeshService's
+	// StartRecording RPC.
+	MeshServiceStartRecordingProcedure = "/agentmesh.v1.MeshService/StartRecording"
+	// MeshServiceAddRecordingSegmentProcedure is the fully-qualified name of the MeshService's
+	// AddRecordingSegment RPC.
+	MeshServiceAddRecordingSegmentProcedure = "/agentmesh.v1.MeshService/AddRecordingSegment"
+	// MeshServiceFinishRecordingProcedure is the fully-qualified name of the MeshService's
+	// FinishRecording RPC.
+	MeshServiceFinishRecordingProcedure = "/agentmesh.v1.MeshService/FinishRecording"
+	// MeshServiceDiscardRecordingProcedure is the fully-qualified name of the MeshService's
+	// DiscardRecording RPC.
+	MeshServiceDiscardRecordingProcedure = "/agentmesh.v1.MeshService/DiscardRecording"
+	// MeshServiceListRecordingsProcedure is the fully-qualified name of the MeshService's
+	// ListRecordings RPC.
+	MeshServiceListRecordingsProcedure = "/agentmesh.v1.MeshService/ListRecordings"
+	// MeshServiceReopenRecordingProcedure is the fully-qualified name of the MeshService's
+	// ReopenRecording RPC.
+	MeshServiceReopenRecordingProcedure = "/agentmesh.v1.MeshService/ReopenRecording"
 	// MeshServiceCreatePairingProcedure is the fully-qualified name of the MeshService's CreatePairing
 	// RPC.
 	MeshServiceCreatePairingProcedure = "/agentmesh.v1.MeshService/CreatePairing"
@@ -561,6 +582,24 @@ type MeshServiceClient interface {
 	// reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
 	// WebP) must be that image.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
+	// Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
+	// sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+	TranscribeAudio(context.Context, *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error)
+	// Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
+	StartRecording(context.Context, *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error)
+	// Add one segment of audio to a recording. The host transcribes it at once and deletes its audio.
+	AddRecordingSegment(context.Context, *connect.Request[v1.AddRecordingSegmentRequest]) (*connect.Response[v1.AddRecordingSegmentResponse], error)
+	// End a recording: the host merges the transcripts of its segments (a failed one is tried again), picks the
+	// project or super project it is about, and opens a plain agent there that interprets the transcript.
+	FinishRecording(context.Context, *connect.Request[v1.FinishRecordingRequest]) (*connect.Response[v1.FinishRecordingResponse], error)
+	// Throw a recording away: its audio, its transcripts and its folder.
+	DiscardRecording(context.Context, *connect.Request[v1.DiscardRecordingRequest]) (*connect.Response[v1.DiscardRecordingResponse], error)
+	// The recordings that are being captured, transcribed or failed (a finished one is an agent's run).
+	ListRecordings(context.Context, *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error)
+	// Open a finished recording's transcript in another project or super project, when the pick was wrong. The user
+	// (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
+	// the host lists. The old agent is stopped and the new one told the correction.
+	ReopenRecording(context.Context, *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error)
 	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
 	// the root of the setup run (`StartSetup`), may call this.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
@@ -1143,6 +1182,48 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("AddAttachment")),
 			connect.WithClientOptions(opts...),
 		),
+		transcribeAudio: connect.NewClient[v1.TranscribeAudioRequest, v1.TranscribeAudioResponse](
+			httpClient,
+			baseURL+MeshServiceTranscribeAudioProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("TranscribeAudio")),
+			connect.WithClientOptions(opts...),
+		),
+		startRecording: connect.NewClient[v1.StartRecordingRequest, v1.StartRecordingResponse](
+			httpClient,
+			baseURL+MeshServiceStartRecordingProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("StartRecording")),
+			connect.WithClientOptions(opts...),
+		),
+		addRecordingSegment: connect.NewClient[v1.AddRecordingSegmentRequest, v1.AddRecordingSegmentResponse](
+			httpClient,
+			baseURL+MeshServiceAddRecordingSegmentProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AddRecordingSegment")),
+			connect.WithClientOptions(opts...),
+		),
+		finishRecording: connect.NewClient[v1.FinishRecordingRequest, v1.FinishRecordingResponse](
+			httpClient,
+			baseURL+MeshServiceFinishRecordingProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("FinishRecording")),
+			connect.WithClientOptions(opts...),
+		),
+		discardRecording: connect.NewClient[v1.DiscardRecordingRequest, v1.DiscardRecordingResponse](
+			httpClient,
+			baseURL+MeshServiceDiscardRecordingProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DiscardRecording")),
+			connect.WithClientOptions(opts...),
+		),
+		listRecordings: connect.NewClient[v1.ListRecordingsRequest, v1.ListRecordingsResponse](
+			httpClient,
+			baseURL+MeshServiceListRecordingsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListRecordings")),
+			connect.WithClientOptions(opts...),
+		),
+		reopenRecording: connect.NewClient[v1.ReopenRecordingRequest, v1.ReopenRecordingResponse](
+			httpClient,
+			baseURL+MeshServiceReopenRecordingProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ReopenRecording")),
+			connect.WithClientOptions(opts...),
+		),
 		createPairing: connect.NewClient[v1.CreatePairingRequest, v1.CreatePairingResponse](
 			httpClient,
 			baseURL+MeshServiceCreatePairingProcedure,
@@ -1687,6 +1768,13 @@ type meshServiceClient struct {
 	interruptAgent        *connect.Client[v1.InterruptAgentRequest, v1.InterruptAgentResponse]
 	rewindAgent           *connect.Client[v1.RewindAgentRequest, v1.RewindAgentResponse]
 	addAttachment         *connect.Client[v1.AddAttachmentRequest, v1.AddAttachmentResponse]
+	transcribeAudio       *connect.Client[v1.TranscribeAudioRequest, v1.TranscribeAudioResponse]
+	startRecording        *connect.Client[v1.StartRecordingRequest, v1.StartRecordingResponse]
+	addRecordingSegment   *connect.Client[v1.AddRecordingSegmentRequest, v1.AddRecordingSegmentResponse]
+	finishRecording       *connect.Client[v1.FinishRecordingRequest, v1.FinishRecordingResponse]
+	discardRecording      *connect.Client[v1.DiscardRecordingRequest, v1.DiscardRecordingResponse]
+	listRecordings        *connect.Client[v1.ListRecordingsRequest, v1.ListRecordingsResponse]
+	reopenRecording       *connect.Client[v1.ReopenRecordingRequest, v1.ReopenRecordingResponse]
 	createPairing         *connect.Client[v1.CreatePairingRequest, v1.CreatePairingResponse]
 	listDevices           *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
 	revokeDevice          *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
@@ -2062,6 +2150,41 @@ func (c *meshServiceClient) RewindAgent(ctx context.Context, req *connect.Reques
 // AddAttachment calls agentmesh.v1.MeshService.AddAttachment.
 func (c *meshServiceClient) AddAttachment(ctx context.Context, req *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
 	return c.addAttachment.CallUnary(ctx, req)
+}
+
+// TranscribeAudio calls agentmesh.v1.MeshService.TranscribeAudio.
+func (c *meshServiceClient) TranscribeAudio(ctx context.Context, req *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error) {
+	return c.transcribeAudio.CallUnary(ctx, req)
+}
+
+// StartRecording calls agentmesh.v1.MeshService.StartRecording.
+func (c *meshServiceClient) StartRecording(ctx context.Context, req *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error) {
+	return c.startRecording.CallUnary(ctx, req)
+}
+
+// AddRecordingSegment calls agentmesh.v1.MeshService.AddRecordingSegment.
+func (c *meshServiceClient) AddRecordingSegment(ctx context.Context, req *connect.Request[v1.AddRecordingSegmentRequest]) (*connect.Response[v1.AddRecordingSegmentResponse], error) {
+	return c.addRecordingSegment.CallUnary(ctx, req)
+}
+
+// FinishRecording calls agentmesh.v1.MeshService.FinishRecording.
+func (c *meshServiceClient) FinishRecording(ctx context.Context, req *connect.Request[v1.FinishRecordingRequest]) (*connect.Response[v1.FinishRecordingResponse], error) {
+	return c.finishRecording.CallUnary(ctx, req)
+}
+
+// DiscardRecording calls agentmesh.v1.MeshService.DiscardRecording.
+func (c *meshServiceClient) DiscardRecording(ctx context.Context, req *connect.Request[v1.DiscardRecordingRequest]) (*connect.Response[v1.DiscardRecordingResponse], error) {
+	return c.discardRecording.CallUnary(ctx, req)
+}
+
+// ListRecordings calls agentmesh.v1.MeshService.ListRecordings.
+func (c *meshServiceClient) ListRecordings(ctx context.Context, req *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
+	return c.listRecordings.CallUnary(ctx, req)
+}
+
+// ReopenRecording calls agentmesh.v1.MeshService.ReopenRecording.
+func (c *meshServiceClient) ReopenRecording(ctx context.Context, req *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error) {
+	return c.reopenRecording.CallUnary(ctx, req)
 }
 
 // CreatePairing calls agentmesh.v1.MeshService.CreatePairing.
@@ -2640,6 +2763,24 @@ type MeshServiceHandler interface {
 	// reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
 	// WebP) must be that image.
 	AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error)
+	// Turn a voice message into text with the host's transcription service (`transcribe.*` settings). The audio is
+	// sent to the service and dropped, never stored; at most 10 MB. The text goes into the composer to edit and send.
+	TranscribeAudio(context.Context, *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error)
+	// Start a recording (a meeting, an interview, a note): the client then sends its segments as it captures them.
+	StartRecording(context.Context, *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error)
+	// Add one segment of audio to a recording. The host transcribes it at once and deletes its audio.
+	AddRecordingSegment(context.Context, *connect.Request[v1.AddRecordingSegmentRequest]) (*connect.Response[v1.AddRecordingSegmentResponse], error)
+	// End a recording: the host merges the transcripts of its segments (a failed one is tried again), picks the
+	// project or super project it is about, and opens a plain agent there that interprets the transcript.
+	FinishRecording(context.Context, *connect.Request[v1.FinishRecordingRequest]) (*connect.Response[v1.FinishRecordingResponse], error)
+	// Throw a recording away: its audio, its transcripts and its folder.
+	DiscardRecording(context.Context, *connect.Request[v1.DiscardRecordingRequest]) (*connect.Response[v1.DiscardRecordingResponse], error)
+	// The recordings that are being captured, transcribed or failed (a finished one is an agent's run).
+	ListRecordings(context.Context, *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error)
+	// Open a finished recording's transcript in another project or super project, when the pick was wrong. The user
+	// (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
+	// the host lists. The old agent is stopped and the new one told the correction.
+	ReopenRecording(context.Context, *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error)
 	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
 	// the root of the setup run (`StartSetup`), may call this.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
@@ -3216,6 +3357,48 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceAddAttachmentProcedure,
 		svc.AddAttachment,
 		connect.WithSchema(meshServiceMethods.ByName("AddAttachment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceTranscribeAudioHandler := connect.NewUnaryHandler(
+		MeshServiceTranscribeAudioProcedure,
+		svc.TranscribeAudio,
+		connect.WithSchema(meshServiceMethods.ByName("TranscribeAudio")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceStartRecordingHandler := connect.NewUnaryHandler(
+		MeshServiceStartRecordingProcedure,
+		svc.StartRecording,
+		connect.WithSchema(meshServiceMethods.ByName("StartRecording")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceAddRecordingSegmentHandler := connect.NewUnaryHandler(
+		MeshServiceAddRecordingSegmentProcedure,
+		svc.AddRecordingSegment,
+		connect.WithSchema(meshServiceMethods.ByName("AddRecordingSegment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceFinishRecordingHandler := connect.NewUnaryHandler(
+		MeshServiceFinishRecordingProcedure,
+		svc.FinishRecording,
+		connect.WithSchema(meshServiceMethods.ByName("FinishRecording")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDiscardRecordingHandler := connect.NewUnaryHandler(
+		MeshServiceDiscardRecordingProcedure,
+		svc.DiscardRecording,
+		connect.WithSchema(meshServiceMethods.ByName("DiscardRecording")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListRecordingsHandler := connect.NewUnaryHandler(
+		MeshServiceListRecordingsProcedure,
+		svc.ListRecordings,
+		connect.WithSchema(meshServiceMethods.ByName("ListRecordings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceReopenRecordingHandler := connect.NewUnaryHandler(
+		MeshServiceReopenRecordingProcedure,
+		svc.ReopenRecording,
+		connect.WithSchema(meshServiceMethods.ByName("ReopenRecording")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceCreatePairingHandler := connect.NewUnaryHandler(
@@ -3818,6 +4001,20 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRewindAgentHandler.ServeHTTP(w, r)
 		case MeshServiceAddAttachmentProcedure:
 			meshServiceAddAttachmentHandler.ServeHTTP(w, r)
+		case MeshServiceTranscribeAudioProcedure:
+			meshServiceTranscribeAudioHandler.ServeHTTP(w, r)
+		case MeshServiceStartRecordingProcedure:
+			meshServiceStartRecordingHandler.ServeHTTP(w, r)
+		case MeshServiceAddRecordingSegmentProcedure:
+			meshServiceAddRecordingSegmentHandler.ServeHTTP(w, r)
+		case MeshServiceFinishRecordingProcedure:
+			meshServiceFinishRecordingHandler.ServeHTTP(w, r)
+		case MeshServiceDiscardRecordingProcedure:
+			meshServiceDiscardRecordingHandler.ServeHTTP(w, r)
+		case MeshServiceListRecordingsProcedure:
+			meshServiceListRecordingsHandler.ServeHTTP(w, r)
+		case MeshServiceReopenRecordingProcedure:
+			meshServiceReopenRecordingHandler.ServeHTTP(w, r)
 		case MeshServiceCreatePairingProcedure:
 			meshServiceCreatePairingHandler.ServeHTTP(w, r)
 		case MeshServiceListDevicesProcedure:
@@ -4221,6 +4418,34 @@ func (UnimplementedMeshServiceHandler) RewindAgent(context.Context, *connect.Req
 
 func (UnimplementedMeshServiceHandler) AddAttachment(context.Context, *connect.Request[v1.AddAttachmentRequest]) (*connect.Response[v1.AddAttachmentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddAttachment is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) TranscribeAudio(context.Context, *connect.Request[v1.TranscribeAudioRequest]) (*connect.Response[v1.TranscribeAudioResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.TranscribeAudio is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) StartRecording(context.Context, *connect.Request[v1.StartRecordingRequest]) (*connect.Response[v1.StartRecordingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.StartRecording is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AddRecordingSegment(context.Context, *connect.Request[v1.AddRecordingSegmentRequest]) (*connect.Response[v1.AddRecordingSegmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddRecordingSegment is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) FinishRecording(context.Context, *connect.Request[v1.FinishRecordingRequest]) (*connect.Response[v1.FinishRecordingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.FinishRecording is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DiscardRecording(context.Context, *connect.Request[v1.DiscardRecordingRequest]) (*connect.Response[v1.DiscardRecordingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DiscardRecording is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListRecordings(context.Context, *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListRecordings is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ReopenRecording(context.Context, *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ReopenRecording is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error) {

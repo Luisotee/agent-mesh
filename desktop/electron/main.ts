@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { allowsPermission } from './permissions.js'
 import { BrowserWindow, Menu, app, clipboard, ipcMain, session, shell, type MenuItemConstructorOptions } from 'electron'
-import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, RendererMetrics, SocketEvent } from '../shared/api.js'
+import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, RecorderState, RendererMetrics, SocketEvent } from '../shared/api.js'
 import { forward } from './bridge.js'
 import { Hosts } from './hosts.js'
 import { LinkInbox, PROTOCOL, linkIn, openedLink } from './links.js'
@@ -11,6 +11,7 @@ import { Local } from './local.js'
 import { redeemPairing } from './pair.js'
 import { Shell } from './shell.js'
 import { validNotice } from './shell-rules.js'
+import { Recorder } from './recorder.js'
 import { openSocket, type Socket } from './socket.js'
 import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
 import { followRelays } from './relay-follow.js'
@@ -34,6 +35,7 @@ const hosts = new Hosts(path.join(app.getPath('userData'), 'hosts.json'), proces
 const local = new Local(hosts)
 
 let mainWindow: BrowserWindow | undefined
+const recorder = new Recorder()
 const appShell = new Shell(
   () => mainWindow,
   (click) => mainWindow?.webContents.send('shell:click', click),
@@ -158,6 +160,13 @@ function wire(): void {
   ipcMain.on('shell:configure', (_e, c: unknown) => {
     if (typeof c === 'object' && c !== null && typeof (c as { closeToTray?: unknown }).closeToTray === 'boolean') appShell.configure({ closeToTray: (c as { closeToTray: boolean }).closeToTray })
   })
+  ipcMain.on('recorder:state', (_e, st: unknown) => {
+    const phase = (st as { phase?: unknown } | null)?.phase
+    if (phase !== 'idle' && phase !== 'arming' && phase !== 'recording') return
+    const label = (st as { label?: unknown }).label
+    const next: RecorderState = { phase, ...(typeof label === 'string' ? { label: label.slice(0, 60) } : {}) }
+    recorder.set(next, mainWindow)
+  })
   ipcMain.on('shell:openExternal', (_e, url: unknown) => {
     // Links in a terminal open in the user's browser; only web links.
     if (typeof url === 'string' && /^https?:\/\//i.test(url) && url.length < 2048) void shell.openExternal(url)
@@ -197,14 +206,18 @@ function createWindow(): BrowserWindow {
   const wc = win.webContents
   const id = wc.id
   wc.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => {
-    if (isMainFrame) abortAll(id)
+    if (isMainFrame) {
+      abortAll(id)
+      recorder.set({ phase: 'idle' }, win) // a reloaded page has no recorder: main must not keep allowing capture or holding the close
+    }
   })
+  wc.on('render-process-gone', () => recorder.set({ phase: 'idle' }, win))
   wc.once('destroyed', () => abortAll(id))
   win.on('close', (e) => {
     if (appShell.closing()) {
       e.preventDefault()
-      win.hide()
-    }
+      win.hide() // closing to the tray: a recording goes on
+    } else if (recorder.holdClose(win)) e.preventDefault()
   })
   void win.loadFile(path.join(here, '../../dist/index.html'))
   win.on('closed', () => {
@@ -291,7 +304,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   void app.whenReady().then(async () => {
-    session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(allowsPermission(perm)))
+    session.defaultSession.setPermissionRequestHandler((_wc, perm, cb, details) =>
+      cb(allowsPermission(perm, { mediaTypes: (details as { mediaTypes?: readonly string[] }).mediaTypes, recording: recorder.active })),
+    )
+    recorder.install(session.defaultSession)
     // The OS opens this app on a pairing link only once the app is installed that way: a dev or test run (its own
     // user-data dir, or not packaged) must never take the scheme from the user's real install.
     if (app.isPackaged && !userData) app.setAsDefaultProtocolClient(PROTOCOL)

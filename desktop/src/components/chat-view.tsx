@@ -33,6 +33,7 @@ import { useNow, useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import { Tip } from '@/components/ui/tooltip'
+import { VoiceButton } from './voice-button'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
@@ -903,6 +904,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
               <Paperclip />
             </Button>
           </Tip>
+          <VoiceButton host={host} disabled={!!why || readOnly || gone} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           <ModelPicker host={host} agent={agent} disabled={readOnly || gone} />
           <LaunchOptions kind={agent.kind} value={agent.launchArgs} applyLabel="Restart with these" note="The agent restarts in the same conversation with these arguments." disabled={readOnly || gone} onApply={async (args) => void (await switchAgent(host.client, agent.id, { launch: args }))} />
           <span className="flex-1" />

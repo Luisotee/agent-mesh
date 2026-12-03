@@ -5,6 +5,7 @@ import type { Transport } from '@connectrpc/connect'
 import type { KnowledgeOwner, SetKnowledgeHostRequestSchema, SetKnowledgeNoteRequestSchema } from './gen/agentmesh/v1/knowledge_pb'
 import { MeshService, type SpawnAgentRequest } from './gen/agentmesh/v1/mesh_pb'
 import type { SetSecretPolicyRequestSchema } from './gen/agentmesh/v1/secrets_pb'
+import type { RecordingTrack } from './gen/agentmesh/v1/voice_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
 
 export type MeshClient = Client<typeof MeshService>
@@ -17,7 +18,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'guidanceLog', 'setGuidance', 'revertGuidance'] as const
+export const UI_ACTIONS = ['hello', 'transcribeAudio', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'guidanceLog', 'setGuidance', 'revertGuidance'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -158,6 +159,25 @@ export const rewindAgent = (c: MeshClient, agent: string, entryId: string) => c.
 
 /** Stores an image on the agent's host for a prompt; the path it returns goes in the prompt. Its expiry is long: the host checks it after the whole image arrived. */
 export const addAttachment = (c: MeshClient, agent: string, name: string, data: Uint8Array) => c.addAttachment({ meta: meta(Date.now() + 9 * 60_000), agent, name, data })
+
+/** Turns a voice message into text with the host's transcription service; the audio is sent on and dropped, never kept. */
+export const transcribeAudio = (c: MeshClient, name: string, data: Uint8Array) => c.transcribeAudio({ name, data })
+
+/** Starts a recording on the host: its segments follow as the page captures them. */
+export const startRecording = (c: MeshClient, title: string, tracks: RecordingTrack[]) => c.startRecording({ meta: meta(), title, tracks })
+
+/** One segment of a recording; the host transcribes it at once and deletes its audio. Its expiry is long: the host checks it after the audio arrived. */
+export const addRecordingSegment = (c: MeshClient, id: string, track: RecordingTrack, index: number, startMs: number, name: string, data: Uint8Array) =>
+  c.addRecordingSegment({ meta: meta(Date.now() + 9 * 60_000), id, track, index, startMs: BigInt(startMs), name, data })
+
+/** Ends a recording (or tries a failed one again): the host merges the transcript and opens an agent on it. */
+export const finishRecording = (c: MeshClient, id: string) => c.finishRecording({ meta: meta(), id })
+
+/** Throws a recording away: its audio, its transcripts and its folder. */
+export const discardRecording = (c: MeshClient, id: string) => c.discardRecording({ meta: meta(), id })
+
+/** The recordings still being captured, transcribed, or failed on the host. */
+export const listRecordings = (c: MeshClient) => c.listRecordings({})
 
 /** The user's reply to what an agent sent: its plan approved, or a question answered, as an `answer` to its author. */
 export const answer = (c: MeshClient, to: string, body: string) => sendMessage(c, to, MT.ANSWER, body)
