@@ -821,6 +821,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.SetAgentAboutRequest.text":                "One line; at most 80 characters (longer is cut). Empty clears it, and the derived one returns.",
 	"agentmesh.v1.SetBreakGlassKeyRequest.public_key":       "An `authorized_keys` line of an ed25519 key, or empty to remove.",
 	"agentmesh.v1.SetBreakGlassKeyResponse.host_key":        "The host key the home checked, as an `authorized_keys`-form public key.",
+	"agentmesh.v1.SetBreakGlassKeyResponse.kinds":           "The CLI kinds the host's own key is for: the break-glass key keeps to them.",
 	"agentmesh.v1.SetGuidanceRequest.append":                "Add body as a new paragraph at the end instead of replacing the text: how one preference is recorded.",
 	"agentmesh.v1.SetGuidanceRequest.body":                  "Markdown. Empty (without append) clears the scope.",
 	"agentmesh.v1.SetGuidanceRequest.by":                    "Set by a paired host that forwards an agent's change: who made it. Nobody else sets it.",

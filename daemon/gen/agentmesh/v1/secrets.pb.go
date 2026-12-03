@@ -1906,7 +1906,9 @@ type SetBreakGlassKeyResponse struct {
 	Port    int32                  `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
 	User    string                 `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
 	// The host key the home checked, as an `authorized_keys`-form public key.
-	HostKey       string `protobuf:"bytes,4,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
+	HostKey string `protobuf:"bytes,4,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
+	// The CLI kinds the host's own key is for: the break-glass key keeps to them.
+	Kinds         []string `protobuf:"bytes,5,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1967,6 +1969,13 @@ func (x *SetBreakGlassKeyResponse) GetHostKey() string {
 		return x.HostKey
 	}
 	return ""
+}
+
+func (x *SetBreakGlassKeyResponse) GetKinds() []string {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
 }
 
 var File_agentmesh_v1_secrets_proto protoreflect.FileDescriptor
@@ -2123,12 +2132,13 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"public_key\x18\x02 \x01(\tR\tpublicKey\x12 \n" +
 	"\fon_behalf_of\x18\x03 \x01(\tR\n" +
 	"onBehalfOf\x12\x12\n" +
-	"\x04kind\x18\x04 \x01(\tR\x04kind\"w\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\"\x8d\x01\n" +
 	"\x18SetBreakGlassKeyResponse\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x12\n" +
 	"\x04user\x18\x03 \x01(\tR\x04user\x12\x19\n" +
-	"\bhost_key\x18\x04 \x01(\tR\ahostKeyB\xb5\x01\n" +
+	"\bhost_key\x18\x04 \x01(\tR\ahostKey\x12\x14\n" +
+	"\x05kinds\x18\x05 \x03(\tR\x05kindsB\xb5\x01\n" +
 	"\x10com.agentmesh.v1B\fSecretsProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
 var (

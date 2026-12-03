@@ -18,6 +18,7 @@ public  final class SetBreakGlassKeyResponse extends
     address_ = "";
     user_ = "";
     hostKey_ = "";
+    kinds_ = emptyProtobufList();
   }
   public static final int ADDRESS_FIELD_NUMBER = 1;
   private java.lang.String address_;
@@ -204,6 +205,135 @@ public  final class SetBreakGlassKeyResponse extends
     checkByteStringIsUtf8(value);
     hostKey_ = value.toStringUtf8();
 
+  }
+
+  public static final int KINDS_FIELD_NUMBER = 5;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> kinds_;
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @return A list containing the kinds.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getKindsList() {
+    return kinds_;
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @return The count of kinds.
+   */
+  @java.lang.Override
+  public int getKindsCount() {
+    return kinds_.size();
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param index The index of the element to return.
+   * @return The kinds at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getKinds(int index) {
+    return kinds_.get(index);
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the kinds at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKindsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        kinds_.get(index));
+  }
+  private void ensureKindsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        kinds_;  if (!tmp.isModifiable()) {
+      kinds_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param index The index to set the value at.
+   * @param value The kinds to set.
+   */
+  private void setKinds(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureKindsIsMutable();
+    kinds_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param value The kinds to add.
+   */
+  private void addKinds(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureKindsIsMutable();
+    kinds_.add(value);
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param values The kinds to add.
+   */
+  private void addAllKinds(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureKindsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, kinds_);
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   */
+  private void clearKinds() {
+    kinds_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param value The bytes of the kinds to add.
+   */
+  private void addKindsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureKindsIsMutable();
+    kinds_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SetBreakGlassKeyResponse parseFrom(
@@ -498,6 +628,134 @@ public  final class SetBreakGlassKeyResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @return A list containing the kinds.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getKindsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getKindsList());
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @return The count of kinds.
+     */
+    @java.lang.Override
+    public int getKindsCount() {
+      return instance.getKindsCount();
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @param index The index of the element to return.
+     * @return The kinds at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getKinds(int index) {
+      return instance.getKinds(index);
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the kinds at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKindsBytes(int index) {
+      return instance.getKindsBytes(index);
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @param index The index to set the value at.
+     * @param value The kinds to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKinds(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setKinds(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @param value The kinds to add.
+     * @return This builder for chaining.
+     */
+    public Builder addKinds(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addKinds(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @param values The kinds to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllKinds(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllKinds(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKinds() {
+      copyOnWrite();
+      instance.clearKinds();
+      return this;
+    }
+    /**
+     * <pre>
+     * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+     * </pre>
+     *
+     * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+     * @param value The bytes of the kinds to add.
+     * @return This builder for chaining.
+     */
+    public Builder addKindsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addKindsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetBreakGlassKeyResponse)
   }
   @java.lang.Override
@@ -518,10 +776,11 @@ public  final class SetBreakGlassKeyResponse extends
             "port_",
             "user_",
             "hostKey_",
+            "kinds_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0004" +
-              "\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u0208\u0002\u0004" +
+              "\u0003\u0208\u0004\u0208\u0005\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

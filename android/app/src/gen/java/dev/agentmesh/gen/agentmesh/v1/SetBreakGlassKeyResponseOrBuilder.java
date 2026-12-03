@@ -59,4 +59,45 @@ public interface SetBreakGlassKeyResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHostKeyBytes();
+
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @return A list containing the kinds.
+   */
+  java.util.List<java.lang.String>
+      getKindsList();
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @return The count of kinds.
+   */
+  int getKindsCount();
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param index The index of the element to return.
+   * @return The kinds at the given index.
+   */
+  java.lang.String getKinds(int index);
+  /**
+   * <pre>
+   * The CLI kinds the host's own key is for: the break-glass key keeps to them.
+   * </pre>
+   *
+   * <code>repeated string kinds = 5 [json_name = "kinds"];</code>
+   * @param index The index of the element to return.
+   * @return The kinds at the given index.
+   */
+  com.google.protobuf.ByteString
+      getKindsBytes(int index);
 }

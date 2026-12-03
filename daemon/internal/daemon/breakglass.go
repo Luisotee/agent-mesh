@@ -52,6 +52,7 @@ type breakGlassFile struct {
 	HostKey    string    `json:"host_key"` // the host's key, authorized_keys form, as the home checked it
 	PublicKey  string    `json:"public_key"`
 	PrivateKey string    `json:"private_key"` // OpenSSH PEM
+	Kinds      []string  `json:"kinds,omitempty"` // the CLI kinds the host's own key is for, as the home said
 	AddedAt    time.Time `json:"added_at"`
 	CheckedAt  time.Time `json:"checked_at,omitzero"`
 	OK         bool      `json:"ok"`
@@ -262,8 +263,11 @@ func (d *Daemon) AddBreakGlass(ctx context.Context, req *connect.Request[v1.AddB
 	}); err != nil {
 		return nil, err
 	}
+	if got == nil || got.HostKey == "" {
+		return nil, failedPrecondition("the home did not install the break-glass key (it named no host key): try again")
+	}
 	f := &breakGlassFile{Host: host, Address: got.Address, Port: got.Port, User: got.User, HostKey: got.HostKey,
-		PublicKey: pubLine, PrivateKey: string(pem.EncodeToMemory(block)), AddedAt: d.now()}
+		PublicKey: pubLine, PrivateKey: string(pem.EncodeToMemory(block)), Kinds: got.Kinds, AddedAt: d.now()}
 	d.checkBreakGlass(ctx, f)
 	d.breakGlassMu.Lock()
 	err = d.writeBreakGlass(f)
@@ -374,15 +378,17 @@ func (d *Daemon) RemoveBreakGlass(ctx context.Context, req *connect.Request[v1.R
 }
 
 // authorizedKeysEdit is the shell line that rewrites the login user's authorized_keys without the lines matching
-// drop (an extended regexp), then with add appended when it is not empty. The file keeps its inode and mode (the
-// new content is written into it), and a missing file is made 0600.
+// drop (an extended regexp), then with add appended when it is not empty. The new file is 0600 and replaces the old
+// one by a rename.
 func authorizedKeysEdit(add, drop string) string {
 	line := `umask 077; mkdir -p ~/.ssh && f=~/.ssh/authorized_keys && touch "$f" && t=$(mktemp "$f.XXXXXX") && ` +
 		`{ grep -v -E ` + shQuote(drop) + ` "$f" > "$t"; [ $? -le 1 ]; }` // 1 is "no line left", 2 an error: never write a file grep failed to read
 	if add != "" {
 		line += ` && printf '%s\n' ` + shQuote(add) + ` >> "$t"`
 	}
-	return line + ` && cat "$t" > "$f"; rc=$?; rm -f "$t"; exit $rc`
+	// The new file replaces the old one in one rename, only once it is whole: a full disk leaves the old file as it
+	// was, never a cut one that would lock the host's own key out too.
+	return line + ` && chmod 600 "$t" && mv -f "$t" "$f"; rc=$?; rm -f "$t"; exit $rc`
 }
 
 // SetBreakGlassKey runs on the home for a paired host it marks owned: it logs in to the knowledge host with the host's
@@ -456,7 +462,7 @@ func (d *Daemon) SetBreakGlassKey(ctx context.Context, req *connect.Request[v1.S
 	} else {
 		d.log.Info("break-glass key taken off", "host", host, "for", who.name)
 	}
-	out := &v1.SetBreakGlassKeyResponse{Address: h.Address, Port: h.Port, User: h.User}
+	out := &v1.SetBreakGlassKeyResponse{Address: h.Address, Port: h.Port, User: h.User, Kinds: keyInfo.Kinds}
 	if seen != nil {
 		out.HostKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(seen)))
 	}
@@ -472,6 +478,9 @@ func (d *Daemon) breakGlassPublicKey(ctx context.Context, who kcaller, host, why
 	f, err := d.readBreakGlass(host)
 	if err != nil {
 		return nil, err
+	}
+	if !kindAllowed(f.Kinds, who.kind) {
+		return nil, denied("the break-glass key of %s is not for this kind of agent", host)
 	}
 	_, pub, err := f.signer()
 	if err != nil {
@@ -508,6 +517,9 @@ func (d *Daemon) breakGlassSign(who kcaller, host string, m *v1.SSHSignRequest) 
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !kindAllowed(f.Kinds, who.kind) {
+		return nil, denied("the break-glass key of %s is not for this kind of agent", host)
 	}
 	signer, pub, err := f.signer()
 	if err != nil {
