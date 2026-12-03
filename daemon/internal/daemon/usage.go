@@ -1074,7 +1074,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			if stale := claudeWindowStale(w, now); !stale {
 				if w.Used >= line && line < 100 {
 					cu.AtReserve = append(cu.AtReserve, meta.label)
-				} else if wl := climits.forModel(meta.key); wl.reviews < 100 && w.Used >= wl.reviews { // a pool window (`seven_day_opus`) takes its model's line
+				} else if wl := climits.forModel(meta.key); wl.reviews < 100 && w.Used >= wl.reviews { // a pool window (`seven_day_opus`) takes its model's line; the shared ones the CLI-wide line
 					cu.ReviewsOnly = append(cu.ReviewsOnly, meta.label)
 				}
 			}
@@ -1090,7 +1090,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		line := alimits.stopLine(row.Weekly())
 		stale := !agyAt.IsZero() && agyRowStale(row, agyAt, d.now()) // its window reset since the reading: full again
 		atReserve := !stale && line < 100 && row.Left <= int(math.Round(100-line))
-		rowLimits := alimits.forModel(row.Group, row.Label) // a model's own reviews-only line
+		rowLimits := alimits // `mesh usage` shows the CLI-wide line; a model's own is in the guard, the alerts and `mesh reserve`
 		ar := &v1.AgyUsageRow{
 			Group:       row.Group,
 			Label:       row.Label,
@@ -1445,9 +1445,9 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 						applies = true
 						break
 					}
-					if ml := climits.forModel(m); nonReviewer && ml.reviews < 100 && w.Used >= ml.reviews {
+					// Of several live models past their lines, the lowest line is the one told (a map's order is random).
+					if ml := climits.forModel(m); nonReviewer && ml.reviews < 100 && w.Used >= ml.reviews && (!reviewsOnly || ml.reviews < reviewsAt) {
 						applies, reviewsOnly, reviewsAt, reviewsKey = true, true, ml.reviews, ml.reviewsKey
-						break
 					}
 				}
 				if !applies {
