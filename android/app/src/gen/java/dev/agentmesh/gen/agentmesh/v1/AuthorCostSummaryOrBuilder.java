@@ -36,7 +36,8 @@ public interface AuthorCostSummaryOrBuilder extends
 
   /**
    * <pre>
-   * The execution tier the author ran its change on (its plan tier when it never had an execution one).
+   * The execution tier the author ran its change on (its plan tier when it never had an execution one). Kind, model, tier
+   * and effort are the author's last: a worker switched to another model after its PR's rounds puts them on the new row.
    * </pre>
    *
    * <code>string tier = 3 [json_name = "tier"];</code>
@@ -45,7 +46,8 @@ public interface AuthorCostSummaryOrBuilder extends
   java.lang.String getTier();
   /**
    * <pre>
-   * The execution tier the author ran its change on (its plan tier when it never had an execution one).
+   * The execution tier the author ran its change on (its plan tier when it never had an execution one). Kind, model, tier
+   * and effort are the author's last: a worker switched to another model after its PR's rounds puts them on the new row.
    * </pre>
    *
    * <code>string tier = 3 [json_name = "tier"];</code>
@@ -86,7 +88,7 @@ public interface AuthorCostSummaryOrBuilder extends
   /**
    * <pre>
    * Of the rounds, how many had a finding the judge agreed with or found useful: the ones the author had a fix to make
-   * after.
+   * after. A round with no verdict yet is not one of them, so `rounds - fix_rounds` includes rounds not judged yet.
    * </pre>
    *
    * <code>int64 fix_rounds = 7 [json_name = "fixRounds"];</code>

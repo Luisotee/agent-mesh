@@ -1424,7 +1424,8 @@ type AuthorCostSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Model string                 `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
-	// The execution tier the author ran its change on (its plan tier when it never had an execution one).
+	// The execution tier the author ran its change on (its plan tier when it never had an execution one). Kind, model, tier
+	// and effort are the author's last: a worker switched to another model after its PR's rounds puts them on the new row.
 	Tier   string `protobuf:"bytes,3,opt,name=tier,proto3" json:"tier,omitempty"`
 	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
 	// Distinct PRs with a review round in the span, and the rounds asked on them (a relay's steps and security reviews
@@ -1432,7 +1433,7 @@ type AuthorCostSummary struct {
 	Prs    int64 `protobuf:"varint,5,opt,name=prs,proto3" json:"prs,omitempty"`
 	Rounds int64 `protobuf:"varint,6,opt,name=rounds,proto3" json:"rounds,omitempty"`
 	// Of the rounds, how many had a finding the judge agreed with or found useful: the ones the author had a fix to make
-	// after.
+	// after. A round with no verdict yet is not one of them, so `rounds - fix_rounds` includes rounds not judged yet.
 	FixRounds int64 `protobuf:"varint,7,opt,name=fix_rounds,json=fixRounds,proto3" json:"fix_rounds,omitempty"`
 	// The judged findings of those PRs' rounds (agreed, other or disagreed), how many were agreed with or useful, how many
 	// of those blocking, and how many verdicts the root (or the user) gave rather than the author.

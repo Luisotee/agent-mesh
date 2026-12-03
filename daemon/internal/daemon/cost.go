@@ -685,6 +685,13 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 		var reviews []reviewTaskRecord
 		var verdicts []verdictRecord
 		var authored []authorRound
+		var owners map[string]*v1.Agent
+		ownersOf := func() map[string]*v1.Agent {
+			if owners == nil {
+				owners = prOwners(r, runAgents)
+			}
+			return owners
+		}
 		agentPRs := map[string]map[string]bool{}
 		askReviewByAgent := map[string]bool{}
 
@@ -722,7 +729,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 				askVerdicts = append(askVerdicts, verdictRecord{at: vat, verdict: v})
 			}
 			if !ask.Security && pk != "" {
-				if author := d.askAuthor(r, byID, runAgents, ask); author != nil {
+				if author := askAuthor(byID, ownersOf, ask); author != nil {
 					authored = append(authored, authorRound{at: askAt, pr: pk, author: author, round: ask.RelayStep == 0, verdicts: askVerdicts})
 				}
 			}
@@ -1292,16 +1299,10 @@ func withinWindow(t, since, until time.Time) bool {
 	return true
 }
 
-// askAuthor is the worker that wrote the PR a review ask is about: the one that asked its round, or, for a round the
-// root asked (a relay, `review.by` root), the worker of the run that owns the PR. nil when none is known.
-func (d *Daemon) askAuthor(r store.Reader, byID map[string]*v1.Agent, runAgents []*v1.Agent, ask *v1.Ask) *v1.Agent {
-	if c := byID[ask.CallerId]; c != nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER {
-		return c
-	}
-	if ask.Pr == "" {
-		return nil
-	}
-	want := store.PRKey(ask.Pr)
+// prOwners maps each PR (by `store.PRKey`) of a run's workers to the worker that owns it; when a resumed or follow-up
+// worker holds the same PR too, the latest created one wins, so a PR's rounds land on one author.
+func prOwners(r store.Reader, runAgents []*v1.Agent) map[string]*v1.Agent {
+	owners := map[string]*v1.Agent{}
 	for _, a := range runAgents {
 		if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.Peer {
 			continue
@@ -1311,12 +1312,26 @@ func (d *Daemon) askAuthor(r store.Reader, byID map[string]*v1.Agent, runAgents 
 			continue
 		}
 		for _, p := range prs {
-			if store.PRKey(p.Url) == want {
-				return a
+			k := store.PRKey(p.Url)
+			if cur := owners[k]; cur == nil || a.CreatedAt.AsTime().After(cur.CreatedAt.AsTime()) {
+				owners[k] = a
 			}
 		}
 	}
-	return nil
+	return owners
+}
+
+// askAuthor is the worker that wrote the PR a review ask is about: the one that asked its round, or, for a round the
+// root asked (a relay, `review.by` root), the worker of the run that owns the PR (`owners`, built once per run, on first
+// use). nil when none is known.
+func askAuthor(byID map[string]*v1.Agent, owners func() map[string]*v1.Agent, ask *v1.Ask) *v1.Agent {
+	if c := byID[ask.CallerId]; c != nil && c.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		return c
+	}
+	if ask.Pr == "" {
+		return nil
+	}
+	return owners()[store.PRKey(ask.Pr)]
 }
 
 // GetCost computes spend per agent, kind, model, phase, reviews, and verdicts for one run or a time window.
