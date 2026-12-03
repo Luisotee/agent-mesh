@@ -139,10 +139,11 @@ func (d *Daemon) archiveReadOnlyPass(ctx context.Context) {
 	}
 }
 
-// tryArchive archives one retired agent the way a user's call would (`ArchiveAgent`, so the same safety rules), and
+// tryArchive archives one retired agent the way a user's call would (`archiveAgent`, so the same safety rules, and it refuses an agent that
+// was brought back since the pass read it), and
 // tells a refusal once in the log. It reports whether the worktree is gone.
 func (d *Daemon) tryArchive(ctx context.Context, a *v1.Agent) bool {
-	if _, err := d.ArchiveAgent(ctx, connect.NewRequest(&v1.ArchiveAgentRequest{Agent: a.Id})); err != nil {
+	if _, err := d.archiveAgent(ctx, connect.NewRequest(&v1.ArchiveAgentRequest{Agent: a.Id}), true); err != nil {
 		if _, told := d.archiveTold.LoadOrStore(a.Id, true); !told {
 			d.log.Info("a retired agent's worktree stays", "agent", a.Name, "why", errMessage(err))
 		}

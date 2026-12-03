@@ -17,30 +17,26 @@ import (
 // each), and /tmp is memory on some hosts. Once a day old, the daemon removes them (`housekeeping.tmp_sweep_hours`).
 //
 // What is removed is told by the name those tools give it, never by being old and in /tmp: a folder is only taken when it
-// is a real directory (not a symlink) owned by the user the daemon runs as, matches one of the names below (or holds the
-// `.shortdir` marker `shortdir.Make` writes), and neither it nor anything directly in it was touched within the age.
-var (
-	tmpSweepPrefixes = []string{
-		"amd-", "amh-", // the desktop's e2e runs and unit tests (desktop/e2e, desktop/electron)
-		"meshd-bins-", "meshd-e2e-bins-", // the built fakes of the Go suites' TestMain
-		"oc-guard.", "capture-", // the live-check and hook-capture scripts (daemon/scripts)
-		"mesh-audit.", // the server audit's collection folder (share/skills/server-audit)
-	}
-	tmpSweepNames = regexp.MustCompile(`^(Test[A-Za-z0-9_]*[0-9]{5,}|go-build[0-9]+|ck\.[A-Za-z0-9]{6}|am[0-9]{8,})$`)
-)
+// is a real directory (not a symlink) owned by the user the daemon runs as, its name is exactly a tool's prefix and random
+// suffix (below; a bare prefix such as `amd-` is not enough) or it holds the `.shortdir` marker `shortdir.Make` writes, and
+// neither it nor anything directly in it was touched within the age.
+var tmpSweepNames = regexp.MustCompile(`^(` + strings.Join([]string{
+	`Test[A-Za-z0-9_]*[0-9]{5,}`,                    // t.TempDir of a Go test
+	`go-build[0-9]+`,                                // the go tool's build folder
+	`meshd-(e2e-)?bins-[0-9]+`,                      // the built fakes of the Go suites' TestMain
+	`amd-(bins|projects|w|r|h[0-9])-[A-Za-z0-9]{6}`, // the desktop's e2e runs (desktop/e2e)
+	`amd-[A-Za-z0-9]{6}`,
+	`amh-(local-)?[A-Za-z0-9]{6}`,           // the desktop's unit tests (desktop/electron)
+	`ck\.[A-Za-z0-9]{6}`,                    // an old check script's scratch folder
+	`(oc-guard|mesh-audit)\.[A-Za-z0-9]{6}`, // the live-check scripts and the server audit's collection folder
+	`capture(-agy)?-[A-Za-z0-9]{6}`,         // the hook-capture scripts
+}, "|") + `)$`)
 
 // shortdirMarker is the file every folder `shortdir.Make` creates holds (internal/testutil/shortdir).
 const shortdirMarker = ".shortdir"
 
 // tmpSweepName reports whether a folder's name is one of the daemon's own tools'.
-func tmpSweepName(name string) bool {
-	for _, p := range tmpSweepPrefixes {
-		if strings.HasPrefix(name, p) {
-			return true
-		}
-	}
-	return tmpSweepNames.MatchString(name)
-}
+func tmpSweepName(name string) bool { return tmpSweepNames.MatchString(name) }
 
 // tmpSweepPass removes the leftover temp folders older than `housekeeping.tmp_sweep_hours` from $TMPDIR, /tmp and /var/tmp.
 func (d *Daemon) tmpSweepPass(ctx context.Context) {

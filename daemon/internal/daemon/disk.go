@@ -72,7 +72,7 @@ func (d *Daemon) putDiskAlerted(ctx context.Context, v string) error {
 
 func (d *Daemon) sendDiskAlert(ctx context.Context, used float64, limit int) {
 	r := d.store.Read(ctx)
-	runs, err := r.ListRuns(true)
+	runs, err := r.ListRuns(false) // the open ones
 	if err != nil {
 		return
 	}
