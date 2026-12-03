@@ -15,11 +15,16 @@ public  final class AddHostResponse extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.AddHostResponse)
     AddHostResponseOrBuilder {
   private AddHostResponse() {
+    permissionId_ = "";
   }
   private int bitField0_;
   public static final int HOST_FIELD_NUMBER = 1;
   private dev.agentmesh.gen.agentmesh.v1.Host host_;
   /**
+   * <pre>
+   * The paired host; empty while the request is held for the user.
+   * </pre>
+   *
    * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
    */
   @java.lang.Override
@@ -27,6 +32,10 @@ public  final class AddHostResponse extends
     return ((bitField0_ & 0x00000001) != 0);
   }
   /**
+   * <pre>
+   * The paired host; empty while the request is held for the user.
+   * </pre>
+   *
    * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
    */
   @java.lang.Override
@@ -34,6 +43,10 @@ public  final class AddHostResponse extends
     return host_ == null ? dev.agentmesh.gen.agentmesh.v1.Host.getDefaultInstance() : host_;
   }
   /**
+   * <pre>
+   * The paired host; empty while the request is held for the user.
+   * </pre>
+   *
    * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
    */
   private void setHost(dev.agentmesh.gen.agentmesh.v1.Host value) {
@@ -42,6 +55,10 @@ public  final class AddHostResponse extends
     bitField0_ |= 0x00000001;
   }
   /**
+   * <pre>
+   * The paired host; empty while the request is held for the user.
+   * </pre>
+   *
    * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
    */
   @java.lang.SuppressWarnings("ReferenceEquality")
@@ -57,11 +74,87 @@ public  final class AddHostResponse extends
     bitField0_ |= 0x00000001;
   }
   /**
+   * <pre>
+   * The paired host; empty while the request is held for the user.
+   * </pre>
+   *
    * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
    */
   private void clearHost() {
     host_ = null;
     bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int PERMISSION_ID_FIELD_NUMBER = 2;
+  private java.lang.String permissionId_;
+  /**
+   * <pre>
+   * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+   * only if the user allows it, and the root is told the outcome in a message.
+   * </pre>
+   *
+   * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+   * @return The permissionId.
+   */
+  @java.lang.Override
+  public java.lang.String getPermissionId() {
+    return permissionId_;
+  }
+  /**
+   * <pre>
+   * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+   * only if the user allows it, and the root is told the outcome in a message.
+   * </pre>
+   *
+   * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+   * @return The bytes for permissionId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPermissionIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(permissionId_);
+  }
+  /**
+   * <pre>
+   * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+   * only if the user allows it, and the root is told the outcome in a message.
+   * </pre>
+   *
+   * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+   * @param value The permissionId to set.
+   */
+  private void setPermissionId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    permissionId_ = value;
+  }
+  /**
+   * <pre>
+   * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+   * only if the user allows it, and the root is told the outcome in a message.
+   * </pre>
+   *
+   * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+   */
+  private void clearPermissionId() {
+
+    permissionId_ = getDefaultInstance().getPermissionId();
+  }
+  /**
+   * <pre>
+   * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+   * only if the user allows it, and the root is told the outcome in a message.
+   * </pre>
+   *
+   * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+   * @param value The bytes for permissionId to set.
+   */
+  private void setPermissionIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    permissionId_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.AddHostResponse parseFrom(
@@ -162,6 +255,10 @@ public  final class AddHostResponse extends
 
 
     /**
+     * <pre>
+     * The paired host; empty while the request is held for the user.
+     * </pre>
+     *
      * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
      */
     @java.lang.Override
@@ -169,6 +266,10 @@ public  final class AddHostResponse extends
       return instance.hasHost();
     }
     /**
+     * <pre>
+     * The paired host; empty while the request is held for the user.
+     * </pre>
+     *
      * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
      */
     @java.lang.Override
@@ -176,6 +277,10 @@ public  final class AddHostResponse extends
       return instance.getHost();
     }
     /**
+     * <pre>
+     * The paired host; empty while the request is held for the user.
+     * </pre>
+     *
      * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
      */
     public Builder setHost(dev.agentmesh.gen.agentmesh.v1.Host value) {
@@ -184,6 +289,10 @@ public  final class AddHostResponse extends
       return this;
       }
     /**
+     * <pre>
+     * The paired host; empty while the request is held for the user.
+     * </pre>
+     *
      * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
      */
     public Builder setHost(
@@ -193,6 +302,10 @@ public  final class AddHostResponse extends
       return this;
     }
     /**
+     * <pre>
+     * The paired host; empty while the request is held for the user.
+     * </pre>
+     *
      * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
      */
     public Builder mergeHost(dev.agentmesh.gen.agentmesh.v1.Host value) {
@@ -201,10 +314,88 @@ public  final class AddHostResponse extends
       return this;
     }
     /**
+     * <pre>
+     * The paired host; empty while the request is held for the user.
+     * </pre>
+     *
      * <code>.agentmesh.v1.Host host = 1 [json_name = "host"];</code>
      */
     public Builder clearHost() {  copyOnWrite();
       instance.clearHost();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+     * only if the user allows it, and the root is told the outcome in a message.
+     * </pre>
+     *
+     * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+     * @return The permissionId.
+     */
+    @java.lang.Override
+    public java.lang.String getPermissionId() {
+      return instance.getPermissionId();
+    }
+    /**
+     * <pre>
+     * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+     * only if the user allows it, and the root is told the outcome in a message.
+     * </pre>
+     *
+     * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+     * @return The bytes for permissionId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPermissionIdBytes() {
+      return instance.getPermissionIdBytes();
+    }
+    /**
+     * <pre>
+     * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+     * only if the user allows it, and the root is told the outcome in a message.
+     * </pre>
+     *
+     * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+     * @param value The permissionId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPermissionId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPermissionId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+     * only if the user allows it, and the root is told the outcome in a message.
+     * </pre>
+     *
+     * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPermissionId() {
+      copyOnWrite();
+      instance.clearPermissionId();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+     * only if the user allows it, and the root is told the outcome in a message.
+     * </pre>
+     *
+     * <code>string permission_id = 2 [json_name = "permissionId"];</code>
+     * @param value The bytes for permissionId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPermissionIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPermissionIdBytes(value);
       return this;
     }
 
@@ -226,9 +417,11 @@ public  final class AddHostResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "bitField0_",
             "host_",
+            "permissionId_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u1009\u0000";
+              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

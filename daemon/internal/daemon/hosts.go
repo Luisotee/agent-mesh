@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -19,8 +20,10 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"google.golang.org/protobuf/proto"
 )
@@ -175,13 +178,16 @@ func hostByRef(r store.Reader, ref string) (*v1.Host, error) {
 	return nil, invalid("more than one host is named %q: use its id", ref)
 }
 
-// AddHost redeems a host link (`mesh pair --for-host` on the other host) and records that host here.
+// AddHost redeems a host link (`mesh pair --for-host` on the other host) and records that host here. The host's
+// own device pairs at once; a root's request is held for the user (holdAddHost), never paired on the root's word.
 func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostRequest]) (*connect.Response[v1.AddHostResponse], error) {
-	if err := requireHostDevice(ctx, "pair a host"); err != nil {
-		return nil, err
+	actor := auth.ActorFrom(ctx)
+	if actor == nil || (actor.Id != localDeviceID && actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT) {
+		return nil, denied("only the host's own device may pair a host (a root may ask the user to allow it)")
 	}
 	// A retry of an applied add must replay its answer without redeeming the one-time link again: the token is
-	// spent by then, so the network work would fail before the write could find the stored response.
+	// spent by then, so the network work would fail before the write could find the stored response. A root's
+	// request that the user allowed is stored under the root's mutation id too, so its retry replays the host.
 	if replay, done, err := d.replayedMutation(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceAddHostProcedure); err != nil {
 		return nil, err
 	} else if done {
@@ -191,25 +197,59 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 		}
 		return connect.NewResponse(out), nil
 	}
-	p, err := pairing.ParseURI(strings.TrimSpace(req.Msg.Uri))
+	p, err := d.parseHostLink(req.Msg.Uri)
 	if err != nil {
-		return nil, invalid("%v", err)
+		return nil, err
+	}
+	if actor.Id != localDeviceID {
+		return d.holdAddHost(ctx, actor, req.Msg, p)
+	}
+	h, err := d.addHost(ctx, req.Msg.Meta, p, req.Msg.Name, req.Msg.KnowledgeHome)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.AddHostResponse{Host: h}), nil
+}
+
+// parseHostLink reads and checks a host link before anything is redeemed or asked.
+func (d *Daemon) parseHostLink(uri string) (pairing.Payload, error) {
+	p, err := pairing.ParseURI(strings.TrimSpace(uri))
+	if err != nil {
+		return p, invalid("%v", err)
 	}
 	if !p.ForHost {
-		return nil, invalid("that is a device link, not a host link: mint it with `mesh pair --for-host`")
+		return p, invalid("that is a device link, not a host link: mint it with `mesh pair --for-host`")
 	}
 	if p.HostID == d.daemonID {
-		return nil, invalid("that link is this host's own")
+		return p, invalid("that link is this host's own")
 	}
 	if p.CertFingerprint == "" {
-		return nil, invalid("the host link has no certificate fingerprint")
+		return p, invalid("the host link has no certificate fingerprint")
 	}
+	if !validHostID(p.HostID) {
+		return p, invalid("the host link names an unusable daemon id %q", p.HostID)
+	}
+	return p, nil
+}
+
+// addHost redeems a checked host link and records the host, and with knowledgeHome makes it the knowledge home in
+// the same write. ctx carries the actor the write is recorded under.
+func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Payload, label string, knowledgeHome bool) (*v1.Host, error) {
 	route := remote.FromPayload(p)
 	agent, err := remote.Redeem(ctx, route, p.Token)
 	if err != nil {
+		if strings.Contains(err.Error(), "pairing token already used") {
+			// The link was redeemed before: by an earlier try from here whose answer was lost, or by someone else.
+			if old, gerr := d.store.Read(ctx).GetHostByHostID(p.HostID); gerr == nil {
+				return nil, failedPrecondition("cannot reach host %s: %v. This host already has a link to it, as %q: check it with `mesh host ping %s`, or mint a new link there and pair again",
+					p.HostName, err, old.Name, old.Name)
+			}
+			return nil, failedPrecondition("cannot reach host %s: %v. Mint a new link there (`mesh pair --for-host`) and pair again; its log (`pairing refused` or `pairing redeemed`) says when this one was spent",
+				p.HostName, err)
+		}
 		return nil, failedPrecondition("cannot reach host %s: %v", p.HostName, err)
 	}
-	name := strings.TrimSpace(req.Msg.Name)
+	name := strings.TrimSpace(label)
 	if name == "" {
 		name = strings.TrimSpace(agent.HostName)
 	}
@@ -227,6 +267,12 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 	}
 	if agent.Class != v1.ActorClass_ACTOR_CLASS_HOST {
 		return nil, failedPrecondition("host %s answered as %s, not as a host: remove it and pair again", name, agent.Class)
+	}
+	var homeLeaf settings.Leaf
+	if knowledgeHome {
+		if homeLeaf, err = d.leaf("knowledge.home"); err != nil {
+			return nil, err
+		}
 	}
 	now := d.now()
 	h := &v1.Host{
@@ -250,7 +296,7 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 		return nil, err
 	}
 	out := &v1.AddHostResponse{}
-	_, werr := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceAddHostProcedure, out, func(t *store.Tx) error {
+	_, werr := d.write(ctx, meta, agentmeshv1connect.MeshServiceAddHostProcedure, out, func(t *store.Tx) error {
 		if old, err := t.GetHostByHostID(agent.HostID); err == nil {
 			h.Id = old.Id
 		} else if !errors.Is(err, store.ErrNotFound) {
@@ -258,6 +304,18 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 		}
 		if err := t.PutHost(h); err != nil {
 			return err
+		}
+		if knowledgeHome {
+			// By name, as the user sets it, unless another host has the same name: then by the record id.
+			ref := h.Name
+			if same, err := t.HostsNamed(h.Name); err != nil {
+				return err
+			} else if len(same) != 1 {
+				ref = h.Id
+			}
+			if _, err := d.changeSetting(t, homeLeaf, ref, false); err != nil {
+				return err
+			}
 		}
 		out.Host = h
 		return nil
@@ -270,7 +328,191 @@ func (d *Daemon) AddHost(ctx context.Context, req *connect.Request[v1.AddHostReq
 		}
 		return nil, werr
 	}
-	return connect.NewResponse(out), nil
+	d.log.Info("paired a host", "host", h.HostId, "name", h.Name, "by", auth.ActorFrom(ctx).GetName(), "knowledge_home", knowledgeHome)
+	if knowledgeHome {
+		d.refreshKnowledgeSoon()
+	}
+	return h, nil
+}
+
+// addHostTool names a root's held pairing request in the prompt lists.
+const addHostTool = "mesh host add"
+
+// addHostSummary is what the user is shown of a root's pairing request: what the link names, never its tokens.
+// Making the host the knowledge home leads, since it is the part a misled root would ask for.
+func addHostSummary(p pairing.Payload, label string, knowledgeHome bool) string {
+	name := strings.TrimSpace(label)
+	if name == "" {
+		name = strings.TrimSpace(p.HostName)
+	}
+	if name == "" {
+		name = p.HostID
+	}
+	fp := strings.TrimPrefix(p.CertFingerprint, "sha256:")
+	if len(fp) > 16 {
+		fp = fp[:16]
+	}
+	var route []string
+	if p.RelayTCP != "" {
+		route = append(route, "relay "+p.RelayTCP)
+	} else if p.RelayURL != "" {
+		route = append(route, "relay "+p.RelayURL)
+	}
+	if p.DirectURL != "" {
+		route = append(route, "direct "+p.DirectURL)
+	}
+	who := fmt.Sprintf("%s (%s, fingerprint %s)", name, p.HostID, fp)
+	var b strings.Builder
+	if knowledgeHome {
+		fmt.Fprintf(&b, "Make %s your knowledge home: agents will read secrets and server notes from it. Pairs it first", who)
+	} else {
+		fmt.Fprintf(&b, "Pair %s with this host", who)
+	}
+	if name != p.HostName && p.HostName != "" {
+		fmt.Fprintf(&b, "; its link calls it %s", p.HostName)
+	}
+	if len(route) > 0 {
+		fmt.Fprintf(&b, "; reached by %s", strings.Join(route, ", "))
+	}
+	return b.String()
+}
+
+// holdAddHost holds a root's pairing request for the user, as a prompt the apps show (`mesh permissions`), and
+// answers at once with its id: the root's call does not wait (a CLI's tool call would time out first). The link,
+// token included, stays in this goroutine's memory only. Allowed, the host is paired with the root as the write's
+// actor; allowed or not, the root is told the outcome. Like every prompt it lives in memory: a daemon restart
+// drops it, and nothing is paired.
+func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHostRequest, p pairing.Payload) (*connect.Response[v1.AddHostResponse], error) {
+	r := d.store.Read(ctx)
+	a, err := d.getAgent(r, actor.Id)
+	if err != nil {
+		return nil, err
+	}
+	if a.Bridge {
+		return nil, denied("a bridge root may not pair a host here")
+	}
+	if !d.wasTold(r, a) {
+		return nil, denied("only a root told of the user's knowledge store may ask to pair a host: ask the user to run `mesh host add`")
+	}
+	wait := d.permissionWait(r, true)
+	if wait <= 0 {
+		return nil, failedPrecondition("permission.user_wait is 0, so nothing is held for the user: ask the user to run `mesh host add`")
+	}
+	pp := &pendingPermission{ch: make(chan permDecision, 1), daemonHeld: true}
+	pp.Id, pp.RunId, pp.AgentId, pp.AgentName = ids.New("p", 8), a.RunId, a.Id, a.Name
+	pp.Kind, pp.Tool, pp.ForUser = v1.PermissionKind_PERMISSION_KIND_TOOL, addHostTool, true
+	pp.Summary = cutLine(addHostSummary(p, msg.Name, msg.KnowledgeHome), maxHeldSummary)
+	pp.Since = tsOf(d.now())
+	// Listed and said ("asked") in one write, as RequestPermission does: a decision can only come once it is listed.
+	listed := false
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		d.perms.add(pp)
+		listed = true
+		_, err := tx.AppendEvent(&v1.Event{RunId: pp.RunId, AgentId: pp.AgentId, Payload: &v1.Event_PermissionChanged{
+			PermissionChanged: &v1.PermissionChanged{Id: pp.Id, AgentName: pp.AgentName, State: "asked"}}})
+		return err
+	}); err != nil {
+		if listed {
+			d.perms.take(pp.Id)
+		}
+		return nil, err
+	}
+	// Only what the approved write needs: the mutation id (a retry replays it), no expiry (the user answers later).
+	meta := &v1.RequestMeta{MutationId: msg.Meta.GetMutationId()}
+	label, knowledgeHome := msg.Name, msg.KnowledgeHome
+	if !d.goBG(func() { d.awaitAddHost(actor, a, pp, wait, meta, p, label, knowledgeHome) }) {
+		d.perms.take(pp.Id)
+		d.permissionEvent(ctx, &pp.PendingPermission, "ended")
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("the daemon is stopping"))
+	}
+	if d.push != nil {
+		d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: pp.RunId, AgentId: pp.AgentId}, &notice.Notice{Kind: notice.Input,
+			Title: a.Name + " asks to pair a host", Body: notice.Brief(pp.Summary),
+			AgentID: pp.AgentId, Tab: notice.TabChat, ForUser: true, Tag: "perm:" + pp.Id})
+	}
+	d.log.Info("a root asks to pair a host: held for the user", "agent", a.Name, "permission", pp.Id, "host", p.HostID, "knowledge_home", knowledgeHome)
+	return connect.NewResponse(&v1.AddHostResponse{PermissionId: pp.Id}), nil
+}
+
+// maxHeldSummary is how much of a daemon-held request's summary the user is shown: more than a command's, since it
+// names a host, its id, fingerprint and routes.
+const maxHeldSummary = 600
+
+// awaitAddHost waits for the user's answer to a held pairing request, pairs on a yes, and tells the root.
+func (d *Daemon) awaitAddHost(actor *v1.Actor, a *v1.Agent, pp *pendingPermission, wait time.Duration, meta *v1.RequestMeta, p pairing.Payload, label string, knowledgeHome bool) {
+	ctx, cancel := d.stopCtx()
+	defer cancel()
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	head := "[mesh host add " + pp.Id + "] "
+	var dec permDecision
+	select {
+	case dec = <-pp.ch:
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	if dec.decision == "" {
+		if _, pending := d.perms.take(pp.Id); !pending {
+			// A decision was taken as the wait ended: it is on its way.
+			select {
+			case dec = <-pp.ch:
+			case <-ctx.Done():
+				return
+			}
+		} else {
+			d.permissionEvent(context.Background(), &pp.PendingPermission, "ended")
+			if ctx.Err() != nil {
+				return // the daemon stops: the request goes with it, as every held prompt does
+			}
+			d.tellRoot(a, head+"The user did not answer in time: nothing was paired. Ask again with a fresh link (`mesh pair --for-host --ttl 3600` there) when the user is around.")
+			return
+		}
+	}
+	if dec.decision != "allow" {
+		why := strings.TrimSpace(dec.reason)
+		if why == "" {
+			why = "no reason given"
+		}
+		d.tellRoot(a, head+"The user denied pairing the host: "+codeSpan(cutLine(why, maxPermissionSummary))+" (the user's words). Nothing was paired.")
+		return
+	}
+	actx, acancel := context.WithTimeout(auth.WithActor(ctx, actor), 2*time.Minute)
+	defer acancel()
+	h, err := d.addHost(actx, meta, p, label, knowledgeHome)
+	if err != nil {
+		var ce *connect.Error
+		msg := err.Error()
+		if errors.As(err, &ce) {
+			msg = ce.Message()
+		}
+		d.tellRoot(a, head+"The user allowed it, but pairing failed: "+msg)
+		return
+	}
+	text := fmt.Sprintf("%sThe user allowed it: paired %s (%s).", head, h.Name, h.HostId)
+	if knowledgeHome {
+		text += " It is the knowledge home now: check it with `mesh knowledge status`."
+	}
+	d.tellRoot(a, text)
+}
+
+// tellRoot sends the daemon's info to an agent and rings it. A failure is only logged: the outcome is in the log too.
+func (d *Daemon) tellRoot(a *v1.Agent, text string) {
+	var told *v1.Message
+	err := d.store.Write(context.Background(), meshdActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil {
+			return err
+		}
+		told, err = tellTx(tx, cur, text)
+		return err
+	})
+	if err != nil {
+		d.log.Warn("could not tell a root the outcome of its pairing request", "agent", a.Name, "err", err, "text", text)
+		return
+	}
+	if told != nil && d.notify != nil {
+		d.notify(a.Id)
+	}
 }
 
 // validHostID keeps a daemon id from a link safe as a file name under the state dir.
@@ -287,8 +529,19 @@ func validHostID(id string) bool {
 }
 
 // ListHosts lists the paired hosts, newest first. It carries no secret.
+// A root may list them once it was told of the user's knowledge store (the hosts' names and routes are the user's
+// server facts); no other agent may.
 func (d *Daemon) ListHosts(ctx context.Context, req *connect.Request[v1.ListHostsRequest]) (*connect.Response[v1.ListHostsResponse], error) {
-	if err := requireHostDevice(ctx, "list paired hosts"); err != nil {
+	if actor := auth.ActorFrom(ctx); actor != nil && actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
+		r := d.store.Read(ctx)
+		a, err := d.getAgent(r, actor.Id)
+		if err != nil {
+			return nil, err
+		}
+		if a.Bridge || !d.wasTold(r, a) {
+			return nil, denied("only the host's own device, or a root told of the user's knowledge store, may list paired hosts")
+		}
+	} else if err := requireHostDevice(ctx, "list paired hosts"); err != nil {
 		return nil, err
 	}
 	hosts, err := d.store.Read(ctx).ListHosts()

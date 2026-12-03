@@ -60,4 +60,15 @@ public interface AddHostRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getNameBytes();
+
+  /**
+   * <pre>
+   * Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+   * notes and secrets for every host.
+   * </pre>
+   *
+   * <code>bool knowledge_home = 4 [json_name = "knowledgeHome"];</code>
+   * @return The knowledgeHome.
+   */
+  boolean getKnowledgeHome();
 }
