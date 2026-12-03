@@ -226,7 +226,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	author := d.reviewAuthor(ctx, r, actor, a.Repo, pr.HeadRef)
 	var pick reviewerPick
 	if a.RelayStep > 0 {
-		slot, err := d.relaySlot(r, int(a.RelayStep))
+		slot, err := d.relaySlot(r, d.relaySetting(ctx, r, actor, a.Repo, pr.HeadRef), int(a.RelayStep))
 		if err != nil {
 			giveUp()
 			return
