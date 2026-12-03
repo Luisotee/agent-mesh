@@ -526,7 +526,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() {
 		t := time.NewTicker(d.rt.cfg.SpoolEvery)
 		defer t.Stop()
-		var pruned, retired, limited, accounted, reserved, contextTick, sampled, prChecked, prWatched time.Time
+		var pruned, retired, limited, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
 		accountEvery := d.rt.cfg.AccountEvery
 		if accountEvery == 0 {
 			accountEvery = accountEveryDefault
@@ -535,7 +535,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, sampling, watchingPRs atomic.Bool
+		var retiring, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, sampling, watchingPRs, retitling atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -597,6 +597,14 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					d.reserveAlertPass(ctx)
 					d.agyLoginAlertPass(ctx)
 					d.goBG(func() { d.claudeCanaryPass(ctx) })
+				})
+			}
+			if now := d.now(); now.Sub(retitled) >= retitleEvery && retitling.CompareAndSwap(false, true) {
+				retitled = now
+				// Off this loop: it runs a headless model turn per due run (retitle.go).
+				d.goBG(func() {
+					defer retitling.Store(false)
+					d.retitlePass(ctx)
 				})
 			}
 			if now := d.now(); now.Sub(sampled) >= orDuration(d.rt.cfg.CapacityEvery, capacityEvery) && sampling.CompareAndSwap(false, true) {
