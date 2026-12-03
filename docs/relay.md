@@ -183,7 +183,7 @@ Moving `mesh-relay`, or the daemon that holds the knowledge store and secrets, t
 
 ## Deploying the MESH2 relay (root, after merge)
 
-Update in this order, because a new client refuses an old relay and an old client still works with a new one: **the relay, then meshd, then the apps.** Keep a plain ssh key or the provider's console open: `mesh ssh` signs through the home, which this restarts the relay for.
+Update in this order, because a new client refuses an old relay and an old client still works with a new one: **the relay, then meshd, then the apps.** Keep a plain ssh key or the provider's console open: `mesh ssh` signs through the home, so a relay restart that goes wrong cuts it with no way back.
 
 1. **Build** the relay binary: `cd daemon && CGO_ENABLED=0 go build -o bin/mesh-relay ./cmd/mesh-relay` (add `GOOS=linux GOARCH=arm64` for the VPS; `packaging/relay/build-arm64.sh` does the arm64 build; a release archive's `bin/mesh-relay` also works).
 2. **Copy** it to the relay host beside the running one and keep the old one: `scp bin/mesh-relay <relay>:/usr/local/bin/mesh-relay.new`, then on the host `mv mesh-relay mesh-relay.bak && mv mesh-relay.new mesh-relay` (adjust to the unit's `ExecStart`).
