@@ -30,21 +30,6 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         _push.value = on
     }
 
-    private val _notifyEvents = MutableStateFlow(prefs.getStringSet(EVENTS, null)?.takeIf { it.isNotEmpty() })
-
-    /**
-     * The kinds of notice this phone chose to be told of (`input`, `plan`, …), for local notifications and for pushes (sent
-     * to each host with the registration); null follows each host's own `app.notify.events`. A list of none is the same as no
-     * choice: turning every kind off is the host's `app.notify.enabled`.
-     */
-    val notifyEvents: StateFlow<Set<String>?> get() = _notifyEvents
-
-    fun setNotifyEvents(kinds: Set<String>?) {
-        val v = kinds?.takeIf { it.isNotEmpty() }
-        prefs.edit().apply { if (v == null) remove(EVENTS) else putStringSet(EVENTS, v) }.apply()
-        _notifyEvents.value = v
-    }
-
     private val _pins = MutableStateFlow(readPins())
 
     /** The projects the user pinned to the top of the drawer, as repo paths by host id, in the order they were pinned. */
@@ -184,7 +169,6 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         const val BACKGROUND = "background"
         const val ASKED = "asked_notifications"
         const val PUSH = "push"
-        const val EVENTS = "notify_events"
         const val PINS = "pins"
         const val HIDDEN = "hidden_projects"
         const val SEEN = "activity_seen"

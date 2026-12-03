@@ -85,9 +85,9 @@ export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'sh
         if (p.case === 'agentSpawned' && p.value.agent && !before.agents[p.value.agent.id] && f.value.actor?.class !== ActorClass.DEVICE && isLive(f.value, Date.now(), before.clockSkewMs)) {
           hooks?.spawned(info.id, p.value.agent, prefs.dockNewAgents)
         }
-        // The host's own preferences say whether and what to notify about its events.
-        const n = prefs.notifyEnabled ? noticeFor(f.value, Date.now(), before.clockSkewMs) : undefined
-        if (n && prefs.notifyEvents.has(n.kind)) {
+        // The host marks the notices that notify (its `app.notify.*` settings); this only shows them.
+        const n = noticeFor(f.value, Date.now(), before.clockSkewMs)
+        if (n) {
           api.shell.notify({ tag: `${info.id}:${n.tag}`, title: n.title, body: n.body, sound: prefs.notifySound, hostId: info.id, agentId: n.agentId, tab: n.tab })
         }
       }

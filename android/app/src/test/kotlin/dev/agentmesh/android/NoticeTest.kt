@@ -42,7 +42,6 @@ class NoticeTest {
     @Test fun `the kinds the daemon added, finished and ready, notify and are on by default`() {
         assertEquals(NoticeKind.Finished, notice(userNotice(1, "finished", at = now))!!.kind)
         assertEquals(NoticeKind.Ready, notice(userNotice(2, "ready", at = now))!!.kind)
-        assertTrue(notifies(HostState(), NoticeKind.Finished)); assertTrue(notifies(HostState(), NoticeKind.Ready))
     }
 
     @Test fun `what the app used to work out itself from states and messages is the host's to say now`() {
@@ -57,21 +56,6 @@ class NoticeTest {
         assertNull(notice(e))
         // The host's clock is 80 s behind ours: by its own clock the event is only 10 s old, so it is live.
         assertEquals(NoticeKind.Input, noticeFor(e.event, 100_000, clockSkewMs = -80_000)!!.kind)
-    }
-
-    @Test fun `this phone's own list of kinds decides, the host's silencing still wins`() {
-        val host = HostState(settings = mapOf("app.notify.events" to setting("app.notify.events", "[\"question\"]")))
-        assertTrue(notifies(host, NoticeKind.Question)); assertTrue(!notifies(host, NoticeKind.Plan))
-        // Its own list replaces the host's.
-        assertTrue(notifies(host, NoticeKind.Plan, setOf("plan", "limited"))); assertTrue(notifies(host, NoticeKind.Limited, setOf("plan", "limited")))
-        assertTrue(!notifies(host, NoticeKind.Question, setOf("plan")))
-        // No list (or an empty one) follows the host.
-        assertTrue(notifies(host, NoticeKind.Question, null)); assertTrue(notifies(host, NoticeKind.Question, emptySet()))
-        // The host's own off switch silences everything.
-        val off = host.copy(settings = host.settings + ("app.notify.enabled" to setting("app.notify.enabled", "false")))
-        assertTrue(!notifies(off, NoticeKind.Plan, setOf("plan")))
-        // The default list, before the host's settings arrive, is the daemon's (it has error, not limited).
-        assertTrue(notifies(HostState(), NoticeKind.Error)); assertTrue(!notifies(HostState(), NoticeKind.Limited)); assertTrue(!notifies(HostState(), NoticeKind.Exited))
     }
 
     @Test fun `bodies are plain text, cut to a notification's size`() {

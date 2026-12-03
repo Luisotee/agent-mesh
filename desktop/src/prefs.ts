@@ -2,11 +2,12 @@ import { toJson } from '@bufbuild/protobuf'
 import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import type { Setting } from './gen/agentmesh/v1/types_pb'
 
-/** What the host says about how this app should behave (`app.*` settings), with the host's defaults. */
+/**
+ * What the host says about how this app should behave (`app.*` settings), with the host's defaults. Which notices notify
+ * is the host's own mark on each (`UserNotice.notify`), not a setting this app reads.
+ */
 export interface AppPrefs {
-  notifyEnabled: boolean
   notifySound: boolean
-  notifyEvents: ReadonlySet<string>
   closeToTray: boolean
   /** What a worker that starts while the app is open does (`app.dock.new_agents`). */
   dockNewAgents: DockNewAgents
@@ -28,9 +29,7 @@ export function jsonOf(s: Setting | undefined): unknown {
  * so a first event isn't lost to a race.
  */
 export const DEFAULT_PREFS: AppPrefs = {
-  notifyEnabled: true,
   notifySound: true,
-  notifyEvents: new Set(['input', 'plan', 'question', 'report', 'failed', 'error', 'finished', 'ready', 'guidance']),
   closeToTray: false,
   dockNewAgents: 'dock',
   theme: 'Dracula',
@@ -42,12 +41,9 @@ export function appPrefs(settings: Record<string, Setting>): AppPrefs {
     const v = jsonOf(settings[key])
     return typeof v === 'boolean' ? v : d
   }
-  const events = jsonOf(settings['app.notify.events'])
   const dock = jsonOf(settings['app.dock.new_agents'])
   return {
-    notifyEnabled: bool('app.notify.enabled', DEFAULT_PREFS.notifyEnabled),
     notifySound: bool('app.notify.sound', DEFAULT_PREFS.notifySound),
-    notifyEvents: Array.isArray(events) ? new Set(events.filter((e): e is string => typeof e === 'string')) : DEFAULT_PREFS.notifyEvents,
     closeToTray: bool('app.tray.close_to_tray', DEFAULT_PREFS.closeToTray),
     dockNewAgents: DOCK_MODES.includes(dock as string) ? (dock as DockNewAgents) : DEFAULT_PREFS.dockNewAgents,
     openViews: bool('app.open_views', DEFAULT_PREFS.openViews),
