@@ -297,4 +297,36 @@ public interface GetCostResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
    */
   int getAskerVerdictsCount();
+
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> 
+      getDeletedRunsList();
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.DeletedRunCost getDeletedRuns(int index);
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  int getDeletedRunsCount();
 }

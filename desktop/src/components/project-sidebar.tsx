@@ -482,7 +482,7 @@ function HiddenProjects({ rows }: { rows: ProjectRow[] }) {
 /** The dialogs a row's menu can open, one at a time. */
 type RowDialog = { kind: 'stop' | 'retire' | 'archive'; agent: Agent } | { kind: 'stoprun'; runId: string; title: string } | { kind: 'delete'; runIds: string[]; title: string } | undefined
 
-const DELETE_LOSES = "Its chats, messages, plans and attachments are removed from the host for good, and so are its lines in the cost report. Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk."
+const DELETE_LOSES = "Its chats, messages, plans and attachments are removed from the host for good, and so are its agents' lines in the cost report (the run's total stays as one row). Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk."
 
 /** Whether the host can delete runs (a host from before `DeleteRun` has no such capability). */
 const readOnlyHost = (app: ReturnType<typeof useApp>, hostId: string) => hostOf(app, hostId)?.store.getState().daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE

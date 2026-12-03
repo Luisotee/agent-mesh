@@ -127,7 +127,7 @@ public  final class HeldTask extends
   private java.lang.String after_;
   /**
    * <pre>
-   * The task it waits for: a message id.
+   * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
    * </pre>
    *
    * <code>string after = 3 [json_name = "after"];</code>
@@ -139,7 +139,7 @@ public  final class HeldTask extends
   }
   /**
    * <pre>
-   * The task it waits for: a message id.
+   * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
    * </pre>
    *
    * <code>string after = 3 [json_name = "after"];</code>
@@ -152,7 +152,7 @@ public  final class HeldTask extends
   }
   /**
    * <pre>
-   * The task it waits for: a message id.
+   * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
    * </pre>
    *
    * <code>string after = 3 [json_name = "after"];</code>
@@ -166,7 +166,7 @@ public  final class HeldTask extends
   }
   /**
    * <pre>
-   * The task it waits for: a message id.
+   * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
    * </pre>
    *
    * <code>string after = 3 [json_name = "after"];</code>
@@ -177,7 +177,7 @@ public  final class HeldTask extends
   }
   /**
    * <pre>
-   * The task it waits for: a message id.
+   * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
    * </pre>
    *
    * <code>string after = 3 [json_name = "after"];</code>
@@ -858,7 +858,7 @@ public  final class HeldTask extends
 
     /**
      * <pre>
-     * The task it waits for: a message id.
+     * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
      * </pre>
      *
      * <code>string after = 3 [json_name = "after"];</code>
@@ -870,7 +870,7 @@ public  final class HeldTask extends
     }
     /**
      * <pre>
-     * The task it waits for: a message id.
+     * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
      * </pre>
      *
      * <code>string after = 3 [json_name = "after"];</code>
@@ -883,7 +883,7 @@ public  final class HeldTask extends
     }
     /**
      * <pre>
-     * The task it waits for: a message id.
+     * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
      * </pre>
      *
      * <code>string after = 3 [json_name = "after"];</code>
@@ -898,7 +898,7 @@ public  final class HeldTask extends
     }
     /**
      * <pre>
-     * The task it waits for: a message id.
+     * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
      * </pre>
      *
      * <code>string after = 3 [json_name = "after"];</code>
@@ -911,7 +911,7 @@ public  final class HeldTask extends
     }
     /**
      * <pre>
-     * The task it waits for: a message id.
+     * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
      * </pre>
      *
      * <code>string after = 3 [json_name = "after"];</code>

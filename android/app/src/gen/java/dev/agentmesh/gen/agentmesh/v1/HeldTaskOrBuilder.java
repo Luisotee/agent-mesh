@@ -36,7 +36,7 @@ public interface HeldTaskOrBuilder extends
 
   /**
    * <pre>
-   * The task it waits for: a message id.
+   * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
    * </pre>
    *
    * <code>string after = 3 [json_name = "after"];</code>
@@ -45,7 +45,7 @@ public interface HeldTaskOrBuilder extends
   java.lang.String getAfter();
   /**
    * <pre>
-   * The task it waits for: a message id.
+   * The tasks it waits for: message ids, comma-separated (one, unless the send named several).
    * </pre>
    *
    * <code>string after = 3 [json_name = "after"];</code>

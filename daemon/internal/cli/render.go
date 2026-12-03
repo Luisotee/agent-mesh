@@ -537,6 +537,14 @@ func renderCost(m proto.Message, w io.Writer) {
 		}
 		printTable(w, []string{"kind", "model", "tier", "effort", "answers", "by asker", "claims", "agreed"}, rows)
 	}
+	if len(r.DeletedRuns) > 0 {
+		fmt.Fprintln(w, "\nruns deleted from the host (one total each, measured before the delete; not in the totals above):")
+		rows := make([][]string, 0, len(r.DeletedRuns))
+		for _, d := range r.DeletedRuns {
+			rows = append(rows, []string{d.RunId, dash(d.Title), d.DeletedAt.AsTime().Local().Format("2006-01-02"), tokensText(d.TotalTokens), tokensText(d.TotalRead)})
+		}
+		printTable(w, []string{"run", "title", "deleted", "tokens", "cache reads"}, rows)
+	}
 	if len(r.Authors) > 0 {
 		fmt.Fprintln(w, "\nreview of the PRs, by the author's execution tier (the root's verdicts and the rounds the author fixed after, joined to who wrote the PR):")
 		rows := make([][]string, 0, len(r.Authors))

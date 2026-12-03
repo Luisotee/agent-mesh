@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -16,9 +17,10 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// Held tasks: `mesh send --type task --after <task id>` stores the request (held_tasks, migration 0015) instead of a
-// message, and the daemon sends it, through the whole SendMessage path and as its sender, once a `done` answers the task
-// it names. Nothing but this file reads the table, so a held task is in no inbox, no doorbell and no event until it is
+// Held tasks: `mesh send --type task --after <task id>[,<task id>…]` stores the request (held_tasks, migration 0015)
+// instead of a message, and the daemon sends it, through the whole SendMessage path and as its sender, once a `done`
+// answers every task it names (`heldAfterMax` at most; the ids are comma-separated in `after`, the way the row keeps
+// them). A task of another run can't be named: the send rules, the reports and the sweep are all per run. Nothing but this file reads the table, so a held task is in no inbox, no doorbell and no event until it is
 // sent, and the send rules (the reserve, takeChange, a stopped agent's resume) apply at the moment it is sent.
 
 type taskOutcome int
@@ -69,6 +71,37 @@ func outcomeOf(r store.Reader, runID, taskID string) (taskOutcome, error) {
 	return out, nil
 }
 
+// heldAfterMax is how many tasks one held task may wait for.
+const heldAfterMax = 8
+
+// splitAfter is the task ids of an `after` (comma-separated, spaces around an id ignored, a repeat counted once).
+func splitAfter(after string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, id := range strings.Split(after, ",") {
+		if id = strings.TrimSpace(id); id != "" && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return nil, invalid("name the task to wait for (--after <task id>)")
+	}
+	if len(out) > heldAfterMax {
+		return nil, invalid("a task waits for at most %d tasks (--after got %d)", heldAfterMax, len(out))
+	}
+	return out, nil
+}
+
+// heldUntil is how a held task's wait reads in a line ("task m1 is", "tasks m1, m2 are").
+func heldUntil(after string) string {
+	ids := strings.Split(after, ",")
+	if len(ids) == 1 {
+		return "task " + after + " is"
+	}
+	return "tasks " + strings.Join(ids, ", ") + " are"
+}
+
 // holdTask is SendMessage for a task with `after`. It answers (done true) when the task is held; it does not (done
 // false) when the task it waits for is already done, which then goes the plain way.
 func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], bool, error) {
@@ -83,30 +116,51 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 	if m.To == "" || m.To == "parent" {
 		return nil, true, invalid("name the agent the task is for (--to <agent>)")
 	}
-	after, err := d.store.Read(ctx).MessageByID(m.After)
-	if errors.Is(err, store.ErrNotFound) {
-		if held, herr := d.store.Read(ctx).GetHeldTask(m.After); herr == nil && (runScope(actor) == "" || runScope(actor) == held.RunId) {
-			return nil, true, invalid("%s is a held task: it has no task id until it is sent (send this one after that is sent)", m.After)
+	named, err := splitAfter(m.After)
+	if err != nil {
+		return nil, true, err
+	}
+	var waiting []*v1.Message // the tasks named that are not answered yet
+	var firstID, runID string // the first task named, and its run: all must be of one run
+	for _, id := range named {
+		after, err := d.store.Read(ctx).MessageByID(id)
+		if errors.Is(err, store.ErrNotFound) {
+			if held, herr := d.store.Read(ctx).GetHeldTask(id); herr == nil && (runScope(actor) == "" || runScope(actor) == held.RunId) {
+				return nil, true, invalid("%s is a held task: it has no task id until it is sent (send this one after that is sent)", id)
+			}
+			return nil, true, notFound("no task %q (the id in its `mesh inbox` header)", id)
+		} else if err != nil {
+			return nil, true, err
 		}
-		return nil, true, notFound("no task %q (the id in its `mesh inbox` header)", m.After)
-	} else if err != nil {
-		return nil, true, err
+		if after.Type != v1.MessageType_MESSAGE_TYPE_TASK {
+			return nil, true, invalid("%s is not a task", id)
+		}
+		if own := runScope(actor); own != "" && own != after.RunId {
+			return nil, true, notFound("no task %q", id)
+		}
+		if firstID == "" {
+			firstID, runID = id, after.RunId
+		} else if after.RunId != runID {
+			return nil, true, invalid("%s is in another run than %s: a task waits only for tasks of one run", id, firstID)
+		}
+		if depends, err := d.store.Read(ctx).GetAgent(after.ToId); err == nil && depends.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			return nil, true, invalid("%s is a task for the run's root, which reports to nobody: there is no done to wait for", id)
+		}
+		if o, err := outcomeOf(d.store.Read(ctx), after.RunId, after.Id); err != nil {
+			return nil, true, err
+		} else if o == taskFailed {
+			return nil, true, failedPrecondition("the task %s was reported failed: nothing to wait for", id)
+		} else if o == taskOpen {
+			waiting = append(waiting, after)
+		}
 	}
-	if after.Type != v1.MessageType_MESSAGE_TYPE_TASK {
-		return nil, true, invalid("%s is not a task", m.After)
+	if len(waiting) == 0 {
+		return nil, false, nil // all answered already: nothing to wait for
 	}
-	if own := runScope(actor); own != "" && own != after.RunId {
-		return nil, true, notFound("no task %q", m.After)
-	}
-	if depends, err := d.store.Read(ctx).GetAgent(after.ToId); err == nil && depends.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-		return nil, true, invalid("%s is a task for the run's root, which reports to nobody: there is no done to wait for", m.After)
-	}
-	if o, err := outcomeOf(d.store.Read(ctx), after.RunId, after.Id); err != nil {
-		return nil, true, err
-	} else if o == taskDone {
-		return nil, false, nil // answered already: nothing to wait for
-	} else if o == taskFailed {
-		return nil, true, failedPrecondition("the task %s was reported failed: nothing to wait for", m.After)
+	after := waiting[0]
+	afterIDs := make([]string, len(waiting))
+	for i, w := range waiting {
+		afterIDs[i] = w.Id
 	}
 	out := &v1.SendMessageResponse{}
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
@@ -115,7 +169,7 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 			return err
 		}
 		if to.RunId != after.RunId {
-			return invalid("%s is in another run than the task %s waits for", to.Name, m.After)
+			return invalid("%s is in another run than the task %s waits for", to.Name, after.Id)
 		}
 		if IsAgent(t.Actor.Class) && to.ParentId != t.Actor.Id {
 			return denied("an agent sends only to its parent or its children; %s is neither", to.Name)
@@ -147,7 +201,7 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 					"(`mesh held`, `mesh cancel-held --id <id>`)", len(held))
 			}
 		}
-		h := &v1.HeldTask{Id: ids.New("h", 10), RunId: to.RunId, After: after.Id, To: to.Id, Body: m.Body,
+		h := &v1.HeldTask{Id: ids.New("h", 10), RunId: to.RunId, After: strings.Join(afterIDs, ","), To: to.Id, Body: m.Body,
 			About: capAbout(m.About), Plan: m.Plan, Tier: m.Tier, Effort: m.Effort, From: t.Actor, CreatedAt: tsOf(t.Now())}
 		if err := t.PutHeldTask(h); err != nil {
 			return err
@@ -158,7 +212,7 @@ func (d *Daemon) holdTask(ctx context.Context, req *connect.Request[v1.SendMessa
 	if err != nil {
 		return nil, true, err
 	}
-	// The task may have been answered between the check above and the commit, and its release would have found
+	// A task may have been answered between the check above and the commit, and its release would have found
 	// nothing: look again now the row is there.
 	d.releaseHeldSoon(after.RunId)
 	return connect.NewResponse(out), true, nil
@@ -170,13 +224,14 @@ func (d *Daemon) releaseHeldSoon(runID string) {
 	d.goBG(func() {
 		ctx, cancel := d.stopCtx()
 		defer cancel()
-		held, err := d.store.Read(ctx).HeldTasks(runID)
+		r := d.store.Read(ctx).WithMessageCache() // the run's messages are read once, not once per held task
+		held, err := r.HeldTasks(runID)
 		if err != nil {
 			d.log.Error("reading held tasks", "run", runID, "err", err)
 			return
 		}
 		for _, h := range held {
-			d.settleHeld(ctx, h.Id)
+			d.settleHeld(ctx, r, h.Id)
 		}
 	})
 }
@@ -212,26 +267,28 @@ func (d *Daemon) sweepHeld(ctx context.Context) {
 
 // scanHeld settles every held task: a release the daemon stopped before it finished, one whose run closed.
 func (d *Daemon) scanHeld(ctx context.Context) {
-	held, err := d.store.Read(ctx).HeldTasks("")
+	r := d.store.Read(ctx).WithMessageCache() // each run's messages are read once for the scan, not once per held task
+	held, err := r.HeldTasks("")
 	if err != nil {
 		d.log.Error("reading held tasks", "err", err)
 		return
 	}
 	for _, h := range held {
-		d.settleHeld(ctx, h.Id)
+		d.settleHeld(ctx, r, h.Id)
 	}
 }
 
-// settleHeld sends or drops one held task if what it waits for is settled: a done sends it, a failed drops it and
-// tells the run's lead, a closed run drops it. Serialized per task: two callers (a report and the start scan) settle it once.
-func (d *Daemon) settleHeld(ctx context.Context, id string) {
+// settleHeld sends or drops one held task if what it waits for is settled: a done for every task it names sends it, a
+// failed for any drops it and tells the run's lead, a closed run drops it. Serialized per task: two callers (a report
+// and the start scan) settle it once. r is the caller's reader: a scan shares one over its tasks, so a run's messages
+// are read once (a snapshot from its first read: a report that lands meanwhile is seen at the next one).
+func (d *Daemon) settleHeld(ctx context.Context, r store.Reader, id string) {
 	mu := d.agentLock("held:" + id)
 	mu.Lock()
 	defer mu.Unlock()
 	if ctx.Err() != nil {
 		return
 	}
-	r := d.store.Read(ctx)
 	h, err := r.GetHeldTask(id)
 	if err != nil {
 		if !errors.Is(err, store.ErrNotFound) {
@@ -252,10 +309,13 @@ func (d *Daemon) settleHeld(ctx context.Context, id string) {
 		d.endHeld(ctx, h, "the agent it is for is gone", false)
 		return
 	}
-	if after, err := r.MessageByID(h.After); err == nil {
-		if _, err := r.GetAgent(after.ToId); errors.Is(err, store.ErrNotFound) {
-			d.endHeld(ctx, h, "the agent that had the task it waited for ("+h.After+") is gone, so no done can come", false)
-			return
+	named := strings.Split(h.After, ",") // a row from before several tasks held one id
+	for _, id := range named {
+		if after, err := r.MessageByID(id); err == nil {
+			if _, err := r.GetAgent(after.ToId); errors.Is(err, store.ErrNotFound) {
+				d.endHeld(ctx, h, "the agent that had the task it waited for ("+id+") is gone, so no done can come", false)
+				return
+			}
 		}
 	}
 	if h.From.GetClass() == v1.ActorClass_ACTOR_CLASS_DEVICE {
@@ -266,21 +326,27 @@ func (d *Daemon) settleHeld(ctx context.Context, id string) {
 			return
 		}
 	}
-	o, err := outcomeOf(r, h.RunId, h.After)
-	if err != nil {
-		d.log.Error("reading a held task's dependency", "id", id, "err", err)
-		return
+	var open []string // the tasks it still waits for
+	for _, id := range named {
+		o, err := outcomeOf(r, h.RunId, id)
+		if err != nil {
+			d.log.Error("reading a held task's dependency", "id", h.Id, "err", err)
+			return
+		}
+		switch o {
+		case taskFailed:
+			d.endHeld(ctx, h, fmt.Sprintf("the task it waited for (%s) was reported failed", id), false)
+			return
+		case taskOpen:
+			open = append(open, id)
+		}
 	}
-	switch o {
-	case taskOpen:
+	if len(open) > 0 {
 		if expire, err := d.secondsSetting(ctx, "held.expire"); err == nil && expire > 0 && h.CreatedAt != nil {
 			if waited := d.now().Sub(h.CreatedAt.AsTime()); waited > expire {
-				d.endHeld(ctx, h, fmt.Sprintf("it expired after %s without the task it waits for (%s) being done", ago(waited), h.After), false)
+				d.endHeld(ctx, h, fmt.Sprintf("it expired after %s without the task it waits for (%s) being done", ago(waited), strings.Join(open, ", ")), false)
 			}
 		}
-		return
-	case taskFailed:
-		d.endHeld(ctx, h, fmt.Sprintf("the task it waited for (%s) was reported failed", h.After), false)
 		return
 	}
 	res, err := d.SendMessage(auth.WithActor(ctx, h.From), connect.NewRequest(&v1.SendMessageRequest{
