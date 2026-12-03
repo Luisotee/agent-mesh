@@ -146,6 +146,9 @@ func (d *Daemon) buildSchedule(ctx context.Context, in scheduleInput, now time.T
 			if err != nil {
 				return nil, err
 			}
+			if main := mainCheckout(top); main != "" {
+				top = main // a deploy event names the main checkout, as the report of an agent in a worktree does
+			}
 			s.Trigger.GetEvent().Repo = top
 		}
 		if in.catchUp {
