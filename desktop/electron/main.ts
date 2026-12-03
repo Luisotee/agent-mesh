@@ -300,6 +300,12 @@ function wireInput(win: BrowserWindow): void {
   })
 }
 
+// Windows shows a toast only for an app whose AppUserModelID has a Start-menu shortcut: the installer's shortcuts carry
+// the `appId` of electron-builder.json (checked on a real install, 2026-12-03), and without this call Electron posts
+// under its own `electron.app.<name>` id, which no shortcut has, so every notification is dropped silently. Keep the two
+// ids equal.
+if (process.platform === 'win32') app.setAppUserModelId('dev.agentmesh.desktop')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

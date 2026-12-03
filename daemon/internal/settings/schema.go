@@ -854,19 +854,22 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "caps.working", Label: "Workers working at once", Group: GroupLimits, Type: IntOrAuto, Default: "auto",
 			Summary: `workers the root keeps working at once; "auto" sizes it from this host's cores and what a working agent measured uses ` +
 				"(advice to the root: the daemon refuses nothing over it); 0 means no limit"},
+		Leaf{Key: "notify.stuck_after", Label: "Tell me of a worker's prompt after", Group: GroupNotifications, Advanced: true, Type: Seconds, Default: 300.0,
+			Summary: "seconds a worker may sit at a prompt its lead does not hold for it (a dialog, a question) before you are told it is stuck: its lead is told after accountability.input_after and unsticks what it can first; 0 tells you at once"},
 		Leaf{Key: "push.allow_private_endpoints", Label: "Allow private push endpoints", Group: GroupNotifications, Advanced: true, Type: Bool, Default: false,
 			Summary: "let a device's push endpoint be on a loopback, private or link-local address (a ntfy on this host or the LAN); off, meshd pushes only to public addresses, so a paired device can't make it POST into this network; only the host's own device may change it"},
 	)
 	return append(ls, AppLeaves()...)
 }
 
-// NotifyEvents are the events the desktop app can notify about (app.notify.events).
-var NotifyEvents = []string{"input", "plan", "question", "report", "failed", "exited", "limited", "error", "finished", "ready", "guidance"}
+// NotifyEvents are the classes of notice that may notify (app.notify.events); notice.Class maps a notice's kind to one.
+// `stuck` is a prompt, plan or question only the user can answer, or a lead or plain agent in error or gone; `answered` is
+// an agent's turn that ended after the user's own prompt from an app. The rest are Activity-only until chosen.
+var NotifyEvents = []string{"stuck", "answered", "report", "exited", "limited", "finished", "ready", "guidance"}
 
-// DefaultNotifyEvents are the ones that notify until the user chooses (every event but a clean exit and a usage
-// limit, which the daemon usually handles itself by moving the agent to the next model). The desktop
-// app falls back to the same list before the host's settings arrive (desktop/src/prefs.ts).
-var DefaultNotifyEvents = []string{"input", "plan", "question", "report", "failed", "error", "finished", "ready", "guidance"}
+// DefaultNotifyEvents are the ones that notify until the user chooses (docs/apps.md, "Notifications"): the two the user
+// asked for, 2026-12-02. Every client follows the host's `notify` mark on a notice (UserNotice.notify), so no app keeps a copy.
+var DefaultNotifyEvents = []string{"stuck", "answered"}
 
 // shortcutModifiers are the modifiers a chord may hold; Mod is Ctrl on Linux and Windows and Cmd on macOS.
 var shortcutModifiers = []string{"Mod", "Ctrl", "Alt", "Shift", "Meta"}
@@ -940,8 +943,8 @@ var SendNowKinds = []string{"claude", "agy", "opencode"}
 var DockNewAgents = []string{"dock", "badge", "tab", "none"}
 
 // AppLeaves are the apps' own preferences. They live on the host so every device and every agent sees and can
-// change them (docs/apps.md, "Settings are data on the host"). The daemon reads only app.notify.enabled and
-// app.notify.events, to choose what it pushes to phones (internal/daemon/push.go).
+// change them (docs/apps.md, "Settings are data on the host"). The daemon reads app.notify.enabled and
+// app.notify.events to mark each notice `notify` (internal/daemon/push.go), which the apps and the phones' pushes follow.
 func AppLeaves() []Leaf {
 	events := make([]any, len(DefaultNotifyEvents))
 	for i, e := range DefaultNotifyEvents {
@@ -953,7 +956,7 @@ func AppLeaves() []Leaf {
 		{Key: "app.notify.sound", Label: "Notification sound", Group: GroupNotifications, Type: Bool, Default: true,
 			Summary: "play the system sound with a desktop notification"},
 		{Key: "app.notify.events", Label: "Notify me about", Group: GroupNotifications, Type: Kinds, Default: events, Choices: NotifyEvents,
-			Summary: "Which events notify: an agent stopped at a prompt, a plan or question that is yours to answer, a failure, an agent in error or at its usage limit, a finished run or agent, a pull request ready to merge (open, checks passing) where you merge, a report or a clean exit. A worker's plan, report or failure to a lead that decides it is only in Activity. A phone follows this unless it chose its own list."},
+			Summary: "Which kinds of notice notify, on the desktop and on paired phones: stuck (an agent at a prompt, a plan or question that only you can answer, a lead in error or gone, a worker its lead has not cleared in notify.stuck_after), answered (an agent's turn ended after your prompt from an app), or, not by default, a report or news from a lead, a clean exit, a usage limit, a finished run or agent, a pull request ready to merge where you merge, a change to your guidance. Everything else is only in Activity."},
 		{Key: "app.theme", Label: "Theme", Group: GroupAppearance, Type: String, Default: "Dracula",
 			Summary: "The colours the apps draw with. An app without that theme uses Dracula, and the Android app's own choice overrides it on that phone."},
 		{Key: "app.dock.new_agents", Label: "New agents in the live dock", Group: GroupAppearance, Type: String, Default: "dock", Choices: DockNewAgents,

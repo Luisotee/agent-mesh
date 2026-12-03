@@ -105,7 +105,8 @@ public interface PushRegistrationOrBuilder extends
 
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -115,7 +116,8 @@ public interface PushRegistrationOrBuilder extends
       getEventsList();
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -124,7 +126,8 @@ public interface PushRegistrationOrBuilder extends
   int getEventsCount();
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
@@ -134,7 +137,8 @@ public interface PushRegistrationOrBuilder extends
   java.lang.String getEvents(int index);
   /**
    * <pre>
-   * What the device chose to be pushed (RegisterPushRequest.events); empty follows the host's list.
+   * Ignored: a phone is pushed what the host marks `notify` (UserNotice.notify), so one setting governs every app. Kept
+   * for an app that still sends a list.
    * </pre>
    *
    * <code>repeated string events = 7 [json_name = "events"];</code>
