@@ -1316,19 +1316,22 @@ service MeshService {
 
   // Pair another host from its host link (`mesh pair --for-host` on that host): redeem the link, keep its route
   // and bootstrap token in this daemon's state (never in its database), and let this host create guest runs there.
+  // A root's request is held for the user (a prompt the apps show, `permission_id`): the host is paired only once
+  // the user allows it, and the root is told the outcome in a message.
   rpc AddHost(AddHostRequest) returns (AddHostResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       write: true
       cli: "host-add"
       summary: "Pair another host from its host link"
     };
   }
 
-  // The hosts paired to this one, newest first, with the last ping's result.
+  // The hosts paired to this one, newest first, with the last ping's result. A root may list them only once it was
+  // told of the user's knowledge store.
   rpc ListHosts(ListHostsRequest) returns (ListHostsResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_DEVICE]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
       cli: "host-list"
       summary: "List the hosts paired to this one"
     };
@@ -3585,10 +3588,17 @@ message AddHostRequest {
   string uri = 2;
   // An optional label for the host here; the link's own name is used when empty.
   string name = 3;
+  // Once paired, also make the host the knowledge home (`knowledge.home`): the host that keeps the user's servers,
+  // notes and secrets for every host.
+  bool knowledge_home = 4;
 }
 
 message AddHostResponse {
+  // The paired host; empty while the request is held for the user.
   Host host = 1;
+  // Set when the request is held for the user's yes (a root's request): the pending prompt's id. The host is paired
+  // only if the user allows it, and the root is told the outcome in a message.
+  string permission_id = 2;
 }
 
 message ListHostsRequest {

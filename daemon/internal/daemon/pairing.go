@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"strings"
@@ -268,6 +269,10 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing pairing token"))
 	}
 	var out *v1.RedeemPairingResponse
+	// What the log says of this redeem, success or refusal (never the token): a link that was "already used" can
+	// then be traced to when, and to which device, it was spent.
+	var pairingID, logDevice string
+	var logClass v1.ActorClass
 	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		rec, err := tx.Pairing(auth.Hash(tok))
 		if errors.Is(err, store.ErrNotFound) {
@@ -276,8 +281,11 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		if err != nil {
 			return err
 		}
+		pairingID, logDevice, logClass = rec.ID, rec.DeviceID, rec.Class
 		if !rec.UsedAt.IsZero() {
-			return connect.NewError(connect.CodeUnauthenticated, errors.New("pairing token already used"))
+			// When is no secret to the one holding the token, and tells a lost answer from a stolen link.
+			return connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("pairing token already used (redeemed at %s)",
+				rec.UsedAt.UTC().Format(time.RFC3339)))
 		}
 		now := tx.Now()
 		if now.After(rec.ExpiresAt) {
@@ -326,6 +334,7 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		}); err != nil {
 			return err
 		}
+		logDevice = devID + " (" + name + ")"
 		out = &v1.RedeemPairingResponse{
 			DeviceId:        devID,
 			DeviceName:      name,
@@ -338,8 +347,14 @@ func (d *Daemon) RedeemPairing(ctx context.Context, req *connect.Request[v1.Rede
 		return nil
 	})
 	if err != nil {
+		var ce *connect.Error
+		// A token no pairing has is not logged: anyone who reaches the listener can send one.
+		if errors.As(err, &ce) && ce.Code() == connect.CodeUnauthenticated && pairingID != "" {
+			d.log.Warn("pairing refused", "pairing", pairingID, "device", logDevice, "class", logClass, "why", ce.Message())
+		}
 		return nil, err
 	}
+	d.log.Info("pairing redeemed", "pairing", pairingID, "device", logDevice, "class", logClass)
 	d.relayTokensChanged()
 	return connect.NewResponse(out), nil
 }

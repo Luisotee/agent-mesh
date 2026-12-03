@@ -49,6 +49,10 @@ type permDecision struct {
 type pendingPermission struct {
 	v1.PendingPermission
 	ch chan permDecision // buffered 1: a decision, or the empty one when the prompt is over
+	// daemonHeld is a request the daemon holds for the user on an agent's call (a root pairing a host, hosts.go), not
+	// a CLI's dialog: the agent does not wait at it, so its turn ending, its hooks and its state leave it alone.
+	daemonHeld bool
+	heldHost   string // the daemon id a held pairing request is for: one at a time per agent and host
 }
 
 // permTable is the prompts waiting for their agents' parents.
@@ -82,12 +86,12 @@ func (t *permTable) get(id string) (*pendingPermission, bool) {
 	return p, ok
 }
 
-// hasFor says whether a prompt of the agent is held.
+// hasFor says whether a prompt of the agent's CLI is held (not a request the daemon holds on its call).
 func (t *permTable) hasFor(agentID string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, p := range t.pending {
-		if p.AgentId == agentID {
+		if p.AgentId == agentID && !p.daemonHeld {
 			return true
 		}
 	}
@@ -104,6 +108,56 @@ func (t *permTable) heldForParent(agentID string) bool {
 		}
 	}
 	return false
+}
+
+// daemonHeldFor lists the requests the daemon holds for the user on the agent's calls, oldest first.
+func (t *permTable) daemonHeldFor(agentID string) []*v1.PendingPermission {
+	var out []*v1.PendingPermission
+	for _, p := range t.list() {
+		if p.AgentId == agentID && t.isDaemonHeld(p.Id) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Why addUnlessHeldHost did not add a request.
+const (
+	heldAdded = iota
+	heldSameHost
+	heldTooMany
+)
+
+// addUnlessHeldHost adds a held pairing request unless one of the same agent for the same host already waits, or max
+// of its requests do, in one step, so two calls at once hold one prompt.
+func (t *permTable) addUnlessHeldHost(np *pendingPermission, max int) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	n := 0
+	for _, p := range t.pending {
+		if !p.daemonHeld || p.AgentId != np.AgentId {
+			continue
+		}
+		if p.heldHost == np.heldHost {
+			return heldSameHost
+		}
+		n++
+	}
+	if n >= max {
+		return heldTooMany
+	}
+	if t.pending == nil {
+		t.pending = map[string]*pendingPermission{}
+	}
+	t.pending[np.Id] = np
+	return heldAdded
+}
+
+func (t *permTable) isDaemonHeld(id string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	p, ok := t.pending[id]
+	return ok && p.daemonHeld
 }
 
 func (t *permTable) list() []*v1.PendingPermission {
@@ -126,7 +180,7 @@ func (t *permTable) endFor(agentID, tool, summary, toolUseID string) []*pendingP
 	var ended []*pendingPermission
 	var oldest *pendingPermission
 	for _, p := range t.pending {
-		if p.AgentId != agentID {
+		if p.AgentId != agentID || p.daemonHeld {
 			continue
 		}
 		if tool == "" {
@@ -158,7 +212,7 @@ func (t *permTable) endCall(agentID, toolUseID string) []*pendingPermission {
 	t.mu.Lock()
 	var ended []*pendingPermission
 	for _, p := range t.pending {
-		if p.AgentId == agentID && toolUseID != "" && p.ToolUseId == toolUseID {
+		if p.AgentId == agentID && !p.daemonHeld && toolUseID != "" && p.ToolUseId == toolUseID {
 			ended = append(ended, p)
 		}
 	}
@@ -600,7 +654,9 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 		state = "denied"
 	}
 	d.permissionEvent(ctx, &p.PendingPermission, state)
-	d.releaseInput(ctx, p.AgentId)
+	if !p.daemonHeld {
+		d.releaseInput(ctx, p.AgentId)
+	}
 	out := proto.Clone(&p.PendingPermission).(*v1.PendingPermission)
 	return connect.NewResponse(&v1.DecidePermissionResponse{Permission: out}), nil
 }

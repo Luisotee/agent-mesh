@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.Waiting
+import dev.agentmesh.android.derive.atCliPrompt
 import dev.agentmesh.android.derive.WaitingKind
 import dev.agentmesh.android.ui.messages.AnswerForm
 import dev.agentmesh.android.ui.messages.MarkdownText
@@ -36,7 +37,7 @@ fun WaitingRow(runtime: HostRuntime, w: Waiting, canAct: Boolean, onOpen: () -> 
     val what = when (w.kind) {
         WaitingKind.Plan -> "sent a plan"
         WaitingKind.Question -> "asked a question"
-        WaitingKind.Input -> "needs you in its terminal"
+        WaitingKind.Input -> if (w.atCliPrompt()) "needs you in its terminal" else "asks for your approval"
         WaitingKind.Pr -> "has a pull request to merge"
     }
     val answerable = (w.kind == WaitingKind.Plan || w.kind == WaitingKind.Question) && w.message != null

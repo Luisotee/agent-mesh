@@ -91,6 +91,7 @@ export function stageOf(a: Agent, f: StageFacts): Stage | undefined {
 export function stageNote(stage: Stage | undefined, a: Agent, f: StageFacts): string {
   switch (stage) {
     case 'needs':
+      if (f.ask?.kind === WaitingKind.INPUT && a.state !== AgentState.NEEDS_INPUT) return firstLine(f.ask.detail) // a request the host holds for the user
       return f.ask?.kind === WaitingKind.PLAN ? 'plan waiting for approval' : f.ask?.kind === WaitingKind.QUESTION ? 'question waiting' : a.stateDetail || 'stopped at a prompt'
     case 'failed':
       return f.report ? firstLine(f.report.body) : 'its last turn ended in an error'
@@ -120,7 +121,9 @@ export function stageTarget(stage: Stage | undefined, a: Agent, f: StageFacts, p
   switch (stage) {
     case 'needs':
       if (f.ask?.message) return { kind: 'message', agentId: a.id, messageId: f.ask.message.id }
-      return { kind: f.ask?.kind === WaitingKind.INPUT || !f.ask ? 'terminal' : 'chat', agentId: a.id }
+      // A prompt at the agent's CLI is answered in its terminal; an INPUT row of an agent that is not at one is a
+      // request the host holds for the user on the agent's call (a root pairing a host), whose card is in the chat.
+      return { kind: !f.ask || (f.ask.kind === WaitingKind.INPUT && a.state === AgentState.NEEDS_INPUT) ? 'terminal' : 'chat', agentId: a.id }
     case 'planning':
       return plan ? { kind: 'message', agentId: a.id, messageId: plan.id } : { kind: 'chat', agentId: a.id }
     case 'review':

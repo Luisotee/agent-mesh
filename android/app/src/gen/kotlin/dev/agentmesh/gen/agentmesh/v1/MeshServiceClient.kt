@@ -1563,6 +1563,8 @@ public class MeshServiceClient(
   /**
    *  Pair another host from its host link (`mesh pair --for-host` on that host): redeem the link, keep its route
    *  and bootstrap token in this daemon's state (never in its database), and let this host create guest runs there.
+   *  A root's request is held for the user (a prompt the apps show, `permission_id`): the host is paired only once
+   *  the user allows it, and the root is told the outcome in a message.
    */
   override suspend fun addHost(request: AddHostRequest, headers: Headers): ResponseMessage<AddHostResponse> = client.unary(
     request,
@@ -1577,7 +1579,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  The hosts paired to this one, newest first, with the last ping's result.
+   *  The hosts paired to this one, newest first, with the last ping's result. A root may list them only once it was
+   *  told of the user's knowledge store.
    */
   override suspend fun listHosts(request: ListHostsRequest, headers: Headers): ResponseMessage<ListHostsResponse> = client.unary(
     request,
