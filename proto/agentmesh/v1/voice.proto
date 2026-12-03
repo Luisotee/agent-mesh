@@ -24,6 +24,19 @@ message TranscribeAudioResponse {
   // The language the service detected (an ISO-639-1 code), or the one the `transcribe.language` setting fixed; empty
   // when the service doesn't say.
   string language = 2;
+  // What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+  // recording's timings and no-speech marks; empty when the service sent none.
+  repeated TranscribedSegment segments = 3;
+}
+
+// One stretch of speech a transcription service timed.
+message TranscribedSegment {
+  // Seconds from the start of the audio sent.
+  double start = 1;
+  double end = 2;
+  string text = 3;
+  // The service's chance that the stretch holds no speech, 0 to 1 (0 when it sends none).
+  double no_speech_prob = 4;
 }
 
 // Which side of a conversation a track holds.

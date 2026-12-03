@@ -13390,7 +13390,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x1bPERMISSION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
-	"\x14PERMISSION_KIND_PLAN\x10\x032ý\x01\n" +
+	"\x14PERMISSION_KIND_PLAN\x10\x032Ľ\x01\n" +
 	"\vMeshService\x12\x96\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"T\x8a\xb5\x18P\n" +
 	"\a\x01\x02\x03\x04\x05\x06\a\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -13524,9 +13524,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\vRewindAgent\x12 .agentmesh.v1.RewindAgentRequest\x1a!.agentmesh.v1.RewindAgentResponse\"Q\x8a\xb5\x18M\n" +
 	"\x01\x05\x10\x01\x1a\x06rewind\">Take an agent's conversation back to before one of its prompts\x12\xb6\x01\n" +
 	"\rAddAttachment\x12\".agentmesh.v1.AddAttachmentRequest\x1a#.agentmesh.v1.AddAttachmentResponse\"\\\x8a\xb5\x18X\n" +
-	"\x01\x05\x10\x01\x1a\x06attach\"IStore a file (an image or any other) on the host for a prompt to an agent\x12\xc5\x01\n" +
-	"\x0fTranscribeAudio\x12$.agentmesh.v1.TranscribeAudioRequest\x1a%.agentmesh.v1.TranscribeAudioResponse\"e\x8a\xb5\x18a\n" +
-	"\x01\x05\x1a\n" +
+	"\x01\x05\x10\x01\x1a\x06attach\"IStore a file (an image or any other) on the host for a prompt to an agent\x12\xc6\x01\n" +
+	"\x0fTranscribeAudio\x12$.agentmesh.v1.TranscribeAudioRequest\x1a%.agentmesh.v1.TranscribeAudioResponse\"f\x8a\xb5\x18b\n" +
+	"\x02\x05\a\x1a\n" +
 	"transcribe\"PTranscribe a voice message (audio to text) with the host's transcription service\x12\xaf\x01\n" +
 	"\x0eStartRecording\x12#.agentmesh.v1.StartRecordingRequest\x1a$.agentmesh.v1.StartRecordingResponse\"R\x8a\xb5\x18N\n" +
 	"\x01\x05\x10\x01\x1a\x0frecording-start\"6Start a recording whose segments the client then sends\x12\xaf\x01\n" +

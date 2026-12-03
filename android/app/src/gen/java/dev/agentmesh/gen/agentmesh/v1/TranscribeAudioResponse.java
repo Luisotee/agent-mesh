@@ -17,6 +17,7 @@ public  final class TranscribeAudioResponse extends
   private TranscribeAudioResponse() {
     text_ = "";
     language_ = "";
+    segments_ = emptyProtobufList();
   }
   public static final int TEXT_FIELD_NUMBER = 1;
   private java.lang.String text_;
@@ -155,6 +156,155 @@ public  final class TranscribeAudioResponse extends
     checkByteStringIsUtf8(value);
     language_ = value.toStringUtf8();
 
+  }
+
+  public static final int SEGMENTS_FIELD_NUMBER = 3;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TranscribedSegment> segments_;
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.TranscribedSegment> getSegmentsList() {
+    return segments_;
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.TranscribedSegmentOrBuilder> 
+      getSegmentsOrBuilderList() {
+    return segments_;
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  @java.lang.Override
+  public int getSegmentsCount() {
+    return segments_.size();
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.TranscribedSegment getSegments(int index) {
+    return segments_.get(index);
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.TranscribedSegmentOrBuilder getSegmentsOrBuilder(
+      int index) {
+    return segments_.get(index);
+  }
+  private void ensureSegmentsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TranscribedSegment> tmp = segments_;
+    if (!tmp.isModifiable()) {
+      segments_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  private void setSegments(
+      int index, dev.agentmesh.gen.agentmesh.v1.TranscribedSegment value) {
+    java.util.Objects.requireNonNull(value);
+    ensureSegmentsIsMutable();
+    segments_.set(index, value);
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  private void addSegments(dev.agentmesh.gen.agentmesh.v1.TranscribedSegment value) {
+    java.util.Objects.requireNonNull(value);
+    ensureSegmentsIsMutable();
+    segments_.add(value);
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  private void addSegments(
+      int index, dev.agentmesh.gen.agentmesh.v1.TranscribedSegment value) {
+    java.util.Objects.requireNonNull(value);
+    ensureSegmentsIsMutable();
+    segments_.add(index, value);
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  private void addAllSegments(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TranscribedSegment> values) {
+    ensureSegmentsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, segments_);
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  private void clearSegments() {
+    segments_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+   * recording's timings and no-speech marks; empty when the service sent none.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+   */
+  private void removeSegments(int index) {
+    ensureSegmentsIsMutable();
+    segments_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.TranscribeAudioResponse parseFrom(
@@ -397,6 +547,168 @@ public  final class TranscribeAudioResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.TranscribedSegment> getSegmentsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getSegmentsList());
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    @java.lang.Override
+    public int getSegmentsCount() {
+      return instance.getSegmentsCount();
+    }/**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.TranscribedSegment getSegments(int index) {
+      return instance.getSegments(index);
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder setSegments(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscribedSegment value) {
+      copyOnWrite();
+      instance.setSegments(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder setSegments(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscribedSegment.Builder builderForValue) {
+      copyOnWrite();
+      instance.setSegments(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder addSegments(dev.agentmesh.gen.agentmesh.v1.TranscribedSegment value) {
+      copyOnWrite();
+      instance.addSegments(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder addSegments(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscribedSegment value) {
+      copyOnWrite();
+      instance.addSegments(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder addSegments(
+        dev.agentmesh.gen.agentmesh.v1.TranscribedSegment.Builder builderForValue) {
+      copyOnWrite();
+      instance.addSegments(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder addSegments(
+        int index, dev.agentmesh.gen.agentmesh.v1.TranscribedSegment.Builder builderForValue) {
+      copyOnWrite();
+      instance.addSegments(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder addAllSegments(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TranscribedSegment> values) {
+      copyOnWrite();
+      instance.addAllSegments(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder clearSegments() {
+      copyOnWrite();
+      instance.clearSegments();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
+     * recording's timings and no-speech marks; empty when the service sent none.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
+     */
+    public Builder removeSegments(int index) {
+      copyOnWrite();
+      instance.removeSegments(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscribeAudioResponse)
   }
   @java.lang.Override
@@ -415,10 +727,12 @@ public  final class TranscribeAudioResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "text_",
             "language_",
+            "segments_",
+            dev.agentmesh.gen.agentmesh.v1.TranscribedSegment.class,
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

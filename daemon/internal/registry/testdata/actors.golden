@@ -417,3 +417,4 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote
   /agentmesh.v1.MeshService/SetSecret
+  /agentmesh.v1.MeshService/TranscribeAudio

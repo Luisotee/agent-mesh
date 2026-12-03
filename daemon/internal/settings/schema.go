@@ -648,7 +648,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "transcribe.model", Label: "Transcription model", Group: GroupVoice, Type: String, Default: "",
 			Summary: "the speech-to-text model to ask for; empty means the service's usual one (`whisper-large-v3-turbo` on groq, `whisper-1` on openai, `whisper-1` on a custom server)"},
 		Leaf{Key: "transcribe.key_secret", Label: "Transcription API key", Group: GroupVoice, Type: String, Default: "",
-			Summary: "the name of an `env` secret in the knowledge store that holds the service's API key (`mesh secret set`; kept on the knowledge home, which is the host that transcribes); empty sends no key, for a local server"},
+			Summary: "the name of an `env` secret in the knowledge store that holds the service's API key (`mesh secret set`; kept on the knowledge home: another host sends the audio there over its owned host link and the home transcribes with its own `transcribe.*` settings); empty sends no key, for a local server"},
 		Leaf{Key: "transcribe.language", Label: "Spoken language", Group: GroupVoice, Type: String, Default: "auto",
 			Summary: "the language of the audio as an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it; a fixed language is faster and a little more accurate"},
 		Leaf{Key: "recordings.project", Label: "Open recordings in", Group: GroupVoice, Type: String, Default: "auto",
