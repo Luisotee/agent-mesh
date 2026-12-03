@@ -1,18 +1,19 @@
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getCost, getUsage, setReserve } from '@/actions'
+import { checkModels, getCost, getUsage, setReserve } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Chip, Chips } from '@/components/ui/chip'
 import { Select } from '@/components/ui/input'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { useHostState } from '@/context'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { GetUsageResponse, SetReserveResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import { RunStatus, type Run } from '@/gen/agentmesh/v1/types_pb'
-import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
+import type { CheckModelsResponse, GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
-import { WINDOWS, costView, resetText, tokens, usageView, type CostTable, type QuotaBar } from '@/usage'
+import { WINDOWS, costView, perPercent, resetText, tokens, usageView, type CostTable, type QuotaBar } from '@/usage'
 
 /** How often the open screen asks the host again (the host caches readings itself). */
 const POLL_MS = 60_000
@@ -39,6 +40,8 @@ function UsageOf({ host }: { host: HostRuntime }) {
   // The cost's scope: a span back from now, or one run's id.
   const [scope, setScope] = useState('7d')
   const [agents, setAgents] = useState(false)
+  // Tier efforts a model of the chain doesn't offer (the host lists models once a day); a failed read just shows nothing.
+  const [effortProblems, setEffortProblems] = useState<string[]>([])
   const [now, setNow] = useState(() => new Date())
   // A late answer to an earlier request must not replace a newer one.
   const seq = useRef({ usage: 0, cost: 0 })
@@ -82,6 +85,16 @@ function UsageOf({ host }: { host: HostRuntime }) {
   useEffect(() => {
     void loadCost()
   }, [loadCost])
+  useEffect(() => {
+    let alive = true
+    checkModels(host.client).then(
+      (r: CheckModelsResponse) => alive && setEffortProblems(r.kinds.flatMap((k) => k.effortProblems)),
+      () => {},
+    )
+    return () => {
+      alive = false
+    }
+  }, [host])
 
   const runList = useMemo(() => Object.values(runs).sort((a, b) => Number((b.createdAt?.seconds ?? 0n) - (a.createdAt?.seconds ?? 0n))), [runs])
   const view = usage.kind === 'ready' ? usageView(usage.value) : undefined
@@ -122,6 +135,18 @@ function UsageOf({ host }: { host: HostRuntime }) {
         </div>
       )}
 
+      {effortProblems.length > 0 && (
+        <div role="status" className="flex items-start gap-2 rounded-lg border bg-card p-3 text-[13px]">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="flex flex-col gap-0.5">
+            <p className="font-medium">An effort a tier asks for is not offered by a model of its chain</p>
+            {effortProblems.map((p) => (
+              <p key={p} className="text-xs text-muted-foreground">{p}</p>
+            ))}
+          </div>
+        </div>
+      )}
+
       <Card title="Quota">
         {usage.kind === 'loading' && <SkeletonLines label="Reading the quotas" lines={3} />}
         {usage.kind === 'failed' && <p role="alert" className="text-xs text-destructive">{usage.error}</p>}
@@ -142,12 +167,22 @@ function UsageOf({ host }: { host: HostRuntime }) {
               {view.go.map((w) => (
                 <Bar
                   key={w.key}
-                  bar={{ key: w.key, label: w.label, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt }}
+                  bar={{ key: w.key, label: w.label, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }}
                   now={now}
                 />
               ))}
               {view.go.length > 0 && view.goSource && view.goSource !== 'live' && <p className="text-xs text-muted-foreground">From the {view.goSource}{view.goFetchedAt ? `, read ${view.goFetchedAt.toLocaleTimeString()}` : ''}.</p>}
             </div>
+            {view.held.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <h3 className="text-xs font-semibold">OpenCode models held at a limit</h3>
+                <Chips className="flex-wrap overflow-visible">
+                  {view.held.map((h) => (
+                    <Chip key={h}>{h}</Chip>
+                  ))}
+                </Chips>
+              </div>
+            )}
             {view.freeLimits.length > 0 && (
               <div className="flex flex-col gap-2">
                 <h3 className="text-xs font-semibold">OpenCode free models</h3>
@@ -182,6 +217,8 @@ function UsageOf({ host }: { host: HostRuntime }) {
                         <td className="py-1 text-xs text-muted-foreground">
                           {r.reviewsOnly && <span className="mr-2">only PR reviews</span>}
                           {r.resets && `resets ${r.resets}`}
+                          {r.worth && <span className="ml-2">{r.worth}</span>}
+                          {r.pace && <span className="block text-state-needs">{r.pace}</span>}
                         </td>
                       </tr>
                     ))}
@@ -199,6 +236,21 @@ function UsageOf({ host }: { host: HostRuntime }) {
                 </p>
               ))}
             </div>
+            {view.pools.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <h3 className="text-xs font-semibold">What a percent is worth{view.unit ? ` (compared in ${view.unit})` : ''}</h3>
+                <table className="w-full text-[13px]" aria-label="Pool sizes">
+                  <tbody>
+                    {view.pools.map((p) => (
+                      <tr key={p.label} className="border-b last:border-0">
+                        <td className="py-1 pr-3">{p.label}</td>
+                        <td className="py-1 text-right tabular-nums text-muted-foreground">{perPercent(p.tokensPerPercent)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">
               Reserve: the host starts nothing new on a quota window once {view.reserve}% of a five-hour one (<code className="font-mono">quota_stop</code>) or {view.reserveWeekly}% of a weekly one (<code className="font-mono">quota_stop_weekly</code>) is used.
               {(['claude', 'agy'] as const)
@@ -344,8 +396,14 @@ function Bar({ bar, now }: { bar: QuotaBar; now: Date }) {
       >
         <div className={cn('h-full rounded-full', bar.atReserve ? 'bg-state-needs' : 'bg-primary')} style={{ width: `${used}%` }} />
         {reserve > 0 && reserve < 100 && <div title={`reserve: ${reserve}%`} className="absolute -top-0.5 h-3 w-0.5 bg-foreground/70" style={{ left: `${reserve}%` }} />}
+        {bar.elapsed > 0 && bar.elapsed < 100 && <div title={`${Math.round(bar.elapsed)}% of the window has passed`} className="absolute -bottom-0.5 h-1 w-px bg-muted-foreground" style={{ left: `${bar.elapsed}%` }} />}
       </div>
-      <p className="text-xs text-muted-foreground">{resetText(bar.resetsAt, now)}</p>
+      <p className="text-xs text-muted-foreground">
+        {resetText(bar.resetsAt, now)}
+        {bar.elapsed > 0 && `, ${Math.round(bar.elapsed)}% of the window gone`}
+        {bar.worth && `. Left: ${bar.worth}`}
+      </p>
+      {bar.pace && <p className="text-xs text-state-needs">{bar.pace}</p>}
     </div>
   )
 }

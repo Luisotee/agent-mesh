@@ -16,6 +16,12 @@ export interface QuotaBar {
   /** Past the CLI's reviews-only line, under the reserve: the host starts only PR reviews on it. */
   reviewsOnly: boolean
   resetsAt?: Date
+  /** Percent of the window already gone, 0 when its reset time is unknown. */
+  elapsed: number
+  /** Words when use runs ahead of the window (or, for OpenCode Go, under it); empty on pace. */
+  pace: string
+  /** What the percent left is worth ("≈ 3% of a Claude week"); empty from a host that predates it. */
+  worth: string
 }
 
 export interface AgyRow {
@@ -27,6 +33,9 @@ export interface AgyRow {
   /** The percent used at which this row's reserve is: `quota_stop` for a short row, `quota_stop_weekly` for a weekly one. */
   reserve: number
   reviewsOnly: boolean
+  elapsed: number
+  pace: string
+  worth: string
 }
 
 export interface AgyTier {
@@ -49,6 +58,14 @@ export interface GoWindow {
   elapsed: number
   pace: string
   resetsAt?: Date
+}
+
+/** A plan window's measured size: the tokens a percent of it is worth. */
+export interface PoolView {
+  /** "Claude 5-hour", "Claude week", "agy Gemini week": the pool in words. */
+  label: string
+  tokensPerPercent: number
+  measuredAt?: Date
 }
 
 export interface FreeLimit {
@@ -82,6 +99,12 @@ export interface UsageView {
   goFetchedAt?: Date
   /** OpenCode's free models hit at a limit over the last 7 days. */
   freeLimits: FreeLimit[]
+  /** The unit the pools' worth is told in ("a Claude week"); empty from a host that predates it. */
+  unit: string
+  /** The pools the host could measure, the largest first. */
+  pools: PoolView[]
+  /** OpenCode models held at a limit now, with when each is free again, as the host words them. */
+  held: string[]
 }
 
 const date = (t?: { seconds: bigint }) => (t ? new Date(Number(t.seconds) * 1000) : undefined)
@@ -101,6 +124,9 @@ export function usageView(u: GetUsageResponse): UsageView {
     reserve: split ? w.reserve : w.key === 'five_hour' ? reserve : reserveWeekly,
     reviewsOnly: (u.claude?.reviewsOnly ?? []).includes(w.label),
     resetsAt: date(w.resetsAt),
+    elapsed: w.elapsed,
+    pace: w.pace,
+    worth: w.worth,
   }))
   // agy reports what is left; the host says which rows are at their line (`agyRowHit`: a weekly row has the weekly reserve).
   const agy = u.agyRows.map((r) => ({
@@ -112,9 +138,13 @@ export function usageView(u: GetUsageResponse): UsageView {
     atReserve: split ? r.atReserve : reserve < 100 && r.left <= u.minQuota,
     reserve: /week/i.test(r.label) ? reserveWeekly : reserve,
     reviewsOnly: r.reviewsOnly,
+    elapsed: r.elapsed,
+    pace: r.pace,
+    worth: r.worth,
   }))
   const tiers = u.agyTiers.map((t) => ({ tier: t.tier, model: t.model, left: t.hasLeft ? t.left : undefined, group: t.group, label: t.label, notes: t.notes }))
-  const go = (u.go ?? []).map((w) => ({ key: w.key, label: w.label, used: w.used, status: w.status, reserve: w.reserve, elapsed: w.elapsed, pace: w.pace, resetsAt: date(w.resetsAt) }))
+  const go = (u.go ?? []).map((w) => ({ key: w.key, label: w.label, used: w.used, status: w.status, reserve: w.reserve, elapsed: w.elapsed, pace: paceText(w.pace), resetsAt: date(w.resetsAt) }))
+  const pools = u.pools.filter((p) => p.tokensPerPercent > 0).map((p) => ({ label: poolLabel(p.pool), tokensPerPercent: p.tokensPerPercent, measuredAt: date(p.measuredAt) })).sort((a, b) => b.tokensPerPercent - a.tokensPerPercent)
   const freeLimits = (u.freeLimits ?? []).map((f) => ({ model: f.model, hits: f.hits, lastHit: date(f.lastHit), resetsAt: date(f.resetsAt), estDailyTokens: Number(f.estDailyTokens) }))
   const warnings = [...claude.filter((w) => w.atReserve).map((w) => `Claude ${w.label}`), ...agy.filter((r) => r.atReserve).map((r) => `agy ${r.group} ${r.label}`)]
   const reviewsOnlyWarnings = [...claude.filter((w) => w.reviewsOnly).map((w) => `Claude ${w.label}`), ...agy.filter((r) => r.reviewsOnly).map((r) => `agy ${r.group} ${r.label}`)]
@@ -133,8 +163,30 @@ export function usageView(u: GetUsageResponse): UsageView {
     goSource: u.goSource ?? '',
     goFetchedAt: date(u.goFetchedAt),
     freeLimits,
+    unit: u.unit,
+    pools,
+    held: u.held,
   }
 }
+
+/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. */
+function paceText(p: string): string {
+  if (p === 'ahead') return 'Running ahead of the window: it would hit the limit before the reset'
+  if (p === 'under') return 'Under pace for the window'
+  return p
+}
+
+/** "claude:seven_day" and "agy:Gemini:weekly" in words: "Claude week", "agy Gemini week". */
+function poolLabel(pool: string): string {
+  const [cli, ...rest] = pool.split(':')
+  const span = rest.pop() ?? ''
+  const name = cli === 'claude' ? 'Claude' : cli
+  const when = /five|short/i.test(span) ? '5-hour' : /seven|week/i.test(span) ? 'week' : span
+  return [name, ...rest, when].filter(Boolean).join(' ')
+}
+
+/** "≈ 1.2M tokens" a percent, for a pool's row. */
+export const perPercent = (n: number) => `${tokens(Math.round(n))} tokens a percent`
 
 /** One bar of the footer's quota: a window of a provider. */
 export interface QuotaLine {
@@ -152,6 +204,11 @@ export interface QuotaLine {
   resetsAt?: Date
   /** agy gives its reset as text ("1h"), not a time. */
   resetsIn?: string
+  /** Percent of the window already gone, 0 when unknown. */
+  elapsed: number
+  /** Words when use runs ahead of the window; empty on pace. */
+  pace: string
+  worth: string
 }
 
 /** A provider's windows, under its mark. */
@@ -195,7 +252,7 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
   const sections: QuotaSection[] = []
   const claude: QuotaLine[] = v.claude
     .filter((w) => !minorWindow(w.key, w.label) || w.atReserve || w.reviewsOnly)
-    .map((w) => ({ label: windowLabel(w.key, w.label), title: `Claude ${w.label}`, used: w.used, atReserve: w.atReserve, reserve: w.reserve, reviewsOnly: w.reviewsOnly, resetsAt: w.resetsAt }))
+    .map((w) => ({ label: windowLabel(w.key, w.label), title: `Claude ${w.label}`, used: w.used, atReserve: w.atReserve, reserve: w.reserve, reviewsOnly: w.reviewsOnly, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: w.worth }))
   if (claude.length > 0) sections.push({ vendor: 'claude', name: 'Claude', lines: claude })
   // With no tier to say what is used, the fullest row stands for agy; with tiers, the rows they start on.
   const named = v.tiers.some((t) => t.model) ? v.agy.filter((r) => r.atReserve || r.reviewsOnly || rowIsUsed(r, v.tiers)) : []
@@ -203,9 +260,9 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
   const chosen = used.sort((x, y) => x.left - y.left).slice(0, 3)
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
-  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets }))
+  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets, elapsed: r.elapsed, pace: r.pace, worth: r.worth }))
   if (agy.length > 0) sections.push({ vendor: 'gemini', name: 'agy', lines: agy })
-  const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt }))
+  const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
   if (go.length > 0) sections.push({ vendor: 'opencode', name: 'OpenCode Go', lines: go })
   return { reserve: v.reserve, sections }
 }
@@ -301,8 +358,8 @@ export function costView(r: GetCostResponse): CostView {
   if (r.byModel.length)
     tables.push({
       title: 'By model and phase',
-      headers: ['model', 'phase', 'calls', ...COUNT_HEADERS, '≈ $', 'ctx/call', 'out/call'],
-      rows: r.byModel.map((m) => [m.model, phase(m.phase), String(m.calls), ...counts(m), modelCost(m), tokens(m.ctxPerCall), String(m.outPerCall)]),
+      headers: ['model', 'phase', 'effort', 'calls', ...COUNT_HEADERS, '≈ $', 'ctx/call', 'out/call'],
+      rows: r.byModel.map((m) => [m.model, phase(m.phase), m.effort || '-', String(m.calls), ...counts(m), modelCost(m), tokens(m.ctxPerCall), String(m.outPerCall)]),
     })
   if (r.agents.length)
     tables.push({
@@ -313,8 +370,8 @@ export function costView(r: GetCostResponse): CostView {
   if (r.verdicts.length)
     tables.push({
       title: "Review findings by the root's verdict",
-      headers: ['kind', 'model', 'tier', 'reviews', 'findings', 'agreed', 'blocking'],
-      rows: r.verdicts.map((v) => [v.kind, v.model, v.tier, String(v.reviews), String(v.findings), v.hasAgreedPct ? `${v.agreedPct}%` : '', String(v.blocking)]),
+      headers: ['kind', 'model', 'tier', 'effort', 'reviews', 'findings', 'agreed', 'blocking'],
+      rows: r.verdicts.map((v) => [v.kind, v.model, v.tier, v.effort || '-', String(v.reviews), String(v.findings), v.hasAgreedPct ? `${v.agreedPct}%` : '', String(v.blocking)]),
     })
   const notes: string[] = []
   const rev = r.reviews
