@@ -1990,6 +1990,83 @@ public class MeshServiceClient(
 
 
   /**
+   *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
+   *  `mesh ssh` still gets in when the home or its relay is down.
+   */
+  override suspend fun addBreakGlass(request: AddBreakGlassRequest, headers: Headers): ResponseMessage<AddBreakGlassResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AddBreakGlass",
+      dev.agentmesh.gen.agentmesh.v1.AddBreakGlassRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AddBreakGlassResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The break-glass keys this host holds, never their private half.
+   */
+  override suspend fun listBreakGlass(request: ListBreakGlassRequest, headers: Headers): ResponseMessage<ListBreakGlassResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListBreakGlass",
+      dev.agentmesh.gen.agentmesh.v1.ListBreakGlassRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListBreakGlassResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Log in with a host's break-glass key now, straight from this host.
+   */
+  override suspend fun checkBreakGlass(request: CheckBreakGlassRequest, headers: Headers): ResponseMessage<CheckBreakGlassResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/CheckBreakGlass",
+      dev.agentmesh.gen.agentmesh.v1.CheckBreakGlassRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CheckBreakGlassResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Remove a host's break-glass key from the host and from this host.
+   */
+  override suspend fun removeBreakGlass(request: RemoveBreakGlassRequest, headers: Headers): ResponseMessage<RemoveBreakGlassResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RemoveBreakGlass",
+      dev.agentmesh.gen.agentmesh.v1.RemoveBreakGlassRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RemoveBreakGlassResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On the home: install or remove a paired host's break-glass public key on a knowledge host. Only an owned paired
+   *  host calls it, from its own AddBreakGlass or RemoveBreakGlass.
+   */
+  override suspend fun setBreakGlassKey(request: SetBreakGlassKeyRequest, headers: Headers): ResponseMessage<SetBreakGlassKeyResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetBreakGlassKey",
+      dev.agentmesh.gen.agentmesh.v1.SetBreakGlassKeyRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetBreakGlassKeyResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
    *  opens the ssh connection and gives the password to sudo over it. Redacted output.
    */

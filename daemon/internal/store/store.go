@@ -828,6 +828,31 @@ func (r Reader) Token(hash string) (TokenRecord, error) {
 	return rec, err
 }
 
+// ReissueDeviceToken replaces the hash of a subject's one live token with newHash: the token a redeem's lost reply
+// carried, which its client never received, stops working and the retry's takes its place, on the same row (a device
+// is listed once). ErrNotFound when the subject has no live token (it was revoked since).
+func (t *Tx) ReissueDeviceToken(subjectID, newHash string) error {
+	res, err := t.tx.ExecContext(t.ctx, `UPDATE tokens SET hash = ? WHERE subject_id = ? AND revoked_at IS NULL`, newHash, subjectID)
+	if err != nil {
+		return err
+	}
+	switch n, err := res.RowsAffected(); {
+	case err != nil:
+		return err
+	case n == 0:
+		return ErrNotFound
+	case n > 1:
+		return fmt.Errorf("subject %s has %d live tokens", subjectID, n)
+	}
+	return nil
+}
+
+// CountPairingRedeem records one more retry of a used pairing that was given a fresh device token.
+func (t *Tx) CountPairingRedeem(hash string) error {
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE pairings SET redeems = redeems + 1 WHERE hash = ?`, hash)
+	return err
+}
+
 // HasActiveToken reports whether subjectID currently has at least one unrevoked token.
 func (r Reader) HasActiveToken(subjectID string) (bool, error) {
 	var n int
@@ -910,6 +935,10 @@ type PairingRecord struct {
 	CreatedBy  *v1.Actor
 	// Owned: the host that redeems this link (class HOST) is one the user owns.
 	Owned bool
+	// RedeemHash is the SHA-256 (hex) of the redeem id the first redeem sent, empty when it sent none; Redeems counts
+	// the retries with that id that were given a fresh device token.
+	RedeemHash string
+	Redeems    int
 }
 
 // PutPairing stores a one-time pairing token hash.
@@ -962,9 +991,10 @@ func (r Reader) Pairing(hash string) (PairingRecord, error) {
 	var used sql.NullInt64
 	var by []byte
 	var owned int
-	err := r.q.QueryRowContext(r.ctx, `SELECT hash, id, name, class, created_at, expires_at, used_at, device_id, mutation_id, created_by, owned
-		FROM pairings WHERE hash = ?`, hash).
-		Scan(&rec.Hash, &rec.ID, &rec.Name, &class, &created, &expires, &used, &rec.DeviceID, &rec.MutationID, &by, &owned)
+	err := r.q.QueryRowContext(r.ctx, `SELECT hash, id, name, class, created_at, expires_at, used_at, device_id, mutation_id, created_by, owned,
+		redeem_hash, redeems FROM pairings WHERE hash = ?`, hash).
+		Scan(&rec.Hash, &rec.ID, &rec.Name, &class, &created, &expires, &used, &rec.DeviceID, &rec.MutationID, &by, &owned,
+			&rec.RedeemHash, &rec.Redeems)
 	if errors.Is(err, sql.ErrNoRows) {
 		return rec, ErrNotFound
 	}
@@ -985,10 +1015,10 @@ func (r Reader) Pairing(hash string) (PairingRecord, error) {
 	return rec, nil
 }
 
-// MarkPairingUsed marks a pairing token as redeemed by deviceID.
-func (t *Tx) MarkPairingUsed(hash, deviceID string) error {
-	res, err := t.tx.ExecContext(t.ctx, `UPDATE pairings SET used_at = ?, device_id = ? WHERE hash = ? AND used_at IS NULL`,
-		nanos(t.now), deviceID, hash)
+// MarkPairingUsed marks a pairing token as redeemed by deviceID, keeping the hash of the redeem id it came with.
+func (t *Tx) MarkPairingUsed(hash, deviceID, redeemHash string) error {
+	res, err := t.tx.ExecContext(t.ctx, `UPDATE pairings SET used_at = ?, device_id = ?, redeem_hash = ? WHERE hash = ? AND used_at IS NULL`,
+		nanos(t.now), deviceID, redeemHash, hash)
 	if err != nil {
 		return err
 	}

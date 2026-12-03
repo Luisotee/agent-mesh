@@ -71,6 +71,13 @@ func (p Paths) AgentToken(id string) string { return filepath.Join(p.Agent(id), 
 func (p Paths) SecretsKey() string { return filepath.Join(p.Dir, "secrets.key") }
 func (p Paths) SecretsRun() string { return filepath.Join(p.Dir, "secrets-run") }
 
+// RedeemKey is this host's key for the redeem ids it sends with a pairing link (an HMAC of the link's token under it),
+// so a retry whose reply was lost is known by the host as the same client's.
+func (p Paths) RedeemKey() string { return filepath.Join(p.Dir, "redeem.key") }
+
+// BreakGlass holds this host's break-glass ssh keys, one file per knowledge host (`mesh break-glass add`).
+func (p Paths) BreakGlass() string { return filepath.Join(p.Dir, "break-glass") }
+
 // Hosts is where paired hosts' links live: the device token and relay route, never in the database.
 func (p Paths) Hosts() string { return filepath.Join(p.Dir, "hosts") }
 

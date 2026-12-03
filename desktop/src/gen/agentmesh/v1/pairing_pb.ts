@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/pairing.proto.
  */
 export const file_agentmesh_v1_pairing: GenFile = /*@__PURE__*/
-  fileDesc("ChphZ2VudG1lc2gvdjEvcGFpcmluZy5wcm90bxIMYWdlbnRtZXNoLnYxIjoKFFJlZGVlbVBhaXJpbmdSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhMKC2RldmljZV9uYW1lGAIgASgJIrwBChVSZWRlZW1QYWlyaW5nUmVzcG9uc2USEQoJZGV2aWNlX2lkGAEgASgJEhMKC2RldmljZV9uYW1lGAIgASgJEicKBWNsYXNzGAMgASgOMhguYWdlbnRtZXNoLnYxLkFjdG9yQ2xhc3MSFAoMZGV2aWNlX3Rva2VuGAQgASgJEg8KB2hvc3RfaWQYBSABKAkSEQoJaG9zdF9uYW1lGAYgASgJEhgKEGNlcnRfZmluZ2VycHJpbnQYByABKAkyagoOUGFpcmluZ1NlcnZpY2USWAoNUmVkZWVtUGFpcmluZxIiLmFnZW50bWVzaC52MS5SZWRlZW1QYWlyaW5nUmVxdWVzdBojLmFnZW50bWVzaC52MS5SZWRlZW1QYWlyaW5nUmVzcG9uc2ViBnByb3RvMw", [file_agentmesh_v1_actor]);
+  fileDesc("ChphZ2VudG1lc2gvdjEvcGFpcmluZy5wcm90bxIMYWdlbnRtZXNoLnYxIk0KFFJlZGVlbVBhaXJpbmdSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhMKC2RldmljZV9uYW1lGAIgASgJEhEKCXJlZGVlbV9pZBgDIAEoCSK8AQoVUmVkZWVtUGFpcmluZ1Jlc3BvbnNlEhEKCWRldmljZV9pZBgBIAEoCRITCgtkZXZpY2VfbmFtZRgCIAEoCRInCgVjbGFzcxgDIAEoDjIYLmFnZW50bWVzaC52MS5BY3RvckNsYXNzEhQKDGRldmljZV90b2tlbhgEIAEoCRIPCgdob3N0X2lkGAUgASgJEhEKCWhvc3RfbmFtZRgGIAEoCRIYChBjZXJ0X2ZpbmdlcnByaW50GAcgASgJMmoKDlBhaXJpbmdTZXJ2aWNlElgKDVJlZGVlbVBhaXJpbmcSIi5hZ2VudG1lc2gudjEuUmVkZWVtUGFpcmluZ1JlcXVlc3QaIy5hZ2VudG1lc2gudjEuUmVkZWVtUGFpcmluZ1Jlc3BvbnNlYgZwcm90bzM", [file_agentmesh_v1_actor]);
 
 /**
  * @generated from message agentmesh.v1.RedeemPairingRequest
@@ -31,6 +31,15 @@ export type RedeemPairingRequest = Message<"agentmesh.v1.RedeemPairingRequest"> 
    * @generated from field: string device_name = 2;
    */
   deviceName: string;
+
+  /**
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   *
+   * @generated from field: string redeem_id = 3;
+   */
+  redeemId: string;
 };
 
 /**

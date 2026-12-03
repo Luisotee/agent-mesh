@@ -21,6 +21,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/shellmatch"
 )
 
 // `mesh ssh` and `mesh with-host` reach a host of the user's knowledge store with the key the home host keeps: they
@@ -103,13 +104,14 @@ func serveHostAgent(a agent.ExtendedAgent) (sock string, stop func(), err error)
 	}, nil
 }
 
-// hostConn dials the daemon, asks for the host's public key and returns the agent for it.
-func hostConn(env Env, state, host string) (*hostAgent, *v1.SSHPublicKeyResponse, error) {
+// hostConn dials the daemon, asks for the host's public key and returns the agent for it. With breakGlass, only the
+// host's break-glass key is used; without, the daemon answers with it by itself when the home can't be reached.
+func hostConn(env Env, state, host string, breakGlass bool) (*hostAgent, *v1.SSHPublicKeyResponse, error) {
 	conn, err := dialAs(env, state)
 	if err != nil {
 		return nil, nil, err
 	}
-	resp, err := conn.Mesh.SSHPublicKey(context.Background(), connect.NewRequest(&v1.SSHPublicKeyRequest{Host: host}))
+	resp, err := conn.Mesh.SSHPublicKey(context.Background(), connect.NewRequest(&v1.SSHPublicKeyRequest{Host: host, BreakGlass: breakGlass}))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -117,15 +119,45 @@ func hostConn(env Env, state, host string) (*hostAgent, *v1.SSHPublicKeyResponse
 	if err != nil {
 		return nil, nil, fmt.Errorf("the host's public key: %v", err)
 	}
+	bg := resp.Msg.BreakGlass
+	if bg && !breakGlass {
+		fmt.Fprintf(env.Stderr, "mesh: the knowledge home can't be reached: logging in to %s with this host's break-glass key (the user is told)\n", host)
+	}
 	a := &hostAgent{host: host, pub: pub}
 	a.sign = func(ctx context.Context, data []byte, flags uint32) (*ssh.Signature, error) {
-		r, err := conn.Mesh.SSHSign(ctx, connect.NewRequest(&v1.SSHSignRequest{Host: host, Key: pub.Marshal(), Data: data, Flags: flags}))
+		r, err := conn.Mesh.SSHSign(ctx, connect.NewRequest(&v1.SSHSignRequest{Host: host, Key: pub.Marshal(), Data: data, Flags: flags, BreakGlass: bg}))
 		if err != nil {
 			return nil, err
 		}
 		return &ssh.Signature{Format: r.Msg.Format, Blob: r.Msg.Blob, Rest: r.Msg.Rest}, nil
 	}
 	return a, resp.Msg, nil
+}
+
+// guardLockout refuses a remote command that would stop or restart agent-mesh (or power the host off) unless this
+// host's break-glass key for the host logs in right now: `mesh ssh` signs at the home through its relay, so if what
+// the command stops does not come back, nothing else gets in. It says why and returns false when it refuses.
+func guardLockout(env Env, name, state, host string, rest []string) bool {
+	what := shellmatch.MatchHomeLockout(rest)
+	if what == "" {
+		return true
+	}
+	why := "this host has no break-glass key for it"
+	if conn, err := dialAs(env, state); err == nil {
+		resp, err := conn.Mesh.CheckBreakGlass(context.Background(), connect.NewRequest(&v1.CheckBreakGlassRequest{Host: host}))
+		switch {
+		case err == nil && resp.Msg.Key.GetOk():
+			fmt.Fprintf(env.Stderr, "mesh %s: the command %s; this host's break-glass key for %s logs in, so there is a way back: going ahead\n", name, what, host)
+			return true
+		case err == nil:
+			why = "this host's break-glass key for it did not log in just now (" + resp.Msg.Key.GetError() + ")"
+		case connect.CodeOf(err) != connect.CodeNotFound:
+			why = "its break-glass key could not be checked (" + err.Error() + ")"
+		}
+	}
+	fmt.Fprintf(env.Stderr, "mesh %s: refused: the command %s on %s. `mesh ssh` and `mesh with-host` sign at the knowledge home through its relay, so if what it stops does not come back, nobody gets in again, and %s. "+
+		"Make a second way in first: `mesh break-glass add --host %s` (a key this host logs in with on its own), then run it again.\n", name, what, host, why, host)
+	return false
 }
 
 // runChild runs a program with the agent's socket and returns its exit code.
@@ -149,13 +181,20 @@ func runChild(env Env, argv, environ []string) int {
 	}
 }
 
-func hostFlags(name string, env Env, args []string) (state, host string, rest []string, code int, done bool) {
-	state, host, _, rest, code, done = hostFlagsSudo(name, env, args)
+func hostFlags(name string, env Env, args []string) (state, host string, breakGlass bool, rest []string, code int, done bool) {
+	state, host, _, breakGlass, rest, code, done = hostFlagsBoth(name, env, args)
 	return
 }
 
 // hostFlagsSudo parses the flags of `mesh ssh`, `mesh ssh-sudo` and `mesh with-host`; `--sudo` is `mesh ssh`'s only.
 func hostFlagsSudo(name string, env Env, args []string) (state, host string, sudo bool, rest []string, code int, done bool) {
+	state, host, sudo, _, rest, code, done = hostFlagsBoth(name, env, args)
+	return
+}
+
+// hostFlagsBoth parses the flags of `mesh ssh`, `mesh ssh-sudo` and `mesh with-host`; `--sudo` is `mesh ssh`'s only,
+// `--break-glass` that of `mesh ssh` and `mesh with-host`.
+func hostFlagsBoth(name string, env Env, args []string) (state, host string, sudo, breakGlass bool, rest []string, code int, done bool) {
 	own := args
 	for i, a := range args {
 		if a == "--" {
@@ -167,7 +206,10 @@ func hostFlagsSudo(name string, env Env, args []string) (state, host string, sud
 	st := fs.String("state", DefaultState(env), "the daemon's state dir (or $"+client.StateEnv+")")
 	h := fs.String("host", "", "a host of the knowledge store (`mesh knowledge`) that has an ssh key")
 	var cmdFlag *string
-	var sudoFlag *bool
+	var sudoFlag, bgFlag *bool
+	if name != "ssh-sudo" {
+		bgFlag = fs.Bool("break-glass", false, "log in with this host's own break-glass key for the host (`mesh break-glass add`), not through the home: to try it while the home is up. Without it, it is used by itself when the home can't be reached")
+	}
 	switch name {
 	case "ssh":
 		sudoFlag = fs.Bool("sudo", false, "run the command after -- as root with the host's sudo password from the store: the home host connects and gives it to sudo, it never reaches this machine (the command gets no stdin)")
@@ -188,24 +230,30 @@ func hostFlagsSudo(name string, env Env, args []string) (state, host string, sud
 		}
 	}
 	if code, done := parseHand(fs, own, env); done {
-		return "", "", false, nil, code, true
+		return "", "", false, false, nil, code, true
 	}
 	if fs.NArg() > 0 || *h == "" {
 		fmt.Fprintf(env.Stderr, "mesh %s: give --host (mesh help %s)\n", name, name)
-		return "", "", false, nil, ExitUsage, true
+		return "", "", false, false, nil, ExitUsage, true
 	}
 	if *st == "" {
 		fmt.Fprintln(env.Stderr, "mesh: give --state or $"+client.StateEnv)
-		return "", "", false, nil, ExitUsage, true
+		return "", "", false, false, nil, ExitUsage, true
 	}
 	if cmdFlag != nil && *cmdFlag != "" {
 		if len(rest) > 0 {
 			fmt.Fprintf(env.Stderr, "mesh %s: give the command either with --command or after --\n", name)
-			return "", "", false, nil, ExitUsage, true
+			return "", "", false, false, nil, ExitUsage, true
 		}
 		rest = []string{*cmdFlag}
 	}
-	return *st, *h, name == "ssh-sudo" || (sudoFlag != nil && *sudoFlag), rest, 0, false
+	sudo = name == "ssh-sudo" || (sudoFlag != nil && *sudoFlag)
+	breakGlass = bgFlag != nil && *bgFlag
+	if sudo && breakGlass {
+		fmt.Fprintf(env.Stderr, "mesh %s: --sudo runs through the home, --break-glass without it: give one\n", name)
+		return "", "", false, false, nil, ExitUsage, true
+	}
+	return *st, *h, sudo, breakGlass, rest, 0, false
 }
 
 func withoutSock(environ []string) []string {
@@ -228,14 +276,17 @@ func envOf(env Env) []string {
 
 // SSH is `mesh ssh`.
 func SSH(env Env, args []string) int {
-	state, host, sudo, rest, code, done := hostFlagsSudo("ssh", env, args)
+	state, host, sudo, breakGlass, rest, code, done := hostFlagsBoth("ssh", env, args)
 	if done {
 		return code
+	}
+	if !guardLockout(env, "ssh", state, host, rest) {
+		return ExitError
 	}
 	if sudo {
 		return runSudo(env, "ssh --sudo", state, host, rest)
 	}
-	a, info, err := hostConn(env, state, host)
+	a, info, err := hostConn(env, state, host, breakGlass)
 	if err != nil {
 		fmt.Fprintln(env.Stderr, "mesh ssh:", err)
 		return ExitError
@@ -247,6 +298,15 @@ func SSH(env Env, args []string) int {
 	}
 	defer stop()
 	argv := []string{"ssh", "-o", "IdentityAgent=" + sock, "-o", "IdentitiesOnly=no"}
+	if info.KnownHost != "" {
+		// The break-glass key's host key, as the home checked it when the key was made: nothing else is trusted.
+		known := filepath.Join(filepath.Dir(sock), "known_hosts")
+		if err := os.WriteFile(known, []byte(info.KnownHost+"\n"), 0o600); err != nil {
+			fmt.Fprintln(env.Stderr, "mesh ssh:", err)
+			return ExitError
+		}
+		argv = append(argv, "-o", "UserKnownHostsFile="+known, "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=yes")
+	}
 	if info.Port != 0 {
 		argv = append(argv, "-p", strconv.Itoa(int(info.Port)))
 	}
@@ -257,7 +317,7 @@ func SSH(env Env, args []string) int {
 
 // WithHost is `mesh with-host`.
 func WithHost(env Env, args []string) int {
-	state, host, rest, code, done := hostFlags("with-host", env, args)
+	state, host, breakGlass, rest, code, done := hostFlags("with-host", env, args)
 	if done {
 		return code
 	}
@@ -265,7 +325,10 @@ func WithHost(env Env, args []string) int {
 		fmt.Fprintln(env.Stderr, "mesh with-host: give the program after --")
 		return ExitUsage
 	}
-	a, _, err := hostConn(env, state, host)
+	if !guardLockout(env, "with-host", state, host, rest) {
+		return ExitError
+	}
+	a, _, err := hostConn(env, state, host, breakGlass)
 	if err != nil {
 		fmt.Fprintln(env.Stderr, "mesh with-host:", err)
 		return ExitError
@@ -284,6 +347,9 @@ func SSHSudo(env Env, args []string) int {
 	state, host, _, rest, code, done := hostFlagsSudo("ssh-sudo", env, args)
 	if done {
 		return code
+	}
+	if !guardLockout(env, "ssh-sudo", state, host, rest) {
+		return ExitError
 	}
 	return runSudo(env, "ssh-sudo", state, host, rest)
 }

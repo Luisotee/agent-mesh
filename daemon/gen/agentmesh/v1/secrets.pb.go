@@ -737,7 +737,9 @@ type SSHPublicKeyRequest struct {
 	// The agent a forwarding host acts for (it counts only from a paired host).
 	OnBehalfOf string `protobuf:"bytes,2,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
 	// The CLI kind of that agent (counts only from a paired host).
-	Kind          string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+	BreakGlass    bool `protobuf:"varint,4,opt,name=break_glass,json=breakGlass,proto3" json:"break_glass,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -793,14 +795,26 @@ func (x *SSHPublicKeyRequest) GetKind() string {
 	return ""
 }
 
+func (x *SSHPublicKeyRequest) GetBreakGlass() bool {
+	if x != nil {
+		return x.BreakGlass
+	}
+	return false
+}
+
 type SSHPublicKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The key as an `authorized_keys` line.
-	PublicKey     string `protobuf:"bytes,1,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
-	Fingerprint   string `protobuf:"bytes,2,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
-	Address       string `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
-	Port          int32  `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
-	User          string `protobuf:"bytes,5,opt,name=user,proto3" json:"user,omitempty"`
+	PublicKey   string `protobuf:"bytes,1,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	Fingerprint string `protobuf:"bytes,2,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	Address     string `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+	Port        int32  `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
+	User        string `protobuf:"bytes,5,opt,name=user,proto3" json:"user,omitempty"`
+	// Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+	KnownHost string `protobuf:"bytes,6,opt,name=known_host,json=knownHost,proto3" json:"known_host,omitempty"`
+	// The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+	// `break_glass`.
+	BreakGlass    bool `protobuf:"varint,7,opt,name=break_glass,json=breakGlass,proto3" json:"break_glass,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -870,6 +884,20 @@ func (x *SSHPublicKeyResponse) GetUser() string {
 	return ""
 }
 
+func (x *SSHPublicKeyResponse) GetKnownHost() string {
+	if x != nil {
+		return x.KnownHost
+	}
+	return ""
+}
+
+func (x *SSHPublicKeyResponse) GetBreakGlass() bool {
+	if x != nil {
+		return x.BreakGlass
+	}
+	return false
+}
+
 // Sign `data` with a host's ssh key, which stays on the home host: what `ssh` asks its agent to do once per connection.
 type SSHSignRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -881,7 +909,9 @@ type SSHSignRequest struct {
 	Flags      uint32 `protobuf:"varint,4,opt,name=flags,proto3" json:"flags,omitempty"`
 	OnBehalfOf string `protobuf:"bytes,5,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
 	// The CLI kind of that agent (counts only from a paired host).
-	Kind          string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
+	Kind string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Sign with this host's break-glass key, here, never at the home.
+	BreakGlass    bool `protobuf:"varint,7,opt,name=break_glass,json=breakGlass,proto3" json:"break_glass,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -956,6 +986,13 @@ func (x *SSHSignRequest) GetKind() string {
 		return x.Kind
 	}
 	return ""
+}
+
+func (x *SSHSignRequest) GetBreakGlass() bool {
+	if x != nil {
+		return x.BreakGlass
+	}
+	return false
 }
 
 type SSHSignResponse struct {
@@ -1322,6 +1359,616 @@ func (x *SSHSudoResponse) GetError() string {
 	return ""
 }
 
+// A break-glass key: an ssh key of this host's own for one knowledge host, kept in its state dir (never shown to an
+// agent), so `mesh ssh` still logs in when the home host or its relay is down. The home installed its public half in
+// the host user's `authorized_keys` with the comment `agent-mesh-break-glass <this daemon's id>`.
+type BreakGlassInfo struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Host        string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	Address     string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	Port        int32                  `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
+	User        string                 `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
+	Fingerprint string                 `protobuf:"bytes,5,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	AddedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	// The last login made with it (`mesh break-glass check`), and whether it worked.
+	CheckedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	Ok            bool                   `protobuf:"varint,8,opt,name=ok,proto3" json:"ok,omitempty"`
+	Error         string                 `protobuf:"bytes,9,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BreakGlassInfo) Reset() {
+	*x = BreakGlassInfo{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BreakGlassInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BreakGlassInfo) ProtoMessage() {}
+
+func (x *BreakGlassInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BreakGlassInfo.ProtoReflect.Descriptor instead.
+func (*BreakGlassInfo) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *BreakGlassInfo) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *BreakGlassInfo) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *BreakGlassInfo) GetPort() int32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *BreakGlassInfo) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *BreakGlassInfo) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+func (x *BreakGlassInfo) GetAddedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AddedAt
+	}
+	return nil
+}
+
+func (x *BreakGlassInfo) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
+func (x *BreakGlassInfo) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+func (x *BreakGlassInfo) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+// Make a break-glass key for a knowledge host: this host makes the key, the home installs its public half through the
+// host's own key, and this host then logs in with it once to prove it works. Not on the home itself.
+type AddBreakGlassRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Host          string                 `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddBreakGlassRequest) Reset() {
+	*x = AddBreakGlassRequest{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddBreakGlassRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddBreakGlassRequest) ProtoMessage() {}
+
+func (x *AddBreakGlassRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddBreakGlassRequest.ProtoReflect.Descriptor instead.
+func (*AddBreakGlassRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AddBreakGlassRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *AddBreakGlassRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+type AddBreakGlassResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           *BreakGlassInfo        `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddBreakGlassResponse) Reset() {
+	*x = AddBreakGlassResponse{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddBreakGlassResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddBreakGlassResponse) ProtoMessage() {}
+
+func (x *AddBreakGlassResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddBreakGlassResponse.ProtoReflect.Descriptor instead.
+func (*AddBreakGlassResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *AddBreakGlassResponse) GetKey() *BreakGlassInfo {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
+type ListBreakGlassRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBreakGlassRequest) Reset() {
+	*x = ListBreakGlassRequest{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBreakGlassRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBreakGlassRequest) ProtoMessage() {}
+
+func (x *ListBreakGlassRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBreakGlassRequest.ProtoReflect.Descriptor instead.
+func (*ListBreakGlassRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{20}
+}
+
+type ListBreakGlassResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Keys          []*BreakGlassInfo      `protobuf:"bytes,1,rep,name=keys,proto3" json:"keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBreakGlassResponse) Reset() {
+	*x = ListBreakGlassResponse{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBreakGlassResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBreakGlassResponse) ProtoMessage() {}
+
+func (x *ListBreakGlassResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBreakGlassResponse.ProtoReflect.Descriptor instead.
+func (*ListBreakGlassResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListBreakGlassResponse) GetKeys() []*BreakGlassInfo {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+// Log in to the host with its break-glass key now, straight from this host (no home, no relay), and record the result.
+type CheckBreakGlassRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Host          string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckBreakGlassRequest) Reset() {
+	*x = CheckBreakGlassRequest{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckBreakGlassRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckBreakGlassRequest) ProtoMessage() {}
+
+func (x *CheckBreakGlassRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckBreakGlassRequest.ProtoReflect.Descriptor instead.
+func (*CheckBreakGlassRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CheckBreakGlassRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+type CheckBreakGlassResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           *BreakGlassInfo        `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckBreakGlassResponse) Reset() {
+	*x = CheckBreakGlassResponse{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckBreakGlassResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckBreakGlassResponse) ProtoMessage() {}
+
+func (x *CheckBreakGlassResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckBreakGlassResponse.ProtoReflect.Descriptor instead.
+func (*CheckBreakGlassResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *CheckBreakGlassResponse) GetKey() *BreakGlassInfo {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
+// Remove a host's break-glass key: from the host's `authorized_keys` (through the home, else with the key itself), then
+// from this host.
+type RemoveBreakGlassRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Host          string                 `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveBreakGlassRequest) Reset() {
+	*x = RemoveBreakGlassRequest{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveBreakGlassRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveBreakGlassRequest) ProtoMessage() {}
+
+func (x *RemoveBreakGlassRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveBreakGlassRequest.ProtoReflect.Descriptor instead.
+func (*RemoveBreakGlassRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *RemoveBreakGlassRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *RemoveBreakGlassRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+type RemoveBreakGlassResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveBreakGlassResponse) Reset() {
+	*x = RemoveBreakGlassResponse{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveBreakGlassResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveBreakGlassResponse) ProtoMessage() {}
+
+func (x *RemoveBreakGlassResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveBreakGlassResponse.ProtoReflect.Descriptor instead.
+func (*RemoveBreakGlassResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{25}
+}
+
+// On the home: put a paired host's break-glass public key in a knowledge host's `authorized_keys` (replacing that
+// host's earlier one), or with an empty key take it out, logging in with the host's own ssh key. Only a paired host
+// this host marks owned calls it, for itself.
+type SetBreakGlassKeyRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Host  string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// An `authorized_keys` line of an ed25519 key, or empty to remove.
+	PublicKey     string `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	OnBehalfOf    string `protobuf:"bytes,3,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
+	Kind          string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetBreakGlassKeyRequest) Reset() {
+	*x = SetBreakGlassKeyRequest{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetBreakGlassKeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetBreakGlassKeyRequest) ProtoMessage() {}
+
+func (x *SetBreakGlassKeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetBreakGlassKeyRequest.ProtoReflect.Descriptor instead.
+func (*SetBreakGlassKeyRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SetBreakGlassKeyRequest) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *SetBreakGlassKeyRequest) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *SetBreakGlassKeyRequest) GetOnBehalfOf() string {
+	if x != nil {
+		return x.OnBehalfOf
+	}
+	return ""
+}
+
+func (x *SetBreakGlassKeyRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+type SetBreakGlassKeyResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Address string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	Port    int32                  `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	User    string                 `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
+	// The host key the home checked, as an `authorized_keys`-form public key.
+	HostKey       string `protobuf:"bytes,4,opt,name=host_key,json=hostKey,proto3" json:"host_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetBreakGlassKeyResponse) Reset() {
+	*x = SetBreakGlassKeyResponse{}
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetBreakGlassKeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetBreakGlassKeyResponse) ProtoMessage() {}
+
+func (x *SetBreakGlassKeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_secrets_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetBreakGlassKeyResponse.ProtoReflect.Descriptor instead.
+func (*SetBreakGlassKeyResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_secrets_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SetBreakGlassKeyResponse) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *SetBreakGlassKeyResponse) GetPort() int32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *SetBreakGlassKeyResponse) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *SetBreakGlassKeyResponse) GetHostKey() string {
+	if x != nil {
+		return x.HostKey
+	}
+	return ""
+}
+
 var File_agentmesh_v1_secrets_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_secrets_proto_rawDesc = "" +
@@ -1386,19 +2033,25 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\bssh_host\x18\a \x01(\tR\asshHost\x12\x14\n" +
 	"\x05about\x18\b \x01(\tR\x05about\"K\n" +
 	"\x17SetSecretPolicyResponse\x120\n" +
-	"\x06secret\x18\x01 \x01(\v2\x18.agentmesh.v1.SecretInfoR\x06secret\"_\n" +
+	"\x06secret\x18\x01 \x01(\v2\x18.agentmesh.v1.SecretInfoR\x06secret\"\x80\x01\n" +
 	"\x13SSHPublicKeyRequest\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12 \n" +
 	"\fon_behalf_of\x18\x02 \x01(\tR\n" +
 	"onBehalfOf\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\"\x99\x01\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1f\n" +
+	"\vbreak_glass\x18\x04 \x01(\bR\n" +
+	"breakGlass\"\xd9\x01\n" +
 	"\x14SSHPublicKeyResponse\x12\x1d\n" +
 	"\n" +
 	"public_key\x18\x01 \x01(\tR\tpublicKey\x12 \n" +
 	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint\x12\x18\n" +
 	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x12\n" +
 	"\x04port\x18\x04 \x01(\x05R\x04port\x12\x12\n" +
-	"\x04user\x18\x05 \x01(\tR\x04user\"\x96\x01\n" +
+	"\x04user\x18\x05 \x01(\tR\x04user\x12\x1d\n" +
+	"\n" +
+	"known_host\x18\x06 \x01(\tR\tknownHost\x12\x1f\n" +
+	"\vbreak_glass\x18\a \x01(\bR\n" +
+	"breakGlass\"\xb7\x01\n" +
 	"\x0eSSHSignRequest\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\fR\x03key\x12\x12\n" +
@@ -1406,7 +2059,9 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x05flags\x18\x04 \x01(\rR\x05flags\x12 \n" +
 	"\fon_behalf_of\x18\x05 \x01(\tR\n" +
 	"onBehalfOf\x12\x12\n" +
-	"\x04kind\x18\x06 \x01(\tR\x04kind\"Q\n" +
+	"\x04kind\x18\x06 \x01(\tR\x04kind\x12\x1f\n" +
+	"\vbreak_glass\x18\a \x01(\bR\n" +
+	"breakGlass\"Q\n" +
 	"\x0fSSHSignResponse\x12\x16\n" +
 	"\x06format\x18\x01 \x01(\tR\x06format\x12\x12\n" +
 	"\x04blob\x18\x02 \x01(\fR\x04blob\x12\x12\n" +
@@ -1434,7 +2089,46 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x06stderr\x18\x02 \x01(\fR\x06stderr\x12\x12\n" +
 	"\x04done\x18\x03 \x01(\bR\x04done\x12\x1b\n" +
 	"\texit_code\x18\x04 \x01(\x05R\bexitCode\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05errorB\xb5\x01\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\"\xa0\x02\n" +
+	"\x0eBreakGlassInfo\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
+	"\x04port\x18\x03 \x01(\x05R\x04port\x12\x12\n" +
+	"\x04user\x18\x04 \x01(\tR\x04user\x12 \n" +
+	"\vfingerprint\x18\x05 \x01(\tR\vfingerprint\x125\n" +
+	"\badded_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x129\n" +
+	"\n" +
+	"checked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12\x0e\n" +
+	"\x02ok\x18\b \x01(\bR\x02ok\x12\x14\n" +
+	"\x05error\x18\t \x01(\tR\x05error\"Y\n" +
+	"\x14AddBreakGlassRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\"G\n" +
+	"\x15AddBreakGlassResponse\x12.\n" +
+	"\x03key\x18\x01 \x01(\v2\x1c.agentmesh.v1.BreakGlassInfoR\x03key\"\x17\n" +
+	"\x15ListBreakGlassRequest\"J\n" +
+	"\x16ListBreakGlassResponse\x120\n" +
+	"\x04keys\x18\x01 \x03(\v2\x1c.agentmesh.v1.BreakGlassInfoR\x04keys\",\n" +
+	"\x16CheckBreakGlassRequest\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\"I\n" +
+	"\x17CheckBreakGlassResponse\x12.\n" +
+	"\x03key\x18\x01 \x01(\v2\x1c.agentmesh.v1.BreakGlassInfoR\x03key\"\\\n" +
+	"\x17RemoveBreakGlassRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\"\x1a\n" +
+	"\x18RemoveBreakGlassResponse\"\x82\x01\n" +
+	"\x17SetBreakGlassKeyRequest\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x02 \x01(\tR\tpublicKey\x12 \n" +
+	"\fon_behalf_of\x18\x03 \x01(\tR\n" +
+	"onBehalfOf\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\"w\n" +
+	"\x18SetBreakGlassKeyResponse\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
+	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x12\n" +
+	"\x04user\x18\x03 \x01(\tR\x04user\x12\x19\n" +
+	"\bhost_key\x18\x04 \x01(\tR\ahostKeyB\xb5\x01\n" +
 	"\x10com.agentmesh.v1B\fSecretsProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
 var (
@@ -1449,42 +2143,60 @@ func file_agentmesh_v1_secrets_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_secrets_proto_rawDescData
 }
 
-var file_agentmesh_v1_secrets_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_agentmesh_v1_secrets_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_agentmesh_v1_secrets_proto_goTypes = []any{
-	(*SecretInfo)(nil),              // 0: agentmesh.v1.SecretInfo
-	(*ListSecretsRequest)(nil),      // 1: agentmesh.v1.ListSecretsRequest
-	(*ListSecretsResponse)(nil),     // 2: agentmesh.v1.ListSecretsResponse
-	(*SetSecretRequest)(nil),        // 3: agentmesh.v1.SetSecretRequest
-	(*SetSecretResponse)(nil),       // 4: agentmesh.v1.SetSecretResponse
-	(*DeleteSecretRequest)(nil),     // 5: agentmesh.v1.DeleteSecretRequest
-	(*DeleteSecretResponse)(nil),    // 6: agentmesh.v1.DeleteSecretResponse
-	(*SetSecretPolicyRequest)(nil),  // 7: agentmesh.v1.SetSecretPolicyRequest
-	(*SetSecretPolicyResponse)(nil), // 8: agentmesh.v1.SetSecretPolicyResponse
-	(*SSHPublicKeyRequest)(nil),     // 9: agentmesh.v1.SSHPublicKeyRequest
-	(*SSHPublicKeyResponse)(nil),    // 10: agentmesh.v1.SSHPublicKeyResponse
-	(*SSHSignRequest)(nil),          // 11: agentmesh.v1.SSHSignRequest
-	(*SSHSignResponse)(nil),         // 12: agentmesh.v1.SSHSignResponse
-	(*RunWithSecretRequest)(nil),    // 13: agentmesh.v1.RunWithSecretRequest
-	(*RunWithSecretResponse)(nil),   // 14: agentmesh.v1.RunWithSecretResponse
-	(*SSHSudoRequest)(nil),          // 15: agentmesh.v1.SSHSudoRequest
-	(*SSHSudoResponse)(nil),         // 16: agentmesh.v1.SSHSudoResponse
-	(*timestamppb.Timestamp)(nil),   // 17: google.protobuf.Timestamp
-	(*RequestMeta)(nil),             // 18: agentmesh.v1.RequestMeta
+	(*SecretInfo)(nil),               // 0: agentmesh.v1.SecretInfo
+	(*ListSecretsRequest)(nil),       // 1: agentmesh.v1.ListSecretsRequest
+	(*ListSecretsResponse)(nil),      // 2: agentmesh.v1.ListSecretsResponse
+	(*SetSecretRequest)(nil),         // 3: agentmesh.v1.SetSecretRequest
+	(*SetSecretResponse)(nil),        // 4: agentmesh.v1.SetSecretResponse
+	(*DeleteSecretRequest)(nil),      // 5: agentmesh.v1.DeleteSecretRequest
+	(*DeleteSecretResponse)(nil),     // 6: agentmesh.v1.DeleteSecretResponse
+	(*SetSecretPolicyRequest)(nil),   // 7: agentmesh.v1.SetSecretPolicyRequest
+	(*SetSecretPolicyResponse)(nil),  // 8: agentmesh.v1.SetSecretPolicyResponse
+	(*SSHPublicKeyRequest)(nil),      // 9: agentmesh.v1.SSHPublicKeyRequest
+	(*SSHPublicKeyResponse)(nil),     // 10: agentmesh.v1.SSHPublicKeyResponse
+	(*SSHSignRequest)(nil),           // 11: agentmesh.v1.SSHSignRequest
+	(*SSHSignResponse)(nil),          // 12: agentmesh.v1.SSHSignResponse
+	(*RunWithSecretRequest)(nil),     // 13: agentmesh.v1.RunWithSecretRequest
+	(*RunWithSecretResponse)(nil),    // 14: agentmesh.v1.RunWithSecretResponse
+	(*SSHSudoRequest)(nil),           // 15: agentmesh.v1.SSHSudoRequest
+	(*SSHSudoResponse)(nil),          // 16: agentmesh.v1.SSHSudoResponse
+	(*BreakGlassInfo)(nil),           // 17: agentmesh.v1.BreakGlassInfo
+	(*AddBreakGlassRequest)(nil),     // 18: agentmesh.v1.AddBreakGlassRequest
+	(*AddBreakGlassResponse)(nil),    // 19: agentmesh.v1.AddBreakGlassResponse
+	(*ListBreakGlassRequest)(nil),    // 20: agentmesh.v1.ListBreakGlassRequest
+	(*ListBreakGlassResponse)(nil),   // 21: agentmesh.v1.ListBreakGlassResponse
+	(*CheckBreakGlassRequest)(nil),   // 22: agentmesh.v1.CheckBreakGlassRequest
+	(*CheckBreakGlassResponse)(nil),  // 23: agentmesh.v1.CheckBreakGlassResponse
+	(*RemoveBreakGlassRequest)(nil),  // 24: agentmesh.v1.RemoveBreakGlassRequest
+	(*RemoveBreakGlassResponse)(nil), // 25: agentmesh.v1.RemoveBreakGlassResponse
+	(*SetBreakGlassKeyRequest)(nil),  // 26: agentmesh.v1.SetBreakGlassKeyRequest
+	(*SetBreakGlassKeyResponse)(nil), // 27: agentmesh.v1.SetBreakGlassKeyResponse
+	(*timestamppb.Timestamp)(nil),    // 28: google.protobuf.Timestamp
+	(*RequestMeta)(nil),              // 29: agentmesh.v1.RequestMeta
 }
 var file_agentmesh_v1_secrets_proto_depIdxs = []int32{
-	17, // 0: agentmesh.v1.SecretInfo.updated_at:type_name -> google.protobuf.Timestamp
-	17, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
+	28, // 0: agentmesh.v1.SecretInfo.updated_at:type_name -> google.protobuf.Timestamp
+	28, // 1: agentmesh.v1.SecretInfo.last_used_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: agentmesh.v1.ListSecretsResponse.secrets:type_name -> agentmesh.v1.SecretInfo
-	18, // 3: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 3: agentmesh.v1.SetSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 4: agentmesh.v1.SetSecretResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	18, // 5: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	18, // 6: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 5: agentmesh.v1.DeleteSecretRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	29, // 6: agentmesh.v1.SetSecretPolicyRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	0,  // 7: agentmesh.v1.SetSecretPolicyResponse.secret:type_name -> agentmesh.v1.SecretInfo
-	8,  // [8:8] is the sub-list for method output_type
-	8,  // [8:8] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	28, // 8: agentmesh.v1.BreakGlassInfo.added_at:type_name -> google.protobuf.Timestamp
+	28, // 9: agentmesh.v1.BreakGlassInfo.checked_at:type_name -> google.protobuf.Timestamp
+	29, // 10: agentmesh.v1.AddBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	17, // 11: agentmesh.v1.AddBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	17, // 12: agentmesh.v1.ListBreakGlassResponse.keys:type_name -> agentmesh.v1.BreakGlassInfo
+	17, // 13: agentmesh.v1.CheckBreakGlassResponse.key:type_name -> agentmesh.v1.BreakGlassInfo
+	29, // 14: agentmesh.v1.RemoveBreakGlassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_secrets_proto_init() }
@@ -1500,7 +2212,7 @@ func file_agentmesh_v1_secrets_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_secrets_proto_rawDesc), len(file_agentmesh_v1_secrets_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

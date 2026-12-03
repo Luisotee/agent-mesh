@@ -177,6 +177,8 @@ type Daemon struct {
 	canaryRunning atomic.Bool    // one Claude Code canary pass at a time (canary.go)
 	kstate        knowledgeState // this host's last reading of its home host's knowledge store (knowledge_store.go)
 	secretKeyMu   sync.Mutex     // creating and reading the secrets key (secrets.go)
+	redeemKeyMu   sync.Mutex     // creating and reading the redeem key (pairing.go)
+	breakGlassMu  sync.Mutex     // this host's break-glass key files (breakglass.go)
 	scans         scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
 	bugMu         sync.Mutex     // one bug report at a time (bugs.go)
 	recMu         sync.Mutex     // a recording's meta.json and its segments' files (recordings.go)

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/secrets.proto.
  */
 export const file_agentmesh_v1_secrets: GenFile = /*@__PURE__*/
-  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxIu8CCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCSIwChJMaXN0U2VjcmV0c1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJIkAKE0xpc3RTZWNyZXRzUmVzcG9uc2USKQoHc2VjcmV0cxgBIAMoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIsUBChBTZXRTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWFib3V0GAQgASgJEg0KBXZhbHVlGAUgASgMEhcKCWZyb21fZmlsZRgGIAEoCUIEmLUYARIRCglmcm9tX3NjYW4YByABKAkSEgoKcGFzc3BocmFzZRgIIAEoDBIOCgZzb3VyY2UYCSABKAkiSwoRU2V0U2VjcmV0UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8SDAoEbm90ZRgCIAEoCSJMChNEZWxldGVTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIkChREZWxldGVTZWNyZXRSZXNwb25zZRIMCgRuYW1lGAEgASgJIq4BChZTZXRTZWNyZXRQb2xpY3lSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRINCgVhbGxvdxgDIAMoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWtpbmRzGAYgAygJEhAKCHNzaF9ob3N0GAcgASgJEg0KBWFib3V0GAggASgJIkMKF1NldFNlY3JldFBvbGljeVJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIkcKE1NTSFB1YmxpY0tleVJlcXVlc3QSDAoEaG9zdBgBIAEoCRIUCgxvbl9iZWhhbGZfb2YYAiABKAkSDAoEa2luZBgDIAEoCSJsChRTU0hQdWJsaWNLZXlSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhMKC2ZpbmdlcnByaW50GAIgASgJEg8KB2FkZHJlc3MYAyABKAkSDAoEcG9ydBgEIAEoBRIMCgR1c2VyGAUgASgJImwKDlNTSFNpZ25SZXF1ZXN0EgwKBGhvc3QYASABKAkSCwoDa2V5GAIgASgMEgwKBGRhdGEYAyABKAwSDQoFZmxhZ3MYBCABKA0SFAoMb25fYmVoYWxmX29mGAUgASgJEgwKBGtpbmQYBiABKAkiPQoPU1NIU2lnblJlc3BvbnNlEg4KBmZvcm1hdBgBIAEoCRIMCgRibG9iGAIgASgMEgwKBHJlc3QYAyABKAwiVgoUUnVuV2l0aFNlY3JldFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRhcmd2GAIgAygJEhQKDG9uX2JlaGFsZl9vZhgDIAEoCRIMCgRraW5kGAQgASgJImcKFVJ1bldpdGhTZWNyZXRSZXNwb25zZRIOCgZzdGRvdXQYASABKAwSDgoGc3RkZXJyGAIgASgMEgwKBGRvbmUYAyABKAgSEQoJZXhpdF9jb2RlGAQgASgFEg0KBWVycm9yGAUgASgJIlMKDlNTSFN1ZG9SZXF1ZXN0EgwKBGhvc3QYASABKAkSDwoHY29tbWFuZBgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJhCg9TU0hTdWRvUmVzcG9uc2USDgoGc3Rkb3V0GAEgASgMEg4KBnN0ZGVychgCIAEoDBIMCgRkb25lGAMgASgIEhEKCWV4aXRfY29kZRgEIAEoBRINCgVlcnJvchgFIAEoCWIGcHJvdG8z", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChphZ2VudG1lc2gvdjEvc2VjcmV0cy5wcm90bxIMYWdlbnRtZXNoLnYxIu8CCgpTZWNyZXRJbmZvEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVhYm91dBgDIAEoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWFsbG93GAYgAygJEg0KBWtpbmRzGAcgAygJEg4KBnNvdXJjZRgIIAEoCRITCgtmaW5nZXJwcmludBgJIAEoCRIQCghzc2hfaG9zdBgKIAEoCRIQCghib3VuZF90bxgLIAEoCRIVCg1zc2hfY29uZmlybWVkGAwgASgIEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMbGFzdF91c2VkX2J5GA8gASgJEgwKBHNpemUYECABKAUSEgoKcHVibGljX2tleRgRIAEoCSIwChJMaXN0U2VjcmV0c1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJIkAKE0xpc3RTZWNyZXRzUmVzcG9uc2USKQoHc2VjcmV0cxgBIAMoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIsUBChBTZXRTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWFib3V0GAQgASgJEg0KBXZhbHVlGAUgASgMEhcKCWZyb21fZmlsZRgGIAEoCUIEmLUYARIRCglmcm9tX3NjYW4YByABKAkSEgoKcGFzc3BocmFzZRgIIAEoDBIOCgZzb3VyY2UYCSABKAkiSwoRU2V0U2VjcmV0UmVzcG9uc2USKAoGc2VjcmV0GAEgASgLMhguYWdlbnRtZXNoLnYxLlNlY3JldEluZm8SDAoEbm90ZRgCIAEoCSJMChNEZWxldGVTZWNyZXRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCSIkChREZWxldGVTZWNyZXRSZXNwb25zZRIMCgRuYW1lGAEgASgJIq4BChZTZXRTZWNyZXRQb2xpY3lSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEbmFtZRgCIAEoCRINCgVhbGxvdxgDIAMoCRILCgNlbnYYBCADKAkSEQoJaW5qZWN0X2FzGAUgASgJEg0KBWtpbmRzGAYgAygJEhAKCHNzaF9ob3N0GAcgASgJEg0KBWFib3V0GAggASgJIkMKF1NldFNlY3JldFBvbGljeVJlc3BvbnNlEigKBnNlY3JldBgBIAEoCzIYLmFnZW50bWVzaC52MS5TZWNyZXRJbmZvIlwKE1NTSFB1YmxpY0tleVJlcXVlc3QSDAoEaG9zdBgBIAEoCRIUCgxvbl9iZWhhbGZfb2YYAiABKAkSDAoEa2luZBgDIAEoCRITCgticmVha19nbGFzcxgEIAEoCCKVAQoUU1NIUHVibGljS2V5UmVzcG9uc2USEgoKcHVibGljX2tleRgBIAEoCRITCgtmaW5nZXJwcmludBgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEgwKBHBvcnQYBCABKAUSDAoEdXNlchgFIAEoCRISCgprbm93bl9ob3N0GAYgASgJEhMKC2JyZWFrX2dsYXNzGAcgASgIIoEBCg5TU0hTaWduUmVxdWVzdBIMCgRob3N0GAEgASgJEgsKA2tleRgCIAEoDBIMCgRkYXRhGAMgASgMEg0KBWZsYWdzGAQgASgNEhQKDG9uX2JlaGFsZl9vZhgFIAEoCRIMCgRraW5kGAYgASgJEhMKC2JyZWFrX2dsYXNzGAcgASgIIj0KD1NTSFNpZ25SZXNwb25zZRIOCgZmb3JtYXQYASABKAkSDAoEYmxvYhgCIAEoDBIMCgRyZXN0GAMgASgMIlYKFFJ1bldpdGhTZWNyZXRSZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEYXJndhgCIAMoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJnChVSdW5XaXRoU2VjcmV0UmVzcG9uc2USDgoGc3Rkb3V0GAEgASgMEg4KBnN0ZGVychgCIAEoDBIMCgRkb25lGAMgASgIEhEKCWV4aXRfY29kZRgEIAEoBRINCgVlcnJvchgFIAEoCSJTCg5TU0hTdWRvUmVxdWVzdBIMCgRob3N0GAEgASgJEg8KB2NvbW1hbmQYAiABKAkSFAoMb25fYmVoYWxmX29mGAMgASgJEgwKBGtpbmQYBCABKAkiYQoPU1NIU3Vkb1Jlc3BvbnNlEg4KBnN0ZG91dBgBIAEoDBIOCgZzdGRlcnIYAiABKAwSDAoEZG9uZRgDIAEoCBIRCglleGl0X2NvZGUYBCABKAUSDQoFZXJyb3IYBSABKAki2QEKDkJyZWFrR2xhc3NJbmZvEgwKBGhvc3QYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIMCgRwb3J0GAMgASgFEgwKBHVzZXIYBCABKAkSEwoLZmluZ2VycHJpbnQYBSABKAkSLAoIYWRkZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNoZWNrZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgoKAm9rGAggASgIEg0KBWVycm9yGAkgASgJIk0KFEFkZEJyZWFrR2xhc3NSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDAoEaG9zdBgCIAEoCSJCChVBZGRCcmVha0dsYXNzUmVzcG9uc2USKQoDa2V5GAEgASgLMhwuYWdlbnRtZXNoLnYxLkJyZWFrR2xhc3NJbmZvIhcKFUxpc3RCcmVha0dsYXNzUmVxdWVzdCJEChZMaXN0QnJlYWtHbGFzc1Jlc3BvbnNlEioKBGtleXMYASADKAsyHC5hZ2VudG1lc2gudjEuQnJlYWtHbGFzc0luZm8iJgoWQ2hlY2tCcmVha0dsYXNzUmVxdWVzdBIMCgRob3N0GAEgASgJIkQKF0NoZWNrQnJlYWtHbGFzc1Jlc3BvbnNlEikKA2tleRgBIAEoCzIcLmFnZW50bWVzaC52MS5CcmVha0dsYXNzSW5mbyJQChdSZW1vdmVCcmVha0dsYXNzUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEgwKBGhvc3QYAiABKAkiGgoYUmVtb3ZlQnJlYWtHbGFzc1Jlc3BvbnNlIl8KF1NldEJyZWFrR2xhc3NLZXlSZXF1ZXN0EgwKBGhvc3QYASABKAkSEgoKcHVibGljX2tleRgCIAEoCRIUCgxvbl9iZWhhbGZfb2YYAyABKAkSDAoEa2luZBgEIAEoCSJZChhTZXRCcmVha0dsYXNzS2V5UmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCRIMCgRwb3J0GAIgASgFEgwKBHVzZXIYAyABKAkSEAoIaG9zdF9rZXkYBCABKAliBnByb3RvMw", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * What a secret is and what may use it, never its value.
@@ -434,6 +434,13 @@ export type SSHPublicKeyRequest = Message<"agentmesh.v1.SSHPublicKeyRequest"> & 
    * @generated from field: string kind = 3;
    */
   kind: string;
+
+  /**
+   * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+   *
+   * @generated from field: bool break_glass = 4;
+   */
+  breakGlass: boolean;
 };
 
 /**
@@ -473,6 +480,21 @@ export type SSHPublicKeyResponse = Message<"agentmesh.v1.SSHPublicKeyResponse"> 
    * @generated from field: string user = 5;
    */
   user: string;
+
+  /**
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   *
+   * @generated from field: string known_host = 6;
+   */
+  knownHost: string;
+
+  /**
+   * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+   * `break_glass`.
+   *
+   * @generated from field: bool break_glass = 7;
+   */
+  breakGlass: boolean;
 };
 
 /**
@@ -523,6 +545,13 @@ export type SSHSignRequest = Message<"agentmesh.v1.SSHSignRequest"> & {
    * @generated from field: string kind = 6;
    */
   kind: string;
+
+  /**
+   * Sign with this host's break-glass key, here, never at the home.
+   *
+   * @generated from field: bool break_glass = 7;
+   */
+  breakGlass: boolean;
 };
 
 /**
@@ -723,4 +752,285 @@ export type SSHSudoResponse = Message<"agentmesh.v1.SSHSudoResponse"> & {
  */
 export const SSHSudoResponseSchema: GenMessage<SSHSudoResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_secrets, 16);
+
+/**
+ * A break-glass key: an ssh key of this host's own for one knowledge host, kept in its state dir (never shown to an
+ * agent), so `mesh ssh` still logs in when the home host or its relay is down. The home installed its public half in
+ * the host user's `authorized_keys` with the comment `agent-mesh-break-glass <this daemon's id>`.
+ *
+ * @generated from message agentmesh.v1.BreakGlassInfo
+ */
+export type BreakGlassInfo = Message<"agentmesh.v1.BreakGlassInfo"> & {
+  /**
+   * @generated from field: string host = 1;
+   */
+  host: string;
+
+  /**
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * @generated from field: int32 port = 3;
+   */
+  port: number;
+
+  /**
+   * @generated from field: string user = 4;
+   */
+  user: string;
+
+  /**
+   * @generated from field: string fingerprint = 5;
+   */
+  fingerprint: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp added_at = 6;
+   */
+  addedAt?: Timestamp | undefined;
+
+  /**
+   * The last login made with it (`mesh break-glass check`), and whether it worked.
+   *
+   * @generated from field: google.protobuf.Timestamp checked_at = 7;
+   */
+  checkedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool ok = 8;
+   */
+  ok: boolean;
+
+  /**
+   * @generated from field: string error = 9;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.BreakGlassInfo.
+ * Use `create(BreakGlassInfoSchema)` to create a new message.
+ */
+export const BreakGlassInfoSchema: GenMessage<BreakGlassInfo> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 17);
+
+/**
+ * Make a break-glass key for a knowledge host: this host makes the key, the home installs its public half through the
+ * host's own key, and this host then logs in with it once to prove it works. Not on the home itself.
+ *
+ * @generated from message agentmesh.v1.AddBreakGlassRequest
+ */
+export type AddBreakGlassRequest = Message<"agentmesh.v1.AddBreakGlassRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * @generated from field: string host = 2;
+   */
+  host: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.AddBreakGlassRequest.
+ * Use `create(AddBreakGlassRequestSchema)` to create a new message.
+ */
+export const AddBreakGlassRequestSchema: GenMessage<AddBreakGlassRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 18);
+
+/**
+ * @generated from message agentmesh.v1.AddBreakGlassResponse
+ */
+export type AddBreakGlassResponse = Message<"agentmesh.v1.AddBreakGlassResponse"> & {
+  /**
+   * @generated from field: agentmesh.v1.BreakGlassInfo key = 1;
+   */
+  key?: BreakGlassInfo | undefined;
+};
+
+/**
+ * Describes the message agentmesh.v1.AddBreakGlassResponse.
+ * Use `create(AddBreakGlassResponseSchema)` to create a new message.
+ */
+export const AddBreakGlassResponseSchema: GenMessage<AddBreakGlassResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 19);
+
+/**
+ * @generated from message agentmesh.v1.ListBreakGlassRequest
+ */
+export type ListBreakGlassRequest = Message<"agentmesh.v1.ListBreakGlassRequest"> & {
+};
+
+/**
+ * Describes the message agentmesh.v1.ListBreakGlassRequest.
+ * Use `create(ListBreakGlassRequestSchema)` to create a new message.
+ */
+export const ListBreakGlassRequestSchema: GenMessage<ListBreakGlassRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 20);
+
+/**
+ * @generated from message agentmesh.v1.ListBreakGlassResponse
+ */
+export type ListBreakGlassResponse = Message<"agentmesh.v1.ListBreakGlassResponse"> & {
+  /**
+   * @generated from field: repeated agentmesh.v1.BreakGlassInfo keys = 1;
+   */
+  keys: BreakGlassInfo[];
+};
+
+/**
+ * Describes the message agentmesh.v1.ListBreakGlassResponse.
+ * Use `create(ListBreakGlassResponseSchema)` to create a new message.
+ */
+export const ListBreakGlassResponseSchema: GenMessage<ListBreakGlassResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 21);
+
+/**
+ * Log in to the host with its break-glass key now, straight from this host (no home, no relay), and record the result.
+ *
+ * @generated from message agentmesh.v1.CheckBreakGlassRequest
+ */
+export type CheckBreakGlassRequest = Message<"agentmesh.v1.CheckBreakGlassRequest"> & {
+  /**
+   * @generated from field: string host = 1;
+   */
+  host: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.CheckBreakGlassRequest.
+ * Use `create(CheckBreakGlassRequestSchema)` to create a new message.
+ */
+export const CheckBreakGlassRequestSchema: GenMessage<CheckBreakGlassRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 22);
+
+/**
+ * @generated from message agentmesh.v1.CheckBreakGlassResponse
+ */
+export type CheckBreakGlassResponse = Message<"agentmesh.v1.CheckBreakGlassResponse"> & {
+  /**
+   * @generated from field: agentmesh.v1.BreakGlassInfo key = 1;
+   */
+  key?: BreakGlassInfo | undefined;
+};
+
+/**
+ * Describes the message agentmesh.v1.CheckBreakGlassResponse.
+ * Use `create(CheckBreakGlassResponseSchema)` to create a new message.
+ */
+export const CheckBreakGlassResponseSchema: GenMessage<CheckBreakGlassResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 23);
+
+/**
+ * Remove a host's break-glass key: from the host's `authorized_keys` (through the home, else with the key itself), then
+ * from this host.
+ *
+ * @generated from message agentmesh.v1.RemoveBreakGlassRequest
+ */
+export type RemoveBreakGlassRequest = Message<"agentmesh.v1.RemoveBreakGlassRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * @generated from field: string host = 2;
+   */
+  host: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.RemoveBreakGlassRequest.
+ * Use `create(RemoveBreakGlassRequestSchema)` to create a new message.
+ */
+export const RemoveBreakGlassRequestSchema: GenMessage<RemoveBreakGlassRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 24);
+
+/**
+ * @generated from message agentmesh.v1.RemoveBreakGlassResponse
+ */
+export type RemoveBreakGlassResponse = Message<"agentmesh.v1.RemoveBreakGlassResponse"> & {
+};
+
+/**
+ * Describes the message agentmesh.v1.RemoveBreakGlassResponse.
+ * Use `create(RemoveBreakGlassResponseSchema)` to create a new message.
+ */
+export const RemoveBreakGlassResponseSchema: GenMessage<RemoveBreakGlassResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 25);
+
+/**
+ * On the home: put a paired host's break-glass public key in a knowledge host's `authorized_keys` (replacing that
+ * host's earlier one), or with an empty key take it out, logging in with the host's own ssh key. Only a paired host
+ * this host marks owned calls it, for itself.
+ *
+ * @generated from message agentmesh.v1.SetBreakGlassKeyRequest
+ */
+export type SetBreakGlassKeyRequest = Message<"agentmesh.v1.SetBreakGlassKeyRequest"> & {
+  /**
+   * @generated from field: string host = 1;
+   */
+  host: string;
+
+  /**
+   * An `authorized_keys` line of an ed25519 key, or empty to remove.
+   *
+   * @generated from field: string public_key = 2;
+   */
+  publicKey: string;
+
+  /**
+   * @generated from field: string on_behalf_of = 3;
+   */
+  onBehalfOf: string;
+
+  /**
+   * @generated from field: string kind = 4;
+   */
+  kind: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.SetBreakGlassKeyRequest.
+ * Use `create(SetBreakGlassKeyRequestSchema)` to create a new message.
+ */
+export const SetBreakGlassKeyRequestSchema: GenMessage<SetBreakGlassKeyRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 26);
+
+/**
+ * @generated from message agentmesh.v1.SetBreakGlassKeyResponse
+ */
+export type SetBreakGlassKeyResponse = Message<"agentmesh.v1.SetBreakGlassKeyResponse"> & {
+  /**
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * @generated from field: int32 port = 2;
+   */
+  port: number;
+
+  /**
+   * @generated from field: string user = 3;
+   */
+  user: string;
+
+  /**
+   * The host key the home checked, as an `authorized_keys`-form public key.
+   *
+   * @generated from field: string host_key = 4;
+   */
+  hostKey: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.SetBreakGlassKeyResponse.
+ * Use `create(SetBreakGlassKeyResponseSchema)` to create a new message.
+ */
+export const SetBreakGlassKeyResponseSchema: GenMessage<SetBreakGlassKeyResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_secrets, 27);
 

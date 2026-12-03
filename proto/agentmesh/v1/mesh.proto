@@ -1665,6 +1665,70 @@ service MeshService {
     };
   }
 
+  // Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
+  // `mesh ssh` still gets in when the home or its relay is down.
+  rpc AddBreakGlass(AddBreakGlassRequest) returns (AddBreakGlassResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "break-glass-add"
+      summary: "Make a break-glass ssh key for a knowledge host, so mesh ssh works when the home is down"
+    };
+  }
+
+  // The break-glass keys this host holds, never their private half.
+  rpc ListBreakGlass(ListBreakGlassRequest) returns (ListBreakGlassResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      cli: "break-glass-list"
+      summary: "List this host's break-glass ssh keys and whether their last login worked"
+    };
+  }
+
+  // Log in with a host's break-glass key now, straight from this host.
+  rpc CheckBreakGlass(CheckBreakGlassRequest) returns (CheckBreakGlassResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      cli: "break-glass-check"
+      summary: "Log in with a host's break-glass key now, with no home and no relay"
+    };
+  }
+
+  // Remove a host's break-glass key from the host and from this host.
+  rpc RemoveBreakGlass(RemoveBreakGlassRequest) returns (RemoveBreakGlassResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "break-glass-remove"
+      summary: "Remove a host's break-glass ssh key"
+    };
+  }
+
+  // On the home: install or remove a paired host's break-glass public key on a knowledge host. Only an owned paired
+  // host calls it, from its own AddBreakGlass or RemoveBreakGlass.
+  rpc SetBreakGlassKey(SetBreakGlassKeyRequest) returns (SetBreakGlassKeyResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      summary: "Install or remove a paired host's break-glass key on a knowledge host (the home, for that host)"
+    };
+  }
+
   // Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
   // opens the ssh connection and gives the password to sudo over it. Redacted output.
   rpc SSHSudo(SSHSudoRequest) returns (stream SSHSudoResponse) {

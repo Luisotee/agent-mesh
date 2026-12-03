@@ -19,6 +19,7 @@ public  final class SSHPublicKeyResponse extends
     fingerprint_ = "";
     address_ = "";
     user_ = "";
+    knownHost_ = "";
   }
   public static final int PUBLIC_KEY_FIELD_NUMBER = 1;
   private java.lang.String publicKey_;
@@ -252,6 +253,114 @@ public  final class SSHPublicKeyResponse extends
     checkByteStringIsUtf8(value);
     user_ = value.toStringUtf8();
 
+  }
+
+  public static final int KNOWN_HOST_FIELD_NUMBER = 6;
+  private java.lang.String knownHost_;
+  /**
+   * <pre>
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   * </pre>
+   *
+   * <code>string known_host = 6 [json_name = "knownHost"];</code>
+   * @return The knownHost.
+   */
+  @java.lang.Override
+  public java.lang.String getKnownHost() {
+    return knownHost_;
+  }
+  /**
+   * <pre>
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   * </pre>
+   *
+   * <code>string known_host = 6 [json_name = "knownHost"];</code>
+   * @return The bytes for knownHost.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKnownHostBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(knownHost_);
+  }
+  /**
+   * <pre>
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   * </pre>
+   *
+   * <code>string known_host = 6 [json_name = "knownHost"];</code>
+   * @param value The knownHost to set.
+   */
+  private void setKnownHost(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    knownHost_ = value;
+  }
+  /**
+   * <pre>
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   * </pre>
+   *
+   * <code>string known_host = 6 [json_name = "knownHost"];</code>
+   */
+  private void clearKnownHost() {
+
+    knownHost_ = getDefaultInstance().getKnownHost();
+  }
+  /**
+   * <pre>
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   * </pre>
+   *
+   * <code>string known_host = 6 [json_name = "knownHost"];</code>
+   * @param value The bytes for knownHost to set.
+   */
+  private void setKnownHostBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    knownHost_ = value.toStringUtf8();
+
+  }
+
+  public static final int BREAK_GLASS_FIELD_NUMBER = 7;
+  private boolean breakGlass_;
+  /**
+   * <pre>
+   * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+   * `break_glass`.
+   * </pre>
+   *
+   * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+   * @return The breakGlass.
+   */
+  @java.lang.Override
+  public boolean getBreakGlass() {
+    return breakGlass_;
+  }
+  /**
+   * <pre>
+   * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+   * `break_glass`.
+   * </pre>
+   *
+   * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+   * @param value The breakGlass to set.
+   */
+  private void setBreakGlass(boolean value) {
+    
+    breakGlass_ = value;
+  }
+  /**
+   * <pre>
+   * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+   * `break_glass`.
+   * </pre>
+   *
+   * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+   */
+  private void clearBreakGlass() {
+
+    breakGlass_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SSHPublicKeyResponse parseFrom(
@@ -595,6 +704,118 @@ public  final class SSHPublicKeyResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+     * </pre>
+     *
+     * <code>string known_host = 6 [json_name = "knownHost"];</code>
+     * @return The knownHost.
+     */
+    @java.lang.Override
+    public java.lang.String getKnownHost() {
+      return instance.getKnownHost();
+    }
+    /**
+     * <pre>
+     * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+     * </pre>
+     *
+     * <code>string known_host = 6 [json_name = "knownHost"];</code>
+     * @return The bytes for knownHost.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKnownHostBytes() {
+      return instance.getKnownHostBytes();
+    }
+    /**
+     * <pre>
+     * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+     * </pre>
+     *
+     * <code>string known_host = 6 [json_name = "knownHost"];</code>
+     * @param value The knownHost to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKnownHost(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setKnownHost(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+     * </pre>
+     *
+     * <code>string known_host = 6 [json_name = "knownHost"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKnownHost() {
+      copyOnWrite();
+      instance.clearKnownHost();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+     * </pre>
+     *
+     * <code>string known_host = 6 [json_name = "knownHost"];</code>
+     * @param value The bytes for knownHost to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKnownHostBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setKnownHostBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+     * `break_glass`.
+     * </pre>
+     *
+     * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+     * @return The breakGlass.
+     */
+    @java.lang.Override
+    public boolean getBreakGlass() {
+      return instance.getBreakGlass();
+    }
+    /**
+     * <pre>
+     * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+     * `break_glass`.
+     * </pre>
+     *
+     * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+     * @param value The breakGlass to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBreakGlass(boolean value) {
+      copyOnWrite();
+      instance.setBreakGlass(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+     * `break_glass`.
+     * </pre>
+     *
+     * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBreakGlass() {
+      copyOnWrite();
+      instance.clearBreakGlass();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SSHPublicKeyResponse)
   }
   @java.lang.Override
@@ -616,10 +837,12 @@ public  final class SSHPublicKeyResponse extends
             "address_",
             "port_",
             "user_",
+            "knownHost_",
+            "breakGlass_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0004\u0005\u0208";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

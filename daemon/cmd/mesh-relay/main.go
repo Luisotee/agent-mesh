@@ -1,6 +1,6 @@
 // Command mesh-relay is the self-hosted relay for agent-mesh. Daemons dial out to --listen (HTTP/WS,
 // intended to sit behind nginx-proxy-manager TLS on 443); paired apps connect to --client-listen (raw TCP,
-// carrying end-to-end pinned TLS after the MESH1 preamble). The relay never inspects or terminates inner TLS.
+// carrying end-to-end pinned TLS after the MESH2 preamble). The relay never inspects or terminates inner TLS.
 package main
 
 import (
@@ -48,7 +48,7 @@ func fileExists(p string) bool {
 
 func main() {
 	listen := flag.String("listen", ":8080", "HTTP/WebSocket listen address for daemon control, dial-back streams, and /healthz")
-	clientListen := flag.String("client-listen", ":8443", "raw TCP listen address for native clients (MESH1 preamble + raw splice); empty disables")
+	clientListen := flag.String("client-listen", ":8443", "raw TCP listen address for native clients (MESH2 preamble, or the old MESH1 line until --no-mesh1, + raw splice); empty disables")
 	tokenFile := flag.String("token-file", os.Getenv(tokenFileEnv), "file holding the relay shared secret (mode 0600, or $"+tokenEnv+")")
 	genToken := flag.Bool("gen-token", false, "print a fresh random relay secret and exit")
 	tlsCert := flag.String("tls-cert", "", "optional TLS certificate for --listen (omit when behind nginx-proxy-manager)")

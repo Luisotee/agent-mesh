@@ -183,6 +183,7 @@ type Server struct {
 	mu       sync.Mutex
 	hosts    map[string]*hostSession
 	tickets  map[string]*pendingTicket
+	mesh1Log map[string]time.Time // when each host's last MESH1 client was logged (noteMESH1)
 	stopping chan struct{}
 	stopOnce sync.Once
 }
@@ -263,7 +264,7 @@ func (s *Server) HostOnline(hostID string) bool {
 	return ok
 }
 
-// ServeClientTCP accepts raw TCP connections on l, reads the MESH1 preamble, requests a dial-back from
+// ServeClientTCP accepts raw TCP connections on l, reads the MESH2 preamble (or the old MESH1 line), requests a dial-back from
 // the daemon, answers OK\n, and splices raw bytes without inspecting inner TLS.
 func (s *Server) ServeClientTCP(ctx context.Context, l net.Listener) error {
 	nl := NoDelayListener(l)
@@ -314,6 +315,36 @@ func temporaryAcceptError(err error) bool {
 	}
 	return errors.Is(err, syscall.EMFILE) || errors.Is(err, syscall.ENFILE) ||
 		errors.Is(err, syscall.ECONNABORTED) || errors.Is(err, syscall.ENOBUFS) || errors.Is(err, syscall.ENOMEM)
+}
+
+// mesh1LogEvery is how often one host's MESH1 clients are logged.
+const mesh1LogEvery = time.Hour
+
+// noteMESH1 logs an accepted MESH1 client, at most once per host per mesh1LogEvery: an app or daemon older than MESH2
+// still sends its token in the clear. The relay can run with --no-mesh1 once no such line shows for a week
+// (docs/relay.md, "Deploying the MESH2 relay").
+func (s *Server) noteMESH1(hostID, source string) {
+	now := s.now()
+	s.mu.Lock()
+	if s.mesh1Log == nil {
+		s.mesh1Log = map[string]time.Time{}
+	}
+	last, seen := s.mesh1Log[hostID]
+	if seen && now.Sub(last) < mesh1LogEvery {
+		s.mu.Unlock()
+		return
+	}
+	if len(s.mesh1Log) >= 1024 {
+		for h, t := range s.mesh1Log {
+			if now.Sub(t) >= mesh1LogEvery {
+				delete(s.mesh1Log, h)
+			}
+		}
+	}
+	s.mesh1Log[hostID] = now
+	s.mu.Unlock()
+	s.log.Warn("relay MESH1 client accepted: an app or daemon older than MESH2 sent its token in the clear (update it; --no-mesh1 once none is left)",
+		"host", hostID, "source", source)
 }
 
 // HandleClientConn handles one raw TCP client connection.
@@ -404,6 +435,7 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 			}
 			return
 		}
+		s.noteMESH1(hostID, key)
 	default:
 		_ = rawConn.SetReadDeadline(time.Time{})
 		msg := "expected MESH2 <host_id>"
