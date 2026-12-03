@@ -396,6 +396,10 @@ func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error
 	return d.confirmSubmitted(ctx, a, text)
 }
 
+// clearInputTries is how many Ctrl-U clearInputBox presses before it gives up: it stops at the first empty read, so the
+// cap only bounds a box that never empties.
+const clearInputTries = 40
+
 // submitTries is how many times a typed line's Enter is pressed again while the line still sits in the input box.
 const submitTries = 5
 
@@ -468,10 +472,11 @@ func sameLine(box, want string) bool {
 	return len(r) > 60 && strings.HasPrefix(box, string(r[:60]))
 }
 
-// clearInputBox empties an agent's input box with Ctrl-U (which clears the line the cursor is on: a draft of several
-// lines takes several) and reads the box after each, up to a few times. false: it still holds text, or has none to read.
+// clearInputBox empties an agent's input box with Ctrl-U (which clears the line the cursor is on, then the newline before
+// it, so a draft of n lines takes 2n-1: read live on Claude Code 2.1.335) and reads the box after each, up to
+// clearInputTries times (20 lines). false: it still holds text, or has none to read.
 func (d *Daemon) clearInputBox(ctx context.Context, a *v1.Agent) bool {
-	for try := 0; try < 8; try++ {
+	for try := 0; try < clearInputTries; try++ {
 		d.rt.term.API.WriteTerminal(context.WithoutCancel(ctx), connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
 			Data: []byte("\x15")}))
 		time.Sleep(d.rt.cfg.DeliveryDelay)
