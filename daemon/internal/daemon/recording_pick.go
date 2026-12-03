@@ -267,7 +267,7 @@ func (d *Daemon) recordingsRepo(ctx context.Context) (string, error) {
 // recordingKind is the CLI of the interpreting agent: the setting, else the first installed of claude, opencode, agy
 // (not copilot).
 func (d *Daemon) recordingKind(r store.Reader) (string, error) {
-	if k, _ := d.settingString(r, "recordings.kind"); strings.TrimSpace(k) != "" {
+	if k, _ := d.settingString(r, "recordings.kind"); strings.TrimSpace(k) != "" && k != "auto" {
 		return strings.TrimSpace(k), nil
 	}
 	for _, k := range []string{"claude", "opencode", "agy"} {
