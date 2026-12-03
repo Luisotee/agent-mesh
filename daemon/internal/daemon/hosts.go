@@ -251,7 +251,7 @@ func (d *Daemon) addHost(ctx context.Context, meta *v1.RequestMeta, p pairing.Pa
 	}
 	// The name the user was shown (addHostSummary): the label, else the link's own name, cut the same way; never the
 	// name the other host answers with, which nobody approved.
-	name := strings.TrimSpace(label)
+	name := cutLine(strings.TrimSpace(label), maxHostLabel)
 	if name == "" {
 		name = cutLine(strings.TrimSpace(p.HostName), maxHostLabel)
 	}
@@ -341,7 +341,7 @@ const addHostTool = "mesh host add"
 
 // addHostSummary is what the user is shown of a root's pairing request: what the link names, never its tokens.
 // Making the host the knowledge home leads, since it is the part a misled root would ask for.
-func addHostSummary(p pairing.Payload, label string, knowledgeHome bool) string {
+func addHostSummary(p pairing.Payload, label string, knowledgeHome bool, replaces string) string {
 	// The label is the root's text: quoted and short, so it can't pass for the daemon's words; the link's own name and
 	// the daemon id, from the link, follow it.
 	// Every string but the daemon id (checked by parseHostLink) comes from the link or the root: each is quoted and
@@ -367,7 +367,11 @@ func addHostSummary(p pairing.Payload, label string, knowledgeHome bool) string 
 	who := fmt.Sprintf("%s (%s, fingerprint %s)", name, p.HostID, fp)
 	var b strings.Builder
 	if knowledgeHome {
-		fmt.Fprintf(&b, "Make %s your knowledge home: agents will read secrets and server notes from it. Pairs it first", who)
+		fmt.Fprintf(&b, "Make %s your knowledge home: agents will read secrets and server notes from it", who)
+		if replaces != "" {
+			fmt.Fprintf(&b, " instead of %s", quote(replaces, maxHostLabel))
+		}
+		b.WriteString(". Pairs it first")
 	} else {
 		fmt.Fprintf(&b, "Pair %s with this host", who)
 	}
@@ -406,18 +410,30 @@ func (d *Daemon) holdAddHost(ctx context.Context, actor *v1.Actor, msg *v1.AddHo
 	if wait <= 0 {
 		return nil, failedPrecondition("permission.user_wait is 0, so nothing is held for the user: ask the user to run `mesh host add`")
 	}
-	if d.perms.heldHostFor(a.Id, p.HostID) {
-		return nil, failedPrecondition("a request of yours to pair host %s already waits for the user: wait for its answer", p.HostID)
+	// The home it would replace, by the name the user knows it by.
+	var replaces string
+	if msg.KnowledgeHome {
+		if v, err := d.Setting(r, "knowledge.home"); err == nil {
+			if ref, _ := v.(string); strings.TrimSpace(ref) != "" {
+				replaces = ref
+				if h, err := hostByRef(r, ref); err == nil {
+					replaces = h.Name
+				}
+			}
+		}
 	}
 	pp := &pendingPermission{ch: make(chan permDecision, 1), daemonHeld: true, heldHost: p.HostID}
 	pp.Id, pp.RunId, pp.AgentId, pp.AgentName = ids.New("p", 8), a.RunId, a.Id, a.Name
 	pp.Kind, pp.Tool, pp.ForUser = v1.PermissionKind_PERMISSION_KIND_TOOL, addHostTool, true
-	pp.Summary = cutLine(addHostSummary(p, msg.Name, msg.KnowledgeHome), maxHeldSummary)
+	pp.Summary = cutLine(addHostSummary(p, msg.Name, msg.KnowledgeHome, replaces), maxHeldSummary)
 	pp.Since = tsOf(d.now())
 	// Listed and said ("asked") in one write, as RequestPermission does: a decision can only come once it is listed.
 	listed := false
 	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
-		d.perms.add(pp)
+		// Checked and added under one lock: two calls at once for the same host hold one prompt.
+		if !d.perms.addUnlessHeldHost(pp) {
+			return failedPrecondition("a request of yours to pair host %s already waits for the user: wait for its answer", p.HostID)
+		}
 		listed = true
 		_, err := tx.AppendEvent(&v1.Event{RunId: pp.RunId, AgentId: pp.AgentId, Payload: &v1.Event_PermissionChanged{
 			PermissionChanged: &v1.PermissionChanged{Id: pp.Id, AgentName: pp.AgentName, State: "asked"}}})
@@ -452,8 +468,13 @@ func (d *Daemon) noKnowledgeYet(r store.Reader) bool {
 	if s, ok := v.(string); err != nil || !ok || strings.TrimSpace(s) != "" {
 		return false
 	}
-	h, n, _ := knowledgeCounts(r)
-	return h+n == 0
+	// Read here, not by knowledgeCounts, which reads a failure as empty: a read error must not open the exception.
+	hs, err := r.ListKnowledgeHosts()
+	if err != nil {
+		return false
+	}
+	ns, err := r.ListKnowledgeNotes()
+	return err == nil && len(hs)+len(ns) == 0
 }
 
 // maxHeldSummary is how much of a daemon-held request's summary the user is shown: more than a command's, since it
