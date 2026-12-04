@@ -170,44 +170,50 @@ func repliedBy(r store.Reader, selfID string, to *v1.Agent) error {
 // checkSendScope is the one rule of who an agent may write to. Its own parent, children, planner and executor are
 // always allowed (the run's own structure); anything else in its own run is refused; another run only as the table
 // above says. `self` is the sender's agent row, `to` the target.
-func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMessageRequest, now time.Time) error {
+func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMessageRequest) (cross bool, err error) {
 	if to.Id == self.ParentId || to.ParentId == self.Id || to.Id == self.PlannerId || to.Id == self.ExecutorId {
-		return nil
+		return false, nil
 	}
 	if to.RunId == self.RunId || self.RunId == "" {
-		return denied("an agent sends only to its parent, its children, its planner or its executor in its own run; %s is none (an agent of another run: give its id or <run>/<name>)", to.Name)
+		return false, denied("an agent sends only to its parent, its children, its planner or its executor in its own run; %s is none (an agent of another run: give its id or <run>/<name>)", to.Name)
 	}
 	switch self.Role {
 	case v1.AgentRole_AGENT_ROLE_ROOT:
 	case v1.AgentRole_AGENT_ROLE_WORKER:
 		if err := repliedBy(r, self.Id, to); err != nil {
-			return err
+			return false, err
 		}
 	default:
-		return denied("an asker or a reviewer sends only to its own run: %s is in another", to.Name)
+		return false, denied("an asker or a reviewer sends only to its own run: %s is in another", to.Name)
 	}
 	switch m.Type {
 	case v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_ANSWER, v1.MessageType_MESSAGE_TYPE_INFO:
 	default:
-		return denied("%s is a question, an answer or an info: a task, plan, report or wait stays within a run (%s is in run %s)",
+		return false, denied("%s is a question, an answer or an info: a task, plan, report or wait stays within a run (%s is in run %s)",
 			crossRunRefused, to.Name, to.RunId)
 	}
 	if m.After != "" || m.Until != "" || strings.TrimSpace(m.Re) != "" || m.Plan || m.Tier != "" || m.Effort != "" {
-		return invalid("%s takes only a type and a body: no --after, --until, --re, --plan, --tier or --effort", crossRunRefused)
+		return false, invalid("%s takes only a type and a body: no --after, --until, --re, --plan, --tier or --effort", crossRunRefused)
 	}
 	if len(m.Body) > crossRunBodyMax {
-		return invalid("%s is at most %d KiB (this one is %d bytes): put the rest in a file the other agent can read, and name it", crossRunRefused, crossRunBodyMax>>10, len(m.Body))
+		return false, invalid("%s is at most %d KiB (this one is %d bytes): put the rest in a file the other agent can read, and name it", crossRunRefused, crossRunBodyMax>>10, len(m.Body))
 	}
 	if to.RemoteId != "" {
-		return denied("%s is an agent on another host: a message crosses runs on one host only", to.Name)
+		return false, denied("%s is an agent on another host: a message crosses runs on one host only", to.Name)
 	}
 	if run, err := r.GetRun(to.RunId); err != nil || run.Status != v1.RunStatus_RUN_STATUS_OPEN {
-		return failedPrecondition("run %s of %s is closed", to.RunId, to.Name)
+		return false, failedPrecondition("run %s of %s is closed", to.RunId, to.Name)
 	}
 	if stopped(to) {
-		return failedPrecondition("%s is stopped, and a message from another run does not resume it: ask the user, or the lead of run %s", to.Name, to.RunId)
+		return false, failedPrecondition("%s is stopped, and a message from another run does not resume it: ask the user, or the lead of run %s", to.Name, to.RunId)
 	}
-	if wait := d.crossRun.allow(self.Id, now, crossRunCap, crossRunWindow); wait > 0 {
+	return true, nil
+}
+
+// takeCrossRunSlot counts one message of an agent to another run, once everything else about the send is checked, and
+// refuses it when the agent is over its cap.
+func (d *Daemon) takeCrossRunSlot(selfID string, now time.Time) error {
+	if wait := d.crossRun.allow(selfID, now, crossRunCap, crossRunWindow); wait > 0 {
 		return connect.NewError(connect.CodeResourceExhausted,
 			fmt.Errorf("you sent %d messages to other runs in %s: wait %s", crossRunCap, crossRunWindow, wait.Round(time.Second)))
 	}

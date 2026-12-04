@@ -903,7 +903,7 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 		if err != nil {
 			return nil, true, err
 		}
-		if err := d.checkSendScope(r, self, to, m, d.now()); err != nil {
+		if _, err := d.checkSendScope(r, self, to, m); err != nil {
 			return nil, true, err
 		}
 		if m.Plan || m.Tier != "" || m.Effort != "" {

@@ -103,23 +103,29 @@ func (r Reader) NextKnowledgeVersion(entry, name string) (int32, error) {
 	return int32(n.Int64) + 1, nil
 }
 
-// PutKnowledgeVersion records a version of an entry (data: the host or note message), and drops the versions past the
-// per-entry and the total caps.
-func (t *Tx) PutKnowledgeVersion(entry, name string, version int32, deleted bool, data []byte) error {
-	del := 0
+// PutKnowledgeVersion records a version of an entry (data: the host or note message; agent: written by an agent), and
+// drops the versions past the per-entry and the total caps. An entry's newest version that an agent did not write is
+// never dropped, so an agent that edits an entry over and over cannot push the user's text out of its history.
+func (t *Tx) PutKnowledgeVersion(entry, name string, version int32, deleted, agent bool, data []byte) error {
+	del, ag := 0, 0
 	if deleted {
 		del = 1
 	}
-	if _, err := t.tx.ExecContext(t.ctx, `INSERT INTO knowledge_versions (entry, name, version, created_at, deleted, data) VALUES (?, ?, ?, ?, ?, ?)`,
-		entry, name, version, nanos(t.now), del, data); err != nil {
+	if agent {
+		ag = 1
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `INSERT INTO knowledge_versions (entry, name, version, created_at, deleted, agent, data) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		entry, name, version, nanos(t.now), del, ag, data); err != nil {
 		return err
 	}
-	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM knowledge_versions WHERE entry = ? AND name = ? AND version <= ?`,
+	const keptNewestOfUser = `(agent = 0 AND version = (SELECT MAX(k2.version) FROM knowledge_versions k2
+		WHERE k2.entry = knowledge_versions.entry AND k2.name = knowledge_versions.name AND k2.agent = 0))`
+	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM knowledge_versions WHERE entry = ? AND name = ? AND version <= ? AND NOT `+keptNewestOfUser,
 		entry, name, version-knowledgeVersionsPerEntry); err != nil {
 		return err
 	}
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM knowledge_versions WHERE rowid IN
-		(SELECT rowid FROM knowledge_versions ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?)`, knowledgeVersionsTotal)
+		(SELECT rowid FROM knowledge_versions WHERE NOT `+keptNewestOfUser+` ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?)`, knowledgeVersionsTotal)
 	return err
 }
 

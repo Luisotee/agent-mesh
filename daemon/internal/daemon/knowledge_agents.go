@@ -60,7 +60,7 @@ func (d *Daemon) authorOfAgent(r store.Reader, me *v1.Agent) *v1.KnowledgeAuthor
 		by += ", " + plain(d.hostName)
 	}
 	by += ")"
-	return &v1.KnowledgeAuthor{By: by, Agent: !d.isSetupRun(r, me.RunId), AgentName: plain(me.Name), RunId: me.RunId, Repo: plain(repo), Host: d.hostName}
+	return &v1.KnowledgeAuthor{By: by, Agent: !d.isSetupRun(r, me.RunId), AgentName: plain(me.Name), RunId: me.RunId, Repo: plain(repo), Host: d.hostName, Kind: me.Kind}
 }
 
 // knowledgeEditor is knowledgeCaller for changing a host or note: the user's device, an owned paired host, the setup
@@ -134,10 +134,45 @@ func linksSecret(h *v1.KnowledgeHost) bool {
 	return h != nil && (h.SshSecret != "" || h.SudoSecret != "")
 }
 
+// agentSees reports whether an agent may change an entry: only one its own CLI may be told (an agent never overwrites,
+// deletes or reads the history of what it cannot read). The user, a paired host and the setup agent are not cut.
+func agentSees(author *v1.KnowledgeAuthor, kinds []string) bool {
+	return !author.GetAgent() || kindAllowed(kinds, author.Kind)
+}
+
+const notShownToYou = "%s is not shown to your CLI: ask the user to change it"
+
+// firstVersion is the number the next version of an entry takes. An entry written before versions were kept has none,
+// so its text so far (`prior`, as the store has it) is recorded first as version 1, by its author or, when it had none,
+// as the user's: an agent's first edit then leaves the user's text in the log, where `revert` finds it.
+func firstVersion(t *store.Tx, entry, name string, prior proto.Message, priorBy *v1.KnowledgeAuthor) (int32, error) {
+	v, err := t.Reader.NextKnowledgeVersion(entry, name)
+	if err != nil || v != 1 || prior == nil {
+		return v, err
+	}
+	b, err := proto.Marshal(prior)
+	if err != nil {
+		return 0, err
+	}
+	if err := t.PutKnowledgeVersion(entry, name, 1, false, priorBy.GetAgent(), b); err != nil {
+		return 0, err
+	}
+	return 2, nil
+}
+
 // recordHost stamps a host with its author and next version and records the version (a deletion is one too: the host as
 // it was). The host is saved by the caller (a deletion by its own delete).
 func recordHost(t *store.Tx, h *v1.KnowledgeHost, author *v1.KnowledgeAuthor, deleted bool) error {
-	v, err := t.Reader.NextKnowledgeVersion(knowledgeEntryHost, h.Name)
+	var prior proto.Message
+	var priorBy *v1.KnowledgeAuthor
+	if p, err := t.Reader.GetKnowledgeHost(h.Name); err == nil {
+		p.Version = 1
+		if p.UpdatedBy == nil {
+			p.UpdatedBy = &v1.KnowledgeAuthor{By: "user (before versions were kept)"}
+		}
+		prior, priorBy = p, p.UpdatedBy
+	}
+	v, err := firstVersion(t, knowledgeEntryHost, h.Name, prior, priorBy)
 	if err != nil {
 		return err
 	}
@@ -146,12 +181,21 @@ func recordHost(t *store.Tx, h *v1.KnowledgeHost, author *v1.KnowledgeAuthor, de
 	if err != nil {
 		return err
 	}
-	return t.PutKnowledgeVersion(knowledgeEntryHost, h.Name, v, deleted, b)
+	return t.PutKnowledgeVersion(knowledgeEntryHost, h.Name, v, deleted, author.GetAgent(), b)
 }
 
 // recordNote is recordHost for a note.
 func recordNote(t *store.Tx, n *v1.KnowledgeNote, author *v1.KnowledgeAuthor, deleted bool) error {
-	v, err := t.Reader.NextKnowledgeVersion(knowledgeEntryNote, n.Name)
+	var prior proto.Message
+	var priorBy *v1.KnowledgeAuthor
+	if p, err := t.Reader.GetKnowledgeNote(n.Name); err == nil {
+		p.Version = 1
+		if p.UpdatedBy == nil {
+			p.UpdatedBy = &v1.KnowledgeAuthor{By: "user (before versions were kept)"}
+		}
+		prior, priorBy = p, p.UpdatedBy
+	}
+	v, err := firstVersion(t, knowledgeEntryNote, n.Name, prior, priorBy)
 	if err != nil {
 		return err
 	}
@@ -160,7 +204,7 @@ func recordNote(t *store.Tx, n *v1.KnowledgeNote, author *v1.KnowledgeAuthor, de
 	if err != nil {
 		return err
 	}
-	return t.PutKnowledgeVersion(knowledgeEntryNote, n.Name, v, deleted, b)
+	return t.PutKnowledgeVersion(knowledgeEntryNote, n.Name, v, deleted, author.GetAgent(), b)
 }
 
 // tellKnowledgeChange tells the user that an agent changed a host or deleted an entry of the store (a note edit is not
@@ -211,6 +255,10 @@ func (d *Daemon) KnowledgeLog(ctx context.Context, req *connect.Request[v1.Knowl
 	if err != nil {
 		return nil, err
 	}
+	kind := who.kind
+	if who.host {
+		kind = strings.TrimSpace(m.Kind) // a paired host forwarding its agent's request names that agent's CLI (as ListKnowledge's kind)
+	}
 	entry, name := strings.TrimSpace(m.Entry), strings.TrimSpace(m.Name)
 	if entry != knowledgeEntryHost && entry != knowledgeEntryNote {
 		return nil, invalid("entry: host or note")
@@ -224,7 +272,7 @@ func (d *Daemon) KnowledgeLog(ctx context.Context, req *connect.Request[v1.Knowl
 	}
 	var out *v1.KnowledgeLogResponse
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
-		resp, err := c.Mesh.KnowledgeLog(ctx, connect.NewRequest(&v1.KnowledgeLogRequest{Entry: entry, Name: name, Limit: int32(limit)}))
+		resp, err := c.Mesh.KnowledgeLog(ctx, connect.NewRequest(&v1.KnowledgeLogRequest{Entry: entry, Name: name, Limit: int32(limit), Kind: kind}))
 		if err != nil {
 			return err
 		}
@@ -237,18 +285,23 @@ func (d *Daemon) KnowledgeLog(ctx context.Context, req *connect.Request[v1.Knowl
 	if forwarded {
 		return connect.NewResponse(out), nil
 	}
-	rows, err := r.KnowledgeVersions(entry, name, limit+1) // one more: the diff of the oldest shown is against it
+	all, err := r.KnowledgeVersions(entry, name, 0)
 	if err != nil {
 		return nil, err
+	}
+	// What the caller's CLI may not be told, it may not read the history of either: the versions it may see, each
+	// compared with the nearest earlier one it may see.
+	var rows []store.KnowledgeVersionRow
+	for _, row := range all {
+		if kind == "" || logVisible(entry, row.Data, kind) {
+			rows = append(rows, row)
+		}
 	}
 	if len(rows) == 0 {
 		return nil, notFound("no versions of %s %q (an entry written before versions were kept has none until it changes)", entry, name)
 	}
 	out = &v1.KnowledgeLogResponse{}
 	for i, row := range rows {
-		if who.kind != "" && !logVisible(entry, row.Data, who.kind) {
-			continue // what its CLI may not be told, it may not read the history of either
-		}
 		if i == limit {
 			break
 		}
@@ -258,17 +311,21 @@ func (d *Daemon) KnowledgeLog(ctx context.Context, req *connect.Request[v1.Knowl
 			before = entryText(entry, rows[i+1].Data)
 		}
 		v.Diff = lineDiff(before, entryText(entry, row.Data))
+		var at *timestamppb.Timestamp
 		switch entry {
 		case knowledgeEntryHost:
 			h := &v1.KnowledgeHost{}
 			if proto.Unmarshal(row.Data, h) == nil {
-				v.Author = h.UpdatedBy
+				v.Author, at = h.UpdatedBy, h.UpdatedAt
 			}
 		default:
 			n := &v1.KnowledgeNote{}
 			if proto.Unmarshal(row.Data, n) == nil {
-				v.Author = n.UpdatedBy
+				v.Author, at = n.UpdatedBy, n.UpdatedAt
 			}
+		}
+		if at != nil && !row.Deleted {
+			v.At = at // when this text was written (a version recorded later, from before versions were kept, says so)
 		}
 		out.Versions = append(out.Versions, v)
 	}

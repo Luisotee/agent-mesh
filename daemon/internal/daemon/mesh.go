@@ -641,6 +641,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 			movedFrom, to.ParentId = to.ParentId, id
 		}
+		var cross bool         // a message to an agent of another run (checkSendScope)
 		var asked *collectRef  // the round this report answers, when it is a member's
 		var reporter *v1.Agent // the sender, when it is an agent reporting `done` to its parent (a single reviewer's answer is recorded)
 		var reTask string      // the task this report answers (a report to the sender's parent)
@@ -657,7 +658,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					reporter = self
 				}
 			}
-			if err := d.checkSendScope(t.Reader, self, to, req.Msg, t.Now()); err != nil {
+			if cross, err = d.checkSendScope(t.Reader, self, to, req.Msg); err != nil {
 				return err
 			}
 			// A report to its parent sent while a task or answer is unread would answer instructions the agent hasn't
@@ -744,7 +745,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		}
-		if !stopped(to) && !replan { // a follow-up round for a finished Claude worker: compacted before the message rings (a re-plan asks for none: it enters planning with its context, and `compact.*` applies when its plan is approved)
+		if !stopped(to) && !replan && !cross { // a message from another run is no follow-up round; a follow-up round for a finished Claude worker: compacted before the message rings (a re-plan asks for none: it enters planning with its context, and `compact.*` applies when its plan is approved)
 			if err := d.requestFollowupCompaction(t, to, req.Msg.Type, req.Msg.Body); err != nil {
 				return err
 			}
@@ -846,6 +847,11 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			self, serr := t.Reader.GetAgent(actor.Id)
 			if !IsAgent(actor.Class) || serr != nil || self.ParentId == "" || to.Id != self.ParentId {
 				return invalid("until only applies to a wait to your own parent (mesh send parent --type wait --until 45m)")
+			}
+		}
+		if cross {
+			if err := d.takeCrossRunSlot(actor.Id, t.Now()); err != nil {
+				return err
 			}
 		}
 		msg := &v1.Message{Id: ids.New("m", 10), RunId: to.RunId, From: actor, ToId: to.Id, ToName: to.Name,
