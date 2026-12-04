@@ -839,7 +839,10 @@ type AskRequest struct {
 	// The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
 	// models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
 	// Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
-	Question      string `protobuf:"bytes,21,opt,name=question,proto3" json:"question,omitempty"`
+	Question string `protobuf:"bytes,21,opt,name=question,proto3" json:"question,omitempty"`
+	// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+	// to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+	Run           string `protobuf:"bytes,23,opt,name=run,proto3" json:"run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1024,6 +1027,13 @@ func (x *AskRequest) GetProfile() string {
 func (x *AskRequest) GetQuestion() string {
 	if x != nil {
 		return x.Question
+	}
+	return ""
+}
+
+func (x *AskRequest) GetRun() string {
+	if x != nil {
+		return x.Run
 	}
 	return ""
 }
@@ -2341,7 +2351,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\n" +
 	"relay_step\x18\x19 \x01(\x05R\trelayStep\x12\x19\n" +
 	"\brelay_of\x18\x1a \x01(\tR\arelayOf\x12\x1a\n" +
-	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"\xb2\x04\n" +
+	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"\xc4\x04\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2367,7 +2377,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\bsecurity\x18\x16 \x01(\bR\bsecurity\x12\x1a\n" +
 	"\bcontinue\x18\x13 \x01(\bR\bcontinue\x12\x18\n" +
 	"\aprofile\x18\x14 \x01(\tR\aprofile\x12\x1a\n" +
-	"\bquestion\x18\x15 \x01(\tR\bquestion\"\xba\x01\n" +
+	"\bquestion\x18\x15 \x01(\tR\bquestion\x12\x10\n" +
+	"\x03run\x18\x17 \x01(\tR\x03run\"\xba\x01\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +

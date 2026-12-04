@@ -122,7 +122,10 @@ public interface MeshServiceClientInterface {
   public suspend fun deleteAgent(request: DeleteAgentRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteAgentResponse>
 
   /**
-   *  Store a message for an agent and ring its doorbell. An agent sends only to its parent or its children.
+   *  Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
+   *  executor; a root also starts a conversation with any agent of another open run of this host (a question, an answer
+   *  or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
+   *  it. A device sends to any agent.
    */
   public suspend fun sendMessage(request: SendMessageRequest, headers: Headers = emptyMap()): ResponseMessage<SendMessageResponse>
 
@@ -509,7 +512,8 @@ public interface MeshServiceClientInterface {
 
   /**
    *  Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
-   *  again; a round of reviewers is collected into one answers file and one message to you.
+   *  again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
+   *  run it names (`run`): the answer goes to that run's lead.
    */
   public suspend fun ask(request: AskRequest, headers: Headers = emptyMap()): ResponseMessage<AskResponse>
 
@@ -656,7 +660,8 @@ public interface MeshServiceClientInterface {
   public suspend fun knowledgeStatus(request: KnowledgeStatusRequest, headers: Headers = emptyMap()): ResponseMessage<KnowledgeStatusResponse>
 
   /**
-   *  Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+   *  Add or replace a host in the knowledge store (on the home host, through the link when it is another). A root or
+   *  worker that may be told the store may write it, as an agent: the entry shows who, and it reads as data to others.
    */
   public suspend fun setKnowledgeHost(request: SetKnowledgeHostRequest, headers: Headers = emptyMap()): ResponseMessage<SetKnowledgeHostResponse>
 
@@ -668,13 +673,22 @@ public interface MeshServiceClientInterface {
   public suspend fun deleteKnowledgeHost(request: DeleteKnowledgeHostRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteKnowledgeHostResponse>
 
   /**
-   *  Add or replace a note in the knowledge store.
-   *  A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
-   *  (`knowledgeCaller`); every other note is the user's or the setup agent's.
+   *  Add or replace a note in the knowledge store. A root or worker that may be told the store may write it (see
+   *  SetKnowledgeHost); an `audit-<host>` note is held to a smaller size.
    */
   public suspend fun setKnowledgeNote(request: SetKnowledgeNoteRequest, headers: Headers = emptyMap()): ResponseMessage<SetKnowledgeNoteResponse>
 
   public suspend fun deleteKnowledgeNote(request: DeleteKnowledgeNoteRequest, headers: Headers = emptyMap()): ResponseMessage<DeleteKnowledgeNoteResponse>
+
+  /**
+   *  The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
+   */
+  public suspend fun knowledgeLog(request: KnowledgeLogRequest, headers: Headers = emptyMap()): ResponseMessage<KnowledgeLogResponse>
+
+  /**
+   *  Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+   */
+  public suspend fun revertKnowledge(request: RevertKnowledgeRequest, headers: Headers = emptyMap()): ResponseMessage<RevertKnowledgeResponse>
 
   /**
    *  What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its

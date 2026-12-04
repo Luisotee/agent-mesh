@@ -791,6 +791,73 @@ public  final class SetKnowledgeHostRequest extends
     projects_.remove(index);
   }
 
+  public static final int BY_FIELD_NUMBER = 11;
+  private dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor by_;
+  /**
+   * <pre>
+   * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+   */
+  @java.lang.Override
+  public boolean hasBy() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getBy() {
+    return by_ == null ? dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.getDefaultInstance() : by_;
+  }
+  /**
+   * <pre>
+   * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+   */
+  private void setBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    by_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    if (by_ != null &&
+        by_ != dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.getDefaultInstance()) {
+      by_ =
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.newBuilder(by_).mergeFrom(value).buildPartial();
+    } else {
+      by_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+   */
+  private void clearBy() {
+    by_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SetKnowledgeHostRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1685,6 +1752,77 @@ public  final class SetKnowledgeHostRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+     */
+    @java.lang.Override
+    public boolean hasBy() {
+      return instance.hasBy();
+    }
+    /**
+     * <pre>
+     * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getBy() {
+      return instance.getBy();
+    }
+    /**
+     * <pre>
+     * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+     */
+    public Builder setBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+      copyOnWrite();
+      instance.setBy(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+     */
+    public Builder setBy(
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.Builder builderForValue) {
+      copyOnWrite();
+      instance.setBy(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+     */
+    public Builder mergeBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+      copyOnWrite();
+      instance.mergeBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+     */
+    public Builder clearBy() {  copyOnWrite();
+      instance.clearBy();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SetKnowledgeHostRequest)
   }
   @java.lang.Override
@@ -1714,10 +1852,12 @@ public  final class SetKnowledgeHostRequest extends
             "kinds_",
             "projects_",
             dev.agentmesh.gen.agentmesh.v1.KnowledgeProject.class,
+            "by_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0003\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u001b\b\u0208\t\u021a\n\u001b";
+              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0003\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0004\u0005\u0208\u0006\u0208\u0007\u001b\b\u0208\t\u021a" +
+              "\n\u001b\u000b\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -21,7 +21,9 @@ function preview(body: string): string {
 }
 
 function fromName(m: Message): string {
-  return m.from?.name || m.from?.id || 'someone'
+  const name = m.from?.name || m.from?.id || 'someone'
+  // An agent of another run: names repeat across runs, so say which.
+  return m.from?.runId && m.from.runId !== m.runId ? `${name} (run ${m.from.runId})` : name
 }
 
 function stamp(m: Message): string {

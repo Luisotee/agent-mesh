@@ -87,7 +87,7 @@ What holds it together:
 - **One mode** (`budget`, `balanced`, `quality`; `mesh mode`) per run, per project or as the host default steers the models, review tiers and reviewer slots toward saving or quality.
 - **A quota reserve** per vendor: nothing new starts on a quota window once it is 90% used, a worker that hits a limit moves to the next model of its tier, and a Usage and cost screen (apps) or `mesh usage` / `mesh cost` shows the windows, their pace and what each run spent. Details: [configuration.md](configuration.md).
 - **You can step in at any time:** type into an agent's terminal or chat (what you type overrides), switch its model (`mesh switch`, the composer's model picker), send it back to planning in the same conversation (`mesh send --type task --plan`), interrupt a turn, or rewind a Claude conversation to before one of its prompts.
-- **Use your own Claude Code session as the root** with `mesh adopt`, instead of a root the daemon starts.
+- **Use your own Claude Code session as the root** with `mesh adopt`, instead of a root the daemon starts. A lead (adopted or not) can write to an agent of another run or project on the same machine, `mesh send <run>/<name> --type question --body …`; that agent's workers can only reply.
 
 ## What you see while it works
 

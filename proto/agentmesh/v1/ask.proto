@@ -205,6 +205,9 @@ message AskRequest {
   // models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
   // Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
   string question = 21;
+  // The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+  // to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+  string run = 23;
 }
 
 message AskResponse {
