@@ -11,7 +11,7 @@ import { displayChord } from '@/keys'
 import type { HostRuntime } from '@/model'
 import { usePolled } from '@/polled'
 import { useKeys } from '@/hooks'
-import { quotaSections, quotaWorst, resetText, type QuotaLine } from '@/usage'
+import { quotaBars, quotaSections, resetText, type FooterBar, type QuotaLine, type QuotaTone } from '@/usage'
 import { VendorIcon } from './vendor-icon'
 import { AddHostDialog, RemoveHostDialog } from './host-dialogs'
 import { ActivityBell } from './activity-list'
@@ -92,7 +92,8 @@ function pickHost(app: ReturnType<typeof useApp>, hostId: string) {
   if (app.store.getState().hostId !== hostId) app.selectHost(hostId)
 }
 
-const toneOf = (r: QuotaLine): MeterTone => (r.used >= 100 ? 'over' : r.atReserve || r.reviewsOnly ? 'warn' : 'ok')
+const METER_TONE: Record<QuotaTone, MeterTone> = { ok: 'ok', ahead: 'warn', stop: 'over' }
+const PCT_TONE: Record<QuotaTone, string> = { ok: 'text-muted-foreground', ahead: 'font-semibold text-state-needs', stop: 'font-semibold text-destructive' }
 
 /** What a quota bar says in its tip: the window, how full, when it resets and where the host stops starting work. */
 const lineTip = (l: QuotaLine) =>
@@ -118,9 +119,11 @@ function resetWords(l: QuotaLine): string {
 }
 
 /**
- * One host's quota, a row per provider: its mark and name, one bar for its fullest window with a line at the reserve, and that
- * window's percent. Every window, its reset and the reserve are in the row's tip (and the bar's value text, for a screen
- * reader). Green, amber from the reserve on, red when used up; a click opens Usage and cost.
+ * One host's quota, a row per provider in use: its mark and name, then a thin bar for its five-hour window and one for its
+ * weekly window, each with its own percent (a provider with one window shows one). A tick on a bar is how far through its
+ * window it is, so a bar past its tick is ahead of pace; amber says the host sees it running ahead, red that it is near where the
+ * host starts nothing new. Every window, its reset and the reserve are in the row's tip (and each bar's value text, for a
+ * screen reader); a click opens Usage and cost.
  */
 function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
   const app = useApp()
@@ -131,9 +134,11 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
   // The first reading can take a while (agy's is read from its CLI): bars in its place, so the footer does not jump when it lands.
   if (!q && !usage.error) {
     return up ? (
-      <div role="status" aria-label={`Reading the quota${many ? ` of ${host.info.name}` : ''}`} className="mb-1 flex flex-col gap-1.5 px-1.5 py-1">
-        <Skeleton className="h-3 w-1/3" />
-        <Skeleton className="h-1.5 w-full" />
+      <div role="status" aria-label={`Reading the quota${many ? ` of ${host.info.name}` : ''}`} className="mb-1 flex items-center gap-2 px-1.5 py-1">
+        <Skeleton className="size-3.5 shrink-0 rounded-full" />
+        <Skeleton className="h-3 w-14 shrink-0" />
+        <Skeleton className="h-1 flex-1" />
+        <Skeleton className="h-1 flex-1" />
       </div>
     ) : null
   }
@@ -154,20 +159,33 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
       {many && <span className="text-xs font-medium text-muted-foreground">{host.info.name}</span>}
       <ul aria-label="Quota" className="flex flex-col gap-1">
         {q.sections.map((s) => {
-          const w = quotaWorst(s.lines)
-          const tone = toneOf(w)
+          const bars = quotaBars(s.lines)
           return (
             <Tip key={s.name} side="right" label={<div className="flex flex-col gap-0.5">{s.lines.map((l) => <span key={l.title} className={l.minor ? 'text-muted-foreground' : undefined}>{lineTip(l)}</span>)}</div>}>
-              <li className="grid grid-cols-[auto_5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 text-xs">
+              <li className="flex items-center gap-2 text-xs">
                 <VendorIcon vendor={s.vendor} decorative />
-                <span className="whitespace-nowrap text-muted-foreground">{s.name}</span>
-                <Meter label={`${s.name} ${w.label}`} valueText={s.lines.map(lineTip).join('; ')} value={w.used} tone={tone} mark={w.reserve} />
-                <span className={tone === 'ok' ? 'text-right tabular-nums text-muted-foreground' : 'text-right font-semibold tabular-nums text-state-needs'}>{Math.round(w.used)}%</span>
+                <span className="w-[3.25rem] shrink-0 truncate text-muted-foreground">{s.name.replace(/ Go$/, '')}</span>
+                <div className={`grid min-w-0 flex-1 gap-2 ${bars.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  {bars.map((b, i) => <QuotaBarCell key={i} name={s.name} bar={b} />)}
+                </div>
               </li>
             </Tip>
           )
         })}
       </ul>
     </button>
+  )
+}
+
+/** One window of a provider's row: its label, a thin bar with the pace tick, and its percent. */
+function QuotaBarCell({ name, bar }: { name: string; bar: FooterBar }) {
+  const { line: l, tone } = bar
+  const elapsed = l.elapsed > 0 && l.elapsed < 100 ? l.elapsed : undefined
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="shrink-0 text-muted-foreground">{bar.label.length > 4 ? <span className="inline-block max-w-8 truncate align-bottom">{bar.label}</span> : bar.label}</span>
+      <Meter thin className="flex-1" label={`${name} ${l.label}`} valueText={lineTip(l)} value={l.used} tone={METER_TONE[tone]} mark={elapsed} />
+      <span className={`w-8 shrink-0 text-right tabular-nums ${PCT_TONE[tone]}`}>{Math.round(l.used)}%</span>
+    </span>
   )
 }
