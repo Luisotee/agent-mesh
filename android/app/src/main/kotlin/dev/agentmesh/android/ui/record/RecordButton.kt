@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.agentmesh.android.record.AudioImport
 import dev.agentmesh.android.record.RecState
 import dev.agentmesh.android.record.RecordingHub
 import dev.agentmesh.android.record.RecordingService
@@ -77,6 +78,13 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
         title = ""
         asking = false
     }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        asking = false
+        if (uri != null) {
+            if (!AudioImport.start(context, hostId, uri, title)) RecordingHub.update { it.copy(error = "Something else is using the recorder: try again in a moment.") }
+            title = ""
+        }
+    }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         // The microphone is needed; the notification (the indicator) is asked for with it, and a refusal of it only hides the indicator.
         // The map holds only what was asked: the microphone may have been granted before (the composer's mic), so read it, and start whatever the notification answer was.
@@ -90,7 +98,8 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
             PulsingDot(MaterialTheme.colorScheme.error)
             Text(clock(now - rec.startedAt), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
         }
-        rec.phase == RecState.Phase.Finishing && mine -> Text("Sending…", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium)
+        rec.phase == RecState.Phase.Finishing && mine ->
+            Text(if (rec.importPercent >= 0) "Sending the file ${rec.importPercent}%" else "Sending…", Modifier.padding(horizontal = 8.dp).testTag("record-sending"), style = MaterialTheme.typography.labelMedium)
         else -> {
             val on = enabled && !RecordingHub.busy && !voice
             val tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (on) 1f else 0.38f)
@@ -121,16 +130,16 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
                     else permissions.launch(buildList { if (!mic) add(Manifest.permission.RECORD_AUDIO); if (!note) add(Manifest.permission.POST_NOTIFICATIONS) }.toTypedArray())
                 }, Modifier.testTag("record-start")) { Text("Start") }
             },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { picker.launch(arrayOf("audio/*", "video/mp4", "application/ogg")) }, Modifier.testTag("record-import")) { Text("Import a file") }
+                    TextButton(onClick = { asking = false }) { Text("Cancel") }
+                }
+            },
         )
     }
     // What went wrong, or the gap a failed upload left, once the recording is over.
-    val problem = when {
-        rec.phase != RecState.Phase.Idle || !mine -> ""
-        rec.error.isNotEmpty() -> rec.error
-        rec.failed > 0 -> "${rec.failed} part${if (rec.failed == 1) "" else "s"} of the recording could not be sent: its transcript has a gap there."
-        else -> ""
-    }
+    val problem = if (rec.phase != RecState.Phase.Idle || !mine) "" else RecordingService.problemText(rec.error, rec.failed)
     if (problem.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { RecordingHub.clearError() },

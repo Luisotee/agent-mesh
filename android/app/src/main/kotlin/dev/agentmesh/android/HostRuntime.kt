@@ -440,7 +440,10 @@ class HostRuntime(
             val slug = if (plain) kind else if (worker) dev.agentmesh.android.derive.draftSlug(msg) else "lead"
             val agent = api.spawn(
                 dev.agentmesh.android.net.SpawnSpec(runId, d.repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group),
-            ).agent
+            ).agent.let { made ->
+                // The chip's choice is stored with the agent once it exists; a refusal leaves the host's default, which the chip shows.
+                if (c.language.isEmpty()) made else runCatching { api.setLanguage(agent = made.id, language = c.language).agent }.getOrNull() ?: made
+            }
             started = true
             // A chat in the setup project is the setup agent, which has a run of its own: the one made for this try is empty.
             if (run != null && agent.runId.isNotEmpty() && agent.runId != run.id) runCatching { api.stopRun(run.id) }

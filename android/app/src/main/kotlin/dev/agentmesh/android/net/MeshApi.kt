@@ -164,7 +164,7 @@ val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
     "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
-    "transcribeAudio", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
+    "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
@@ -315,7 +315,16 @@ interface MeshApi {
     suspend fun addAttachment(agent: String, name: String, data: ByteArray): String
 
     /** A voice message's text from the host's transcription service ([TranscribeAudio]): [data] at most 10 MB, never stored by the host. */
-    suspend fun transcribeAudio(name: String, data: ByteArray): String = throw UnsupportedOperationException("transcribeAudio")
+    suspend fun transcribeAudio(name: String, data: ByteArray, language: String = "", agentId: String = "", runId: String = ""): String = throw UnsupportedOperationException("transcribeAudio")
+
+    /**
+     * Sets the language the user dictates in for a run ([runId]) or one agent ([agent]): an ISO code, `auto`, or empty to follow
+     * the next level up (the agent's run, then the host's `transcribe.dictation_language`). The host answers with an event.
+     */
+    suspend fun setLanguage(runId: String = "", agent: String = "", language: String): dev.agentmesh.gen.agentmesh.v1.SetLanguageResponse = throw UnsupportedOperationException("setLanguage")
+
+    /** One chunk (at most 10 MB) of an audio file imported into a recording; the last has the host cut it into segments. */
+    suspend fun addRecordingFile(id: String, track: RecordingTrack, name: String, offset: Long, data: ByteArray, last: Boolean) {}
 
     /** Starts a recording on the host ([StartRecording]); returns its id. Its segments follow as [addRecordingSegment]. */
     suspend fun startRecording(title: String, tracks: List<RecordingTrack>): String = throw UnsupportedOperationException("startRecording")
@@ -625,8 +634,21 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
                 .setData(com.google.protobuf.ByteString.copyFrom(data)).build(),
         ).ok().path
 
-    override suspend fun transcribeAudio(name: String, data: ByteArray): String =
-        slowService.transcribeAudio(TranscribeAudioRequest.newBuilder().setName(name).setData(com.google.protobuf.ByteString.copyFrom(data)).build()).ok().text
+    override suspend fun transcribeAudio(name: String, data: ByteArray, language: String, agentId: String, runId: String): String =
+        slowService.transcribeAudio(
+            TranscribeAudioRequest.newBuilder().setName(name).setData(com.google.protobuf.ByteString.copyFrom(data))
+                .setLanguage(language).setAgentId(agentId).setRunId(runId).build(),
+        ).ok().text
+
+    override suspend fun setLanguage(runId: String, agent: String, language: String): dev.agentmesh.gen.agentmesh.v1.SetLanguageResponse =
+        service.setLanguage(dev.agentmesh.gen.agentmesh.v1.SetLanguageRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setAgent(agent).setLanguage(language).build()).ok()
+
+    override suspend fun addRecordingFile(id: String, track: RecordingTrack, name: String, offset: Long, data: ByteArray, last: Boolean) {
+        slowService.addRecordingFile(
+            dev.agentmesh.gen.agentmesh.v1.AddRecordingFileRequest.newBuilder().setMeta(newMeta(ttlMs = 9 * 60_000L)).setId(id).setTrack(track).setName(name)
+                .setOffset(offset).setData(com.google.protobuf.ByteString.copyFrom(data)).setLast(last).build(),
+        ).ok()
+    }
 
     override suspend fun startRecording(title: String, tracks: List<RecordingTrack>): String =
         service.startRecording(StartRecordingRequest.newBuilder().setMeta(newMeta()).setTitle(title).addAllTracks(tracks).build()).ok().recording.id

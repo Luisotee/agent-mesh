@@ -280,6 +280,9 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         Event.PayloadCase.MODE_CHANGED -> if (e.modeChanged.repo.isEmpty()) s.runs[e.runId]?.let { r ->
             next.copy(runs = s.runs + (r.id to r.toBuilder().setMode(e.modeChanged.mode).build()))
         } ?: next else next.copy(modeEpoch = s.modeEpoch + 1)
+        // The language the user dictates in (`mesh language`): for one agent when the event names it, else for the run.
+        Event.PayloadCase.LANGUAGE_CHANGED -> if (e.agentId.isNotEmpty()) next.withAgent(e.agentId) { it.setLanguage(e.languageChanged.language) }
+        else s.runs[e.runId]?.let { r -> next.copy(runs = s.runs + (r.id to r.toBuilder().setLanguage(e.languageChanged.language).build())) } ?: next
         // What an agent is for (`mesh about`, or derived from its plan or task): its row in the tree and its header show it.
         Event.PayloadCase.AGENT_ABOUT_CHANGED -> next.withAgent(e.agentId) {
             it.setAbout(e.agentAboutChanged.about).setAboutSource(e.agentAboutChanged.source)
