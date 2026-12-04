@@ -84,7 +84,7 @@ The Android app shows the same run: what waits on you, the plan to approve, the 
 <img src="docs/media/android-drawer.png" width="230" alt="Android: the drawer, with the projects, the agents and the quota bars of Claude and agy">
 </p>
 
-<sub>Taken on a phone against a throwaway daemon with a made-up run (`desktop/scripts/shots.sh`, `android/README.md` "Pictures for the README"); framed versions for sharing are in [`docs/media/promo/`](docs/media/promo/).</sub>
+<sub>Taken on a phone against a throwaway daemon with a made-up run (`pnpm shots`, `android/README.md` "Pictures for the README"); framed versions for sharing are in [`docs/media/promo/`](docs/media/promo/).</sub>
 
 Both apps are built from their folders (`desktop/README.md`, `android/README.md`): a deb, an AppImage, a Windows installer and zip (unsigned, so SmartScreen warns on the first run), and an Android APK. [`docs/releases.md`](docs/releases.md) has the runbook.
 
