@@ -150,7 +150,7 @@ func unreadBlocking(r store.Reader, root *v1.Agent) ([]*v1.Message, error) {
 	}
 	var out []*v1.Message
 	for _, m := range mail {
-		if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN || m.Type == v1.MessageType_MESSAGE_TYPE_QUESTION {
+		if !foreignMsg(m) && (m.Type == v1.MessageType_MESSAGE_TYPE_PLAN || m.Type == v1.MessageType_MESSAGE_TYPE_QUESTION) {
 			out = append(out, m)
 		}
 	}

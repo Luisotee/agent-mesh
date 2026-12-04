@@ -110,6 +110,9 @@ func (d *Daemon) ListAgentWaits(ctx context.Context, req *connect.Request[v1.Lis
 func waitFrom(a *v1.Agent, parent string, msgs []*v1.Message, now time.Time, waitMax, unseen time.Duration, woke func(wait time.Time) bool) *v1.AgentWait {
 	for i := len(msgs) - 1; i >= 0; i-- {
 		m := msgs[i]
+		if foreignMsg(m) {
+			continue // another run's message is data: it ends no wait of this run
+		}
 		switch {
 		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER):
 			// What it was told last: nothing it sent before this is still open.
