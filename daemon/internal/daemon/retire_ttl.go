@@ -51,30 +51,74 @@ func (d *Daemon) retiredAt(ctx context.Context, cache retiredTimes, a *v1.Agent)
 	return t
 }
 
-// archiveRetiredPass archives the retired workers and roots older than their settings. A refusal is the work it protects: it is
+// archiveRetiredPass archives the retired workers and roots older than their settings (a closed run's sooner). A refusal is the work it protects: it is
 // skipped, and told once per agent in the log.
 func (d *Daemon) archiveRetiredPass(ctx context.Context) { d.archiveRetiredAt(ctx, d.now()) }
 
 // archiveRetiredAt is the pass as of a time (a test moves it).
 func (d *Daemon) archiveRetiredAt(ctx context.Context, now time.Time) {
-	workerHours, err := d.settingInt(d.store.Read(ctx), "retired.archive_after_hours")
-	if err != nil {
-		workerHours = 0
-	}
-	leadHours, err := d.settingInt(d.store.Read(ctx), "retired.archive_after_hours_lead")
-	if err != nil {
-		leadHours = 0
-	}
-	if workerHours <= 0 && leadHours <= 0 {
-		return
-	}
-	agents, err := d.store.Read(ctx).AllAgents()
-	if err != nil {
+	due := d.dueArchives(ctx, now)
+	if len(due) == 0 {
 		return
 	}
 	actx := auth.WithActor(ctx, &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_DEVICE, Id: "retire-ttl", Name: "mesh"})
-	times := retiredTimes{}
 	archived, kept := 0, 0
+	for _, du := range due {
+		if ctx.Err() != nil {
+			break
+		}
+		if d.tryArchive(actx, du.agent) {
+			archived++
+			d.log.Info("archived a retired agent", "agent", du.agent.Name, "after_hours", du.hours)
+		} else {
+			kept++
+		}
+	}
+	if archived+kept > 0 {
+		d.log.Info("retired agents' worktrees", "archived", archived, "kept", kept)
+	}
+}
+
+// dueArchive is a retired agent whose worktree is due to go, and the wait that made it due.
+type dueArchive struct {
+	agent *v1.Agent
+	hours int
+}
+
+// dueArchives lists the retired workers and roots whose wait is over: `retired.archive_after_hours` (workers) or
+// `retired.archive_after_hours_lead` (roots), or `housekeeping.closed_run_worktree_hours` when it is shorter and the agent's run
+// is closed.
+func (d *Daemon) dueArchives(ctx context.Context, now time.Time) []dueArchive {
+	r := d.store.Read(ctx)
+	workerHours, err := d.settingInt(r, "retired.archive_after_hours")
+	if err != nil {
+		workerHours = 0
+	}
+	leadHours, err := d.settingInt(r, "retired.archive_after_hours_lead")
+	if err != nil {
+		leadHours = 0
+	}
+	closedHours, err := d.settingInt(r, "housekeeping.closed_run_worktree_hours")
+	if err != nil {
+		closedHours = 0
+	}
+	if workerHours <= 0 && leadHours <= 0 && closedHours <= 0 {
+		return nil
+	}
+	agents, err := r.AllAgents()
+	if err != nil {
+		return nil
+	}
+	closed := map[string]bool{}
+	if closedHours > 0 {
+		if runs, err := r.ListRuns(true); err == nil {
+			for _, run := range runs {
+				closed[run.Id] = run.Status == v1.RunStatus_RUN_STATUS_CLOSED
+			}
+		}
+	}
+	times := retiredTimes{}
+	var due []dueArchive
 	for _, a := range agents {
 		if ctx.Err() != nil {
 			break
@@ -87,6 +131,9 @@ func (d *Daemon) archiveRetiredAt(ctx context.Context, now time.Time) {
 		default:
 			continue // an asker's or reviewer's goes at once (archiveReadOnlyPass)
 		}
+		if closed[a.RunId] && closedHours > 0 && (hours <= 0 || closedHours < hours) {
+			hours = closedHours
+		}
 		cutoff := now.Add(-time.Duration(hours) * time.Hour)
 		if hours <= 0 || a.State != v1.AgentState_AGENT_STATE_RETIRED || a.Archived || a.PendingReopen != nil ||
 			a.LastActivity.AsTime().After(cutoff) || !d.ownWorktree(a) {
@@ -95,16 +142,9 @@ func (d *Daemon) archiveRetiredAt(ctx context.Context, now time.Time) {
 		if d.retiredAt(ctx, times, a).After(cutoff) {
 			continue
 		}
-		if d.tryArchive(actx, a) {
-			archived++
-			d.log.Info("archived a retired agent", "agent", a.Name, "after_hours", hours)
-		} else {
-			kept++
-		}
+		due = append(due, dueArchive{agent: a, hours: hours})
 	}
-	if archived+kept > 0 {
-		d.log.Info("retired agents' worktrees", "archived", archived, "kept", kept)
-	}
+	return due
 }
 
 // archiveReadOnlyPass removes the worktree of every retired asker and reviewer as soon as it is retired: it reads only and
