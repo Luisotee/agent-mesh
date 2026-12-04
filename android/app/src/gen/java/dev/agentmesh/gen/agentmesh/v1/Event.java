@@ -73,6 +73,7 @@ public  final class Event extends
     SECRET_CHANGED(50),
     DEPLOYED(51),
     AGENTS_DELETED(52),
+    LANGUAGE_CHANGED(53),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -131,6 +132,7 @@ public  final class Event extends
         case 50: return SECRET_CHANGED;
         case 51: return DEPLOYED;
         case 52: return AGENTS_DELETED;
+        case 53: return LANGUAGE_CHANGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2645,6 +2647,56 @@ public  final class Event extends
    */
   private void clearAgentsDeleted() {
     if (payloadCase_ == 52) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int LANGUAGE_CHANGED_FIELD_NUMBER = 53;
+  /**
+   * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasLanguageChanged() {
+    return payloadCase_ == 53;
+  }
+  /**
+   * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.LanguageChanged getLanguageChanged() {
+    if (payloadCase_ == 53) {
+       return (dev.agentmesh.gen.agentmesh.v1.LanguageChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.LanguageChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+   */
+  private void setLanguageChanged(dev.agentmesh.gen.agentmesh.v1.LanguageChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 53;
+  }
+  /**
+   * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+   */
+  private void mergeLanguageChanged(dev.agentmesh.gen.agentmesh.v1.LanguageChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 53 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.LanguageChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.LanguageChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.LanguageChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 53;
+  }
+  /**
+   * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+   */
+  private void clearLanguageChanged() {
+    if (payloadCase_ == 53) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -5190,6 +5242,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasLanguageChanged() {
+      return instance.hasLanguageChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.LanguageChanged getLanguageChanged() {
+      return instance.getLanguageChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+     */
+    public Builder setLanguageChanged(dev.agentmesh.gen.agentmesh.v1.LanguageChanged value) {
+      copyOnWrite();
+      instance.setLanguageChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+     */
+    public Builder setLanguageChanged(
+        dev.agentmesh.gen.agentmesh.v1.LanguageChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLanguageChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+     */
+    public Builder mergeLanguageChanged(dev.agentmesh.gen.agentmesh.v1.LanguageChanged value) {
+      copyOnWrite();
+      instance.mergeLanguageChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.LanguageChanged language_changed = 53 [json_name = "languageChanged"];</code>
+     */
+    public Builder clearLanguageChanged() {
+      copyOnWrite();
+      instance.clearLanguageChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -5259,16 +5359,17 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.SecretChanged.class,
             dev.agentmesh.gen.agentmesh.v1.Deployed.class,
             dev.agentmesh.gen.agentmesh.v1.AgentsDeleted.class,
+            dev.agentmesh.gen.agentmesh.v1.LanguageChanged.class,
           };
           java.lang.String info =
-              "\u00002\u0001\u0001\u000142\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u00003\u0001\u0001\u000153\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
               "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
-              "4<\u0000";
+              "4<\u00005<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

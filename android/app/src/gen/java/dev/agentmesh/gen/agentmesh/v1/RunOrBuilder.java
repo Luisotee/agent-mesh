@@ -201,4 +201,28 @@ public interface RunOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleSourceBytes();
+
+  /**
+   * <pre>
+   * The language the user speaks to this run's agents when they dictate (an ISO-639-1 code such as `pt`, or `auto` to
+   * let the service detect it); empty follows the host's `transcribe.dictation_language`. An agent's own `language`
+   * wins over it (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 14 [json_name = "language"];</code>
+   * @return The language.
+   */
+  java.lang.String getLanguage();
+  /**
+   * <pre>
+   * The language the user speaks to this run's agents when they dictate (an ISO-639-1 code such as `pt`, or `auto` to
+   * let the service detect it); empty follows the host's `transcribe.dictation_language`. An agent's own `language`
+   * wins over it (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 14 [json_name = "language"];</code>
+   * @return The bytes for language.
+   */
+  com.google.protobuf.ByteString
+      getLanguageBytes();
 }

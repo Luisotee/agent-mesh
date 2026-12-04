@@ -3,6 +3,7 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,6 +50,7 @@ type spokenSegment struct {
 	End          float64 `json:"end"`
 	Text         string  `json:"text"`
 	NoSpeechProb float64 `json:"no_speech_prob"`
+	Speaker      string  `json:"speaker,omitempty"` // when the service told the speakers apart
 }
 
 // spoken is what a service heard.
@@ -56,6 +58,25 @@ type spoken struct {
 	Text     string          `json:"text"`
 	Language string          `json:"language"`
 	Segments []spokenSegment `json:"segments"`
+	// Note says why diarization was asked for and not done (empty when it was done, or not asked for).
+	Note string `json:"note,omitempty"`
+}
+
+// transcribeOpts is what one request asks beyond the audio.
+type transcribeOpts struct {
+	// language is the language of this request when langSet: a code, or "auto" for the service to detect it. Without
+	// langSet the `transcribe.language` setting (the recordings' language) applies.
+	language string
+	langSet  bool
+	// diarize asks the service to tell the speakers apart; clips are speakers already heard (at most four).
+	diarize bool
+	clips   []speakerClip
+}
+
+// speakerClip is a short clip of one speaker (label, wav bytes) that keeps a label across segments.
+type speakerClip struct {
+	label string
+	data  []byte
 }
 
 // transcribeTarget is where one request goes: the endpoint, the model and the key (empty for none).
@@ -64,6 +85,9 @@ type transcribeTarget struct {
 	model    string
 	key      []byte
 	language string
+	// diarizeModel is the model that separates speakers ("" when the host has none or its provider cannot).
+	diarizeModel string
+	diarizeWhy   string // why there is none, when diarization was asked for
 }
 
 var audioExt = map[string]string{".webm": "audio/webm", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4",
@@ -91,7 +115,7 @@ func fileExt(name string) string {
 // transcribeConfig reads the settings into a target. The key is opened only here: only the knowledge home holds
 // secrets, so another host never gets this far with a key set (`transcribe` forwards to the home first); the refusal
 // is the guard that never sends without one.
-func (d *Daemon) transcribeConfig(ctx context.Context, r store.Reader) (*transcribeTarget, error) {
+func (d *Daemon) transcribeConfig(ctx context.Context, r store.Reader, opts transcribeOpts) (*transcribeTarget, error) {
 	provider, err := d.settingString(r, "transcribe.provider")
 	if err != nil {
 		return nil, err
@@ -118,9 +142,23 @@ func (d *Daemon) transcribeConfig(ctx context.Context, r store.Reader) (*transcr
 	if m, _ := d.settingString(r, "transcribe.model"); strings.TrimSpace(m) != "" {
 		t.model = strings.TrimSpace(m)
 	}
-	l, _ := d.settingString(r, "transcribe.language")
+	l := opts.language
+	if !opts.langSet {
+		l, _ = d.settingString(r, "transcribe.language")
+	}
 	if l = strings.ToLower(strings.TrimSpace(l)); l != "" && l != "auto" {
 		t.language = l
+	}
+	if opts.diarize {
+		dm, _ := d.settingString(r, "transcribe.diarize_model")
+		switch dm = strings.TrimSpace(dm); {
+		case dm == "":
+			t.diarizeWhy = "diarization is off: transcribe.diarize_model is empty"
+		case provider == "groq":
+			t.diarizeWhy = "diarization is not available: Groq's models cannot tell speakers apart (use `openai` or a `custom` server for transcribe.diarize_model " + dm + ")"
+		default:
+			t.diarizeModel = dm
+		}
 	}
 	if name, _ := d.settingString(r, "transcribe.key_secret"); strings.TrimSpace(name) != "" {
 		name = strings.TrimSpace(name)
@@ -145,7 +183,7 @@ func (d *Daemon) transcribeConfig(ctx context.Context, r store.Reader) (*transcr
 }
 
 // transcribe sends audio to the service and returns what it heard. The key stays out of every error text.
-func (d *Daemon) transcribe(ctx context.Context, name string, data []byte) (*spoken, error) {
+func (d *Daemon) transcribe(ctx context.Context, name string, data []byte, opts transcribeOpts) (*spoken, error) {
 	if len(data) == 0 {
 		return nil, invalid("the audio is empty")
 	}
@@ -157,20 +195,47 @@ func (d *Daemon) transcribe(ctx context.Context, name string, data []byte) (*spo
 		if local, h, err := d.knowledgeHome(r); err != nil {
 			return nil, err
 		} else if !local {
-			return d.forwardTranscribe(ctx, h, name, data) // name is the audio's file name: never the key's name
+			if !opts.langSet { // the home answers with its own dictation language for a request without one
+				l, _ := d.settingString(r, "transcribe.language")
+				if l = strings.ToLower(strings.TrimSpace(l)); l == "" {
+					l = "auto"
+				}
+				opts.language, opts.langSet = l, true
+			}
+			return d.forwardTranscribe(ctx, h, name, data, opts) // name is the audio's file name: never the key's name
 		}
 	}
-	t, err := d.transcribeConfig(ctx, r)
+	t, err := d.transcribeConfig(ctx, r, opts)
 	if err != nil {
 		return nil, err
 	}
-	out, status, err := transcribeOnce(ctx, t, name, data, "verbose_json")
-	if err != nil && status == http.StatusBadRequest {
-		// A server that has no verbose_json (some local ones) is asked again for the plain answer: no timings.
-		out, _, err = transcribeOnce(ctx, t, name, data, "json")
+	var out *spoken
+	var status int
+	note := ""
+	if t.diarizeModel != "" {
+		out, status, err = transcribeOnce(ctx, t, name, data, "diarized_json", opts.clips)
+		if err != nil && (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity || status == http.StatusNotFound) {
+			// A server that does not know the model or the format: the plain transcript, with the reason.
+			note = "diarization failed, so this part is not separated: " + errText(err)
+			out = nil
+		}
+		if err != nil && note == "" {
+			return nil, err
+		}
+	} else {
+		note = t.diarizeWhy
 	}
-	if err != nil {
-		return nil, err
+	if out == nil {
+		t.diarizeModel = ""
+		out, status, err = transcribeOnce(ctx, t, name, data, "verbose_json", nil)
+		if err != nil && status == http.StatusBadRequest {
+			// A server that has no verbose_json (some local ones) is asked again for the plain answer: no timings.
+			out, _, err = transcribeOnce(ctx, t, name, data, "json", nil)
+		}
+		if err != nil {
+			return nil, err
+		}
+		out.Note = note
 	}
 	out.Text = strings.TrimSpace(out.Text)
 	if out.Language == "" {
@@ -192,7 +257,7 @@ const refusedHeader = "Mesh-Refused-By-Service"
 // make the home send any secret of its own to any address; the home also refuses the call unless this host is marked
 // as owned there (`knowledgeCaller`). The call is bounded as `forwardSudo` is: a dial of 30 s, then two requests of
 // the service (verbose_json, then json) and a margin.
-func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string, data []byte) (*spoken, error) {
+func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string, data []byte, opts transcribeOpts) (*spoken, error) {
 	// A link that does not answer is Unavailable, as a service that does not answer is, so a recording's segment is
 	// tried again; the text is knowledgeUnreachable's.
 	unreachable := func(cause error) error {
@@ -216,7 +281,11 @@ func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string,
 	defer c.HTTP.CloseIdleConnections()
 	cctx, cancel := context.WithTimeout(ctx, 2*transcribeTimeout+forwardWaitMargin)
 	defer cancel()
-	resp, err := c.Mesh.TranscribeAudio(cctx, connect.NewRequest(&v1.TranscribeAudioRequest{Name: name, Data: data}))
+	req := &v1.TranscribeAudioRequest{Name: name, Data: data, Language: opts.language, Diarize: opts.diarize}
+	for _, c := range opts.clips {
+		req.Speakers = append(req.Speakers, &v1.SpeakerClip{Label: c.label, Name: c.label, Data: c.data})
+	}
+	resp, err := c.Mesh.TranscribeAudio(cctx, connect.NewRequest(req))
 	if err != nil {
 		var ce *connect.Error
 		if !errors.As(err, &ce) {
@@ -236,15 +305,15 @@ func (d *Daemon) forwardTranscribe(ctx context.Context, h *v1.Host, name string,
 		return nil, connect.NewError(ce.Code(), wrapped)
 	}
 	d.kstate.seen(d.now())
-	out := &spoken{Text: resp.Msg.Text, Language: resp.Msg.Language}
+	out := &spoken{Text: resp.Msg.Text, Language: resp.Msg.Language, Note: resp.Msg.DiarizationNote}
 	for _, s := range resp.Msg.Segments {
-		out.Segments = append(out.Segments, spokenSegment{Start: s.Start, End: s.End, Text: s.Text, NoSpeechProb: s.NoSpeechProb})
+		out.Segments = append(out.Segments, spokenSegment{Start: s.Start, End: s.End, Text: s.Text, NoSpeechProb: s.NoSpeechProb, Speaker: s.Speaker})
 	}
 	return out, nil
 }
 
 // transcribeOnce makes one request and returns the HTTP status with an error for a non-200.
-func transcribeOnce(ctx context.Context, t *transcribeTarget, name string, data []byte, format string) (*spoken, int, error) {
+func transcribeOnce(ctx context.Context, t *transcribeTarget, name string, data []byte, format string, clips []speakerClip) (*spoken, int, error) {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	file := audioName(name)
@@ -258,7 +327,19 @@ func transcribeOnce(ctx context.Context, t *transcribeTarget, name string, data 
 	if _, err := part.Write(data); err != nil {
 		return nil, 0, err
 	}
-	fields := [][2]string{{"model", t.model}, {"response_format", format}, {"temperature", "0"}}
+	model := t.model
+	if t.diarizeModel != "" {
+		model = t.diarizeModel
+	}
+	fields := [][2]string{{"model", model}, {"response_format", format}, {"temperature", "0"}}
+	if t.diarizeModel != "" {
+		// A diarizing model needs chunking over 30 s; the clips are the speakers of the segments before this one.
+		fields = append(fields, [2]string{"chunking_strategy", "auto"})
+		for _, c := range clips {
+			fields = append(fields, [2]string{"known_speaker_names[]", c.label},
+				[2]string{"known_speaker_references[]", "data:audio/wav;base64," + base64.StdEncoding.EncodeToString(c.data)})
+		}
+	}
 	if t.language != "" {
 		fields = append(fields, [2]string{"language", t.language})
 	}
@@ -327,7 +408,18 @@ func (d *Daemon) TranscribeAudio(ctx context.Context, req *connect.Request[v1.Tr
 			return nil, err
 		}
 	}
-	res, err := d.transcribe(ctx, req.Msg.Name, req.Msg.Data)
+	opts := transcribeOpts{diarize: req.Msg.Diarize}
+	for _, c := range req.Msg.Speakers {
+		if len(opts.clips) < 4 && len(c.Data) > 0 && len(c.Data) <= maxVoiceAudio {
+			opts.clips = append(opts.clips, speakerClip{label: c.Label, data: c.Data})
+		}
+	}
+	lang, err := d.dictationLanguage(ctx, req.Msg)
+	if err != nil {
+		return nil, err
+	}
+	opts.language, opts.langSet = lang, true
+	res, err := d.transcribe(ctx, req.Msg.Name, req.Msg.Data, opts)
 	if err != nil {
 		var ce *connect.Error
 		var refused *refusedByService
@@ -336,9 +428,9 @@ func (d *Daemon) TranscribeAudio(ctx context.Context, req *connect.Request[v1.Tr
 		}
 		return nil, err
 	}
-	out := &v1.TranscribeAudioResponse{Text: res.Text, Language: res.Language}
+	out := &v1.TranscribeAudioResponse{Text: res.Text, Language: res.Language, DiarizationNote: res.Note}
 	for _, s := range res.Segments {
-		out.Segments = append(out.Segments, &v1.TranscribedSegment{Start: s.Start, End: s.End, Text: s.Text, NoSpeechProb: s.NoSpeechProb})
+		out.Segments = append(out.Segments, &v1.TranscribedSegment{Start: s.Start, End: s.End, Text: s.Text, NoSpeechProb: s.NoSpeechProb, Speaker: s.Speaker})
 	}
 	return connect.NewResponse(out), nil
 }

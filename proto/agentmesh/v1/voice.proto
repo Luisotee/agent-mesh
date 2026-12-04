@@ -16,6 +16,26 @@ message TranscribeAudioRequest {
   string name = 1;
   // The audio itself, at most 10 MB. It is never stored: it is sent to the transcription service and dropped.
   bytes data = 2;
+  // The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+  // user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+  // unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+  string language = 3;
+  // The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+  string agent_id = 4;
+  string run_id = 5;
+  // Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+  // stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+  bool diarize = 6;
+  // Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+  // piece as in the last one. Only used with `diarize`.
+  repeated SpeakerClip speakers = 7;
+}
+
+// A short clip of one speaker, to keep a label the same from one segment of a recording to the next.
+message SpeakerClip {
+  string label = 1;
+  string name = 2;
+  bytes data = 3;
 }
 
 message TranscribeAudioResponse {
@@ -27,6 +47,8 @@ message TranscribeAudioResponse {
   // What the service timed, in order. A host that is not the knowledge home gets them back from the home to keep a
   // recording's timings and no-speech marks; empty when the service sent none.
   repeated TranscribedSegment segments = 3;
+  // Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+  string diarization_note = 4;
 }
 
 // One stretch of speech a transcription service timed.
@@ -37,6 +59,8 @@ message TranscribedSegment {
   string text = 3;
   // The service's chance that the stretch holds no speech, 0 to 1 (0 when it sends none).
   double no_speech_prob = 4;
+  // Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+  string speaker = 5;
 }
 
 // Which side of a conversation a track holds.
@@ -151,4 +175,42 @@ message ReopenRecordingRequest {
 message ReopenRecordingResponse {
   string run_id = 1;
   string agent_id = 2;
+}
+
+message AddRecordingFileRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+  // Which track the file is (a recorded call: mic or system); empty is mixed.
+  RecordingTrack track = 3;
+  // The file's name, for its extension (webm, ogg, m4a, mp3, wav, flac or mp4).
+  string name = 4;
+  // Where `data` starts in the file, in bytes. A chunk sent again (a lost answer) replaces what follows its offset; an
+  // offset past the bytes received is refused, with the number received in the message.
+  int64 offset = 5;
+  // At most 10 MB of the file.
+  bytes data = 6;
+  // The last chunk: the host cuts the file into segments of ten minutes (with ffmpeg; a file of at most 10 MB the
+  // service reads is one segment without it) and has them transcribed.
+  bool last = 7;
+}
+
+message AddRecordingFileResponse {
+  Recording recording = 1;
+  // The bytes received so far.
+  int64 received = 2;
+}
+
+message NameRecordingSpeakersRequest {
+  RequestMeta meta = 1;
+  // The run the recording's agent was opened in.
+  string run_id = 2;
+  // Each label of the transcript (`Speaker A`, `Them`) to the name to write in its place.
+  map<string, string> names = 3;
+}
+
+message NameRecordingSpeakersResponse {
+  // The speakers of the transcript now, as its header lists them.
+  repeated string speakers = 1;
+  // The transcript file that was rewritten.
+  string path = 2;
 }

@@ -48,6 +48,7 @@ public  final class Agent extends
     observedModel_ = "";
     observedEffort_ = "";
     title_ = "";
+    language_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3479,6 +3480,78 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     title_ = value.toStringUtf8();
+
+  }
+
+  public static final int LANGUAGE_FIELD_NUMBER = 59;
+  private java.lang.String language_;
+  /**
+   * <pre>
+   * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+   * `transcribe.dictation_language` (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 59 [json_name = "language"];</code>
+   * @return The language.
+   */
+  @java.lang.Override
+  public java.lang.String getLanguage() {
+    return language_;
+  }
+  /**
+   * <pre>
+   * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+   * `transcribe.dictation_language` (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 59 [json_name = "language"];</code>
+   * @return The bytes for language.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLanguageBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(language_);
+  }
+  /**
+   * <pre>
+   * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+   * `transcribe.dictation_language` (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 59 [json_name = "language"];</code>
+   * @param value The language to set.
+   */
+  private void setLanguage(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    language_ = value;
+  }
+  /**
+   * <pre>
+   * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+   * `transcribe.dictation_language` (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 59 [json_name = "language"];</code>
+   */
+  private void clearLanguage() {
+
+    language_ = getDefaultInstance().getLanguage();
+  }
+  /**
+   * <pre>
+   * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+   * `transcribe.dictation_language` (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 59 [json_name = "language"];</code>
+   * @param value The bytes for language to set.
+   */
+  private void setLanguageBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    language_ = value.toStringUtf8();
 
   }
 
@@ -7126,6 +7199,80 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+     * `transcribe.dictation_language` (`SetLanguage`).
+     * </pre>
+     *
+     * <code>string language = 59 [json_name = "language"];</code>
+     * @return The language.
+     */
+    @java.lang.Override
+    public java.lang.String getLanguage() {
+      return instance.getLanguage();
+    }
+    /**
+     * <pre>
+     * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+     * `transcribe.dictation_language` (`SetLanguage`).
+     * </pre>
+     *
+     * <code>string language = 59 [json_name = "language"];</code>
+     * @return The bytes for language.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLanguageBytes() {
+      return instance.getLanguageBytes();
+    }
+    /**
+     * <pre>
+     * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+     * `transcribe.dictation_language` (`SetLanguage`).
+     * </pre>
+     *
+     * <code>string language = 59 [json_name = "language"];</code>
+     * @param value The language to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLanguage(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLanguage(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+     * `transcribe.dictation_language` (`SetLanguage`).
+     * </pre>
+     *
+     * <code>string language = 59 [json_name = "language"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLanguage() {
+      copyOnWrite();
+      instance.clearLanguage();
+      return this;
+    }
+    /**
+     * <pre>
+     * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+     * `transcribe.dictation_language` (`SetLanguage`).
+     * </pre>
+     *
+     * <code>string language = 59 [json_name = "language"];</code>
+     * @param value The bytes for language to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLanguageBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLanguageBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -7201,16 +7348,17 @@ public  final class Agent extends
             "observedModel_",
             "observedEffort_",
             "title_",
+            "language_",
           };
           java.lang.String info =
-              "\u0000:\u0000\u0001\u0001::\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000;\u0000\u0001\u0001;;\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208";
+              "7\u00078\u02089\u0208:\u0208;\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

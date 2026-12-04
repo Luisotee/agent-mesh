@@ -779,6 +779,7 @@ private fun PromptComposer(
                 Icon(Icons.Default.Add, "Attach a file")
             }
             ModelChip(runtime, agent, canChange = why.isEmpty(), modifier = Modifier.widthIn(max = 190.dp))
+            DictationLanguage(runtime, agent, enabled = why.isEmpty() && connected)
             Box(Modifier.weight(1f))
             ContextMeterBar(runtime, agent)
         }
@@ -814,7 +815,7 @@ private fun PromptComposer(
             trailing = {
                 // WhatsApp-style: the right-hand button is the mic while there is nothing to send, Send once there is.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    VoiceButton(runtime, enabled = why.isEmpty() && connected, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }, yieldToSend = !blank)
+                    VoiceButton(runtime, enabled = why.isEmpty() && connected, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }, yieldToSend = !blank)
                     if (asStop) IconButton(onClick = ::stop, enabled = !stopping && connected, modifier = Modifier.testTag("stop")) { Box(Modifier.size(16.dp).background(androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)).semantics { contentDescription = "Stop the agent" }) }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     if (nowFirst) TextButton(onClick = { send(now = false) }, Modifier.testTag("queue").semantics { contentDescription = "Queue: send when its turn ends" }) { Text("Later") }

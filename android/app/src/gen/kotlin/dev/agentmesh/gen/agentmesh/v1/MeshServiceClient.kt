@@ -1083,6 +1083,52 @@ public class MeshServiceClient(
 
 
   /**
+   *  Add a whole audio file (a meeting recorded elsewhere) to a recording in chunks; the last chunk has the host cut
+   *  it into ten-minute segments with ffmpeg and send them through the same transcription as a live recording.
+   */
+  override suspend fun addRecordingFile(request: AddRecordingFileRequest, headers: Headers): ResponseMessage<AddRecordingFileResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/AddRecordingFile",
+      dev.agentmesh.gen.agentmesh.v1.AddRecordingFileRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.AddRecordingFileResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Replace the speaker labels of an opened recording's transcript (`Speaker A`, `Them`) with names.
+   */
+  override suspend fun nameRecordingSpeakers(request: NameRecordingSpeakersRequest, headers: Headers): ResponseMessage<NameRecordingSpeakersResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/NameRecordingSpeakers",
+      dev.agentmesh.gen.agentmesh.v1.NameRecordingSpeakersRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.NameRecordingSpeakersResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Set the language the user dictates in for a run or for one agent of it (empty clears it).
+   */
+  override suspend fun setLanguage(request: SetLanguageRequest, headers: Headers): ResponseMessage<SetLanguageResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetLanguage",
+      dev.agentmesh.gen.agentmesh.v1.SetLanguageRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetLanguageResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
    *  the root of the setup run (`StartSetup`), may call this.
    */

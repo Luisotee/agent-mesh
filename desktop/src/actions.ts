@@ -18,7 +18,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'transcribeAudio', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'guidanceLog', 'setGuidance', 'revertGuidance'] as const
+export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'checkModels', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'setReserve', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'guidanceLog', 'setGuidance', 'revertGuidance'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -161,7 +161,19 @@ export const rewindAgent = (c: MeshClient, agent: string, entryId: string) => c.
 export const addAttachment = (c: MeshClient, agent: string, name: string, data: Uint8Array) => c.addAttachment({ meta: meta(Date.now() + 9 * 60_000), agent, name, data })
 
 /** Turns a voice message into text with the host's transcription service; the audio is sent on and dropped, never kept. */
-export const transcribeAudio = (c: MeshClient, name: string, data: Uint8Array) => c.transcribeAudio({ name, data })
+export const transcribeAudio = (c: MeshClient, name: string, data: Uint8Array, opts: { language?: string; agentId?: string; runId?: string } = {}) =>
+  c.transcribeAudio({ name, data, language: opts.language ?? '', agentId: opts.agentId ?? '', runId: opts.runId ?? '' })
+
+/** Sets the language the user dictates in for a run or one agent (an ISO code, `auto`, or empty to follow the next level up: the run's, then the host's `transcribe.dictation_language`). */
+export const setLanguage = (c: MeshClient, target: { runId?: string; agent?: string }, language: string) =>
+  c.setLanguage({ meta: meta(), runId: target.runId ?? '', agent: target.agent ?? '', language })
+
+/** One chunk (at most 10 MB) of an audio file imported into a recording; the last one has the host cut it into segments. */
+export const addRecordingFile = (c: MeshClient, id: string, track: RecordingTrack, name: string, offset: number, data: Uint8Array, last: boolean) =>
+  c.addRecordingFile({ meta: meta(Date.now() + 9 * 60_000), id, track, name, offset: BigInt(offset), data, last })
+
+/** Names the speakers of an opened recording's transcript: each label (`Speaker A`, `Them`) to the name written in its place. */
+export const nameRecordingSpeakers = (c: MeshClient, runId: string, names: Record<string, string>) => c.nameRecordingSpeakers({ meta: meta(), runId, names })
 
 /** Starts a recording on the host: its segments follow as the page captures them. */
 export const startRecording = (c: MeshClient, title: string, tracks: RecordingTrack[]) => c.startRecording({ meta: meta(), title, tracks })

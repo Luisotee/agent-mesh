@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils'
 import { hueStyle } from '@/hue'
 import { Tip } from '@/components/ui/tooltip'
 import { VoiceButton } from './voice-button'
+import { DictationLanguage } from './language-chip'
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
@@ -906,6 +907,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
           </Tip>
           <ModelPicker host={host} agent={agent} disabled={readOnly || gone} />
           <LaunchOptions kind={agent.kind} value={agent.launchArgs} applyLabel="Restart with these" note="The agent restarts in the same conversation with these arguments." disabled={readOnly || gone} onApply={async (args) => void (await switchAgent(host.client, agent.id, { launch: args }))} />
+          <DictationLanguage host={host} agent={agent} disabled={readOnly || gone} />
           <span className="flex-1" />
           <ContextMeter host={host} agent={agent} active={active} />
           {working && canStop && !why && (
@@ -930,7 +932,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
               {nowFirst ? <Zap /> : <Send />} {working && !nowFirst ? 'Queue' : 'Send'}
             </Button>
           )}
-          <VoiceButton host={host} disabled={!!why || readOnly || gone} yieldToSend={!!text.trim() || images.some((i) => i.path)} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
+          <VoiceButton host={host} agentId={agent.id} runId={agent.runId} disabled={!!why || readOnly || gone} yieldToSend={!!text.trim() || images.some((i) => i.path)} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
         </div>
       </div>
       {assist.popup}

@@ -49,7 +49,13 @@ private const val MAX_VOICE_MS = 15 * 60_000L
  * here is deleted at once. A recording (the host row's Record) holds the microphone, so the mic waits for it.
  */
 @Composable
-fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier, yieldToSend: Boolean = false) {
+fun VoiceButton(
+    runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier, yieldToSend: Boolean = false,
+    /** The chat it dictates to: the host uses that agent's language, else its run's, else its dictation default. */
+    agentId: String = "", runId: String = "",
+    /** A language chosen for a chat not started yet (a draft), which has no agent to carry it. */
+    language: String = "",
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val recorder = remember { MicRecorder(context) }
@@ -83,7 +89,7 @@ fun VoiceButton(runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit
             try {
                 val bytes = withContext(Dispatchers.IO) { file.readBytes() }
                 require(bytes.size <= MAX_VOICE) { "That message is too long to send: keep it under 15 minutes." }
-                val text = runtime.connectedApi().transcribeAudio(file.name, bytes).trim()
+                val text = runtime.connectedApi().transcribeAudio(file.name, bytes, language, agentId, runId).trim()
                 if (text.isEmpty()) onError("No speech was heard.") else onText(text)
             } catch (e: CancellationException) {
                 throw e

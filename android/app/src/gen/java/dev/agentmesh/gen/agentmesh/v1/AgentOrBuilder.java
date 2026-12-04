@@ -996,4 +996,26 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleBytes();
+
+  /**
+   * <pre>
+   * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+   * `transcribe.dictation_language` (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 59 [json_name = "language"];</code>
+   * @return The language.
+   */
+  java.lang.String getLanguage();
+  /**
+   * <pre>
+   * The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+   * `transcribe.dictation_language` (`SetLanguage`).
+   * </pre>
+   *
+   * <code>string language = 59 [json_name = "language"];</code>
+   * @return The bytes for language.
+   */
+  com.google.protobuf.ByteString
+      getLanguageBytes();
 }
