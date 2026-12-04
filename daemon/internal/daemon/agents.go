@@ -653,13 +653,14 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					})
 				}
 			}
-			if now := d.now(); now.Sub(pruned) > time.Hour {
+			if now := d.now(); now.Sub(pruned) > 30*time.Minute {
 				pruned = now
 				d.pruneMutations(ctx)
 				d.goBG(func() {
-					d.archiveRetiredPass(ctx)
 					d.tmpSweepPass(ctx)
 					d.pruneEndedRunsPass(ctx)
+					d.housekeepingPass(ctx) // the retired archive and the rest of the disk rules (housekeeping.go)
+					d.diskBudgetPass(ctx)
 				})
 			}
 			select {

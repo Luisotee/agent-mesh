@@ -17,6 +17,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
   /agentmesh.v1.MeshService/DeleteProfile
+  /agentmesh.v1.MeshService/Disk
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
@@ -81,6 +82,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RetireAgent
   /agentmesh.v1.MeshService/RevertGuidance
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RunHousekeeping
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
   /agentmesh.v1.MeshService/SSHSign
@@ -115,6 +117,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/DecidePermission
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
+  /agentmesh.v1.MeshService/Disk
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
@@ -253,6 +256,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/DeleteSecret
   /agentmesh.v1.MeshService/DisableSchedule
   /agentmesh.v1.MeshService/DiscardRecording
+  /agentmesh.v1.MeshService/Disk
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
   /agentmesh.v1.MeshService/FinishRecording
@@ -336,6 +340,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RevokeSelf
   /agentmesh.v1.MeshService/RewindAgent
   /agentmesh.v1.MeshService/RingAgent
+  /agentmesh.v1.MeshService/RunHousekeeping
   /agentmesh.v1.MeshService/RunWithSecret
   /agentmesh.v1.MeshService/SSHPublicKey
   /agentmesh.v1.MeshService/SSHSign
@@ -378,6 +383,7 @@ ACTOR_CLASS_DEVICE
 ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/CheckAgent
   /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/Disk
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
   /agentmesh.v1.MeshService/GetAgentProgress
