@@ -318,9 +318,9 @@ function DiskCard({ host }: { host: HostRuntime }) {
       alive = false
     }
   }, [host])
-  const runs = state.kind === 'ready' ? state.value.runs.filter((r) => r.bytes >= 2n ** 20n).slice(0, 12) : []
+  const runs = state.kind === 'ready' ? state.value.runs.slice(0, 12) : []
   return (
-    <Card title="Disk" action={state.kind === 'ready' ? <span className="text-xs text-muted-foreground">{size(state.value.ownedBytes)} · disk {Math.round(state.value.diskUsedPercent)}% full</span> : undefined}>
+    <Card title="Disk" action={state.kind === 'ready' ? <span className="text-xs text-muted-foreground">{size(state.value.ownedBytes)}{state.value.budgetBytes > 0n ? ` of a ${size(state.value.budgetBytes)} target (shown only)` : ''} · disk {Math.round(state.value.diskUsedPercent)}% full</span> : undefined}>
       {state.kind === 'loading' && <SkeletonLines label="Measuring the disk" lines={4} />}
       {state.kind === 'failed' && <p className="text-xs text-muted-foreground">Not shown: {state.error}</p>}
       {state.kind === 'ready' && (
@@ -330,7 +330,7 @@ function DiskCard({ host }: { host: HostRuntime }) {
               {state.value.parts.map((p) => (
                 <tr key={p.path} className="border-b last:border-0">
                   <td className="py-1 pr-3 text-right tabular-nums">{size(p.bytes)}</td>
-                  <td className="py-1 pr-3">{p.name}{p.shared && <span className="ml-2 text-xs text-muted-foreground">shared, never deleted</span>}</td>
+                  <td className="py-1 pr-3">{p.name}{p.shared && <span className="ml-2 text-xs text-muted-foreground">not agent-mesh's, never pruned</span>}</td>
                   <td className="py-1 text-xs text-muted-foreground">{p.note}</td>
                 </tr>
               ))}

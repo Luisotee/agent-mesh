@@ -2,10 +2,12 @@ package daemon
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +20,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -38,10 +41,16 @@ func (d *Daemon) housekeepingRules() []hkRule {
 		{"orphan_worktrees", d.hkOrphanWorktrees},
 		{"deps", d.hkDeps},
 		{"agent_dirs", d.hkAgentDirs},
+		{"run_files", d.hkRunFiles},
 		{"db_backups", d.hkDBBackups},
+		{"database", d.hkDatabase},
 		{"peers", d.hkPeers},
+		{"peer_clones", d.hkPeerClones},
 		{"go_cache", d.hkGoCache},
 		{"audit_cache", d.hkAuditCache},
+		{"pnpm", d.hkPnpm},
+		{"gradle", d.hkGradle},
+		{"journal", d.hkJournal},
 		{"legacy", d.hkLegacy},
 	}
 }
@@ -621,13 +630,19 @@ func goCacheDir() string {
 	return dir
 }
 
-// hkGoCache deletes the Go build cache's least recently used entries until it is under `housekeeping.go_cache_max_gb`. An
-// entry used in the last hour is never deleted (a running go command refreshes what it uses, and a missing entry is only a
-// miss: Go's own trim does the same), so the pass can stop over the cap.
+// hkGoCache deletes the Go build cache's entries not used for `housekeeping.go_cache_days`, whatever its size (Go's own trim waits
+// five days too, but only while a go command runs), then the least recently used ones until it is under `housekeeping.go_cache_max_gb`
+// when it is still over (a cap beside the age, not what starts the pass). An entry used in the last hour is never deleted (a running
+// go command refreshes what it uses, and a missing entry is only a miss), so the cap can stay unmet.
 func (d *Daemon) hkGoCache(ctx context.Context, apply bool) []*v1.HousekeepingItem {
-	gb, err := d.settingInt(d.store.Read(ctx), "housekeeping.go_cache_max_gb")
+	r := d.store.Read(ctx)
+	days, err := d.settingInt(r, "housekeeping.go_cache_days")
+	if err != nil {
+		return nil
+	}
+	gb, err := d.settingInt(r, "housekeeping.go_cache_max_gb")
 	dir := goCacheDir()
-	if err != nil || gb <= 0 || dir == "" {
+	if err != nil || dir == "" || days <= 0 && gb <= 0 {
 		return nil
 	}
 	type entry struct {
@@ -656,15 +671,19 @@ func (d *Daemon) hkGoCache(ctx context.Context, apply bool) []*v1.HousekeepingIt
 			total += fi.Size()
 		}
 	}
-	limit := int64(gb) << 30
-	if total <= limit {
-		return nil
-	}
 	sort.Slice(all, func(i, j int) bool { return all[i].at.Before(all[j].at) })
-	floor := d.now().Add(-time.Hour)
+	now := d.now()
+	hourAgo := now.Add(-time.Hour)
+	aged := now.Add(-time.Duration(days) * 24 * time.Hour)
+	limit := int64(gb) << 30
 	var freed int64
 	for _, e := range all {
-		if total <= limit || e.at.After(floor) || ctx.Err() != nil {
+		if ctx.Err() != nil || e.at.After(hourAgo) {
+			break
+		}
+		old := days > 0 && e.at.Before(aged)
+		over := gb > 0 && total > limit
+		if !old && !over {
 			break
 		}
 		if apply {
@@ -676,7 +695,7 @@ func (d *Daemon) hkGoCache(ctx context.Context, apply bool) []*v1.HousekeepingIt
 		freed += e.size
 	}
 	if freed == 0 {
-		return []*v1.HousekeepingItem{keepItem("go_cache", dir, total, "over the cap, but every entry was used in the last hour")}
+		return nil
 	}
 	return []*v1.HousekeepingItem{removeItem("go_cache", dir, freed)}
 }
@@ -734,18 +753,32 @@ func (d *Daemon) hkAuditCache(ctx context.Context, apply bool) []*v1.Housekeepin
 	return items
 }
 
-// ── the retired bin/mesh folders ──
+// ── the retired bin/mesh leftovers ──
 
-// legacyRoots are the folders the old `bin/mesh` tool left, whose children (a run's) this sweeps.
-func legacyRoots(home string) []string {
-	return []string{
+// legacyDirs are the retired `bin/mesh` tool's leftovers, as the folders whose children go and the folders that go whole.
+func legacyDirs(home string) (children, whole []string) {
+	children = []string{
 		filepath.Join(home, ".local", "share", "agent-mesh", "worktrees"),
 		filepath.Join(home, ".local", "state", "agent-mesh", "archive"),
+		filepath.Join(home, ".config", "herdr", "session-snapshots"),
 	}
+	whole = []string{filepath.Join(home, ".local", "state", "herdr"), filepath.Join(home, ".config", "herdr", "herdr-client.log")}
+	// bin/mesh's run folders (`m` and four or five hex digits) beside its state files.
+	if kids, err := os.ReadDir(filepath.Join(home, ".local", "state", "agent-mesh")); err == nil {
+		for _, k := range kids {
+			if k.IsDir() && legacyRun.MatchString(k.Name()) {
+				whole = append(whole, filepath.Join(home, ".local", "state", "agent-mesh", k.Name()))
+			}
+		}
+	}
+	return children, whole
 }
 
-// hkLegacy removes a child of a legacy folder when every git checkout in it is clean and fully pushed, and nothing the host
-// uses now lives in it. A child with work stays and is listed.
+var legacyRun = regexp.MustCompile(`^m[0-9a-f]{4,5}$`)
+
+// hkLegacy deletes the retired `bin/mesh` tool's leftovers, whatever they hold: the tool is gone and the user has said they go. A git
+// checkout in them with commits no remote has is told in the item (the dry run lists it) but goes all the same. Only what the host
+// uses now stays (a path an agent or peer works in).
 func (d *Daemon) hkLegacy(ctx context.Context, apply bool) []*v1.HousekeepingItem {
 	r := d.store.Read(ctx)
 	home := hkHome()
@@ -767,53 +800,51 @@ func (d *Daemon) hkLegacy(ctx context.Context, apply bool) []*v1.HousekeepingIte
 	} else {
 		return nil
 	}
-	var items []*v1.HousekeepingItem
-	for _, root := range legacyRoots(home) {
+	children, whole := legacyDirs(home)
+	var targets []string
+	for _, root := range children {
 		kids, _ := os.ReadDir(root)
 		for _, k := range kids {
-			if ctx.Err() != nil {
-				return items
-			}
-			p := filepath.Join(root, k.Name())
-			if fi, err := os.Lstat(p); err != nil || !fi.IsDir() {
-				continue
-			}
-			size := cachedSize(ctx, p)
-			if why := legacyInUse(p, inUse); why != "" {
-				items = append(items, keepItem("legacy", p, size, why))
-				continue
-			}
-			checkouts, deeper := findCheckouts(ctx, p)
-			why := ""
-			if deeper {
-				why = "it holds folders too deep to be sure no checkout with work is in it"
-			}
-			for _, c := range checkouts {
-				if why != "" {
-					break
-				}
-				if w := checkoutWork(ctx, c); w != "" {
-					why = filepath.Base(c) + ": " + w
-					break
-				}
-			}
-			if why != "" {
-				items = append(items, keepItem("legacy", p, size, why))
-				continue
-			}
-			if apply {
-				if why := d.removeLegacy(ctx, p, checkouts); why != "" {
-					items = append(items, keepItem("legacy", p, size, why))
-					continue
-				}
-			}
-			items = append(items, removeItem("legacy", p, size))
+			targets = append(targets, filepath.Join(root, k.Name()))
 		}
+	}
+	targets = append(targets, whole...)
+	var items []*v1.HousekeepingItem
+	for _, p := range targets {
+		if ctx.Err() != nil {
+			return items
+		}
+		if fi, err := os.Lstat(p); err != nil || fi.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		size := cachedSize(ctx, p)
+		if why := legacyInUse(p, inUse); why != "" {
+			items = append(items, keepItem("legacy", p, size, why))
+			continue
+		}
+		checkouts, _ := findCheckouts(ctx, p)
+		var told []string
+		for _, c := range checkouts {
+			if w := checkoutWork(ctx, c); w != "" {
+				told = append(told, filepath.Base(c)+": "+w)
+			}
+		}
+		if apply {
+			if why := d.removeLegacy(ctx, p, checkouts); why != "" {
+				items = append(items, keepItem("legacy", p, size, why))
+				continue
+			}
+		}
+		it := removeItem("legacy", p, size)
+		if len(told) > 0 {
+			it.Reason = "goes anyway, with work no remote has: " + strings.Join(told, "; ")
+		}
+		items = append(items, it)
 	}
 	return items
 }
 
-// legacyInUse says why a legacy child must stay: it is, or holds, a folder an agent or a peer of the host uses now.
+// legacyInUse says why a legacy path must stay: it is, or holds, a folder an agent or a peer of the host uses now.
 func legacyInUse(p string, inUse []string) string {
 	for _, u := range inUse {
 		if u != "" && (within(u, p) || within(p, u)) {
@@ -824,12 +855,12 @@ func legacyInUse(p string, inUse []string) string {
 }
 
 // findCheckouts lists the git checkouts (a folder with `.git`) in a folder, to a depth of six, without looking inside them or into
-// `node_modules`. deeper says a folder lies below that depth, so a checkout there was not looked for: the caller keeps the folder.
+// `node_modules`. deeper says a folder lies below that depth or could not be read, so a checkout there was not looked for.
 func findCheckouts(ctx context.Context, root string) (out []string, deeper bool) {
 	rootDepth := strings.Count(filepath.Clean(root), string(filepath.Separator))
 	_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
 		if err != nil || ctx.Err() != nil {
-			deeper = true // unreadable: not known to be free of work
+			deeper = true
 			return filepath.SkipDir
 		}
 		if !e.IsDir() || e.Type()&fs.ModeSymlink != 0 || e.Name() == "node_modules" {
@@ -848,8 +879,8 @@ func findCheckouts(ctx context.Context, root string) (out []string, deeper bool)
 	return out, deeper
 }
 
-// removeLegacy removes a legacy child. A linked worktree goes through its repository (`git worktree remove`, unforced) so no
-// stale record stays there; the folder is then removed. It returns why it stayed ("" when gone).
+// removeLegacy deletes a legacy path. A linked worktree is first taken out of its repository's list (`git worktree remove --force`, so no
+// stale record stays there), then the folder goes. It returns why it stayed ("" when gone).
 func (d *Daemon) removeLegacy(ctx context.Context, p string, checkouts []string) string {
 	for _, c := range checkouts {
 		fi, err := os.Lstat(filepath.Join(c, ".git"))
@@ -857,9 +888,7 @@ func (d *Daemon) removeLegacy(ctx context.Context, p string, checkouts []string)
 			continue // a clone: the folder goes with it
 		}
 		if repo := repoOfWorktree(ctx, c); repo != "" {
-			if _, err := git(ctx, repo, "worktree", "remove", c); err != nil {
-				return "git would not remove " + filepath.Base(c) + ": " + firstLine(err.Error())
-			}
+			_, _ = git(ctx, repo, "worktree", "remove", "--force", c)
 		}
 	}
 	if err := removeAllWritable(p); err != nil {
@@ -870,25 +899,53 @@ func (d *Daemon) removeLegacy(ctx context.Context, p string, checkouts []string)
 
 // ── mesh disk ──
 
+// notAgentMesh are the places that grow on the host and are not agent-mesh's to prune: listed by `mesh disk` with why.
+func notAgentMesh(home string) []*v1.DiskPart {
+	m := func(name, rel, note string) *v1.DiskPart {
+		return &v1.DiskPart{Name: name, Path: filepath.Join(home, rel), Note: note, Shared: true}
+	}
+	return []*v1.DiskPart{
+		m("OpenCode history", ".local/share/opencode", "the user's own OpenCode conversations: never touched"),
+		m("Claude Code data", ".claude", "Claude Code's own conversations and settings; it keeps them 30 days itself"),
+		m("Claude Code downloads", ".local/share/claude", "Claude Code's own program versions"),
+		m("npm cache", ".npm", "npm's own cache, shared with the user's other projects: `npm cache clean` is theirs to run"),
+		m("Copilot cache", ".cache/copilot", "Copilot is off; its own cache"),
+		m("herdr plugins", ".config/herdr/plugins", "herdr's own configuration, not its state: kept"),
+		m("uv cache", ".local/share/uv", "uv's own, shared with the user's projects"),
+	}
+}
+
 // Disk says what agent-mesh keeps on the disk, by part, and with plan what each rule would remove.
 func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error) {
+	out := d.diskParts(ctx)
+	if req.Msg.Plan {
+		for _, rule := range d.housekeepingRules() {
+			out.Items = append(out.Items, rule.run(ctx, false)...)
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+// diskParts measures what agent-mesh keeps: its parts and their total, the runs' worktree folders, and the places that are not its own.
+func (d *Daemon) diskParts(ctx context.Context) *v1.DiskResponse {
 	out := &v1.DiskResponse{}
 	if used, ok := diskUsedPercent(d.paths.Dir); ok {
 		out.DiskUsedPercent = used
 	}
+	r := d.store.Read(ctx)
+	if gb, err := d.settingInt(r, "housekeeping.disk_budget_gb"); err == nil && gb > 0 {
+		out.BudgetBytes = int64(gb) << 30
+	}
 	home := hkHome()
-	add := func(name, p, note string, shared bool, bytes int64) {
-		out.Parts = append(out.Parts, &v1.DiskPart{Name: name, Path: p, Bytes: bytes, Note: note, Shared: shared})
-		if !shared {
-			out.OwnedBytes += bytes
-		}
+	add := func(name, p, note string, bytes int64) {
+		out.Parts = append(out.Parts, &v1.DiskPart{Name: name, Path: p, Bytes: bytes, Note: note})
+		out.OwnedBytes += bytes
 	}
 	state := d.paths.Dir
-	add("database", d.paths.DB(), "the daemon's records", false, globSize(ctx, d.paths.DB())+globSize(ctx, d.paths.DB()+"-*"))
-	add("database backups", d.paths.DB()+".bak-v*", "one per schema migration; the newest two and the last `housekeeping.db_backup_keep_days` days are kept", false, globSize(ctx, d.paths.DB()+".bak-v*"))
-	add("agents", filepath.Join(state, "agents"), "a folder per agent: an OpenCode config copy and a token; trimmed once the agent is retired (`housekeeping.agent_dir_trim_hours`)", false, cachedSize(ctx, filepath.Join(state, "agents")))
-	add("runs", filepath.Join(state, "runs"), "each run's plans, reports, attachments; goes with the run when it is deleted (`housekeeping.prune_ended_runs_days`)", false, cachedSize(ctx, filepath.Join(state, "runs")))
-	r := d.store.Read(ctx)
+	add("database", d.paths.DB(), "the daemon's records; compacted every `housekeeping.vacuum_days`", globSize(ctx, d.paths.DB())+globSize(ctx, d.paths.DB()+"-*"))
+	add("database backups", d.paths.DB()+".bak-v*", "one per schema migration; the newest two and the last `housekeeping.db_backup_keep_days` days are kept", globSize(ctx, d.paths.DB()+".bak-v*"))
+	add("agents", filepath.Join(state, "agents"), "a folder per agent: an OpenCode config copy and a token; trimmed once the agent is retired (`housekeeping.agent_dir_trim_hours`)", cachedSize(ctx, filepath.Join(state, "agents")))
+	add("runs", filepath.Join(state, "runs"), "each run's plans, reports, attachments; an ended run's files go after `housekeeping.run_files_days`, the run itself after `housekeeping.prune_ended_runs_days`", cachedSize(ctx, filepath.Join(state, "runs")))
 	if peers, err := r.ListPeers(""); err == nil {
 		var n int64
 		seen := map[string]bool{}
@@ -898,20 +955,34 @@ func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest])
 				n += cachedSize(ctx, p.Repo)
 			}
 		}
-		add("peer clones", "(the peers' clones)", "cloned without file contents (`--filter=blob:none`); the folders you added by path are yours and not counted", false, n)
+		add("peer clones", "(the peers' clones)", "cloned without file contents; one nobody asked for `housekeeping.peer_clone_ttl_days` is removed and cloned again by the next ask; folders added by path are yours and not counted", n)
 	}
 	if home != "" {
 		if dir := goCacheDir(); dir != "" {
-			add("go build cache", dir, "trimmed to `housekeeping.go_cache_max_gb`", false, cachedSize(ctx, dir))
+			add("go build cache", dir, "entries unused for `housekeeping.go_cache_days` go, and it is capped at `housekeeping.go_cache_max_gb`", cachedSize(ctx, dir))
 		}
-		add("server-audit cache", filepath.Join(home, ".cache", "agent-mesh", "server-audit"), "tool databases; dropped when idle (`housekeeping.audit_cache_days`)", false, cachedSize(ctx, filepath.Join(home, ".cache", "agent-mesh", "server-audit")))
-		add("release builds", filepath.Join(home, "agent-mesh-dist"), "yours: `scripts/release.sh` keeps the newest two beside its `--out`", false, cachedSize(ctx, filepath.Join(home, "agent-mesh-dist")))
-		for _, lr := range legacyRoots(home) {
-			add("retired bin/mesh leftovers", lr, "swept when clean and pushed (`housekeeping.legacy_sweep`)", false, cachedSize(ctx, lr))
+		audit := filepath.Join(home, ".cache", "agent-mesh", "server-audit")
+		add("server-audit cache", audit, "tool databases; dropped when idle (`housekeeping.audit_cache_days`)", cachedSize(ctx, audit))
+		dist := filepath.Join(home, "agent-mesh-dist")
+		add("release builds", dist, "yours: `scripts/release.sh` keeps the newest two beside its `--out`", cachedSize(ctx, dist))
+		children, whole := legacyDirs(home)
+		var legacy int64
+		for _, p := range append(children, whole...) {
+			legacy += cachedSize(ctx, p)
 		}
-		add("pnpm store", filepath.Join(home, ".local", "share", "pnpm"), "shared with your other projects, never deleted from: `pnpm store prune` removes what no project uses", true, cachedSize(ctx, filepath.Join(home, ".local", "share", "pnpm")))
-		add("gradle cache", filepath.Join(home, ".gradle"), "shared with your other projects, never deleted from: `./gradlew --stop`, then remove `~/.gradle/caches` to start fresh", true, cachedSize(ctx, filepath.Join(home, ".gradle")))
-		add("playwright browsers", filepath.Join(home, ".cache", "ms-playwright"), "shared with your other projects, never deleted from", true, cachedSize(ctx, filepath.Join(home, ".cache", "ms-playwright")))
+		add("retired bin/mesh leftovers", "~/.local/share/agent-mesh, ~/.local/state/agent-mesh, herdr's state", "deleted (`housekeeping.legacy_sweep`)", legacy)
+		pnpm := filepath.Join(home, ".local", "share", "pnpm")
+		add("pnpm store", pnpm, "`pnpm store prune` every `housekeeping.pnpm_prune_days` days", cachedSize(ctx, pnpm))
+		gradle := filepath.Join(home, ".gradle")
+		add("gradle cache", gradle, "versions no repo pins and idle caches go weekly (`housekeeping.gradle_cache_days`); `modules-2` is Gradle's own", cachedSize(ctx, gradle))
+		pw := filepath.Join(home, ".cache", "ms-playwright")
+		out.Parts = append(out.Parts, &v1.DiskPart{Name: "playwright browsers", Path: pw, Bytes: cachedSize(ctx, pw), Note: "found, not covered: the browsers the user's tests download, which they need", Shared: true})
+		for _, np := range notAgentMesh(home) {
+			if pathExists(np.Path) {
+				np.Bytes = cachedSize(ctx, np.Path)
+				out.Parts = append(out.Parts, np)
+			}
+		}
 	}
 	// Each run's worktrees folder, by what the host knows of the run.
 	runs := map[string]*v1.Run{}
@@ -920,6 +991,7 @@ func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest])
 			runs[run.Id] = run
 		}
 	}
+	var worktrees int64
 	if entries, err := os.ReadDir(d.worktrees()); err == nil {
 		for _, e := range entries {
 			if !e.IsDir() || e.Name() == "peers" {
@@ -933,21 +1005,58 @@ func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest])
 					dr.Status = "closed"
 				}
 			}
+			worktrees += dr.Bytes
 			out.Runs = append(out.Runs, dr)
 		}
 	}
-	// The worktrees part adds up the runs (each sized once) and the peers' folder.
-	worktrees := cachedSize(ctx, filepath.Join(d.worktrees(), "peers"))
-	for _, dr := range out.Runs {
-		worktrees += dr.Bytes
-	}
-	add("worktrees", d.worktrees(), "a worktree per agent; retired agents' go after `retired.archive_after_hours`, a closed run's after `housekeeping.closed_run_worktree_hours`, idle ones lose their dependency folders (`housekeeping.deps_idle_days`)", false, worktrees)
+	worktrees += cachedSize(ctx, filepath.Join(d.worktrees(), "peers"))
+	add("worktrees", d.worktrees(), "a worktree per agent; retired agents' go after `retired.archive_after_hours`, a closed run's after `housekeeping.closed_run_worktree_hours`, idle ones lose their dependency folders (`housekeeping.deps_idle_days`)", worktrees)
 	sort.Slice(out.Runs, func(i, j int) bool { return out.Runs[i].Bytes > out.Runs[j].Bytes })
-	sort.SliceStable(out.Parts, func(i, j int) bool { return out.Parts[i].Bytes > out.Parts[j].Bytes })
-	if req.Msg.Plan {
-		for _, rule := range d.housekeepingRules() {
-			out.Items = append(out.Items, rule.run(ctx, false)...)
-		}
-	}
-	return connect.NewResponse(out), nil
+	sort.SliceStable(out.Parts, func(i, j int) bool {
+		return !out.Parts[i].Shared && out.Parts[j].Shared || out.Parts[i].Shared == out.Parts[j].Shared && out.Parts[i].Bytes > out.Parts[j].Bytes
+	})
+	return out
 }
+
+// diskBudgetMeta holds "1" while the user was told that agent-mesh is over its soft target.
+const diskBudgetMeta = "disk_budget_alerted"
+
+// diskBudgetPass tells the user once (an info) when what agent-mesh keeps is over `housekeeping.disk_budget_gb` after a daily pass, and
+// again only after it has been under. It removes nothing: the rules trim by age, whatever the total.
+func (d *Daemon) diskBudgetPass(ctx context.Context) {
+	if !d.hkDue(ctx, "budget", 24*time.Hour) {
+		return
+	}
+	disk := d.diskParts(ctx)
+	if disk.BudgetBytes <= 0 {
+		return
+	}
+	r := d.store.Read(ctx)
+	v, _ := r.Meta(diskBudgetMeta)
+	over := disk.OwnedBytes > disk.BudgetBytes
+	if !over {
+		if v == "1" {
+			_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(diskBudgetMeta, "") })
+		}
+		return
+	}
+	if v == "1" {
+		return
+	}
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(diskBudgetMeta, "1") })
+	runs, _ := r.ListRuns(false)
+	firstRun := ""
+	if len(runs) > 0 {
+		firstRun = runs[0].Id
+	}
+	n := &notice.Notice{Kind: notice.Report, Title: fmt.Sprintf("agent-mesh keeps %s on the disk", humanGB(disk.OwnedBytes)),
+		Body: fmt.Sprintf("That is over the %s target after the daily cleanup (`mesh disk` shows where it is). The cleanup removes things by age, not by size: the open runs' worktrees are the user's to close or delete.", humanGB(disk.BudgetBytes)),
+		Tab:  notice.TabOverview, ForUser: true, Tag: "disk-budget"}
+	if d.push != nil {
+		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
+	} else {
+		_, _ = d.record(ctx, firstRun, n)
+	}
+}
+
+func humanGB(n int64) string { return fmt.Sprintf("%.1f GB", float64(n)/(1<<30)) }

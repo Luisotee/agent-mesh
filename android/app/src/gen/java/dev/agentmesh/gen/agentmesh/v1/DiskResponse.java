@@ -421,6 +421,47 @@ public  final class DiskResponse extends
     diskUsedPercent_ = 0D;
   }
 
+  public static final int BUDGET_BYTES_FIELD_NUMBER = 6;
+  private long budgetBytes_;
+  /**
+   * <pre>
+   * `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+   * pass, never what decides to remove something); 0 when none is set.
+   * </pre>
+   *
+   * <code>int64 budget_bytes = 6 [json_name = "budgetBytes"];</code>
+   * @return The budgetBytes.
+   */
+  @java.lang.Override
+  public long getBudgetBytes() {
+    return budgetBytes_;
+  }
+  /**
+   * <pre>
+   * `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+   * pass, never what decides to remove something); 0 when none is set.
+   * </pre>
+   *
+   * <code>int64 budget_bytes = 6 [json_name = "budgetBytes"];</code>
+   * @param value The budgetBytes to set.
+   */
+  private void setBudgetBytes(long value) {
+    
+    budgetBytes_ = value;
+  }
+  /**
+   * <pre>
+   * `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+   * pass, never what decides to remove something); 0 when none is set.
+   * </pre>
+   *
+   * <code>int64 budget_bytes = 6 [json_name = "budgetBytes"];</code>
+   */
+  private void clearBudgetBytes() {
+
+    budgetBytes_ = 0L;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.DiskResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -952,6 +993,49 @@ public  final class DiskResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+     * pass, never what decides to remove something); 0 when none is set.
+     * </pre>
+     *
+     * <code>int64 budget_bytes = 6 [json_name = "budgetBytes"];</code>
+     * @return The budgetBytes.
+     */
+    @java.lang.Override
+    public long getBudgetBytes() {
+      return instance.getBudgetBytes();
+    }
+    /**
+     * <pre>
+     * `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+     * pass, never what decides to remove something); 0 when none is set.
+     * </pre>
+     *
+     * <code>int64 budget_bytes = 6 [json_name = "budgetBytes"];</code>
+     * @param value The budgetBytes to set.
+     * @return This builder for chaining.
+     */
+    public Builder setBudgetBytes(long value) {
+      copyOnWrite();
+      instance.setBudgetBytes(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+     * pass, never what decides to remove something); 0 when none is set.
+     * </pre>
+     *
+     * <code>int64 budget_bytes = 6 [json_name = "budgetBytes"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearBudgetBytes() {
+      copyOnWrite();
+      instance.clearBudgetBytes();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DiskResponse)
   }
   @java.lang.Override
@@ -976,10 +1060,11 @@ public  final class DiskResponse extends
             dev.agentmesh.gen.agentmesh.v1.HousekeepingItem.class,
             "ownedBytes_",
             "diskUsedPercent_",
+            "budgetBytes_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0003\u0000\u0001\u001b\u0002\u001b" +
-              "\u0003\u001b\u0004\u0002\u0005\u0000";
+              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0003\u0000\u0001\u001b\u0002\u001b" +
+              "\u0003\u001b\u0004\u0002\u0005\u0000\u0006\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

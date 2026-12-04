@@ -71,6 +71,10 @@ func (d *Daemon) peerWorktree(name string) string { return filepath.Join(d.workt
 
 // ensurePeerWorktree makes the peer's own detached worktree of its clone, on the commit it last saw.
 func (d *Daemon) ensurePeerWorktree(ctx context.Context, p *v1.Peer) error {
+	// A clone removed after it went unused (`housekeeping.peer_clone_ttl_days`) is made again, without file contents.
+	if _, err := d.ensurePeerClone(ctx, p); err != nil {
+		return err
+	}
 	if p.InClone {
 		// It works in the clone's own checkout: the daemon makes nothing, and says so when that is gone.
 		if _, err := os.Stat(p.Worktree); err != nil {
@@ -257,6 +261,9 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 	}
 	p := &v1.Peer{Name: name, Repo: clone, Group: group, About: m.About, Upstream: up, Worktree: d.peerWorktree(name),
 		Seen: seen, Added: timestamppb.New(d.now()), Cloned: cloned}
+	if cloned {
+		p.CloneUrl = src
+	}
 	_, statErr := os.Stat(p.Worktree)
 	madeWorktree := statErr != nil // one that was there is another call's: it stays if this one fails
 	if err := d.ensurePeerWorktree(ctx, p); err != nil {
@@ -917,6 +924,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 	} else {
 		return fail(err.Error())
 	}
+	recloned := p.Cloned && !p.InClone && p.CloneUrl != "" && !pathExists(p.Repo)
 	if err := d.ensurePeerWorktree(ctx, p); err != nil {
 		return fail(err.Error())
 	}
@@ -1013,6 +1021,9 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 	before, _ := git(ctx, p.Worktree, "rev-parse", "HEAD")
 	note, newCommits, at := d.preparePeer(ctx, p, !m.NoRefresh, checkoutHolder(r, p, actor.RunId, mine))
 	member.Head, member.UpstreamNew = at, newCommits
+	if recloned {
+		note = "This peer's clone had been removed after going unused, so it was cloned again for this ask (without file contents, which are fetched as you read them): the first ask after a removal is slower.\n\n" + note
+	}
 	// An ask refused after the checkout moved puts it back: another asker may be working on it.
 	restore := func() {
 		if before == "" || at == before || p.InClone {

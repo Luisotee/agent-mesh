@@ -10108,11 +10108,11 @@ func (x *DiskRun) GetBytes() int64 {
 // One thing a housekeeping rule removes (or would) or keeps, with its size.
 type HousekeepingItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+	// The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
 	Rule  string `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
 	Path  string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Bytes int64  `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
-	// "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+	// "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
 	Action        string `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
 	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -10194,8 +10194,11 @@ type DiskResponse struct {
 	OwnedBytes int64 `protobuf:"varint,4,opt,name=owned_bytes,json=ownedBytes,proto3" json:"owned_bytes,omitempty"`
 	// Used share of the disk that holds the state, 0 to 100.
 	DiskUsedPercent float64 `protobuf:"fixed64,5,opt,name=disk_used_percent,json=diskUsedPercent,proto3" json:"disk_used_percent,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+	// pass, never what decides to remove something); 0 when none is set.
+	BudgetBytes   int64 `protobuf:"varint,6,opt,name=budget_bytes,json=budgetBytes,proto3" json:"budget_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DiskResponse) Reset() {
@@ -10259,6 +10262,13 @@ func (x *DiskResponse) GetOwnedBytes() int64 {
 func (x *DiskResponse) GetDiskUsedPercent() float64 {
 	if x != nil {
 		return x.DiskUsedPercent
+	}
+	return 0
+}
+
+func (x *DiskResponse) GetBudgetBytes() int64 {
+	if x != nil {
+		return x.BudgetBytes
 	}
 	return 0
 }
@@ -13908,14 +13918,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
 	"\x05bytes\x18\x03 \x01(\x03R\x05bytes\x12\x16\n" +
 	"\x06action\x18\x04 \x01(\tR\x06action\x12\x16\n" +
-	"\x06reason\x18\x05 \x01(\tR\x06reason\"\xea\x01\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"\x8d\x02\n" +
 	"\fDiskResponse\x12,\n" +
 	"\x05parts\x18\x01 \x03(\v2\x16.agentmesh.v1.DiskPartR\x05parts\x12)\n" +
 	"\x04runs\x18\x02 \x03(\v2\x15.agentmesh.v1.DiskRunR\x04runs\x124\n" +
 	"\x05items\x18\x03 \x03(\v2\x1e.agentmesh.v1.HousekeepingItemR\x05items\x12\x1f\n" +
 	"\vowned_bytes\x18\x04 \x01(\x03R\n" +
 	"ownedBytes\x12*\n" +
-	"\x11disk_used_percent\x18\x05 \x01(\x01R\x0fdiskUsedPercent\"G\n" +
+	"\x11disk_used_percent\x18\x05 \x01(\x01R\x0fdiskUsedPercent\x12!\n" +
+	"\fbudget_bytes\x18\x06 \x01(\x03R\vbudgetBytes\"G\n" +
 	"\x16RunHousekeepingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\"\xf2\x01\n" +
 	"\x17RunHousekeepingResponse\x124\n" +
