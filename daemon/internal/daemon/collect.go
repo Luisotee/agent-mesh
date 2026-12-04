@@ -122,10 +122,12 @@ func (d *Daemon) alertAsMember(tx *store.Tx, member *v1.Agent, kind, text string
 	if err != nil || a == nil {
 		return nil, false, err
 	}
-	if kind == "exited" && a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Starting && replacedIn(a) < stuckReplacements {
-		// Another CLI takes the place of a reviewer that exited: marked here (the member stays pending, so the round is
-		// not finished under it), done by replaceStuckReviewers, which settles it `lost` when none can.
-		a.Members[idx].Type, a.Members[idx].Line = "exited", lineOf(text)
+	if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Starting && replacedIn(a) < stuckReplacements {
+		// Another reviewer takes the place of one that exited, or that ended a turn without reporting and again after the
+		// nudge (a free model that returns an empty turn at the moment it should write its report): marked here (the member
+		// stays pending, so the round is not finished under it), done by replaceStuckReviewers, which settles it `lost`
+		// (exited) or `silent` when none can.
+		a.Members[idx].Type, a.Members[idx].Line = kind, lineOf(text)
 		return nil, true, tx.PutAsk(a)
 	}
 	status, typ := v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, kind

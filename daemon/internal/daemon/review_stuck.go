@@ -8,7 +8,10 @@ package daemon
 // replaced once and an ask has at most stuckReplacements replacements, so a host where every CLI is stuck ends in the
 // round's timeout and not in a loop. A pending member that settleLimitedMember marked `limited` (its usage limit
 // outlasts the round) or `exited` (its process ended with no answer) is replaced the same way at once, setting or not: another CLI answers where the limit holds this
-// one (a round with nothing left to ask settles the member as `limited`, as before).
+// one (a round with nothing left to ask settles the member as `limited`, as before). So is a member `silent`: it ended
+// a turn without reporting and again after the daemon's nudge (a free model that returns an empty turn when it should
+// write its report does it again in the same conversation, seen on seaglass-alpha-free); another family takes its place,
+// and a round with nothing left to ask settles it as no answer, as before.
 
 import (
 	"context"
@@ -143,6 +146,11 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 					continue // resumed since (`mesh resume`): it answers for itself
 				}
 				why, reason = "exited", "exited before it answered"
+			case m.Type == "silent": // marked by alertAsMember: it ended a turn without reporting, and again after the nudge
+				if stopped(ag) || ag.State == v1.AgentState_AGENT_STATE_WORKING {
+					continue // retired, or at work again: it answers for itself
+				}
+				why, reason = "silent", "ended a turn without reporting, and again after a nudge"
 			case !capped:
 				if why, reason = memberTrouble(ag, m, a, cfg, now, d.lastOutputOf(ag)); why == "" {
 					continue
@@ -167,7 +175,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	// A limited or exited member nothing can replace is settled as it was before (`limited`, `lost`): the round does not
 	// wait out its timeout.
 	giveUp := func() {
-		if why != "limited" && why != "exited" {
+		if why != "limited" && why != "exited" && why != "silent" {
 			return
 		}
 		var ring *v1.Message
@@ -181,6 +189,10 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 					line := m.Line // the reason settleLimitedMember or alertAsMember gave
 					if why == "exited" {
 						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_LOST, "lost", orDash(line), "")
+						return err
+					}
+					if why == "silent" { // as it was settled before a replacement was tried: no answer
+						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "silent", orDash(line), "")
 						return err
 					}
 					if line == "" {
