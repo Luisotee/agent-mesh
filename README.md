@@ -84,7 +84,7 @@ You are building a feature in `shop-web` and find that `shop-api` doesn't return
 2. **A worker starts inside `shop-api`,** in its own git worktree and terminal, with that repo's rules, skills and hooks.
 3. **It researches and sends a plan.** The root (or you) approves it or sends it back. Nothing is edited before approval.
 4. **The same agent does the work,** in the same conversation, so no research is lost. It runs the repo's tests, lint and build, then opens a PR.
-5. **A reviewer reads the PR,** and the worker that wrote it fixes what holds up. Risky changes (money, data that matters, a deploy) get three reviewers in a row from different AI vendors.
+5. **A reviewer reads the PR,** and the worker that wrote it fixes what holds up. Risky changes (money, data that matters, a deploy) get a relay of three reviewers in a row, each from a different model family than the one before.
 6. **You get one report** with the PR link and the checks that passed. Your own session never stopped.
 
 More to ask for: a question about another repo, a whole `TODO.md`, a review of PR #88, a server audit: [the guide](docs/guide.md#ways-to-use-it).
