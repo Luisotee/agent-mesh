@@ -130,5 +130,5 @@ The Android app shows the same run: what waits on you, the plan to approve, the 
 
 <sub>Taken on a phone against a throwaway daemon with a made-up run (`pnpm shots`, `android/README.md` "Pictures for the README"); framed versions for sharing are in [`docs/media/promo/`](media/promo/).</sub>
 
-Both apps are built from their folders (`desktop/README.md`, `android/README.md`): a deb, an AppImage, a Windows installer and zip (unsigned, so SmartScreen warns on the first run), and an Android APK. [`docs/releases.md`](releases.md) has the runbook.
+Each release carries both apps: a deb, an AppImage, a Windows installer and zip (not code-signed, so SmartScreen warns on the first run), and an Android APK signed with the app's release key (install it from the release; it is not on Google Play). An installed AppImage or Windows installer updates itself from the newest published release that is not a pre-release. To build them yourself, see [`desktop/README.md`](../desktop/README.md) and [`android/README.md`](../android/README.md); [`releases.md`](releases.md) has the runbook.
 
