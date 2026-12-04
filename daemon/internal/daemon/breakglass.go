@@ -284,7 +284,8 @@ func (d *Daemon) AddBreakGlass(ctx context.Context, req *connect.Request[v1.AddB
 
 // ListBreakGlass lists this host's break-glass keys.
 func (d *Daemon) ListBreakGlass(ctx context.Context, req *connect.Request[v1.ListBreakGlassRequest]) (*connect.Response[v1.ListBreakGlassResponse], error) {
-	if _, err := d.breakGlassCaller(ctx); err != nil {
+	who, err := d.breakGlassCaller(ctx)
+	if err != nil {
 		return nil, err
 	}
 	out := &v1.ListBreakGlassResponse{}
@@ -301,7 +302,7 @@ func (d *Daemon) ListBreakGlass(ctx context.Context, req *connect.Request[v1.Lis
 			continue
 		}
 		var f breakGlassFile
-		if json.Unmarshal(b, &f) != nil || f.Host == "" {
+		if json.Unmarshal(b, &f) != nil || f.Host == "" || !kindAllowed(f.Kinds, who.kind) {
 			continue
 		}
 		out.Keys = append(out.Keys, f.info())
@@ -312,10 +313,14 @@ func (d *Daemon) ListBreakGlass(ctx context.Context, req *connect.Request[v1.Lis
 
 // CheckBreakGlass logs in with a host's break-glass key now and records whether it worked.
 func (d *Daemon) CheckBreakGlass(ctx context.Context, req *connect.Request[v1.CheckBreakGlassRequest]) (*connect.Response[v1.CheckBreakGlassResponse], error) {
-	if _, err := d.breakGlassCaller(ctx); err != nil {
+	who, err := d.breakGlassCaller(ctx)
+	if err != nil {
 		return nil, err
 	}
 	host := strings.TrimSpace(req.Msg.Host)
+	if host == "" {
+		return nil, invalid("name the knowledge host (--host)")
+	}
 	f, err := d.readBreakGlass(host)
 	if errors.Is(err, os.ErrNotExist) {
 		// The home signs here: its own logins don't go through a relay, so it needs no key (and makes none).
@@ -326,6 +331,9 @@ func (d *Daemon) CheckBreakGlass(ctx context.Context, req *connect.Request[v1.Ch
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !kindAllowed(f.Kinds, who.kind) {
+		return nil, denied("the break-glass key of %s is not for this kind of agent", host)
 	}
 	d.checkBreakGlass(ctx, f)
 	d.breakGlassMu.Lock()
