@@ -903,8 +903,8 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 		if err != nil {
 			return nil, true, err
 		}
-		if to.Id != self.ParentId && to.ParentId != self.Id && to.Id != self.PlannerId && to.Id != self.ExecutorId {
-			return nil, true, denied("an agent sends only to its parent, its children, its planner or its executor; %s is none", to.Name)
+		if err := d.checkSendScope(r, self, to, m, d.now()); err != nil {
+			return nil, true, err
 		}
 		if m.Plan || m.Tier != "" || m.Effort != "" {
 			if to.ParentId != self.Id {

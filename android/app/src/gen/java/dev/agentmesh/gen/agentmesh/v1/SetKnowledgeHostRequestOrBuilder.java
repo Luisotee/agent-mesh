@@ -203,4 +203,23 @@ public interface SetKnowledgeHostRequestOrBuilder extends
    * <code>repeated .agentmesh.v1.KnowledgeProject projects = 10 [json_name = "projects"];</code>
    */
   int getProjectsCount();
+
+  /**
+   * <pre>
+   * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+   * @return Whether the by field is set.
+   */
+  boolean hasBy();
+  /**
+   * <pre>
+   * Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 11 [json_name = "by"];</code>
+   * @return The by.
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getBy();
 }

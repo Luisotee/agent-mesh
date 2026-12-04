@@ -1057,6 +1057,99 @@ public  final class KnowledgeHost extends
 
   }
 
+  public static final int UPDATED_BY_FIELD_NUMBER = 15;
+  private dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor updatedBy_;
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+   */
+  @java.lang.Override
+  public boolean hasUpdatedBy() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getUpdatedBy() {
+    return updatedBy_ == null ? dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.getDefaultInstance() : updatedBy_;
+  }
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+   */
+  private void setUpdatedBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    updatedBy_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeUpdatedBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    if (updatedBy_ != null &&
+        updatedBy_ != dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.getDefaultInstance()) {
+      updatedBy_ =
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.newBuilder(updatedBy_).mergeFrom(value).buildPartial();
+    } else {
+      updatedBy_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+   */
+  private void clearUpdatedBy() {
+    updatedBy_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int VERSION_FIELD_NUMBER = 16;
+  private int version_;
+  /**
+   * <code>int32 version = 16 [json_name = "version"];</code>
+   * @return The version.
+   */
+  @java.lang.Override
+  public int getVersion() {
+    return version_;
+  }
+  /**
+   * <code>int32 version = 16 [json_name = "version"];</code>
+   * @param value The version to set.
+   */
+  private void setVersion(int value) {
+    
+    version_ = value;
+  }
+  /**
+   * <code>int32 version = 16 [json_name = "version"];</code>
+   */
+  private void clearVersion() {
+
+    version_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.KnowledgeHost parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2224,6 +2317,105 @@ public  final class KnowledgeHost extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+     */
+    @java.lang.Override
+    public boolean hasUpdatedBy() {
+      return instance.hasUpdatedBy();
+    }
+    /**
+     * <pre>
+     * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getUpdatedBy() {
+      return instance.getUpdatedBy();
+    }
+    /**
+     * <pre>
+     * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+     */
+    public Builder setUpdatedBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+      copyOnWrite();
+      instance.setUpdatedBy(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+     */
+    public Builder setUpdatedBy(
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.Builder builderForValue) {
+      copyOnWrite();
+      instance.setUpdatedBy(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+     */
+    public Builder mergeUpdatedBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+      copyOnWrite();
+      instance.mergeUpdatedBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+     */
+    public Builder clearUpdatedBy() {  copyOnWrite();
+      instance.clearUpdatedBy();
+      return this;
+    }
+
+    /**
+     * <code>int32 version = 16 [json_name = "version"];</code>
+     * @return The version.
+     */
+    @java.lang.Override
+    public int getVersion() {
+      return instance.getVersion();
+    }
+    /**
+     * <code>int32 version = 16 [json_name = "version"];</code>
+     * @param value The version to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVersion(int value) {
+      copyOnWrite();
+      instance.setVersion(value);
+      return this;
+    }
+    /**
+     * <code>int32 version = 16 [json_name = "version"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearVersion() {
+      copyOnWrite();
+      instance.clearVersion();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.KnowledgeHost)
   }
   @java.lang.Override
@@ -2257,11 +2449,13 @@ public  final class KnowledgeHost extends
             "owner_",
             "org_",
             "sudoSecret_",
+            "updatedBy_",
+            "version_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0004\u0004\u0208\u0005\u0208\u0006\u001b\u0007\u0208\b\u0208\t\u021a\n\u1009" +
-              "\u0000\u000b\u001b\f\f\r\u0208\u000e\u0208";
+              "\u0000\u000b\u001b\f\f\r\u0208\u000e\u0208\u000f\u1009\u0001\u0010\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

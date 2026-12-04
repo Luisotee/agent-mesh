@@ -625,7 +625,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			if to, err = d.getAgent(t.Reader, id); err != nil {
 				return err
 			}
-		} else if to, err = d.FindAgent(t.Reader, actor, req.Msg.To); err != nil {
+		} else if to, err = d.resolveSendTarget(t.Reader, actor, req.Msg.To); err != nil {
 			return err
 		}
 		// A peer's agent asked by a caller other than its parent answers that caller from now on (startPeer): the
@@ -657,8 +657,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					reporter = self
 				}
 			}
-			if to.Id != self.ParentId && to.ParentId != self.Id && to.Id != self.PlannerId && to.Id != self.ExecutorId {
-				return denied("an agent sends only to its parent, its children, its planner or its executor; %s is none", to.Name)
+			if err := d.checkSendScope(t.Reader, self, to, req.Msg, t.Now()); err != nil {
+				return err
 			}
 			// A report to its parent sent while a task or answer is unread would answer instructions the agent hasn't
 			// read (a question to its own child is not a report).

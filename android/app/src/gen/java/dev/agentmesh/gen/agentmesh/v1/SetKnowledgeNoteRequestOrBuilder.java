@@ -89,4 +89,23 @@ public interface SetKnowledgeNoteRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindsBytes(int index);
+
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 6 [json_name = "by"];</code>
+   * @return Whether the by field is set.
+   */
+  boolean hasBy();
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 6 [json_name = "by"];</code>
+   * @return The by.
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getBy();
 }

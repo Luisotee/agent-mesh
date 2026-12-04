@@ -32,4 +32,23 @@ public interface DeleteKnowledgeHostRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getNameBytes();
+
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+   * @return Whether the by field is set.
+   */
+  boolean hasBy();
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+   * @return The by.
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getBy();
 }

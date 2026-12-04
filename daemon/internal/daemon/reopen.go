@@ -452,6 +452,9 @@ func lastReport(r store.Reader, a *v1.Agent) (*v1.Message, error) {
 	}
 	var report *v1.Message
 	for _, m := range msgs {
+		if foreignMsg(m) {
+			continue // another run's message resets nothing of this agent's reports
+		}
 		switch {
 		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER):
 			report = nil
@@ -490,7 +493,7 @@ func plannerOwesItsPlan(r store.Reader, a *v1.Agent) (bool, error) {
 		return false, err
 	}
 	for _, m := range unread {
-		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER {
+		if !foreignMsg(m) && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER) {
 			return true, nil
 		}
 	}

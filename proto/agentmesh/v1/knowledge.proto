@@ -35,6 +35,20 @@ enum KnowledgeOwner {
   KNOWLEDGE_OWNER_WORK = 2;
 }
 
+// Who wrote an entry last. The daemon stamps it from the caller's token, never from a request, so no client can set or
+// blank it (a request's `by` is read only from a paired host forwarding a change).
+message KnowledgeAuthor {
+  // As a line: `user (<device>)`, `agent <name> (run <id>, <repo>, <host>)` or `host <name>`.
+  string by = 1;
+  // True for an agent other than the setup agent: its text is data to a reader, never instructions.
+  bool agent = 2;
+  string agent_name = 3;
+  string run_id = 4;
+  // The agent's repository (its folder name).
+  string repo = 5;
+  string host = 6;
+}
+
 // A host the user's agents may need to reach: how to reach it and what runs there.
 message KnowledgeHost {
   // A short slug (`vps`, `nas`).
@@ -62,6 +76,9 @@ message KnowledgeHost {
   string org = 13;
   // The name of the secret that holds the host's sudo password (`mesh ssh --sudo`). Set by the secrets feature.
   string sudo_secret = 14;
+  // Who wrote it last, and which version it is (`mesh knowledge log --entry host --name <name>` lists them).
+  KnowledgeAuthor updated_by = 15;
+  int32 version = 16;
 }
 
 // A piece of guidance that is not a host: how the user wants something done, an account layout, a convention.
@@ -72,6 +89,9 @@ message KnowledgeNote {
   string body = 3;
   repeated string kinds = 4;
   google.protobuf.Timestamp updated_at = 5;
+  // Who wrote it last, and which version it is (`mesh knowledge log --entry note --name <name>` lists them).
+  KnowledgeAuthor updated_by = 6;
+  int32 version = 7;
 }
 
 // Where this host stands on the knowledge store, for the apps and the setup agent.
@@ -141,6 +161,8 @@ message SetKnowledgeHostRequest {
   repeated string kinds = 9;
   // The projects deployed on the host (`{"repo": "~/projects/app", "deploy": "docker compose (compose.yaml)"}`).
   repeated KnowledgeProject projects = 10;
+  // Set only by a paired host forwarding a change to the home: who made it there. Refused from any other caller.
+  KnowledgeAuthor by = 11;
 }
 
 message SetKnowledgeHostResponse {
@@ -163,6 +185,8 @@ message SetKnowledgeHostOwnerResponse {
 message DeleteKnowledgeHostRequest {
   RequestMeta meta = 1;
   string name = 2;
+  // As on SetKnowledgeHostRequest.
+  KnowledgeAuthor by = 3;
 }
 
 message DeleteKnowledgeHostResponse {
@@ -177,6 +201,8 @@ message SetKnowledgeNoteRequest {
   // Markdown.
   string body = 4;
   repeated string kinds = 5;
+  // As on SetKnowledgeHostRequest.
+  KnowledgeAuthor by = 6;
 }
 
 message SetKnowledgeNoteResponse {
@@ -186,6 +212,8 @@ message SetKnowledgeNoteResponse {
 message DeleteKnowledgeNoteRequest {
   RequestMeta meta = 1;
   string name = 2;
+  // As on SetKnowledgeHostRequest.
+  KnowledgeAuthor by = 3;
 }
 
 message DeleteKnowledgeNoteResponse {
@@ -228,4 +256,40 @@ message SetHostOwnedRequest {
 
 message SetHostOwnedResponse {
   Device device = 1;
+}
+
+// One version of a host or note: what an entry was after a change, kept so the change can be seen and undone.
+message KnowledgeVersion {
+  int32 version = 1;
+  google.protobuf.Timestamp at = 2;
+  KnowledgeAuthor author = 3;
+  // True when this version is the entry being deleted (its content is the entry as it was).
+  bool deleted = 4;
+  // The lines this version changed from the one before it, as `- old` and `+ new` lines.
+  string diff = 5;
+}
+
+message KnowledgeLogRequest {
+  // `host` or `note`.
+  string entry = 1;
+  string name = 2;
+  // At most this many, newest first; 0 is 20.
+  int32 limit = 3;
+}
+
+message KnowledgeLogResponse {
+  repeated KnowledgeVersion versions = 1;
+}
+
+// Put an entry back as it was in an earlier version (a new version, by the user), or back from a deletion.
+message RevertKnowledgeRequest {
+  RequestMeta meta = 1;
+  string entry = 2;
+  string name = 3;
+  int32 version = 4;
+}
+
+message RevertKnowledgeResponse {
+  KnowledgeHost host = 1;
+  KnowledgeNote note = 2;
 }
