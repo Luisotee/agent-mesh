@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.messageLabel
@@ -73,10 +74,12 @@ fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(messageLabel(m.type), color = accent, style = MaterialTheme.typography.labelLarge)
-                Text(if (mine) "to ${m.toName.ifEmpty { m.toId }}" else "from ${m.from.name.ifEmpty { m.from.id }}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (open) Text("waiting for you", style = MaterialTheme.typography.labelSmall, color = colors.needs)
-                Text(stamp(m, skewMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The type, "waiting for you" and the time keep their width on one line each; the name takes what is left and
+                // is cut with an ellipsis (a long name beside the chip used to wrap in the middle of a word).
+                Text(messageLabel(m.type), color = accent, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                Text(if (mine) "to ${m.toName.ifEmpty { m.toId }}" else "from ${m.from.name.ifEmpty { m.from.id }}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (open) Text("waiting for you", style = MaterialTheme.typography.labelSmall, color = colors.needs, maxLines = 1, softWrap = false)
+                Text(stamp(m, skewMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             }
             MarkdownText(if (long && !expanded) preview(m.body) else m.body)
             if (long) TextButton(onClick = { toggled = true; expanded = !expanded }) { Text(if (expanded) "Show less" else "Show all") }
