@@ -1,0 +1,20 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/-work-state-worktrees-rjhm6ug-repo-cases/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/work/state/worktrees/rjhm6ug/repo-cases",
+  "scratchpad_dir": "/tmp/claude-user/s/832325061156/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000004",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "TaskCreate",
+  "tool_input": {
+    "subject": "Write a.txt",
+    "description": "Write a file a.txt in the scratchpad directory containing the letter a.",
+    "activeForm": "Writing a.txt"
+  },
+  "tool_use_id": "toolu_01DYFinLAZcbHspxiTSTY1Rv"
+}
+
