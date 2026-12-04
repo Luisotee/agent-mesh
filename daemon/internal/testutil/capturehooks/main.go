@@ -49,6 +49,9 @@ func main() {
 	kind := flag.String("kind", "claude", "CLI kind to capture: claude or agy")
 	claude := flag.String("claude", "claude", "the claude binary, for its version")
 	agyBin := flag.String("agy", "agy", "the agy binary, for its version")
+	cases := flag.Bool("cases", false, "capture the extra situations instead of the main session: a subagent, a refused permission, the idle reminder, an MCP elicitation, the task tools (<out>/<version>/<case>/; claude: those; agy: a background command that outlives the turn)")
+	limit := flag.Bool("limit", false, "capture the usage limits instead of the main session: three 429s from a local stand-in for the API (needs --stub-mode-file; claude only)")
+	modeFile := flag.String("stub-mode-file", "", "the file the stand-in API reads its mode from (--limit)")
 	timeout := flag.Duration("step-timeout", 3*time.Minute, "how long one scenario may take")
 	flag.Parse()
 	if *state == "" || *capture == "" || *repo == "" || *out == "" {
@@ -56,7 +59,13 @@ func main() {
 		os.Exit(2)
 	}
 	var err error
-	if *kind == "agy" {
+	if *limit {
+		err = runLimitCases(*state, *capture, *repo, *out, *claude, *modeFile, *timeout)
+	} else if *cases && *kind == "agy" {
+		err = runAgyCases(*state, *capture, *repo, *out, *agyBin, *timeout)
+	} else if *cases {
+		err = runCases(*state, *capture, *repo, *out, *claude, *timeout)
+	} else if *kind == "agy" {
 		err = runAgy(*state, *capture, *repo, *out, *agyBin, *timeout)
 	} else {
 		err = run(*state, *capture, *repo, *out, *claude, *timeout)
@@ -73,6 +82,7 @@ type driver struct {
 	capture string
 	timeout time.Duration
 	agent   string
+	sc      *scrubber // the cases run's scrubber (scrubberFor)
 }
 
 func run(state, capture, repo, out, claude string, timeout time.Duration) error {

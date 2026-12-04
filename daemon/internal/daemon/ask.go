@@ -371,6 +371,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		if err := d.securityCeiling(r, actor, pr); err != nil {
 			return nil, err
 		}
+		ensureOriginHead(ctx, top, pr)
 	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, false); err != nil {
 		return nil, err
 	}

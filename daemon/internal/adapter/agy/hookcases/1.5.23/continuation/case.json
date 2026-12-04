@@ -1,0 +1,22 @@
+{
+  "agy_version": "1.5.23",
+  "case": "continuation",
+  "files": [
+    "01-SessionStart.json",
+    "02-PreInvocation.json",
+    "03-PreToolUse.json",
+    "04-PostInvocation.json",
+    "05-PreInvocation.json",
+    "06-PostInvocation.json",
+    "07-Stop.json",
+    "08-PostToolUse.json",
+    "09-PreInvocation.json",
+    "10-PreToolUse.json",
+    "11-PostToolUse.json",
+    "12-PostInvocation.json",
+    "13-PreInvocation.json",
+    "14-PostInvocation.json",
+    "15-Stop.json"
+  ],
+  "note": "agy sent a second Stop after the first (it woke when its background command ended)"
+}

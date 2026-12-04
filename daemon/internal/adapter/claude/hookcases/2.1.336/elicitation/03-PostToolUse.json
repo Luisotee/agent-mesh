@@ -1,0 +1,27 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/-work-state-worktrees-rjhm6ug-repo-cases/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/work/state/worktrees/rjhm6ug/repo-cases",
+  "scratchpad_dir": "/tmp/claude-user/s/832325061156/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000070",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "ToolSearch",
+  "tool_input": {
+    "query": "select:mcp__elicit__ask_name",
+    "max_results": 5
+  },
+  "tool_response": {
+    "matches": [
+      "mcp__elicit__ask_name"
+    ],
+    "query": "select:mcp__elicit__ask_name",
+    "total_deferred_tools": 331
+  },
+  "tool_use_id": "toolu_0122wefLVVabNHyKVc6a9J5r",
+  "duration_ms": 4
+}
+

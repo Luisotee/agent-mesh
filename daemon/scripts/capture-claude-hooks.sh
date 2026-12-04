@@ -60,6 +60,9 @@ state="$root/state"
 meshd_pid=$!
 for _ in $(seq 1 100); do [ -f "$state/meshd.json" ] && break; sleep 0.1; done
 [ -f "$state/meshd.json" ] || { cat "$root/meshd.log" >&2; echo "meshd did not start" >&2; exit 1; }
+# Permission prompts on: the default (`skip_permissions` true) starts Claude with --dangerously-skip-permissions,
+# and then the permission scenario never gets its prompt.
+env -u AGENT_MESH_TOKEN AGENT_MESH_STATE="$state" "$root/bin/mesh" set --key skip_permissions --value false >/dev/null
 
 "$root/bin/capturehooks" --state "$state" --capture "$root/capture" --repo "$repo" \
   --out "$daemon_dir/internal/adapter/claude/testdata" --claude "$claude_path" || { echo "--- meshd log" >&2; tail -20 "$root/meshd.log" >&2; exit 1; }
