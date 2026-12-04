@@ -10,6 +10,7 @@
 
 **How it works and why**
 
+- [How it compares](compare.md): Paseo, Orca, Emdash, Paradev, Vibe Kanban, Gas Town: what each is, and where each is ahead.
 - [`design.md`](design.md): why the mesh works this way, and the alternatives that lost.
 - [`apps.md`](apps.md): the plan and decisions for the daemon and the apps.
 - [Protocol](../daemon/share/protocol/PROTOCOL.md) and [`ORCHESTRATE.md`](../daemon/share/protocol/ORCHESTRATE.md): the rules every agent follows, and the root's procedure.
