@@ -42,7 +42,8 @@ func (d *Daemon) hkDue(ctx context.Context, name string, every time.Duration) bo
 }
 
 // procRunning says whether a process of the host runs a command line that has one of the words in its arguments (the first one
-// being its program): a rule that would clean what a build is using waits for the build.
+// being its program, matched whole, the others by the start of their last path element): a rule that would clean what a build is using
+// waits for the build.
 func procRunning(words ...string) bool {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
@@ -62,8 +63,8 @@ func procRunning(words ...string) bool {
 				return true
 			}
 			for _, a := range args[1:] {
-				if a == w || strings.HasSuffix(a, "/"+w) {
-					return true
+				if strings.HasPrefix(filepath.Base(a), w) {
+					return true // `node …/pnpm.cjs`, `java … GradleWrapperMain`: also a file that only names it, which only delays a cleanup
 				}
 			}
 		}
