@@ -21,9 +21,10 @@ import (
 
 const limitRetiredPrefix = "retired at its usage limit until "
 
-// limitRetiredDetail is the state detail of an agent retired at a limit that lasts until `until`.
+// limitRetiredDetail is the state detail of an agent retired at a limit that lasts until `until` (in the host's local
+// time, which the user reads; the offset keeps it parseable).
 func limitRetiredDetail(until time.Time) string {
-	return limitRetiredPrefix + until.UTC().Format(time.RFC3339) + ", resumed when it is over"
+	return limitRetiredPrefix + until.Local().Format(time.RFC3339) + ", resumed when it is over"
 }
 
 // limitRetiredUntil is when the limit ends that an agent was retired at, and whether it was.
@@ -257,6 +258,15 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 	}
 	woken := ""
 	if pre.ok {
+		// The host's cap and memory floor first, as ResumeAgent does: a full host refuses this at every pass, and the
+		// worktree is not made and removed again each time.
+		r := d.store.Read(ctx)
+		if err := d.capGuard(r, "waking "+a0.Name, a0.Id); err != nil {
+			return nil
+		}
+		if err := d.checkMemoryGuard(r, "waking "+a0.Name); err != nil {
+			return nil
+		}
 		// Its worktree comes back first, as a resume's does (an archive removes a retired reader's at once); the write
 		// runs under its lock, and a worktree made for a wake that did not happen goes again.
 		done, err := d.prepareWake(ctx, a0)
@@ -269,6 +279,9 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 					return gerr
 				}
 				cur.StateDetail = ""
+				if _, terr := d.noteParentTx(tx, cur, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%v). Resume it by hand: `mesh resume %s`.", cur.Name, err, cur.Name)); terr != nil {
+					return terr
+				}
 				return tx.PutAgent(cur)
 			})
 		}
@@ -308,6 +321,9 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 			}
 			gaveUp = err
 			a.StateDetail = ""
+			if told, err = d.noteParentTx(tx, a, "moved", fmt.Sprintf("%s's usage limit is over but it is not woken (%s). Resume it by hand: `mesh resume %s`.", a.Name, errMessage(err), a.Name)); err != nil {
+				return err
+			}
 			return tx.PutAgent(a)
 		}
 		woken = a.Id
@@ -333,6 +349,7 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 	if err != nil {
 		if woken != "" {
 			d.rt.guard.release(woken) // the write failed after the guard passed: nothing was requested
+			woken = ""                // so the worktree made for it goes again
 		}
 		return err
 	}
