@@ -75,6 +75,17 @@ The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) 
 
 ![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](docs/media/desktop-knowledge.png)
 
+The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer.
+
+<p align="center">
+<img src="docs/media/android-live.png" width="230" alt="Android: the live runs, with a plan waiting on you">
+<img src="docs/media/android-plan.png" width="230" alt="Android: a worker's plan with the Approve button">
+<img src="docs/media/android-chat.png" width="230" alt="Android: a worker's chat, with the model picker and the mic at the composer">
+<img src="docs/media/android-drawer.png" width="230" alt="Android: the drawer, with the projects, the agents and the quota bars of Claude and agy">
+</p>
+
+<sub>Taken on a phone against a throwaway daemon with a made-up run (`pnpm shots`, `android/README.md` "Pictures for the README"); framed versions for sharing are in [`docs/media/promo/`](docs/media/promo/).</sub>
+
 Both apps are built from their folders (`desktop/README.md`, `android/README.md`): a deb, an AppImage, a Windows installer and zip (unsigned, so SmartScreen warns on the first run), and an Android APK. [`docs/releases.md`](docs/releases.md) has the runbook.
 
 ## Ways to use it
@@ -141,7 +152,7 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 Every worker and reviewer is a full Claude Code or agy session drawing on your own subscription, so a task with its reviewer is two or more sessions. agent-mesh keeps that down:
 
 - **Effort by size:** a translation or a one-line fix goes straight to a PR with no plan, on a light model; every PR is reviewed by its author first, then by one outside reviewer, whatever its size, in one round.
-- **Lean sessions:** Claude agents start without the tools, skills, plugins and MCP servers a mesh agent rarely needs (about 39k tokens that every call would re-read), with session flags only, never your settings; an agent that needs one adds it back with `mesh tools add`, and the root passes a worker the servers its task needs (`--mcp playwright`, or a claude.ai connector such as Gmail by name). A lean agent's first prompt lists the MCP servers and connectors it runs without, so a task about your email starts with the agent knowing a Gmail connector exists and adding it itself.
+- **Lean sessions:** Claude agents start without the tools, skills, plugins and MCP servers a mesh agent rarely needs (about 39k tokens that every call would re-read), with session flags only, never your settings; an agent that needs one adds it back with `mesh tools add`, and the root passes a worker the servers its task needs (`--mcp playwright`, or a claude.ai connector such as Gmail by name). A lean agent's first prompt lists the MCP servers and connectors it runs without, so a task about your email starts with the agent knowing a Gmail connector exists and adding it itself. `claude-api` and `update-config` stay hidden (`claude.skills_hidden`) and an agent that needs one adds it the same way.
 - **Idle workers are closed** 5 minutes after they report, and reopened in the same conversation when you need them again, compacted first if they grew large (sooner once their prompt cache has gone cold); a big planner is compacted at approval, and a big worker before a follow-up.
 - **One machine's memory:** each worker gets a share of the cores (`worker_cpus`), so the test suites it runs start fewer workers; reviewers work from the change the task hands them, with a read budget, not a CI-and-tests sweep; and no agent starts while memory runs short or the machine thrashes.
 - **A quota reserve:** it plans on the best model with quota left, the root moves an agy worker that hits a quota to the next model (a Claude worker is continued at the reset), and by default nothing new starts on a quota window once it is 90% used. The five-hour and weekly windows have a reserve each (`quota_stop`, `quota_stop_weekly`), and an optional reviews-only line per CLI (`quota_reviews_only.claude`, `.agy`, off by default) keeps a nearly spent CLI for PR reviews.

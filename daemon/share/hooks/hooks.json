@@ -1,11 +1,19 @@
 {
-  "description": "agent-mesh: the user's guidance (their preferences and this project's private notes) into the context of the user's own sessions, at their start and after a compaction. A mesh agent has its own and skips these (--user).",
+  "description": "agent-mesh: the user's guidance (their preferences and this project's private notes) into the context of the user's own sessions, at their start and after a compaction. A mesh agent has its own and skips these (--user). A PreToolUse hook refuses a preference or project fact saved to Claude's own memory (it belongs in the guidance).",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           { "type": "command", "command": "mesh guidance-hook claude --user --part all", "timeout": 15 },
           { "type": "command", "command": "mesh guidance-hook claude --user --part project", "timeout": 15 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "mesh memory-hook claude", "timeout": 10 }
         ]
       }
     ]
