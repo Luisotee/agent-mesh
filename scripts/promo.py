@@ -5,7 +5,7 @@
 
 Reads <media dir>/desktop-{run,chat,knowledge}.png and android-{live,plan,chat}.png (the pictures of a made-up run: `desktop/scripts/shots.sh`,
 `android/README.md` "Pictures for the README") and writes <media dir>/promo/*.jpg: each picture in a window or a phone, on a
-Dracula gradient, with a headline. Pillow only; nothing is read but those pictures.
+Dracula gradient, with a headline; and <media dir>/social-preview.png (1280x640, GitHub's social preview, from hero.poster.jpg). Pillow only; nothing is read but those pictures.
 """
 import os
 import sys
@@ -100,6 +100,31 @@ def phones(shots, out, title, sub):
     save(canvas, out)
 
 
+def social(shot, out):
+    """GitHub's social preview (1280x640): the name, the pitch and the app's window bleeding off the right edge."""
+    w, h = 1280, 640
+    canvas = gradient(w, h).convert('RGBA')
+    d = ImageDraw.Draw(canvas)
+    d.text((70, 96), 'agent-mesh', font=font(SANS, 92), fill=FG)
+    for i, line in enumerate(['Delegate work to coding agents', 'that live in your other repos.', 'Review what they send back.']):
+        d.text((74, 224 + i * 52), line, font=font(SANS_REGULAR, 36), fill=(226, 226, 236) if i < 2 else MUTED)
+    d.text((74, 520), 'Claude Code  ·  Antigravity  ·  OpenCode', font=font(SANS_REGULAR, 26), fill=(150, 156, 190))
+    bar, width = 34, 800
+    height = round(shot.height * width / shot.width)
+    pic = shot.convert('RGB').resize((width, height), Image.Resampling.LANCZOS)
+    win = Image.new('RGB', (width, height + bar), (30, 31, 41))
+    win.paste(pic, (0, bar))
+    wd = ImageDraw.Draw(win)
+    for i, c in enumerate([(255, 85, 85), (255, 184, 108), (80, 250, 123)]):
+        wd.ellipse([16 + i * 26, 10, 30 + i * 26, 24], fill=c)
+    x, y = 640, 150
+    shadow(canvas, (x, y, x + win.width, y + win.height), 18, blur=30, offset=(-10, 20))
+    canvas.alpha_composite(rounded(win, 18), (x, y))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    canvas.convert('RGB').save(out, 'PNG', optimize=True)
+    print(f'{out}: {os.path.getsize(out) // 1024} KB')
+
+
 def save(canvas, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     canvas.convert('RGB').save(path, 'JPEG', quality=86, optimize=True, progressive=True)
@@ -113,6 +138,9 @@ def main(media):
         ('desktop-chat.png', 'promo-chat.jpg', 'Every agent, in its own repo.', 'Chat or CLI on the same process, the run as a pipeline beside it.'),
         ('desktop-knowledge.png', 'promo-knowledge.jpg', 'Your servers, told once.', 'Hosts, notes and secrets every agent is told about, never shown again.'),
     ]
+    hero = os.path.join(media, 'hero.poster.jpg')
+    if os.path.exists(hero):
+        social(Image.open(hero), os.path.join(media, 'social-preview.png'))
     for src, dst, title, sub in desktop:
         p = os.path.join(media, src)
         if os.path.exists(p):

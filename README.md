@@ -91,6 +91,16 @@ Hosts, notes and secrets live in one store on a machine you choose. Agents use a
 </tr>
 </table>
 
+## And more
+
+- **You decide how much it decides:** per project, the root approves plans and merges, or you do (autonomy), under one `budget`, `balanced` or `quality` mode and a quota reserve per vendor. [Guide](docs/guide.md#who-decides-autonomy-modes-and-quota)
+- **Voice:** dictate to an agent, or hit Record on a meeting or a call and get a transcript, decisions and tasks. [Guide](docs/guide.md#voice-and-recordings)
+- **Schedules:** start a run on a cron or when a PR opens, CI fails or you deploy. [Guide](docs/guide.md#schedules)
+- **More than one machine:** start a worker on another host, pair desktops and phones by QR, reach a home server through a relay or Tailscale. [Guide](docs/guide.md#more-than-one-machine)
+- **Pings that matter:** a native notification, or a push to your phone, only when an agent is stuck on you or answered you. [Guide](docs/guide.md#notifications)
+- **In the desktop app:** a command palette, a Watch-all grid, tabs and splits, rewind, images, a queue for what you send, six themes, a first-run setup agent. [Guide](docs/guide.md#the-desktop-app)
+- **Extend it:** plugins that ship skills and agent profiles (`mesh plugin install`), and your own Claude Code session as the root (`mesh adopt`). [Guide](docs/guide.md#plugins)
+
 ## Install
 
 > [!WARNING]
@@ -124,7 +134,7 @@ You don't have to type the commands: agents use these skills on their own when a
 | `/delegate with agy: add tests for the date parser in shop-web` | Claude plans and reviews while a cheaper model on another subscription does the typing. |
 | `/delegate work through TODO.md` | The root groups your backlog, shows a board, and runs workers in parallel, one PR per group. |
 | `/delegate-review 88` | PR #88 is reviewed by the reviewers its size calls for, and you get one merged list of checked findings. |
-| `/find-peers` | Finds open-source projects like yours and asks each what it learned. |
+| `/find-peers` | Finds open-source projects like yours and asks each what it learned (`/harvest-peers` files the findings). |
 | `/server-audit` ("audit web-1") | Scans one of your servers like an attacker would, then proposes numbered fixes it only applies on your yes. |
 
 ## How it compares
@@ -146,7 +156,7 @@ You don't have to type the commands: agents use these skills on their own when a
 
 - **Linux or WSL only,** with GitHub and `gh`. The daemon has no macOS or native Windows build; the desktop app on Windows talks to a daemon in WSL.
 - **Pre-release.** No release is published yet; the desktop installers are unsigned (SmartScreen warns on the first run) and the macOS and Windows builds are untested.
-- **It spends your subscription.** Every worker and reviewer is a full agent session, so a task with its reviewer is two or more. The mesh keeps that down (lean sessions, idle workers closed, a quota reserve): [`docs/configuration.md`](docs/configuration.md).
+- **It spends your subscription.** Every worker and reviewer is a full agent session, so a task with its reviewer is two or more; the mesh keeps that down ([how](docs/configuration.md)).
 - **Noncommercial licence.** [PolyForm Noncommercial 1.0.0](LICENSE): free for personal use, hobby projects, research, charities, schools and public bodies. Any commercial use, including inside a company, needs a commercial licence: contact [@Luisotee](https://github.com/Luisotee). The LICENSE text governs; commits up to f73ee32 (2026-11-25) remain under the MIT License.
 - **Bug reports go out by default.** When an agent of yours hits a bug in agent-mesh itself, it files an issue here under your own `gh` login, redacted, at most 15 new issues a day. Turn it off with `mesh set --key bugs.report --value false` ([what is sent](docs/configuration.md#bug-reports)).
 

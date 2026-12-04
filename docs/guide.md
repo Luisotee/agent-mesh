@@ -55,11 +55,56 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 
 ## How a task runs, in detail
 
+The six steps of a delegated task, as the daemon runs them (the root's and workers' procedure is [`ORCHESTRATE.md`](../daemon/share/protocol/ORCHESTRATE.md)):
+
+1. **A root agent proposes the work** (which repo, task size, model) and waits for your go. A question or a review you asked for just runs.
+2. **A worker starts inside `shop-api`,** in its own git worktree and its own terminal. It loads that repo's rules, skills and hooks.
+3. **It researches and sends a plan.** The root reviews it (right files, right contract, real tests) and approves it or sends it back. Nothing is edited before approval.
+4. **The same agent does the work,** in the same conversation, switched to its execution model, so no research is lost in a hand-off. It runs the repo's tests, lint and build, then opens a PR.
+5. **A reviewer reads the PR:** one reviewer in one round, whatever the PR's size, and a relay of reviewers from different model families only on a risky one (money, data that matters, a deploy). A PR that touches secrets, permissions, network exposure or untrusted input in a repo you opted in also gets a security review. The worker that wrote the PR asks the round, checks each finding, fixes what holds up and reports what it declined ([`daemon/README.md`](../daemon/README.md) has the rules).
+6. **You get one report** with the PR link, what changed and the checks that passed. Meanwhile your session kept building the badge.
+
+What holds it together:
+
 - **Agents work inside the repo, not from outside it.** Each worker follows the target repo's own instructions, hooks and skills.
 - **You can watch and step in.** Every agent runs in a terminal the daemon hosts; the apps attach to it, and what you type there overrides the agent that started it.
 - **Plan first, then the same agent executes.** Large tasks plan on the tier the root picks and get reviewed before any code changes; approval reopens the *same conversation* on the execution tier the root names. Small tasks skip the plan. A later "think about it" (research, options, a rewrite, an optimisation) sends a worker back into planning in the same conversation (`mesh send --type task --plan --tier <tier>`, or "Plan first" in the desktop's message dialog), on the tier the root names, with an optional higher effort; Claude workers plan in Claude Code's own plan mode.
 - **Claude, Gemini, Copilot and OpenCode as reviewers and workers in one run** (each as far as its adapter goes), with a PR reviewed by several vendors at once.
 - **Supervised, not fire-and-forget.** Every message is stored before a doorbell wakes the recipient, so a missed doorbell loses nothing. The daemon flags an agent that went silent, exited, sits at a dialog or hit a quota.
+
+## Who decides: autonomy, modes and quota
+
+- **Autonomy per project** (and per run): *Autonomous* (the root approves plans, reviewers review each PR, and it merges once checks pass and findings are fixed), *I merge* (PRs wait for your merge) or *I approve plans and merge*. Set in a project's settings in the apps (the `repos.user_approves_plans` and `repos.user_merges` lists). A **Hold merge** button on a PR makes the root skip it.
+- **One mode** (`budget`, `balanced`, `quality`; `mesh mode`) per run, per project or as the host default steers the models, review tiers and reviewer slots toward saving or quality.
+- **A quota reserve** per vendor: nothing new starts on a quota window once it is 90% used, a worker that hits a limit moves to the next model of its tier, and a Usage and cost screen (apps) or `mesh usage` / `mesh cost` shows the windows, their pace and what each run spent. Details: [configuration.md](configuration.md).
+- **You can step in at any time:** type into an agent's terminal or chat (what you type overrides), switch its model (`mesh switch`, the composer's model picker), send it back to planning in the same conversation (`mesh send --type task --plan`), interrupt a turn, or rewind a Claude conversation to before one of its prompts.
+- **Use your own Claude Code session as the root** with `mesh adopt`, instead of a root the daemon starts.
+
+## Voice and recordings
+
+Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server that speaks the OpenAI transcription API, such as a self-hosted faster-whisper or whisper.cpp; `transcribe.*` settings, the key kept in your knowledge store) and the audio is dropped. The apps' **Record** button records a meeting, a call or a note to yourself (your microphone and the system audio as "Me" and "Them"), transcribes it as it goes, and opens an agent on the transcript: the `interpret-recording` skill summarises it, lists the decisions and tasks, and gives feedback on an interview. The desktop and the Android app both record ([`daemon/README.md`](../daemon/README.md), "Voice and recordings").
+
+## Schedules
+
+`mesh schedule add` starts a run or a worker on a **cron** spec (with a time zone) or on an **event** of this host: a PR opened, CI failed, a run finished, or a deploy you report with `mesh deployed` (so `/server-audit` can run after every deploy). Each schedule keeps its run history, a missed slot is skipped unless you ask for a catch-up, and a fire is subject to the same reserve and caps as anything you start by hand (`daemon/README.md`, "Schedules").
+
+## More than one machine
+
+- **Remote workers:** `mesh pair --for-host` on one machine and `mesh host add <link>` on another link them, and a run led on the first can start a worker on the second (`mesh spawn --host`): it runs there with that machine's repos, CLIs and checks, and shows up as an agent in your run.
+- **Apps:** pair a desktop or a phone with a QR code or a link (`mesh pair`); every device has its own token and can be revoked (`mesh devices`, `mesh revoke-device`). A host with no open port is reached through a self-hosted relay ([`relay.md`](relay.md)) or the daemon's built-in Tailscale node (`meshd --tailscale`).
+- **Knowledge store:** your hosts, notes and secrets live on one home machine and the others use them over the link you mark as yours.
+
+## Notifications
+
+The host decides what is worth a ping, once, for every app: an agent **stuck** on something only you can answer (a plan, a question, a permission, a lead in error), and an agent that **answered** a question you asked. The desktop shows a native notification and a tray badge; the Android app gets a push even when it is closed, through UnifiedPush (an ntfy app pointed at your own ntfy server or ntfy.sh). Which events notify is a host setting (`app.notify.events`).
+
+## The desktop app
+
+Beyond the run's pipeline and the live dock (the [README](../README.md) shows both): a command palette (Ctrl+K) across hosts, runs and agents; **Watch all**, a grid of every live agent with its last lines; tabs per project with side-by-side or stacked splits; a project shell on the host; the composer with `/` commands and skills, pasted images and files (Claude Code and agy), a queue for what you send while an agent is busy, and Esc to interrupt; archive a worker and restore it later; Open in editor; a Usage and cost screen; a Settings screen generated from the host's own settings table; six themes (Dracula, Alucard, Catppuccin Mocha and Latte, Tokyo Night, Nord) and rebindable shortcuts. A first-run **setup agent** finds your repos and existing memories, asks only what it cannot find, and connects machines and devices when you say yes (`mesh setup`).
+
+## Plugins
+
+A declarative plugin is a folder with a `plugin.json` that ships skills and agent profiles, and nothing that runs: `mesh plugin install <git URL or folder>` (pinned to a commit; list with `mesh plugin`). The skills and the protocol are themselves a plugin, `agent-mesh`, for Claude Code (`/plugin marketplace add Luisotee/agent-mesh`), and `make-concise` is a second one.
 
 ## The apps
 

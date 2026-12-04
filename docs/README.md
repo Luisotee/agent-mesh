@@ -3,7 +3,7 @@
 **Use it**
 
 - [Installing](install.md): requirements, what the installer writes, upgrading.
-- [User guide](guide.md): what to ask for (change or ask about another repo, a backlog, reviews, peer projects, skills) and the desktop and Android apps.
+- [User guide](guide.md): what to ask for (change or ask about another repo, a backlog, reviews, peer projects, skills), autonomy, modes and quota, voice and recordings, schedules, remote machines, notifications, the desktop and Android apps, plugins.
 - [Configuration, costs and privacy](configuration.md): the mode and settings, your guidance and knowledge store, what it costs, what bug reports send.
 - [Relay](relay.md): reaching a host that has no open port.
 - [Releases](releases.md): building, signing and verifying a release.
