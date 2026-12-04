@@ -245,7 +245,7 @@ private fun Bar(b: QuotaBar, now: Long) {
             }
         }
         Text(
-            resetText(b.resetsAtMs, now) { dayAndTime.format(Date(it)) } + (if (b.elapsed > 0) ", ${Math.round(b.elapsed)}% of the window gone" else "") + (if (b.worth.isNotEmpty()) ". Left: ${b.worth}" else ""),
+            resetText(b.resetsAtMs, now) { dayAndTime.format(Date(it)) } + (if (Math.round(b.elapsed) > 0) ", ${Math.round(b.elapsed)}% of the window gone" else "") + (if (b.worth.isNotEmpty()) ". Left: ${b.worth}" else ""),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (b.pace.isNotEmpty()) Text(b.pace, Modifier.testTag("pace"), style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
