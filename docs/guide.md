@@ -14,9 +14,9 @@ You don't have to type the commands: agents use these skills on their own when a
 | `/delegate how does shop-api compute restockedAt, and is it ever null?` | A read-only agent in that repo answers. Ask it again later and it still has what it read. |
 | `/delegate send the review on shop-api#88 to the agent that made that PR` | That worker's conversation is reopened, with its research, and it updates the same PR. |
 
-### Let Claude direct cheaper models on your other subscriptions
+### Let a root direct cheaper models on your other subscriptions
 
-A root can hand the work to agy, so the planning and reviewing happen on Claude while the typing happens on Gemini, billed to your Google subscription:
+A root can hand the work to any CLI you have, for example the planning and reviewing on one vendor while the typing happens on another's cheaper plan, such as agy (Gemini) billed to your Google subscription:
 
 ```
 /delegate with agy: add tests for the date parser in shop-web and admin-web
