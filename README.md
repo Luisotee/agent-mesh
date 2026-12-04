@@ -93,13 +93,16 @@ Hosts, notes and secrets live in one store on a machine you choose. Agents use a
 
 ## And more
 
-- **You decide how much it decides:** per project, the root approves plans and merges, or you do (autonomy), under one `budget`, `balanced` or `quality` mode and a quota reserve per vendor. [Guide](docs/guide.md#who-decides-autonomy-modes-and-quota)
-- **Voice:** dictate to an agent, or hit Record on a meeting or a call and get a transcript, decisions and tasks. [Guide](docs/guide.md#voice-and-recordings)
-- **Schedules:** start a run on a cron or when a PR opens, CI fails or you deploy. [Guide](docs/guide.md#schedules)
-- **More than one machine:** start a worker on another host, pair desktops and phones by QR, reach a home server through a relay or Tailscale. [Guide](docs/guide.md#more-than-one-machine)
-- **Pings that matter:** a native notification, or a push to your phone, only when an agent is stuck on you or answered you. [Guide](docs/guide.md#notifications)
-- **In the desktop app:** a command palette, a Watch-all grid, tabs and splits, rewind, images, a queue for what you send, six themes, a first-run setup agent. [Guide](docs/guide.md#the-desktop-app)
-- **Extend it:** plugins that ship skills and agent profiles (`mesh plugin install`), and your own Claude Code session as the root (`mesh adopt`). [Guide](docs/guide.md#plugins)
+Each line links to its section of the [guide](docs/guide.md).
+
+- **You decide how much it decides:** [autonomy per project, modes and a quota reserve](docs/guide.md#who-decides-autonomy-modes-and-quota).
+- **See it, say it once:** [each agent's stage, real model and todo progress; your preferences reach every agent by themselves; idle agents are closed to save RAM](docs/guide.md#what-you-see-while-it-works).
+- **Voice:** [dictate to an agent, or hit Record on a meeting and get decisions and tasks](docs/guide.md#voice-and-recordings).
+- **Schedules:** [start a run on a cron, or when a PR opens, CI fails or you deploy](docs/guide.md#schedules).
+- **More than one machine:** [workers on other hosts, QR pairing, a relay or Tailscale, and a break-glass key so an agent can't lock you out](docs/guide.md#more-than-one-machine).
+- **Pings that matter:** [a desktop or phone notification only when an agent is stuck on you or answered you](docs/guide.md#notifications).
+- **The apps:** [a command palette, Watch all, tabs and splits, rewind, six themes; on the phone prompt cards, quota bars and a usage screen with pace](docs/guide.md#the-desktop-app).
+- **Extend it:** [plugins that ship skills and agent profiles, and your own Claude Code session as the root (`mesh adopt`)](docs/guide.md#plugins).
 
 ## Install
 
