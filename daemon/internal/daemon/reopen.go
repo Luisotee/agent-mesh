@@ -1351,6 +1351,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				Pinned:             a.Pinned,
 				About:              a.About, // the job it was started for goes on, unless this task says otherwise
 				AboutSource:        a.AboutSource,
+				Title:              a.Title,
 				Mcp:                slices.Clone(a.Mcp), // the servers its spawn named: the new launch loads them too
 				LaunchArgs:         slices.Clone(a.LaunchArgs),
 				AddedTools:         slices.Clone(a.AddedTools),

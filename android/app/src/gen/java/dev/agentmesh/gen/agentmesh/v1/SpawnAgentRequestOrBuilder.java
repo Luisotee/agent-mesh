@@ -487,4 +487,26 @@ public interface SpawnAgentRequestOrBuilder extends
    * @return The security.
    */
   boolean getSecurity();
+
+  /**
+   * <pre>
+   * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+   * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+   * </pre>
+   *
+   * <code>string title = 24 [json_name = "title"];</code>
+   * @return The title.
+   */
+  java.lang.String getTitle();
+  /**
+   * <pre>
+   * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+   * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+   * </pre>
+   *
+   * <code>string title = 24 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  com.google.protobuf.ByteString
+      getTitleBytes();
 }

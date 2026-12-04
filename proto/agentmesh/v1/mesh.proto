@@ -2139,6 +2139,8 @@ message OverviewAgent {
   string stage_detail = 13;
   // A review round or relay step (not a security review) answered on one of its open pull requests: the pipeline ticks Review only then.
   bool reviewed = 14;
+  // The short name of its card (`Agent.title`); empty: the apps make one from the name.
+  string title = 15;
 }
 
 message OverviewPR {
@@ -2285,6 +2287,9 @@ message SpawnAgentRequest {
   // `review.security.repos` it gets a security review (`mesh ask --security`) and its review outcome stays NEEDS YOU
   // until that is judged. A worker only.
   bool security = 23;
+  // A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+  // characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+  string title = 24;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
