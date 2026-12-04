@@ -137,6 +137,10 @@ export interface HostOptions {
   share?: boolean
   /** Environment for the fake claude of this host (meshd passes agents no FAKECLAUDE_* of its own): a wrapper script sets it. */
   fakeClaudeEnv?: Record<string, string>
+  /** What the fake agy prints for `-p /usage` instead of AGY_USAGE (tab-separated rows: group, label, percent left, reset). */
+  agyUsage?: string
+  /** meshd's `--max-lifetime` (default 10m, so a test that dies leaves no daemon behind). */
+  maxLifetime?: string
 }
 
 export function makeHost(bins: string, opts: HostOptions = {}): Host {
@@ -171,11 +175,11 @@ export function makeHost(bins: string, opts: HostOptions = {}): Host {
       rmSync(info, { force: true })
       daemon = spawn(
         path.join(bins, 'meshd'),
-        ['--state', state, '--tcp', '127.0.0.1:0', '--max-lifetime', '10m', '--term-launch', 'detached',
+        ['--state', state, '--tcp', '127.0.0.1:0', '--max-lifetime', opts.maxLifetime ?? '10m', '--term-launch', 'detached',
           '--term-binary', path.join(bins, 'mesh-term'), '--mesh', path.join(bins, 'mesh'),
           '--cli', `claude=${claude}`, '--cli', `agy=${path.join(bins, 'agy')}`,
           // What `agy -p /usage` prints, so the usage screen has rows and never runs a real agy.
-          '--agent-env', `FAKEAGY_USAGE=${AGY_USAGE}`, '--worktrees', worktrees,
+          '--agent-env', `FAKEAGY_USAGE=${opts.agyUsage ?? AGY_USAGE}`, '--worktrees', worktrees,
           ...(opts.listen ? ['--listen', opts.listen] : []),
           ...(opts.hostName ? ['--host-name', opts.hostName] : []),
           ...(opts.share ? ['--share', path.join(daemonDir, 'share')] : []),

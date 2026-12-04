@@ -21,7 +21,8 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if m.KeepModel {
 		return nil, invalid("--keep-model executes on the planning model: it goes with approving the planner itself, not --kind")
 	}
-	if stopped(planner) {
+	// A planner the idle pass retired while its plan waited stays retired: its executor's question wakes it.
+	if stopped(planner) && !d.retiredAwaitingPlan(d.store.Read(ctx), planner) {
 		return nil, failedPrecondition("%s has stopped: resume it, then approve its plan", planner.Name)
 	}
 	if planner.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING {

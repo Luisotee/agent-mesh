@@ -101,7 +101,6 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             onSend={() => void send()}
           />
           <div role="toolbar" aria-label="Prompt tools" className="flex items-center gap-1 px-2 pb-2">
-            <VoiceButton host={host} disabled={busy} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
             <DraftPicker host={host} kinds={lockedKind ? [kind] : kinds} kind={kind} model={model} effort={effort} onKind={(k) => { setKind(k); setModel(''); setEffort(''); setLaunch(undefined); setRemember(false) }} onModel={setModel} onEffort={setEffort} />
             <LaunchOptions
               kind={kind}
@@ -113,9 +112,13 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
               onApply={(args) => setLaunch(args)}
             />
             <span className="flex-1" />
-            <Button type="submit" size="sm" disabled={busy || !synced || !text.trim()}>
-              <Send /> {busy ? 'Starting…' : 'Send'}
-            </Button>
+            {/* WhatsApp-style: the right-hand button is the mic while the text is empty, Send once there is some. */}
+            {text.trim() && (
+              <Button type="submit" size="sm" disabled={busy || !synced}>
+                <Send /> {busy ? 'Starting…' : 'Send'}
+              </Button>
+            )}
+            <VoiceButton host={host} disabled={busy} yieldToSend={!!text.trim()} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           </div>
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}

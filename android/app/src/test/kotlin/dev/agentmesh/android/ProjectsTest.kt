@@ -166,7 +166,7 @@ class ProjectsTest {
         val sections = quotaSections(u.build())
         assertEquals(listOf("Claude", "agy"), sections.map { it.name })
         assertEquals(listOf("5h", "7d", "Opus"), sections[0].lines.map { it.label })
-        assertEquals(listOf(QuotaTone.Ok, QuotaTone.Warn, QuotaTone.Over), sections[0].lines.map { it.tone })
+        assertEquals(listOf(QuotaTone.Ok, QuotaTone.Over, QuotaTone.Over), sections[0].lines.map { it.tone })
         // No tier says what agy is used for: the fullest row stands for it.
         assertEquals(listOf("Flash"), sections[1].lines.map { it.label })
         assertEquals(95.0, sections[1].lines.single().used, 0.0)

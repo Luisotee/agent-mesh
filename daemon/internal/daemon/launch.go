@@ -110,3 +110,20 @@ func (d *Daemon) reaperEnv(ctx context.Context, a *v1.Agent, env map[string]stri
 	}
 	env["CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP"] = "1"
 }
+
+// memoryEnv turns off Claude Code's own auto-memory for an agent unless `claude.auto_memory` is true. The user's
+// preferences go in agent-mesh's guidance and their servers in the knowledge store, which every agent (free models
+// included) reads; a Claude-only memory file is read by nobody else and drifts from them. Claude's memory prompt sits
+// in its system prompt, which outranks any rules file, so the variable (read from the process environment) is the
+// only reliable switch.
+func (d *Daemon) memoryEnv(ctx context.Context, a *v1.Agent, env map[string]string) {
+	if a.Kind != claude.Kind {
+		return
+	}
+	if v, err := d.Setting(d.store.Read(ctx), "claude.auto_memory"); err == nil {
+		if on, ok := v.(bool); ok && on {
+			return
+		}
+	}
+	env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+}
