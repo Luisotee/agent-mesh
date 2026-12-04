@@ -21,13 +21,13 @@
 
 You are working in one repo and the change needs another. Today you either stop and brief a fresh agent from scratch, or let your current one edit a repo whose rules it never read.
 
-**agent-mesh lets the Claude Code, Antigravity or OpenCode session you already use hand each repo's part to an agent running *inside* that repo:** with that repo's `CLAUDE.md`, hooks and skills loaded, in its own git worktree, in a terminal you can open. The worker plans first, you approve, it opens a PR, and a second agent reviews it. A desktop app and an Android app show every run and let you step in.
+**agent-mesh lets the Claude Code, Antigravity or OpenCode session you already use hand each repo's part to an agent running *inside* that repo:** with that repo's own rules loaded (its `CLAUDE.md`, hooks and skills), on a separate git branch so your checkout is never touched, in a terminal you can open. The agent plans first and nothing is edited until the plan is approved; then it opens a pull request and a second agent reviews it. A desktop app and an Android app show every run and let you step in.
 
 It is for developers who already use one of those agent CLIs and work across more than one repo. It is a small Go daemon, a CLI and a few skills, not a framework.
 
 ## How it works
 
-You are building a feature in `shop-web` and find that `shop-api` doesn't return the field you need. You stay where you are and type:
+You are building a feature in `shop-web` and find that `shop-api` doesn't return the field you need. You stay where you are and type one command (`/delegate` is a skill agent-mesh adds to your Claude Code or Antigravity session):
 
 ```
 /delegate shop-api should return `restockedAt` on GET /products/:id; shop-web needs it for the "back in stock" badge
@@ -40,7 +40,7 @@ You are building a feature in `shop-web` and find that `shop-api` doesn't return
 3. **It researches and sends a plan.** The root (or you) approves it or sends it back. Nothing is edited before approval.
 4. **The same agent does the work,** in the same conversation, so no research is lost. It runs the repo's tests, lint and build, then opens a PR.
 5. **A reviewer reads the PR,** and the worker that wrote it fixes what holds up. Risky changes (money, data that matters, a deploy) get a relay of reviewers from different model families.
-6. **You get one report** with the PR link and the checks that passed. Meanwhile your own session kept building the badge.
+6. **You get one report** with the PR link and the checks that passed. Your own session never stopped.
 
 ## See it
 
