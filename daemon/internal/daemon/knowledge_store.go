@@ -638,6 +638,14 @@ func (d *Daemon) KnowledgeStatus(ctx context.Context, req *connect.Request[v1.Kn
 	return connect.NewResponse(&v1.KnowledgeStatusResponse{Status: d.knowledgeStatusInfo(r)}), nil
 }
 
+// sshPort is the port a host's entry means: 0 is 22.
+func sshPort(p int32) int32 {
+	if p == 0 {
+		return 22
+	}
+	return p
+}
+
 // checkLine refuses a one-line field that has a line break, a control character or a backtick, or is over max bytes:
 // these are written into a code span or a heading of the text an agent reads, and must not break out of it.
 func checkLine(field, v string, max int) error {
@@ -742,7 +750,7 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 			if !agentSees(author, old.Kinds) {
 				return denied(notShownToYou, "host "+name)
 			}
-			if author.Agent && linksSecret(old) && (old.Address != h.Address || old.User != h.User || old.Port != h.Port) {
+			if author.Agent && linksSecret(old) && (old.Address != h.Address || old.User != h.User || sshPort(old.Port) != sshPort(h.Port)) {
 				return denied("%s: %s", name, knowledgeKeepsLinksNote)
 			}
 			h.SshSecret, h.SudoSecret = old.SshSecret, old.SudoSecret

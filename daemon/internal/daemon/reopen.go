@@ -2051,6 +2051,9 @@ func reportsSinceWork(r store.Reader, a *v1.Agent) (map[v1.MessageType]bool, err
 	}
 	sent := map[v1.MessageType]bool{}
 	for _, m := range msgs {
+		if foreignMsg(m) {
+			continue // another run's message is data: it ends no task, wait or report of this run
+		}
 		switch {
 		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER):
 			clear(sent)

@@ -306,11 +306,16 @@ func (d *Daemon) KnowledgeLog(ctx context.Context, req *connect.Request[v1.Knowl
 			break
 		}
 		v := &v1.KnowledgeVersion{Version: row.Version, At: timestamppb.New(row.At), Deleted: row.Deleted}
+		// A deletion removes what it holds; the version after a deletion starts the entry again.
 		var before string
-		if i+1 < len(rows) {
+		if i+1 < len(rows) && !rows[i+1].Deleted {
 			before = entryText(entry, rows[i+1].Data)
 		}
-		v.Diff = lineDiff(before, entryText(entry, row.Data))
+		after := entryText(entry, row.Data)
+		if row.Deleted {
+			before, after = after, ""
+		}
+		v.Diff = lineDiff(before, after)
 		var at *timestamppb.Timestamp
 		switch entry {
 		case knowledgeEntryHost:
