@@ -95,4 +95,24 @@ public interface KnowledgeAuthorOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHostBytes();
+
+  /**
+   * <pre>
+   * The CLI the agent runs on (`claude`, `agy`, …): a change is refused for an entry that CLI may not be told.
+   * </pre>
+   *
+   * <code>string kind = 7 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  java.lang.String getKind();
+  /**
+   * <pre>
+   * The CLI the agent runs on (`claude`, `agy`, …): a change is refused for an entry that CLI may not be told.
+   * </pre>
+   *
+   * <code>string kind = 7 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  com.google.protobuf.ByteString
+      getKindBytes();
 }

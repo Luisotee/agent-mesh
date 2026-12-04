@@ -51,4 +51,26 @@ public interface KnowledgeLogRequestOrBuilder extends
    * @return The limit.
    */
   int getLimit();
+
+  /**
+   * <pre>
+   * The CLI of the agent asking, sent by a paired host forwarding its agent's request (the home cuts the versions to what
+   * that CLI may be told, as ListKnowledge does); ignored from any other caller.
+   * </pre>
+   *
+   * <code>string kind = 4 [json_name = "kind"];</code>
+   * @return The kind.
+   */
+  java.lang.String getKind();
+  /**
+   * <pre>
+   * The CLI of the agent asking, sent by a paired host forwarding its agent's request (the home cuts the versions to what
+   * that CLI may be told, as ListKnowledge does); ignored from any other caller.
+   * </pre>
+   *
+   * <code>string kind = 4 [json_name = "kind"];</code>
+   * @return The bytes for kind.
+   */
+  com.google.protobuf.ByteString
+      getKindBytes();
 }
