@@ -1,0 +1,19 @@
+# Docs
+
+**Use it**
+
+- [Installing](install.md): requirements, what the installer writes, upgrading.
+- [User guide](guide.md): what to ask for (change or ask about another repo, a backlog, reviews, peer projects, skills) and the desktop and Android apps.
+- [Configuration, costs and privacy](configuration.md): the mode and settings, your guidance and knowledge store, what it costs, what bug reports send.
+- [Relay](relay.md): reaching a host that has no open port.
+- [Releases](releases.md): building, signing and verifying a release.
+
+**How it works and why**
+
+- [`design.md`](design.md): why the mesh works this way, and the alternatives that lost.
+- [`apps.md`](apps.md): the plan and decisions for the daemon and the apps.
+- [Protocol](../daemon/share/protocol/PROTOCOL.md) and [`ORCHESTRATE.md`](../daemon/share/protocol/ORCHESTRATE.md): the rules every agent follows, and the root's procedure.
+- [`../daemon/README.md`](../daemon/README.md): the daemon's reference (layout, behaviour, settings).
+- [Cost research](cost-research/README.md), [model routing](model-routing-research.md), [Claude offload](claude-offload.md): the studies behind the defaults.
+
+**Contribute:** [`../CONTRIBUTING.md`](../CONTRIBUTING.md).

@@ -3,6 +3,7 @@ import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wri
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
+import type { Page } from 'playwright-core'
 import { AgentRole, AgentState, MessageType } from '../src/gen/agentmesh/v1/types_pb'
 import { launchApp, openFromSidebar, type App } from './electron'
 import { testBinaries, releaseBinaries, makeHost, until, type Host } from './harness'
@@ -77,6 +78,36 @@ async function writeTranscript(prompt: string, steps: Step[]): Promise<void> {
   writeFileSync(files[0]!, `${lines.join('\n')}\n`)
 }
 
+
+/**
+ * A frame burst for an animated picture: PNG frames of the page, as fast as the page can be captured, into
+ * frames/<clip>/ with each frame's duration and the poster frame in clips.json (`scripts/clips.py` turns it into
+ * <clip>.webp). `mark()` picks the poster; `stop()` ends the burst.
+ */
+function record(page: Page, clip: string) {
+  const dir = path.join(frames, clip)
+  mkdirSync(dir, { recursive: true })
+  const starts: number[] = []
+  let poster = 0
+  let running = true
+  const done = (async () => {
+    while (running) {
+      starts.push(Date.now())
+      await page.screenshot({ path: path.join(dir, `${String(starts.length - 1).padStart(3, '0')}.png`) })
+    }
+  })()
+  return {
+    mark: () => { poster = Math.max(0, starts.length - 1) },
+    async stop() {
+      running = false
+      await done
+      const end = Date.now()
+      const durations = starts.map((s, i) => (starts[i + 1] ?? end) - s)
+      writeFileSync(path.join(dir, 'clips.json'), JSON.stringify({ durations, poster }))
+    },
+  }
+}
+
 beforeAll(async () => {
   bins = testBinaries()
   // Made-up quota readings for the footer's two bars per CLI: agy's rows here, Claude's file in `stageQuota`.
@@ -101,7 +132,6 @@ test('stage a run and take the README pictures', async () => {
   const { page } = app
   const api = makeRepo('shop-api')
   const web = makeRepo('shop-web')
-  const shot = (name: string) => page.screenshot({ path: path.join(frames, `${name}.png`) })
   const idle = (id: string) => until('the agent to be idle', async () => (await host.client().getAgent({ agent: id })).agent?.state === AgentState.IDLE)
 
   await page.getByRole('status', { name: /Host .*, ready/ }).waitFor()
@@ -143,17 +173,12 @@ test('stage a run and take the README pictures', async () => {
   await page.getByRole('status', { name: /Host .*, ready/ }).waitFor()
   await openFromSidebar(page, 'shop-web-lead')
   await page.waitForTimeout(1200)
-  await shot('1-lead')
   await openFromSidebar(page, 'shop-web-badge')
   await page.waitForTimeout(1200)
   await page.screenshot({ path: path.join(out, 'desktop-chat.png') })
-  await shot('2-chat')
 
   const asApi = host.client(host.agentToken(apiWorker!.id))
-  await asApi.sendMessage({
-    to: 'parent',
-    type: MessageType.PLAN,
-    body: [
+  const planText = [
       '# Plan: return `restockedAt` on GET /products/:id',
       '',
       '## Findings',
@@ -167,8 +192,8 @@ test('stage a run and take the README pictures', async () => {
       '',
       '## Done when',
       '`pnpm test && pnpm lint && pnpm build` pass.',
-    ].join('\n'),
-  })
+    ].join('\n')
+  await asApi.sendMessage({ to: 'parent', type: MessageType.PLAN, body: planText })
 
   const waiting = page.getByRole('region', { name: 'Waiting on you' })
   await waiting.getByRole('button', { name: /sent a plan/ }).waitFor({ timeout: 30_000 })
@@ -179,7 +204,6 @@ test('stage a run and take the README pictures', async () => {
   await scrollPlan(true)
   await page.waitForTimeout(1200)
   await page.screenshot({ path: path.join(out, 'desktop-run.png') })
-  await shot('3-plan')
 
   // Settings › Knowledge on made-up entries: example.com names and documentation addresses (RFC 5737), never the user's.
   // `knowledge.home` is empty, so the store is this throwaway host's own.
@@ -205,6 +229,29 @@ test('stage a run and take the README pictures', async () => {
     mkdirSync(hold, { recursive: true })
     const pairing = await host.client().createPairing({ name: 'phone', ttlSeconds: 7200n, directUrl: `https://${listen}` })
     writeFileSync(path.join(hold, 'pair.uri'), pairing.uri)
+    // The CLI clip (`scripts/termclip.py`) runs the real `mesh` against this host while it is held.
+    writeFileSync(path.join(hold, 'env.sh'), `export PATH='${bins}':"$PATH"\nexport MESH_STATE='${host.state}'\n`)
     await until('the phone shots to finish', () => existsSync(path.join(hold, 'release')), 3 * 3_600_000)
+    // The phone's Approve (or the CLI clip) may have answered the plan: the hero clip needs one waiting.
+    await asApi.readInbox({}) // an unread answer (the phone's) blocks a new plan
+    await asApi.sendMessage({ to: 'parent', type: MessageType.PLAN, body: planText })
   }
+
+  // The animated pictures, taken last because the first one answers the plan (the phone pictures above need it waiting).
+  // 1. hero: the plan waits in "Waiting on you", is opened and approved; the pipeline then moves on.
+  await openFromSidebar(page, 'shop-web-lead')
+  await page.mouse.move(700, 500)
+  const hero = record(page, 'hero')
+  await page.waitForTimeout(1500)
+  await waiting.getByRole('button', { name: /sent a plan/ }).first().click()
+  const card = plan.last()
+  await card.waitFor()
+  await card.evaluate((el) => { for (const e of [el, ...el.querySelectorAll('*')]) if (e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible') e.scrollTop = 0 })
+  await page.waitForTimeout(2200)
+  hero.mark()
+  await card.getByRole('button', { name: 'Approve' }).hover()
+  await page.waitForTimeout(700)
+  await card.getByRole('button', { name: 'Approve' }).click()
+  await page.waitForTimeout(4500)
+  await hero.stop()
 }, process.env.SHOTS_HOLD ? 4 * 3_600_000 : undefined)

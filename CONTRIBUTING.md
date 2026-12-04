@@ -34,7 +34,7 @@ Do not run a real `claude`, `agy`, Copilot or OpenCode from a test: the suites u
 - Write the PR body for someone who has not read the code: the result first, why this shape, what you ran (the real gate output), and any decision you made. Never merge or deploy; the maintainer merges.
 - **Generated code is never edited by hand.** Change the `.proto` (or the generator's input) and regenerate: `cd proto && buf generate`, `cd desktop && pnpm gen`, `android/scripts/gen.sh`; commit all three clients and run all three checks. The same for the `packages` the scripts generate.
 - Docs describe behaviour: a behaviour change updates `daemon/README.md`, the relevant part's rules file, and `README.md`/`docs/apps.md` when they describe it, in the same PR. Keep each rules file under 24,000 bytes (agy truncates past that).
-- The README's desktop pictures are made by `cd desktop && pnpm build && pnpm shots` (a fake run on a throwaway daemon); re-take them when the UI they show changes.
+- The README's desktop pictures and clips (`docs/media`) are made by `cd desktop && pnpm build && pnpm shots` (a fake run on a throwaway daemon, never real data); re-take them when the UI they show changes. Keep each clip under 1.5 MB. Long reference text goes in `docs/` (the README stays a short front page: `docs/README.md` indexes it).
 
 ## Where a change goes
 
