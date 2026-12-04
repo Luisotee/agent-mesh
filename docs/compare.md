@@ -5,7 +5,7 @@ The projects below are the ones a visitor is most likely to weigh agent-mesh aga
 | | What it is | Agent CLIs it runs | Where it runs | Phone | Licence |
 |---|---|---|---|---|---|
 | **agent-mesh** | A daemon plus desktop and Android apps to run, watch and steer agents across repos and machines. You can keep working in your own Claude Code or Antigravity session and hand each repo's part to an agent running inside that repo; plan approved first, then a PR, then a review | Claude Code, Antigravity (`agy`), OpenCode; a GitHub Copilot adapter exists but stays out of the automatic picks until verified live | The daemon on Linux and WSL; desktop app for Linux and Windows; remote hosts over a relay | Android app (APK from the release, not on Google Play) | PolyForm Noncommercial |
-| [**Paseo**](https://github.com/getpaseo/paseo) | A daemon with desktop, mobile, web and CLI clients; an editor, terminals, diffs, PRs and a browser in one window; agents can start other agents | Claude Code, Codex, Copilot, OpenCode, Pi, Antigravity, Muse Code, and others by its list | Desktop, mobile, web and CLI (the platforms of each: not checked) | iOS, Android | Open source, with "portions" under other terms (read its `LICENSE`) |
+| [**Paseo**](https://github.com/getpaseo/paseo) | A daemon with desktop, mobile, web and CLI clients; an editor, terminals, diffs, PRs and a browser in one window; agents can start other agents | Claude Code, Codex, Copilot, OpenCode, Pi, Antigravity, Muse Code, and others by its list | Desktop, mobile, web and CLI (the platforms of each: not checked) | iOS, Android | Apache 2.0 |
 | [**Orca** (stablyai/orca)](https://github.com/stablyai/orca) | An Electron "agent IDE": parallel worktrees, chat or raw terminal, bots started from Slack, Linear or GitHub, an orchestration CLI, a built-in browser | Claude Code, Codex, Cursor, Copilot, OpenCode, Antigravity and about twenty more (its README's logo list) | Desktop, a remote Orca server, SSH hosts, cloud VMs | iOS, Android | MIT |
 | [**Orca** (fmfsaisai/orca)](https://github.com/fmfsaisai/orca) | A tmux setup: a lead pane dispatches to worker panes; cross-model review; no daemon and no app | Any AI CLI as lead or worker (shown with Claude and Codex/GPT) | tmux, local | None | MIT |
 | [**Emdash**](https://github.com/generalaction/emdash) | A desktop app for coding agents in parallel git worktrees; tickets from Linear, GitHub, Jira and more go into an agent; diffs, PRs and CI in one place | It detects Claude Code, Codex, Cursor, OpenCode, Amp, Devin, Qwen Code, Droid, GitHub Copilot and others | macOS, Windows, Linux; remote projects over SSH | Not listed | Apache 2.0 |
@@ -30,7 +30,7 @@ The README has the same comparison as a feature table with check marks; this pag
 - **More platforms.** Emdash and Paradev ship macOS builds; agent-mesh's daemon is Linux and WSL only.
 - **Phone apps in the stores.** Orca and Paseo list iOS and Android apps; agent-mesh has an Android APK and no iOS app.
 - **A fuller workbench in one window:** a built-in browser and inline diff comments (Paseo, Orca, Paradev, Vibe Kanban), an editor (Paseo), and tickets from Linear, GitHub or Jira (Orca, Emdash, Paradev, Vibe Kanban). agent-mesh shows diffs and PRs but leaves the editing to your editor ("Open in editor") and has no ticket integration.
-- **Licence.** Every project above except Paseo (mixed) is MIT or Apache 2.0; agent-mesh is [noncommercial](../LICENSE).
+- **Licence.** Every project above is MIT or Apache 2.0; agent-mesh is [noncommercial](../LICENSE).
 
 ## Also considered
 
