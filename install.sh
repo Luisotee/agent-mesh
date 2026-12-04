@@ -182,6 +182,9 @@ PY2
 
 # The user's own OpenCode sessions get the guidance from the share's plugin, linked into OpenCode's global plugins.
 OPENCODE_GUIDANCE="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-guidance.js"
+# OpenCode 2 loads a plugin folder from the same place (it skips a lone .js file, as 1.x skips a folder), so both lines
+# get their own plugin and the user's own sessions work on whichever they run.
+OPENCODE_GUIDANCE_V2="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-mesh-guidance-v2"
 
 # ── the daemon ──
 # What a daemon install ships is installer-owned; a file under the installed share/ that it did not ship is the user's
@@ -439,6 +442,7 @@ if [[ "$UNINSTALL" == 1 ]]; then
   for file in "${RULE_FILES[@]}"; do set_block "$file" 0; remove_private_block "$file"; done
   claude_guidance_hook 0
   unlink_if_into "$OPENCODE_GUIDANCE" "$DAEMON_LIB"
+  unlink_if_into "$OPENCODE_GUIDANCE_V2" "$DAEMON_LIB"
   daemon_uninstall
   echo "agent-mesh uninstalled (run state in ~/.local/state/agent-mesh-daemon, and the bin/mesh era's in ~/.local/state/agent-mesh, is kept)"
   exit 0
@@ -480,6 +484,7 @@ fi
 if has opencode; then
   mkdir -p "$(dirname "$OPENCODE_GUIDANCE")"
   link "$DAEMON_LIB/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
+  link "$DAEMON_LIB/share/opencode/v2/guidance" "$OPENCODE_GUIDANCE_V2"
 fi
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"

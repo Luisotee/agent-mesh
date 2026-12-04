@@ -79,11 +79,27 @@ type rowMessage struct {
 	rowid int64
 	id    string
 	data  string
+	typ   string // V2: the message's `type` column (`user`, `assistant`, `idle`, …)
+}
+
+// tables are the message and part tables of the database's schema (V1: `message`, `part`; V2: `session_message`,
+// `session_part`).
+type tables struct {
+	msg, part string
+	v2        bool
+}
+
+func tablesOf(db *sql.DB, session string) tables {
+	if sessionInV2(db, session) {
+		return tables{msg: "session_message", part: "session_part", v2: true}
+	}
+	return tables{msg: "message", part: "part"}
 }
 
 func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
+	t := tablesOf(db, session)
 	var maxRow sql.NullInt64
-	if err := db.QueryRow(`SELECT MAX(rowid) FROM message WHERE session_id = ?`, session).Scan(&maxRow); err != nil {
+	if err := db.QueryRow(`SELECT MAX(rowid) FROM `+t.msg+` WHERE session_id = ?`, session).Scan(&maxRow); err != nil {
 		return nil, 0, 0, false, err
 	}
 	if !maxRow.Valid {
@@ -94,27 +110,35 @@ func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]
 	var lastData string
 	var touched int64
 	// The message row is updated when it finishes; while it is written, its parts are.
-	if err := db.QueryRow(`SELECT m.data, MAX(m.time_updated, COALESCE((SELECT MAX(p.time_updated) FROM part p WHERE p.message_id = m.id), 0)) FROM message m WHERE m.rowid = ?`, maxRow.Int64).Scan(&lastData, &touched); err == nil {
+	typeCol := `''`
+	if t.v2 {
+		typeCol = `m.type`
+	}
+	var lastType string
+	if err := db.QueryRow(`SELECT m.data, `+typeCol+`, MAX(m.time_updated, COALESCE((SELECT MAX(p.time_updated) FROM `+t.part+` p WHERE p.message_id = m.id), 0)) FROM `+t.msg+` m WHERE m.rowid = ?`, maxRow.Int64).Scan(&lastData, &lastType, &touched); err == nil {
 		var last chatMessage
-		if json.Unmarshal([]byte(lastData), &last) == nil && last.Role == "assistant" && last.Time.Completed == 0 &&
+		if json.Unmarshal([]byte(lastData), &last) == nil && t.v2 {
+			last.Role = lastType
+		}
+		if last.Role == "assistant" && last.Time.Completed == 0 &&
 			time.Since(time.UnixMilli(touched)) < quiet {
 			limit = maxRow.Int64
 		}
 	}
 	if backward {
-		return readBack(db, session, offset, limit)
+		return readBack(db, t, session, offset, limit)
 	}
 	if offset < 0 || offset >= limit {
 		return nil, limit, limit, false, nil
 	}
-	msgs, err := messagesFrom(db, session, `rowid >= ? AND rowid < ? ORDER BY rowid ASC LIMIT ?`, offset, limit, maxMessages)
+	msgs, err := messagesFrom(db, t, session, `rowid >= ? AND rowid < ? ORDER BY rowid ASC LIMIT ?`, offset, limit, maxMessages)
 	if err != nil {
 		return nil, 0, 0, false, err
 	}
 	var out []*agentmeshv1.TranscriptEntry
 	end := offset
 	for _, m := range msgs {
-		es, err := messageEntries(db, m)
+		es, err := messageEntries(db, t, m)
 		if err != nil {
 			return nil, 0, 0, false, err
 		}
@@ -125,19 +149,19 @@ func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]
 		// Everything up to the limit was read (the rowids of other sessions' messages count too).
 		end = limit
 	}
-	return out, offset, end, offset <= firstRow(db, session), nil
+	return out, offset, end, offset <= firstRow(db, t, session), nil
 }
 
-func readBack(db *sql.DB, session string, offset, limit int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
+func readBack(db *sql.DB, t tables, session string, offset, limit int64) ([]*agentmeshv1.TranscriptEntry, int64, int64, bool, error) {
 	end := offset
 	if end < 0 || end > limit {
 		end = limit
 	}
 	var out []*agentmeshv1.TranscriptEntry
 	first, scanned := end, 0
-	oldest := firstRow(db, session)
+	oldest := firstRow(db, t, session)
 	for first > oldest && len(out) < transcript.WantEntries && scanned < maxBackMessages {
-		msgs, err := messagesFrom(db, session, `rowid < ? ORDER BY rowid DESC LIMIT ?`, first, maxMessages)
+		msgs, err := messagesFrom(db, t, session, `rowid < ? ORDER BY rowid DESC LIMIT ?`, first, maxMessages)
 		if err != nil {
 			return nil, 0, 0, false, err
 		}
@@ -146,7 +170,7 @@ func readBack(db *sql.DB, session string, offset, limit int64) ([]*agentmeshv1.T
 		}
 		// msgs run newest first; the page keeps the record's order.
 		for _, m := range msgs {
-			es, err := messageEntries(db, m)
+			es, err := messageEntries(db, t, m)
 			if err != nil {
 				return nil, 0, 0, false, err
 			}
@@ -161,15 +185,19 @@ func readBack(db *sql.DB, session string, offset, limit int64) ([]*agentmeshv1.T
 	return out, first, end, first <= oldest, nil
 }
 
-func firstRow(db *sql.DB, session string) int64 {
+func firstRow(db *sql.DB, t tables, session string) int64 {
 	var r sql.NullInt64
-	_ = db.QueryRow(`SELECT MIN(rowid) FROM message WHERE session_id = ?`, session).Scan(&r)
+	_ = db.QueryRow(`SELECT MIN(rowid) FROM `+t.msg+` WHERE session_id = ?`, session).Scan(&r)
 	return r.Int64
 }
 
-func messagesFrom(db *sql.DB, session, where string, args ...any) ([]rowMessage, error) {
+func messagesFrom(db *sql.DB, t tables, session, where string, args ...any) ([]rowMessage, error) {
 	// The bounds are the caller's; the session comes first.
-	rows, err := db.Query(`SELECT rowid, id, data FROM message WHERE session_id = ? AND `+where, append([]any{session}, args...)...)
+	typeCol := `''`
+	if t.v2 {
+		typeCol = `type`
+	}
+	rows, err := db.Query(`SELECT rowid, id, data, `+typeCol+` FROM `+t.msg+` WHERE session_id = ? AND `+where, append([]any{session}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +205,7 @@ func messagesFrom(db *sql.DB, session, where string, args ...any) ([]rowMessage,
 	var out []rowMessage
 	for rows.Next() {
 		var m rowMessage
-		if err := rows.Scan(&m.rowid, &m.id, &m.data); err != nil {
+		if err := rows.Scan(&m.rowid, &m.id, &m.data, &m.typ); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -186,7 +214,10 @@ func messagesFrom(db *sql.DB, session, where string, args ...any) ([]rowMessage,
 }
 
 // messageEntries is what one message shows: its text parts, and for an assistant its tool calls with their results.
-func messageEntries(db *sql.DB, m rowMessage) ([]*agentmeshv1.TranscriptEntry, error) {
+func messageEntries(db *sql.DB, t tables, m rowMessage) ([]*agentmeshv1.TranscriptEntry, error) {
+	if t.v2 {
+		return messageEntriesV2(db, m)
+	}
 	var msg chatMessage
 	if json.Unmarshal([]byte(m.data), &msg) != nil || (msg.Role != "user" && msg.Role != "assistant") {
 		return nil, nil
@@ -235,6 +266,74 @@ func messageEntries(db *sql.DB, m rowMessage) ([]*agentmeshv1.TranscriptEntry, e
 				add(1, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT, Text: p.State.Output, ToolUseId: p.CallID})
 			case "error":
 				add(1, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT, Text: p.State.Error, ToolUseId: p.CallID, IsError: true})
+			}
+		}
+	}
+	return out, rows.Err()
+}
+
+// messageEntriesV2 is messageEntries for a V2 message: a user message holds its text in the message itself (it has no
+// parts); an assistant message's parts are `session_part` rows, a tool's name in `name` and its result in
+// `state.content`.
+func messageEntriesV2(db *sql.DB, m rowMessage) ([]*agentmeshv1.TranscriptEntry, error) {
+	switch m.typ {
+	case "user":
+		var msg v2Message
+		if json.Unmarshal([]byte(m.data), &msg) != nil || strings.TrimSpace(msg.Text) == "" {
+			return nil, nil
+		}
+		at := timestamppb.New(time.UnixMilli(msg.Time.Created))
+		e := &agentmeshv1.TranscriptEntry{Id: ordinalID(m.id, 0), Time: at, Offset: m.rowid}
+		if text := strings.TrimSpace(msg.Text); strings.HasPrefix(text, transcript.DoorbellMark) {
+			line, _, _ := strings.Cut(text, "\n")
+			e.Kind, e.Text = agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_MESH, line
+		} else {
+			e.Kind, e.Text = agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_USER, text
+		}
+		e.Text, e.Truncated = transcript.Cut(e.Text, transcript.MaxText)
+		return []*agentmeshv1.TranscriptEntry{e}, nil
+	case "assistant":
+	default:
+		return nil, nil
+	}
+	rows, err := db.Query(`SELECT ordinal, time_created, data FROM session_part WHERE message_id = ? ORDER BY ordinal ASC`, m.id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*agentmeshv1.TranscriptEntry
+	for rows.Next() {
+		var ordinal, created int64
+		var raw string
+		if err := rows.Scan(&ordinal, &created, &raw); err != nil {
+			return nil, err
+		}
+		var p v2Part
+		if json.Unmarshal([]byte(raw), &p) != nil {
+			continue
+		}
+		at := timestamppb.New(time.UnixMilli(created))
+		id := ordinalID(m.id, ordinal)
+		add := func(suffix string, e *agentmeshv1.TranscriptEntry) {
+			e.Id, e.Time, e.Offset = id+suffix, at, m.rowid
+			e.Text, e.Truncated = transcript.Cut(e.Text, transcript.MaxText)
+			out = append(out, e)
+		}
+		switch {
+		case p.Type == "text" && strings.TrimSpace(p.Text) != "":
+			add("", &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, Text: p.Text})
+		case p.Type == "tool":
+			callID := id
+			e := &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL, Tool: p.Name, ToolInput: transcript.Summarize(p.State.Input), ToolUseId: callID}
+			if p.Name == ToolQuestion {
+				e.Questions = ParseQuestions(p.State.Input)
+			}
+			add(":call", e)
+			switch p.State.Status {
+			case "completed":
+				add(":result", &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT, Text: p.output(), ToolUseId: callID})
+			case "error":
+				add(":result", &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT, Text: p.error(), ToolUseId: callID, IsError: true})
 			}
 		}
 	}

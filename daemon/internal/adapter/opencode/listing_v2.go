@@ -1,0 +1,180 @@
+package opencode
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/Luisotee/agent-mesh/daemon/internal/probe"
+)
+
+// OpenCode 2 has no `opencode models --verbose`: `opencode models` prints the ids only, and the prices, variants,
+// limits and release dates are on the server's `GET /api/model`, which fills in a few seconds after the server starts
+// (the catalog is fetched at start: an empty list means "not yet"). The listing is made the way V1's was, as a probe
+// that can never open a login, with a private server on a free loopback port and a random password that lives for one
+// request and is killed when the list is read.
+
+const (
+	listingV2Timeout = 60 * time.Second
+	listingV2Poll    = 500 * time.Millisecond
+)
+
+type v2Model struct {
+	ID           string `json:"id"`
+	ModelID      string `json:"modelID"`
+	ProviderID   string `json:"providerID"`
+	Family       string `json:"family"`
+	Status       string `json:"status"`
+	Enabled      *bool  `json:"enabled"`
+	Capabilities struct {
+		Tools *bool `json:"tools"`
+	} `json:"capabilities"`
+	Variants []struct {
+		ID string `json:"id"`
+	} `json:"variants"`
+	Time struct {
+		Released int64 `json:"released"`
+	} `json:"time"`
+	Cost []struct {
+		Input  *float64   `json:"input"`
+		Output *float64   `json:"output"`
+		Cache  ModelCache `json:"cache"`
+	} `json:"cost"`
+	Limit ModelLimits `json:"limit"`
+}
+
+// ParseModelsV2 reads the body of `GET /api/model` into the listing the adapter keeps for both lines: keyed
+// `provider/model`, a model's first cost entry as its price (an empty cost list leaves the price unknown), its variant
+// ids as `Variants`, its release time as a date (what the newest-first order of the free models goes by). A model the
+// server says is not enabled is left out.
+func ParseModelsV2(body []byte) (map[string]ModelInfo, error) {
+	var doc struct {
+		Data []v2Model `json:"data"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return nil, err
+	}
+	out := make(map[string]ModelInfo, len(doc.Data))
+	for _, m := range doc.Data {
+		if m.ProviderID == "" || m.ModelID == "" || (m.Enabled != nil && !*m.Enabled) {
+			continue
+		}
+		info := ModelInfo{ID: m.ModelID, ProviderID: m.ProviderID, Status: m.Status, Family: m.Family, Limit: m.Limit}
+		if m.Time.Released > 0 {
+			info.ReleaseDate = time.UnixMilli(m.Time.Released).UTC().Format("2006-01-02")
+		}
+		if len(m.Cost) > 0 {
+			info.Cost = ModelCost{Input: m.Cost[0].Input, Output: m.Cost[0].Output, Cache: m.Cost[0].Cache}
+		}
+		if m.Capabilities.Tools != nil {
+			tools := *m.Capabilities.Tools
+			info.Capabilities.ToolCall = &tools
+		}
+		if len(m.Variants) > 0 {
+			info.Variants = make(map[string]any, len(m.Variants))
+			for _, v := range m.Variants {
+				info.Variants[v.ID] = map[string]any{}
+			}
+		}
+		out[m.ProviderID+"/"+m.ModelID] = info
+	}
+	return out, nil
+}
+
+// freeLoopbackPort asks the kernel for a free TCP port on 127.0.0.1 (closed again at once: the server is started on
+// it straight away).
+func freeLoopbackPort() (int, error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port, nil
+}
+
+func randomPassword() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// listModelsV2 runs `opencode serve` on a private port as a probe and reads `GET /api/model` once the catalog is in.
+func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]string) (map[string]ModelInfo, error) {
+	port, err := freeLoopbackPort()
+	if err != nil {
+		return nil, err
+	}
+	password, err := randomPassword()
+	if err != nil {
+		return nil, err
+	}
+	pe := map[string]string{}
+	for k, v := range env {
+		pe[k] = v
+	}
+	pe["OPENCODE_PASSWORD"] = password
+	pe["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
+	// The location the catalog is read for: a folder that exists (the user's home, else the root), never a repo.
+	cwd := pe["HOME"]
+	if cwd == "" {
+		cwd = a.userHome()
+	}
+	if st, serr := os.Stat(cwd); serr != nil || !st.IsDir() {
+		cwd = "/"
+	}
+	base := "http://127.0.0.1:" + strconv.Itoa(port)
+	var body []byte
+	use := func(ctx context.Context) error {
+		client := &http.Client{Timeout: 5 * time.Second}
+		deadline := time.NewTimer(listingV2Timeout - 5*time.Second)
+		defer deadline.Stop()
+		tick := time.NewTicker(listingV2Poll)
+		defer tick.Stop()
+		q := url.Values{"location[directory]": {cwd}}
+		for {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/model?"+q.Encode(), nil)
+			if err != nil {
+				return err
+			}
+			req.SetBasicAuth("opencode", password)
+			if resp, err := client.Do(req); err == nil {
+				b, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+				resp.Body.Close()
+				if rerr == nil && resp.StatusCode == http.StatusOK {
+					var probeDoc struct {
+						Data []json.RawMessage `json:"data"`
+					}
+					if json.Unmarshal(b, &probeDoc) == nil && len(probeDoc.Data) > 0 {
+						body = b
+						return nil
+					}
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-deadline.C:
+				return errors.New("OpenCode 2 listed no model in time")
+			case <-tick.C:
+			}
+		}
+	}
+	_, err = probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"serve", "--hostname", "127.0.0.1", "--port", strconv.Itoa(port)},
+		Env: mapToEnv(pe), Dir: a.ProbeDir, Cwd: cwd, Timeout: listingV2Timeout, Use: use})
+	if err != nil {
+		return nil, fmt.Errorf("listing OpenCode 2 models: %w", err)
+	}
+	return ParseModelsV2(body)
+}
