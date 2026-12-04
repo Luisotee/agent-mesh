@@ -20,4 +20,14 @@ public interface CheckBreakGlassResponseOrBuilder extends
    * @return The key.
    */
   dev.agentmesh.gen.agentmesh.v1.BreakGlassInfo getKey();
+
+  /**
+   * <pre>
+   * This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+   * </pre>
+   *
+   * <code>bool home = 2 [json_name = "home"];</code>
+   * @return The home.
+   */
+  boolean getHome();
 }

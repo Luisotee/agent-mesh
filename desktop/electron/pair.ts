@@ -77,8 +77,10 @@ export async function redeemKey(file: string): Promise<Buffer> {
     return key
   } catch (e) {
     // Another pairing made it first: use that one.
-    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return readFile(file)
-    throw e
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    const got = await readFile(file)
+    if (got.byteLength !== 32) throw new Error(`${file} is ${got.byteLength} bytes, not 32`)
+    return got
   }
 }
 

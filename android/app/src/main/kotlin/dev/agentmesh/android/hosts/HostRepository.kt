@@ -114,13 +114,13 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
 
     fun add(name: String, routes: List<Route>, token: String, daemonId: String? = null): Host = synchronized(lock) {
         val host = Host(UUID.randomUUID().toString(), name.trim(), routes, daemonId)
-        commit(Stash(stash.hosts + Stored(host, secrets.seal(token.trim()))))
+        commit(stash.copy(hosts = stash.hosts + Stored(host, secrets.seal(token.trim()))))
         host
     }
 
     /** Changes a host's name, routes or token (null keeps the token). */
     fun update(id: String, name: String, routes: List<Route>, token: String? = null) = synchronized(lock) {
-        commit(Stash(stash.hosts.map {
+        commit(stash.copy(hosts = stash.hosts.map {
             if (it.host.id != id) it else Stored(it.host.copy(name = name.trim(), routes = routes), if (token == null) it.token else secrets.seal(token.trim()))
         }))
     }
@@ -128,7 +128,7 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
     fun setDaemonId(id: String, daemonId: String) = synchronized(lock) {
         val cur = stash.hosts.firstOrNull { it.host.id == id } ?: return@synchronized
         if (cur.host.daemonId == daemonId) return@synchronized
-        commit(Stash(stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(daemonId = daemonId)) else it }))
+        commit(stash.copy(hosts = stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(daemonId = daemonId)) else it }))
     }
 
     /** The host moved its relay and said so (`Hello`): keep the new address; the pin and tokens stay. Used at the next connection. */
@@ -136,10 +136,10 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
         val cur = stash.hosts.firstOrNull { it.host.id == id } ?: return@synchronized
         if (cur.host.routes.none { it is Route.Relay && it.relayTcp != relayTcp }) return@synchronized
         val routes = cur.host.routes.map { if (it is Route.Relay) it.copy(relayTcp = relayTcp) else it }
-        commit(Stash(stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(routes = routes)) else it }))
+        commit(stash.copy(hosts = stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(routes = routes)) else it }))
     }
 
     fun remove(id: String) = synchronized(lock) {
-        commit(Stash(stash.hosts.filterNot { it.host.id == id }))
+        commit(stash.copy(hosts = stash.hosts.filterNot { it.host.id == id }))
     }
 }

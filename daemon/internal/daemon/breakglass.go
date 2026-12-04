@@ -226,6 +226,9 @@ func (d *Daemon) AddBreakGlass(ctx context.Context, req *connect.Request[v1.AddB
 	if err != nil {
 		return nil, err
 	}
+	// One add or remove at a time: the key the host holds and the file here must end up the same one.
+	d.breakGlassOpMu.Lock()
+	defer d.breakGlassOpMu.Unlock()
 	host := strings.TrimSpace(req.Msg.Host)
 	if host == "" {
 		return nil, invalid("name the knowledge host (--host)")
@@ -315,6 +318,10 @@ func (d *Daemon) CheckBreakGlass(ctx context.Context, req *connect.Request[v1.Ch
 	host := strings.TrimSpace(req.Msg.Host)
 	f, err := d.readBreakGlass(host)
 	if errors.Is(err, os.ErrNotExist) {
+		// The home signs here: its own logins don't go through a relay, so it needs no key (and makes none).
+		if local, _, herr := d.knowledgeHome(d.store.Read(ctx)); herr == nil && local {
+			return connect.NewResponse(&v1.CheckBreakGlassResponse{Home: true}), nil
+		}
 		return nil, notFound("no break-glass key for %q on this host (`mesh break-glass add --host %s`)", host, host)
 	}
 	if err != nil {
@@ -340,6 +347,8 @@ func (d *Daemon) RemoveBreakGlass(ctx context.Context, req *connect.Request[v1.R
 	if err != nil {
 		return nil, err
 	}
+	d.breakGlassOpMu.Lock()
+	defer d.breakGlassOpMu.Unlock()
 	host := strings.TrimSpace(req.Msg.Host)
 	f, err := d.readBreakGlass(host)
 	if errors.Is(err, os.ErrNotExist) {
@@ -353,8 +362,14 @@ func (d *Daemon) RemoveBreakGlass(ctx context.Context, req *connect.Request[v1.R
 		_, err := c.Mesh.SetBreakGlassKey(ctx, connect.NewRequest(&v1.SetBreakGlassKeyRequest{Host: host, OnBehalfOf: who.name, Kind: who.kind}))
 		return err
 	})
+	if herr != nil && !isHomeUnreachable(herr) {
+		return nil, herr // the home answered and said no: its refusal stands
+	}
 	if herr != nil {
-		// The key takes itself out: its own line, by its key.
+		// The home can't be reached: the key takes itself out, its own line, by its key.
+		if !kindAllowed(f.Kinds, who.kind) {
+			return nil, denied("the break-glass key of %s is not for this kind of agent", host)
+		}
 		signer, pub, err := f.signer()
 		if err == nil {
 			var key ssh.PublicKey
@@ -423,6 +438,9 @@ func (d *Daemon) SetBreakGlassKey(ctx context.Context, req *connect.Request[v1.S
 	if err != nil {
 		return nil, err
 	}
+	// One authorized_keys edit at a time: two callers' read-and-replace must not drop each other's line.
+	d.breakGlassSetMu.Lock()
+	defer d.breakGlassSetMu.Unlock()
 	known, algos, err := d.hostKeyCheck(h)
 	if err != nil {
 		return nil, err

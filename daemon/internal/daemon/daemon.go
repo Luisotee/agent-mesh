@@ -168,26 +168,28 @@ type Daemon struct {
 	// tailnetErr is why meshd isn't serving on the tailnet (Listen or Serve failed), for TailnetStatus.
 	tailnetErr atomic.Pointer[string]
 
-	waits         waitTracker    // declared waits the accountability pass has seen over (accountability.go)
-	plainSpawn    sync.Mutex     // plain agents are named one spawn at a time (agents.go, plainSlug)
-	procs         procReads      // the terminals and the process table as last read for what an app shows (background.go)
-	views         viewLimiter    // when each agent last asked the app to show a view (view.go)
-	prs           prTracker      // when each agent's pull requests were last read from GitHub (prs.go)
-	perms         permTable      // permission prompts waiting for an answer (permission.go)
-	canaryRunning atomic.Bool    // one Claude Code canary pass at a time (canary.go)
-	kstate        knowledgeState // this host's last reading of its home host's knowledge store (knowledge_store.go)
-	secretKeyMu   sync.Mutex     // creating and reading the secrets key (secrets.go)
-	redeemKeyMu   sync.Mutex     // creating and reading the redeem key (pairing.go)
-	breakGlassMu  sync.Mutex     // this host's break-glass key files (breakglass.go)
-	scans         scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
-	bugMu         sync.Mutex     // one bug report at a time (bugs.go)
-	recMu         sync.Mutex     // a recording's meta.json and its segments' files (recordings.go)
-	recBusy       sync.Map       // recording id -> true: a worker transcribes it (recordings.go)
-	recAgain      sync.Map       // recording id -> true: a kick came while the worker ran
-	reopenMu      sync.Mutex     // ReopenRecording one at a time, and the answers it remembers for a retry (recording_pick.go)
-	reopened      map[string]reopenedAnswer
-	bugLoginMu    sync.Mutex // guards bugLoginV: the user's GitHub login, asked of gh once
-	bugLoginV     string
+	waits           waitTracker    // declared waits the accountability pass has seen over (accountability.go)
+	plainSpawn      sync.Mutex     // plain agents are named one spawn at a time (agents.go, plainSlug)
+	procs           procReads      // the terminals and the process table as last read for what an app shows (background.go)
+	views           viewLimiter    // when each agent last asked the app to show a view (view.go)
+	prs             prTracker      // when each agent's pull requests were last read from GitHub (prs.go)
+	perms           permTable      // permission prompts waiting for an answer (permission.go)
+	canaryRunning   atomic.Bool    // one Claude Code canary pass at a time (canary.go)
+	kstate          knowledgeState // this host's last reading of its home host's knowledge store (knowledge_store.go)
+	secretKeyMu     sync.Mutex     // creating and reading the secrets key (secrets.go)
+	redeemKeyMu     sync.Mutex     // creating and reading the redeem key (pairing.go)
+	breakGlassMu    sync.Mutex     // this host's break-glass key files (breakglass.go)
+	breakGlassOpMu  sync.Mutex     // one break-glass add or remove at a time (breakglass.go)
+	breakGlassSetMu sync.Mutex     // on the home: one authorized_keys edit at a time (breakglass.go)
+	scans           scanStore      // the candidates of recent knowledge scans, in memory only (scan.go)
+	bugMu           sync.Mutex     // one bug report at a time (bugs.go)
+	recMu           sync.Mutex     // a recording's meta.json and its segments' files (recordings.go)
+	recBusy         sync.Map       // recording id -> true: a worker transcribes it (recordings.go)
+	recAgain        sync.Map       // recording id -> true: a kick came while the worker ran
+	reopenMu        sync.Mutex     // ReopenRecording one at a time, and the answers it remembers for a retry (recording_pick.go)
+	reopened        map[string]reopenedAnswer
+	bugLoginMu      sync.Mutex // guards bugLoginV: the user's GitHub login, asked of gh once
+	bugLoginV       string
 }
 
 // New opens a state dir: takes its lock, opens (or migrates) the database, and makes the daemon's id and the

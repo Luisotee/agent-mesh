@@ -179,6 +179,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.ChangedFile.uncommitted":                  "Not committed yet (a tracked file edited, or an untracked one).",
 	"agentmesh.v1.CheckAgentRequest.agent":                  "An agent id, or a name (within the caller's run, or unique across open runs).",
 	"agentmesh.v1.CheckAgentResponse.text":                  "The report, as text: commits, diff stat, pushed and clean, PRs and their checks.",
+	"agentmesh.v1.CheckBreakGlassResponse.home":             "This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).",
 	"agentmesh.v1.CheckConflictsRequest.run_id":             "Run id to check (defaults to the caller's own run; required for a device).",
 	"agentmesh.v1.CheckModelsRequest.ack":                   "A family decided on (<kind>:<name>, e.g. agy:neon): no longer reported as new.",
 	"agentmesh.v1.CheckModelsRequest.check":                 "List again now (default: reuse a result up to a day old).",

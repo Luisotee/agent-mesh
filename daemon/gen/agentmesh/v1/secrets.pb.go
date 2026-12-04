@@ -1695,8 +1695,10 @@ func (x *CheckBreakGlassRequest) GetHost() string {
 }
 
 type CheckBreakGlassResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           *BreakGlassInfo        `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   *BreakGlassInfo        `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+	Home          bool `protobuf:"varint,2,opt,name=home,proto3" json:"home,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1736,6 +1738,13 @@ func (x *CheckBreakGlassResponse) GetKey() *BreakGlassInfo {
 		return x.Key
 	}
 	return nil
+}
+
+func (x *CheckBreakGlassResponse) GetHome() bool {
+	if x != nil {
+		return x.Home
+	}
+	return false
 }
 
 // Remove a host's break-glass key: from the host's `authorized_keys` (through the home, else with the key itself), then
@@ -2119,9 +2128,10 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\x16ListBreakGlassResponse\x120\n" +
 	"\x04keys\x18\x01 \x03(\v2\x1c.agentmesh.v1.BreakGlassInfoR\x04keys\",\n" +
 	"\x16CheckBreakGlassRequest\x12\x12\n" +
-	"\x04host\x18\x01 \x01(\tR\x04host\"I\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\"]\n" +
 	"\x17CheckBreakGlassResponse\x12.\n" +
-	"\x03key\x18\x01 \x01(\v2\x1c.agentmesh.v1.BreakGlassInfoR\x03key\"\\\n" +
+	"\x03key\x18\x01 \x01(\v2\x1c.agentmesh.v1.BreakGlassInfoR\x03key\x12\x12\n" +
+	"\x04home\x18\x02 \x01(\bR\x04home\"\\\n" +
 	"\x17RemoveBreakGlassRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\"\x1a\n" +

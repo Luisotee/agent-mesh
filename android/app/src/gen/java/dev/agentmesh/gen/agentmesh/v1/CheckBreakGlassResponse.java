@@ -64,6 +64,44 @@ public  final class CheckBreakGlassResponse extends
     bitField0_ = (bitField0_ & ~0x00000001);
   }
 
+  public static final int HOME_FIELD_NUMBER = 2;
+  private boolean home_;
+  /**
+   * <pre>
+   * This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+   * </pre>
+   *
+   * <code>bool home = 2 [json_name = "home"];</code>
+   * @return The home.
+   */
+  @java.lang.Override
+  public boolean getHome() {
+    return home_;
+  }
+  /**
+   * <pre>
+   * This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+   * </pre>
+   *
+   * <code>bool home = 2 [json_name = "home"];</code>
+   * @param value The home to set.
+   */
+  private void setHome(boolean value) {
+    
+    home_ = value;
+  }
+  /**
+   * <pre>
+   * This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+   * </pre>
+   *
+   * <code>bool home = 2 [json_name = "home"];</code>
+   */
+  private void clearHome() {
+
+    home_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.CheckBreakGlassResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -208,6 +246,46 @@ public  final class CheckBreakGlassResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+     * </pre>
+     *
+     * <code>bool home = 2 [json_name = "home"];</code>
+     * @return The home.
+     */
+    @java.lang.Override
+    public boolean getHome() {
+      return instance.getHome();
+    }
+    /**
+     * <pre>
+     * This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+     * </pre>
+     *
+     * <code>bool home = 2 [json_name = "home"];</code>
+     * @param value The home to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHome(boolean value) {
+      copyOnWrite();
+      instance.setHome(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * This host is the knowledge home: it signs here, not through a relay, and makes no break-glass key (key is unset).
+     * </pre>
+     *
+     * <code>bool home = 2 [json_name = "home"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHome() {
+      copyOnWrite();
+      instance.clearHome();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CheckBreakGlassResponse)
   }
   @java.lang.Override
@@ -226,9 +304,11 @@ public  final class CheckBreakGlassResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "bitField0_",
             "key_",
+            "home_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u1009\u0000";
+              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
