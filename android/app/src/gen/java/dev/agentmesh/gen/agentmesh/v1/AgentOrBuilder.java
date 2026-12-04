@@ -974,4 +974,26 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getObservedEffortBytes();
+
+  /**
+   * <pre>
+   * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+   * characters). Empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 58 [json_name = "title"];</code>
+   * @return The title.
+   */
+  java.lang.String getTitle();
+  /**
+   * <pre>
+   * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+   * characters). Empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 58 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  com.google.protobuf.ByteString
+      getTitleBytes();
 }
