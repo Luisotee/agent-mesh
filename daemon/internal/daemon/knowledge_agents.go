@@ -38,7 +38,7 @@ const (
 // plain makes text safe to put in one line of what an agent reads: no control characters.
 func plain(s string) string {
 	return strings.Map(func(r rune) rune {
-		if r < ' ' || r == 0x7f {
+		if r < ' ' || r == 0x7f || r == '`' {
 			return ' '
 		}
 		return r
@@ -60,7 +60,11 @@ func (d *Daemon) authorOfAgent(r store.Reader, me *v1.Agent) *v1.KnowledgeAuthor
 		by += ", " + plain(d.hostName)
 	}
 	by += ")"
-	return &v1.KnowledgeAuthor{By: by, Agent: !d.isSetupRun(r, me.RunId), AgentName: plain(me.Name), RunId: me.RunId, Repo: plain(repo), Host: d.hostName, Kind: me.Kind}
+	if len(by) > 255 {
+		by = strings.ToValidUTF8(by[:255], "")
+	}
+	isSetup := me.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.isSetupRun(r, me.RunId)
+	return &v1.KnowledgeAuthor{By: by, Agent: !isSetup, AgentName: plain(me.Name), RunId: me.RunId, Repo: plain(repo), Host: d.hostName, Kind: me.Kind}
 }
 
 // knowledgeEditor is knowledgeCaller for changing a host or note: the user's device, an owned paired host, the setup
@@ -76,10 +80,13 @@ func (d *Daemon) knowledgeEditor(ctx context.Context, r store.Reader, by *v1.Kno
 	}
 	author := who.author
 	if who.host && by != nil {
-		for _, f := range []string{by.By, by.AgentName, by.RunId, by.Repo, by.Host} {
+		for _, f := range []string{by.By, by.AgentName, by.RunId, by.Repo, by.Host, by.Kind} {
 			if err := checkLine("by", f, 255); err != nil {
 				return who, nil, err
 			}
+		}
+		if by.Agent && strings.TrimSpace(by.Kind) == "" {
+			return who, nil, invalid("by: an agent's change names its CLI (kind)")
 		}
 		author = proto.Clone(by).(*v1.KnowledgeAuthor)
 	}
@@ -98,7 +105,7 @@ func (d *Daemon) takeKnowledgeWrite(author *v1.KnowledgeAuthor) error {
 	key := author.RunId + "/" + author.AgentName
 	if wait := d.kwrites.allow(key, d.now(), knowledgeAgentWrites, knowledgeAgentWindow); wait > 0 {
 		return connect.NewError(connect.CodeResourceExhausted,
-			fmt.Errorf("an agent writes the knowledge store at most %d times an hour: wait %s", knowledgeAgentWrites, wait.Round(time.Minute)))
+			fmt.Errorf("an agent writes the knowledge store at most %d times an hour: wait %s", knowledgeAgentWrites, max(wait.Round(time.Second), time.Second)))
 	}
 	return nil
 }
