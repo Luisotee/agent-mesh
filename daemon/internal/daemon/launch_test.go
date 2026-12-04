@@ -308,3 +308,28 @@ func TestAClaudeAgentLaunchesWithClaudesBackgroundShellReaperOffUnlessTheSetting
 		t.Errorf("claude.bg_shell_reaper=true still sets %s=%q", reap, got)
 	}
 }
+
+// Claude 5 models get no task tools without CLAUDE_CODE_ENABLE_TODO_TOOLS, which leaves the apps' plan progress empty:
+// a lead or worker launches with it unless `claude.todo_tools` is false.
+func TestAClaudeWorkerLaunchesWithTheTaskToolsOnUnlessTheSettingIsOff(t *testing.T) {
+	t.Parallel()
+	const key = "CLAUDE_CODE_ENABLE_TODO_TOOLS"
+	envLog := filepath.Join(t.TempDir(), "env.jsonl")
+	w := startReopen(t, func(c *daemon.AgentConfig) { c.Env["FAKECLAUDE_ENV_LOG"] = envLog })
+	run := startRun(t, w.device.Mesh, "")
+	a, err := w.spawnWith(t, run.Id, gitRepo(t), "group", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := envOf(t, envLog, a.Id)[key]; got != "true" {
+		t.Errorf("the default launch leaves the task tools off: %s=%q", key, got)
+	}
+	w.set(t, "claude.todo_tools", false)
+	b, err := w.spawnWith(t, run.Id, gitRepo(t), "single", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := envOf(t, envLog, b.Id)[key]; ok {
+		t.Errorf("claude.todo_tools=false still sets %s=%q", key, got)
+	}
+}
