@@ -170,7 +170,11 @@ func (d *Daemon) tellKnowledgeChange(ctx context.Context, author *v1.KnowledgeAu
 	if !author.GetAgent() || d.push == nil {
 		return
 	}
-	d.push.announce(ctx, &v1.Event{RunId: author.RunId, Time: tsOf(d.now())}, &notice.Notice{
+	runID := author.RunId
+	if _, err := d.store.Read(ctx).GetRun(runID); err != nil {
+		runID = "" // a change forwarded from another host: its run is not here
+	}
+	d.push.announce(ctx, &v1.Event{RunId: runID, Time: tsOf(d.now())}, &notice.Notice{
 		Kind: notice.Guidance, Title: author.AgentName + " " + what + " in your knowledge store",
 		Body:    entry + " " + name + ": `mesh knowledge log --entry " + entry + " --name " + name + "` shows the change, `mesh knowledge revert` undoes it",
 		Tab:     notice.TabOverview,
