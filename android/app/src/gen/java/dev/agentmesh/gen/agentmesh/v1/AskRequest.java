@@ -31,6 +31,7 @@ public  final class AskRequest extends
     mcp_ = emptyProtobufList();
     profile_ = "";
     question_ = "";
+    run_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1442,6 +1443,78 @@ public  final class AskRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     question_ = value.toStringUtf8();
+
+  }
+
+  public static final int RUN_FIELD_NUMBER = 23;
+  private java.lang.String run_;
+  /**
+   * <pre>
+   * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * </pre>
+   *
+   * <code>string run = 23 [json_name = "run"];</code>
+   * @return The run.
+   */
+  @java.lang.Override
+  public java.lang.String getRun() {
+    return run_;
+  }
+  /**
+   * <pre>
+   * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * </pre>
+   *
+   * <code>string run = 23 [json_name = "run"];</code>
+   * @return The bytes for run.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(run_);
+  }
+  /**
+   * <pre>
+   * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * </pre>
+   *
+   * <code>string run = 23 [json_name = "run"];</code>
+   * @param value The run to set.
+   */
+  private void setRun(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    run_ = value;
+  }
+  /**
+   * <pre>
+   * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * </pre>
+   *
+   * <code>string run = 23 [json_name = "run"];</code>
+   */
+  private void clearRun() {
+
+    run_ = getDefaultInstance().getRun();
+  }
+  /**
+   * <pre>
+   * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * </pre>
+   *
+   * <code>string run = 23 [json_name = "run"];</code>
+   * @param value The bytes for run to set.
+   */
+  private void setRunBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    run_ = value.toStringUtf8();
 
   }
 
@@ -2993,6 +3066,80 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+     * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+     * </pre>
+     *
+     * <code>string run = 23 [json_name = "run"];</code>
+     * @return The run.
+     */
+    @java.lang.Override
+    public java.lang.String getRun() {
+      return instance.getRun();
+    }
+    /**
+     * <pre>
+     * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+     * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+     * </pre>
+     *
+     * <code>string run = 23 [json_name = "run"];</code>
+     * @return The bytes for run.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunBytes() {
+      return instance.getRunBytes();
+    }
+    /**
+     * <pre>
+     * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+     * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+     * </pre>
+     *
+     * <code>string run = 23 [json_name = "run"];</code>
+     * @param value The run to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRun(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRun(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+     * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+     * </pre>
+     *
+     * <code>string run = 23 [json_name = "run"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRun() {
+      copyOnWrite();
+      instance.clearRun();
+      return this;
+    }
+    /**
+     * <pre>
+     * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+     * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+     * </pre>
+     *
+     * <code>string run = 23 [json_name = "run"];</code>
+     * @param value The bytes for run to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRunBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -3032,12 +3179,13 @@ public  final class AskRequest extends
             "profile_",
             "question_",
             "security_",
+            "run_",
           };
           java.lang.String info =
-              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
-              "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007";
+              "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
