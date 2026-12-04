@@ -50,7 +50,7 @@ fun WaitingRow(runtime: HostRuntime, w: Waiting, canAct: Boolean, onOpen: () -> 
             StateIcon(w.agent.state, w.agent.exitCode, w.agent.stateDetail, "needs you")
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text("${w.agent.name} $what", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (w.detail.isNotEmpty()) Text(w.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (w.detail.isNotEmpty()) Text(w.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 w.run?.let { Text(it.title.ifEmpty { it.id }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             if (answerable) Text(if (open) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
