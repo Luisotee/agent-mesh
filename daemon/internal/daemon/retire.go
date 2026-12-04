@@ -450,6 +450,9 @@ func (d *Daemon) mayWake(tx *store.Tx, a *v1.Agent, why string) error {
 	} else if gone {
 		return failedPrecondition("%s's parent %s was retired: it is not woken", a.Name, name)
 	}
+	if isAdopted(a) {
+		return failedPrecondition("%s was your own Claude Code session: it is not the daemon's to resume", a.Name)
+	}
 	if a.SessionId == "" {
 		return failedPrecondition("%s never reported a conversation id, so there is nothing to resume", a.Name)
 	}

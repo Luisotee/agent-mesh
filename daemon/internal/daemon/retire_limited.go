@@ -130,7 +130,8 @@ func (d *Daemon) retireLimited(ctx context.Context, agentID string, grace, far t
 		}
 		now := tx.Now()
 		if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil || a.LastActivity == nil ||
-			now.Sub(a.LastActivity.AsTime()) < grace {
+			now.Sub(a.LastActivity.AsTime()) < grace || a.TerminalId == "" || a.SessionId == "" ||
+			a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.Plain || a.RemoteId != "" {
 			return nil
 		}
 		until, err := d.limitEnd(tx.Reader, a, now)
@@ -316,8 +317,10 @@ func (d *Daemon) wakeLimited(ctx context.Context, agentID, auto string) error {
 		if _, err := requestReopen(tx, a, w.model, w.effort, w.deny, w.why, "automatic: its usage limit"); err != nil {
 			return err
 		}
-		if err := d.requestResumeCompaction(tx, a, reviveSpec{}); err != nil {
-			return err
+		if w.why != "quota" { // a switch never compacts (the new model writes the whole context anyway), as limitPass's does not
+			if err := d.requestResumeCompaction(tx, a, reviveSpec{}); err != nil {
+				return err
+			}
 		}
 		note := fmt.Sprintf("%s was retired at its usage limit and is resumed on %s (%s), in the same conversation, and carries on.",
 			a.Name, w.model, w.why)
