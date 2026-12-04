@@ -212,6 +212,16 @@ if [[ "$no_sign" == 0 ]]; then
   minisign -S -s "$sign_key" -m "$out/SHA256SUMS"
   echo "signed $out/SHA256SUMS.minisig"
 fi
+# Release folders pile up beside each other (each holds the apps, about 0.5 GB): in the documented layout (`~/agent-mesh-dist/<version>`)
+# only the newest two stay. Only a sibling folder that holds a SHA256SUMS (a build of this script) is ever removed.
+parent="$(cd "$out/.." && pwd)"
+if [[ "$(basename "$parent")" == agent-mesh-dist ]]; then
+  while IFS= read -r old; do
+    [[ -f "$old/SHA256SUMS" ]] || continue
+    echo "removing the older build $old (only the newest two stay in $parent)"
+    rm -rf -- "$old"
+  done < <(ls -1dt "$parent"/*/ 2>/dev/null | sed 's:/$::' | tail -n +3)
+fi
 if [[ "$apps" == 1 ]]; then
   apps_line="  - Apps:                 ${#app_assets[@]} files, under SHA256SUMS (Windows and macOS builds are not code-signed)"
 else
