@@ -1559,10 +1559,11 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 			return nil, fmt.Errorf("preparing %s's OpenCode Go launch: %w", a.Name, err)
 		}
 	}
+	v2 := a.Kind == opencode.Kind && d.opencodeLine(ctx, env) == opencode.LineV2
 	if a.Kind == opencode.Kind && d.opencodeLeanOn(d.store.Read(ctx)) {
 		// The agent's own OpenCode config directory: the user's global MCP servers and skills stay out of the launch
 		// (measured at ~75.9k of an ~89.7k-token first call); the user's global AGENTS.md still reaches it.
-		if dir, err := d.opencodeConfigDir(a, env); err != nil {
+		if dir, err := d.opencodeConfigDir(a, env, !v2); err != nil {
 			return nil, fmt.Errorf("preparing %s's OpenCode config: %w", a.Name, err)
 		} else {
 			env["XDG_CONFIG_HOME"] = dir
@@ -1584,6 +1585,9 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		CompactAt: d.openCodeCompactAt(ctx, d.store.Read(ctx))}))
 	if err != nil {
 		return nil, err
+	}
+	if a.Kind == opencode.Kind {
+		d.markOpenCodeV2(a, v2) // OpenCode 2 installs no plugin package: its start is never held for one (opencodedeps.go)
 	}
 	// The host runs argv[0] on its own PATH (a systemd unit's is minimal): a bare name is resolved here, on the
 	// agent's.
