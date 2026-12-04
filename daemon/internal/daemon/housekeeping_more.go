@@ -523,6 +523,8 @@ func (d *Daemon) removePeerClone(ctx context.Context, p *v1.Peer) string {
 }
 
 // ensurePeerClone makes a peer's clone again without file contents when it was removed (`hkPeerClones`). It reports whether it cloned.
+// Callers do not all hold the peer's lock (an open of an asker holds only the worktree's), so the clone goes into a folder of its own
+// and is renamed into place; a call that finds the clone there by then (another one won) removes only its own folder.
 func (d *Daemon) ensurePeerClone(ctx context.Context, p *v1.Peer) (bool, error) {
 	if !p.Cloned || p.InClone || p.CloneUrl == "" || pathExists(p.Repo) {
 		return false, nil
@@ -530,13 +532,25 @@ func (d *Daemon) ensurePeerClone(ctx context.Context, p *v1.Peer) (bool, error) 
 	if err := os.MkdirAll(filepath.Dir(p.Repo), 0o755); err != nil {
 		return false, err
 	}
+	tmp := p.Repo + ".new-" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", p.CloneUrl, p.Repo)
+	cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", p.CloneUrl, tmp)
 	cmd.Env = peerCloneEnv()
 	if out, err := cmd.CombinedOutput(); err != nil {
-		_ = os.RemoveAll(p.Repo)
+		_ = os.RemoveAll(tmp)
 		return false, fmt.Errorf("cloning %s again: %v: %s", p.CloneUrl, err, strings.TrimSpace(string(out)))
+	}
+	if pathExists(p.Repo) {
+		_ = os.RemoveAll(tmp) // another call made it first
+		return false, nil
+	}
+	if err := os.Rename(tmp, p.Repo); err != nil {
+		_ = os.RemoveAll(tmp)
+		if pathExists(p.Repo) {
+			return false, nil
+		}
+		return false, err
 	}
 	return true, nil
 }
