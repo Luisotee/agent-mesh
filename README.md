@@ -103,13 +103,13 @@ For the others, ✅ was found in the project's repo and ❌ was not found there 
 
 ## Install
 
-The **daemon** runs the agents (Linux or WSL); the **apps** show and steer it. Download from the [v0.1.0 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.0) (a pre-release):
+The **daemon** runs the agents (Linux or WSL); the **apps** show and steer it. Download from the [v0.1.1 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.1) (a pre-release):
 
 | You want | Download |
 |---|---|
-| The daemon, the `mesh` CLI and the skills | `agent-mesh_v0.1.0_linux_amd64.tar.gz` (x86-64) or `agent-mesh_v0.1.0_linux_arm64.tar.gz` (ARM) |
-| The desktop app | Linux: `agent-mesh-desktop_0.1.0_amd64.deb` or `agent-mesh-0.1.0.AppImage`. Windows: `agent-mesh-Setup-0.1.0.exe` (not code-signed: SmartScreen warns once; it finds the daemon in your WSL distro) |
-| The Android app | `agent-mesh_v0.1.0_android.apk` (from the release, not Google Play) |
+| The daemon, the `mesh` CLI and the skills | `agent-mesh_v0.1.1_linux_amd64.tar.gz` (x86-64) or `agent-mesh_v0.1.1_linux_arm64.tar.gz` (ARM) |
+| The desktop app | Linux: `agent-mesh-desktop_0.1.1_amd64.deb` or `agent-mesh-0.1.1.AppImage`. Windows: `agent-mesh-Setup-0.1.1.exe` (not code-signed: SmartScreen warns once; it finds the daemon in your WSL distro) |
+| The Android app | `agent-mesh_v0.1.1_android.apk` (from the release, not Google Play) |
 
 You need `git`, [`gh`](https://cli.github.com) logged in to GitHub, and at least one [agent CLI](#supported-agent-clis). No macOS build.
 
@@ -119,11 +119,11 @@ You need `git`, [`gh`](https://cli.github.com) logged in to GitHub, and at least
 **1. Install the daemon** in a Linux terminal, or inside your WSL distro on Windows (needs systemd user services and [minisign](https://jedisct1.github.io/minisign/)):
 
 ```bash
-B=https://github.com/Luisotee/agent-mesh/releases/download/v0.1.0
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.0/release/minisign.pub
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.0/scripts/install-release.sh
-curl -fsSLO $B/agent-mesh_v0.1.0_linux_amd64.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
-bash install-release.sh agent-mesh_v0.1.0_linux_amd64.tar.gz --pubkey minisign.pub
+B=https://github.com/Luisotee/agent-mesh/releases/download/v0.1.1
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.1/release/minisign.pub
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.1/scripts/install-release.sh
+curl -fsSLO $B/agent-mesh_v0.1.1_linux_amd64.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
+bash install-release.sh agent-mesh_v0.1.1_linux_amd64.tar.gz --pubkey minisign.pub
 ```
 
 It verifies the signature and checksum, then installs and starts the daemon (a systemd user service), links `mesh` and adds the skills ([what is signed](docs/releases.md)). From a checkout: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed).
@@ -149,7 +149,7 @@ A GitHub Copilot CLI adapter exists but stays out of the automatic picks until i
 
 ## Before you try it
 
-- **Linux or WSL only, and a pre-release.** No macOS build and no native Windows daemon; v0.1.0 has rough edges. Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
+- **Linux or WSL only, and a pre-release.** No macOS build and no native Windows daemon; v0.1.1 has rough edges. Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
 - **Bug reports go out by default:** a bug in agent-mesh itself is filed here, redacted, under your `gh` login, at most 15 a day; turn it off with `mesh set --key bugs.report --value false` ([what is sent](docs/configuration.md#bug-reports)).
 
