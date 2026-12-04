@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">How a delegated task flows</title>
+  <desc id="d">You talk to a root agent. It starts one worker inside each repo. Each worker researches, plans, waits for approval, codes, tests and opens a PR. A reviewer reads the PR.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8be9fd"/></marker>
+  </defs>
+  <rect width="900" height="300" rx="14" fill="#282a36"/>
+  <g fill="#44475a" stroke="#6272a4" stroke-width="1.5">
+    <rect x="24" y="110" width="130" height="80" rx="10"/>
+    <rect x="204" y="110" width="170" height="80" rx="10"/>
+    <rect x="424" y="40" width="190" height="80" rx="10"/>
+    <rect x="424" y="180" width="190" height="80" rx="10"/>
+    <rect x="684" y="110" width="192" height="80" rx="10"/>
+  </g>
+  <g fill="#f8f8f2" text-anchor="middle" font-size="17" font-weight="600">
+    <text x="89" y="146">You</text>
+    <text x="289" y="146">Root agent</text>
+    <text x="519" y="76">Worker in shop-api</text>
+    <text x="519" y="216">Worker in shop-web</text>
+    <text x="780" y="146">Reviewer</text>
+  </g>
+  <g fill="#bd93f9" text-anchor="middle" font-size="13">
+    <text x="89" y="168">/delegate …</text>
+    <text x="289" y="168">proposes, approves plans</text>
+    <text x="519" y="98">its repo's rules loaded</text>
+    <text x="519" y="238">its repo's rules loaded</text>
+    <text x="780" y="168">another model family</text>
+  </g>
+  <g fill="#f1fa8c" text-anchor="middle" font-size="12">
+    <text x="519" y="113">plan → approve → code → test → PR</text>
+    <text x="519" y="253">plan → approve → code → test → PR</text>
+  </g>
+  <g stroke="#8be9fd" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M154 150H200"/>
+    <path d="M374 138L420 100"/>
+    <path d="M374 162L420 200"/>
+    <path d="M614 100L680 134"/>
+    <path d="M614 220L680 166"/>
+  </g>
+  <text x="450" y="290" fill="#6272a4" text-anchor="middle" font-size="12">each worker: its own git worktree, its own terminal you can open</text>
+</svg>
