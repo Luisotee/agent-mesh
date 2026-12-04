@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -85,23 +86,16 @@ func (d *Daemon) hkPeers(ctx context.Context, apply bool) []*v1.HousekeepingItem
 	return items
 }
 
-// slimPeer clones a peer's repository again without file contents beside it, then swaps it in under the peer's lock and makes
-// the peer's worktree again. The old clone is kept until the new one works, and put back if it does not. It returns the bytes saved.
+// slimTried keeps the peers a conversion was tried for in this run of the daemon (by name and repo), whatever came of it: a remote
+// that does not support filters would be cloned again every hour otherwise.
+var slimTried sync.Map
+
+// slimPeer clones a peer's repository again without file contents beside it (outside the peer's lock: it can take minutes), then
+// swaps it in under the lock and makes the peer's worktree again. The old clone is kept until the new one works, and put back if
+// it does not. It returns the bytes saved.
 func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
-	mu := d.agentLock("peer:" + p.Name)
-	mu.Lock()
-	defer mu.Unlock()
-	cur, err := d.store.Read(ctx).GetPeer(p.Name)
-	if err != nil {
-		return 0, err
-	}
-	p = cur
-	if agents, err := d.store.Read(ctx).AllAgents(); err == nil {
-		for _, a := range agents {
-			if peerOwns(a, p) && hasProcess(a) {
-				return 0, fmt.Errorf("an asker started meanwhile")
-			}
-		}
+	if _, tried := slimTried.LoadOrStore(p.Name+"\x00"+p.Repo, true); tried {
+		return 0, fmt.Errorf("tried already since the daemon started")
 	}
 	remote := p.GetUpstream().GetRemote()
 	if remote == "" {
@@ -111,9 +105,8 @@ func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
 	if err != nil || url == "" {
 		return 0, fmt.Errorf("its remote can't be read")
 	}
-	before := dirSize(ctx, p.Repo)
-	next := p.Repo + ".slim-" + strconv.FormatInt(time.Now().Unix(), 10)
-	old := p.Repo + ".old-" + strconv.FormatInt(time.Now().Unix(), 10)
+	stamp := strconv.FormatInt(time.Now().Unix(), 10)
+	next, old := p.Repo+".slim-"+stamp, p.Repo+".old-"+stamp
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--", url, next)
@@ -122,6 +115,36 @@ func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
 		_ = os.RemoveAll(next)
 		return 0, fmt.Errorf("cloning again: %v: %s", err, strings.TrimSpace(string(out)))
 	}
+	if !peerIsBlobless(ctx, next) {
+		_ = os.RemoveAll(next)
+		return 0, fmt.Errorf("the remote does not serve a filtered clone")
+	}
+	mu := d.agentLock("peer:" + p.Name)
+	mu.Lock()
+	defer mu.Unlock()
+	cur, err := d.store.Read(ctx).GetPeer(p.Name)
+	if err != nil {
+		_ = os.RemoveAll(next)
+		return 0, err
+	}
+	p = cur
+	if agents, err := d.store.Read(ctx).AllAgents(); err == nil {
+		for _, a := range agents {
+			if peerOwns(a, p) && hasProcess(a) {
+				_ = os.RemoveAll(next)
+				return 0, fmt.Errorf("an asker started meanwhile")
+			}
+		}
+	}
+	// Looked at again under the lock: the peer's checkout must still be clean and hold no commit no remote has.
+	if st, err := gitRO(ctx, p.Worktree, "status", "--porcelain"); pathExists(p.Worktree) && (err != nil || st != "") {
+		_ = os.RemoveAll(next)
+		return 0, fmt.Errorf("its checkout has changes")
+	}
+	if cnt, err := gitRO(ctx, p.Repo, "rev-list", "--count", "--branches", "--not", "--remotes"); err != nil || cnt != "0" {
+		_ = os.RemoveAll(next)
+		return 0, fmt.Errorf("its clone has a commit no remote has")
+	}
 	// The commit the peer last saw must be in the new clone, or the swap would lose the place its next ask compares with.
 	if p.Seen != "" {
 		if _, err := git(ctx, next, "cat-file", "-e", p.Seen+"^{commit}"); err != nil {
@@ -129,6 +152,7 @@ func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
 			return 0, fmt.Errorf("the commit it last saw is not in the new clone")
 		}
 	}
+	before := dirSize(ctx, p.Repo)
 	// Swap: the worktree (a linked one of the old clone) goes first, so nothing points into the folder moved away.
 	if pathExists(p.Worktree) {
 		if _, err := git(ctx, p.Repo, "worktree", "remove", p.Worktree); err != nil {
