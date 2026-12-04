@@ -44,14 +44,16 @@ func (d *Daemon) housekeepingRules() []hkRule {
 		{"run_files", d.hkRunFiles},
 		{"db_backups", d.hkDBBackups},
 		{"database", d.hkDatabase},
-		{"peers", d.hkPeers},
-		{"peer_clones", d.hkPeerClones},
 		{"go_cache", d.hkGoCache},
 		{"audit_cache", d.hkAuditCache},
 		{"pnpm", d.hkPnpm},
 		{"gradle", d.hkGradle},
 		{"journal", d.hkJournal},
 		{"legacy", d.hkLegacy},
+		// Last: a clone made again can take minutes, and the rules above should not wait for it. A clone past its TTL is removed
+		// before the others are converted.
+		{"peer_clones", d.hkPeerClones},
+		{"peers", d.hkPeers},
 	}
 }
 
@@ -947,15 +949,16 @@ func (d *Daemon) diskParts(ctx context.Context) *v1.DiskResponse {
 	add("agents", filepath.Join(state, "agents"), "a folder per agent: an OpenCode config copy and a token; trimmed once the agent is retired (`housekeeping.agent_dir_trim_hours`)", cachedSize(ctx, filepath.Join(state, "agents")))
 	add("runs", filepath.Join(state, "runs"), "each run's plans, reports, attachments; an ended run's files go after `housekeeping.run_files_days`, the run itself after `housekeeping.prune_ended_runs_days`", cachedSize(ctx, filepath.Join(state, "runs")))
 	if peers, err := r.ListPeers(""); err == nil {
+		peersDir := d.peersDir(r)
 		var n int64
 		seen := map[string]bool{}
 		for _, p := range peers {
-			if p.Cloned && !seen[p.Repo] {
+			if (p.Cloned || !p.InClone && peersDir != "" && within(p.Repo, peersDir)) && !seen[p.Repo] {
 				seen[p.Repo] = true
 				n += cachedSize(ctx, p.Repo)
 			}
 		}
-		add("peer clones", "(the peers' clones)", "cloned without file contents; one nobody asked for `housekeeping.peer_clone_ttl_days` is removed and cloned again by the next ask; folders added by path are yours and not counted", n)
+		add("peer clones", "(the peers' clones)", "cloned without file contents; the daemon's own and those in `peers.dir`: one nobody asked for `housekeeping.peer_clone_ttl_days` is removed and cloned again by the next ask; your own checkouts and folders added by path elsewhere are not counted", n)
 	}
 	if home != "" {
 		if dir := goCacheDir(); dir != "" {
