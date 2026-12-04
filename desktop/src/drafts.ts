@@ -36,6 +36,8 @@ export interface DraftSend {
   base?: string
   /** Extra CLI arguments; unset takes the project's or the host's. */
   launch?: string[]
+  /** The language the user dictates to this agent in (the composer's chip): set on the agent once it exists; empty or unset follows the host's. */
+  language?: string
 }
 
 export const draftTabId = (n: number) => PREFIX + n

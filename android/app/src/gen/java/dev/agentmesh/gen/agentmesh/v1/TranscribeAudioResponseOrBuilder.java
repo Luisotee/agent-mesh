@@ -80,4 +80,24 @@ public interface TranscribeAudioResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.TranscribedSegment segments = 3 [json_name = "segments"];</code>
    */
   int getSegmentsCount();
+
+  /**
+   * <pre>
+   * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+   * </pre>
+   *
+   * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+   * @return The diarizationNote.
+   */
+  java.lang.String getDiarizationNote();
+  /**
+   * <pre>
+   * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+   * </pre>
+   *
+   * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+   * @return The bytes for diarizationNote.
+   */
+  com.google.protobuf.ByteString
+      getDiarizationNoteBytes();
 }

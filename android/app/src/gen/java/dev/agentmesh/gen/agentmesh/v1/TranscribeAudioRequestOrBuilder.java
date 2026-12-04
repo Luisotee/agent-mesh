@@ -41,4 +41,100 @@ public interface TranscribeAudioRequestOrBuilder extends
    * @return The data.
    */
   com.google.protobuf.ByteString getData();
+
+  /**
+   * <pre>
+   * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+   * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+   * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+   * </pre>
+   *
+   * <code>string language = 3 [json_name = "language"];</code>
+   * @return The language.
+   */
+  java.lang.String getLanguage();
+  /**
+   * <pre>
+   * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+   * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+   * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+   * </pre>
+   *
+   * <code>string language = 3 [json_name = "language"];</code>
+   * @return The bytes for language.
+   */
+  com.google.protobuf.ByteString
+      getLanguageBytes();
+
+  /**
+   * <pre>
+   * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+   * </pre>
+   *
+   * <code>string agent_id = 4 [json_name = "agentId"];</code>
+   * @return The agentId.
+   */
+  java.lang.String getAgentId();
+  /**
+   * <pre>
+   * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+   * </pre>
+   *
+   * <code>string agent_id = 4 [json_name = "agentId"];</code>
+   * @return The bytes for agentId.
+   */
+  com.google.protobuf.ByteString
+      getAgentIdBytes();
+
+  /**
+   * <code>string run_id = 5 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  java.lang.String getRunId();
+  /**
+   * <code>string run_id = 5 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  com.google.protobuf.ByteString
+      getRunIdBytes();
+
+  /**
+   * <pre>
+   * Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+   * stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+   * </pre>
+   *
+   * <code>bool diarize = 6 [json_name = "diarize"];</code>
+   * @return The diarize.
+   */
+  boolean getDiarize();
+
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.SpeakerClip> 
+      getSpeakersList();
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.SpeakerClip getSpeakers(int index);
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  int getSpeakersCount();
 }

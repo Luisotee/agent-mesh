@@ -16,6 +16,8 @@ data class RecState(
     val failed: Int = 0,
     /** The last thing that went wrong, for the user. */
     val error: String = "",
+    /** While an audio file is being sent (`AudioImport`): how much of it, in percent; -1 when none is. */
+    val importPercent: Int = -1,
 ) {
     enum class Phase { Idle, Recording, Finishing }
 }

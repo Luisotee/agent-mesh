@@ -152,17 +152,17 @@ func (d *Daemon) headlessTurn(ctx context.Context, model string, onGo bool, syst
 	}
 	out, err := run(rctx, argv, env, work)
 	if err != nil {
-		return "", fmt.Errorf("the run failed: %s", lastChars(strings.TrimSpace(out+" "+err.Error()), 200))
+		return "", fmt.Errorf("the run failed: %s", lastChars(strings.TrimSpace(out+" "+err.Error()), 1000))
 	}
 	var res struct {
 		Result  string `json:"result"`
 		IsError bool   `json:"is_error"`
 	}
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
-		return "", fmt.Errorf("unreadable output: %s", lastChars(strings.TrimSpace(out), 200))
+		return "", fmt.Errorf("unreadable output: %s", lastChars(strings.TrimSpace(out), 1000))
 	}
 	if res.IsError {
-		return "", fmt.Errorf("the run reported an error: %s", lastChars(res.Result, 200))
+		return "", fmt.Errorf("the run reported an error: %s", lastChars(res.Result, 1000))
 	}
 	return res.Result, nil
 }

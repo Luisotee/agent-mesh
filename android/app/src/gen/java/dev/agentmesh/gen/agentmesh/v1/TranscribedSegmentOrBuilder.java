@@ -47,4 +47,24 @@ public interface TranscribedSegmentOrBuilder extends
    * @return The noSpeechProb.
    */
   double getNoSpeechProb();
+
+  /**
+   * <pre>
+   * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+   * </pre>
+   *
+   * <code>string speaker = 5 [json_name = "speaker"];</code>
+   * @return The speaker.
+   */
+  java.lang.String getSpeaker();
+  /**
+   * <pre>
+   * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+   * </pre>
+   *
+   * <code>string speaker = 5 [json_name = "speaker"];</code>
+   * @return The bytes for speaker.
+   */
+  com.google.protobuf.ByteString
+      getSpeakerBytes();
 }

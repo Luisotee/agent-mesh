@@ -33,7 +33,14 @@
     "target": [
       "dmg"
     ],
-    "category": "public.app-category.developer-tools"
+    "category": "public.app-category.developer-tools",
+    "hardenedRuntime": true,
+    "entitlements": "electron/entitlements.mac.plist",
+    "entitlementsInherit": "electron/entitlements.mac.plist",
+    "extendInfo": {
+      "NSAudioCaptureUsageDescription": "agent-mesh records what this computer plays (the other side of a call) when you start a recording with the computer's audio.",
+      "NSMicrophoneUsageDescription": "agent-mesh records your microphone for voice messages and recordings."
+    }
   },
   "win": {
     "target": [

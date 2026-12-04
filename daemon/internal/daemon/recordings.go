@@ -18,6 +18,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -60,6 +61,16 @@ type recSeg struct {
 	// (Gap) in the transcript, not a recording that can never be finished.
 	Retried bool `json:"retried,omitempty"`
 	Gap     bool `json:"gap,omitempty"`
+	// Linked: this segment's speaker labels continue the ones before it (known-speaker clips were sent), so `Speaker A`
+	// here is `Speaker A` there. Without it a label is only this segment's (buildTranscript numbers it).
+	Linked bool `json:"linked,omitempty"`
+}
+
+// recImport is a whole audio file being received for a track, in chunks.
+type recImport struct {
+	Name string `json:"name"`
+	File string `json:"file"`
+	Size int64  `json:"size"`
 }
 
 type recMeta struct {
@@ -76,7 +87,16 @@ type recMeta struct {
 	OpenedWhy string             `json:"opened_why,omitempty"`
 	// Opening is the run started for the agent before RunID is known to be saved: a restart that finds it stops that run
 	// first, so a crash between the spawn and the save never leaves two agents on one recording.
-	Opening   string    `json:"opening,omitempty"`
+	Opening string `json:"opening,omitempty"`
+	// DiarizeNote is why the other side's speakers were not told apart (a provider that cannot, a failed request).
+	DiarizeNote string `json:"diarize_note,omitempty"`
+	// Clips are the speaker clips kept between segments: a label to the wav file in the recording's folder.
+	Clips map[string]string `json:"clips,omitempty"`
+	// Imports are the audio files being received, by track; Cutting is set while the host cuts one into segments.
+	Imports map[string]*recImport `json:"imports,omitempty"`
+	Cutting bool                  `json:"cutting,omitempty"`
+	// Told is the failure the user was last notified of, so one failure is one notice.
+	Told      string    `json:"told,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
@@ -160,7 +180,7 @@ func recView(m *recMeta) *v1.Recording {
 		if out.Error == "" {
 			out.Error = firstErr
 		}
-	case m.Finished && m.Err != "" && pending == 0:
+	case m.Err != "" && pending == 0 && !m.Cutting:
 		out.State = v1.RecordingState_RECORDING_STATE_FAILED
 	case m.Finished:
 		out.State = v1.RecordingState_RECORDING_STATE_TRANSCRIBING
@@ -272,7 +292,14 @@ func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.Fi
 		if err != nil {
 			return err
 		}
-		rec.Finished, rec.Err = true, ""
+		if rec.Cutting {
+			return failedPrecondition("the host is still cutting the audio file into parts: finish again in a moment")
+		}
+		if rec.Err != "" && len(rec.Segs) == 0 && !rec.Finished {
+			// A file that could not be cut has no segments to retry: finishing would only hide why behind "no speech".
+			return failedPrecondition("%s: discard this recording and import the file again (or a copy in another format)", rec.Err)
+		}
+		rec.Finished, rec.Err, rec.Told = true, "", ""
 		for _, s := range rec.Segs {
 			if s.Failed && s.Audio != "" {
 				s.Failed, s.Attempts, s.Err, s.Retried = false, 0, "", true
@@ -345,6 +372,7 @@ func (d *Daemon) recordingsResume(ctx context.Context) {
 	}
 	for _, e := range entries {
 		if e.IsDir() && recordingID.MatchString(e.Name()) {
+			d.recordingCutResume(e.Name())
 			d.recordingKick(e.Name())
 		}
 	}
@@ -409,13 +437,19 @@ func (d *Daemon) recordingWork(id string) {
 		m, err := d.recLoad(id)
 		var seg *recSeg
 		if err == nil {
-			keys := make([]string, 0, len(m.Segs))
-			for k := range m.Segs {
-				keys = append(keys, k)
+			// In order of track then index (numerically: a diarized track carries its speakers' clips from one segment to the next).
+			order := make([]*recSeg, 0, len(m.Segs))
+			for _, s := range m.Segs {
+				order = append(order, s)
 			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				if s := m.Segs[k]; !s.Done && !s.Failed && s.Audio != "" {
+			sort.Slice(order, func(i, j int) bool {
+				if order[i].Track != order[j].Track {
+					return order[i].Track < order[j].Track
+				}
+				return order[i].Index < order[j].Index
+			})
+			for _, s := range order {
+				if !s.Done && !s.Failed && s.Audio != "" {
 					seg = &recSeg{}
 					*seg = *s
 					break
@@ -432,8 +466,50 @@ func (d *Daemon) recordingWork(id string) {
 		d.recordingSegment(ctx, id, seg)
 	}
 	if ctx.Err() == nil {
+		d.recordingTellFailure(ctx, id)
 		d.recordingComplete(ctx, id)
 	}
+}
+
+// recordingTellFailure tells the user, once, that a recording's segment could not be transcribed (the reason in the
+// notice's brief text, in full in the recording's `error` and in the apps' Record list, where Retry is).
+func (d *Daemon) recordingTellFailure(ctx context.Context, id string) {
+	d.recMu.Lock()
+	m, err := d.recLoad(id)
+	if err != nil || m.RunID != "" {
+		d.recMu.Unlock()
+		return
+	}
+	v := recView(m)
+	if v.State != v1.RecordingState_RECORDING_STATE_FAILED || v.Error == "" || m.Told == v.Error {
+		d.recMu.Unlock()
+		return
+	}
+	m.Told = v.Error
+	_ = d.recSave(m)
+	title := m.Title
+	d.recMu.Unlock()
+	d.tellRecording(ctx, id, "", "", "Recording failed", recordingLabel(title)+": "+v.Error)
+}
+
+func recordingLabel(title string) string {
+	if title = strings.TrimSpace(title); title != "" {
+		return title
+	}
+	return "a recording"
+}
+
+// tellRecording stores and pushes a notice about a recording: it needs the user (retry it, or look where it opened).
+func (d *Daemon) tellRecording(ctx context.Context, recID, runID, agentID, title, body string) {
+	if d.push == nil {
+		return
+	}
+	tab := ""
+	if agentID != "" {
+		tab = notice.TabChat
+	}
+	d.push.announce(ctx, &v1.Event{RunId: runID, AgentId: agentID, Time: tsOf(d.now())}, &notice.Notice{
+		Kind: notice.Error, Title: title, Body: notice.Brief(body), AgentID: agentID, Tab: tab, ForUser: true, Tag: "recording:" + recID + ":" + title})
 }
 
 // recordingSegment transcribes one segment with retries, then records the result.
@@ -441,9 +517,21 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 	path := filepath.Join(d.recordingDir(id), seg.Audio)
 	data, err := os.ReadFile(path)
 	var res *spoken
+	opts := transcribeOpts{}
+	if seg.Track != int32(v1.RecordingTrack_RECORDING_TRACK_MIC) {
+		// The other side of a call (or a mixed track) may be several people: ask for them apart, with a clip of each
+		// speaker heard so far so a label stays the same from one segment to the next.
+		opts.diarize = true
+		d.recMu.Lock()
+		if m, lerr := d.recLoad(id); lerr == nil {
+			opts.clips = d.loadClips(m)
+		}
+		d.recMu.Unlock()
+	}
+	var newClips map[string]string
 	if err == nil {
 		for try := 1; try <= recordingRetries; try++ {
-			res, err = d.transcribe(ctx, seg.Name, data)
+			res, err = d.transcribe(ctx, seg.Name, data, opts)
 			if err == nil || ctx.Err() != nil {
 				break
 			}
@@ -468,6 +556,13 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 	if ctx.Err() != nil {
 		return
 	}
+	if err == nil && opts.diarize && res != nil && len(opts.clips) < clipsMax {
+		have := map[string]string{}
+		for _, c := range opts.clips {
+			have[c.label] = ""
+		}
+		newClips = d.extractClips(ctx, id, path, res, have) // before the audio is deleted below
+	}
 	d.recMu.Lock()
 	defer d.recMu.Unlock()
 	m, lerr := d.recLoad(id)
@@ -491,6 +586,18 @@ func (d *Daemon) recordingSegment(ctx context.Context, id string, seg *recSeg) {
 	} else {
 		cur.Done, cur.Spoken, cur.Audio = true, res, ""
 		_ = os.Remove(path)
+		if opts.diarize {
+			cur.Linked = len(opts.clips) > 0 || len(newClips) > 0
+			if res.Note != "" && m.DiarizeNote == "" {
+				m.DiarizeNote = res.Note
+			}
+			if m.Clips == nil && len(newClips) > 0 {
+				m.Clips = map[string]string{}
+			}
+			for l, f := range newClips {
+				m.Clips[l] = f
+			}
+		}
 	}
 	_ = d.recSave(m)
 }
@@ -524,6 +631,8 @@ func speakerOf(track int32) string {
 // as `[hh:mm:ss] Me: …`. The speakers are free-text labels, so a later diarization can write `Them 1` or a name.
 func buildTranscript(m *recMeta) (md string, lines, gaps int) {
 	var all []transcriptLine
+	diarized := map[int32][]string{} // the labels a diarized track's lines use
+	perSegment := false
 	lang := ""
 	var dur float64 // from the segments themselves: finishing late (a recording left over and finished days later) must not stretch it
 	for _, s := range m.Segs {
@@ -550,7 +659,15 @@ func buildTranscript(m *recMeta) (md string, lines, gaps int) {
 			if text == "" || sp.NoSpeechProb > noSpeechProb {
 				continue
 			}
-			all = append(all, transcriptLine{at: base + sp.Start, end: base + sp.End, who: speakerOf(s.Track), text: text})
+			who := speakerOf(s.Track)
+			if sp.Speaker != "" {
+				who = diarizedLabel(m, s, sp.Speaker)
+				diarized[s.Track] = appendUnique(diarized[s.Track], who)
+				if !s.Linked && trackSegments(m, s.Track) > 1 {
+					perSegment = true
+				}
+			}
+			all = append(all, transcriptLine{at: base + sp.Start, end: base + sp.End, who: who, text: text})
 		}
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].at < all[j].at })
@@ -566,7 +683,12 @@ func buildTranscript(m *recMeta) (md string, lines, gaps int) {
 	var b strings.Builder
 	speakers := []string{}
 	for _, t := range m.Tracks {
-		if w := speakerOf(t); !contains(speakers, w) {
+		if labels := diarized[t]; len(labels) > 0 {
+			sort.Strings(labels)
+			for _, w := range labels {
+				speakers = appendUnique(speakers, w)
+			}
+		} else if w := speakerOf(t); !contains(speakers, w) {
 			speakers = append(speakers, w)
 		}
 	}
@@ -579,6 +701,14 @@ func buildTranscript(m *recMeta) (md string, lines, gaps int) {
 	if lang != "" {
 		fmt.Fprintf(&b, "language: %s\n", lang)
 	}
+	switch {
+	case perSegment:
+		b.WriteString("diarization: per segment (a label's number before its letter is the ten-minute part it is from: the same letter in two parts is not known to be the same person)\n")
+	case len(diarized) > 0:
+		b.WriteString("diarization: on\n")
+	case m.DiarizeNote != "":
+		fmt.Fprintf(&b, "diarization: %s\n", yamlString(m.DiarizeNote))
+	}
 	b.WriteString("---\n\n")
 	for _, l := range merged {
 		if l.who == "" {
@@ -589,6 +719,36 @@ func buildTranscript(m *recMeta) (md string, lines, gaps int) {
 		lines++
 	}
 	return b.String(), lines, gaps
+}
+
+// diarizedLabel is a service's speaker label as the transcript writes it: `Speaker A`, and where the labels are only
+// the segment's own (no clips linked them) `Speaker 2A`, the ten-minute part before the letter.
+func diarizedLabel(m *recMeta, s *recSeg, label string) string {
+	label = strings.TrimSpace(label)
+	if strings.HasPrefix(strings.ToLower(label), "speaker") {
+		return label
+	}
+	if s.Linked || trackSegments(m, s.Track) <= 1 {
+		return "Speaker " + label
+	}
+	return fmt.Sprintf("Speaker %d%s", s.Index+1, label)
+}
+
+func trackSegments(m *recMeta, track int32) int {
+	n := 0
+	for _, s := range m.Segs {
+		if s.Track == track {
+			n++
+		}
+	}
+	return n
+}
+
+func appendUnique(l []string, s string) []string {
+	if contains(l, s) {
+		return l
+	}
+	return append(l, s)
 }
 
 func contains(l []string, s string) bool {
@@ -651,9 +811,12 @@ func (d *Daemon) recordingComplete(ctx context.Context, id string) {
 		d.recMu.Lock()
 		defer d.recMu.Unlock()
 		if cur, err := d.recLoad(id); err == nil {
-			cur.Err, cur.Opening = msg, ""
+			cur.Err, cur.Opening, cur.Told = msg, "", msg
 			_ = d.recSave(cur)
 		}
+		d.goBG(func() {
+			d.tellRecording(context.WithoutCancel(ctx), id, "", "", "Recording failed", recordingLabel(m.Title)+": "+msg)
+		})
 	}
 	if lines == 0 {
 		fail(errNoSpeech.Error() + " (discard it, or finish it again after a segment is added)")
@@ -684,17 +847,25 @@ func (d *Daemon) recordingComplete(ctx context.Context, id string) {
 		return
 	}
 	d.recMu.Lock()
-	defer d.recMu.Unlock()
 	cur, err := d.recLoad(id)
 	if err != nil { // discarded while the agent was being opened: the transcript goes with it
+		d.recMu.Unlock()
 		d.discardOpening(actx, opened.runID, id)
 		return
 	}
+	defer d.recMu.Unlock()
 	// told first: a crash before the cleanup must not open it twice
 	cur.RunID, cur.AgentID, cur.OpenedIn, cur.OpenedWhy, cur.Opening = opened.runID, opened.agentID, at.label(), at.why, ""
 	_ = d.recSave(cur)
 	_ = os.RemoveAll(d.recordingDir(id))
 	d.log.Info("recording: opened", "recording", id, "run", opened.runID, "agent", opened.agentID, "in", at.label())
+	if at.failed {
+		// It opened in the scratch project because the pick could not be made, not because nothing fit: the user may want
+		// to reopen it where it belongs (`ReopenRecording`), and gets the whole reason in the agent's first message.
+		d.goBG(func() {
+			d.tellRecording(context.WithoutCancel(ctx), id, opened.runID, opened.agentID, "Recording opened in the scratch project", recordingLabel(m.Title)+": "+at.why)
+		})
+	}
 }
 
 // recordingActor is the daemon itself acting for the user's recording: a device, as the title and retire jobs are.

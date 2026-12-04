@@ -39,6 +39,8 @@ import dev.agentmesh.android.derive.DraftChoice
 import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
 import dev.agentmesh.android.derive.cliKinds
+import dev.agentmesh.android.derive.dictationDefault
+import dev.agentmesh.android.ui.chat.LanguageChip
 import dev.agentmesh.android.derive.cliName
 import dev.agentmesh.android.derive.defaultTier
 import dev.agentmesh.android.derive.familiesOf
@@ -76,6 +78,8 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     var effort by remember { mutableStateOf("") }
     var base by remember { mutableStateOf("") }
     var launch by remember { mutableStateOf<List<String>?>(null) }
+    // The language the user dictates in for this chat; empty follows the run's (a worker's) or the host's default, and is stored with the agent at the start.
+    var language by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val listed = if (picking) rememberModelsRead(runtime) else null
@@ -95,7 +99,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         error = ""
         scope.launch {
             try {
-                val c = DraftChoice(kind, if (model.isBlank()) tier else "", model.trim(), effort, base.trim(), launch)
+                val c = DraftChoice(kind, if (model.isBlank()) tier else "", model.trim(), effort, base.trim(), launch, language)
                 val started = runtime.startDraft(spec, msg, c)
                 onStarted(started.agent.id, started.promptError?.let { "The agent started, but its first message was not sent: $it" })
             } catch (e: CancellationException) {
@@ -123,6 +127,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DraftModelChip(kind, model, effort) { picking = true }
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
+                    LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
                 }
             }
             if (!connected) Text("Not connected to the host: reconnect to start.", Modifier.testTag("draft-offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -133,7 +138,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // WhatsApp-style: the right-hand button is the mic while the text is empty, Send once there is some.
-                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }, yieldToSend = text.text.isNotBlank())
+                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it }, yieldToSend = text.text.isNotBlank())
                         if (text.text.isNotBlank()) IconButton(onClick = ::send, enabled = connected && !busy, modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
                     }
                 },
