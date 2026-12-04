@@ -219,6 +219,45 @@ test('stage a run and take the README pictures', async () => {
   await page.waitForTimeout(1200)
   await page.screenshot({ path: path.join(out, 'desktop-knowledge.png') })
 
+  // The README's picture strip: more of the app, as JPEGs under <out>/tour. Same throwaway host and made-up run.
+  const tourDir = path.join(out, 'tour')
+  mkdirSync(tourDir, { recursive: true })
+  const tour = (name: string) => page.screenshot({ path: path.join(tourDir, `${name}.jpg`), type: 'jpeg', quality: 88 })
+
+  const palette = page.getByRole('combobox', { name: 'Search commands' })
+
+  // A permission the user must answer: a push is never a worker's or a root's to make.
+  await openFromSidebar(page, 'shop-web-lead')
+  const leadPanel = page.getByRole('article', { name: 'shop-web-lead' })
+  await leadPanel.getByRole('region', { name: 'Chat' }).waitFor({ state: 'visible' })
+  await idle(lead!.id)
+  await ask(lead!.id, '/perm Bash git push origin main')
+  const permission = leadPanel.getByRole('article', { name: 'Permission from shop-web-lead' })
+  await permission.getByText('git push origin main').waitFor({ timeout: 30_000 })
+  await page.waitForTimeout(800)
+  await tour('permission')
+  await permission.getByRole('button', { name: 'Deny…' }).click()
+  await page.getByLabel('Why shop-web-lead may not').fill('open a pull request instead')
+  await page.getByRole('button', { name: 'Deny', exact: true }).click()
+  await until('the permission to be answered', async () => (await permission.count()) === 0)
+  await idle(lead!.id)
+
+  // Watch all: every live agent as a tile.
+  await page.keyboard.press('Control+Shift+P')
+  await palette.fill('watch all')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1800)
+  await tour('watch')
+  await page.keyboard.press('Escape')
+
+  // Usage and cost: the quota windows with their pace, and what each model spent.
+  await page.getByRole('button', { name: /^Quota.*open usage and cost/ }).click()
+  await page.getByRole('region', { name: 'Usage' }).getByRole('heading', { name: /Usage and cost of/ }).waitFor()
+  // The throwaway host's fake agy lists models whose efforts the shipped tiers don't match: a warning a real host would not show.
+  await page.getByText('An effort a tier asks for is not offered by a model of its chain').first().evaluate((el) => { let n = el as HTMLElement; while (n.parentElement && n.parentElement.innerText.length < 300) n = n.parentElement; n.style.display = 'none' }).catch(() => {})
+  await page.waitForTimeout(2500)
+  await tour('usage')
+
   // The Android pictures are taken from a phone against this same run (`android/README.md`, "Pictures for the README"): SHOTS_HOLD=<dir> keeps the
   // host up after the desktop pictures and writes a pairing link (for SHOTS_LISTEN, which the phone reaches by `adb reverse`)
   // to <dir>/pair.uri until <dir>/release exists.
