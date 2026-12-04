@@ -111,6 +111,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.AgyTierPick.left":                         "Percent left of the picked model's tightest quota, when has_left is true.",
 	"agentmesh.v1.AgyUsageRow.at_reserve":                   "At or past its reserve (quota_stop for a short window, quota_stop_weekly for a weekly one).",
 	"agentmesh.v1.AgyUsageRow.elapsed":                      "As ClaudeUsageWindow.elapsed, .pace and .worth.",
+	"agentmesh.v1.AgyUsageRow.reserve":                      "Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one (100 when agy has no reserve); 0 from a host that predates the field.",
 	"agentmesh.v1.AgyUsageRow.reviews_only":                 "Past quota_reviews_only.agy but under its reserve: the model takes only PR reviews.",
 	"agentmesh.v1.ApproveAgentRequest.body":                 "Added to the \"approved\" answer.",
 	"agentmesh.v1.ApproveAgentRequest.keep_model":           "Execute on the planning model; only the deny list is lifted (still a reopen, for a Claude planner).",

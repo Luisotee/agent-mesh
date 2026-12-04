@@ -109,7 +109,8 @@ fun usageView(u: GetUsageResponse): UsageView {
     val agy = u.agyRowsList.map {
         AgyRow(
             it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly,
-            if (Regex("week", RegexOption.IGNORE_CASE).containsMatchIn(it.label)) reserveWeekly else reserve,
+            // The row's own reserve (agy's `quota_stop.agy`, 100 for none); an older host sends none, and the global lines stand.
+            if (it.reserve > 0) it.reserve else if (Regex("week", RegexOption.IGNORE_CASE).containsMatchIn(it.label)) reserveWeekly else reserve,
             it.elapsed, it.pace, it.worth,
         )
     }

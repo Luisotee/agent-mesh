@@ -105,4 +105,15 @@ public interface AgyUsageRowOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWorthBytes();
+
+  /**
+   * <pre>
+   * Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+   * (100 when agy has no reserve); 0 from a host that predates the field.
+   * </pre>
+   *
+   * <code>int32 reserve = 10 [json_name = "reserve"];</code>
+   * @return The reserve.
+   */
+  int getReserve();
 }
