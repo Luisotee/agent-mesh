@@ -27,14 +27,14 @@ It is for developers who already use one of those agent CLIs and work across mor
 
 ## Install
 
-agent-mesh has two parts: the **daemon** (it runs the agents; Linux or WSL) and the **apps** (desktop and Android, they show and steer it). Download from the [v0.1.0 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.0) (a pre-release):
+agent-mesh has two parts: the **daemon** (it runs the agents; Linux or WSL) and the **apps** (desktop and Android, they show and steer it). Download from the [v0.1.1 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.1) (a pre-release):
 
 | You want | Download |
 |---|---|
-| The daemon, the `mesh` CLI and the skills, on Linux or WSL | `agent-mesh_v0.1.0_linux_amd64.tar.gz` (x86-64) or `agent-mesh_v0.1.0_linux_arm64.tar.gz` (ARM) |
-| The desktop app on Linux | `agent-mesh-desktop_0.1.0_amd64.deb` or `agent-mesh-0.1.0.AppImage` |
-| The desktop app on Windows | `agent-mesh-Setup-0.1.0.exe` (or `agent-mesh-0.1.0-win.zip`): not code-signed, so SmartScreen warns on the first run; it finds the daemon in your WSL distro |
-| The Android app | `agent-mesh_v0.1.0_android.apk`: install it from the release (not on Google Play) |
+| The daemon, the `mesh` CLI and the skills, on Linux or WSL | `agent-mesh_v0.1.1_linux_amd64.tar.gz` (x86-64) or `agent-mesh_v0.1.1_linux_arm64.tar.gz` (ARM) |
+| The desktop app on Linux | `agent-mesh-desktop_0.1.1_amd64.deb` or `agent-mesh-0.1.1.AppImage` |
+| The desktop app on Windows | `agent-mesh-Setup-0.1.1.exe` (or `agent-mesh-0.1.1-win.zip`): not code-signed, so SmartScreen warns on the first run; it finds the daemon in your WSL distro |
+| The Android app | `agent-mesh_v0.1.1_android.apk`: install it from the release (not on Google Play) |
 
 There is no macOS build. You need `git`, [`gh`](https://cli.github.com) logged in to GitHub, and at least one [agent CLI](#supported-agent-clis).
 
@@ -44,11 +44,11 @@ There is no macOS build. You need `git`, [`gh`](https://cli.github.com) logged i
 **1. Install the daemon**, in a terminal of the Linux machine, or **inside your WSL distro on Windows** (it needs systemd user services and [minisign](https://jedisct1.github.io/minisign/) to check the download):
 
 ```bash
-B=https://github.com/Luisotee/agent-mesh/releases/download/v0.1.0
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.0/release/minisign.pub
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.0/scripts/install-release.sh
-curl -fsSLO $B/agent-mesh_v0.1.0_linux_amd64.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
-bash install-release.sh agent-mesh_v0.1.0_linux_amd64.tar.gz --pubkey minisign.pub
+B=https://github.com/Luisotee/agent-mesh/releases/download/v0.1.1
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.1/release/minisign.pub
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.1/scripts/install-release.sh
+curl -fsSLO $B/agent-mesh_v0.1.1_linux_amd64.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
+bash install-release.sh agent-mesh_v0.1.1_linux_amd64.tar.gz --pubkey minisign.pub
 ```
 
 It checks the signature against the pinned key and the archive's checksum, then installs and starts the daemon (a systemd user service), links `mesh` and adds the skills ([what is signed](docs/releases.md)). To build from a checkout instead: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed).
@@ -123,7 +123,7 @@ The others' columns are from their own READMEs (December 2026), not from running
 
 ## Before you try it
 
-- **Linux or WSL only, and a pre-release.** No macOS build and no native Windows daemon (the Windows app talks to one in WSL); v0.1.0 has rough edges. The checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
+- **Linux or WSL only, and a pre-release.** No macOS build and no native Windows daemon (the Windows app talks to one in WSL); v0.1.1 has rough edges. The checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
 - **It spends your subscription.** Every worker and reviewer is a full agent session, so a task with its reviewer is two or more; the mesh keeps that down ([how](docs/configuration.md)).
 - **Noncommercial licence.** [PolyForm Noncommercial 1.0.0](LICENSE): free for personal use, hobby projects, research, charities, schools and public bodies. Any commercial use, including inside a company, needs a commercial licence: contact [@Luisotee](https://github.com/Luisotee). The LICENSE text governs; commits up to f73ee32 (2026-11-25) remain under the MIT License.
 - **Bug reports go out by default.** When an agent of yours hits a bug in agent-mesh itself, it files an issue here under your own `gh` login, redacted, at most 15 new issues a day. Turn it off with `mesh set --key bugs.report --value false` ([what is sent](docs/configuration.md#bug-reports)).
