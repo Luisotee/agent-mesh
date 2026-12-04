@@ -48,7 +48,7 @@ sha256() { # sha256 <file...>: the checksum, the same format sha256sum -c reads
 check_sums() { # check_sums <dir>: verify SHA256SUMS there
   local dir="$1" tool
   if command -v sha256sum >/dev/null; then tool=sha256sum; else tool="shasum -a 256"; fi
-  (cd "$dir" && $tool -c --ignore-missing SHA256SUMS)
+  (cd "$dir" && $tool -c SHA256SUMS)
 }
 find_go() {
   if command -v go >/dev/null; then command -v go
@@ -193,10 +193,14 @@ if [[ "$apps" == 1 ]]; then
     && AGENT_MESH_ANDROID_KEYSTORE="$android_keystore" ./gradlew --no-daemon -q assembleRelease)
   [[ -f "$apk" ]] || { echo "release.sh: no signed $apk was built" >&2; exit 1; }
   # The APK's one signer must be the keystore's certificate, never the debug key.
-  apksigner="$(ls -d "${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"/build-tools/*/apksigner | sort -V | tail -1)"
-  got="$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)"
-  want="$(keytool -list -keystore "$android_keystore" -storetype PKCS12 -alias "${AGENT_MESH_ANDROID_KEY_ALIAS:-agent-mesh}" \
-    -storepass:env AGENT_MESH_ANDROID_KEYSTORE_PASSWORD | sed -n 's/.*(SHA-256): //p' | tr -d ':' | tr 'A-F' 'a-f')"
+  # apksigner and keytool come from the same toolchain env as the build (android/scripts/env.sh sets ANDROID_HOME and the JDK).
+  signer_tools="$(cd "$repo/android" && source scripts/env.sh >/dev/null && command -v keytool >/dev/null \
+    && ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" \
+    || { echo "release.sh: apksigner (Android SDK) or keytool (JDK) is missing: run android/scripts/setup.sh" >&2; exit 1; }
+  got="$("$signer_tools" verify --print-certs "$apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)"
+  want="$(cd "$repo/android" && source scripts/env.sh >/dev/null && keytool -list -keystore "$android_keystore" -storetype PKCS12 \
+    -alias "${AGENT_MESH_ANDROID_KEY_ALIAS:-agent-mesh}" -storepass:env AGENT_MESH_ANDROID_KEYSTORE_PASSWORD \
+    | sed -n 's/.*(SHA-256): //p' | tr -d ':' | tr 'A-F' 'a-f')"
   [[ -n "$want" && "$got" == "$want" ]] || { echo "release.sh: the APK is not signed by the release keystore's certificate" >&2; exit 1; }
   echo "android: signed by $want"
   cp -f "$apk" "$out/agent-mesh_${version}_android.apk"
