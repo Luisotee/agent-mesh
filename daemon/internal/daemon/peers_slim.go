@@ -43,7 +43,7 @@ func (d *Daemon) peersDir(r store.Reader) string {
 // `peers.dir` (the user's research folder, which the user has said is the daemon's to slim) qualifies only when it is clean: a real
 // clone (a `.git` folder), a working tree with no uncommitted file (a clone the daemon made has none checked out), no commit on a
 // local branch or on HEAD that no remote has, no stash, no other worktree of it than the peer's own, and an origin URL that answers
-// `git ls-remote` (so the clone can be made again). The user's own checkout (`InClone`) and a folder added by path elsewhere never do.
+// `git ls-remote` (so the clone can be made again) and lists every tag the clone has. The user's own checkout (`InClone`) and a folder added by path elsewhere never do.
 func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer) string {
 	switch {
 	case p.InClone:
@@ -96,10 +96,27 @@ func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer
 	}
 	lctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(lctx, "git", "ls-remote", "--exit-code", "--", url, "HEAD")
+	cmd := exec.CommandContext(lctx, "git", "ls-remote", "--tags", "--", url)
 	cmd.Env = peerCloneEnv()
-	if err := cmd.Run(); err != nil {
+	out, err := cmd.Output()
+	if err != nil {
 		return "its origin URL does not answer (git ls-remote), so it could not be cloned again"
+	}
+	// A tag the remote does not have is local work too (a clone again would lose it).
+	remoteTags := map[string]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if _, ref, ok := strings.Cut(line, "\t"); ok {
+			remoteTags[strings.TrimSuffix(ref, "^{}")] = true
+		}
+	}
+	local, err := gitRO(ctx, p.Repo, "for-each-ref", "--format=%(refname)", "refs/tags")
+	if err != nil {
+		return "its tags can't be read"
+	}
+	for _, ref := range strings.Fields(local) {
+		if !remoteTags[ref] {
+			return "it has a tag the remote does not (" + strings.TrimPrefix(ref, "refs/tags/") + ")"
+		}
 	}
 	return ""
 }
