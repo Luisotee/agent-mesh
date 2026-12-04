@@ -1599,6 +1599,13 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 // agent (and with the reopen it carries out, if any).
 func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, plan *adapterv1.PlanLaunchResponse,
 	reopenID string) (string, error) {
+	// A worktree that is gone makes the terminal host's exec fail as "fork/exec <binary>: no such file", which names
+	// the binary for a missing working directory: say which it is. Checked first: fencing and writing the worktree's files would make the directory again.
+	if a.Worktree != "" {
+		if _, serr := os.Stat(a.Worktree); os.IsNotExist(serr) {
+			return "", fmt.Errorf("its worktree %s is gone (a retired agent's is removed): it can't be started there", a.Worktree)
+		}
+	}
 	if err := os.MkdirAll(d.paths.Agent(a.Id), 0o700); err != nil {
 		return "", err
 	}
@@ -1625,13 +1632,6 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {
 		return "", err
-	}
-	// A worktree that is gone makes the terminal host's exec fail as "fork/exec <binary>: no such file", which names
-	// the binary for a missing working directory: say which it is.
-	if a.Worktree != "" {
-		if _, serr := os.Stat(a.Worktree); os.IsNotExist(serr) {
-			return "", fmt.Errorf("its worktree %s is gone (a retired agent's is removed): it can't be started there", a.Worktree)
-		}
 	}
 	labels := map[string]string{"agent": a.Id, "run": a.RunId, "name": a.Name}
 	if reopenID != "" {
