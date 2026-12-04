@@ -124,7 +124,21 @@ export interface RecorderState {
   label?: string
 }
 
+/**
+ * How this computer's own audio (the other side of a call) can be recorded here. `loopback`: Windows, and macOS 14.2 or later
+ * (the browser engine's `getDisplayMedia({ audio })`, granted by main). `monitor`: Linux with PulseAudio or PipeWire, where the
+ * default output's monitor source is an input like a microphone; `monitor` is its description, which is its label in
+ * `enumerateDevices()`. `none`: it can't, and `reason` says why in words the user can act on.
+ */
+export interface SystemAudio {
+  method: 'loopback' | 'monitor' | 'none'
+  monitor?: string
+  reason?: string
+}
+
 export interface RecorderApi {
+  /** Asks main how this computer's own audio can be recorded (it runs fixed commands, never one built from the page's text). */
+  systemAudio(): Promise<SystemAudio>
   /**
    * Tells main the recorder's phase. Main allows screen capture (the way Windows' system audio is reached) only while it is
    * not idle, puts a red dot and the time on the taskbar, and asks before quitting with a recording running.

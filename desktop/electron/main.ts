@@ -12,6 +12,7 @@ import { redeemPairing } from './pair.js'
 import { Shell } from './shell.js'
 import { validNotice } from './shell-rules.js'
 import { Recorder } from './recorder.js'
+import { systemAudioSupport } from './system-audio.js'
 import { openSocket, type Socket } from './socket.js'
 import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
 import { followRelays } from './relay-follow.js'
@@ -162,6 +163,7 @@ function wire(): void {
   ipcMain.on('shell:configure', (_e, c: unknown) => {
     if (typeof c === 'object' && c !== null && typeof (c as { closeToTray?: unknown }).closeToTray === 'boolean') appShell.configure({ closeToTray: (c as { closeToTray: boolean }).closeToTray })
   })
+  ipcMain.handle('recorder:systemAudio', () => systemAudioSupport())
   ipcMain.on('recorder:state', (_e, st: unknown) => {
     const phase = (st as { phase?: unknown } | null)?.phase
     if (phase !== 'idle' && phase !== 'arming' && phase !== 'recording') return

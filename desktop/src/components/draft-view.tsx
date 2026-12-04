@@ -14,6 +14,8 @@ import { familiesOf, modelChoices, modelLine, refusal } from '@/models'
 import { jsonOf } from '@/prefs'
 import { cn } from '@/lib/utils'
 import { modelVendor } from '@/vendor'
+import { dictationDefault } from '@/language'
+import { LanguageChip } from './language-chip'
 import { LaunchOptions } from './launch-options'
 import { modelMenuEntries, useModelsRead } from './model-menu'
 import { VendorIcon } from './vendor-icon'
@@ -47,6 +49,9 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
   const [remember, setRemember] = useState(false)
   // Where in the repo the worktree starts: empty is its default branch.
   const [base, setBase] = useState('')
+  // The language this chat's dictation uses; empty follows the run's (a worker's) or the host's default, and is set on the agent when it starts.
+  const [language, setLanguage] = useState('')
+  const hostLanguage = useHostState(host, (s) => (draft?.role === 'worker' && s.runs[draft.runId]?.language) || dictationDefault(s.settings))
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => field.current?.focus(), [])
   if (!draft) return <div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">That chat is gone.</div>
@@ -62,7 +67,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
     setError('')
     try {
       if (remember && launch && draft.repo) await setSetting(host.client, 'launch.projects', withProjectLaunch(projectSetting, draft.repo, kind, launch))
-      await app.sendDraft(draftId, { text, kind, model, effort, launch, base: base.trim() || undefined })
+      await app.sendDraft(draftId, { text, kind, model, effort, launch, base: base.trim() || undefined, language: language || undefined })
       saveChoice(project, { kind, model, effort })
     } catch (e) {
       setError(refusal(e))
@@ -111,6 +116,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
               note="They apply to this agent when it starts."
               onApply={(args) => setLaunch(args)}
             />
+            <LanguageChip own={language} inherited={hostLanguage} disabled={busy} onPick={setLanguage} />
             <span className="flex-1" />
             {/* WhatsApp-style: the right-hand button is the mic while the text is empty, Send once there is some. */}
             {text.trim() && (
@@ -118,7 +124,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
                 <Send /> {busy ? 'Starting…' : 'Send'}
               </Button>
             )}
-            <VoiceButton host={host} disabled={busy} yieldToSend={!!text.trim()} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
+            <VoiceButton host={host} runId={draft.role === 'worker' ? draft.runId : undefined} language={language || undefined} disabled={busy} yieldToSend={!!text.trim()} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           </div>
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
