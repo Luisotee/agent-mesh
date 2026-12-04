@@ -136,7 +136,8 @@ export function usageView(u: GetUsageResponse): UsageView {
     resets: r.resets,
     // A host that predates the weekly reserve sends no flags: its one reserve, from `min_quota`, is read as before.
     atReserve: split ? r.atReserve : reserve < 100 && r.left <= u.minQuota,
-    reserve: /week/i.test(r.label) ? reserveWeekly : reserve,
+    // The row's own reserve (agy's `quota_stop.agy`, 100 for none); an older host sends none, and the global lines stand.
+    reserve: r.reserve > 0 ? r.reserve : /week/i.test(r.label) ? reserveWeekly : reserve,
     reviewsOnly: r.reviewsOnly,
     elapsed: r.elapsed,
     pace: r.pace,
