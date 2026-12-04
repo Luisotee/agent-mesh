@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Takes the README's desktop pictures (`pnpm shots` runs this): stages a run on a throwaway meshd with the fake
 # Claude CLI (e2e/readme.shots.ts), on a virtual display, then writes docs/media/desktop-{run,chat,knowledge}.png and the
-# animated clips (hero, chat-cli: frame bursts that scripts/clips.py turns into small WebP files) (cli and the phone's android.webp are recorded in a held session, see android/README.md). Needs a built app (`pnpm build`), Go and buf (as the e2e tests do), xvfb-run, and
+# the animated hero clip (a frame burst that scripts/clips.py turns into a small WebP file; cli.webp and android.webp are recorded in a held session, see android/README.md). Needs a built app (`pnpm build`), Go and buf (as the e2e tests do), xvfb-run, and
 # uv or Pillow for the animation. SHOTS_OUT=<dir> writes somewhere else.
 set -euo pipefail
 cd "$(dirname "$0")/.."
