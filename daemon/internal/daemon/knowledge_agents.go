@@ -29,7 +29,7 @@ const (
 	knowledgeAgentWindow    = time.Hour
 	knowledgeMaxAgentNotes  = 100 // notes of the store that agents wrote (of knowledgeMaxNotes)
 	knowledgeMaxAgentHosts  = 50  // hosts of the store that agents wrote (of knowledgeMaxHosts)
-	knowledgeLogDefault     = 20
+	knowledgeLogMax         = 21  // what an entry keeps: its newest 20 versions and the newest one an agent did not write
 	knowledgeEntryHost      = "host"
 	knowledgeEntryNote      = "note"
 	knowledgeKeepsLinksNote = "an agent may not change where a host with a key or password linked points, nor delete it: ask the user (their device edits it, and re-confirms the key)"
@@ -86,14 +86,21 @@ func (d *Daemon) knowledgeEditor(ctx context.Context, r store.Reader, by *v1.Kno
 	if author == nil {
 		author = &v1.KnowledgeAuthor{By: "user (" + who.name + ")"}
 	}
-	if author.Agent {
-		key := author.RunId + "/" + author.AgentName
-		if wait := d.kwrites.allow(key, d.now(), knowledgeAgentWrites, knowledgeAgentWindow); wait > 0 {
-			return who, nil, connect.NewError(connect.CodeResourceExhausted,
-				fmt.Errorf("an agent writes the knowledge store at most %d times an hour: wait %s", knowledgeAgentWrites, wait.Round(time.Minute)))
-		}
-	}
 	return who, author, nil
+}
+
+// takeKnowledgeWrite counts one write of an agent, once the request is valid and allowed (a replayed or refused one costs
+// nothing), and refuses it past the hourly cap.
+func (d *Daemon) takeKnowledgeWrite(author *v1.KnowledgeAuthor) error {
+	if !author.GetAgent() {
+		return nil
+	}
+	key := author.RunId + "/" + author.AgentName
+	if wait := d.kwrites.allow(key, d.now(), knowledgeAgentWrites, knowledgeAgentWindow); wait > 0 {
+		return connect.NewError(connect.CodeResourceExhausted,
+			fmt.Errorf("an agent writes the knowledge store at most %d times an hour: wait %s", knowledgeAgentWrites, wait.Round(time.Minute)))
+	}
+	return nil
 }
 
 // agentEntryRoom refuses a new entry by an agent past its share of the store, so agents cannot fill it for the user.
@@ -267,8 +274,8 @@ func (d *Daemon) KnowledgeLog(ctx context.Context, req *connect.Request[v1.Knowl
 		return nil, invalid("name the host or note")
 	}
 	limit := int(m.Limit)
-	if limit <= 0 || limit > knowledgeLogDefault {
-		limit = knowledgeLogDefault
+	if limit <= 0 || limit > knowledgeLogMax {
+		limit = knowledgeLogMax
 	}
 	var out *v1.KnowledgeLogResponse
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
@@ -393,7 +400,7 @@ func (d *Daemon) RevertKnowledge(ctx context.Context, req *connect.Request[v1.Re
 			}
 		}
 		if row == nil {
-			return notFound("no version %d of %s %q (the log keeps the newest %d)", m.Version, entry, name, knowledgeLogDefault)
+			return notFound("no version %d of %s %q (the log keeps the newest %d and the user's last)", m.Version, entry, name, knowledgeLogMax-1)
 		}
 		by.By += fmt.Sprintf(", revert to #%d", m.Version)
 		switch entry {

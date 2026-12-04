@@ -997,7 +997,7 @@ export type KnowledgeLogRequest = Message<"agentmesh.v1.KnowledgeLogRequest"> & 
   name: string;
 
   /**
-   * At most this many, newest first; 0 is 20.
+   * At most this many, newest first; 0 or more than 21 is 21: all an entry keeps (its newest 20 and the newest an agent did not write).
    *
    * @generated from field: int32 limit = 3;
    */

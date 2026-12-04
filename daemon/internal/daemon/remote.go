@@ -889,7 +889,7 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 	}
 	actor := auth.ActorFrom(ctx)
 	r := d.store.Read(ctx)
-	to, err := d.FindAgent(r, actor, m.To)
+	to, err := d.resolveSendTarget(r, actor, m.To)
 	if err != nil || to.RemoteId == "" {
 		return nil, false, nil
 	}
