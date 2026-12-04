@@ -51,11 +51,34 @@ func exists(path string) bool {
 // OpenCode writes `package.json` once `node_modules` is in place. A launch with no folder of its own (the user's
 // config, `opencode.lean` off) installs nothing for the daemon to wait on.
 func (d *Daemon) openCodeInstalling(a *v1.Agent) bool {
+	if exists(d.openCodeV2Marker(a)) {
+		return false
+	}
 	cfg := d.openCodeConfig(a)
 	if !exists(cfg) {
 		return false
 	}
 	return !exists(filepath.Join(cfg, "package.json")) || !exists(filepath.Join(cfg, openCodePluginPackage))
+}
+
+// openCodeV2Marker is the file that says an agent runs OpenCode 2, which installs no plugin package (its plugins import
+// nothing) and so has nothing to wait for.
+func (d *Daemon) openCodeV2Marker(a *v1.Agent) string {
+	return filepath.Join(d.paths.Agent(a.Id), "opencode-v2")
+}
+
+func (d *Daemon) markOpenCodeV2(a *v1.Agent) {
+	_ = os.WriteFile(d.openCodeV2Marker(a), nil, 0o600)
+}
+
+// opencodeLine is the line (OpenCode 1 or 2) of the binary a launch with this env runs; the adapter keeps the answer
+// for two minutes.
+func (d *Daemon) opencodeLine(ctx context.Context, env map[string]string) opencode.Line {
+	bin := d.rt.cfg.Binaries[opencode.Kind]
+	if bin == "" {
+		bin = opencode.Kind
+	}
+	return (*opencode.Adapter)(nil).LineOf(ctx, bin, env)
 }
 
 // pluginVersion is the version of `@opencode-ai/plugin` installed under a folder, "" when there is none.
@@ -167,6 +190,9 @@ func (d *Daemon) seedOpenCodeTemplate(ctx context.Context) {
 	version := d.cliVersionOf(ctx, opencode.Kind, 30*time.Second)
 	if !openCodeVersion.MatchString(version) || pluginVersion(d.openCodeTemplate()) == version {
 		return
+	}
+	if opencode.LineOfVersion(version) == opencode.LineV2 {
+		return // OpenCode 2 has no `@opencode-ai/plugin` of its version to keep, and installs nothing at start
 	}
 	npm, ok := d.cliBinary("npm")
 	if !ok {

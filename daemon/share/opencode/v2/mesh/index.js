@@ -1,0 +1,340 @@
+// The mesh plugin for OpenCode 2, loaded by the daemon into every agent's launch (`OPENCODE_CONFIG_CONTENT`'s `plugins`;
+// adapter/opencode `planLaunchV2`). It is the V2 counterpart of `../../mesh-plugin.js` (the V1 API, which V2 does not
+// run) and does what that does, plus the daemon's commands, which V1 had no way to take:
+//
+//  - A turn's start, its end and a failed one are reported to the daemon at once through `mesh hook opencode` (start,
+//    idle, error), from `session.execution.started|succeeded|interrupted|failed`. A child session's turn (a subagent) is never the agent's.
+//  - A stream's sign of life: a part that streams writes nothing to the database until it ends, so the daemon's stall
+//    check reads the mtime of `<state>/agents/<agent>/stream-beat`, touched here at most every 2 s.
+//  - A permission prompt (`permission.asked`) is handed to `mesh hook opencode permission-request`, which the daemon holds
+//    until the agent's parent or the user answers; the answer is replied in process (`ctx.permission.reply`). One answered
+//    at the terminal first (`permission.replied`) ends that hook and says so (`permission-ended`).
+//  - The `question` tool is refused to a worker, as in V1 (nobody is at its screen).
+//  - The control channel: the TUI runs a private server per agent whose address and password the daemon never learns, so
+//    the daemon's commands (a doorbell as a prompt, an interrupt, a model or agent switch, a permission reply, the
+//    context) arrive as files in `<state>/agents/<agent>/oc-ctl/` and are run here with the server's own client
+//    (`adapter/opencode/control.go` has the protocol). `state.json` says which session the agent is in.
+//  - A resumed session keeps the agent and model it stored, which the config's `default_agent` and `model` do not change:
+//    `AGENT_MESH_OC_AGENT|MODEL|VARIANT|SESSION` (set at launch) are applied to it at start.
+//
+// Everything is best-effort: every failure is swallowed, a plugin must never take the session down.
+import { spawn } from "node:child_process"
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+
+const env = process.env
+const stateDir = env.AGENT_MESH_STATE
+const agentName = env.AGENT_MESH_AGENT
+const mine = Boolean(stateDir && agentName) // a session the mesh did not start has no channel and reports nothing
+const agentDir = mine ? join(stateDir, "agents", agentName) : ""
+const ctlDir = mine ? join(agentDir, "oc-ctl") : ""
+const cmdDir = mine ? join(ctlDir, "cmd") : ""
+
+const report = (event, sessionID, extra) => {
+  if (!mine) return
+  try {
+    const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, event], {
+      stdio: ["pipe", "ignore", "ignore"],
+    })
+    child.on("error", () => {})
+    child.stdin.on("error", () => {})
+    child.stdin.end(JSON.stringify({ event, sessionID, ...extra }))
+    const timer = setTimeout(() => {
+      try {
+        child.kill()
+      } catch {}
+    }, 8000)
+    if (timer.unref) timer.unref()
+    if (child.unref) child.unref()
+  } catch {}
+}
+
+let lastBeat = 0
+const beat = () => {
+  const now = Date.now()
+  if (!mine || now - lastBeat < 2000) return
+  lastBeat = now
+  try {
+    writeFileSync(join(agentDir, "stream-beat"), String(now))
+  } catch {}
+}
+
+// Held for as long as the daemon holds a prompt (adapter/opencode `PermissionTimeout`, a little over its longest wait).
+const ASK_TIMEOUT_MS = 3700 * 1000
+
+const writeAtomic = (path, body) => {
+  const tmp = path + ".tmp"
+  writeFileSync(tmp, body, { mode: 0o600 })
+  renameSync(tmp, path)
+}
+
+const isChild = (data) => Boolean(data?.parentID ?? data?.parentId ?? data?.parent)
+
+export default {
+  id: "agent-mesh-mesh",
+  async setup(ctx) {
+    const sessions = new Map() // sessionID → { child, failed, idleReported }
+    const sess = (id) => {
+      if (!sessions.has(id)) sessions.set(id, { child: false, failed: false, idleReported: false })
+      return sessions.get(id)
+    }
+    const pending = new Map() // requestID → the held `mesh hook` child of a prompt still open
+    const replied = new Set() // requestIDs this plugin replied to: their `replied` event is not a terminal answer
+    let current = env.AGENT_MESH_OC_SESSION || "" // the agent's own session: its newest top-level one
+
+    const publish = () => {
+      if (!mine) return
+      try {
+        writeAtomic(join(ctlDir, "state.json"), JSON.stringify({ ready: Boolean(current), session: current }))
+      } catch {}
+    }
+
+    // A session of the agent starts with the agent and model the mesh chose; a resumed one keeps what it stored.
+    const applyStored = async (sessionID) => {
+      const agent = env.AGENT_MESH_OC_AGENT
+      const model = env.AGENT_MESH_OC_MODEL
+      if (!sessionID) return
+      try {
+        if (agent) await ctx.session.switchAgent({ sessionID, agent })
+      } catch {}
+      try {
+        const [providerID, ...rest] = (model || "").split("/")
+        const id = rest.join("/")
+        if (providerID && id) {
+          const m = { providerID, id }
+          if (env.AGENT_MESH_OC_VARIANT) m.variant = env.AGENT_MESH_OC_VARIANT
+          await ctx.session.switchModel({ sessionID, model: m })
+        }
+      } catch {}
+    }
+
+    // the daemon's commands
+    const run = async (c) => {
+      const sessionID = c.session || current
+      switch (c.op) {
+        case "prompt":
+          return await ctx.session.prompt({ sessionID, text: c.text ?? "" })
+        case "interrupt":
+          return await ctx.session.interrupt({ sessionID })
+        case "model": {
+          const [providerID, ...rest] = String(c.model ?? "").split("/")
+          const model = { providerID, id: rest.join("/") }
+          if (c.variant) model.variant = c.variant
+          return await ctx.session.switchModel({ sessionID, model })
+        }
+        case "agent":
+          return await ctx.session.switchAgent({ sessionID, agent: c.agent })
+        case "context":
+          return await ctx.session.context({ sessionID })
+        case "reply":
+          return await ctx.permission.reply({ sessionID, requestID: c.request, decision: c.decision, message: c.message || undefined })
+        default:
+          throw new Error("unknown command " + c.op)
+      }
+    }
+    const take = (name) => {
+      const path = join(cmdDir, name)
+      let c
+      try {
+        c = JSON.parse(readFileSync(path, "utf8"))
+        renameSync(path, path + ".taken") // taking it: the daemon sees the file gone
+      } catch {
+        return
+      }
+      const outPath = join(cmdDir, name.replace(/\.json$/, ".out"))
+      ;(async () => {
+        let res
+        try {
+          const data = await run(c)
+          res = { ok: true, data: data === undefined ? undefined : JSON.parse(JSON.stringify(data)) }
+        } catch (e) {
+          res = { ok: false, error: String((e && e.message) || e).slice(0, 500) }
+        }
+        try {
+          writeAtomic(outPath, JSON.stringify(res))
+        } catch {}
+        try {
+          rmSync(path + ".taken", { force: true })
+        } catch {}
+      })()
+    }
+    let timer
+    if (mine) {
+      try {
+        rmSync(cmdDir, { recursive: true, force: true }) // commands of an earlier life of this agent are stale
+        mkdirSync(cmdDir, { recursive: true, mode: 0o700 })
+      } catch {}
+      publish()
+      timer = setInterval(() => {
+        let names = []
+        try {
+          names = readdirSync(cmdDir).filter((n) => n.endsWith(".json"))
+        } catch {
+          return
+        }
+        for (const n of names) take(n)
+      }, 150)
+      if (timer.unref) timer.unref()
+      if (current) await applyStored(current)
+    }
+
+    // a permission prompt: the daemon holds the hook until it is decided, the answer is replied in process
+    const askPermission = (data) => {
+      const id = data?.id
+      if (!mine || !id || pending.has(id)) return
+      const resources = Array.isArray(data.resources) ? data.resources : []
+      // The daemon knows the shell by OpenCode 1's name for it.
+      const action = data.action === "shell" ? "bash" : data.action
+      const properties = {
+        id,
+        sessionID: data.sessionID ?? "",
+        permission: action,
+        patterns: resources,
+        metadata: data.action === "shell" ? { command: resources.join("\n") } : {},
+      }
+      try {
+        const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "permission-request"], {
+          stdio: ["pipe", "pipe", "ignore"],
+        })
+        pending.set(id, child)
+        let out = ""
+        child.stdout.on("data", (d) => (out += d))
+        child.stdout.on("error", () => {})
+        child.stdin.on("error", () => {})
+        const t = setTimeout(() => {
+          try {
+            child.kill()
+          } catch {}
+        }, ASK_TIMEOUT_MS)
+        if (t.unref) t.unref()
+        child.on("error", () => {
+          clearTimeout(t)
+          if (pending.get(id) === child) pending.delete(id)
+        })
+        child.on("close", () => {
+          clearTimeout(t)
+          if (pending.get(id) !== child) return // ended at the terminal: nothing to reply to
+          pending.delete(id)
+          let r
+          try {
+            r = JSON.parse(out.trim().split("\n").pop())
+          } catch {
+            return
+          }
+          if (r?.decision !== "allow" && r?.decision !== "deny") return
+          replied.add(id)
+          const body =
+            r.decision === "allow"
+              ? { sessionID: data.sessionID, requestID: id, decision: "once" }
+              : { sessionID: data.sessionID, requestID: id, decision: "reject", message: r.reason || undefined }
+          ctx.permission.reply(body).catch(() => replied.delete(id))
+        })
+        child.stdin.end(JSON.stringify({ event: "permission-request", sessionID: data.sessionID ?? "", requestID: id, properties }))
+      } catch {}
+    }
+    const endedAtTerminal = (data) => {
+      const id = data?.requestID
+      if (!id) return
+      if (replied.delete(id)) return
+      const child = pending.get(id)
+      if (child) {
+        pending.delete(id)
+        try {
+          child.kill()
+        } catch {}
+      }
+      report("permission-ended", data.sessionID ?? "", { requestID: id })
+    }
+
+    // a turn's end
+    const ended = (sessionID, failedWith) => {
+      const s = sess(sessionID)
+      if (s.child) return
+      if (failedWith) {
+        s.failed = true
+        const e = failedWith
+        report("error", sessionID, {
+          error: { name: e.type ?? "", message: e.message ?? "", statusCode: e.status ?? 0, responseBody: e.response?.body ?? "" },
+        })
+        return
+      }
+      if (s.failed || s.idleReported) return
+      s.idleReported = true
+      report("idle", sessionID)
+    }
+
+    const types = [
+      "session.created",
+      "session.execution.started",
+      "session.execution.succeeded",
+      "session.execution.interrupted",
+      "session.execution.failed",
+      "session.step.streamed",
+      "session.text.delta",
+      "session.reasoning.delta",
+      "session.tool.progress",
+      "session.tool.input.delta",
+      "permission.asked",
+      "permission.replied",
+    ]
+    ;(async () => {
+      for await (const ev of ctx.event.subscribe({ types })) {
+        try {
+          const type = ev?.type ?? ""
+          const data = ev?.data ?? {}
+          if (type === "session.created") {
+            const s = sess(data.sessionID)
+            s.child = isChild(data)
+            if (!s.child && data.sessionID) {
+              current = data.sessionID // a new session takes the config's `default_agent` and `model`: nothing to apply
+              publish()
+            }
+          } else if (type === "session.execution.started") {
+            const s = sess(data.sessionID)
+            s.failed = false
+            s.idleReported = false
+            if (!s.child && data.sessionID && data.sessionID !== current) {
+              current = data.sessionID
+              publish()
+            }
+            if (!s.child) report("start", data.sessionID)
+            beat()
+          } else if (type === "session.execution.succeeded" || type === "session.execution.interrupted") {
+            ended(data.sessionID)
+          } else if (type === "session.execution.failed") {
+            ended(data.sessionID, data.error ?? {})
+          } else if (type === "permission.asked") {
+            askPermission(data)
+          } else if (type === "permission.replied") {
+            endedAtTerminal(data)
+          } else {
+            beat()
+          }
+        } catch {}
+      }
+    })().catch(() => {})
+
+    // A worker can't ask its terminal a question: nobody is there to answer it.
+    await ctx.tool.hook("execute.before", async (e) => {
+      if (e?.tool !== "question" || env.AGENT_MESH_ROLE === "root") return
+      throw new Error(
+        "agent-mesh: a worker asks its parent, and nobody is at this screen to answer a question: " +
+          "`mesh send parent --type question --body \"…\"`, then end your turn and wait for the answer.",
+      )
+    })
+
+    return () => {
+      if (timer) clearInterval(timer)
+      for (const child of pending.values()) {
+        try {
+          child.kill()
+        } catch {}
+      }
+      if (mine) {
+        try {
+          writeAtomic(join(ctlDir, "state.json"), JSON.stringify({ ready: false, session: "" }))
+        } catch {}
+      }
+    }
+  },
+}

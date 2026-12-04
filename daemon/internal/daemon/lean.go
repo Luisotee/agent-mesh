@@ -521,14 +521,16 @@ func (d *Daemon) opencodeLeanOn(r store.Reader) bool {
 // opencodeConfigDir prepares an OpenCode agent's own XDG_CONFIG_HOME and returns it: `opencode/AGENTS.md` is the
 // user's global one (else `~/.claude/CLAUDE.md`), so the rules they give every OpenCode session still reach an agent,
 // while their global config (MCP servers, skills, custom providers) does not.
-func (d *Daemon) opencodeConfigDir(a *v1.Agent, env map[string]string) (string, error) {
+func (d *Daemon) opencodeConfigDir(a *v1.Agent, env map[string]string, seedDeps bool) (string, error) {
 	home := env["HOME"]
 	dir := filepath.Join(d.paths.Agent(a.Id), "opencode-xdg")
 	cfg := filepath.Join(dir, "opencode")
 	if err := os.MkdirAll(cfg, 0o700); err != nil {
 		return "", err
 	}
-	d.seedOpenCodeDeps(cfg)
+	if seedDeps {
+		d.seedOpenCodeDeps(cfg) // OpenCode 1's plugin package; OpenCode 2 has none
+	}
 	xdg := env["XDG_CONFIG_HOME"]
 	if xdg == "" && home != "" {
 		xdg = filepath.Join(home, ".config")

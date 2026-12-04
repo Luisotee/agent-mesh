@@ -114,20 +114,22 @@ func (d *Daemon) goKey() (string, error) {
 		return "", os.ErrNotExist
 	}
 	b, err := os.ReadFile(p)
-	if err != nil {
-		return "", err
+	if err == nil {
+		var auth map[string]struct {
+			Key string `json:"key"`
+		}
+		if err = json.Unmarshal(b, &auth); err == nil {
+			if key := auth["opencode-go"].Key; key != "" {
+				return key, nil
+			}
+			err = os.ErrNotExist
+		}
 	}
-	var auth map[string]struct {
-		Key string `json:"key"`
+	// OpenCode 2 keeps its credentials in its database (the file is OpenCode 1's).
+	if key, derr := opencode.GoKeyFromDB(filepath.Join(filepath.Dir(p), "opencode.db")); derr == nil {
+		return key, nil
 	}
-	if err := json.Unmarshal(b, &auth); err != nil {
-		return "", err
-	}
-	key := auth["opencode-go"].Key
-	if key == "" {
-		return "", os.ErrNotExist
-	}
-	return key, nil
+	return "", err
 }
 
 func (d *Daemon) goHTTPClient() *http.Client {
