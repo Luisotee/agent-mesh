@@ -719,6 +719,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	if err != nil {
 		if woken != "" {
 			d.rt.guard.release(woken) // the write failed after the guard passed: nothing was requested
+			woken = ""                // so the worktree made for it goes again
 		}
 		return nil, err
 	}
