@@ -76,27 +76,30 @@ Each line links to its doc.
 | | **agent-mesh** | [Paseo](https://github.com/getpaseo/paseo) | [Orca](https://github.com/stablyai/orca) | [Emdash](https://github.com/generalaction/emdash) | [Paradev](https://github.com/ParadevAI/Paradev) | [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) | [Gas Town](https://github.com/gastownhall/gastown) |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Claude Code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Antigravity / Gemini | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | OpenCode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Codex | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Desktop app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Phone app | Android | iOS, Android | iOS, Android | — | iOS, Android | — | — |
-| Runs on macOS | ❌ | — | ✅ | ✅ | ✅ | — | ✅ |
-| Agents on other machines | ✅ | ✅ | ✅ | ✅ | ✅ | — | — |
-| Plan approved before any edit | ✅ | — | — | — | — | — | — |
-| PR reviewed by another vendor's agent | ✅ | — | — | — | manual | — | — |
-| Quota windows with pace, and a reserve | ✅ | — | — | — | — | — | — |
-| Model and effort picked per task | ✅ | — | — | — | — | — | — |
-| Budget or quality mode, cost per agent | ✅ | — | — | — | — | — | — |
-| Meeting recording, transcribed and interpreted | ✅ | voice only | — | — | — | — | — |
-| Your servers, notes and secrets known to agents | ✅ | — | — | — | — | — | — |
-| Your own session becomes the lead | ✅ | — | — | — | — | — | — |
-| Schedules and event triggers | ✅ | — | ✅ | — | ✅ | — | — |
+| Antigravity or Gemini CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Codex and Cursor Agent | ❌ | Codex | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Desktop app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Desktop app on macOS | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Phone app | Android | iOS, Android | iOS, Android | ❌ | iOS, Android | ❌ | ❌ |
+| Agents on other machines | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Plan approved before any edit | ✅ | opt-in | ✅ | ❌ | opt-in | opt-in | ❌ |
+| PR reviewed by another vendor's agent | ✅ | by hand | ❌ | ❌ | by hand | ❌ | ❌ |
+| Quota windows shown | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| A reserve kept, work moved on a limit | ✅ | — | stops when spent | ❌ | ❌ | ❌ | ❌ |
+| Model and effort picked per task | ✅ | profiles | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Budget or quality mode | ✅ | — | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Cost per task | ✅ | — | ✅ | ❌ | ✅ | ❌ | ✅ |
+| Meeting recording, interpreted by an agent | ✅ | voice only | dictation | ❌ | dictation | ❌ | ❌ |
+| Your servers, notes and secrets known to agents | ✅ | — | ❌ | ❌ | partly | ❌ | ❌ |
+| Your own session becomes the lead | ✅ | — | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Agents message each other | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
+| Schedules and event triggers | ✅ | cron | ✅ | cron | ✅ | ❌ | ❌ |
 | Built-in browser, inline diff comments | ❌ | ✅ | ✅ | — | ✅ | ✅ | — |
 | Tickets in (Linear, GitHub, Jira) | ❌ | — | ✅ | ✅ | ✅ | ✅ | — |
 | Free for commercial use | ❌ | mostly | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-✅ is in the project's own README (December 2026, read, not run) or, for agent-mesh, in our code and docs. — means the README does not say, not that the feature is missing. ❌ is a gap we checked. Vibe Kanban is sunsetting. Some also run Cursor, Copilot and more CLIs, and have an iOS app. [Sources](docs/compare.md).
+For the others, ✅ was found in the project's repo and ❌ was not found there (December 2026: read and searched, not run); — was not checked. For agent-mesh, ❌ is a gap we know. Vibe Kanban is sunsetting; Gas Town's mac and Windows desktop story is a terminal and a web dashboard. [How the table was made, and what each project is](docs/compare.md).
 
 ## Install
 
