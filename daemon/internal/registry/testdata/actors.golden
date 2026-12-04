@@ -56,6 +56,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
+  /agentmesh.v1.MeshService/NameRecordingSpeakers
   /agentmesh.v1.MeshService/OpenTerminal
   /agentmesh.v1.MeshService/OpenView
   /agentmesh.v1.MeshService/ReadInbox
@@ -221,6 +222,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/AddBreakGlass
   /agentmesh.v1.MeshService/AddHost
   /agentmesh.v1.MeshService/AddPeer
+  /agentmesh.v1.MeshService/AddRecordingFile
   /agentmesh.v1.MeshService/AddRecordingSegment
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/AdoptSession
@@ -294,6 +296,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
+  /agentmesh.v1.MeshService/NameRecordingSpeakers
   /agentmesh.v1.MeshService/OpenAgent
   /agentmesh.v1.MeshService/OpenInEditor
   /agentmesh.v1.MeshService/OpenShell
@@ -339,6 +342,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote
+  /agentmesh.v1.MeshService/SetLanguage
   /agentmesh.v1.MeshService/SetMode
   /agentmesh.v1.MeshService/SetProfile
   /agentmesh.v1.MeshService/SetReserve

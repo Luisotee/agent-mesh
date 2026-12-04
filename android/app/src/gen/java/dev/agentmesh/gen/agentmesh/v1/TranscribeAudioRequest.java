@@ -17,6 +17,10 @@ public  final class TranscribeAudioRequest extends
   private TranscribeAudioRequest() {
     name_ = "";
     data_ = com.google.protobuf.ByteString.EMPTY;
+    language_ = "";
+    agentId_ = "";
+    runId_ = "";
+    speakers_ = emptyProtobufList();
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -127,6 +131,387 @@ public  final class TranscribeAudioRequest extends
   private void clearData() {
 
     data_ = getDefaultInstance().getData();
+  }
+
+  public static final int LANGUAGE_FIELD_NUMBER = 3;
+  private java.lang.String language_;
+  /**
+   * <pre>
+   * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+   * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+   * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+   * </pre>
+   *
+   * <code>string language = 3 [json_name = "language"];</code>
+   * @return The language.
+   */
+  @java.lang.Override
+  public java.lang.String getLanguage() {
+    return language_;
+  }
+  /**
+   * <pre>
+   * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+   * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+   * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+   * </pre>
+   *
+   * <code>string language = 3 [json_name = "language"];</code>
+   * @return The bytes for language.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLanguageBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(language_);
+  }
+  /**
+   * <pre>
+   * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+   * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+   * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+   * </pre>
+   *
+   * <code>string language = 3 [json_name = "language"];</code>
+   * @param value The language to set.
+   */
+  private void setLanguage(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    language_ = value;
+  }
+  /**
+   * <pre>
+   * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+   * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+   * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+   * </pre>
+   *
+   * <code>string language = 3 [json_name = "language"];</code>
+   */
+  private void clearLanguage() {
+
+    language_ = getDefaultInstance().getLanguage();
+  }
+  /**
+   * <pre>
+   * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+   * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+   * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+   * </pre>
+   *
+   * <code>string language = 3 [json_name = "language"];</code>
+   * @param value The bytes for language to set.
+   */
+  private void setLanguageBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    language_ = value.toStringUtf8();
+
+  }
+
+  public static final int AGENT_ID_FIELD_NUMBER = 4;
+  private java.lang.String agentId_;
+  /**
+   * <pre>
+   * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+   * </pre>
+   *
+   * <code>string agent_id = 4 [json_name = "agentId"];</code>
+   * @return The agentId.
+   */
+  @java.lang.Override
+  public java.lang.String getAgentId() {
+    return agentId_;
+  }
+  /**
+   * <pre>
+   * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+   * </pre>
+   *
+   * <code>string agent_id = 4 [json_name = "agentId"];</code>
+   * @return The bytes for agentId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAgentIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(agentId_);
+  }
+  /**
+   * <pre>
+   * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+   * </pre>
+   *
+   * <code>string agent_id = 4 [json_name = "agentId"];</code>
+   * @param value The agentId to set.
+   */
+  private void setAgentId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    agentId_ = value;
+  }
+  /**
+   * <pre>
+   * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+   * </pre>
+   *
+   * <code>string agent_id = 4 [json_name = "agentId"];</code>
+   */
+  private void clearAgentId() {
+
+    agentId_ = getDefaultInstance().getAgentId();
+  }
+  /**
+   * <pre>
+   * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+   * </pre>
+   *
+   * <code>string agent_id = 4 [json_name = "agentId"];</code>
+   * @param value The bytes for agentId to set.
+   */
+  private void setAgentIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    agentId_ = value.toStringUtf8();
+
+  }
+
+  public static final int RUN_ID_FIELD_NUMBER = 5;
+  private java.lang.String runId_;
+  /**
+   * <code>string run_id = 5 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  @java.lang.Override
+  public java.lang.String getRunId() {
+    return runId_;
+  }
+  /**
+   * <code>string run_id = 5 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(runId_);
+  }
+  /**
+   * <code>string run_id = 5 [json_name = "runId"];</code>
+   * @param value The runId to set.
+   */
+  private void setRunId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    runId_ = value;
+  }
+  /**
+   * <code>string run_id = 5 [json_name = "runId"];</code>
+   */
+  private void clearRunId() {
+
+    runId_ = getDefaultInstance().getRunId();
+  }
+  /**
+   * <code>string run_id = 5 [json_name = "runId"];</code>
+   * @param value The bytes for runId to set.
+   */
+  private void setRunIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    runId_ = value.toStringUtf8();
+
+  }
+
+  public static final int DIARIZE_FIELD_NUMBER = 6;
+  private boolean diarize_;
+  /**
+   * <pre>
+   * Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+   * stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+   * </pre>
+   *
+   * <code>bool diarize = 6 [json_name = "diarize"];</code>
+   * @return The diarize.
+   */
+  @java.lang.Override
+  public boolean getDiarize() {
+    return diarize_;
+  }
+  /**
+   * <pre>
+   * Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+   * stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+   * </pre>
+   *
+   * <code>bool diarize = 6 [json_name = "diarize"];</code>
+   * @param value The diarize to set.
+   */
+  private void setDiarize(boolean value) {
+    
+    diarize_ = value;
+  }
+  /**
+   * <pre>
+   * Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+   * stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+   * </pre>
+   *
+   * <code>bool diarize = 6 [json_name = "diarize"];</code>
+   */
+  private void clearDiarize() {
+
+    diarize_ = false;
+  }
+
+  public static final int SPEAKERS_FIELD_NUMBER = 7;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SpeakerClip> speakers_;
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.SpeakerClip> getSpeakersList() {
+    return speakers_;
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.SpeakerClipOrBuilder> 
+      getSpeakersOrBuilderList() {
+    return speakers_;
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  @java.lang.Override
+  public int getSpeakersCount() {
+    return speakers_.size();
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.SpeakerClip getSpeakers(int index) {
+    return speakers_.get(index);
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.SpeakerClipOrBuilder getSpeakersOrBuilder(
+      int index) {
+    return speakers_.get(index);
+  }
+  private void ensureSpeakersIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.SpeakerClip> tmp = speakers_;
+    if (!tmp.isModifiable()) {
+      speakers_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  private void setSpeakers(
+      int index, dev.agentmesh.gen.agentmesh.v1.SpeakerClip value) {
+    java.util.Objects.requireNonNull(value);
+    ensureSpeakersIsMutable();
+    speakers_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  private void addSpeakers(dev.agentmesh.gen.agentmesh.v1.SpeakerClip value) {
+    java.util.Objects.requireNonNull(value);
+    ensureSpeakersIsMutable();
+    speakers_.add(value);
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  private void addSpeakers(
+      int index, dev.agentmesh.gen.agentmesh.v1.SpeakerClip value) {
+    java.util.Objects.requireNonNull(value);
+    ensureSpeakersIsMutable();
+    speakers_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  private void addAllSpeakers(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SpeakerClip> values) {
+    ensureSpeakersIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, speakers_);
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  private void clearSpeakers() {
+    speakers_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+   * piece as in the last one. Only used with `diarize`.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+   */
+  private void removeSpeakers(int index) {
+    ensureSpeakersIsMutable();
+    speakers_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.TranscribeAudioRequest parseFrom(
@@ -340,6 +725,408 @@ public  final class TranscribeAudioRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+     * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+     * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+     * </pre>
+     *
+     * <code>string language = 3 [json_name = "language"];</code>
+     * @return The language.
+     */
+    @java.lang.Override
+    public java.lang.String getLanguage() {
+      return instance.getLanguage();
+    }
+    /**
+     * <pre>
+     * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+     * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+     * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+     * </pre>
+     *
+     * <code>string language = 3 [json_name = "language"];</code>
+     * @return The bytes for language.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLanguageBytes() {
+      return instance.getLanguageBytes();
+    }
+    /**
+     * <pre>
+     * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+     * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+     * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+     * </pre>
+     *
+     * <code>string language = 3 [json_name = "language"];</code>
+     * @param value The language to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLanguage(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLanguage(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+     * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+     * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+     * </pre>
+     *
+     * <code>string language = 3 [json_name = "language"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLanguage() {
+      copyOnWrite();
+      instance.clearLanguage();
+      return this;
+    }
+    /**
+     * <pre>
+     * The language spoken: an ISO-639-1 code (`en`, `pt`), or `auto` to let the service detect it. Empty: the language the
+     * user dictates in for `agent_id`, else for `run_id`, else the `transcribe.dictation_language` setting (never auto
+     * unless the user set it). A host that forwards to the knowledge home always sends the language it resolved.
+     * </pre>
+     *
+     * <code>string language = 3 [json_name = "language"];</code>
+     * @param value The bytes for language to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLanguageBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLanguageBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+     * </pre>
+     *
+     * <code>string agent_id = 4 [json_name = "agentId"];</code>
+     * @return The agentId.
+     */
+    @java.lang.Override
+    public java.lang.String getAgentId() {
+      return instance.getAgentId();
+    }
+    /**
+     * <pre>
+     * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+     * </pre>
+     *
+     * <code>string agent_id = 4 [json_name = "agentId"];</code>
+     * @return The bytes for agentId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAgentIdBytes() {
+      return instance.getAgentIdBytes();
+    }
+    /**
+     * <pre>
+     * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+     * </pre>
+     *
+     * <code>string agent_id = 4 [json_name = "agentId"];</code>
+     * @param value The agentId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAgentId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAgentId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+     * </pre>
+     *
+     * <code>string agent_id = 4 [json_name = "agentId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAgentId() {
+      copyOnWrite();
+      instance.clearAgentId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent (id or name) or run the user dictates to, so its own language (`SetLanguage`) applies. Optional.
+     * </pre>
+     *
+     * <code>string agent_id = 4 [json_name = "agentId"];</code>
+     * @param value The bytes for agentId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAgentIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAgentIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string run_id = 5 [json_name = "runId"];</code>
+     * @return The runId.
+     */
+    @java.lang.Override
+    public java.lang.String getRunId() {
+      return instance.getRunId();
+    }
+    /**
+     * <code>string run_id = 5 [json_name = "runId"];</code>
+     * @return The bytes for runId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunIdBytes() {
+      return instance.getRunIdBytes();
+    }
+    /**
+     * <code>string run_id = 5 [json_name = "runId"];</code>
+     * @param value The runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRunId(value);
+      return this;
+    }
+    /**
+     * <code>string run_id = 5 [json_name = "runId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRunId() {
+      copyOnWrite();
+      instance.clearRunId();
+      return this;
+    }
+    /**
+     * <code>string run_id = 5 [json_name = "runId"];</code>
+     * @param value The bytes for runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRunIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+     * stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+     * </pre>
+     *
+     * <code>bool diarize = 6 [json_name = "diarize"];</code>
+     * @return The diarize.
+     */
+    @java.lang.Override
+    public boolean getDiarize() {
+      return instance.getDiarize();
+    }
+    /**
+     * <pre>
+     * Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+     * stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+     * </pre>
+     *
+     * <code>bool diarize = 6 [json_name = "diarize"];</code>
+     * @param value The diarize to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDiarize(boolean value) {
+      copyOnWrite();
+      instance.setDiarize(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Ask the service to tell the speakers apart (`transcribe.diarize_model` of the host that transcribes); each timed
+     * stretch then carries a `speaker`. A service that cannot says so in `diarization_note` and answers as usual.
+     * </pre>
+     *
+     * <code>bool diarize = 6 [json_name = "diarize"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDiarize() {
+      copyOnWrite();
+      instance.clearDiarize();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.SpeakerClip> getSpeakersList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getSpeakersList());
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    @java.lang.Override
+    public int getSpeakersCount() {
+      return instance.getSpeakersCount();
+    }/**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.SpeakerClip getSpeakers(int index) {
+      return instance.getSpeakers(index);
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder setSpeakers(
+        int index, dev.agentmesh.gen.agentmesh.v1.SpeakerClip value) {
+      copyOnWrite();
+      instance.setSpeakers(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder setSpeakers(
+        int index, dev.agentmesh.gen.agentmesh.v1.SpeakerClip.Builder builderForValue) {
+      copyOnWrite();
+      instance.setSpeakers(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder addSpeakers(dev.agentmesh.gen.agentmesh.v1.SpeakerClip value) {
+      copyOnWrite();
+      instance.addSpeakers(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder addSpeakers(
+        int index, dev.agentmesh.gen.agentmesh.v1.SpeakerClip value) {
+      copyOnWrite();
+      instance.addSpeakers(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder addSpeakers(
+        dev.agentmesh.gen.agentmesh.v1.SpeakerClip.Builder builderForValue) {
+      copyOnWrite();
+      instance.addSpeakers(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder addSpeakers(
+        int index, dev.agentmesh.gen.agentmesh.v1.SpeakerClip.Builder builderForValue) {
+      copyOnWrite();
+      instance.addSpeakers(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder addAllSpeakers(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.SpeakerClip> values) {
+      copyOnWrite();
+      instance.addAllSpeakers(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder clearSpeakers() {
+      copyOnWrite();
+      instance.clearSpeakers();
+      return this;
+    }
+    /**
+     * <pre>
+     * Short clips of speakers already heard (2 to 10 seconds, at most four), so the service names them the same in this
+     * piece as in the last one. Only used with `diarize`.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.SpeakerClip speakers = 7 [json_name = "speakers"];</code>
+     */
+    public Builder removeSpeakers(int index) {
+      copyOnWrite();
+      instance.removeSpeakers(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscribeAudioRequest)
   }
   @java.lang.Override
@@ -358,10 +1145,16 @@ public  final class TranscribeAudioRequest extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "name_",
             "data_",
+            "language_",
+            "agentId_",
+            "runId_",
+            "diarize_",
+            "speakers_",
+            dev.agentmesh.gen.agentmesh.v1.SpeakerClip.class,
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\n" +
-              "";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0001\u0000\u0001\u0208\u0002\n" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

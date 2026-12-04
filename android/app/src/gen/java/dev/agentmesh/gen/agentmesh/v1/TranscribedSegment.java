@@ -20,6 +20,7 @@ public  final class TranscribedSegment extends
     TranscribedSegmentOrBuilder {
   private TranscribedSegment() {
     text_ = "";
+    speaker_ = "";
   }
   public static final int START_FIELD_NUMBER = 1;
   private double start_;
@@ -168,6 +169,73 @@ public  final class TranscribedSegment extends
   private void clearNoSpeechProb() {
 
     noSpeechProb_ = 0D;
+  }
+
+  public static final int SPEAKER_FIELD_NUMBER = 5;
+  private java.lang.String speaker_;
+  /**
+   * <pre>
+   * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+   * </pre>
+   *
+   * <code>string speaker = 5 [json_name = "speaker"];</code>
+   * @return The speaker.
+   */
+  @java.lang.Override
+  public java.lang.String getSpeaker() {
+    return speaker_;
+  }
+  /**
+   * <pre>
+   * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+   * </pre>
+   *
+   * <code>string speaker = 5 [json_name = "speaker"];</code>
+   * @return The bytes for speaker.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSpeakerBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(speaker_);
+  }
+  /**
+   * <pre>
+   * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+   * </pre>
+   *
+   * <code>string speaker = 5 [json_name = "speaker"];</code>
+   * @param value The speaker to set.
+   */
+  private void setSpeaker(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    speaker_ = value;
+  }
+  /**
+   * <pre>
+   * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+   * </pre>
+   *
+   * <code>string speaker = 5 [json_name = "speaker"];</code>
+   */
+  private void clearSpeaker() {
+
+    speaker_ = getDefaultInstance().getSpeaker();
+  }
+  /**
+   * <pre>
+   * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+   * </pre>
+   *
+   * <code>string speaker = 5 [json_name = "speaker"];</code>
+   * @param value The bytes for speaker to set.
+   */
+  private void setSpeakerBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    speaker_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.TranscribedSegment parseFrom(
@@ -428,6 +496,75 @@ public  final class TranscribedSegment extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+     * </pre>
+     *
+     * <code>string speaker = 5 [json_name = "speaker"];</code>
+     * @return The speaker.
+     */
+    @java.lang.Override
+    public java.lang.String getSpeaker() {
+      return instance.getSpeaker();
+    }
+    /**
+     * <pre>
+     * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+     * </pre>
+     *
+     * <code>string speaker = 5 [json_name = "speaker"];</code>
+     * @return The bytes for speaker.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSpeakerBytes() {
+      return instance.getSpeakerBytes();
+    }
+    /**
+     * <pre>
+     * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+     * </pre>
+     *
+     * <code>string speaker = 5 [json_name = "speaker"];</code>
+     * @param value The speaker to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSpeaker(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSpeaker(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+     * </pre>
+     *
+     * <code>string speaker = 5 [json_name = "speaker"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSpeaker() {
+      copyOnWrite();
+      instance.clearSpeaker();
+      return this;
+    }
+    /**
+     * <pre>
+     * Who spoke, when the service told the speakers apart (`A`, `B`, or a name given with a clip); empty otherwise.
+     * </pre>
+     *
+     * <code>string speaker = 5 [json_name = "speaker"];</code>
+     * @param value The bytes for speaker to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSpeakerBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSpeakerBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscribedSegment)
   }
   @java.lang.Override
@@ -448,10 +585,11 @@ public  final class TranscribedSegment extends
             "end_",
             "text_",
             "noSpeechProb_",
+            "speaker_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0000\u0002\u0000" +
-              "\u0003\u0208\u0004\u0000";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0000\u0002\u0000" +
+              "\u0003\u0208\u0004\u0000\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

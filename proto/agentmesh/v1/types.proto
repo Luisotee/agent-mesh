@@ -51,6 +51,10 @@ message Run {
   // Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
   // "ai" (a small model wrote it) or "user" (a rename: never replaced).
   string title_source = 13;
+  // The language the user speaks to this run's agents when they dictate (an ISO-639-1 code such as `pt`, or `auto` to
+  // let the service detect it); empty follows the host's `transcribe.dictation_language`. An agent's own `language`
+  // wins over it (`SetLanguage`).
+  string language = 14;
 }
 
 // A choice the lead made that the user may want to revisit (`RecordDecision`), newest first in the run's overview.
@@ -235,6 +239,9 @@ message Agent {
   // A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
   // characters). Empty: the apps make one from the name.
   string title = 58;
+  // The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
+  // `transcribe.dictation_language` (`SetLanguage`).
+  string language = 59;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -429,6 +436,7 @@ message Event {
     SecretChanged secret_changed = 50;
     Deployed deployed = 51;
     AgentsDeleted agents_deleted = 52;
+    LanguageChanged language_changed = 53;
   }
 }
 
@@ -491,6 +499,11 @@ message AgentAboutChanged {
   string about = 1;
   string source = 2;
   string previous = 3;
+}
+
+// The language the user dictates in changed for a run (the event's `run_id`) or for one of its agents (`agent_id` set).
+message LanguageChanged {
+  string language = 1;
 }
 
 // The lead recorded a decision (`RecordDecision`).
