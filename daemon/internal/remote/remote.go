@@ -215,6 +215,12 @@ func Redeem(ctx context.Context, r Route, pairingToken, redeemID string) (*Agent
 	cancel()
 	rc.HTTP.CloseIdleConnections()
 	if rerr != nil {
+		// The host answered the relay's try with a refusal: the direct try's error says more (an Unknown there can be
+		// the host's own refusal, not a lost reply), unless that try never got an answer at all.
+		var first *connect.Error
+		if err != nil && !noAnswer(ctx, rerr) && errors.As(err, &first) && first.Code() == connect.CodeUnknown {
+			return nil, err
+		}
 		return nil, rerr
 	}
 	return &Agent{Client: rc, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,

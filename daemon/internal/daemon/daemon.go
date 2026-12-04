@@ -190,6 +190,9 @@ type Daemon struct {
 	reopened        map[string]reopenedAnswer
 	bugLoginMu      sync.Mutex // guards bugLoginV: the user's GitHub login, asked of gh once
 	bugLoginV       string
+
+	// When this host last found the knowledge home unreachable (breakglass.go), under breakGlassMu.
+	breakGlassDownAt time.Time
 }
 
 // New opens a state dir: takes its lock, opens (or migrates) the database, and makes the daemon's id and the

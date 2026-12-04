@@ -26,8 +26,8 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
-	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
 // A break-glass key is a way back in when the knowledge home or its relay is down. `mesh ssh` signs at the home, so
@@ -441,7 +441,8 @@ func (d *Daemon) SetBreakGlassKey(ctx context.Context, req *connect.Request[v1.S
 		if err != nil || pub.Type() != ssh.KeyAlgoED25519 {
 			return nil, invalid("a break-glass key is an ed25519 public key in authorized_keys form")
 		}
-		add = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))) + " " + tag
+		// restrict: no forwarding of ports, agents or X11, and no ~/.ssh/rc; pty: an interactive login still works.
+		add = "restrict,pty " + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))) + " " + tag
 	}
 	host := strings.TrimSpace(m.Host)
 	h, keyInfo, err := d.sshKeyFor(r, who, host)
@@ -485,14 +486,17 @@ func (d *Daemon) SetBreakGlassKey(ctx context.Context, req *connect.Request[v1.S
 	if err := breakGlassRun(ctx, addr, h.User, signer, check, algos, authorizedKeysEdit(add, " "+regexp.QuoteMeta(tag)+"$")); err != nil {
 		return nil, failedPrecondition("could not change %s's authorized_keys: %v", host, err)
 	}
+	out := &v1.SetBreakGlassKeyResponse{Address: h.Address, Port: h.Port, User: h.User, Kinds: keyInfo.Kinds}
+	if seen != nil {
+		out.HostKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(seen)))
+	}
+	// The record lets the home take the line off when the host is revoked or un-owned, or this access changes.
+	d.recordInstalled(host, a.Id, add != "", &breakGlassLines{Address: h.Address, Port: h.Port, User: h.User,
+		HostKey: out.HostKey, Secret: keyInfo.Name, KeyFP: keyInfo.Fingerprint, Kinds: keyInfo.Kinds})
 	if add != "" {
 		d.log.Info("break-glass key installed", "host", host, "for", who.name)
 	} else {
 		d.log.Info("break-glass key taken off", "host", host, "for", who.name)
-	}
-	out := &v1.SetBreakGlassKeyResponse{Address: h.Address, Port: h.Port, User: h.User, Kinds: keyInfo.Kinds}
-	if seen != nil {
-		out.HostKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(seen)))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -500,9 +504,8 @@ func (d *Daemon) SetBreakGlassKey(ctx context.Context, req *connect.Request[v1.S
 // breakGlassIDRE is what an actor id may be to go into an authorized_keys comment and a regexp.
 var breakGlassIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-// breakGlassPublicKey answers SSHPublicKey from the host's break-glass key, and tells the user it was used when the
-// home is down (why says so).
-func (d *Daemon) breakGlassPublicKey(ctx context.Context, who kcaller, host, why string) (*v1.SSHPublicKeyResponse, error) {
+// breakGlassPublicKey answers SSHPublicKey from the host's break-glass key. The caller has found the home unreachable.
+func (d *Daemon) breakGlassPublicKey(who kcaller, host string) (*v1.SSHPublicKeyResponse, error) {
 	f, err := d.readBreakGlass(host)
 	if err != nil {
 		return nil, err
@@ -518,27 +521,54 @@ func (d *Daemon) breakGlassPublicKey(ctx context.Context, who kcaller, host, why
 	if err != nil {
 		return nil, err
 	}
-	d.log.Warn("break-glass key used", "host", host, "by", who.name, "why", why)
-	if why != "" {
-		runID := ""
-		if a := auth.ActorFrom(ctx); a != nil {
-			runID = a.RunId
-		}
-		n := &notice.Notice{Kind: notice.Error, Title: "Break-glass key used for " + host,
-			Body: "The knowledge home can't be reached, so " + who.name + " logged in to " + host + " with this host's break-glass key. Bring the home back.",
-			Tab:  notice.TabOverview, ForUser: true, Tag: "break-glass"}
-		if d.push != nil {
-			d.push.announce(ctx, &v1.Event{RunId: runID}, n)
-		} else {
-			_, _ = d.record(ctx, runID, n)
-		}
-	}
 	return &v1.SSHPublicKeyResponse{PublicKey: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))), Fingerprint: ssh.FingerprintSHA256(pub),
 		Address: f.Address, Port: f.Port, User: f.User, KnownHost: known, BreakGlass: true}, nil
 }
 
+// breakGlassDownFor is how recently a finding that the home can't be reached still counts: an ssh login asks for the
+// key and then for a signature, seconds apart.
+const breakGlassDownFor = 2 * time.Minute
+
+// breakGlassHomeDown is nil only when the knowledge home can't be reached right now: a break-glass key is used only
+// then, never beside a home that answers (it would skip the home's record and its checks). A finding of the last two
+// minutes stands, unless the home answered since; else it asks the home again.
+func (d *Daemon) breakGlassHomeDown(ctx context.Context, r store.Reader, who kcaller, host string) error {
+	d.breakGlassMu.Lock()
+	at := d.breakGlassDownAt
+	d.breakGlassMu.Unlock()
+	d.kstate.mu.Lock()
+	seen := d.kstate.lastSeen
+	d.kstate.mu.Unlock()
+	if !at.IsZero() && d.now().Sub(at) < breakGlassDownFor && !seen.After(at) {
+		return nil
+	}
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
+		_, err := c.Mesh.SSHPublicKey(ctx, connect.NewRequest(&v1.SSHPublicKeyRequest{Host: host, OnBehalfOf: who.name, Kind: who.kind}))
+		return err
+	})
+	switch {
+	case err != nil && isHomeUnreachable(err):
+		d.markHomeDown()
+		return nil
+	case !forwarded && err == nil:
+		return failedPrecondition("this host is the knowledge home: it has no break-glass key, `mesh ssh` signs here")
+	case err != nil:
+		return failedPrecondition("the knowledge home answers, so the break-glass key is not used (%s); `mesh break-glass check --host %s` tests it", errMessage(err), host)
+	}
+	return failedPrecondition("the knowledge home answers, so the break-glass key is not used: run it without --break-glass; `mesh break-glass check --host %s` tests the key", host)
+}
+
+func (d *Daemon) markHomeDown() {
+	d.breakGlassMu.Lock()
+	d.breakGlassDownAt = d.now()
+	d.breakGlassMu.Unlock()
+}
+
 // breakGlassSign answers SSHSign with the host's break-glass key: one ssh login to its user, nothing else.
-func (d *Daemon) breakGlassSign(who kcaller, host string, m *v1.SSHSignRequest) (*v1.SSHSignResponse, error) {
+func (d *Daemon) breakGlassSign(ctx context.Context, r store.Reader, who kcaller, host string, m *v1.SSHSignRequest) (*v1.SSHSignResponse, error) {
+	if err := d.breakGlassHomeDown(ctx, r, who, host); err != nil {
+		return nil, err
+	}
 	f, err := d.readBreakGlass(host)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, notFound("no break-glass key for %q on this host", host)
@@ -563,6 +593,8 @@ func (d *Daemon) breakGlassSign(who kcaller, host string, m *v1.SSHSignRequest) 
 	if err != nil {
 		return nil, err
 	}
-	d.log.Info("break-glass key signed a login", "host", host, "by", who.name)
+	d.log.Warn("break-glass key signed a login", "host", host, "by", who.name)
+	d.breakGlassNotice(ctx, "Break-glass key used for "+host,
+		"The knowledge home can't be reached, so "+who.name+" logged in to "+host+" with this host's break-glass key. Bring the home back.")
 	return &v1.SSHSignResponse{Format: sig.Format, Blob: sig.Blob, Rest: sig.Rest}, nil
 }

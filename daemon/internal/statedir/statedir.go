@@ -78,6 +78,12 @@ func (p Paths) RedeemKey() string { return filepath.Join(p.Dir, "redeem.key") }
 // BreakGlass holds this host's break-glass ssh keys, one file per knowledge host (`mesh break-glass add`).
 func (p Paths) BreakGlass() string { return filepath.Join(p.Dir, "break-glass") }
 
+// BreakGlassInstalled is the home's record of the break-glass lines it put on knowledge hosts, so it can take them
+// off when the paired host is revoked or the knowledge host's ssh access changes.
+func (p Paths) BreakGlassInstalled() string {
+	return filepath.Join(p.Dir, "break-glass-installed.json")
+}
+
 // Hosts is where paired hosts' links live: the device token and relay route, never in the database.
 func (p Paths) Hosts() string { return filepath.Join(p.Dir, "hosts") }
 

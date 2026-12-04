@@ -711,6 +711,7 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 	if err != nil {
 		return nil, err
 	}
+	d.breakGlassReconcileSoon() // break-glass lines put in by the host's old access come off
 	d.syncRulesBlocks(ctx)
 	return connect.NewResponse(out), nil
 }
@@ -819,6 +820,7 @@ func (d *Daemon) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
+	d.breakGlassReconcileSoon() // break-glass lines put in by the host's old access come off
 	d.syncRulesBlocks(ctx)
 	return connect.NewResponse(out), nil
 }
@@ -970,5 +972,6 @@ func (d *Daemon) SetHostOwned(ctx context.Context, req *connect.Request[v1.SetHo
 	if err != nil {
 		return nil, err
 	}
+	d.breakGlassReconcileSoon() // an un-owned host's break-glass lines come off the knowledge hosts
 	return connect.NewResponse(out), nil
 }

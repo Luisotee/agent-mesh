@@ -63,7 +63,10 @@ func (d *Daemon) SSHPublicKey(ctx context.Context, req *connect.Request[v1.SSHPu
 		if who.host {
 			return nil, denied("a break-glass key is used by the host that holds it, not over a host link")
 		}
-		out, err := d.breakGlassPublicKey(ctx, who, host, "")
+		if err := d.breakGlassHomeDown(ctx, r, who, host); err != nil {
+			return nil, err
+		}
+		out, err := d.breakGlassPublicKey(who, host)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, notFound("no break-glass key for %q on this host (`mesh break-glass add --host %s`)", host, host)
 		}
@@ -83,7 +86,8 @@ func (d *Daemon) SSHPublicKey(ctx context.Context, req *connect.Request[v1.SSHPu
 	})
 	if err != nil && isHomeUnreachable(err) && !who.host {
 		// The way back in: this host's own key for the host, when it has one.
-		if bg, berr := d.breakGlassPublicKey(ctx, who, host, "the home is unreachable"); berr == nil {
+		d.markHomeDown()
+		if bg, berr := d.breakGlassPublicKey(who, host); berr == nil {
 			return connect.NewResponse(bg), nil
 		} else if !errors.Is(berr, os.ErrNotExist) {
 			return nil, failedPrecondition("%s; and the break-glass key: %v", errMessage(err), berr)
@@ -119,7 +123,7 @@ func (d *Daemon) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignReq
 		if who.host {
 			return nil, denied("a break-glass key is used by the host that holds it, not over a host link")
 		}
-		out, err := d.breakGlassSign(who, host, m)
+		out, err := d.breakGlassSign(ctx, r, who, host, m)
 		if err != nil {
 			return nil, err
 		}
