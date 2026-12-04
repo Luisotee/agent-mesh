@@ -121,7 +121,9 @@ Then, from Claude Code or agy, ask for something in another repo:
 
 A worker appears in that repo, sends a plan, and waits for your go. The skills need the daemon (`systemctl --user is-active agent-mesh`). Re-run `install.sh` after a `git pull` to upgrade; [`docs/install.md`](docs/install.md) says what it writes and how to take the skills as a Claude Code plugin.
 
-To install without Go or a checkout, take a release archive and run `scripts/install-release.sh <archive> --pubkey <pinned key>`: it verifies the signature and checksum first ([`docs/releases.md`](docs/releases.md)). Release archives are built locally and signed by the maintainer; none is published yet, so install from the clone.
+To install without Go, take the archive for your machine from the [Releases](https://github.com/Luisotee/agent-mesh/releases) page with `SHA256SUMS` and `SHA256SUMS.minisig`, and run `scripts/install-release.sh <archive> --pubkey release/minisign.pub` (the key pinned in this repo; you need [minisign](https://jedisct1.github.io/minisign/)): it verifies the signature and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](docs/releases.md)). Releases are pre-releases for now.
+
+**What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zip are **not code-signed** (SmartScreen warns on the first run), and there is no macOS build yet (that needs an Apple certificate and notarization).
 
 ## What you can ask for
 
@@ -155,7 +157,7 @@ You don't have to type the commands: agents use these skills on their own when a
 ## Before you try it
 
 - **Linux or WSL only,** with GitHub and `gh`. The daemon has no macOS or native Windows build; the desktop app on Windows talks to a daemon in WSL.
-- **Pre-release.** No release is published yet; the desktop installers are unsigned (SmartScreen warns on the first run) and the macOS and Windows builds are untested.
+- **Pre-release.** Releases are pre-releases for now ([Releases](https://github.com/Luisotee/agent-mesh/releases)); the Windows installer and zip are not code-signed (SmartScreen warns on the first run), and there is no macOS build.
 - **It spends your subscription.** Every worker and reviewer is a full agent session, so a task with its reviewer is two or more; the mesh keeps that down ([how](docs/configuration.md)).
 - **Noncommercial licence.** [PolyForm Noncommercial 1.0.0](LICENSE): free for personal use, hobby projects, research, charities, schools and public bodies. Any commercial use, including inside a company, needs a commercial licence: contact [@Luisotee](https://github.com/Luisotee). The LICENSE text governs; commits up to f73ee32 (2026-11-25) remain under the MIT License.
 - **Bug reports go out by default.** When an agent of yours hits a bug in agent-mesh itself, it files an issue here under your own `gh` login, redacted, at most 15 new issues a day. Turn it off with `mesh set --key bugs.report --value false` ([what is sent](docs/configuration.md#bug-reports)).
