@@ -137,9 +137,9 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
                 placeholder = if (spec.role == DraftRole.Agent) "Message ${cliName(kind)}" else "What should it do?", minLines = 2,
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // The mic is always there; Send shows once there is text.
-                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                        // Send shows once there is text, with the mic always after it: typing moves nothing.
                         if (text.text.isNotBlank()) IconButton(onClick = ::send, enabled = connected && !busy, modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
                     }
                 },
             )

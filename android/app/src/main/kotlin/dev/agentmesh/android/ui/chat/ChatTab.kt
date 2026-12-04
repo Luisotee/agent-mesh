@@ -813,15 +813,15 @@ private fun PromptComposer(
             draft, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp), onKey = onKey,
             placeholder = when { why.isNotEmpty() -> ""; working -> (if (nowFirstKind) "Write to the agent: it is sent now; Later waits for its turn." else "Write to the agent: it is sent when it finishes its turn.") + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
             trailing = {
-                // The mic is always there; Send shows once there is something to send.
+                // Send (or Stop) first and the mic after it, always there: typing moves nothing.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    VoiceButton(runtime, enabled = why.isEmpty() && connected, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
                     if (asStop) IconButton(onClick = ::stop, enabled = !stopping && connected, modifier = Modifier.testTag("stop")) { Box(Modifier.size(16.dp).background(androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)).semantics { contentDescription = "Stop the agent" }) }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     if (nowFirst) TextButton(onClick = { send(now = false) }, Modifier.testTag("queue").semantics { contentDescription = "Queue: send when its turn ends" }) { Text("Later") }
                     else if (canSendNow) TextButton(onClick = { send(now = true) }, Modifier.testTag("send-now").semantics { contentDescription = "Send now" }) { Text("Now") }
                     if (!blank) IconButton(onClick = { send(now = nowFirst, byButton = true) }, enabled = why.isEmpty(), modifier = Modifier.testTag("send")) { Icon(Icons.AutoMirrored.Filled.Send, if (nowFirst) "Send now" else if (working) "Queue" else "Send") }
                 }
+                    VoiceButton(runtime, enabled = why.isEmpty() && connected, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
                 }
             },
         )
