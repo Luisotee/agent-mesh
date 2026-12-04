@@ -493,6 +493,47 @@ public  final class ModelPhaseCost extends
     providerUsd_ = 0D;
   }
 
+  public static final int PREMIUM_REQUESTS_FIELD_NUMBER = 15;
+  private double premiumRequests_;
+  /**
+   * <pre>
+   * Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+   * for a base model, more for one billed at a higher rate); 0 for every other CLI.
+   * </pre>
+   *
+   * <code>double premium_requests = 15 [json_name = "premiumRequests"];</code>
+   * @return The premiumRequests.
+   */
+  @java.lang.Override
+  public double getPremiumRequests() {
+    return premiumRequests_;
+  }
+  /**
+   * <pre>
+   * Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+   * for a base model, more for one billed at a higher rate); 0 for every other CLI.
+   * </pre>
+   *
+   * <code>double premium_requests = 15 [json_name = "premiumRequests"];</code>
+   * @param value The premiumRequests to set.
+   */
+  private void setPremiumRequests(double value) {
+    
+    premiumRequests_ = value;
+  }
+  /**
+   * <pre>
+   * Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+   * for a base model, more for one billed at a higher rate); 0 for every other CLI.
+   * </pre>
+   *
+   * <code>double premium_requests = 15 [json_name = "premiumRequests"];</code>
+   */
+  private void clearPremiumRequests() {
+
+    premiumRequests_ = 0D;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ModelPhaseCost parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1092,6 +1133,49 @@ public  final class ModelPhaseCost extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+     * for a base model, more for one billed at a higher rate); 0 for every other CLI.
+     * </pre>
+     *
+     * <code>double premium_requests = 15 [json_name = "premiumRequests"];</code>
+     * @return The premiumRequests.
+     */
+    @java.lang.Override
+    public double getPremiumRequests() {
+      return instance.getPremiumRequests();
+    }
+    /**
+     * <pre>
+     * Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+     * for a base model, more for one billed at a higher rate); 0 for every other CLI.
+     * </pre>
+     *
+     * <code>double premium_requests = 15 [json_name = "premiumRequests"];</code>
+     * @param value The premiumRequests to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPremiumRequests(double value) {
+      copyOnWrite();
+      instance.setPremiumRequests(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+     * for a base model, more for one billed at a higher rate); 0 for every other CLI.
+     * </pre>
+     *
+     * <code>double premium_requests = 15 [json_name = "premiumRequests"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPremiumRequests() {
+      copyOnWrite();
+      instance.clearPremiumRequests();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ModelPhaseCost)
   }
   @java.lang.Override
@@ -1122,11 +1206,12 @@ public  final class ModelPhaseCost extends
             "total_",
             "effort_",
             "providerUsd_",
+            "premiumRequests_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0000\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0000\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0002\u0004\u0000\u0005\u0002\u0006\u0002\u0007\u0002\b\u0002\t\u0002\n\u0002" +
-              "\u000b\u0002\f\u0002\r\u0208\u000e\u0000";
+              "\u000b\u0002\f\u0002\r\u0208\u000e\u0000\u000f\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -13,6 +13,7 @@ import { shortName, STAGE_HINT, STAGE_TINT, STAGE_TONE, STAGE_WORD, stageNote, s
 import { Tip } from '@/components/ui/tooltip'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
+import { shownEffort, shownModel } from '../models'
 
 /**
  * The agent card's lines, shared by the dock, Watch all and the like: a short name (a crown on a lead), the stage word in its
@@ -105,7 +106,7 @@ export function CardFoot({ tile, many }: { tile: Tile; many: boolean }) {
   const apart = !!a.repo && !!tile.leadRepo && !sameRepo(a.repo, tile.leadRepo)
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-      <ModelBadge kind={a.kind} model={a.model} effort={a.effort} className="text-[11px]" iconClassName="size-3" />
+      <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} className="text-[11px]" iconClassName="size-3" />
       {apart && <span className="shrink-0 truncate">· {repoName(a.repo)}</span>}
       {many && <span className="shrink-0 truncate">· {tile.hostName}</span>}
     </span>

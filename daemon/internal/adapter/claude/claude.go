@@ -451,6 +451,12 @@ type payload struct {
 	Error       string `json:"error"`
 	ErrorDetail string `json:"error_details"`
 	LastMessage string `json:"last_assistant_message"`
+	// Model is on a SessionStart: the model the session runs on. Every hook carries the effort level.
+	Model  string `json:"model"`
+	Effort struct {
+		Level string `json:"level"`
+	} `json:"effort"`
+	TranscriptPath string `json:"transcript_path"`
 }
 
 // DecodeHook turns a hook's payload into neutral events. A hook from another conversation is dropped, except
@@ -478,10 +484,10 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 	switch name {
 	case "SessionStart":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_SessionStarted{SessionStarted: &adapterv1.SessionStarted{
-			SessionId: p.SessionID, Source: p.Source}}})
+			SessionId: p.SessionID, Source: p.Source, Model: p.Model, Effort: p.Effort.Level}}})
 	case "UserPromptSubmit":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnStarted{TurnStarted: &adapterv1.TurnStarted{
-			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix)}}})
+			ByMesh: strings.HasPrefix(strings.TrimSpace(p.Prompt), MeshPromptPrefix), Effort: p.Effort.Level}}})
 	case "PreToolUse", "PostToolUse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: p.ToolName}}})
 	case "Notification":
@@ -489,7 +495,7 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: reason}}})
 		}
 	case "Stop":
-		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{Model: lastModel(p.TranscriptPath)}}})
 	case "StopFailure":
 		fired := time.Now()
 		if m.FiredAt != nil {

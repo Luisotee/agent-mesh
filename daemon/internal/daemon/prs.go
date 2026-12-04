@@ -232,6 +232,9 @@ func ranChecksAreNeeded(rollup []map[string]any) bool {
 	return false
 }
 
+// checkRunsMaxPages caps the pages of check runs read (100 each): a commit past it has more checks than any PR here.
+const checkRunsMaxPages = 10
+
 // checkRunsRan reads a commit's latest check run of each name (filter=latest, the one the rollup names) and says
 // whether it took a GitHub Actions job step. A run of another app has no job steps and is kept as a real failure; one
 // whose app can't be read is left out, so the duration decides. nil when there is nothing to tell (no failure short
@@ -240,22 +243,39 @@ func (d *Daemon) checkRunsRan(ctx context.Context, dir, repo, head string, rollu
 	if repo == "" || head == "" || !ranChecksAreNeeded(rollup) {
 		return nil
 	}
-	out, err := d.runGH(ctx, dir, "api", "repos/"+repo+"/commits/"+head+"/check-runs?per_page=100&filter=latest")
-	if err != nil {
-		return nil
+	type checkRun struct {
+		Name  string            `json:"name"`
+		Steps []json.RawMessage `json:"steps"`
+		App   *struct {
+			Slug string `json:"slug"`
+		} `json:"app"`
 	}
-	var res struct {
-		CheckRuns []struct {
-			Name  string            `json:"name"`
-			Steps []json.RawMessage `json:"steps"`
-			App   *struct {
-				Slug string `json:"slug"`
-			} `json:"app"`
-		} `json:"check_runs"`
+	// Every page: a commit with more than a page of check runs (a matrix) must not leave a doubtful failure past the
+	// first page to the duration rule. A page read that fails stops the walk and the runs read so far stand.
+	var runs []checkRun
+	for page := 1; page <= checkRunsMaxPages; page++ {
+		out, err := d.runGH(ctx, dir, "api", fmt.Sprintf("repos/%s/commits/%s/check-runs?per_page=100&filter=latest&page=%d", repo, head, page))
+		if err != nil {
+			if page == 1 {
+				return nil
+			}
+			break
+		}
+		var res struct {
+			CheckRuns []checkRun `json:"check_runs"`
+		}
+		if json.Unmarshal(out, &res) != nil {
+			if page == 1 {
+				return nil
+			}
+			break
+		}
+		runs = append(runs, res.CheckRuns...)
+		if len(res.CheckRuns) < 100 {
+			break
+		}
 	}
-	if json.Unmarshal(out, &res) != nil {
-		return nil
-	}
+	res := struct{ CheckRuns []checkRun }{runs}
 	ran := map[string]bool{}
 	for _, c := range res.CheckRuns {
 		if _, seen := ran[c.Name]; seen {

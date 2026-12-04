@@ -938,4 +938,40 @@ public interface AgentOrBuilder extends
    * @return The security.
    */
   boolean getSecurity();
+
+  /**
+   * <pre>
+   * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+   * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+   * are never what a switch or a reopen takes (those use `model` and `effort`).
+   * </pre>
+   *
+   * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+   * @return The observedModel.
+   */
+  java.lang.String getObservedModel();
+  /**
+   * <pre>
+   * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+   * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+   * are never what a switch or a reopen takes (those use `model` and `effort`).
+   * </pre>
+   *
+   * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+   * @return The bytes for observedModel.
+   */
+  com.google.protobuf.ByteString
+      getObservedModelBytes();
+
+  /**
+   * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+   * @return The observedEffort.
+   */
+  java.lang.String getObservedEffort();
+  /**
+   * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+   * @return The bytes for observedEffort.
+   */
+  com.google.protobuf.ByteString
+      getObservedEffortBytes();
 }

@@ -76,6 +76,8 @@ const (
 	MeshServiceStopRunProcedure = "/agentmesh.v1.MeshService/StopRun"
 	// MeshServiceDeleteRunProcedure is the fully-qualified name of the MeshService's DeleteRun RPC.
 	MeshServiceDeleteRunProcedure = "/agentmesh.v1.MeshService/DeleteRun"
+	// MeshServiceDeleteAgentProcedure is the fully-qualified name of the MeshService's DeleteAgent RPC.
+	MeshServiceDeleteAgentProcedure = "/agentmesh.v1.MeshService/DeleteAgent"
 	// MeshServiceSendMessageProcedure is the fully-qualified name of the MeshService's SendMessage RPC.
 	MeshServiceSendMessageProcedure = "/agentmesh.v1.MeshService/SendMessage"
 	// MeshServiceListHeldTasksProcedure is the fully-qualified name of the MeshService's ListHeldTasks
@@ -457,8 +459,16 @@ type MeshServiceClient interface {
 	// Delete an ended run: its agents, messages, events, asks, queued prompts, pull-request marks and files on the host
 	// (`runs/<id>/`: attachments, plans, reports), after the same worktree removal as StopRun (clean worktrees and branches
 	// that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
-	// while an agent of the run has a process: stop the run first. There is no undo. A device only.
+	// while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
+	// one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
+	// `housekeeping.prune_ended_runs_days` (0: never). A device only.
 	DeleteRun(context.Context, *connect.Request[v1.DeleteRunRequest]) (*connect.Response[v1.DeleteRunResponse], error)
+	// Delete an ended agent and the agents it started, all that have no process: their messages (sent and received), events,
+	// queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
+	// (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
+	// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
+	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+	DeleteAgent(context.Context, *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error)
 	// Store a message for an agent and ring its doorbell. An agent sends only to its parent or its children.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
@@ -954,6 +964,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceDeleteRunProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("DeleteRun")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAgent: connect.NewClient[v1.DeleteAgentRequest, v1.DeleteAgentResponse](
+			httpClient,
+			baseURL+MeshServiceDeleteAgentProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DeleteAgent")),
 			connect.WithClientOptions(opts...),
 		),
 		sendMessage: connect.NewClient[v1.SendMessageRequest, v1.SendMessageResponse](
@@ -1748,6 +1764,7 @@ type meshServiceClient struct {
 	openView              *connect.Client[v1.OpenViewRequest, v1.OpenViewResponse]
 	stopRun               *connect.Client[v1.StopRunRequest, v1.StopRunResponse]
 	deleteRun             *connect.Client[v1.DeleteRunRequest, v1.DeleteRunResponse]
+	deleteAgent           *connect.Client[v1.DeleteAgentRequest, v1.DeleteAgentResponse]
 	sendMessage           *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	listHeldTasks         *connect.Client[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse]
 	cancelHeldTask        *connect.Client[v1.CancelHeldTaskRequest, v1.CancelHeldTaskResponse]
@@ -1971,6 +1988,11 @@ func (c *meshServiceClient) StopRun(ctx context.Context, req *connect.Request[v1
 // DeleteRun calls agentmesh.v1.MeshService.DeleteRun.
 func (c *meshServiceClient) DeleteRun(ctx context.Context, req *connect.Request[v1.DeleteRunRequest]) (*connect.Response[v1.DeleteRunResponse], error) {
 	return c.deleteRun.CallUnary(ctx, req)
+}
+
+// DeleteAgent calls agentmesh.v1.MeshService.DeleteAgent.
+func (c *meshServiceClient) DeleteAgent(ctx context.Context, req *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error) {
+	return c.deleteAgent.CallUnary(ctx, req)
 }
 
 // SendMessage calls agentmesh.v1.MeshService.SendMessage.
@@ -2661,8 +2683,16 @@ type MeshServiceHandler interface {
 	// Delete an ended run: its agents, messages, events, asks, queued prompts, pull-request marks and files on the host
 	// (`runs/<id>/`: attachments, plans, reports), after the same worktree removal as StopRun (clean worktrees and branches
 	// that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
-	// while an agent of the run has a process: stop the run first. There is no undo. A device only.
+	// while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
+	// one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
+	// `housekeeping.prune_ended_runs_days` (0: never). A device only.
 	DeleteRun(context.Context, *connect.Request[v1.DeleteRunRequest]) (*connect.Response[v1.DeleteRunResponse], error)
+	// Delete an ended agent and the agents it started, all that have no process: their messages (sent and received), events,
+	// queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
+	// (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
+	// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
+	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+	DeleteAgent(context.Context, *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error)
 	// Store a message for an agent and ring its doorbell. An agent sends only to its parent or its children.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
@@ -3154,6 +3184,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceDeleteRunProcedure,
 		svc.DeleteRun,
 		connect.WithSchema(meshServiceMethods.ByName("DeleteRun")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDeleteAgentHandler := connect.NewUnaryHandler(
+		MeshServiceDeleteAgentProcedure,
+		svc.DeleteAgent,
+		connect.WithSchema(meshServiceMethods.ByName("DeleteAgent")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceSendMessageHandler := connect.NewUnaryHandler(
@@ -3964,6 +4000,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceStopRunHandler.ServeHTTP(w, r)
 		case MeshServiceDeleteRunProcedure:
 			meshServiceDeleteRunHandler.ServeHTTP(w, r)
+		case MeshServiceDeleteAgentProcedure:
+			meshServiceDeleteAgentHandler.ServeHTTP(w, r)
 		case MeshServiceSendMessageProcedure:
 			meshServiceSendMessageHandler.ServeHTTP(w, r)
 		case MeshServiceListHeldTasksProcedure:
@@ -4303,6 +4341,10 @@ func (UnimplementedMeshServiceHandler) StopRun(context.Context, *connect.Request
 
 func (UnimplementedMeshServiceHandler) DeleteRun(context.Context, *connect.Request[v1.DeleteRunRequest]) (*connect.Response[v1.DeleteRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteRun is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DeleteAgent(context.Context, *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteAgent is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {

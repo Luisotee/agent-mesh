@@ -25,6 +25,8 @@ class QuotaBar(
     val elapsed: Double = 0.0,
     /** Words when use runs ahead of the window; empty on pace. */
     val pace: String = "",
+    /** What the percent left is worth ("≈ 3% of a Claude week"); empty from a host that predates it. */
+    val worth: String = "",
 )
 
 class AgyRow(
@@ -34,6 +36,7 @@ class AgyRow(
     val reserve: Int = 100,
     val elapsed: Double = 0.0,
     val pace: String = "",
+    val worth: String = "",
 )
 
 class AgyTier(
@@ -43,6 +46,14 @@ class AgyTier(
 )
 
 class GoWindow(val key: String, val label: String, val used: Double, val status: String, val reserve: Int, val resetsAtMs: Long?, val elapsed: Double = 0.0, val pace: String = "")
+
+/** A plan window's measured size: the tokens a percent of it is worth. */
+class PoolView(
+    /** "Claude 5-hour", "Claude week", "agy Gemini week": the pool in words. */
+    val label: String,
+    val tokensPerPercent: Double,
+    val measuredAtMs: Long?,
+)
 
 class FreeLimit(val model: String, val hits: Int, val lastHitMs: Long?, val resetsAtMs: Long?, val estDailyTokens: Long)
 
@@ -70,6 +81,12 @@ class UsageView(
     val goFetchedAtMs: Long?,
     /** OpenCode's free models hit at a limit over the last 7 days. */
     val freeLimits: List<FreeLimit>,
+    /** The unit the pools' worth is told in ("a Claude week"); empty from a host that predates it. */
+    val unit: String = "",
+    /** The pools the host could measure, the largest first. */
+    val pools: List<PoolView> = emptyList(),
+    /** OpenCode models held at a limit now, with when each is free again, as the host words them. */
+    val held: List<String> = emptyList(),
 )
 
 fun usageView(u: GetUsageResponse): UsageView {
@@ -84,7 +101,7 @@ fun usageView(u: GetUsageResponse): UsageView {
             w.key, w.label, w.used, w.label in u.claude.atReserveList, if (w.hasResetsAt()) w.resetsAt.toMillis() else null,
             w.label in u.claude.reviewsOnlyList,
             if (split) w.reserve else if (w.key == "five_hour") reserve else reserveWeekly,
-            w.elapsed, w.pace,
+            w.elapsed, w.pace, w.worth,
         )
     }
     // agy reports what is left; the host says which rows are at their line (a weekly row has the weekly reserve). A host that
@@ -93,11 +110,14 @@ fun usageView(u: GetUsageResponse): UsageView {
         AgyRow(
             it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly,
             if (Regex("week", RegexOption.IGNORE_CASE).containsMatchIn(it.label)) reserveWeekly else reserve,
-            it.elapsed, it.pace,
+            it.elapsed, it.pace, it.worth,
         )
     }
     val tiers = u.agyTiersList.map { AgyTier(it.tier, it.model, if (it.hasLeft) it.left else null, it.notesList, it.group, it.label) }
-    val go = u.goList.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.elapsed, if (it.pace == "ahead") "ahead" else "") }
+    val go = u.goList.map { GoWindow(it.key, it.label, it.used, it.status, it.reserve.toInt(), if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.elapsed, paceText(it.pace)) }
+    val pools = u.poolsList.filter { it.tokensPerPercent > 0 }
+        .map { PoolView(poolLabel(it.pool), it.tokensPerPercent, if (it.hasMeasuredAt()) it.measuredAt.toMillis() else null) }
+        .sortedByDescending { it.tokensPerPercent }
     val freeLimits = u.freeLimitsList.map { FreeLimit(it.model, it.hits, if (it.hasLastHit()) it.lastHit.toMillis() else null, if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.estDailyTokens) }
     val warnings = claude.filter { it.atReserve }.map { "Claude ${it.label}" } + agy.filter { it.atReserve }.map { "agy ${it.group} ${it.label}" }
     val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { "Claude ${it.label}" } + agy.filter { it.reviewsOnly }.map { "agy ${it.group} ${it.label}" }
@@ -105,8 +125,33 @@ fun usageView(u: GetUsageResponse): UsageView {
         reserve, reserveWeekly, if (split) u.reviewsOnlyClaude else 100, if (split) u.reviewsOnlyAgy else 100,
         claude, u.claude.source, if (u.claude.hasFetchedAt()) u.claude.fetchedAt.toMillis() else null, agy, tiers, warnings, reviewsOnlyWarnings,
         go, u.goSource, if (u.hasGoFetchedAt()) u.goFetchedAt.toMillis() else null, freeLimits,
+        u.unit, pools, u.heldList,
     )
 }
+
+/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which the bar's elapsed mark already shows. */
+private fun paceText(p: String): String = when (p) {
+    "ahead" -> "Running ahead of the window: it would hit the limit before the reset"
+    "under" -> ""
+    else -> p
+}
+
+/** "claude:seven_day" and "agy:Gemini:weekly" in words: "Claude week", "agy Gemini week". */
+private fun poolLabel(pool: String): String {
+    val parts = pool.split(":").toMutableList()
+    val cli = parts.removeAt(0)
+    val span = if (parts.isEmpty()) "" else parts.removeAt(parts.size - 1)
+    val name = when (cli) { "claude" -> "Claude"; "opencode-go" -> "OpenCode Go"; else -> cli }
+    val whenText = when {
+        Regex("five|short", RegexOption.IGNORE_CASE).containsMatchIn(span) -> "5-hour"
+        Regex("seven|week", RegexOption.IGNORE_CASE).containsMatchIn(span) -> "week"
+        else -> span
+    }
+    return (listOf(name) + parts + whenText).filter { it.isNotEmpty() }.joinToString(" ")
+}
+
+/** "≈ 1.2M tokens" a percent, for a pool's row. */
+fun perPercent(n: Double) = "${tokens(Math.round(n))} tokens a percent"
 
 /** One bar of the drawer's quota footer: a line of a provider. */
 class QuotaLine(
@@ -291,7 +336,7 @@ fun tokens(n: Long): String {
 }
 
 /** One line of a cost table: the name, its total tokens first, how they split, and the dollars beside them. */
-class CostRow(val name: String, val tokens: String, val detail: String, val usd: String)
+class CostRow(val name: String, val tokens: String, val detail: String, val usd: String, val unit: String = "tokens")
 
 class CostSection(val title: String, val rows: List<CostRow>)
 
@@ -333,11 +378,15 @@ fun costView(r: GetCostResponse): CostView {
             }
             String.format(Locale.US, "%.2f (%s)", it.providerUsd, kind)
         } else approx(it.usd)
-        CostRow("${it.model} · ${it.phase.ifEmpty { "-" }} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), cost)
+        CostRow("${it.model} · ${it.phase.ifEmpty { "-" }} · effort ${it.effort.ifEmpty { "-" }} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), cost)
     }))
     if (r.agentsCount > 0) sections.add(CostSection("By agent", r.agentsList.map {
         val name = if (it.run.isNotEmpty() && !r.scope.startsWith("run ")) "${it.run}:${it.name}" else it.name
         CostRow("$name · ${it.kind} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), "${approx(it.usd)} (plan ${String.format(Locale.US, "%.2f", it.planUsd)} / exec ${String.format(Locale.US, "%.2f", it.execUsd)})")
+    }))
+    if (r.verdictsCount > 0) sections.add(CostSection("Review findings by the root's verdict", r.verdictsList.map {
+        val agreed = if (it.hasAgreedPct) "${it.agreedPct}% agreed" else "no verdicts yet"
+        CostRow("${it.kind} · ${it.model} · ${it.tier} · effort ${it.effort.ifEmpty { "-" }}", it.reviews.toString(), "${it.findings} findings · $agreed · ${it.blocking} blocking", "", "reviews")
     }))
     val notes = ArrayList<String>()
     val rev = r.reviews

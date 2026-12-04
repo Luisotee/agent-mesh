@@ -1,6 +1,9 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -35,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
@@ -45,6 +49,7 @@ import dev.agentmesh.android.derive.CostView
 import dev.agentmesh.android.derive.QuotaBar
 import dev.agentmesh.android.derive.UsageView
 import dev.agentmesh.android.derive.costView
+import dev.agentmesh.android.derive.perPercent
 import dev.agentmesh.android.derive.resetText
 import dev.agentmesh.android.derive.tokens
 import dev.agentmesh.android.derive.usageView
@@ -72,6 +77,8 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
     val connected = state.conn is ConnState.Ready
     var usage by remember { mutableStateOf<UsageView?>(null) }
     var usageError by remember { mutableStateOf("") }
+    // Tier efforts a model of the chain doesn't offer (the host lists models once a day); a failed read just shows nothing.
+    var effortProblems by remember { mutableStateOf<List<String>>(emptyList()) }
     var cost by remember { mutableStateOf<CostView?>(null) }
     var costError by remember { mutableStateOf("") }
     // "24h", "7d", "30d", or "run:<id>".
@@ -102,6 +109,15 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
             delay(quotaEveryMs)
         }
     }
+    LaunchedEffect(connected, refresh) {
+        if (!connected) return@LaunchedEffect
+        try {
+            effortProblems = runtime.awaitApi().checkModels().kindsList.flatMap { it.effortProblemsList }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+        }
+    }
     LaunchedEffect(connected, scope, refresh, perAgent) {
         if (!connected) return@LaunchedEffect
         cost = null
@@ -128,7 +144,7 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
             ConnectionBanner(state, onRetry = runtime::nudge, onLog = onLog)
             SectionHeader("Quota")
-            usage?.let { QuotaSection(it, now) } ?: if (usageError.isEmpty()) SkeletonLines("Reading the quotas", Modifier.padding(horizontal = 16.dp).testTag("usage-skeleton"), lines = 3) else Unit
+            usage?.let { QuotaSection(it, effortProblems, now) } ?: if (usageError.isEmpty()) SkeletonLines("Reading the quotas", Modifier.padding(horizontal = 16.dp).testTag("usage-skeleton"), lines = 3) else Unit
             if (usageError.isNotEmpty()) Text("Couldn't read the quotas: $usageError", Modifier.padding(horizontal = 16.dp).testTag("usage-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             // The reserve is a switch per open run; the host refuses a read-only device, so it gets none.
             val open = state.runs.values.filter { it.status == RunStatus.RUN_STATUS_OPEN }.sortedByDescending { it.createdAt.seconds }
@@ -149,7 +165,7 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
 private val dayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 
 @Composable
-private fun QuotaSection(v: UsageView, now: Long) {
+private fun QuotaSection(v: UsageView, effortProblems: List<String>, now: Long) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("The host starts nothing new on a five-hour quota that is ${v.reserve}% used, or a weekly one that is ${v.reserveWeekly}% used.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (v.reviewsOnlyClaude < 100) Text("Claude starts only PR reviews from ${v.reviewsOnlyClaude}% used.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -157,13 +173,21 @@ private fun QuotaSection(v: UsageView, now: Long) {
         if (v.reviewsOnlyWarnings.isNotEmpty()) Text("Only PR reviews: ${v.reviewsOnlyWarnings.joinToString(", ")}", Modifier.testTag("quota-reviews-only"), style = MaterialTheme.typography.bodyMedium)
         if (v.warnings.isNotEmpty()) Text("At the reserve: ${v.warnings.joinToString(", ")}", Modifier.testTag("quota-warning"), color = stateColors.needs, style = MaterialTheme.typography.bodyMedium)
         if (v.claude.isEmpty()) Text("No Claude quota reading on this host.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (effortProblems.isNotEmpty()) Column(Modifier.testTag("effort-problems")) {
+            Text("An effort a tier asks for is not offered by a model of its chain", style = MaterialTheme.typography.bodyMedium)
+            effortProblems.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         v.claude.forEach { Bar(it, now) }
         if (v.go.isNotEmpty()) {
             Text("OpenCode Go", style = MaterialTheme.typography.titleSmall)
-            v.go.forEach { w -> Bar(QuotaBar(w.key, w.label, w.used, w.reserve < 100 && w.used >= w.reserve, w.resetsAtMs), now) }
+            v.go.forEach { w -> Bar(QuotaBar(w.key, w.label, w.used, w.reserve < 100 && w.used >= w.reserve, w.resetsAtMs, reserve = w.reserve, elapsed = w.elapsed, pace = w.pace), now) }
             if (v.goSource.isNotEmpty() && v.goSource != "live") Text("From the ${v.goSource}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (v.goSource.isNotEmpty()) {
             Text("OpenCode Go: ${v.goSource}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (v.held.isNotEmpty()) {
+            Text("OpenCode models held at a limit", style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.testTag("held-models")) { v.held.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
         if (v.freeLimits.isNotEmpty()) {
             Text("OpenCode free models", style = MaterialTheme.typography.titleSmall)
@@ -177,7 +201,18 @@ private fun QuotaSection(v: UsageView, now: Long) {
         v.agy.forEach { r ->
             Column(Modifier.testTag("agy-row")) {
                 Row { Text("agy ${r.group} · ${r.label}", Modifier.weight(1f)); Text("${r.left}% left", color = if (r.atReserve) stateColors.needs else MaterialTheme.colorScheme.onSurface) }
-                if (r.resets.isNotEmpty()) Text("resets ${r.resets}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val note = listOfNotNull(if (r.reviewsOnly) "only PR reviews" else null, if (r.resets.isNotEmpty()) "resets ${r.resets}" else null, r.worth.ifEmpty { null }).joinToString(" · ")
+                if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (r.pace.isNotEmpty()) Text(r.pace, Modifier.testTag("pace"), style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
+            }
+        }
+        if (v.pools.isNotEmpty()) {
+            Text("What a percent is worth" + if (v.unit.isNotEmpty()) " (compared in ${v.unit})" else "", style = MaterialTheme.typography.titleSmall)
+            v.pools.forEach { p ->
+                Row(Modifier.testTag("pool-row")) {
+                    Text(p.label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text(perPercent(p.tokensPerPercent), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         v.tiers.forEach { t ->
@@ -191,10 +226,29 @@ private fun QuotaSection(v: UsageView, now: Long) {
 
 @Composable
 private fun Bar(b: QuotaBar, now: Long) {
+    val used = (b.used / 100.0).toFloat().coerceIn(0f, 1f)
+    val line = MaterialTheme.colorScheme.onSurface
+    val tick = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.testTag("quota-bar")) {
-        Row { Text(b.label, Modifier.weight(1f)); Text("${Math.round(b.used)}% used", color = if (b.atReserve) stateColors.needs else MaterialTheme.colorScheme.onSurface) }
-        LinearProgressIndicator(progress = { (b.used / 100.0).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), color = if (b.atReserve) stateColors.needs else MaterialTheme.colorScheme.primary)
-        Text(resetText(b.resetsAtMs, now) { dayAndTime.format(Date(it)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(b.label, Modifier.weight(1f))
+            if (b.atReserve) Text("at the reserve", style = MaterialTheme.typography.labelSmall, color = stateColors.needs)
+            if (b.reviewsOnly) Text("only PR reviews", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${Math.round(b.used)}% used", color = if (b.atReserve) stateColors.needs else MaterialTheme.colorScheme.onSurface)
+        }
+        // The bar, a tick at the reserve (where the host stops starting work) and one at how far through its window it is.
+        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(4.dp)) {
+            LinearProgressIndicator(progress = { used }, Modifier.fillMaxWidth(), color = if (b.atReserve) stateColors.needs else MaterialTheme.colorScheme.primary)
+            Canvas(Modifier.matchParentSize()) {
+                if (b.reserve in 1..99) drawLine(line, Offset(size.width * b.reserve / 100f, -2.dp.toPx()), Offset(size.width * b.reserve / 100f, size.height + 2.dp.toPx()), strokeWidth = 2.dp.toPx())
+                if (b.elapsed > 0 && b.elapsed < 100) drawLine(tick, Offset(size.width * (b.elapsed / 100.0).toFloat(), size.height * 0.4f), Offset(size.width * (b.elapsed / 100.0).toFloat(), size.height + 3.dp.toPx()), strokeWidth = 1.dp.toPx())
+            }
+        }
+        Text(
+            resetText(b.resetsAtMs, now) { dayAndTime.format(Date(it)) } + (if (Math.round(b.elapsed) > 0) ", ${Math.round(b.elapsed)}% of the window gone" else "") + (if (b.worth.isNotEmpty()) ". Left: ${b.worth}" else ""),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (b.pace.isNotEmpty()) Text(b.pace, Modifier.testTag("pace"), style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
     }
 }
 
@@ -235,8 +289,8 @@ private fun CostRowCard(r: CostRow) {
     Column(Modifier.fillMaxWidth().testTag("cost-row"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(r.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("${r.tokens} tokens", style = MaterialTheme.typography.bodyMedium)
+            Text("${r.tokens} ${r.unit}", style = MaterialTheme.typography.bodyMedium)
         }
-        Text("${r.detail} · ${r.usd}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(listOf(r.detail, r.usd).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
