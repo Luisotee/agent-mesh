@@ -41,6 +41,33 @@ func (d *Daemon) hkDue(ctx context.Context, name string, every time.Duration) bo
 	return true
 }
 
+// housekeepingEvery is the pass's period.
+const housekeepingEvery = 30 * time.Minute
+
+// housekeepingDueKey is the meta key holding when the next pass is due, so a restart does not move it.
+const housekeepingDueKey = "hk_pass_due"
+
+// housekeepingStart says what the pass loop takes as its last pass: the first pass is 30 minutes after the daemon starts, so an
+// install removes nothing before `mesh disk --plan` was read. A pass already due within the next 30 minutes (stored when the last one
+// ran or the daemon last started) keeps its time, so a daemon restarted every few minutes still gets its passes.
+func (d *Daemon) housekeepingStart(ctx context.Context) time.Time {
+	now := d.now()
+	due := now.Add(housekeepingEvery)
+	if v, err := d.store.Read(ctx).Meta(housekeepingDueKey); err == nil {
+		if t, err := time.Parse(time.RFC3339, v); err == nil && t.After(now) && t.Before(due) {
+			due = t
+		}
+	}
+	d.setHousekeepingDue(ctx, due)
+	return due.Add(-housekeepingEvery)
+}
+
+func (d *Daemon) setHousekeepingDue(ctx context.Context, due time.Time) {
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		return tx.PutMeta(housekeepingDueKey, due.UTC().Format(time.RFC3339))
+	})
+}
+
 // procRunning says whether a process of the host runs a command line that has one of the words in its arguments (the first one
 // being its program, matched whole, the others by the start of their last path element): a rule that would clean what a build is using
 // waits for the build.
@@ -431,25 +458,19 @@ func (d *Daemon) hkPeerClones(ctx context.Context, apply bool) []*v1.Housekeepin
 		return nil
 	}
 	cutoff := d.now().Add(-time.Duration(days) * 24 * time.Hour)
+	dir := d.peersDir(r)
 	var items []*v1.HousekeepingItem
 	for _, p := range peers {
 		if ctx.Err() != nil {
 			break
 		}
-		if !p.Cloned || p.InClone || !pathExists(p.Repo) {
-			continue
-		}
-		used := p.Added.AsTime()
-		if p.Asked != nil && p.Asked.AsTime().After(used) {
-			used = p.Asked.AsTime()
-		}
-		if used.After(cutoff) {
+		if p.InClone || !pathExists(p.Repo) || peerUnusedSince(p).After(cutoff) {
 			continue
 		}
 		size := dirSize(ctx, p.Repo) + dirSize(ctx, p.Worktree)
-		why := ""
+		why := d.peerRemakeable(ctx, dir, p)
 		for _, a := range agents {
-			if peerOwns(a, p) && hasProcess(a) {
+			if why == "" && peerOwns(a, p) && hasProcess(a) {
 				why = "an asker is running (" + a.Name + ")"
 				break
 			}
@@ -494,16 +515,20 @@ func (d *Daemon) removePeerClone(ctx context.Context, p *v1.Peer) string {
 			}
 		}
 	}
-	if p.CloneUrl == "" {
-		remote := p.GetUpstream().GetRemote()
-		if remote == "" {
-			remote = "origin"
-		}
-		url, err := git(ctx, p.Repo, "remote", "get-url", remote)
-		if err != nil || url == "" {
-			return "where it was cloned from can't be read, so it could not be cloned again"
-		}
-		p.CloneUrl = url
+	if why := d.peerRemakeable(ctx, d.peersDir(d.store.Read(ctx)), p); why != "" {
+		return why
+	}
+	remote := p.GetUpstream().GetRemote()
+	if remote == "" {
+		remote = "origin"
+	}
+	url, err := gitRO(ctx, p.Repo, "remote", "get-url", remote)
+	if err != nil || url == "" {
+		return "where it was cloned from can't be read, so it could not be cloned again"
+	}
+	if p.CloneUrl != url || !p.Cloned {
+		// Recorded before anything is removed: the next ask makes the clone again from the URL just checked, as the daemon's own.
+		p.CloneUrl, p.Cloned = url, true
 		if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutPeer(p) }); err != nil {
 			return "recording its source failed"
 		}
@@ -516,8 +541,13 @@ func (d *Daemon) removePeerClone(ctx context.Context, p *v1.Peer) string {
 			return "git would not remove its worktree: " + firstLine(err.Error())
 		}
 	}
-	if err := removeAllWritable(p.Repo); err != nil {
+	// Moved aside in one step, so a removal that fails half way leaves no broken clone where the next ask looks for one.
+	trash := p.Repo + ".rm-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	if err := os.Rename(p.Repo, trash); err != nil {
 		return firstLine(err.Error())
+	}
+	if err := removeAllWritable(trash); err != nil {
+		return "removed from its place, but the leftover " + trash + " would not go: " + firstLine(err.Error())
 	}
 	return ""
 }
