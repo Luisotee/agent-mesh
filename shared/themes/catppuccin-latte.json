@@ -69,6 +69,7 @@
     "yellow": "#df8e1d",
     "blue": "#1e66f5",
     "magenta": "#ea76cb",
-    "cyan": "#179299"
+    "cyan": "#179299",
+    "brightBlack": "#9ca0b0"
   }
 }
