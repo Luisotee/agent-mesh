@@ -10,10 +10,14 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 
@@ -22,10 +26,16 @@ import (
 
 // Where a finished recording's agent opens. A recording is about something: a project, or a super project of several.
 // The agent opens in THAT place (its folder, so it gets the project's rules files, guidance notes and skills), picked
-// from the transcript by a small model; when nothing fits, a scratch project of the daemon's.
+// from the transcript by a small model; when nothing fits, a scratch project of the daemon's. The pick's models are the
+// cheap ones, the free OpenCode models first (the user accepted that a recording's text goes to them, 2026-12-04, which
+// reversed the earlier "never a free model"); the guidance notes and the text of a repo kept from free models are not
+// sent to one.
 
 const (
-	pickTimeout     = 60 * time.Second
+	pickTimeout = 60 * time.Second
+	// pickFreeTimeout bounds a free OpenCode model: it answers in about 8 s when it answers, and when its servers are busy it
+	// never does (seen 2026-12-04), so the next model of the chain is tried after this long, not after a minute.
+	pickFreeTimeout = 30 * time.Second
 	pickMaxProjects = 60
 	pickNoteChars   = 300
 	pickReadmeChars = 300
@@ -89,13 +99,19 @@ func (d *Daemon) pickPlace(ctx context.Context, title, transcript string) place 
 	if off {
 		return scratch("no model to pick a project (recordings.pick_model is off)")
 	}
-	cands, text, unusable := d.pickCandidates(ctx, r)
+	cands, paidText, unusable := d.pickCandidates(ctx, r, false)
 	if len(cands) == 0 {
 		return scratch("the host lists no project or super project" + noteUnusable(unusable))
 	}
-	in := text + "\n\nRecording title (a hint from the user, may be empty): " + title + "\n\nTranscript:\n" + headTail(transcript, pickHead, pickTail)
+	// A model that keeps prompts is not told the user's guidance notes, nor the text of a repo kept from free models.
+	_, freeText, _ := d.pickCandidates(ctx, r, true)
+	tail := "\n\nRecording title (a hint from the user, may be empty): " + title + "\n\nTranscript:\n" + headTail(transcript, pickHead, pickTail)
 	out, reasons := "", append([]string(nil), skipped...)
 	for _, st := range steps {
+		in := paidText + tail
+		if st.free {
+			in = freeText + tail
+		}
 		got, err := st.run(ctx, pickSystem, in)
 		if err == nil && !pickAnswerReadable(got) {
 			err = errors.New("its answer was not the JSON asked for: " + lastChars(strings.TrimSpace(got), 200))
@@ -105,6 +121,7 @@ func (d *Daemon) pickPlace(ctx context.Context, title, transcript string) place 
 			reasons = append(reasons, st.name+": "+errText(err))
 			continue
 		}
+		d.log.Info("recording: a model picked", "model", st.name, "answer", lastChars(strings.TrimSpace(got), 300))
 		out = got
 		break
 	}
@@ -125,25 +142,88 @@ func (d *Daemon) pickPlace(ctx context.Context, title, transcript string) place 
 	if i, j := strings.Index(out, "{"), strings.LastIndex(out, "}"); i >= 0 && j > i {
 		_ = json.Unmarshal([]byte(out[i:j+1]), &ans)
 	}
-	c, found := cands[ans.Name]
-	if ans.Kind == "none" || !found || ans.Confidence < pickConfidence || (ans.Kind == "group") != (c.kind == "group") {
-		why := strings.TrimSpace(ans.Why)
-		if why == "" {
-			why = "no listed project or super project clearly fits"
+	modelWhy := strings.TrimSpace(ans.Why)
+	if ans.Kind == "none" {
+		if modelWhy == "" {
+			modelWhy = "no listed project or super project clearly fits"
+		}
+		return scratch(modelWhy + noteUnusable(unusable))
+	}
+	c, found := lookupPick(cands, ans.Kind, ans.Name)
+	switch {
+	case !found:
+		// The model named something that is not on the list: the pick failed, which is not "nothing fits".
+		why := fmt.Sprintf("the model answered %s %q, which is not a project or super project on the host's list", ans.Kind, ans.Name)
+		if modelWhy != "" {
+			why += " (its reason: " + modelWhy + ")"
+		}
+		d.log.Warn("recording: the pick named a place that is not listed", "answer", lastChars(strings.TrimSpace(out), 300))
+		return place{kind: "scratch", why: why + noteUnusable(unusable), failed: true}
+	case ans.Confidence < pickConfidence:
+		why := fmt.Sprintf("the model was not sure enough (%.2f of at least %.1f) that it is %s", ans.Confidence, pickConfidence, c.label())
+		if modelWhy != "" {
+			why += ": " + modelWhy
 		}
 		return scratch(why + noteUnusable(unusable))
 	}
-	c.why = strings.TrimSpace(ans.Why)
+	c.why = modelWhy
 	if c.why == "" {
 		c.why = "the transcript is about it"
 	}
 	return c
 }
 
-// recPickStep is one model of the chain that may read a recording's private text.
+// lookupPick finds the place a model's answer names. A model answers a group's own name (`terra-krya`), the list's
+// line (`group terra-krya`) or a project's folder name, in any case and with any dashes, so the match is by kind and by
+// the name with its case, spaces and punctuation left out. An answer that matches two places is not a match.
+func lookupPick(cands map[string]place, kind, name string) (place, bool) {
+	name = strings.TrimSpace(name)
+	if c, ok := cands[name]; ok && (kind == "" || (kind == "group") == (c.kind == "group")) {
+		return c, true
+	}
+	bare := name
+	for _, pre := range []string{"group ", "super project ", "superproject ", "super-project "} {
+		if len(bare) > len(pre) && strings.EqualFold(bare[:len(pre)], pre) {
+			bare = strings.TrimSpace(bare[len(pre):])
+			break
+		}
+	}
+	want := pickNorm(bare)
+	if want == "" {
+		return place{}, false
+	}
+	var found []place
+	for key, c := range cands {
+		if kind != "" && (kind == "group") != (c.kind == "group") {
+			continue
+		}
+		if pickNorm(c.name) == want || (c.kind != "group" && pickNorm(key) == want) {
+			found = append(found, c)
+		}
+	}
+	if len(found) == 1 {
+		return found[0], true
+	}
+	return place{}, false
+}
+
+// pickNorm is s in lower case with everything but letters and digits left out.
+func pickNorm(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// recPickStep is one model of the cheap chain: how to run one turn on it, and how to open an agent on it.
 type recPickStep struct {
-	name string // for the reason shown when it fails
-	run  func(ctx context.Context, system, text string) (string, error)
+	name        string // for the reason shown when it fails
+	kind, model string // the CLI and model an agent runs on (SpawnAgent), for the scratch project's interpreter
+	free        bool   // a model that keeps or trains on prompts: it is told no guidance note
+	run         func(ctx context.Context, system, text string) (string, error)
 }
 
 // pickAnswerReadable says whether a model's answer holds the JSON object the pick asked for.
@@ -158,46 +238,77 @@ func pickAnswerReadable(out string) bool {
 	return json.Unmarshal([]byte(out[i:j+1]), &v) == nil && v.Kind != ""
 }
 
-// recordingPickChain is the models that may read a recording's private text to pick its project, in the order to try them, and
-// the ones left out with why. Never a model that keeps or trains on prompts, so never a free OpenCode model.
-// `recordings.pick_model`: `off` none; a model id just that one (Claude); `auto` (the default) OpenCode Go's DeepSeek
-// when the host has a key and room, then Claude Haiku, then the cheapest agy model (a Flash if `agy models` lists one,
-// else Hydrogen at its lowest effort). A CLI the host lacks is skipped with its reason, never a block.
+// recordingFreeModels are the free OpenCode models the cheap chain tries first, in the order of the reviews' free
+// models (settings/plans.go): the strongest free model, then the fast one.
+var recordingFreeModels = []string{"opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"}
+
+// recordingPickChain is the models that read a recording's text to pick its project, in the order to try them, and the
+// ones left out with why. `recordings.pick_model`: `off` none; `auto` (the default) the cheap chain (cheapChain); one
+// model just that one: `opencode/<id>`, `agy:<id>`, else a Claude model id (an OpenCode Go one runs through Claude).
 func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string, off bool) {
 	v, _ := d.settingString(r, "recordings.pick_model")
 	v = strings.TrimSpace(v)
-	claudeStep := func(label, model string, onGo bool) recPickStep {
-		return recPickStep{name: label, run: func(ctx context.Context, system, text string) (string, error) {
-			return d.headlessTurn(ctx, model, onGo, system, text, pickTimeout)
-		}}
-	}
-	switch v {
-	case "off":
+	switch {
+	case v == "off":
 		return nil, nil, true
-	case "auto", "":
-	default:
-		if d.freeModel(claude.Kind, v) {
-			return nil, []string{v + ": a free model keeps prompts, and a recording's text is private"}, false
+	case v == "auto" || v == "":
+		steps, skipped = d.cheapChain(ctx, r)
+		return steps, skipped, false
+	case strings.HasPrefix(v, "opencode/"):
+		return []recPickStep{d.openCodeStep(v, d.freeModel(opencode.Kind, v))}, nil, false
+	case strings.HasPrefix(v, "agy:"):
+		id := strings.TrimPrefix(v, "agy:")
+		return []recPickStep{d.agyStep(id, "agy "+id)}, nil, false
+	}
+	return []recPickStep{d.claudeStep(v, v, goModel(claude.Kind, v), d.freeModel(claude.Kind, v))}, nil, false
+}
+
+func (d *Daemon) openCodeStep(model string, free bool) recPickStep {
+	return recPickStep{name: "OpenCode " + strings.TrimPrefix(model, "opencode/"), kind: opencode.Kind, model: model, free: free,
+		run: func(ctx context.Context, system, text string) (string, error) {
+			return d.opencodeHeadlessTurn(ctx, model, system, text, pickFreeTimeout)
+		}}
+}
+
+func (d *Daemon) agyStep(id, label string) recPickStep {
+	return recPickStep{name: label, kind: agy.Kind, model: id, run: func(ctx context.Context, system, text string) (string, error) {
+		return d.agyHeadlessTurn(ctx, id, system, text, pickTimeout)
+	}}
+}
+
+// claudeStep is a `claude -p` turn on a model (onGo: an OpenCode Go model through the canary's isolated config). An
+// agent on it runs as Claude, or as OpenCode for a Go model.
+func (d *Daemon) claudeStep(label, model string, onGo, free bool) recPickStep {
+	kind, spawnModel := claude.Kind, model
+	if onGo {
+		kind = opencode.Kind
+	}
+	return recPickStep{name: label, kind: kind, model: spawnModel, free: free, run: func(ctx context.Context, system, text string) (string, error) {
+		return d.headlessTurn(ctx, model, onGo, system, text, pickTimeout)
+	}}
+}
+
+// cheapChain is the cheap models a recording uses, in the order to try them, and the ones left out with why (a CLI the
+// host lacks is skipped with its reason, never a block): the free OpenCode models (the user's choice, 2026-12-04), agy's
+// cheapest model (a Flash if `agy models` lists one, else Hydrogen at its lowest effort), Claude Haiku on the user's own
+// login, and last OpenCode Go's DeepSeek when the host has a key and room. It picks the project, and runs the agent
+// that interprets a recording opened in the scratch project (`recordings.scratch_model`).
+func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string) {
+	// 1. The free OpenCode models, when OpenCode lists them.
+	if !d.installed(opencode.Kind) {
+		skipped = append(skipped, "OpenCode: not installed here")
+	} else if costs, known := d.openCodeCosts(); !known {
+		skipped = append(skipped, "OpenCode: its model list is not read yet")
+	} else {
+		for _, m := range recordingFreeModels {
+			if costs[m] == "" {
+				skipped = append(skipped, m+": not listed by `opencode models`")
+				continue
+			}
+			steps = append(steps, d.openCodeStep(m, costs[m] == opencode.CostZero))
 		}
-		return []recPickStep{claudeStep(v, v, goModel(claude.Kind, v))}, nil, false
 	}
-	// 1. OpenCode Go, when its key is there, the model is allowed and its weekly meter has room.
-	if _, err := d.goKey(); err != nil {
-		skipped = append(skipped, "OpenCode Go: no key on this host")
-	} else if !d.goAllowed(r, titleGoModel) {
-		skipped = append(skipped, "OpenCode Go: "+titleGoModel+" is not allowed here")
-	} else if m, ok := d.goUsage(ctx, false, false); ok && goMeterLocked(m, d.now()) {
-		skipped = append(skipped, "OpenCode Go: its usage limit is reached")
-	} else {
-		steps = append(steps, claudeStep("OpenCode Go ("+bareGoModel(titleGoModel)+")", titleGoModel, true))
-	}
-	// 2. Claude Haiku on the user's own login.
-	if d.installed(claude.Kind) {
-		steps = append(steps, claudeStep("Claude Haiku", titleHaikuName, false))
-	} else {
-		skipped = append(skipped, "Claude: not installed here")
-	}
-	// 3. agy's cheapest model.
+	// 2. agy's cheapest model.
 	if _, ok := d.agyBinary(); !ok && d.rt.cfg.Binaries["agy"] == "" {
 		skipped = append(skipped, "agy: not installed here")
 	} else if id, display, ok := d.agySmallModel(ctx); !ok {
@@ -207,17 +318,32 @@ func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps 
 		if display != "" {
 			label = "agy " + display
 		}
-		steps = append(steps, recPickStep{name: label, run: func(ctx context.Context, system, text string) (string, error) {
-			return d.agyHeadlessTurn(ctx, id, system, text, pickTimeout)
-		}})
+		steps = append(steps, d.agyStep(id, label))
 	}
-	return steps, skipped, false
+	// 3. Claude Haiku on the user's own login.
+	if d.installed(claude.Kind) {
+		steps = append(steps, d.claudeStep("Claude Haiku", titleHaikuName, false, false))
+	} else {
+		skipped = append(skipped, "Claude: not installed here")
+	}
+	// 4. OpenCode Go, when its key is there, the model is allowed and its weekly meter has room.
+	if _, err := d.goKey(); err != nil {
+		skipped = append(skipped, "OpenCode Go: no key on this host")
+	} else if !d.goAllowed(r, titleGoModel) {
+		skipped = append(skipped, "OpenCode Go: "+titleGoModel+" is not allowed here")
+	} else if m, ok := d.goUsage(ctx, false, false); ok && goMeterLocked(m, d.now()) {
+		skipped = append(skipped, "OpenCode Go: its usage limit is reached")
+	} else {
+		steps = append(steps, d.claudeStep("OpenCode Go ("+bareGoModel(titleGoModel)+")", titleGoModel, true, false))
+	}
+	return steps, skipped
 }
 
 // pickCandidates lists the places a recording may be about, by the name the model answers with, and the text that
-// describes them: each project's README opening, and (only here, for a model that may see private text, which
-// pickModel guarantees) the opening of its guidance note.
-func (d *Daemon) pickCandidates(ctx context.Context, r store.Reader) (map[string]place, string, []string) {
+// describes them: each project's README opening and the opening of its guidance note. forFree is the text for a model
+// that keeps prompts: no guidance note (the user's private words), and no README of a repo kept from free models
+// (`repos.no_free_models`).
+func (d *Daemon) pickCandidates(ctx context.Context, r store.Reader, forFree bool) (map[string]place, string, []string) {
 	var unusable []string // super projects left out, with why: said in the scratch project's reason
 	cands := map[string]place{}
 	var b strings.Builder
@@ -247,10 +373,10 @@ func (d *Daemon) pickCandidates(ctx context.Context, r store.Reader) (map[string
 		}
 		cands[name] = place{kind: "project", name: filepath.Base(p), path: p}
 		fmt.Fprintf(&b, "- %s", name)
-		if about := readmeOpening(p); about != "" {
+		if about := readmeOpening(p); about != "" && !(forFree && d.freeModelsOff(r, p) != "") {
 			fmt.Fprintf(&b, ": %s", about)
 		}
-		if scope, _ := repoScope(ctx, p); scope != "" {
+		if scope, _ := repoScope(ctx, p); scope != "" && !forFree {
 			if n, err := r.GetGuidance(scope); err == nil && strings.TrimSpace(n.Body) != "" {
 				fmt.Fprintf(&b, " [the user's note: %s]", foldText(n.Body, pickNoteChars))
 			}
@@ -279,7 +405,7 @@ func (d *Daemon) pickCandidates(ctx context.Context, r store.Reader) (map[string
 				key := "group " + n
 				cands[key] = place{kind: "group", name: n}
 				fmt.Fprintf(&b, "- %s: holds %s", key, strings.Join(base, ", "))
-				if note, err := r.GetGuidance("group:" + n); err == nil && strings.TrimSpace(note.Body) != "" {
+				if note, err := r.GetGuidance("group:" + n); err == nil && !forFree && strings.TrimSpace(note.Body) != "" {
 					fmt.Fprintf(&b, " [the user's note: %s]", foldText(note.Body, pickNoteChars))
 				}
 				b.WriteString("\n")
@@ -431,11 +557,14 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 		}
 		spawn.Repo = repo
 	}
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(spawn))
-	if err != nil && spawn.Tier != "" {
-		// A CLI with no `mid` tier set up: its own default model, which is a root's usual start.
-		spawn.Tier = ""
-		res, err = d.SpawnAgent(ctx, connect.NewRequest(spawn))
+	var res *connect.Response[v1.SpawnAgentResponse]
+	for _, c := range d.recordingModels(ctx, r, at, kind) {
+		try := proto.Clone(spawn).(*v1.SpawnAgentRequest)
+		try.Kind, try.Tier, try.Model, try.Slug = c.kind, c.tier, c.model, c.kind
+		if res, err = d.SpawnAgent(ctx, connect.NewRequest(try)); err == nil {
+			break
+		}
+		d.log.Warn("recording: the agent did not start on one model, trying the next", "kind", c.kind, "model", c.model, "tier", c.tier, "err", err)
 	}
 	if err != nil {
 		cleanup()
@@ -447,6 +576,43 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 		d.log.Warn("recording: the first prompt was not sent", "recording", o.id, "err", err)
 	}
 	return &openedRecording{runID: runID, agentID: agentID}, nil
+}
+
+// recordingSpawn is one way to start the interpreting agent: a CLI with a model named, else with a tier.
+type recordingSpawn struct{ kind, model, tier string }
+
+// recordingModels is the ways to start the agent of a recording, best first; the first that starts is used. In a
+// project or a super project it is the `mid` tier of the CLI (`recordings.kind`, else the first installed): the agent
+// works inside the place with its rules. In the scratch project nothing is worked on but the transcript, so
+// `recordings.scratch_model` says: `auto` (the default) the cheap chain's first model (cheapChain; of the CLI
+// `recordings.kind` names, when it names one), `mid` the same tier as in a project, or `<kind>:<model>`. Last come the
+// CLI's `light` tier, its `mid` tier and its own default model, which a CLI with no tier set up still has.
+func (d *Daemon) recordingModels(ctx context.Context, r store.Reader, at place, kind string) []recordingSpawn {
+	tiers := []recordingSpawn{{kind: kind, tier: "mid"}, {kind: kind}}
+	if at.kind != "scratch" {
+		return tiers
+	}
+	setting, _ := d.settingString(r, "recordings.scratch_model")
+	setting = strings.TrimSpace(setting)
+	var out []recordingSpawn
+	switch {
+	case setting == "mid":
+		return tiers
+	case setting != "" && setting != "auto":
+		if k, m := splitSlot(setting); k != "" && m != "" {
+			out = append(out, recordingSpawn{kind: k, model: m})
+		}
+	default:
+		forced, _ := d.settingString(r, "recordings.kind")
+		forced = strings.TrimSpace(forced)
+		steps, _ := d.cheapChain(ctx, r)
+		for _, st := range steps {
+			if forced == "" || forced == "auto" || forced == st.kind {
+				out = append(out, recordingSpawn{kind: st.kind, model: st.model})
+			}
+		}
+	}
+	return append(append(out, recordingSpawn{kind: kind, tier: "light"}), tiers...)
 }
 
 // recordingPrompt is the agent's first message: where to read the transcript and where it was opened and why, so it
@@ -463,7 +629,17 @@ func (d *Daemon) recordingPrompt(at place, o recordingOpen, path string) string 
 		title = "(no title)"
 	}
 	fmt.Fprintf(&b, "Title: %s\nRecorded: %s\n", title, o.started.Local().Format("Mon 2 Jan 2006 15:04 MST"))
-	fmt.Fprintf(&b, "Opened in: %s. Why (a model's reading of the transcript, so a hint): %s.\n", at.label(), strings.TrimSuffix(foldText(at.why, 1500), "."))
+	if at.kind == "scratch" {
+		reason := strings.TrimSuffix(foldText(at.why, 1500), ".")
+		if at.failed {
+			fmt.Fprintf(&b, "Opened in: %s, because the choice of a project failed, not because none fits: %s.\n", at.label(), reason)
+		} else {
+			fmt.Fprintf(&b, "Opened in: %s, because no project or super project was chosen: %s.\n", at.label(), reason)
+		}
+	} else {
+		fmt.Fprintf(&b, "Opened in: %s. Why (a model's reading of the transcript, so a hint): %s.\n", at.label(), strings.TrimSuffix(foldText(at.why, 1500), "."))
+	}
+	b.WriteString("Stay where you were opened and work here: do not look for another project, do not go into one, and do not reopen the recording elsewhere on your own. If this is the wrong place, say so plainly; the user reopens it where it belongs.\n")
 	if o.correction != "" {
 		fmt.Fprintf(&b, "Correction: %s\n", o.correction)
 	}
