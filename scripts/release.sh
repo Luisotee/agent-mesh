@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Builds agent-mesh's release archives locally (the repo runs no hosted CI): the daemon, the `mesh` CLI, the
 # terminal host and the relay for linux/amd64 and linux/arm64, with the share folder and the installer, checksums
-# and (when asked) a detached minisign signature over SHA256SUMS. It publishes nothing: tags, GitHub Releases and
-# the desktop/Android assets are the maintainer's.
+# and (when asked) a detached minisign signature over SHA256SUMS. With --apps it also builds the apps into the same
+# folder, all under the signed SHA256SUMS: the desktop's deb and AppImage, its Windows installer and zip (from WSL),
+# and the Android APK signed with the release keystore. It publishes nothing: tags and GitHub Releases are the maintainer's.
 #
-#   scripts/release.sh --version v1.2.3 --out dist [--sign-key ~/.minisign/agent-mesh.key] [--no-sign] [--allow-dirty]
-#   scripts/release.sh --verify dist [--pubkey release/minisign.pub]
+#   scripts/release.sh --version v1.2.3 --out DIR [--sign-key ~/.config/agent-mesh-release/minisign.key] [--no-sign] [--allow-dirty]
+#       [--apps --android-keystore FILE --android-password-file FILE]
+#   scripts/release.sh --verify DIR [--pubkey release/minisign.pub]
 #
 # A release is built from a clean, tagged commit: a dirty tree is refused unless --allow-dirty, and a HEAD that
 # is not the version's tag is warned about. --no-sign is for a local test build; a real release is signed, and
@@ -16,9 +18,10 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 module="github.com/Luisotee/agent-mesh/daemon"
 tags="ts_omit_logtail,ts_omit_peerapiserver"
 version="" out="dist" sign_key="" no_sign=0 allow_dirty=0 verify_dir="" pubkey="${AGENT_MESH_MINISIGN_PUB:-}"
+apps=0 android_keystore="${AGENT_MESH_ANDROID_KEYSTORE:-}" android_pw_file=""
 
 usage() {
-  sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -31,6 +34,9 @@ while [[ $# -gt 0 ]]; do
     --allow-dirty) allow_dirty=1; shift ;;
     --pubkey) pubkey="$2"; shift 2 ;;
     --verify) verify_dir="$2"; shift 2 ;;
+    --apps) apps=1; shift ;;
+    --android-keystore) android_keystore="$2"; shift 2 ;;
+    --android-password-file) android_pw_file="$2"; shift 2 ;;
     -h|--help) usage 0 ;;
     *) echo "release.sh: unknown argument: $1" >&2; usage 2 ;;
   esac
@@ -42,7 +48,7 @@ sha256() { # sha256 <file...>: the checksum, the same format sha256sum -c reads
 check_sums() { # check_sums <dir>: verify SHA256SUMS there
   local dir="$1" tool
   if command -v sha256sum >/dev/null; then tool=sha256sum; else tool="shasum -a 256"; fi
-  (cd "$dir" && $tool -c --ignore-missing SHA256SUMS)
+  (cd "$dir" && $tool -c SHA256SUMS)
 }
 find_go() {
   if command -v go >/dev/null; then command -v go
@@ -115,6 +121,29 @@ else
   }
 fi
 
+if [[ "$apps" == 1 ]]; then
+  # The apps carry the archives' version: the desktop's updater compares package.json's, Android shows its versionName.
+  plain="${version#v}"
+  desktop_v="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$repo/desktop/package.json" | head -1)"
+  android_v="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$repo/android/app/build.gradle.kts" | head -1)"
+  [[ "$desktop_v" == "$plain" ]] || { echo "release.sh: desktop/package.json is version $desktop_v, not $plain" >&2; exit 1; }
+  [[ "$android_v" == "$plain" ]] || { echo "release.sh: android/app/build.gradle.kts versionName is $android_v, not $plain" >&2; exit 1; }
+  command -v pnpm >/dev/null || { echo "release.sh: --apps needs pnpm (the desktop build)" >&2; exit 1; }
+  [[ -n "$android_keystore" && -f "$android_keystore" ]] || {
+    echo "release.sh: --apps needs the Android release keystore: --android-keystore FILE (or AGENT_MESH_ANDROID_KEYSTORE)" >&2; exit 1
+  }
+  if [[ -n "$android_pw_file" ]]; then
+    [[ -f "$android_pw_file" ]] || { echo "release.sh: $android_pw_file is not a file" >&2; exit 1; }
+    AGENT_MESH_ANDROID_KEYSTORE_PASSWORD="$(cat "$android_pw_file")"
+  fi
+  [[ -n "${AGENT_MESH_ANDROID_KEYSTORE_PASSWORD:-}" ]] || {
+    echo "release.sh: the keystore's password: --android-password-file FILE (or AGENT_MESH_ANDROID_KEYSTORE_PASSWORD)" >&2; exit 1
+  }
+  export AGENT_MESH_ANDROID_KEYSTORE_PASSWORD
+  android_keystore="$(cd "$(dirname "$android_keystore")" && pwd)/$(basename "$android_keystore")"
+  command -v powershell.exe >/dev/null || echo "warning: not in WSL (no powershell.exe): the Windows installer and zip are not built" >&2
+fi
+
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
@@ -138,19 +167,60 @@ for arch in amd64 arm64; do
   tar -czf "$out/$name.tar.gz" -C "$out" "$name"
   rm -rf "$stage"
 done
-(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
+# Every file a release ships goes under SHA256SUMS, apps included: one signature vouches for all of them.
+app_assets=()
+take() { # take <file>: copy a built app file into $out (spaces become dashes: the name the updater's yml names)
+  local f="$1" name; name="$(basename "$f")"; name="${name// /-}"
+  cp -f "$f" "$out/$name"
+  app_assets+=("$name")
+}
+if [[ "$apps" == 1 ]]; then
+  echo "building the desktop (Linux: deb and AppImage)..."
+  rm -rf "$repo/desktop/release"
+  (cd "$repo/desktop" && pnpm install --frozen-lockfile && CSC_IDENTITY_AUTO_DISCOVERY=false pnpm run pack --publish never)
+  for f in "$repo"/desktop/release/*.deb "$repo"/desktop/release/*.AppImage "$repo/desktop/release/latest-linux.yml"; do take "$f"; done
+  if command -v powershell.exe >/dev/null; then
+    echo "building the desktop (Windows: installer and zip, natively through WSL)..."
+    win_out="$(mktemp -d)"
+    SOURCE_REPO="$repo" OUT_DIR="$win_out" "$repo/desktop/scripts/build-windows.sh"
+    for f in "$win_out"/*; do take "$f"; done
+    rm -rf "$win_out"
+  fi
+  echo "building the Android APK (signed with the release keystore)..."
+  apk="$repo/android/app/build/outputs/apk/release/app-release.apk"
+  rm -f "$apk"
+  (cd "$repo/android" && source scripts/env.sh >/dev/null \
+    && AGENT_MESH_ANDROID_KEYSTORE="$android_keystore" ./gradlew --no-daemon -q assembleRelease)
+  [[ -f "$apk" ]] || { echo "release.sh: no signed $apk was built" >&2; exit 1; }
+  # The APK's one signer must be the keystore's certificate, never the debug key.
+  # apksigner and keytool come from the same toolchain env as the build (android/scripts/env.sh sets ANDROID_HOME and the JDK).
+  signer_tools="$(cd "$repo/android" && source scripts/env.sh >/dev/null && command -v keytool >/dev/null \
+    && ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" \
+    || { echo "release.sh: apksigner (Android SDK) or keytool (JDK) is missing: run android/scripts/setup.sh" >&2; exit 1; }
+  got="$("$signer_tools" verify --print-certs "$apk" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)"
+  want="$(cd "$repo/android" && source scripts/env.sh >/dev/null && keytool -list -keystore "$android_keystore" -storetype PKCS12 \
+    -alias "${AGENT_MESH_ANDROID_KEY_ALIAS:-agent-mesh}" -storepass:env AGENT_MESH_ANDROID_KEYSTORE_PASSWORD \
+    | sed -n 's/.*(SHA-256): //p' | tr -d ':' | tr 'A-F' 'a-f')"
+  [[ -n "$want" && "$got" == "$want" ]] || { echo "release.sh: the APK is not signed by the release keystore's certificate" >&2; exit 1; }
+  echo "android: signed by $want"
+  cp -f "$apk" "$out/agent-mesh_${version}_android.apk"
+  app_assets+=("agent-mesh_${version}_android.apk")
+fi
+(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"
 if [[ "$no_sign" == 0 ]]; then
   minisign -S -s "$sign_key" -m "$out/SHA256SUMS"
   echo "signed $out/SHA256SUMS.minisig"
 fi
+if [[ "$apps" == 1 ]]; then
+  apps_line="  - Apps:                 ${#app_assets[@]} files, under SHA256SUMS (Windows and macOS builds are not code-signed)"
+else
+  apps_line="  - Apps:                 not built: --apps (with the Android keystore) builds them into $out"
+fi
 cat >&2 <<EOF
 
 Release $version is built in $out. It is not published.
-  - Verify it:            scripts/release.sh --verify "$out" --pubkey <release/minisign.pub>
-  - Desktop (Linux):      (cd desktop && pnpm run pack)        AppImage and deb in desktop/release/
-  - Desktop (Windows):    desktop/scripts/build-windows.sh     zip and installer in the Windows Downloads
-  - Android:              (cd android && ./gradlew assembleRelease)   app-release.apk
-  - Publish (the user):   git tag $version && git push origin $version, then a GitHub Release with the two
-                          archives, SHA256SUMS and its signature, and the app assets; then ./install.sh once.
+  - Verify it:            scripts/release.sh --verify "$out" --pubkey release/minisign.pub
+$apps_line
+  - Publish (the user):   a GitHub Release for $version with every file in $out (docs/releases.md, "Publish").
 EOF

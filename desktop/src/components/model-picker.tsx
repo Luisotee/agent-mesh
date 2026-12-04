@@ -13,6 +13,7 @@ import { familiesOf, modelChoices, pendingText, refusal, runsOn } from '@/models
 import { cn } from '@/lib/utils'
 import { modelVendor } from '@/vendor'
 import { ModelBadge } from './model-badge'
+import { shownEffort, shownModel } from '../models'
 import { modelMenuEntries, useModelsRead } from './model-menu'
 import { VendorIcon } from './vendor-icon'
 
@@ -78,7 +79,7 @@ export function ModelPicker({ host, agent, disabled }: { host: HostRuntime; agen
                 <span className="text-state-needs">{pendingLabel(agent)}</span>
               </span>
             ) : (
-              <ModelBadge kind={agent.kind} model={agent.model} effort={agent.effort} />
+              <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} />
             )}
           </span>
           <ChevronDown aria-hidden className="size-3 shrink-0" />

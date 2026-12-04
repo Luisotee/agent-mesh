@@ -6,7 +6,7 @@ package daemon
 // head, how many steps) so the root passes no --since and no note, and a step is no round of the PR's
 // (`roundsOf` leaves it out).
 //
-// Each step's reviewer is its slot of `review.relay` (default: Sonnet, DeepSeek V4.1 Flash, Sonnet), the slot's first
+// Each step's reviewer is its slot of `review.relay` (a security-sensitive PR's: `review.relay.security`), the slot's first
 // entry that is installed, free and has not failed in this step: a reviewer that exited with no report, or hit a limit,
 // sends the same step to the next entry.
 //
@@ -39,7 +39,12 @@ type relayJob struct {
 	since string
 	reuse *v1.Ask
 	pick  *reviewerPick // the reviewer and model the step chose (relayStep)
-	notes []string      // what the answer tells the root about the choice (a slot's model that is the author's own family, an entry that failed)
+	// alts are the later entries of the slot that could start (installed, free, not held, not at a reserve): when the
+	// chosen reviewer cannot be started (its spawn is refused), the next of them is tried, and the step fails only when
+	// the whole slot is used up (reviewRoundOf).
+	alts  []reviewerPick
+	skips []string // why the entries that could not even be picked were passed by, named in a failure
+	notes []string // what the answer tells the root about the choice (a slot's model that is the author's own family, an entry that failed)
 }
 
 // relayStepsOf are a relay's asks on a PR in this run, oldest first.
@@ -118,7 +123,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if n == 0 {
 		// A security-sensitive PR gets its security review before relay step 1: the ordinary reviewers then read the
 		// code its findings already fixed.
-		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil) {
+		if self := d.selfWorker(r, actor); self != nil && d.securityRequired(r, self, nil) && d.installed("claude") { // with no Claude on the host the security review is skipped (the outcome says "no Claude")
 			if all, err := r.PRAsks(pr.URL); err == nil {
 				_, sec := securitySplit(all)
 				if !slices.ContainsFunc(sec, func(a *v1.Ask) bool { return securityReported(r, a) }) {
@@ -164,18 +169,29 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			}
 		}
 	}
-	slot, err := d.relaySlot(r, job.step)
+	relayKey := d.relaySetting(ctx, r, actor, top, pr.HeadRef)
+	slot, err := d.relaySlot(r, relayKey, job.step)
 	if err != nil {
 		return nil, err
 	}
-	pick, notes, why := d.relaySlotPick(r, slot, failed, cm.Tier, top, off)
-	if pick.Kind == "" && len(failed) > 0 { // every entry ran without a report: the first that can start tries again
-		pick, notes, why = d.relaySlotPick(r, slot, nil, cm.Tier, top, off)
+	cands, notes, why := d.relayCandidates(r, actor.RunId, slot, failed, cm.Tier, top, off)
+	if len(cands) == 0 && len(failed) > 0 { // every entry ran without a report: the first that can start tries again
+		cands, notes, why = d.relayCandidates(r, actor.RunId, slot, nil, cm.Tier, top, off)
+	}
+	var pick reviewerPick
+	if len(cands) > 0 {
+		pick, job.alts, job.skips = cands[0], cands[1:], why
+	}
+	step := fmt.Sprintf("relay step %d", job.step)
+	if pick.Kind == "" && relayKey == "review.relay.security" && len(slot) > 0 && strings.HasPrefix(slot[0], "claude") && d.installed("claude") {
+		// A Claude step of a security-sensitive PR's relay on a host that has Claude: its slot's own fallback (agy) was
+		// passed by too, and nothing else may stand in for it.
+		return nil, d.holdSecurityStep(ctx, actor, pr, top, step, strings.Join(why, "; "), true)
 	}
 	if pick.Kind == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"relay step %d: no entry of its slot (`review.relay`) can review now: %s. Wait, change the setting, or review it yourself",
-			job.step, strings.Join(append(why, "(installed, free and not failed in this step: none)"), "; ")))
+			"relay step %d: no entry of its slot (`%s`) can review now: %s. Wait, change the setting, or review it yourself",
+			job.step, relayKey, strings.Join(append(why, "(installed, free and not failed in this step: none)"), "; ")))
 	}
 	note := ""
 	switch job.step {
@@ -191,10 +207,14 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	if af := author.family(); af != "" && pick.Family == af {
-		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `review.relay` names it, so it is used as a fresh session with its own context", job.step, pick.Family))
+		notes = append(notes, fmt.Sprintf("step %d runs on %s, the author's own model family: `%s` names it, so it is used as a fresh session with its own context", job.step, pick.Family, relayKey))
+	}
+	if relayKey == "review.relay.security" {
+		d.clearSecurityHold(ctx, actor.RunId, pr.URL, step)
 	}
 	job.notes = notes
 	job.pick = &pick
+	job.skips = why
 	cm.Reviewers = pick.Kind
 	if note != "" {
 		if body != "" {
@@ -217,15 +237,29 @@ func answeringPick(a *v1.Ask) reviewerPick {
 	return reviewerPick{}
 }
 
-// relaySlot is the entries of step n's slot of `review.relay` (the last slot serves a step beyond the list).
-func (d *Daemon) relaySlot(r store.Reader, step int) ([]string, error) {
-	v, err := d.Setting(r, "review.relay")
+// relaySetting is the setting that names a PR's relay reviewers: `review.relay.security` when its author's worker was
+// started with `--security` and its repo opted in (`review.security.repos`), else `review.relay`. The author is found as
+// reviewAuthor finds it: the worker whose branch the PR is from, else the caller when it is a worker.
+func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Actor, top, headRef string) string {
+	a := prAuthorAgent(ctx, r, top, headRef)
+	if a == nil {
+		a = d.selfWorker(r, actor)
+	}
+	if a != nil && a.Security && d.securityOptedIn(r, a.Repo) {
+		return "review.relay.security"
+	}
+	return "review.relay"
+}
+
+// relaySlot is the entries of step n's slot of the relay setting `key` (the last slot serves a step beyond the list).
+func (d *Daemon) relaySlot(r store.Reader, key string, step int) ([]string, error) {
+	v, err := d.Setting(r, key)
 	if err != nil {
 		return nil, err
 	}
 	slots, _ := v.([]any)
 	if len(slots) == 0 {
-		return nil, invalid("review.relay has no slot")
+		return nil, invalid("%s has no slot", key)
 	}
 	sl, _ := slots[min(step, len(slots))-1].([]any)
 	var out []string
@@ -237,10 +271,33 @@ func (d *Daemon) relaySlot(r store.Reader, step int) ([]string, error) {
 	return out, nil
 }
 
+// relayCandidates are the entries of a slot that can review now, in the slot's order: each one is judged alone (relaySlotPick
+// of a one-entry slot), so an entry that cannot start (not installed, held, at a reserve or quota stop) is passed by with
+// its reason and the next one is looked at, and every entry that can is kept as a fallback for the one before it, in case
+// its spawn is refused after all. why names each entry that could not be picked, and notes, when the first candidate
+// was not the slot's first entry, says what it replaced.
+func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, failed []reviewerPick, tier, top, off string) (picks []reviewerPick, notes, why []string) {
+	for _, e := range slot {
+		p, _, w := d.relaySlotPick(r, runID, []string{e}, failed, tier, top, off)
+		if p.Kind == "" {
+			if len(w) == 0 {
+				w = []string{e + " has no model to start on"}
+			}
+			why = append(why, w...)
+			continue
+		}
+		if len(picks) == 0 && len(why) > 0 {
+			notes = append(notes, "relay slot: "+strings.Join(why, "; ")+": takes "+e)
+		}
+		picks = append(picks, p)
+	}
+	return picks, notes, why
+}
+
 // relaySlotPick is the first entry of a slot that can review now: its CLI is installed and not held, the model it names
 // (or the kind's pick at the tier) is allowed and not held, and it is not one that already ran in this step without a
 // report (failed). The author's family does not exclude it: the setting names it. why says what passed an entry by.
-func (d *Daemon) relaySlotPick(r store.Reader, slot []string, failed []reviewerPick, tier, top, off string) (pick reviewerPick, notes, why []string) {
+func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, failed []reviewerPick, tier, top, off string) (pick reviewerPick, notes, why []string) {
 	for _, e := range slot {
 		k, model := splitSlot(e)
 		if !d.installed(k) {
@@ -251,6 +308,12 @@ func (d *Daemon) relaySlotPick(r store.Reader, slot []string, failed []reviewerP
 			return f.Kind == k && (model == "" || f.Model == model || f.Family == modelFamily(k, model))
 		}) {
 			why = append(why, e+" already ran in this step without a report")
+			continue
+		}
+		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step
+		// (the fallback a security relay's Claude step has is agy's Hydrogen).
+		if err := d.reserveCheck(r, runID, k, model, "", "a relay reviewer in "+top, true); err != nil {
+			why = append(why, e+": "+firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: ")))
 			continue
 		}
 		var p reviewerPick

@@ -106,4 +106,14 @@ public interface CliCostOrBuilder extends
    * @return The usd.
    */
   double getUsd();
+
+  /**
+   * <pre>
+   * Copilot: its premium requests (the sum of each call's multiplier), what it bills instead of dollars; 0 for the rest.
+   * </pre>
+   *
+   * <code>double premium_requests = 11 [json_name = "premiumRequests"];</code>
+   * @return The premiumRequests.
+   */
+  double getPremiumRequests();
 }

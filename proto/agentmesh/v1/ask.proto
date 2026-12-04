@@ -222,9 +222,9 @@ message AskResponse {
 
 message RecordVerdictRequest {
   RequestMeta meta = 1;
-  // The pull request (URL or number) of the round.
+  // The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
   string pr = 2;
-  // The reviewer, by name.
+  // The reviewer, by name. Required with `pr`; left out with `ask`.
   string reviewer = 3;
   int32 agree = 4;
   int32 other = 5;
@@ -233,6 +233,11 @@ message RecordVerdictRequest {
   // Of the reviewer's blocking findings, how many you declined rather than fixed: at most disagree + other. Any
   // makes the PR's review outcome NEEDS YOU: the root settles it.
   int32 declined_blocking = 8;
+  // Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask <name> --body …`
+  // or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+  // other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+  // `mesh cost` under the askers' own table.
+  string ask = 9;
 }
 
 message RecordVerdictResponse {

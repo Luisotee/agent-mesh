@@ -397,11 +397,12 @@ public  final class SendMessageRequest extends
   private java.lang.String after_;
   /**
    * <pre>
-   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-   * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-   * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-   * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-   * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+   * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+   * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+   * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+   * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+   * held and `mesh cancel-held` drops it.
    * </pre>
    *
    * <code>string after = 7 [json_name = "after"];</code>
@@ -413,11 +414,12 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-   * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-   * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-   * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-   * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+   * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+   * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+   * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+   * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+   * held and `mesh cancel-held` drops it.
    * </pre>
    *
    * <code>string after = 7 [json_name = "after"];</code>
@@ -430,11 +432,12 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-   * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-   * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-   * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-   * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+   * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+   * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+   * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+   * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+   * held and `mesh cancel-held` drops it.
    * </pre>
    *
    * <code>string after = 7 [json_name = "after"];</code>
@@ -448,11 +451,12 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-   * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-   * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-   * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-   * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+   * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+   * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+   * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+   * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+   * held and `mesh cancel-held` drops it.
    * </pre>
    *
    * <code>string after = 7 [json_name = "after"];</code>
@@ -463,11 +467,12 @@ public  final class SendMessageRequest extends
   }
   /**
    * <pre>
-   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-   * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-   * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-   * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-   * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+   * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+   * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+   * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+   * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+   * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+   * held and `mesh cancel-held` drops it.
    * </pre>
    *
    * <code>string after = 7 [json_name = "after"];</code>
@@ -1169,11 +1174,12 @@ public  final class SendMessageRequest extends
 
     /**
      * <pre>
-     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-     * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-     * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-     * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-     * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+     * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+     * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+     * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+     * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+     * held and `mesh cancel-held` drops it.
      * </pre>
      *
      * <code>string after = 7 [json_name = "after"];</code>
@@ -1185,11 +1191,12 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-     * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-     * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-     * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-     * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+     * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+     * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+     * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+     * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+     * held and `mesh cancel-held` drops it.
      * </pre>
      *
      * <code>string after = 7 [json_name = "after"];</code>
@@ -1202,11 +1209,12 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-     * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-     * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-     * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-     * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+     * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+     * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+     * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+     * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+     * held and `mesh cancel-held` drops it.
      * </pre>
      *
      * <code>string after = 7 [json_name = "after"];</code>
@@ -1221,11 +1229,12 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-     * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-     * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-     * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-     * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+     * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+     * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+     * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+     * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+     * held and `mesh cancel-held` drops it.
      * </pre>
      *
      * <code>string after = 7 [json_name = "after"];</code>
@@ -1238,11 +1247,12 @@ public  final class SendMessageRequest extends
     }
     /**
      * <pre>
-     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header).
-     * The daemon holds this task until a `done` answers that task, then sends it as it would have been sent then (the target
-     * is resumed if it is stopped, a refusal is told to the sender); a `failed` for it drops the held task, and the sender is
-     * told. Sent at once when that task was already answered with a `done`. Another run's task, or a message that is not a
-     * task, is refused. `mesh held` lists what is held and `mesh cancel-held` drops it.
+     * Only for a task from a run's lead or a device: the id of a task of the same run (the id in its `mesh inbox` header),
+     * or several, comma-separated (at most 8). The daemon holds this task until a `done` answers every one of them, then
+     * sends it as it would have been sent then (the target is resumed if it is stopped, a refusal is told to the sender); a
+     * `failed` for any of them drops the held task, and the sender is told. Sent at once when each was already answered with
+     * a `done`. Another run's task, tasks of two runs, or a message that is not a task, is refused. `mesh held` lists what is
+     * held and `mesh cancel-held` drops it.
      * </pre>
      *
      * <code>string after = 7 [json_name = "after"];</code>
