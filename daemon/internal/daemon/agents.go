@@ -599,6 +599,8 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					defer limiting.Store(false)
 					d.limitPass(ctx)
+					d.retireLimitedPass(ctx) // after it: an agent it can move is moved first
+					d.wakeLimitedPass(ctx)
 				})
 			}
 			if now := d.now(); now.Sub(reserved) >= reserveEvery && alertRunning.CompareAndSwap(false, true) {
