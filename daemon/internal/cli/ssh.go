@@ -235,9 +235,21 @@ func hostFlagsBoth(name string, env Env, args []string) (state, host string, sud
 	if code, done := parseHand(fs, own, env); done {
 		return "", "", false, false, nil, code, true
 	}
-	if fs.NArg() > 0 || *h == "" {
-		fmt.Fprintf(env.Stderr, "mesh %s: give --host (mesh help %s)\n", name, name)
+	if *h == "" {
+		if len(args) > 0 {
+			fmt.Fprintf(env.Stderr, "mesh %s: give --host <host> (a host of `mesh knowledge`)\n", name)
+		}
+		fs.SetOutput(env.Stderr)
+		fs.Usage()
 		return "", "", false, false, nil, ExitUsage, true
+	}
+	if fs.NArg() > 0 {
+		// What follows the flags without a `--` is the command (`mesh ssh --host h uptime`), as with ssh itself.
+		if rest != nil {
+			fmt.Fprintf(env.Stderr, "mesh %s: give the command either before or after --, not both\n", name)
+			return "", "", false, false, nil, ExitUsage, true
+		}
+		rest = fs.Args()
 	}
 	if *st == "" {
 		fmt.Fprintln(env.Stderr, "mesh: give --state or $"+client.StateEnv)

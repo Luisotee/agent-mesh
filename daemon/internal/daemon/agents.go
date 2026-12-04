@@ -1626,6 +1626,13 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {
 		return "", err
 	}
+	// A worktree that is gone makes the terminal host's exec fail as "fork/exec <binary>: no such file", which names
+	// the binary for a missing working directory: say which it is.
+	if a.Worktree != "" {
+		if _, serr := os.Stat(a.Worktree); os.IsNotExist(serr) {
+			return "", fmt.Errorf("its worktree %s is gone (a retired agent's is removed): it can't be started there", a.Worktree)
+		}
+	}
 	labels := map[string]string{"agent": a.Id, "run": a.RunId, "name": a.Name}
 	if reopenID != "" {
 		labels["reopen"] = reopenID

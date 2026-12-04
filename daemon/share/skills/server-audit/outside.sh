@@ -61,17 +61,17 @@ nmap_run() { docker run --rm -v "$OUT:/out" "$NMAP_IMG" "$@"; }
 
 section nmap-tcp
 if docker image inspect "$NMAP_IMG" >/dev/null 2>&1; then
-	nmap_run -sS -p- -T4 --open -oA /out/nmap-tcp "$ADDR" 2>&1 | grep -E '^(PORT|[0-9]+/|Nmap scan|Host is|All )' 
+	nmap_run -Pn -sS -p- -T4 --open -oA /out/nmap-tcp "$ADDR" 2>&1 | grep -E '^(PORT|[0-9]+/|Nmap scan|Host is|All )' 
 	ports=$(grep '^Host:.*Ports:' "$OUT/nmap-tcp.gnmap" 2>/dev/null | sed 's/.*Ports: //' | tr ',' '\n' | awk -F/ '$2 ~ /open/ {gsub(/ /,"",$1); print $1}' | paste -sd, -)
 	if [ -n "$ports" ]; then
 		section nmap-versions
-		nmap_run -sV -p "$ports" -oA /out/nmap-sv "$ADDR" 2>&1 | grep -E '^(PORT|[0-9]+/|Service Info)'
+		nmap_run -Pn -sV -p "$ports" -oA /out/nmap-sv "$ADDR" 2>&1 | grep -E '^(PORT|[0-9]+/|Service Info)'
 	else
 		skip "no open TCP port was found (or the host did not answer: see nmap-tcp.nmap)"
 	fi
 	section nmap-udp
 	skip "UDP: the 50 most common ports only; open|filtered is not open"
-	nmap_run -sU --top-ports 50 -T4 --max-retries 1 --open -oA /out/nmap-udp "$ADDR" 2>&1 | grep -E '^(PORT|[0-9]+/|All )'
+	nmap_run -Pn -sU --top-ports 50 -T4 --max-retries 1 --open -oA /out/nmap-udp "$ADDR" 2>&1 | grep -E '^(PORT|[0-9]+/|All )'
 else
 	skip "nmap not run: its image is missing"
 	ports=""

@@ -41,6 +41,8 @@ sh <this dir>/outside.sh <address from the entry> "$(mesh dir)/reports/server-au
 
 It runs nmap (every TCP port, the 50 commonest UDP ports, then versions on what is open), ssh-audit on each SSH port, testssl.sh on each TLS port and nuclei on each web port (exposed panels, misconfigurations, known CVEs; no DoS, intrusive or brute-force templates). It needs Docker and `uvx`; nothing is installed on the system, and it prints which images it pulled: say so in the report. A full TCP scan and the first nuclei template download take several minutes: start it with `run_in_background`.
 
+nmap runs with `-Pn` (no ping): a host whose firewall drops ICMP echo is still scanned, so "0 hosts up" never means "nothing open".
+
 UDP: `open|filtered` is not open. When nmap cannot tell, say so and use the firewall rules to decide.
 
 ## 3. The cloud firewall, when a secret for it exists

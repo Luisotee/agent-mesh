@@ -298,7 +298,8 @@ trivy() {
 	mkdir "$TMP/trivy-bin"
 	tar -xzf "$TMP/trivy.tgz" -C "$TMP/trivy-bin" --no-same-owner trivy 2>/dev/null || { skip "trivy not run: could not unpack it"; return; }
 	T="$TMP/trivy-bin/trivy"
-	export TRIVY_CACHE_DIR="$TMP/trivy-cache" TRIVY_DISABLE_TELEMETRY=1 TRIVY_NO_PROGRESS=1
+	mkdir -p "$TMP/tmp"
+	export TMPDIR="$TMP/tmp" TRIVY_CACHE_DIR="$TMP/trivy-cache" TRIVY_DISABLE_TELEMETRY=1 TRIVY_NO_PROGRESS=1
 	echo "-- root filesystem (vulnerabilities, HIGH and CRITICAL; Trivy's secret scanner is off so no secret is printed)"
 	out=$(bounded 900 "$T" rootfs --scanners vuln --severity HIGH,CRITICAL --quiet --skip-dirs "/proc,/sys,/dev,/run,/var/lib/docker,$TMP" / 2>&1 </dev/null); rc=$?
 	[ "$rc" = 0 ] || skip "trivy rootfs exited $rc (124: timed out, 137: killed for memory): the result may be partial"
