@@ -97,7 +97,7 @@ Each line links to its doc.
 | Schedules and event triggers | ✅ | ✅ | ✅ | cron | ✅ | ❌ | ❌ |
 | Built-in browser, inline diff comments | ❌ | ✅ | ✅ | — | ✅ | ✅ | — |
 | Tickets in (Linear, GitHub, Jira) | ❌ | — | ✅ | ✅ | ✅ | ✅ | — |
-| Free for commercial use | ❌ | mostly | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Free for commercial use | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 For the others, ✅ was found in the project's repo and ❌ was not found there (December 2026: read and searched, not run); — was not checked. For agent-mesh, ❌ is a gap we know. Vibe Kanban is sunsetting; Gas Town's mac and Windows desktop story is a terminal and a web dashboard. [How the table was made, and what each project is](docs/compare.md).
 
