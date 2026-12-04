@@ -5,14 +5,21 @@ import { vendorOfKind, vendorOfModel, type Vendor } from './vendor'
 /** The effort levels the host takes, lowest first (`daemon/internal/settings/schema.go`, `Efforts`). */
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
+/** The model an agent runs on: the one it names, else the one its CLI said it runs on (an agent on "the CLI's default"). */
+export const shownModel = (a: Pick<Agent, 'model'> & Partial<Pick<Agent, 'observedModel'>>): string => a.model || a.observedModel || ''
+/** The effort an agent runs at: the one it names, else the one its CLI said it runs at. */
+export const shownEffort = (a: Pick<Agent, 'effort'> & Partial<Pick<Agent, 'observedEffort'>>): string => a.effort || a.observedEffort || ''
+
 /** "claude · Sonnet · high": the CLI, model and effort an agent runs on, as far as the host says. */
-export function runsOn(a: Pick<Agent, 'kind' | 'model' | 'effort'>): string {
-  return [a.kind, a.model && modelLabel(a.model), a.effort].filter(Boolean).join(' · ')
+export function runsOn(a: Pick<Agent, 'kind' | 'model' | 'effort'> & Partial<Pick<Agent, 'observedModel' | 'observedEffort'>>): string {
+  const model = shownModel(a)
+  return [a.kind, model && modelLabel(model), shownEffort(a)].filter(Boolean).join(' · ')
 }
 
-/** "Opus 5.5 · high": the model as a label (or "claude default" on the CLI's own) and the effort when it has one, as one line of text. Android's `modelLine`. */
-export function modelLine(a: Pick<Agent, 'kind' | 'model' | 'effort'>): string {
-  return [a.model ? modelLabel(a.model) : `${a.kind || 'CLI'} default`, a.effort].filter(Boolean).join(' · ')
+/** "Opus 5.5 · high": the model as a label (or "claude default" when neither the agent nor its CLI has said which) and the effort when it has one, as one line of text. Android's `modelLine`. */
+export function modelLine(a: Pick<Agent, 'kind' | 'model' | 'effort'> & Partial<Pick<Agent, 'observedModel' | 'observedEffort'>>): string {
+  const model = shownModel(a)
+  return [model ? modelLabel(model) : `${a.kind || 'CLI'} default`, shownEffort(a)].filter(Boolean).join(' · ')
 }
 
 /** What a reopen under way will run on, for "switching to …" (the host fills the model and effort it resolved). */

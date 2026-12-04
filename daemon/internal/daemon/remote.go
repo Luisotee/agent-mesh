@@ -430,25 +430,168 @@ func localMessageByRemote(r store.Reader, runID, remoteID string) (string, error
 
 // mirrorRemote follows a guest run on its host: it copies what the remote workers report to the bridge root into
 // their mirrors' parents' inboxes here, and keeps the mirrors' state current. It polls (a few seconds, one run per
-// guest run) so it needs no stream state of its own.
+// guest run) so it needs no stream state of its own. A host that stays unreachable for `hosts.unreachable_after` makes
+// its mirrors read as unknown and tells the run's root once; the first tick that reaches it again says so.
 func (d *Daemon) mirrorRemote(l remoteRunLink) {
 	ctx, cancel := d.stopCtx()
 	defer cancel()
 	after := ""
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
+	var downSince time.Time // when the host first failed, in the run of failures that is going on
+	told := false           // the root was told of this outage
 	for {
-		if err := d.mirrorOnce(ctx, l, &after); err != nil {
-			if errors.Is(err, store.ErrNotFound) || errors.Is(err, errRemoteRunClosed) {
-				return // the local run closed, or the guest run or its host row is gone
-			}
+		err := d.mirrorOnce(ctx, l, &after)
+		var down hostDownError
+		switch {
+		case errors.Is(err, store.ErrNotFound) || errors.Is(err, errRemoteRunClosed):
+			return // the local run closed, or the guest run or its host row is gone
+		case errors.As(err, &down):
 			d.log.Debug("mirror remote run", "host", l.HostID, "run", l.RunID, "err", err)
+			if downSince.IsZero() {
+				downSince = d.now()
+			}
+			if !told && d.hostDownLongEnough(ctx, downSince) {
+				told = d.markMirrorHostDown(ctx, l, downSince)
+			}
+		default:
+			if err != nil {
+				d.log.Debug("mirror remote run", "host", l.HostID, "run", l.RunID, "err", err)
+			}
+			if !downSince.IsZero() { // B answered: the outage, if it was noticed, is over
+				d.markMirrorHostUp(l, told)
+				downSince, told = time.Time{}, false
+			}
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
 		}
+	}
+}
+
+// hostDownError is a mirror tick that could not reach the host: the host link is down, refused or not dialable.
+type hostDownError struct{ err error }
+
+func (e hostDownError) Error() string { return e.err.Error() }
+func (e hostDownError) Unwrap() error { return e.err }
+
+// hostDownLongEnough is whether a host unreachable since `since` is past `hosts.unreachable_after` (0 turns it off).
+func (d *Daemon) hostDownLongEnough(ctx context.Context, since time.Time) bool {
+	v, err := d.Setting(d.store.Read(ctx), "hosts.unreachable_after")
+	if err != nil {
+		return false
+	}
+	secs, _ := v.(float64)
+	return secs > 0 && d.now().Sub(since) >= time.Duration(secs*float64(time.Second))
+}
+
+// mirrorHostDown reports whether a mirror agent's host was marked unreachable, and since when.
+func (d *Daemon) mirrorHostDown(a *v1.Agent) (time.Time, bool) {
+	if a.HostId == "" || a.RemoteId == "" || a.State == v1.AgentState_AGENT_STATE_RETIRED || a.State == v1.AgentState_AGENT_STATE_EXITED ||
+		a.State == v1.AgentState_AGENT_STATE_ERROR {
+		return time.Time{}, false
+	}
+	v, ok := d.remoteDown.Load(a.HostId)
+	if !ok {
+		return time.Time{}, false
+	}
+	return v.(time.Time), true
+}
+
+// markMirrorHostDown makes the mirrors of a guest run's host read as unknown (`view`), puts that in the event log so the
+// apps refresh, and tells the run's root once. It reports whether it did (false: try again next tick).
+func (d *Daemon) markMirrorHostDown(ctx context.Context, l remoteRunLink, since time.Time) bool {
+	r := d.store.Read(ctx)
+	h, err := r.GetHostByHostID(l.HostID)
+	if err != nil {
+		return false
+	}
+	local, err := r.GetRemoteRunByRunID(h.Id, l.RunID)
+	if err != nil {
+		return false
+	}
+	d.remoteDown.Store(h.Id, since)
+	mirrors := d.liveMirrors(r, h, local.LocalRunId)
+	d.mirrorStateEvents(ctx, h, mirrors)
+	if root, err := d.runRoot(r, local.LocalRunId); err == nil {
+		names := make([]string, 0, len(mirrors))
+		for _, m := range mirrors {
+			names = append(names, m.Name)
+		}
+		text := fmt.Sprintf("[mesh alert host] %s has been unreachable since %s: its workers' states below may be stale (they read as unknown) until it answers again. A message to one is kept here and forwarded when it does.",
+			h.Name, since.Local().Format("15:04"))
+		if len(names) > 0 {
+			text += " Workers there: " + strings.Join(names, ", ") + "."
+		}
+		d.tellRoot(root, text)
+	}
+	return true
+}
+
+// markMirrorHostUp ends the outage markMirrorHostDown noted: the mirrors read as they are stored again (the next sync
+// brings them to B's states), the apps are told, and the run's root once if it was told of the outage (told).
+func (d *Daemon) markMirrorHostUp(l remoteRunLink, told bool) {
+	ctx := context.Background()
+	r := d.store.Read(ctx)
+	h, err := r.GetHostByHostID(l.HostID)
+	if err != nil {
+		return
+	}
+	_, was := d.remoteDown.LoadAndDelete(h.Id) // another guest run's loop on the same host may have cleared it already
+	local, err := r.GetRemoteRunByRunID(h.Id, l.RunID)
+	if err != nil {
+		return
+	}
+	if was {
+		d.mirrorStateEvents(ctx, h, d.liveMirrors(r, h, local.LocalRunId))
+	}
+	if told {
+		if root, err := d.runRoot(r, local.LocalRunId); err == nil {
+			d.tellRoot(root, fmt.Sprintf("[mesh alert host] %s answers again: its workers' states are current.", h.Name))
+		}
+	}
+}
+
+// liveMirrors are the mirror agents of a host in a local run that are not stopped.
+func (d *Daemon) liveMirrors(r store.Reader, h *v1.Host, runID string) []*v1.Agent {
+	agents, err := r.ListAgents(runID)
+	if err != nil {
+		return nil
+	}
+	var out []*v1.Agent
+	for _, a := range agents {
+		if a.HostId == h.Id && a.RemoteId != "" && a.State != v1.AgentState_AGENT_STATE_RETIRED && a.State != v1.AgentState_AGENT_STATE_EXITED &&
+			a.State != v1.AgentState_AGENT_STATE_ERROR {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// mirrorStateEvents appends a state-change event for each mirror, with the state `view` shows now, so the apps read the
+// agents again (nothing is stored: the unknown state is derived when read).
+func (d *Daemon) mirrorStateEvents(ctx context.Context, h *v1.Host, mirrors []*v1.Agent) {
+	if len(mirrors) == 0 {
+		return
+	}
+	if err := d.store.Write(ctx, d.hostActor(h), "", func(tx *store.Tx) error {
+		for _, m := range mirrors {
+			cur, err := tx.GetAgent(m.Id)
+			if err != nil {
+				continue
+			}
+			shown := d.view(cur)
+			if _, err := tx.AppendEvent(&v1.Event{RunId: cur.RunId, AgentId: cur.Id,
+				Payload: &v1.Event_AgentStateChanged{AgentStateChanged: &v1.AgentStateChanged{
+					To: shown.State, Detail: shown.StateDetail, NeedsInput: cur.NeedsInput}}}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		d.log.Debug("mirror host state events", "host", h.Name, "err", err)
 	}
 }
 
@@ -507,7 +650,7 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 	}
 	c, err := d.dialHost(ctx, h, l.Token)
 	if err != nil {
-		return err
+		return hostDownError{err}
 	}
 	defer c.HTTP.CloseIdleConnections()
 	agents, err := r.ListAgents(local.LocalRunId)
@@ -578,7 +721,7 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 		res, err := c.Mesh.ListMessages(ctx, connect.NewRequest(&v1.ListMessagesRequest{
 			RunId: l.RunID, AfterId: *after, Limit: 200}))
 		if err != nil {
-			return err
+			return hostDownError{err} // the one call every tick makes: if it fails, B can't be reached
 		}
 		for _, msg := range res.Msg.Messages {
 			if msg.RemoteId != "" {

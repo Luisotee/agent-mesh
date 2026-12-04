@@ -45,6 +45,8 @@ public  final class Agent extends
     hostId_ = "";
     remoteId_ = "";
     launchArgs_ = emptyProtobufList();
+    observedModel_ = "";
+    observedEffort_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3281,6 +3283,130 @@ public  final class Agent extends
   private void clearSecurity() {
 
     security_ = false;
+  }
+
+  public static final int OBSERVED_MODEL_FIELD_NUMBER = 56;
+  private java.lang.String observedModel_;
+  /**
+   * <pre>
+   * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+   * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+   * are never what a switch or a reopen takes (those use `model` and `effort`).
+   * </pre>
+   *
+   * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+   * @return The observedModel.
+   */
+  @java.lang.Override
+  public java.lang.String getObservedModel() {
+    return observedModel_;
+  }
+  /**
+   * <pre>
+   * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+   * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+   * are never what a switch or a reopen takes (those use `model` and `effort`).
+   * </pre>
+   *
+   * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+   * @return The bytes for observedModel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getObservedModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(observedModel_);
+  }
+  /**
+   * <pre>
+   * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+   * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+   * are never what a switch or a reopen takes (those use `model` and `effort`).
+   * </pre>
+   *
+   * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+   * @param value The observedModel to set.
+   */
+  private void setObservedModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    observedModel_ = value;
+  }
+  /**
+   * <pre>
+   * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+   * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+   * are never what a switch or a reopen takes (those use `model` and `effort`).
+   * </pre>
+   *
+   * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+   */
+  private void clearObservedModel() {
+
+    observedModel_ = getDefaultInstance().getObservedModel();
+  }
+  /**
+   * <pre>
+   * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+   * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+   * are never what a switch or a reopen takes (those use `model` and `effort`).
+   * </pre>
+   *
+   * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+   * @param value The bytes for observedModel to set.
+   */
+  private void setObservedModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    observedModel_ = value.toStringUtf8();
+
+  }
+
+  public static final int OBSERVED_EFFORT_FIELD_NUMBER = 57;
+  private java.lang.String observedEffort_;
+  /**
+   * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+   * @return The observedEffort.
+   */
+  @java.lang.Override
+  public java.lang.String getObservedEffort() {
+    return observedEffort_;
+  }
+  /**
+   * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+   * @return The bytes for observedEffort.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getObservedEffortBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(observedEffort_);
+  }
+  /**
+   * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+   * @param value The observedEffort to set.
+   */
+  private void setObservedEffort(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    observedEffort_ = value;
+  }
+  /**
+   * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+   */
+  private void clearObservedEffort() {
+
+    observedEffort_ = getDefaultInstance().getObservedEffort();
+  }
+  /**
+   * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+   * @param value The bytes for observedEffort to set.
+   */
+  private void setObservedEffortBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    observedEffort_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -6725,6 +6851,134 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+     * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+     * are never what a switch or a reopen takes (those use `model` and `effort`).
+     * </pre>
+     *
+     * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+     * @return The observedModel.
+     */
+    @java.lang.Override
+    public java.lang.String getObservedModel() {
+      return instance.getObservedModel();
+    }
+    /**
+     * <pre>
+     * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+     * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+     * are never what a switch or a reopen takes (those use `model` and `effort`).
+     * </pre>
+     *
+     * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+     * @return The bytes for observedModel.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getObservedModelBytes() {
+      return instance.getObservedModelBytes();
+    }
+    /**
+     * <pre>
+     * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+     * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+     * are never what a switch or a reopen takes (those use `model` and `effort`).
+     * </pre>
+     *
+     * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+     * @param value The observedModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setObservedModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setObservedModel(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+     * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+     * are never what a switch or a reopen takes (those use `model` and `effort`).
+     * </pre>
+     *
+     * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearObservedModel() {
+      copyOnWrite();
+      instance.clearObservedModel();
+      return this;
+    }
+    /**
+     * <pre>
+     * The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+     * on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+     * are never what a switch or a reopen takes (those use `model` and `effort`).
+     * </pre>
+     *
+     * <code>string observed_model = 56 [json_name = "observedModel"];</code>
+     * @param value The bytes for observedModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setObservedModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setObservedModelBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+     * @return The observedEffort.
+     */
+    @java.lang.Override
+    public java.lang.String getObservedEffort() {
+      return instance.getObservedEffort();
+    }
+    /**
+     * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+     * @return The bytes for observedEffort.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getObservedEffortBytes() {
+      return instance.getObservedEffortBytes();
+    }
+    /**
+     * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+     * @param value The observedEffort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setObservedEffort(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setObservedEffort(value);
+      return this;
+    }
+    /**
+     * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearObservedEffort() {
+      copyOnWrite();
+      instance.clearObservedEffort();
+      return this;
+    }
+    /**
+     * <code>string observed_effort = 57 [json_name = "observedEffort"];</code>
+     * @param value The bytes for observedEffort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setObservedEffortBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setObservedEffortBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -6797,16 +7051,18 @@ public  final class Agent extends
             "remoteId_",
             "launchArgs_",
             "security_",
+            "observedModel_",
+            "observedEffort_",
           };
           java.lang.String info =
-              "\u00007\u0000\u0001\u000177\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u00009\u0000\u0001\u000199\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u0007";
+              "7\u00078\u02089\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

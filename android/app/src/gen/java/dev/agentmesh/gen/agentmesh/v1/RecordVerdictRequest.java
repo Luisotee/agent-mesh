@@ -17,6 +17,7 @@ public  final class RecordVerdictRequest extends
   private RecordVerdictRequest() {
     pr_ = "";
     reviewer_ = "";
+    ask_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -70,7 +71,7 @@ public  final class RecordVerdictRequest extends
   private java.lang.String pr_;
   /**
    * <pre>
-   * The pull request (URL or number) of the round.
+   * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
    * </pre>
    *
    * <code>string pr = 2 [json_name = "pr"];</code>
@@ -82,7 +83,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The pull request (URL or number) of the round.
+   * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
    * </pre>
    *
    * <code>string pr = 2 [json_name = "pr"];</code>
@@ -95,7 +96,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The pull request (URL or number) of the round.
+   * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
    * </pre>
    *
    * <code>string pr = 2 [json_name = "pr"];</code>
@@ -109,7 +110,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The pull request (URL or number) of the round.
+   * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
    * </pre>
    *
    * <code>string pr = 2 [json_name = "pr"];</code>
@@ -120,7 +121,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The pull request (URL or number) of the round.
+   * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
    * </pre>
    *
    * <code>string pr = 2 [json_name = "pr"];</code>
@@ -137,7 +138,7 @@ public  final class RecordVerdictRequest extends
   private java.lang.String reviewer_;
   /**
    * <pre>
-   * The reviewer, by name.
+   * The reviewer, by name. Required with `pr`; left out with `ask`.
    * </pre>
    *
    * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -149,7 +150,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The reviewer, by name.
+   * The reviewer, by name. Required with `pr`; left out with `ask`.
    * </pre>
    *
    * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -162,7 +163,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The reviewer, by name.
+   * The reviewer, by name. Required with `pr`; left out with `ask`.
    * </pre>
    *
    * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -176,7 +177,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The reviewer, by name.
+   * The reviewer, by name. Required with `pr`; left out with `ask`.
    * </pre>
    *
    * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -187,7 +188,7 @@ public  final class RecordVerdictRequest extends
   }
   /**
    * <pre>
-   * The reviewer, by name.
+   * The reviewer, by name. Required with `pr`; left out with `ask`.
    * </pre>
    *
    * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -345,6 +346,88 @@ public  final class RecordVerdictRequest extends
     declinedBlocking_ = 0;
   }
 
+  public static final int ASK_FIELD_NUMBER = 9;
+  private java.lang.String ask_;
+  /**
+   * <pre>
+   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+   * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+   * `mesh cost` under the askers' own table.
+   * </pre>
+   *
+   * <code>string ask = 9 [json_name = "ask"];</code>
+   * @return The ask.
+   */
+  @java.lang.Override
+  public java.lang.String getAsk() {
+    return ask_;
+  }
+  /**
+   * <pre>
+   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+   * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+   * `mesh cost` under the askers' own table.
+   * </pre>
+   *
+   * <code>string ask = 9 [json_name = "ask"];</code>
+   * @return The bytes for ask.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAskBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(ask_);
+  }
+  /**
+   * <pre>
+   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+   * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+   * `mesh cost` under the askers' own table.
+   * </pre>
+   *
+   * <code>string ask = 9 [json_name = "ask"];</code>
+   * @param value The ask to set.
+   */
+  private void setAsk(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    ask_ = value;
+  }
+  /**
+   * <pre>
+   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+   * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+   * `mesh cost` under the askers' own table.
+   * </pre>
+   *
+   * <code>string ask = 9 [json_name = "ask"];</code>
+   */
+  private void clearAsk() {
+
+    ask_ = getDefaultInstance().getAsk();
+  }
+  /**
+   * <pre>
+   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+   * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+   * `mesh cost` under the askers' own table.
+   * </pre>
+   *
+   * <code>string ask = 9 [json_name = "ask"];</code>
+   * @param value The bytes for ask to set.
+   */
+  private void setAskBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ask_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RecordVerdictRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -491,7 +574,7 @@ public  final class RecordVerdictRequest extends
 
     /**
      * <pre>
-     * The pull request (URL or number) of the round.
+     * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
      * </pre>
      *
      * <code>string pr = 2 [json_name = "pr"];</code>
@@ -503,7 +586,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The pull request (URL or number) of the round.
+     * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
      * </pre>
      *
      * <code>string pr = 2 [json_name = "pr"];</code>
@@ -516,7 +599,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The pull request (URL or number) of the round.
+     * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
      * </pre>
      *
      * <code>string pr = 2 [json_name = "pr"];</code>
@@ -531,7 +614,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The pull request (URL or number) of the round.
+     * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
      * </pre>
      *
      * <code>string pr = 2 [json_name = "pr"];</code>
@@ -544,7 +627,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The pull request (URL or number) of the round.
+     * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
      * </pre>
      *
      * <code>string pr = 2 [json_name = "pr"];</code>
@@ -560,7 +643,7 @@ public  final class RecordVerdictRequest extends
 
     /**
      * <pre>
-     * The reviewer, by name.
+     * The reviewer, by name. Required with `pr`; left out with `ask`.
      * </pre>
      *
      * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -572,7 +655,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The reviewer, by name.
+     * The reviewer, by name. Required with `pr`; left out with `ask`.
      * </pre>
      *
      * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -585,7 +668,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The reviewer, by name.
+     * The reviewer, by name. Required with `pr`; left out with `ask`.
      * </pre>
      *
      * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -600,7 +683,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The reviewer, by name.
+     * The reviewer, by name. Required with `pr`; left out with `ask`.
      * </pre>
      *
      * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -613,7 +696,7 @@ public  final class RecordVerdictRequest extends
     }
     /**
      * <pre>
-     * The reviewer, by name.
+     * The reviewer, by name. Required with `pr`; left out with `ask`.
      * </pre>
      *
      * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -782,6 +865,90 @@ public  final class RecordVerdictRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+     * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+     * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+     * `mesh cost` under the askers' own table.
+     * </pre>
+     *
+     * <code>string ask = 9 [json_name = "ask"];</code>
+     * @return The ask.
+     */
+    @java.lang.Override
+    public java.lang.String getAsk() {
+      return instance.getAsk();
+    }
+    /**
+     * <pre>
+     * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+     * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+     * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+     * `mesh cost` under the askers' own table.
+     * </pre>
+     *
+     * <code>string ask = 9 [json_name = "ask"];</code>
+     * @return The bytes for ask.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAskBytes() {
+      return instance.getAskBytes();
+    }
+    /**
+     * <pre>
+     * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+     * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+     * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+     * `mesh cost` under the askers' own table.
+     * </pre>
+     *
+     * <code>string ask = 9 [json_name = "ask"];</code>
+     * @param value The ask to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAsk(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAsk(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+     * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+     * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+     * `mesh cost` under the askers' own table.
+     * </pre>
+     *
+     * <code>string ask = 9 [json_name = "ask"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAsk() {
+      copyOnWrite();
+      instance.clearAsk();
+      return this;
+    }
+    /**
+     * <pre>
+     * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+     * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+     * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+     * `mesh cost` under the askers' own table.
+     * </pre>
+     *
+     * <code>string ask = 9 [json_name = "ask"];</code>
+     * @param value The bytes for ask to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAskBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RecordVerdictRequest)
   }
   @java.lang.Override
@@ -807,10 +974,11 @@ public  final class RecordVerdictRequest extends
             "disagree_",
             "blocking_",
             "declinedBlocking_",
+            "ask_",
           };
           java.lang.String info =
-              "\u0000\b\u0000\u0001\u0001\b\b\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0004\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0004\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
