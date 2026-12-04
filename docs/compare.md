@@ -21,7 +21,7 @@ The README has the same comparison as a feature table with check marks; this pag
 - **Plans come first, and a person or the root approves them** before anything is edited; the same agent then keeps its conversation through the PR and the fixes, and can be reopened in a later run.
 - **Reviews by another vendor.** A PR is reviewed by an agent of a different model family than its author, and a risky one by a relay of three.
 - **Messages are stored before an agent is woken**, so a report is never lost to a busy terminal ([`docs/design.md`](design.md), "Alternatives considered", has what we learned from Gas Town, Rove, Cyclops and others).
-- **Found in none of the others' repos:** meeting recording interpreted by an agent, a knowledge store of your servers with secrets agents use but never read (Paradev has a vault and a host inventory, split; Paseo a host inventory whose stored credentials agents use but cannot read back), and a quota reserve that holds new work back before a window is spent. Cost tracking, per-role model tiers, agent messaging, schedules and adopting your session as the lead each exist in one or more of them (the table says which).
+- **Found in none of the others' repos:** meeting recording interpreted by an agent, a knowledge store of your servers with secrets agents use but never read (Paradev has a vault and a host inventory, split; Paseo a host inventory whose stored credentials agents use but cannot read back), and a quota reserve that holds new work back before a window is spent. Cost tracking, per-role model tiers, agent messaging, schedules and adopting your session as the lead (for agent-mesh, a Claude Code session) each exist in one or more of them (the table says which).
 - **One subscription per vendor is respected:** a quota reserve per CLI, models moved on a limit, and cheaper CLIs for the typing (see the [guide](guide.md#who-decides-autonomy-modes-and-quota)).
 
 ## Where the others are ahead
@@ -29,7 +29,7 @@ The README has the same comparison as a feature table with check marks; this pag
 - **More agent CLIs.** Paseo, Emdash, Paradev, Vibe Kanban and Gas Town list Codex, Cursor and others that agent-mesh does not run.
 - **More platforms.** Emdash and Paradev ship macOS builds; agent-mesh's daemon is Linux and WSL only.
 - **Phone apps in the stores.** Orca and Paseo list iOS and Android apps; agent-mesh has an Android APK and no iOS app.
-- **A fuller workbench in one window:** a built-in browser and inline diff comments (Paseo, Orca, Paradev, Vibe Kanban), an editor (Paseo), and tickets from Linear, GitHub or Jira (Orca, Emdash, Paradev, Vibe Kanban). agent-mesh shows diffs and PRs but leaves the editing to your editor ("Open in editor") and has no ticket integration.
+- **A fuller workbench in one window:** a built-in browser and inline diff comments (Paseo, Orca, Paradev, Vibe Kanban), an editor (Paseo's README lists one; Orca calls itself an agent IDE), and tickets from Linear, GitHub or Jira (Orca, Emdash, Paradev, Vibe Kanban). agent-mesh shows diffs and PRs but leaves the editing to your editor ("Open in editor") and has no ticket integration.
 - **Licence.** Every project above is MIT or Apache 2.0; agent-mesh is [noncommercial](../LICENSE).
 
 ## Also considered
