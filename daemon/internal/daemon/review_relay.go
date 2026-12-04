@@ -39,7 +39,12 @@ type relayJob struct {
 	since string
 	reuse *v1.Ask
 	pick  *reviewerPick // the reviewer and model the step chose (relayStep)
-	notes []string      // what the answer tells the root about the choice (a slot's model that is the author's own family, an entry that failed)
+	// alts are the later entries of the slot that could start (installed, free, not held, not at a reserve): when the
+	// chosen reviewer cannot be started (its spawn is refused), the next of them is tried, and the step fails only when
+	// the whole slot is used up (reviewRoundOf).
+	alts  []reviewerPick
+	skips []string // why the entries that could not even be picked were passed by, named in a failure
+	notes []string // what the answer tells the root about the choice (a slot's model that is the author's own family, an entry that failed)
 }
 
 // relayStepsOf are a relay's asks on a PR in this run, oldest first.
@@ -169,9 +174,13 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if err != nil {
 		return nil, err
 	}
-	pick, notes, why := d.relaySlotPick(r, actor.RunId, slot, failed, cm.Tier, top, off)
-	if pick.Kind == "" && len(failed) > 0 { // every entry ran without a report: the first that can start tries again
-		pick, notes, why = d.relaySlotPick(r, actor.RunId, slot, nil, cm.Tier, top, off)
+	cands, notes, why := d.relayCandidates(r, actor.RunId, slot, failed, cm.Tier, top, off)
+	if len(cands) == 0 && len(failed) > 0 { // every entry ran without a report: the first that can start tries again
+		cands, notes, why = d.relayCandidates(r, actor.RunId, slot, nil, cm.Tier, top, off)
+	}
+	var pick reviewerPick
+	if len(cands) > 0 {
+		pick, job.alts, job.skips = cands[0], cands[1:], why
 	}
 	step := fmt.Sprintf("relay step %d", job.step)
 	if pick.Kind == "" && relayKey == "review.relay.security" && len(slot) > 0 && strings.HasPrefix(slot[0], "claude") && d.installed("claude") {
@@ -205,6 +214,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	job.notes = notes
 	job.pick = &pick
+	job.skips = why
 	cm.Reviewers = pick.Kind
 	if note != "" {
 		if body != "" {
@@ -259,6 +269,29 @@ func (d *Daemon) relaySlot(r store.Reader, key string, step int) ([]string, erro
 		}
 	}
 	return out, nil
+}
+
+// relayCandidates are the entries of a slot that can review now, in the slot's order: each one is judged alone (relaySlotPick
+// of a one-entry slot), so an entry that cannot start (not installed, held, at a reserve or quota stop) is passed by with
+// its reason and the next one is looked at, and every entry that can is kept as a fallback for the one before it, in case
+// its spawn is refused after all. why names each entry that could not be picked, and notes, when the first candidate
+// was not the slot's first entry, says what it replaced.
+func (d *Daemon) relayCandidates(r store.Reader, runID string, slot []string, failed []reviewerPick, tier, top, off string) (picks []reviewerPick, notes, why []string) {
+	for _, e := range slot {
+		p, _, w := d.relaySlotPick(r, runID, []string{e}, failed, tier, top, off)
+		if p.Kind == "" {
+			if len(w) == 0 {
+				w = []string{e + " has no model to start on"}
+			}
+			why = append(why, w...)
+			continue
+		}
+		if len(picks) == 0 && len(why) > 0 {
+			notes = append(notes, "relay slot: "+strings.Join(why, "; ")+": takes "+e)
+		}
+		picks = append(picks, p)
+	}
+	return picks, notes, why
 }
 
 // relaySlotPick is the first entry of a slot that can review now: its CLI is installed and not held, the model it names

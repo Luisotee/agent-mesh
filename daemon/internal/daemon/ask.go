@@ -646,8 +646,26 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	}
 	narrow := narrowSince(ctx, top, since, pr.Head)
 	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
-		return d.startReviewer(ctx, actor, reviewJob{kind: picks[i].Kind, model: picks[i].Model, family: picks[i].Family, pin: picks[i].pinned, tag: tags[i], pr: pr, top: top, level: level, effort: m.Effort, relay: relay != nil,
-			tier: m.Tier, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta})
+		job := func(p reviewerPick, tag string) reviewJob {
+			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: m.Effort, relay: relay != nil,
+				tier: m.Tier, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
+		}
+		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
+		if agent != nil || relay == nil || len(relay.alts) == 0 {
+			return member, agent, note
+		}
+		// A relay step whose chosen entry could not be started (its spawn or reserve refused it) goes on to the slot's next
+		// entry that can, and fails only when the whole slot is used up, naming each entry's reason.
+		reasons := []string{fmt.Sprintf("%s: %s", member.Name, member.Line)}
+		for n, alt := range relay.alts {
+			am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d", alt.Kind, n+1)))
+			if aa != nil {
+				return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the slot's next entry took the step)")
+			}
+			reasons = append(reasons, fmt.Sprintf("%s: %s", am.Name, am.Line))
+		}
+		member.Line += "; every entry of the slot failed: " + strings.Join(append(reasons, relay.skips...), "; ")
+		return member, nil, note
 	}, func(r store.Reader, a *v1.Ask) string { return d.roundsHint(r, a, false) },
 		func(r store.Reader) error {
 			if relay != nil {
