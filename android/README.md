@@ -125,3 +125,10 @@ There is no emulator run: Compose screens run on the JVM under Robolectric. Maes
 5. Put the phone back: `adb reverse --remove-all`, `adb uninstall dev.agentmesh.android.debug`, the old screen timeout, and `touch <dir>/release`.
 
 `scripts/promo.py docs/media` (root `scripts/`) frames the desktop and Android pictures into `docs/media/promo/`.
+
+`docs/media/android.webp` is a real screen recording of the same run, and `docs/media/cli.webp` a real shell session against it. Both come from the held session of step 2 (before `touch <dir>/release`; the debug app is installed and paired as above):
+
+- **Phone:** `adb shell screenrecord --size 720x1560 --bit-rate 3000000 --time-limit 45 /sdcard/x.mp4` in the background, then drive the flow with `adb shell input tap/swipe/text` (find a button with `adb exec-out uiautomator dump /dev/tty`: the plan row, "What should change?", "Request changes", the run's card). Wait for `screenrecord` to end before `adb pull` (an early pull has no `moov` atom). Make frames with `uvx --from imageio-ffmpeg` (its bundled ffmpeg: `ffmpeg -i x.mp4 -vf fps=5 %03d.png`), crop the status and navigation bars (`crop=720:1400:0:70`), write them to `<out>/frames/phone/` with a `clips.json` (`{"durations": [200, …], "poster": 36, "width": 400, "maxhold": 700}`), and run `uv run --no-project --with pillow python scripts/clips.py <out>`. A plan the app approved is gone: send a new one as the worker (`AGENT_MESH_TOKEN` from `<state>/agents/<id>/token`, `mesh inbox` first if it has an unread answer). The debug app's Approve needs an execution tier on this throwaway run (a tier error shows), so the clip uses Request changes.
+- **Terminal:** `uv run --no-project --with pillow --with pyte python scripts/termclip.py <out> <hold dir>` types real `mesh` commands into a real bash against the held host and renders its screen to `<out>/frames/cli/`.
+- Then `scripts/clips.py <out>` writes the WebP files; copy them to `docs/media/`. Each stays under 1.5 MB. Check every frame for anything real (the status bar is cropped; nothing else of the phone shows).
+
