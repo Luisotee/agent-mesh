@@ -167,7 +167,7 @@ func (d *Daemon) holdSecurityStep(ctx context.Context, actor *v1.Actor, pr *prIn
 	}
 	question := fmt.Sprintf("[mesh hold] PR #%d of %s is risky and security-sensitive, so its %s must run on Claude, and Claude cannot now: %s. "+
 		"%s, so the step is held. Postpone it until Claude's quota returns, or decide otherwise (`mesh reserve off` for this run lets Claude run past its reserve; "+
-		"or the PR is no longer marked security-sensitive).", pr.Number, repo, step, why, fallback)
+		"or take the repo out of `review.security.repos`, which ends the security requirement for it).", pr.Number, repo, step, why, fallback)
 	if root != nil {
 		var told *v1.Message
 		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
@@ -232,7 +232,7 @@ func (d *Daemon) claudeBlocked(ctx context.Context, r store.Reader, runID string
 		return "" // not a wait that ends: a host with no Claude is not held (the caller says so)
 	}
 	if until, _, err := r.ModelHold("claude", holdAll, d.now()); err == nil && !until.IsZero() {
-		return "Claude is at its usage limit until " + until.UTC().Format("2006-01-02T15:04:05Z")
+		return "Claude is at its usage limit until " + until.Local().Format("2006-01-02 15:04 -0700")
 	}
 	if err := d.ReserveGuard(ctx, r, runID, "claude", "", "", "the security review", true); err != nil {
 		return firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: "))
