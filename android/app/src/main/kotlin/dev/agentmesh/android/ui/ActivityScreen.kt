@@ -43,7 +43,7 @@ data class ActivityRow(val hostId: String, val hostName: String, val item: Activ
 val ACTIVITY_KINDS = mapOf(
     "input" to "Needs you", "plan" to "Plan", "question" to "Question", "report" to "Report", "failed" to "Failed", "exited" to "Exited",
     "limited" to "Usage limit", "error" to "Error", "finished" to "Finished", "ready" to "Ready to merge",
-    "guidance" to "Guidance changed", "answered" to "Answered you",
+    "guidance" to "Guidance or knowledge changed", "answered" to "Answered you",
 )
 
 /** The rows of every host, newest first (by the host's clock, then the event's number). */

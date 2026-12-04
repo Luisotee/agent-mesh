@@ -490,7 +490,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				}
 			}
 		} else {
-			to, err = d.FindAgent(r, actor, req.Msg.To)
+			to, err = d.resolveSendTarget(r, actor, req.Msg.To)
 		}
 		if to != nil && err == nil {
 			// Whatever the message is and whoever it is for (a root too): it may resume or reopen the agent, which
@@ -548,7 +548,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		// A stopped asker or reviewer that this task makes a worker (takeChange, in the write below) gets the
 		// worktree a worker gets: recreated if StopRun removed it, moved off a finished PR's branch.
 		isTask := req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK
-		if cand, cerr := d.FindAgent(r, actor, to); to != "" && cerr == nil && stopped(cand) &&
+		if cand, cerr := d.resolveSendTarget(r, actor, to); to != "" && cerr == nil && stopped(cand) &&
 			(!adapter.ReadOnly(cand.Role) || isTask && d.becomesWorker(r, cand, req.Msg.Body)) &&
 			(cand.Role != v1.AgentRole_AGENT_ROLE_ROOT || d.ownWorktree(cand)) &&
 			cand.Worktree != "" && cand.Repo != "" &&
@@ -625,7 +625,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			if to, err = d.getAgent(t.Reader, id); err != nil {
 				return err
 			}
-		} else if to, err = d.FindAgent(t.Reader, actor, req.Msg.To); err != nil {
+		} else if to, err = d.resolveSendTarget(t.Reader, actor, req.Msg.To); err != nil {
 			return err
 		}
 		// A peer's agent asked by a caller other than its parent answers that caller from now on (startPeer): the
@@ -641,6 +641,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 			movedFrom, to.ParentId = to.ParentId, id
 		}
+		var cross bool         // a message to an agent of another run (checkSendScope)
 		var asked *collectRef  // the round this report answers, when it is a member's
 		var reporter *v1.Agent // the sender, when it is an agent reporting `done` to its parent (a single reviewer's answer is recorded)
 		var reTask string      // the task this report answers (a report to the sender's parent)
@@ -657,8 +658,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					reporter = self
 				}
 			}
-			if to.Id != self.ParentId && to.ParentId != self.Id && to.Id != self.PlannerId && to.Id != self.ExecutorId {
-				return denied("an agent sends only to its parent, its children, its planner or its executor; %s is none", to.Name)
+			if cross, err = d.checkSendScope(t.Reader, self, to, req.Msg); err != nil {
+				return err
 			}
 			// A report to its parent sent while a task or answer is unread would answer instructions the agent hasn't
 			// read (a question to its own child is not a report).
@@ -744,7 +745,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		}
-		if !stopped(to) && !replan { // a follow-up round for a finished Claude worker: compacted before the message rings (a re-plan asks for none: it enters planning with its context, and `compact.*` applies when its plan is approved)
+		if !stopped(to) && !replan && !cross { // a message from another run is no follow-up round; a follow-up round for a finished Claude worker: compacted before the message rings (a re-plan asks for none: it enters planning with its context, and `compact.*` applies when its plan is approved)
 			if err := d.requestFollowupCompaction(t, to, req.Msg.Type, req.Msg.Body); err != nil {
 				return err
 			}
@@ -846,6 +847,11 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			self, serr := t.Reader.GetAgent(actor.Id)
 			if !IsAgent(actor.Class) || serr != nil || self.ParentId == "" || to.Id != self.ParentId {
 				return invalid("until only applies to a wait to your own parent (mesh send parent --type wait --until 45m)")
+			}
+		}
+		if cross {
+			if err := d.takeCrossRunSlot(actor.Id, t.Now()); err != nil {
+				return err
 			}
 		}
 		msg := &v1.Message{Id: ids.New("m", 10), RunId: to.RunId, From: actor, ToId: to.Id, ToName: to.Name,
