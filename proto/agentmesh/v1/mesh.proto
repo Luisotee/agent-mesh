@@ -313,7 +313,10 @@ service MeshService {
     };
   }
 
-  // Store a message for an agent and ring its doorbell. An agent sends only to its parent or its children.
+  // Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
+  // executor; a root also starts a conversation with any agent of another open run of this host (a question, an answer
+  // or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
+  // it. A device sends to any agent.
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse) {
     option (action) = {
       actors: [
@@ -1091,6 +1094,37 @@ service MeshService {
     };
   }
 
+  // What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
+  // caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
+  // size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
+  rpc Disk(DiskRequest) returns (DiskResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "disk"
+      summary: "Show what agent-mesh uses on the disk, by part (--plan: what housekeeping would remove)"
+    };
+  }
+
+  // Run every disk housekeeping rule once now (the hourly pass does the same): old backups, retired agents' folders, idle
+  // worktrees' dependency folders, orphan worktrees, the Go cache over its cap, the audit cache, the bin/mesh leftovers. It
+  // never removes uncommitted or unpushed work, a live agent's files or an open run's. Answers what went and what stayed.
+  rpc RunHousekeeping(RunHousekeepingRequest) returns (RunHousekeepingResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "housekeeping"
+      summary: "Run the disk housekeeping rules now"
+    };
+  }
+
   // Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
   rpc SetReserve(SetReserveRequest) returns (SetReserveResponse) {
     option (action) = {
@@ -1118,12 +1152,14 @@ service MeshService {
   }
 
   // Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
-  // again; a round of reviewers is collected into one answers file and one message to you.
+  // again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
+  // run it names (`run`): the answer goes to that run's lead.
   rpc Ask(AskRequest) returns (AskResponse) {
     option (action) = {
       actors: [
         ACTOR_CLASS_ROOT,
-        ACTOR_CLASS_WORKER
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE
       ]
       write: true
       cli: "ask"
@@ -1441,10 +1477,11 @@ service MeshService {
     };
   }
 
-  // Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+  // Add or replace a host in the knowledge store (on the home host, through the link when it is another). A root or
+  // worker that may be told the store may write it, as an agent: the entry shows who, and it reads as data to others.
   rpc SetKnowledgeHost(SetKnowledgeHostRequest) returns (SetKnowledgeHostResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "knowledge-host-set"
       summary: "Add or replace a host in the knowledge store"
@@ -1463,16 +1500,15 @@ service MeshService {
 
   rpc DeleteKnowledgeHost(DeleteKnowledgeHostRequest) returns (DeleteKnowledgeHostResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "knowledge-host-rm"
       summary: "Remove a host from the knowledge store"
     };
   }
 
-  // Add or replace a note in the knowledge store.
-  // A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
-  // (`knowledgeCaller`); every other note is the user's or the setup agent's.
+  // Add or replace a note in the knowledge store. A root or worker that may be told the store may write it (see
+  // SetKnowledgeHost); an `audit-<host>` note is held to a smaller size.
   rpc SetKnowledgeNote(SetKnowledgeNoteRequest) returns (SetKnowledgeNoteResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
@@ -1484,10 +1520,35 @@ service MeshService {
 
   rpc DeleteKnowledgeNote(DeleteKnowledgeNoteRequest) returns (DeleteKnowledgeNoteResponse) {
     option (action) = {
-      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_WORKER, ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
       write: true
       cli: "knowledge-note-rm"
       summary: "Remove a note from the knowledge store"
+    };
+  }
+
+  // The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
+  rpc KnowledgeLog(KnowledgeLogRequest) returns (KnowledgeLogResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "knowledge-log"
+      summary: "Show who changed a knowledge host or note, and what"
+    };
+  }
+
+  // Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+  rpc RevertKnowledge(RevertKnowledgeRequest) returns (RevertKnowledgeResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE, ACTOR_CLASS_HOST]
+      write: true
+      cli: "knowledge-revert"
+      summary: "Put a knowledge host or note back as an earlier version had it"
     };
   }
 
@@ -3400,6 +3461,69 @@ message WorktreeOutcome {
   bool branch_kept = 5;
   // Why a worktree or branch stayed.
   string reason = 6;
+}
+
+message DiskRequest {
+  // Also run every housekeeping rule as a dry run and list what it would remove (`items`).
+  bool plan = 1;
+}
+
+// One part of what agent-mesh keeps on the disk.
+message DiskPart {
+  // A short name: "state database", "database backups", "agents", "runs", "worktrees", "peers", "go build cache", ...
+  string name = 1;
+  string path = 2;
+  int64 bytes = 3;
+  // What the daemon does with it: "trimmed by housekeeping", "reported only (shared with your other projects)", ...
+  string note = 4;
+  // True for a store shared with the user's other projects (pnpm, gradle, playwright): reported, never deleted from, and not
+  // counted in `owned_bytes`.
+  bool shared = 5;
+}
+
+// A run's worktrees folder, by run.
+message DiskRun {
+  string run_id = 1;
+  string title = 2;
+  // "open", "closed", or "none" (no run of the host has this id: a deleted run's leftovers).
+  string status = 3;
+  int64 bytes = 4;
+}
+
+// One thing a housekeeping rule removes (or would) or keeps, with its size.
+message HousekeepingItem {
+  // The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+  string rule = 1;
+  string path = 2;
+  int64 bytes = 3;
+  // "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
+  string action = 4;
+  string reason = 5;
+}
+
+message DiskResponse {
+  repeated DiskPart parts = 1;
+  repeated DiskRun runs = 2;
+  // Filled with `plan`: what each rule would remove and what it keeps.
+  repeated HousekeepingItem items = 3;
+  // Total of `parts` that agent-mesh owns (not the shared caches).
+  int64 owned_bytes = 4;
+  // Used share of the disk that holds the state, 0 to 100.
+  double disk_used_percent = 5;
+  // `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+  // pass, never what decides to remove something); 0 when none is set.
+  int64 budget_bytes = 6;
+}
+
+message RunHousekeepingRequest {
+  RequestMeta meta = 1;
+}
+
+message RunHousekeepingResponse {
+  repeated HousekeepingItem items = 1;
+  // Bytes freed per rule.
+  map<string, int64> freed = 2;
+  int64 freed_bytes = 3;
 }
 
 message GetUsageRequest {

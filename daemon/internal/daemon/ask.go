@@ -33,7 +33,19 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
 	if !IsAgent(actor.Class) {
-		return nil, denied("an ask answers to an agent: start the agent with `mesh spawn`")
+		// A device (the user's CLI or app) asks peers in a run it names: the ask is made as that run's lead, which the
+		// answer goes to.
+		if actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE || m.Peers == "" {
+			return nil, denied("an ask answers to an agent: a device asks peers (`mesh ask --peers <names> --run <run>`), and starts any other agent with `mesh spawn`")
+		}
+		lead, err := d.leadForDeviceAsk(d.store.Read(ctx), m.Run)
+		if err != nil {
+			return nil, err
+		}
+		actor = &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: lead.Id, Name: lead.Name, RunId: lead.RunId}
+		ctx = auth.WithActor(ctx, actor)
+	} else if m.Run != "" {
+		return nil, invalid("run is for a device: an agent asks in its own run")
 	}
 	if mid := m.Meta.GetMutationId(); mid != "" {
 		if proc, resp, err := d.store.Read(ctx).Mutation(actor.Id, mid); err == nil && proc == agentmeshv1connect.MeshServiceAskProcedure {

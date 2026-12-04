@@ -282,4 +282,29 @@ public interface KnowledgeHostOrBuilder extends
    */
   com.google.protobuf.ByteString
       getSudoSecretBytes();
+
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+   * @return Whether the updatedBy field is set.
+   */
+  boolean hasUpdatedBy();
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry host --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 15 [json_name = "updatedBy"];</code>
+   * @return The updatedBy.
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getUpdatedBy();
+
+  /**
+   * <code>int32 version = 16 [json_name = "version"];</code>
+   * @return The version.
+   */
+  int getVersion();
 }

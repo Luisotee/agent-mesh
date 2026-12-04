@@ -327,7 +327,10 @@ public class MeshServiceClient(
 
 
   /**
-   *  Store a message for an agent and ring its doorbell. An agent sends only to its parent or its children.
+   *  Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
+   *  executor; a root also starts a conversation with any agent of another open run of this host (a question, an answer
+   *  or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
+   *  it. A device sends to any agent.
    */
   override suspend fun sendMessage(request: SendMessageRequest, headers: Headers): ResponseMessage<SendMessageResponse> = client.unary(
     request,
@@ -1288,6 +1291,40 @@ public class MeshServiceClient(
 
 
   /**
+   *  What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
+   *  caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
+   *  size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
+   */
+  override suspend fun disk(request: DiskRequest, headers: Headers): ResponseMessage<DiskResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/Disk",
+      dev.agentmesh.gen.agentmesh.v1.DiskRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DiskResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Run every disk housekeeping rule once now (the hourly pass does the same): old backups, retired agents' folders, idle
+   *  worktrees' dependency folders, orphan worktrees, the Go cache over its cap, the audit cache, the bin/mesh leftovers. It
+   *  never removes uncommitted or unpushed work, a live agent's files or an open run's. Answers what went and what stayed.
+   */
+  override suspend fun runHousekeeping(request: RunHousekeepingRequest, headers: Headers): ResponseMessage<RunHousekeepingResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RunHousekeeping",
+      dev.agentmesh.gen.agentmesh.v1.RunHousekeepingRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RunHousekeepingResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
    */
   override suspend fun setReserve(request: SetReserveRequest, headers: Headers): ResponseMessage<SetReserveResponse> = client.unary(
@@ -1319,7 +1356,8 @@ public class MeshServiceClient(
 
   /**
    *  Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
-   *  again; a round of reviewers is collected into one answers file and one message to you.
+   *  again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
+   *  run it names (`run`): the answer goes to that run's lead.
    */
   override suspend fun ask(request: AskRequest, headers: Headers): ResponseMessage<AskResponse> = client.unary(
     request,
@@ -1726,7 +1764,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+   *  Add or replace a host in the knowledge store (on the home host, through the link when it is another). A root or
+   *  worker that may be told the store may write it, as an agent: the entry shows who, and it reads as data to others.
    */
   override suspend fun setKnowledgeHost(request: SetKnowledgeHostRequest, headers: Headers): ResponseMessage<SetKnowledgeHostResponse> = client.unary(
     request,
@@ -1768,9 +1807,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Add or replace a note in the knowledge store.
-   *  A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
-   *  (`knowledgeCaller`); every other note is the user's or the setup agent's.
+   *  Add or replace a note in the knowledge store. A root or worker that may be told the store may write it (see
+   *  SetKnowledgeHost); an `audit-<host>` note is held to a smaller size.
    */
   override suspend fun setKnowledgeNote(request: SetKnowledgeNoteRequest, headers: Headers): ResponseMessage<SetKnowledgeNoteResponse> = client.unary(
     request,
@@ -1791,6 +1829,36 @@ public class MeshServiceClient(
     "agentmesh.v1.MeshService/DeleteKnowledgeNote",
       dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest::class,
       dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
+   */
+  override suspend fun knowledgeLog(request: KnowledgeLogRequest, headers: Headers): ResponseMessage<KnowledgeLogResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/KnowledgeLog",
+      dev.agentmesh.gen.agentmesh.v1.KnowledgeLogRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.KnowledgeLogResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+   */
+  override suspend fun revertKnowledge(request: RevertKnowledgeRequest, headers: Headers): ResponseMessage<RevertKnowledgeResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RevertKnowledge",
+      dev.agentmesh.gen.agentmesh.v1.RevertKnowledgeRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RevertKnowledgeResponse::class,
       StreamType.UNARY,
     ),
   )

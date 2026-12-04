@@ -889,7 +889,7 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 	}
 	actor := auth.ActorFrom(ctx)
 	r := d.store.Read(ctx)
-	to, err := d.FindAgent(r, actor, m.To)
+	to, err := d.resolveSendTarget(r, actor, m.To)
 	if err != nil || to.RemoteId == "" {
 		return nil, false, nil
 	}
@@ -903,8 +903,8 @@ func (d *Daemon) forwardRemote(ctx context.Context, m *v1.SendMessageRequest) (*
 		if err != nil {
 			return nil, true, err
 		}
-		if to.Id != self.ParentId && to.ParentId != self.Id && to.Id != self.PlannerId && to.Id != self.ExecutorId {
-			return nil, true, denied("an agent sends only to its parent, its children, its planner or its executor; %s is none", to.Name)
+		if _, err := d.checkSendScope(r, self, to, m); err != nil {
+			return nil, true, err
 		}
 		if m.Plan || m.Tier != "" || m.Effort != "" {
 			if to.ParentId != self.Id {

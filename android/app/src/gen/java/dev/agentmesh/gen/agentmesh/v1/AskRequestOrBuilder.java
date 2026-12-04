@@ -425,4 +425,26 @@ public interface AskRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getQuestionBytes();
+
+  /**
+   * <pre>
+   * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * </pre>
+   *
+   * <code>string run = 23 [json_name = "run"];</code>
+   * @return The run.
+   */
+  java.lang.String getRun();
+  /**
+   * <pre>
+   * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
+   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * </pre>
+   *
+   * <code>string run = 23 [json_name = "run"];</code>
+   * @return The bytes for run.
+   */
+  com.google.protobuf.ByteString
+      getRunBytes();
 }

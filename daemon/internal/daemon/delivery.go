@@ -908,7 +908,11 @@ func writeDidNotHappen(err error) bool {
 // prompt keeps it.
 func Doorbell(msgs []*v1.Message, token string) string {
 	kind := func(m *v1.Message) string {
-		return strings.ToLower(strings.TrimPrefix(m.Type.String(), "MESSAGE_TYPE_")) + " from " + m.From.GetName()
+		s := strings.ToLower(strings.TrimPrefix(m.Type.String(), "MESSAGE_TYPE_")) + " from " + m.From.GetName()
+		if foreignMsg(m) {
+			s += " (another run, " + m.From.GetRunId() + ")" // names repeat across runs
+		}
+		return s
 	}
 	if len(msgs) == 1 {
 		return "📬 [mesh] " + kind(msgs[0]) + " (ref " + token + "): run `mesh inbox`"

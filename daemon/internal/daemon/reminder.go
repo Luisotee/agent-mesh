@@ -48,6 +48,9 @@ func currentTask(r store.Reader, a *v1.Agent) (task, answer *v1.Message, err err
 		return nil, nil, err
 	}
 	for _, m := range msgs {
+		if foreignMsg(m) {
+			continue // a message from another run is never this agent's task or the answer to it
+		}
 		switch m.Type {
 		case v1.MessageType_MESSAGE_TYPE_TASK:
 			task, answer = m, nil

@@ -14,9 +14,9 @@ You don't have to type the commands: agents use these skills on their own when a
 | `/delegate how does shop-api compute restockedAt, and is it ever null?` | A read-only agent in that repo answers. Ask it again later and it still has what it read. |
 | `/delegate send the review on shop-api#88 to the agent that made that PR` | That worker's conversation is reopened, with its research, and it updates the same PR. |
 
-### Let Claude direct cheaper models on your other subscriptions
+### Let a root direct cheaper models on your other subscriptions
 
-A root can hand the work to agy, so the planning and reviewing happen on Claude while the typing happens on Gemini, billed to your Google subscription:
+A root can hand the work to any CLI you have, for example the planning and reviewing on one vendor while the typing happens on another's cheaper plan, such as agy (Gemini) billed to your Google subscription:
 
 ```
 /delegate with agy: add tests for the date parser in shop-web and admin-web
@@ -87,7 +87,7 @@ What holds it together:
 - **One mode** (`budget`, `balanced`, `quality`; `mesh mode`) per run, per project or as the host default steers the models, review tiers and reviewer slots toward saving or quality.
 - **A quota reserve** per vendor: nothing new starts on a quota window once it is 90% used, a worker that hits a limit moves to the next model of its tier, and a Usage and cost screen (apps) or `mesh usage` / `mesh cost` shows the windows, their pace and what each run spent. Details: [configuration.md](configuration.md).
 - **You can step in at any time:** type into an agent's terminal or chat (what you type overrides), switch its model (`mesh switch`, the composer's model picker), send it back to planning in the same conversation (`mesh send --type task --plan`), interrupt a turn, or rewind a Claude conversation to before one of its prompts.
-- **Use your own Claude Code session as the root** with `mesh adopt`, instead of a root the daemon starts.
+- **Use your own Claude Code session as the root** with `mesh adopt`, instead of a root the daemon starts. A lead (adopted or not) can write to an agent of another run or project on the same machine, `mesh send <run>/<name> --type question --body …`; that agent's workers can only reply.
 
 ## What you see while it works
 
@@ -103,7 +103,7 @@ Idle agents don't hold your RAM. An agent that finished is closed after five min
 
 ## Voice and recordings
 
-Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server that speaks the OpenAI transcription API, such as a self-hosted faster-whisper or whisper.cpp; `transcribe.*` settings, the key kept in your knowledge store) and the audio is dropped. The apps' **Record** button records a meeting, a call or a note to yourself (your microphone as "Me" and, where the system can share it, the system audio as "Them": Windows desktops do, the Android app records the microphone only), transcribes it as it goes, and opens an agent on the transcript: the `interpret-recording` skill summarises it, lists the decisions and tasks, and gives feedback on an interview. The desktop and the Android app both record ([`daemon/README.md`](../daemon/README.md), "Voice and recordings").
+Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server that speaks the OpenAI transcription API, such as a self-hosted faster-whisper or whisper.cpp; `transcribe.*` settings, the key kept in your knowledge store) and the audio is dropped. The apps' **Record** button records a meeting, a call or a note to yourself (your microphone as "Me" and, where the system can share it, the system audio as "Them": Windows desktops do, the Android app records the microphone only), transcribes it as it goes, and opens an agent on the transcript: the `interpret-recording` skill summarises it, lists the decisions and tasks, and gives feedback on an interview. The agent opens in the project or super project the recording is about, picked from the transcript by a cheap model (the free OpenCode models first, then OpenCode Go, then agy, then Haiku last; a free model may read the transcript, and gets none of your guidance notes), on the usual `mid` model there; when nothing fits, or the pick fails (the apps say why), it opens in a scratch project on the cheap model, stays there, and you reopen the recording where it belongs (`recordings.scratch_model`, `recordings.pick_model`). The desktop and the Android app both record ([`daemon/README.md`](../daemon/README.md), "Voice and recordings").
 
 ## Schedules
 
