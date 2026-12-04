@@ -431,25 +431,19 @@ func (d *Daemon) hkPeerClones(ctx context.Context, apply bool) []*v1.Housekeepin
 		return nil
 	}
 	cutoff := d.now().Add(-time.Duration(days) * 24 * time.Hour)
+	dir := d.peersDir(r)
 	var items []*v1.HousekeepingItem
 	for _, p := range peers {
 		if ctx.Err() != nil {
 			break
 		}
-		if !p.Cloned || p.InClone || !pathExists(p.Repo) {
-			continue
-		}
-		used := p.Added.AsTime()
-		if p.Asked != nil && p.Asked.AsTime().After(used) {
-			used = p.Asked.AsTime()
-		}
-		if used.After(cutoff) {
+		if p.InClone || !pathExists(p.Repo) || peerUnusedSince(p).After(cutoff) {
 			continue
 		}
 		size := dirSize(ctx, p.Repo) + dirSize(ctx, p.Worktree)
-		why := ""
+		why := d.peerRemakeable(ctx, dir, p)
 		for _, a := range agents {
-			if peerOwns(a, p) && hasProcess(a) {
+			if why == "" && peerOwns(a, p) && hasProcess(a) {
 				why = "an asker is running (" + a.Name + ")"
 				break
 			}
@@ -494,7 +488,10 @@ func (d *Daemon) removePeerClone(ctx context.Context, p *v1.Peer) string {
 			}
 		}
 	}
-	if p.CloneUrl == "" {
+	if why := d.peerRemakeable(ctx, d.peersDir(d.store.Read(ctx)), p); why != "" {
+		return why
+	}
+	if p.CloneUrl == "" || !p.Cloned {
 		remote := p.GetUpstream().GetRemote()
 		if remote == "" {
 			remote = "origin"
@@ -503,7 +500,8 @@ func (d *Daemon) removePeerClone(ctx context.Context, p *v1.Peer) string {
 		if err != nil || url == "" {
 			return "where it was cloned from can't be read, so it could not be cloned again"
 		}
-		p.CloneUrl = url
+		// Recorded before anything is removed: the next ask makes the clone again from here, as the daemon's own.
+		p.CloneUrl, p.Cloned = url, true
 		if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutPeer(p) }); err != nil {
 			return "recording its source failed"
 		}
