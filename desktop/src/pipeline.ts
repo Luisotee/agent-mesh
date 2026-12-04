@@ -98,7 +98,7 @@ function afterBuild(pr: PullRequest): { at: number; word?: string } {
 function rowOf(a: OverviewAgent, repo: string): PipelineRow {
   const stage = STAGES[a.stage]
   const pr = prOf(a, stage)
-  const title = shortName({ name: a.name, repo })
+  const title = shortName({ name: a.name, repo, title: a.title })
   const base = { agentId: a.agentId, title, about: a.about, pr, needs: stage === 'needs' }
   const rank = STAGE_RANK[stage ?? 'none']
   const line = (...parts: string[]) => parts.map(firstLine).find(Boolean) ?? ''
