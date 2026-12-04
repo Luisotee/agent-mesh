@@ -286,6 +286,12 @@ export default {
             const s = sess(data.sessionID)
             s.child = isChild(data)
             if (!s.child && data.sessionID) {
+              // The event may not carry the parent (a subagent's session): the session's own record does.
+              try {
+                s.child = isChild(await ctx.session.get({ sessionID: data.sessionID }))
+              } catch {}
+            }
+            if (!s.child && data.sessionID) {
               current = data.sessionID // a new session takes the config's `default_agent` and `model`: nothing to apply
               publish()
             }
