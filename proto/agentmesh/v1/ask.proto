@@ -304,6 +304,9 @@ message Peer {
   // It works in the clone's own checkout (`worktree` is `repo`), which the daemon never moves, checks out in or
   // removes: an import from `bin/mesh` carries this over.
   bool in_clone = 18;
+  // Where the daemon cloned it from, kept so a clone removed after `housekeeping.peer_clone_ttl_days` unused is made again by the next
+  // ask; empty for a peer added by path or imported.
+  string clone_url = 19;
 }
 
 message PeerGroup {

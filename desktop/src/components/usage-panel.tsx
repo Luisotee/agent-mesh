@@ -1,6 +1,6 @@
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { checkModels, getCost, getUsage, setReserve } from '@/actions'
+import { checkModels, disk, getCost, getUsage, setReserve } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
@@ -8,7 +8,7 @@ import { Select } from '@/components/ui/input'
 import { SkeletonLines } from '@/components/ui/skeleton'
 import { useHostState } from '@/context'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
-import type { GetUsageResponse, SetReserveResponse } from '@/gen/agentmesh/v1/mesh_pb'
+import type { DiskResponse, GetUsageResponse, SetReserveResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import { RunStatus, type Run } from '@/gen/agentmesh/v1/types_pb'
 import type { CheckModelsResponse, GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
 import type { HostRuntime } from '@/model'
@@ -264,6 +264,8 @@ function UsageOf({ host }: { host: HostRuntime }) {
 
       <ReserveCard host={host} runs={runs} />
 
+      <DiskCard host={host} />
+
       <Card
         title="Cost"
         action={
@@ -291,6 +293,68 @@ function UsageOf({ host }: { host: HostRuntime }) {
         {cost.kind === 'ready' && <CostBody cost={cost.value} />}
       </Card>
     </section>
+  )
+}
+
+/** Bytes as MB or GB. */
+const size = (n: bigint) => {
+  const b = Number(n)
+  return b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : b >= 2 ** 20 ? `${Math.round(b / 2 ** 20)} MB` : `${Math.round(b / 1024)} KB`
+}
+
+/**
+ * What agent-mesh keeps on the host's disk (`mesh disk`): each part with its size and what the host does with it, and the
+ * runs whose worktrees hold the most. An open run is never cleaned up by the host: it is the user's to close or delete.
+ */
+function DiskCard({ host }: { host: HostRuntime }) {
+  const [state, setState] = useState<Load<DiskResponse>>({ kind: 'loading' })
+  useEffect(() => {
+    let alive = true
+    disk(host.client).then(
+      (value) => alive && setState({ kind: 'ready', value }),
+      (e) => alive && setState({ kind: 'failed', error: say(e) }),
+    )
+    return () => {
+      alive = false
+    }
+  }, [host])
+  const runs = state.kind === 'ready' ? state.value.runs.slice(0, 12) : []
+  return (
+    <Card title="Disk" action={state.kind === 'ready' ? <span className="text-xs text-muted-foreground">{size(state.value.ownedBytes)}{state.value.budgetBytes > 0n ? ` of a ${size(state.value.budgetBytes)} target (shown only)` : ''} · disk {Math.round(state.value.diskUsedPercent)}% full</span> : undefined}>
+      {state.kind === 'loading' && <SkeletonLines label="Measuring the disk" lines={4} />}
+      {state.kind === 'failed' && <p className="text-xs text-muted-foreground">Not shown: {state.error}</p>}
+      {state.kind === 'ready' && (
+        <div className="flex flex-col gap-3">
+          <table className="w-full text-[13px]" aria-label="Disk by part">
+            <tbody>
+              {state.value.parts.map((p) => (
+                <tr key={p.path} className="border-b last:border-0">
+                  <td className="py-1 pr-3 text-right tabular-nums">{size(p.bytes)}</td>
+                  <td className="py-1 pr-3">{p.name}{p.shared && <span className="ml-2 text-xs text-muted-foreground">not agent-mesh's, never pruned</span>}</td>
+                  <td className="py-1 text-xs text-muted-foreground">{p.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {runs.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-xs font-semibold">Worktrees by run</h3>
+              <table className="w-full text-[13px]" aria-label="Disk by run">
+                <tbody>
+                  {runs.map((r) => (
+                    <tr key={r.runId} className="border-b last:border-0">
+                      <td className="py-1 pr-3 text-right tabular-nums">{size(r.bytes)}</td>
+                      <td className="py-1 pr-3">{r.status === 'none' ? 'no run of this host has this id' : r.title || r.runId}</td>
+                      <td className="py-1 text-xs text-muted-foreground">{r.status === 'open' ? 'open: close or delete it to free this' : r.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
   )
 }
 

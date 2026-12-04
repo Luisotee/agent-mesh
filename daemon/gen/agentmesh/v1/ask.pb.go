@@ -1489,7 +1489,10 @@ type Peer struct {
 	Cloned bool `protobuf:"varint,17,opt,name=cloned,proto3" json:"cloned,omitempty"`
 	// It works in the clone's own checkout (`worktree` is `repo`), which the daemon never moves, checks out in or
 	// removes: an import from `bin/mesh` carries this over.
-	InClone       bool `protobuf:"varint,18,opt,name=in_clone,json=inClone,proto3" json:"in_clone,omitempty"`
+	InClone bool `protobuf:"varint,18,opt,name=in_clone,json=inClone,proto3" json:"in_clone,omitempty"`
+	// Where the daemon cloned it from, kept so a clone removed after `housekeeping.peer_clone_ttl_days` unused is made again by the next
+	// ask; empty for a peer added by path or imported.
+	CloneUrl      string `protobuf:"bytes,19,opt,name=clone_url,json=cloneUrl,proto3" json:"clone_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1648,6 +1651,13 @@ func (x *Peer) GetInClone() bool {
 		return x.InClone
 	}
 	return false
+}
+
+func (x *Peer) GetCloneUrl() string {
+	if x != nil {
+		return x.CloneUrl
+	}
+	return ""
 }
 
 type PeerGroup struct {
@@ -2397,7 +2407,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\fPeerUpstream\x12\x16\n" +
 	"\x06remote\x18\x01 \x01(\tR\x06remote\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x10\n" +
-	"\x03url\x18\x03 \x01(\tR\x03url\"\xaf\x04\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"\xcc\x04\n" +
 	"\x04Peer\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04repo\x18\x02 \x01(\tR\x04repo\x12\x14\n" +
@@ -2420,7 +2430,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"runningRun\x12#\n" +
 	"\rrunning_agent\x18\x10 \x01(\tR\frunningAgent\x12\x16\n" +
 	"\x06cloned\x18\x11 \x01(\bR\x06cloned\x12\x19\n" +
-	"\bin_clone\x18\x12 \x01(\bR\ainClone\"5\n" +
+	"\bin_clone\x18\x12 \x01(\bR\ainClone\x12\x1b\n" +
+	"\tclone_url\x18\x13 \x01(\tR\bcloneUrl\"5\n" +
 	"\tPeerGroup\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05about\x18\x02 \x01(\tR\x05about\"(\n" +

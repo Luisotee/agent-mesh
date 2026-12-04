@@ -71,6 +71,10 @@ func (d *Daemon) peerWorktree(name string) string { return filepath.Join(d.workt
 
 // ensurePeerWorktree makes the peer's own detached worktree of its clone, on the commit it last saw.
 func (d *Daemon) ensurePeerWorktree(ctx context.Context, p *v1.Peer) error {
+	// A clone removed after it went unused (`housekeeping.peer_clone_ttl_days`) is made again, without file contents.
+	if _, err := d.ensurePeerClone(ctx, p); err != nil {
+		return err
+	}
 	if p.InClone {
 		// It works in the clone's own checkout: the daemon makes nothing, and says so when that is gone.
 		if _, err := os.Stat(p.Worktree); err != nil {
@@ -238,8 +242,9 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 		}
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
-		cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--", src, clone)
-		cmd.Env = append(os.Environ(), "GIT_ALLOW_PROTOCOL=https:http:ssh:git:file", "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+		// Without file contents (fetched when a checkout needs them): a peer is read, and the history of every file is most of a clone.
+		cmd := exec.CommandContext(cctx, "git", "clone", "--quiet", "--filter=blob:none", "--", src, clone)
+		cmd.Env = peerCloneEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			os.RemoveAll(clone)
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cloning %s: %v: %s", src, err, strings.TrimSpace(string(out))))
@@ -256,6 +261,9 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 	}
 	p := &v1.Peer{Name: name, Repo: clone, Group: group, About: m.About, Upstream: up, Worktree: d.peerWorktree(name),
 		Seen: seen, Added: timestamppb.New(d.now()), Cloned: cloned}
+	if cloned {
+		p.CloneUrl = src
+	}
 	_, statErr := os.Stat(p.Worktree)
 	madeWorktree := statErr != nil // one that was there is another call's: it stays if this one fails
 	if err := d.ensurePeerWorktree(ctx, p); err != nil {
@@ -600,19 +608,26 @@ func resolvePeers(r store.Reader, spec string) ([]*v1.Peer, error) {
 func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held *v1.Agent) (note string, newCommits int32, at string) {
 	at, _ = git(ctx, p.Worktree, "rev-parse", "HEAD")
 	stay := p.InClone || held != nil
-	stayNote := func(head string) string {
-		if p.InClone {
-			return fmt.Sprintf("You run in the clone's own checkout, which stays at %s: read the newer code with `git show %s:<path>`.", short(at), short(head))
-		}
-		return fmt.Sprintf("Another asker (%s, run %s) is reading this checkout, so it stays at %s: read the newer code with `git show %s:<path>`.",
-			held.Name, held.RunId, short(at), short(head))
-	}
-	var b strings.Builder
 	up := p.Upstream
 	where := ""
 	if up != nil && up.Remote != "" && up.Branch != "" {
 		where = up.Remote + "/" + up.Branch
 	}
+	// A checkout that stays says how far behind the head it is, so the asker knows how much it must read with `git show`.
+	stayNote := func(head string) string {
+		var s string
+		if p.InClone {
+			s = fmt.Sprintf("You run in the clone's own checkout, which stays at %s: read the newer code with `git show %s:<path>`.", short(at), short(head))
+		} else {
+			s = fmt.Sprintf("Another asker (%s, run %s) is reading this checkout right now, so it stays at %s: read the newer code with `git show %s:<path>`.",
+				held.Name, held.RunId, short(at), short(head))
+		}
+		if b := behindNote(ctx, p, at, head, where); b != "" {
+			s += " " + b
+		}
+		return s
+	}
+	var b strings.Builder
 	switch {
 	case !refresh:
 		b.WriteString("Your checkout was not refreshed (no_refresh): it is as you left it.")
@@ -682,6 +697,9 @@ func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held
 				}
 			} else {
 				b.WriteString("\nYour checkout has local changes, so it was not moved.")
+				if bn := behindNote(ctx, p, at, head, where); bn != "" {
+					b.WriteString(" " + bn + " Read the newer code with `git show " + short(head) + ":<path>`.")
+				}
 			}
 		}
 	}
@@ -733,7 +751,7 @@ func peerRunning(r store.Reader, p *v1.Peer, runID string) *v1.Agent {
 // checkoutHolder is an asker of this peer that is reading its checkout: one with a process in another run, or one of
 // this run that has not answered yet or is not at its prompt (at a dialog, at a limit, with a reopen asked for). The
 // checkout is not moved under it.
-func checkoutHolder(r store.Reader, p *v1.Peer, runID string, mine *v1.Agent) *v1.Agent {
+func checkoutHolder(r store.Reader, p *v1.Peer, _ string, mine *v1.Agent) *v1.Agent {
 	agents, err := r.ListAgents("")
 	if err != nil {
 		return nil
@@ -742,8 +760,10 @@ func checkoutHolder(r store.Reader, p *v1.Peer, runID string, mine *v1.Agent) *v
 		if !peerOwns(a, p) || !hasProcess(a) || mine != nil && a.Id == mine.Id {
 			continue
 		}
-		// A limited asker holds the checkout only while it owes its answer (with limits.auto off it never moves on).
-		if a.RunId != runID || a.State != v1.AgentState_AGENT_STATE_IDLE && a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
+		// An asker holds the checkout while it works or owes its answer, in any run (a limited one only while it owes it, with
+		// limits.auto off it never moves on). One that is idle and has answered reads nothing now: the checkout moves under it,
+		// and a follow-up to it gets the usual note of what moved.
+		if a.State != v1.AgentState_AGENT_STATE_IDLE && a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
 			return a
 		}
 		if rep, err := lastReport(r, a); err == nil && rep == nil {
@@ -904,6 +924,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 	} else {
 		return fail(err.Error())
 	}
+	recloned := p.Cloned && !p.InClone && p.CloneUrl != "" && !pathExists(p.Repo)
 	if err := d.ensurePeerWorktree(ctx, p); err != nil {
 		return fail(err.Error())
 	}
@@ -1000,6 +1021,9 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 	before, _ := git(ctx, p.Worktree, "rev-parse", "HEAD")
 	note, newCommits, at := d.preparePeer(ctx, p, !m.NoRefresh, checkoutHolder(r, p, actor.RunId, mine))
 	member.Head, member.UpstreamNew = at, newCommits
+	if recloned {
+		note = "This peer's clone had been removed after going unused, so it was cloned again for this ask (without file contents, which are fetched as you read them): the first ask after a removal is slower.\n\n" + note
+	}
 	// An ask refused after the checkout moved puts it back: another asker may be working on it.
 	restore := func() {
 		if before == "" || at == before || p.InClone {
