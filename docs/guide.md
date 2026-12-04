@@ -100,11 +100,11 @@ The host decides what is worth a ping, once, for every app: an agent **stuck** o
 
 ## The desktop app
 
-Beyond the run's pipeline and the live dock (the [README](../README.md) shows both): a command palette (Ctrl+K) across hosts, runs and agents; **Watch all**, a grid of every live agent with its last lines; tabs per project with side-by-side or stacked splits; a project shell on the host; the composer with `/` commands and skills, pasted images and files (Claude Code and agy), a queue for what you send while an agent is busy, and Esc to interrupt; archive a worker and restore it later; Open in editor; a Usage and cost screen; a Settings screen generated from the host's own settings table; six themes (Dracula, Alucard, Catppuccin Mocha and Latte, Tokyo Night, Nord) and rebindable shortcuts. A first-run **setup agent** finds your repos and existing memories, asks only what it cannot find, and connects machines and devices when you say yes (`mesh setup`).
+Beyond the run's pipeline and the live dock (the [README](../README.md) shows both): a command palette (Ctrl+Shift+P) across hosts, runs and agents (Ctrl+K searches the sidebar); **Watch all**, a grid of every live agent with its last lines; tabs per project with side-by-side or stacked splits; a project shell on the host; the composer with `/` commands and skills, pasted images and files (Claude Code and agy), a queue for what you send while an agent is busy, and Esc to interrupt; archive a worker and restore it later; Open in editor; a Usage and cost screen; a Settings screen generated from the host's own settings table; six themes (Dracula, Alucard, Catppuccin Mocha and Latte, Tokyo Night, Nord) and rebindable shortcuts. A first-run **setup agent** finds your repos and existing memories, asks only what it cannot find, and connects machines and devices when you say yes (`mesh setup`).
 
 ## Plugins
 
-A declarative plugin is a folder with a `plugin.json` that ships skills and agent profiles, and nothing that runs: `mesh plugin install <git URL or folder>` (pinned to a commit; list with `mesh plugin`). The skills and the protocol are themselves a plugin, `agent-mesh`, for Claude Code (`/plugin marketplace add Luisotee/agent-mesh`), and `make-concise` is a second one.
+A declarative plugin is a folder with a `plugin.json` that ships skills and agent profiles, and nothing that runs: `mesh plugin install --source <git URL or folder>` (pinned to a commit; list with `mesh plugin`). The skills and the protocol are themselves a plugin, `agent-mesh`, for Claude Code (`/plugin marketplace add Luisotee/agent-mesh`), and `make-concise` is a second one.
 
 ## The apps
 
