@@ -10,14 +10,12 @@ import { captureProblem, clock, recordingBusy, startVoice, transcribeVoice, type
 /**
  * The composer's mic: click to record a voice message, click again to stop; the host's transcription service turns it into
  * text, which `onText` puts in the composer to edit and send. The audio is sent on and dropped, never kept. A recording
- * (the sidebar's Record button) holds the microphone, so the mic waits for it. It sits at the composer's right, where Send is once
- * there is something to send: `yieldToSend` hides it then, but only while idle, so a message being recorded or written out is never lost
- * (the component stays mounted either way).
+ * (the sidebar's Record button) holds the microphone, so the mic waits for it. It sits at the composer's right, beside Send, and
+ * is always there, with text in the composer or not.
  */
-export function VoiceButton({ host, disabled, yieldToSend, agentId, runId, language, onText }: {
+export function VoiceButton({ host, disabled, agentId, runId, language, onText }: {
   host: HostRuntime
   disabled?: boolean
-  yieldToSend?: boolean
   /** The chat it dictates to: the host uses that agent's language, else its run's, else its dictation default. */
   agentId?: string
   runId?: string
@@ -102,7 +100,6 @@ export function VoiceButton({ host, disabled, yieldToSend, agentId, runId, langu
       </span>
     )
   }
-  if (yieldToSend && phase === 'idle') return null
   return (
     <Tip side="top" label={phase === 'sending' ? 'Writing it out…' : 'Record a voice message'}>
       <Button type="button" size="icon" variant="ghost" className="size-8" aria-label="Record a voice message" disabled={disabled || phase === 'sending'} onClick={() => void begin()}>

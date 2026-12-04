@@ -396,6 +396,47 @@ public  final class AgyUsageRow extends
 
   }
 
+  public static final int RESERVE_FIELD_NUMBER = 10;
+  private int reserve_;
+  /**
+   * <pre>
+   * Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+   * (100 when agy has no reserve); 0 from a host that predates the field.
+   * </pre>
+   *
+   * <code>int32 reserve = 10 [json_name = "reserve"];</code>
+   * @return The reserve.
+   */
+  @java.lang.Override
+  public int getReserve() {
+    return reserve_;
+  }
+  /**
+   * <pre>
+   * Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+   * (100 when agy has no reserve); 0 from a host that predates the field.
+   * </pre>
+   *
+   * <code>int32 reserve = 10 [json_name = "reserve"];</code>
+   * @param value The reserve to set.
+   */
+  private void setReserve(int value) {
+    
+    reserve_ = value;
+  }
+  /**
+   * <pre>
+   * Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+   * (100 when agy has no reserve); 0 from a host that predates the field.
+   * </pre>
+   *
+   * <code>int32 reserve = 10 [json_name = "reserve"];</code>
+   */
+  private void clearReserve() {
+
+    reserve_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.AgyUsageRow parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -886,6 +927,49 @@ public  final class AgyUsageRow extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+     * (100 when agy has no reserve); 0 from a host that predates the field.
+     * </pre>
+     *
+     * <code>int32 reserve = 10 [json_name = "reserve"];</code>
+     * @return The reserve.
+     */
+    @java.lang.Override
+    public int getReserve() {
+      return instance.getReserve();
+    }
+    /**
+     * <pre>
+     * Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+     * (100 when agy has no reserve); 0 from a host that predates the field.
+     * </pre>
+     *
+     * <code>int32 reserve = 10 [json_name = "reserve"];</code>
+     * @param value The reserve to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReserve(int value) {
+      copyOnWrite();
+      instance.setReserve(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+     * (100 when agy has no reserve); 0 from a host that predates the field.
+     * </pre>
+     *
+     * <code>int32 reserve = 10 [json_name = "reserve"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReserve() {
+      copyOnWrite();
+      instance.clearReserve();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AgyUsageRow)
   }
   @java.lang.Override
@@ -911,10 +995,11 @@ public  final class AgyUsageRow extends
             "elapsed_",
             "pace_",
             "worth_",
+            "reserve_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0004" +
-              "\u0004\u0208\u0005\u0007\u0006\u0007\u0007\u0000\b\u0208\t\u0208";
+              "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0004" +
+              "\u0004\u0208\u0005\u0007\u0006\u0007\u0007\u0000\b\u0208\t\u0208\n\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
