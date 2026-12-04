@@ -368,6 +368,7 @@ func (d *Daemon) recordingsResume(ctx context.Context) {
 	}
 	for _, e := range entries {
 		if e.IsDir() && recordingID.MatchString(e.Name()) {
+			d.recordingCutResume(e.Name())
 			d.recordingKick(e.Name())
 		}
 	}
@@ -484,7 +485,7 @@ func (d *Daemon) recordingTellFailure(ctx context.Context, id string) {
 	_ = d.recSave(m)
 	title := m.Title
 	d.recMu.Unlock()
-	d.tellRecording(ctx, "", "", "Recording failed", recordingLabel(title)+": "+v.Error)
+	d.tellRecording(ctx, id, "", "", "Recording failed", recordingLabel(title)+": "+v.Error)
 }
 
 func recordingLabel(title string) string {
@@ -495,7 +496,7 @@ func recordingLabel(title string) string {
 }
 
 // tellRecording stores and pushes a notice about a recording: it needs the user (retry it, or look where it opened).
-func (d *Daemon) tellRecording(ctx context.Context, runID, agentID, title, body string) {
+func (d *Daemon) tellRecording(ctx context.Context, recID, runID, agentID, title, body string) {
 	if d.push == nil {
 		return
 	}
@@ -504,7 +505,7 @@ func (d *Daemon) tellRecording(ctx context.Context, runID, agentID, title, body 
 		tab = notice.TabChat
 	}
 	d.push.announce(ctx, &v1.Event{RunId: runID, AgentId: agentID, Time: tsOf(d.now())}, &notice.Notice{
-		Kind: notice.Error, Title: title, Body: notice.Brief(body), AgentID: agentID, Tab: tab, ForUser: true, Tag: "recording:" + runID + agentID + title})
+		Kind: notice.Error, Title: title, Body: notice.Brief(body), AgentID: agentID, Tab: tab, ForUser: true, Tag: "recording:" + recID + ":" + title})
 }
 
 // recordingSegment transcribes one segment with retries, then records the result.
@@ -810,7 +811,7 @@ func (d *Daemon) recordingComplete(ctx context.Context, id string) {
 			_ = d.recSave(cur)
 		}
 		d.goBG(func() {
-			d.tellRecording(context.WithoutCancel(ctx), "", "", "Recording failed", recordingLabel(m.Title)+": "+msg)
+			d.tellRecording(context.WithoutCancel(ctx), id, "", "", "Recording failed", recordingLabel(m.Title)+": "+msg)
 		})
 	}
 	if lines == 0 {
@@ -858,7 +859,7 @@ func (d *Daemon) recordingComplete(ctx context.Context, id string) {
 		// It opened in the scratch project because the pick could not be made, not because nothing fit: the user may want
 		// to reopen it where it belongs (`ReopenRecording`), and gets the whole reason in the agent's first message.
 		d.goBG(func() {
-			d.tellRecording(context.WithoutCancel(ctx), opened.runID, opened.agentID, "Recording opened in the scratch project", recordingLabel(m.Title)+": "+at.why)
+			d.tellRecording(context.WithoutCancel(ctx), id, opened.runID, opened.agentID, "Recording opened in the scratch project", recordingLabel(m.Title)+": "+at.why)
 		})
 	}
 }
