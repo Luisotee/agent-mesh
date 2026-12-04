@@ -217,27 +217,39 @@ func hostFlagsBoth(name string, env Env, args []string) (state, host string, sud
 	case "ssh":
 		sudoFlag = fs.Bool("sudo", false, "run the command after -- as root with the host's sudo password from the store: the home host connects and gives it to sudo, it never reaches this machine (the command gets no stdin)")
 		fs.Usage = func() {
-			fmt.Fprintln(fs.Output(), "usage: mesh ssh --host <host> [--sudo] [-- ssh arguments, e.g. a command to run]\nssh to a host of the knowledge store with the key the home host keeps: this machine never holds it.\nWith --sudo, the command after -- runs as root through the home host, with the host's sudo password from the store.")
+			fmt.Fprintln(fs.Output(), "usage: mesh ssh --host <host> [--sudo] [--] [ssh arguments, e.g. a command to run]\nssh to a host of the knowledge store with the key the home host keeps: this machine never holds it.\nWith --sudo, the command after -- runs as root through the home host, with the host's sudo password from the store.")
 			fs.PrintDefaults()
 		}
 	case "ssh-sudo":
 		cmdFlag = fs.String("command", "", "the command, as a shell line (`sh -c`); or give it after --")
 		fs.Usage = func() {
-			fmt.Fprintln(fs.Output(), "usage: mesh ssh-sudo --host <host> (--command <command> | -- <command>)\nThe same as mesh ssh --host <host> --sudo -- <command>: runs the command as root through the home host, with the host's sudo password from the store (never on this machine). The command gets no stdin.")
+			fmt.Fprintln(fs.Output(), "usage: mesh ssh-sudo --host <host> (--command <command> | [--] <command>)\nThe same as mesh ssh --host <host> --sudo -- <command>: runs the command as root through the home host, with the host's sudo password from the store (never on this machine). The command gets no stdin.")
 			fs.PrintDefaults()
 		}
 	default:
 		fs.Usage = func() {
-			fmt.Fprintln(fs.Output(), "usage: mesh with-host --host <host> -- <program> [args]\nRuns the program (scp, rsync, git...) with an ssh agent that signs as that host's key; the key is never on this machine.")
+			fmt.Fprintln(fs.Output(), "usage: mesh with-host --host <host> [--] <program> [args]\nRuns the program (scp, rsync, git...) with an ssh agent that signs as that host's key; the key is never on this machine.")
 			fs.PrintDefaults()
 		}
 	}
 	if code, done := parseHand(fs, own, env); done {
 		return "", "", false, false, nil, code, true
 	}
-	if fs.NArg() > 0 || *h == "" {
-		fmt.Fprintf(env.Stderr, "mesh %s: give --host (mesh help %s)\n", name, name)
+	if *h == "" {
+		if len(args) > 0 {
+			fmt.Fprintf(env.Stderr, "mesh %s: give --host <host> (a host of `mesh knowledge`)\n", name)
+		}
+		fs.SetOutput(env.Stderr)
+		fs.Usage()
 		return "", "", false, false, nil, ExitUsage, true
+	}
+	if fs.NArg() > 0 {
+		// What follows the flags without a `--` is the command (`mesh ssh --host h uptime`), as with ssh itself.
+		if rest != nil {
+			fmt.Fprintf(env.Stderr, "mesh %s: give the command either before or after --, not both\n", name)
+			return "", "", false, false, nil, ExitUsage, true
+		}
+		rest = fs.Args()
 	}
 	if *st == "" {
 		fmt.Fprintln(env.Stderr, "mesh: give --state or $"+client.StateEnv)
