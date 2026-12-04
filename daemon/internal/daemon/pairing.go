@@ -571,6 +571,7 @@ func (d *Daemon) revokeDevice(ctx context.Context, meta *v1.RequestMeta, procedu
 		d.disconnectActor(g)
 	}
 	d.push.stop(id, "")
+	d.breakGlassReconcileSoon() // a revoked host's break-glass lines come off the knowledge hosts
 	return nil
 }
 

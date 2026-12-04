@@ -211,7 +211,7 @@ func hostFlagsBoth(name string, env Env, args []string) (state, host string, sud
 	var cmdFlag *string
 	var sudoFlag, bgFlag *bool
 	if name != "ssh-sudo" {
-		bgFlag = fs.Bool("break-glass", false, "log in with this host's own break-glass key for the host (`mesh break-glass add`), not through the home: to try it while the home is up. Without it, it is used by itself when the home can't be reached")
+		bgFlag = fs.Bool("break-glass", false, "log in with this host's own break-glass key for the host (`mesh break-glass add`): refused while the home answers (`mesh break-glass check` tries the key). Without it, it is used by itself when the home can't be reached")
 	}
 	switch name {
 	case "ssh":
