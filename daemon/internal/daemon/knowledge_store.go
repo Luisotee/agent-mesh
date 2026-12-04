@@ -739,6 +739,9 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 			About: strings.TrimSpace(m.About), Services: m.Services, Projects: m.Projects, Notes: m.Notes, Kinds: kinds, UpdatedAt: tsOf(t.Now())}
 		// The secrets that hold the host's ssh key and sudo password belong to the secrets feature: an edit keeps them.
 		if old, err := t.Reader.GetKnowledgeHost(name); err == nil {
+			if !agentSees(author, old.Kinds) {
+				return denied(notShownToYou, "host "+name)
+			}
 			if author.Agent && linksSecret(old) && (old.Address != h.Address || old.User != h.User || old.Port != h.Port) {
 				return denied("%s: %s", name, knowledgeKeepsLinksNote)
 			}
@@ -873,6 +876,9 @@ func (d *Daemon) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v
 		} else if err != nil {
 			return err
 		}
+		if !agentSees(author, old.Kinds) {
+			return denied(notShownToYou, "host "+name)
+		}
 		if author.Agent && linksSecret(old) {
 			return denied("%s: %s", name, knowledgeKeepsLinksNote)
 		}
@@ -946,8 +952,14 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 		return connect.NewResponse(out), nil
 	}
 	out = &v1.SetKnowledgeNoteResponse{}
+	var overwrote bool
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSetKnowledgeNoteProcedure, out, func(t *store.Tx) error {
-		if _, err := t.Reader.GetKnowledgeNote(name); err != nil {
+		if old, err := t.Reader.GetKnowledgeNote(name); err == nil {
+			if !agentSees(author, old.Kinds) {
+				return denied(notShownToYou, "note "+name)
+			}
+			overwrote = author.Agent && !old.UpdatedBy.GetAgent() // a note of the user's (or the setup agent's): the user is told
+		} else {
 			if all, _ := t.Reader.ListKnowledgeNotes(); len(all) >= knowledgeMaxNotes {
 				return failedPrecondition("the knowledge store holds %d notes already", knowledgeMaxNotes)
 			}
@@ -970,6 +982,9 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 	})
 	if err != nil {
 		return nil, err
+	}
+	if overwrote {
+		d.tellKnowledgeChange(ctx, author, knowledgeEntryNote, name, "replaced a note of yours")
 	}
 	d.syncRulesBlocks(ctx)
 	return connect.NewResponse(out), nil
@@ -1009,6 +1024,9 @@ func (d *Daemon) DeleteKnowledgeNote(ctx context.Context, req *connect.Request[v
 			return notFound("no note %q in the knowledge store", name)
 		} else if err != nil {
 			return err
+		}
+		if !agentSees(author, old.Kinds) {
+			return denied(notShownToYou, "note "+name)
 		}
 		if err := recordNote(t, old, author, true); err != nil {
 			return err

@@ -47,6 +47,8 @@ message KnowledgeAuthor {
   // The agent's repository (its folder name).
   string repo = 5;
   string host = 6;
+  // The CLI the agent runs on (`claude`, `agy`, …): a change is refused for an entry that CLI may not be told.
+  string kind = 7;
 }
 
 // A host the user's agents may need to reach: how to reach it and what runs there.
@@ -275,6 +277,9 @@ message KnowledgeLogRequest {
   string name = 2;
   // At most this many, newest first; 0 is 20.
   int32 limit = 3;
+  // The CLI of the agent asking, sent by a paired host forwarding its agent's request (the home cuts the versions to what
+  // that CLI may be told, as ListKnowledge does); ignored from any other caller.
+  string kind = 4;
 }
 
 message KnowledgeLogResponse {

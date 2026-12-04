@@ -210,8 +210,10 @@ type KnowledgeAuthor struct {
 	AgentName string `protobuf:"bytes,3,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
 	RunId     string `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// The agent's repository (its folder name).
-	Repo          string `protobuf:"bytes,5,opt,name=repo,proto3" json:"repo,omitempty"`
-	Host          string `protobuf:"bytes,6,opt,name=host,proto3" json:"host,omitempty"`
+	Repo string `protobuf:"bytes,5,opt,name=repo,proto3" json:"repo,omitempty"`
+	Host string `protobuf:"bytes,6,opt,name=host,proto3" json:"host,omitempty"`
+	// The CLI the agent runs on (`claude`, `agy`, …): a change is refused for an entry that CLI may not be told.
+	Kind          string `protobuf:"bytes,7,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -284,6 +286,13 @@ func (x *KnowledgeAuthor) GetRepo() string {
 func (x *KnowledgeAuthor) GetHost() string {
 	if x != nil {
 		return x.Host
+	}
+	return ""
+}
+
+func (x *KnowledgeAuthor) GetKind() string {
+	if x != nil {
+		return x.Kind
 	}
 	return ""
 }
@@ -1903,7 +1912,10 @@ type KnowledgeLogRequest struct {
 	Entry string `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
 	Name  string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// At most this many, newest first; 0 is 20.
-	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// The CLI of the agent asking, sent by a paired host forwarding its agent's request (the home cuts the versions to what
+	// that CLI may be told, as ListKnowledge does); ignored from any other caller.
+	Kind          string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1957,6 +1969,13 @@ func (x *KnowledgeLogRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *KnowledgeLogRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
 }
 
 type KnowledgeLogResponse struct {
@@ -2136,7 +2155,7 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\x05about\x18\x04 \x01(\tR\x05about\">\n" +
 	"\x10KnowledgeProject\x12\x12\n" +
 	"\x04repo\x18\x01 \x01(\tR\x04repo\x12\x16\n" +
-	"\x06deploy\x18\x02 \x01(\tR\x06deploy\"\x95\x01\n" +
+	"\x06deploy\x18\x02 \x01(\tR\x06deploy\"\xa9\x01\n" +
 	"\x0fKnowledgeAuthor\x12\x0e\n" +
 	"\x02by\x18\x01 \x01(\tR\x02by\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\bR\x05agent\x12\x1d\n" +
@@ -2144,7 +2163,8 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"agent_name\x18\x03 \x01(\tR\tagentName\x12\x15\n" +
 	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04repo\x18\x05 \x01(\tR\x04repo\x12\x12\n" +
-	"\x04host\x18\x06 \x01(\tR\x04host\"\xb8\x04\n" +
+	"\x04host\x18\x06 \x01(\tR\x04host\x12\x12\n" +
+	"\x04kind\x18\a \x01(\tR\x04kind\"\xb8\x04\n" +
 	"\rKnowledgeHost\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x12\n" +
@@ -2268,11 +2288,12 @@ const file_agentmesh_v1_knowledge_proto_rawDesc = "" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x125\n" +
 	"\x06author\x18\x03 \x01(\v2\x1d.agentmesh.v1.KnowledgeAuthorR\x06author\x12\x18\n" +
 	"\adeleted\x18\x04 \x01(\bR\adeleted\x12\x12\n" +
-	"\x04diff\x18\x05 \x01(\tR\x04diff\"U\n" +
+	"\x04diff\x18\x05 \x01(\tR\x04diff\"i\n" +
 	"\x13KnowledgeLogRequest\x12\x14\n" +
 	"\x05entry\x18\x01 \x01(\tR\x05entry\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"R\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\"R\n" +
 	"\x14KnowledgeLogResponse\x12:\n" +
 	"\bversions\x18\x01 \x03(\v2\x1e.agentmesh.v1.KnowledgeVersionR\bversions\"\x8b\x01\n" +
 	"\x16RevertKnowledgeRequest\x12-\n" +

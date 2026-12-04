@@ -7,6 +7,7 @@ CREATE TABLE knowledge_versions (
   version    INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   deleted    INTEGER NOT NULL DEFAULT 0,
+  agent      INTEGER NOT NULL DEFAULT 0, -- written by an agent (not the user): the caps never prune an entry's newest version that is not
   data       BLOB NOT NULL,
   PRIMARY KEY (entry, name, version)
 );
