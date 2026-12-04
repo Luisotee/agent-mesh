@@ -67,11 +67,16 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if err := tx.PutModelLimit(a.Kind, model, until); err != nil {
 		return err
 	}
-	// An OpenCode free model's daily cap is worth showing: record the hit (no token count on the write path).
+	// An OpenCode free model's daily cap is worth showing: record the hit, and count the tokens the model spent
+	// toward it once the write has committed (a scan of OpenCode's database, never on the write path).
 	if a.Kind == opencode.Kind && a.Model != "" && !goModel(a.Kind, a.Model) {
 		if costs, ok := d.openCodeCosts(); ok && costs[a.Model] == opencode.CostZero {
+			since, counts := d.limitWindowStart(tx.Reader, a.Model, at)
 			if err := tx.AddModelLimitHit(a.Kind, a.Model, at, until, 0); err != nil {
 				return err
+			}
+			if counts {
+				tx.AfterCommit(func() { d.countLimitHitTokens(a.Model, at, since) })
 			}
 			if err := tx.PruneModelLimitHits(at.Add(-8 * 24 * time.Hour)); err != nil {
 				return err
@@ -79,6 +84,51 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 		}
 	}
 	return nil
+}
+
+// limitWindowStart is when the tokens that a free model's hit at `at` counts began: the reset of its last hit, else a
+// day before (its cap is daily). A hit while the last one still holds the model (the reset is after `at`) is a
+// repeat of that limit, not a new window: counts is false for it.
+func (d *Daemon) limitWindowStart(r store.Reader, model string, at time.Time) (since time.Time, counts bool) {
+	since = at.Add(-24 * time.Hour)
+	hits, err := r.ModelLimitHits(opencode.Kind, at.Add(-8*24*time.Hour))
+	if err != nil {
+		return since, true
+	}
+	for _, h := range hits {
+		if h.Model != model || !h.HitAt.Before(at) {
+			continue
+		}
+		if h.ResetsAt.After(at) {
+			return since, false
+		}
+		if h.ResetsAt.After(since) {
+			since = h.ResetsAt
+		}
+	}
+	return since, true
+}
+
+// countLimitHitTokens counts what `model` spent since `since` in OpenCode's database and writes it onto the hit
+// recorded at `hitAt`, in the background (the daemon's quota estimate reads it back: `mesh usage`).
+func (d *Daemon) countLimitHitTokens(model string, hitAt, since time.Time) {
+	dbPath := d.opencodeDBPathForCost()
+	if dbPath == "" {
+		return
+	}
+	d.goBG(func() {
+		n := opencode.ModelTokensSince(dbPath, model, since)
+		if n <= 0 {
+			return
+		}
+		ctx, cancel := d.stopCtx()
+		defer cancel()
+		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+			return tx.SetModelLimitHitTokens(opencode.Kind, model, hitAt, n)
+		}); err != nil && ctx.Err() == nil {
+			d.log.Warn("counting a free model's tokens at its limit", "model", model, "err", err)
+		}
+	})
 }
 
 // noteGoLimit records a limit an agent on a Go model reported. Every Go model shares one allowance, so a usage-window

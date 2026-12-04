@@ -913,6 +913,15 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		if err != nil {
 			return nil, err
 		}
+		// The servers the policy left out that the user's own config declares are switched off (the merge is per
+		// name: see mcpcut.go). Under `opencode.lean` that config is not loaded at all.
+		if !m.Lean.GetLean() {
+			for _, name := range a.userMCPNames(env) {
+				if _, chosen := servers[name]; !chosen {
+					servers[name] = map[string]any{"enabled": false}
+				}
+			}
+		}
 		if len(servers) > 0 {
 			cfg["mcp"] = servers
 		}
@@ -1001,6 +1010,11 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			return nil, err
 		}
 		env["OPENCODE_PERMISSION"] = perm
+		// A planner reads the repo's main checkout (externalPermission's allowRepo); readonly-guard.js reads this to
+		// let its bash name it too.
+		if !adapter.ReadOnly(m.Role) && filepath.IsAbs(m.Repo) {
+			env["AGENT_MESH_READ_DIRS"] = filepath.Clean(m.Repo)
+		}
 	}
 
 	argv := []string{bin, "--agent", agentName}
@@ -1593,6 +1607,34 @@ func RecentSessions(dbPath string, since time.Time) []string {
 		}
 	}
 	return out
+}
+
+// ModelTokensSince is the tokens (input, cache writes, output and reasoning, as `mesh cost` counts them) the assistant
+// replies of `model` ("provider/model") used since `since`, across every session in `opencode.db`: what an OpenCode
+// free model spent toward its daily cap. 0 when the database can't be read.
+func ModelTokensSince(dbPath, model string, since time.Time) int64 {
+	db, err := openDB(dbPath)
+	if err != nil || model == "" {
+		return 0
+	}
+	defer db.Close()
+	rows, err := db.Query(`SELECT data FROM message WHERE time_created >= ?
+		AND json_extract(data, '$.role') = 'assistant'
+		AND json_extract(data, '$.providerID') || '/' || json_extract(data, '$.modelID') = ?`, since.UnixMilli(), model)
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+	var total int64
+	for rows.Next() {
+		var raw string
+		var m opencodeUsageMessage
+		if rows.Scan(&raw) != nil || json.Unmarshal([]byte(raw), &m) != nil || m.Tokens == nil {
+			continue
+		}
+		total += m.Tokens.Input + m.Tokens.Cache.Write + m.Tokens.Output + m.Tokens.Reasoning
+	}
+	return total
 }
 
 // SessionCalls reads assistant token and cost records for `session` from `opencode.db`, oldest first.
