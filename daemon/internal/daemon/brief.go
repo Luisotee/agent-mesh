@@ -309,7 +309,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			if a, err := r.GetAgent(h.To); err == nil {
 				to = a.Name
 			}
-			out = append(out, fmt.Sprintf("held: %s for %s, until task %s is done (`mesh cancel-held --id %s`)", h.Id, to, h.After, h.Id))
+			out = append(out, fmt.Sprintf("held: %s for %s, until %s done (`mesh cancel-held --id %s`)", h.Id, to, heldUntil(h.After), h.Id))
 		}
 		backlog, err := r.BacklogItems(run.Id)
 		if err != nil {
@@ -547,6 +547,9 @@ func (d *Daemon) reviewerRecord(r store.Reader) []string {
 			continue
 		}
 		for _, ask := range asks {
+			if ask.Kind == v1.AskKind_ASK_KIND_QUESTION { // an answer's verdicts are not how a reviewer model reviews (`mesh cost` shows them apart)
+				continue
+			}
 			if ask.Security { // its verdicts judge a security review, not an ordinary one: not how a reviewer model reviews
 				continue
 			}

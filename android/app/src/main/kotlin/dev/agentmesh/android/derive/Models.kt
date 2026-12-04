@@ -67,9 +67,16 @@ fun modelLabel(model: String): String {
     }
 }
 
-/** "Opus 5.5 · high" for a card: the model's label (or "claude default" when it has none) and the effort when it has one. */
-fun modelLine(a: Agent): String =
-    listOf(if (a.model.isEmpty()) "${a.kind} default" else modelLabel(a.model), a.effort).filter { it.isNotEmpty() }.joinToString(" · ")
+/**
+ * "Opus 5.5 · high" for a card: the model's label and the effort: the ones the agent names, else the ones its CLI said it
+ * runs on (`observed_model`, `observed_effort`, for an agent on "the CLI's default"); "claude default" when neither has
+ * said which model.
+ */
+fun modelLine(a: Agent): String {
+    val model = a.model.ifEmpty { a.observedModel }
+    val effort = a.effort.ifEmpty { a.observedEffort }
+    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" · ")
+}
 
 /**
  * The models to offer an agent of a CLI: the ones its tiers try (`tiers.<cli>.<tier>.model`, a list of ids, which is how

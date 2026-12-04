@@ -100,7 +100,9 @@ public  final class ProjectPullRequest extends
   private java.lang.String headRef_;
   /**
    * <pre>
-   * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+   * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+   * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+   * whose head could not be fetched.
    * </pre>
    *
    * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -112,7 +114,9 @@ public  final class ProjectPullRequest extends
   }
   /**
    * <pre>
-   * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+   * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+   * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+   * whose head could not be fetched.
    * </pre>
    *
    * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -125,7 +129,9 @@ public  final class ProjectPullRequest extends
   }
   /**
    * <pre>
-   * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+   * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+   * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+   * whose head could not be fetched.
    * </pre>
    *
    * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -139,7 +145,9 @@ public  final class ProjectPullRequest extends
   }
   /**
    * <pre>
-   * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+   * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+   * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+   * whose head could not be fetched.
    * </pre>
    *
    * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -150,7 +158,9 @@ public  final class ProjectPullRequest extends
   }
   /**
    * <pre>
-   * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+   * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+   * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+   * whose head could not be fetched.
    * </pre>
    *
    * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -240,8 +250,8 @@ public  final class ProjectPullRequest extends
   private boolean crossRepository_;
   /**
    * <pre>
-   * The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-   * started from by it.
+   * The head is a branch of a fork. `head_ref` is then `refs/pull/&lt;n&gt;/head` (fetched from the repo's remote), so the PR
+   * can be started from like any other; it is empty when that fetch failed.
    * </pre>
    *
    * <code>bool cross_repository = 6 [json_name = "crossRepository"];</code>
@@ -253,8 +263,8 @@ public  final class ProjectPullRequest extends
   }
   /**
    * <pre>
-   * The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-   * started from by it.
+   * The head is a branch of a fork. `head_ref` is then `refs/pull/&lt;n&gt;/head` (fetched from the repo's remote), so the PR
+   * can be started from like any other; it is empty when that fetch failed.
    * </pre>
    *
    * <code>bool cross_repository = 6 [json_name = "crossRepository"];</code>
@@ -266,8 +276,8 @@ public  final class ProjectPullRequest extends
   }
   /**
    * <pre>
-   * The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-   * started from by it.
+   * The head is a branch of a fork. `head_ref` is then `refs/pull/&lt;n&gt;/head` (fetched from the repo's remote), so the PR
+   * can be started from like any other; it is empty when that fetch failed.
    * </pre>
    *
    * <code>bool cross_repository = 6 [json_name = "crossRepository"];</code>
@@ -457,7 +467,9 @@ public  final class ProjectPullRequest extends
 
     /**
      * <pre>
-     * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+     * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+     * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+     * whose head could not be fetched.
      * </pre>
      *
      * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -469,7 +481,9 @@ public  final class ProjectPullRequest extends
     }
     /**
      * <pre>
-     * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+     * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+     * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+     * whose head could not be fetched.
      * </pre>
      *
      * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -482,7 +496,9 @@ public  final class ProjectPullRequest extends
     }
     /**
      * <pre>
-     * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+     * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+     * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+     * whose head could not be fetched.
      * </pre>
      *
      * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -497,7 +513,9 @@ public  final class ProjectPullRequest extends
     }
     /**
      * <pre>
-     * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+     * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+     * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+     * whose head could not be fetched.
      * </pre>
      *
      * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -510,7 +528,9 @@ public  final class ProjectPullRequest extends
     }
     /**
      * <pre>
-     * The PR's head branch, as `base` of SpawnAgent takes it (a ref of the repo's remote).
+     * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+     * (`cross_repository`) `refs/pull/&lt;n&gt;/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
+     * whose head could not be fetched.
      * </pre>
      *
      * <code>string head_ref = 3 [json_name = "headRef"];</code>
@@ -603,8 +623,8 @@ public  final class ProjectPullRequest extends
 
     /**
      * <pre>
-     * The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-     * started from by it.
+     * The head is a branch of a fork. `head_ref` is then `refs/pull/&lt;n&gt;/head` (fetched from the repo's remote), so the PR
+     * can be started from like any other; it is empty when that fetch failed.
      * </pre>
      *
      * <code>bool cross_repository = 6 [json_name = "crossRepository"];</code>
@@ -616,8 +636,8 @@ public  final class ProjectPullRequest extends
     }
     /**
      * <pre>
-     * The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-     * started from by it.
+     * The head is a branch of a fork. `head_ref` is then `refs/pull/&lt;n&gt;/head` (fetched from the repo's remote), so the PR
+     * can be started from like any other; it is empty when that fetch failed.
      * </pre>
      *
      * <code>bool cross_repository = 6 [json_name = "crossRepository"];</code>
@@ -631,8 +651,8 @@ public  final class ProjectPullRequest extends
     }
     /**
      * <pre>
-     * The head is a branch of a fork: `head_ref` names the fork's branch, not one of the repo's remote, so the PR can't be
-     * started from by it.
+     * The head is a branch of a fork. `head_ref` is then `refs/pull/&lt;n&gt;/head` (fetched from the repo's remote), so the PR
+     * can be started from like any other; it is empty when that fetch failed.
      * </pre>
      *
      * <code>bool cross_repository = 6 [json_name = "crossRepository"];</code>

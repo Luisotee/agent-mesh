@@ -20,6 +20,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
@@ -235,7 +236,36 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}), nil
+	out := &v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}
+	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh")
+	return connect.NewResponse(out), nil
+}
+
+// storeQuestion keeps a plain question as an ask (kind question, no PR), so its answer can be judged
+// (`mesh verdict --ask <asker>`): the record is as a single reviewer's, finished at once with its one member pending
+// until the asker's `done` comes to the caller (`recordSingleAnswer`). It is best effort: a question that could not be
+// recorded is still asked, only its answer can't be judged, and the response carries no ask.
+func (d *Daemon) storeQuestion(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, ag *v1.Agent, how string) *v1.Ask {
+	now := d.now()
+	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
+		Kind: v1.AskKind_ASK_KIND_QUESTION, Status: v1.AskStatus_ASK_STATUS_FINISHED, Repo: ag.Repo, Body: body,
+		CreatedAt: timestamppb.New(now), FinishedAt: timestamppb.New(now),
+		Members: []*v1.AskMember{{AgentId: ag.Id, Name: ag.Name, Kind: ag.Kind, How: how, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING,
+			Line: "asked alone: its `done` comes to you directly", Model: ag.Model, Tier: ag.Tier, Effort: ag.Effort}}}
+	// The record's own mutation: a retry of the ask finds it stored and stores no second one.
+	replayed, err := d.write(ctx, subMeta(m.Meta, "question"), agentmeshv1connect.MeshServiceAskProcedure, &v1.AskResponse{}, func(tx *store.Tx) error {
+		return tx.PutAsk(ask)
+	})
+	if err != nil {
+		d.log.Warn("keeping a question's record", "agent", ag.Name, "err", err)
+		return nil
+	}
+	if replayed { // the stored record may have moved on (its answer came): show that, not a fresh pending one
+		if cur, err := d.store.Read(ctx).GetAsk(ask.Id); err == nil {
+			return cur
+		}
+	}
+	return ask
 }
 
 // spawnReplays tells whether a SpawnAgent with this meta is a retry of one that went through: it answers from
@@ -326,6 +356,13 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 		return nil, err
 	}
 	out := &v1.AskResponse{Message: res.Msg.Message}
+	if m.Review == "" && adapter.ReadOnly(a.Role) {
+		how := "asked"
+		if res.Msg.Resumed != nil {
+			how = "resumed"
+		}
+		out.Ask = d.storeQuestion(ctx, actor, m, body, a, how)
+	}
 	if cur, err := d.getAgent(d.store.Read(ctx), a.Id); err == nil {
 		out.Agents = []*v1.Agent{d.view(cur)}
 		if cur.State == v1.AgentState_AGENT_STATE_WORKING {
@@ -371,7 +408,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		if err := d.securityCeiling(r, actor, pr); err != nil {
 			return nil, err
 		}
-	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, false); err != nil {
+	} else if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, true); err != nil {
 		return nil, err
 	}
 	kind, err := askKind(m.Kind, m.Model)
@@ -426,6 +463,16 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	}
 	if !replay {
 		d.warmOpenCodeModels(ctx, kind)
+		if sec {
+			if !d.installed("claude") {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+					"no Claude: the security review needs Claude, which this host has not installed, so it is not run (the PR's review line says so); go on with the PR's other reviews"))
+			}
+			// No other model stands in for a security review: a Claude that cannot run it holds the PR and asks the user.
+			if why := d.claudeBlocked(ctx, d.store.Read(ctx), actor.RunId); why != "" {
+				return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", why, false)
+			}
+		}
 		if err := d.ReserveGuard(ctx, d.store.Read(ctx), actor.RunId, kind, m.Model, effort, "a reviewer in "+top, true); err != nil {
 			return nil, err
 		}
@@ -437,7 +484,13 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
 	if err != nil {
+		if sec && connect.CodeOf(err) == connect.CodeResourceExhausted {
+			return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", firstLine(err.Error()), false)
+		}
 		return nil, err
+	}
+	if sec {
+		d.clearSecurityHold(ctx, actor.RunId, pr.URL, "security review")
 	}
 	now := d.now()
 	ask := &v1.Ask{Id: ids.New("k", 10), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name,
@@ -454,7 +507,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			if err := d.securityCeiling(tx.Reader, actor, pr); err != nil {
 				return err
 			}
-		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size, false); err != nil {
+		} else if err := d.workerCeiling(tx.Reader, actor, m.Meta, pr, m.Size, false, true); err != nil {
 			return err
 		}
 		return tx.PutAsk(ask)
@@ -502,7 +555,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerGuard(ctx, r, actor, pr, relay != nil); err != nil {
 		return nil, err
 	}
-	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil); err != nil {
+	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false); err != nil {
 		return nil, err
 	}
 	prior, err := roundsOf(r, pr.URL)
@@ -599,8 +652,26 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	}
 	narrow := narrowSince(ctx, top, since, pr.Head)
 	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
-		return d.startReviewer(ctx, actor, reviewJob{kind: picks[i].Kind, model: picks[i].Model, family: picks[i].Family, pin: picks[i].pinned, tag: tags[i], pr: pr, top: top, level: level, effort: m.Effort, relay: relay != nil,
-			tier: m.Tier, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta})
+		job := func(p reviewerPick, tag string) reviewJob {
+			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: m.Effort, relay: relay != nil,
+				tier: m.Tier, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
+		}
+		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
+		if agent != nil || relay == nil || len(relay.alts) == 0 {
+			return member, agent, note
+		}
+		// A relay step whose chosen entry could not be started (its spawn or reserve refused it) goes on to the slot's next
+		// entry that can, and fails only when the whole slot is used up, naming each entry's reason.
+		reasons := []string{fmt.Sprintf("%s: %s", member.Name, member.Line)}
+		for n, alt := range relay.alts {
+			am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d", alt.Kind, n+1)))
+			if aa != nil {
+				return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the slot's next entry took the step)")
+			}
+			reasons = append(reasons, fmt.Sprintf("%s: %s", am.Name, am.Line))
+		}
+		member.Line += "; every entry of the slot failed: " + strings.Join(append(reasons, relay.skips...), "; ")
+		return member, nil, note
 	}, func(r store.Reader, a *v1.Ask) string { return d.roundsHint(r, a, false) },
 		func(r store.Reader) error {
 			if relay != nil {
@@ -609,7 +680,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 					return err
 				}
 			}
-			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil)
+			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false)
 		})
 }
 
@@ -995,8 +1066,15 @@ func prKey(u string) string { return store.PRKey(u) }
 // worker's own newest round: the rounds the root asked are skipped) or the root's, which replaces it.
 func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.RecordVerdictRequest]) (*connect.Response[v1.RecordVerdictResponse], error) {
 	m := req.Msg
-	if m.Pr == "" || m.Reviewer == "" {
-		return nil, invalid("name the pull request and the reviewer")
+	if m.Ask != "" {
+		if m.Pr != "" || m.Reviewer != "" {
+			return nil, invalid("--ask judges an asker's answer to a plain question: leave --pr and --reviewer out")
+		}
+		if m.Blocking > 0 || m.DeclinedBlocking > 0 {
+			return nil, invalid("blocking findings are a review's: an answer's verdict is agree, other and disagree")
+		}
+	} else if m.Pr == "" || m.Reviewer == "" {
+		return nil, invalid("name the pull request and the reviewer (or, for an answer to a plain question, --ask <asker>)")
 	}
 	if m.Agree < 0 || m.Other < 0 || m.Disagree < 0 || m.Blocking < 0 || m.DeclinedBlocking < 0 {
 		return nil, invalid("counts can't be negative")
@@ -1011,13 +1089,23 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 	}
 	out := &v1.RecordVerdictResponse{}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceRecordVerdictProcedure, out, func(tx *store.Tx) error {
-		asks, err := asksOf(tx.Reader, tx.Actor, m.Pr)
+		var asks []*v1.Ask
+		var err error
+		if m.Ask != "" {
+			asks, err = tx.RunAsks(runScope(tx.Actor))
+		} else {
+			asks, err = asksOf(tx.Reader, tx.Actor, m.Pr)
+		}
 		if err != nil {
 			return err
 		}
+		wantKind, who := v1.AskKind_ASK_KIND_REVIEW, m.Reviewer
+		if m.Ask != "" {
+			wantKind, who = v1.AskKind_ASK_KIND_QUESTION, m.Ask
+		}
 		for i := len(asks) - 1; i >= 0; i-- {
 			ask := asks[i]
-			if ask.Kind != v1.AskKind_ASK_KIND_REVIEW {
+			if ask.Kind != wantKind {
 				continue
 			}
 			// A worker judges the rounds it asked, and never overrules the root's or a user's verdict.
@@ -1025,7 +1113,7 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 				continue
 			}
 			for _, mem := range ask.Members {
-				if mem.Name != m.Reviewer && mem.AgentId != m.Reviewer {
+				if mem.Name != who && mem.AgentId != who {
 					continue
 				}
 				judge := judgeOf(tx.Actor)
@@ -1055,6 +1143,12 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 				out.Ask, out.Verdict = ask, v
 				return tx.PutAsk(ask)
 			}
+		}
+		if m.Ask != "" {
+			if tx.Actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
+				return notFound("no question asked %s by you (`mesh asks` lists them)", m.Ask)
+			}
+			return notFound("no question asked %s (`mesh asks` lists them)", m.Ask)
 		}
 		if tx.Actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
 			return notFound("no review of %s asked %s by you", m.Pr, m.Reviewer)

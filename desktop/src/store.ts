@@ -105,6 +105,21 @@ export function dropRun(s: HostState, runId: string): HostState {
   }
 }
 
+/** The state without some agents and what is held for them (their messages, queues and PR marks). */
+export function dropAgents(s: HostState, gone: Set<string>): HostState {
+  const without = <T,>(o: Record<string, T>, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !drop(k, v)))
+  return {
+    ...s,
+    agents: without(s.agents, (id) => gone.has(id)),
+    messages: without(s.messages, (_, m) => gone.has(m.from?.id ?? '') || gone.has(m.toId)),
+    prompts: without(s.prompts, (id) => gone.has(id)),
+    pullRequests: without(s.pullRequests, (id) => gone.has(id)),
+    waiting: s.waiting.filter((w) => !gone.has(w.agentId)),
+    waitingAll: s.waitingAll.filter((w) => !gone.has(w.agentId)),
+    permissions: s.permissions.filter((p) => !gone.has(p.agentId)),
+  }
+}
+
 export function emptyHost(): HostState {
   return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
 }
@@ -263,6 +278,9 @@ function applyEvent(s: HostState, e: Event): HostState {
     // The host forgot the run (`DeleteRun`): what we hold of it and of its agents goes.
     case 'runDeleted':
       return dropRun(next, e.runId)
+    // Agents were deleted (`DeleteAgent`): they and what is held for them go.
+    case 'agentsDeleted':
+      return dropAgents(next, new Set(p.value.agentIds))
     case 'runStopped': {
       const r = s.runs[e.runId]
       return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, status: RunStatus.CLOSED } } } : next

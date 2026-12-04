@@ -1112,9 +1112,9 @@ func (x *AskResponse) GetMessage() *Message {
 type RecordVerdictRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The pull request (URL or number) of the round.
+	// The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
 	Pr string `protobuf:"bytes,2,opt,name=pr,proto3" json:"pr,omitempty"`
-	// The reviewer, by name.
+	// The reviewer, by name. Required with `pr`; left out with `ask`.
 	Reviewer string `protobuf:"bytes,3,opt,name=reviewer,proto3" json:"reviewer,omitempty"`
 	Agree    int32  `protobuf:"varint,4,opt,name=agree,proto3" json:"agree,omitempty"`
 	Other    int32  `protobuf:"varint,5,opt,name=other,proto3" json:"other,omitempty"`
@@ -1123,8 +1123,13 @@ type RecordVerdictRequest struct {
 	// Of the reviewer's blocking findings, how many you declined rather than fixed: at most disagree + other. Any
 	// makes the PR's review outcome NEEDS YOU: the root settles it.
 	DeclinedBlocking int32 `protobuf:"varint,8,opt,name=declined_blocking,json=declinedBlocking,proto3" json:"declined_blocking,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask <name> --body …`
+	// or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+	// other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+	// `mesh cost` under the askers' own table.
+	Ask           string `protobuf:"bytes,9,opt,name=ask,proto3" json:"ask,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecordVerdictRequest) Reset() {
@@ -1211,6 +1216,13 @@ func (x *RecordVerdictRequest) GetDeclinedBlocking() int32 {
 		return x.DeclinedBlocking
 	}
 	return 0
+}
+
+func (x *RecordVerdictRequest) GetAsk() string {
+	if x != nil {
+		return x.Ask
+	}
+	return ""
 }
 
 type RecordVerdictResponse struct {
@@ -2351,7 +2363,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +
 	"\x05notes\x18\x03 \x03(\tR\x05notes\x12\x12\n" +
 	"\x04hint\x18\x04 \x01(\tR\x04hint\x12/\n" +
-	"\amessage\x18\x05 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\x82\x02\n" +
+	"\amessage\x18\x05 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\x94\x02\n" +
 	"\x14RecordVerdictRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02pr\x18\x02 \x01(\tR\x02pr\x12\x1a\n" +
@@ -2360,7 +2372,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x05other\x18\x05 \x01(\x05R\x05other\x12\x1a\n" +
 	"\bdisagree\x18\x06 \x01(\x05R\bdisagree\x12\x1a\n" +
 	"\bblocking\x18\a \x01(\x05R\bblocking\x12+\n" +
-	"\x11declined_blocking\x18\b \x01(\x05R\x10declinedBlocking\"m\n" +
+	"\x11declined_blocking\x18\b \x01(\x05R\x10declinedBlocking\x12\x10\n" +
+	"\x03ask\x18\t \x01(\tR\x03ask\"m\n" +
 	"\x15RecordVerdictResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12/\n" +
 	"\averdict\x18\x02 \x01(\v2\x15.agentmesh.v1.VerdictR\averdict\"U\n" +
