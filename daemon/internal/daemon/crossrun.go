@@ -90,15 +90,12 @@ func (d *Daemon) resolveSendTarget(r store.Reader, actor *v1.Actor, ref string) 
 		if err != nil {
 			return nil, err
 		}
-		if len(found) != 1 {
-			return nil, notFound("no agent %q in run %s", name, run)
+		// A worker finds another run's agent only as a reply: anything else answers as if it were not there. No such
+		// agent in that run: the whole reference may be a name with a slash in it (a peer's), so go on.
+		if len(found) == 1 && !(IsAgent(actor.Class) && actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT && found[0].RunId != actor.RunId &&
+			repliedBy(r, actor.Id, found[0]) != nil) {
+			return found[0], nil
 		}
-		// A worker finds another run's agent only as a reply: anything else answers as if it were not there.
-		if IsAgent(actor.Class) && actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT && found[0].RunId != actor.RunId &&
-			repliedBy(r, actor.Id, found[0]) != nil {
-			return nil, notFound("no agent %q in run %s", name, run)
-		}
-		return found[0], nil
 	}
 	to, err := d.FindAgent(r, actor, ref)
 	if err == nil || !IsAgent(actor.Class) || actor.RunId == "" {
