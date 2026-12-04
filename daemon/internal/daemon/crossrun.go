@@ -178,7 +178,7 @@ func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMe
 		return nil
 	}
 	if to.RunId == self.RunId || self.RunId == "" {
-		return denied("an agent sends only to its parent, its children, its planner or its executor, or across runs as a root (or a reply); %s is none", to.Name)
+		return denied("an agent sends only to its parent, its children, its planner or its executor in its own run; %s is none (an agent of another run: give its id or <run>/<name>)", to.Name)
 	}
 	switch self.Role {
 	case v1.AgentRole_AGENT_ROLE_ROOT:

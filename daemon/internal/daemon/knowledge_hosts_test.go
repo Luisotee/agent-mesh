@@ -142,14 +142,22 @@ func TestOnlyTheHostsOwnDeviceMarksAHostOwned(t *testing.T) {
 	}
 }
 
-// The knowledge store's writes are the user's and the setup agent's: a worker reads (when told) but never writes, and
-// a note's name and size are checked.
+// The knowledge store's notes and hosts are written by the user, the setup agent and any agent that is told the store (as
+// an agent, with its author kept); what is the user's alone (an owner, secrets) is refused; a note's name and size are checked.
 func TestKnowledgeWritesAreTheUsersAndTheSetupAgentsAndAreChecked(t *testing.T) {
 	t.Parallel()
 	w := startReviews(t)
 	ctx := context.Background()
-	if _, err := w.asRoot.SetKnowledgeNote(ctx, connect.NewRequest(&v1.SetKnowledgeNoteRequest{Meta: meta("w1"), Name: "x", Body: "y"})); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("a root outside the setup run writes: %v", err)
+	// A root outside the setup run writes as an agent: the note carries its author and reads as data. Who owns a host stays
+	// the user's.
+	if res, err := w.asRoot.SetKnowledgeNote(ctx, connect.NewRequest(&v1.SetKnowledgeNoteRequest{Meta: meta("w1"), Name: "x", Body: "y"})); err != nil || !res.Msg.Note.UpdatedBy.GetAgent() || res.Msg.Note.Version != 1 {
+		t.Fatalf("a root outside the setup run writes a note: %v %v", res, err)
+	}
+	if _, err := w.asRoot.SetKnowledgeHostOwner(ctx, connect.NewRequest(&v1.SetKnowledgeHostOwnerRequest{Meta: meta("w2"), Name: "x"})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("a root outside the setup run sets an owner: %v", err)
+	}
+	if _, err := w.asRoot.DeleteKnowledgeNote(ctx, connect.NewRequest(&v1.DeleteKnowledgeNoteRequest{Meta: meta("w3"), Name: "x"})); err != nil {
+		t.Fatalf("a root deletes its note: %v", err)
 	}
 	for _, bad := range []string{"Has Space", "UPPER", "", "-lead"} {
 		if _, err := w.device.Mesh.SetKnowledgeNote(ctx, connect.NewRequest(&v1.SetKnowledgeNoteRequest{Meta: meta("b" + bad), Name: bad, Body: "y"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
