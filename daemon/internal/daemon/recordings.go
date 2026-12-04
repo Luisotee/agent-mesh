@@ -295,6 +295,10 @@ func (d *Daemon) FinishRecording(ctx context.Context, req *connect.Request[v1.Fi
 		if rec.Cutting {
 			return failedPrecondition("the host is still cutting the audio file into parts: finish again in a moment")
 		}
+		if rec.Err != "" && len(rec.Segs) == 0 && !rec.Finished {
+			// A file that could not be cut has no segments to retry: finishing would only hide why behind "no speech".
+			return failedPrecondition("%s: discard this recording and import the file again (or a copy in another format)", rec.Err)
+		}
 		rec.Finished, rec.Err, rec.Told = true, "", ""
 		for _, s := range rec.Segs {
 			if s.Failed && s.Audio != "" {
