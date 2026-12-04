@@ -53,6 +53,14 @@ func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer
 	case p.Repo == "" || filepath.Clean(p.Repo) == filepath.Dir(filepath.Clean(p.Repo)):
 		return "its folder is not a path"
 	}
+	if !p.Cloned {
+		// Read through symlinks: a link inside peers.dir to a checkout elsewhere (your own project) is not the daemon's to slim.
+		real, e1 := filepath.EvalSymlinks(p.Repo)
+		root, e2 := filepath.EvalSymlinks(peersDir)
+		if e1 != nil || e2 != nil || !within(real, root) {
+			return "it resolves outside peers.dir (a symlink) or can't be read"
+		}
+	}
 	if fi, err := os.Lstat(filepath.Join(p.Repo, ".git")); err != nil || !fi.IsDir() {
 		return "it is not a clone (no .git folder)"
 	}
