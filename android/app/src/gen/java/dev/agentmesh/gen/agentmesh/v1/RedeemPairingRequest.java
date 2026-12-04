@@ -17,6 +17,7 @@ public  final class RedeemPairingRequest extends
   private RedeemPairingRequest() {
     token_ = "";
     deviceName_ = "";
+    redeemId_ = "";
   }
   public static final int TOKEN_FIELD_NUMBER = 1;
   private java.lang.String token_;
@@ -149,6 +150,83 @@ public  final class RedeemPairingRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     deviceName_ = value.toStringUtf8();
+
+  }
+
+  public static final int REDEEM_ID_FIELD_NUMBER = 3;
+  private java.lang.String redeemId_;
+  /**
+   * <pre>
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   * </pre>
+   *
+   * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+   * @return The redeemId.
+   */
+  @java.lang.Override
+  public java.lang.String getRedeemId() {
+    return redeemId_;
+  }
+  /**
+   * <pre>
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   * </pre>
+   *
+   * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+   * @return The bytes for redeemId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRedeemIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(redeemId_);
+  }
+  /**
+   * <pre>
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   * </pre>
+   *
+   * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+   * @param value The redeemId to set.
+   */
+  private void setRedeemId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    redeemId_ = value;
+  }
+  /**
+   * <pre>
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   * </pre>
+   *
+   * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+   */
+  private void clearRedeemId() {
+
+    redeemId_ = getDefaultInstance().getRedeemId();
+  }
+  /**
+   * <pre>
+   * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+   * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+   * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+   * </pre>
+   *
+   * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+   * @param value The bytes for redeemId to set.
+   */
+  private void setRedeemIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    redeemId_ = value.toStringUtf8();
 
   }
 
@@ -387,6 +465,85 @@ public  final class RedeemPairingRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+     * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+     * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+     * </pre>
+     *
+     * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+     * @return The redeemId.
+     */
+    @java.lang.Override
+    public java.lang.String getRedeemId() {
+      return instance.getRedeemId();
+    }
+    /**
+     * <pre>
+     * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+     * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+     * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+     * </pre>
+     *
+     * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+     * @return The bytes for redeemId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRedeemIdBytes() {
+      return instance.getRedeemIdBytes();
+    }
+    /**
+     * <pre>
+     * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+     * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+     * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+     * </pre>
+     *
+     * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+     * @param value The redeemId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRedeemId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRedeemId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+     * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+     * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+     * </pre>
+     *
+     * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRedeemId() {
+      copyOnWrite();
+      instance.clearRedeemId();
+      return this;
+    }
+    /**
+     * <pre>
+     * A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+     * client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+     * the one it never received being replaced. Empty means the token is spent by the first call, as before.
+     * </pre>
+     *
+     * <code>string redeem_id = 3 [json_name = "redeemId"];</code>
+     * @param value The bytes for redeemId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRedeemIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRedeemIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RedeemPairingRequest)
   }
   @java.lang.Override
@@ -405,10 +562,11 @@ public  final class RedeemPairingRequest extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "token_",
             "deviceName_",
+            "redeemId_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

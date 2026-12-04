@@ -349,6 +349,21 @@ const (
 	// MeshServiceRunWithSecretProcedure is the fully-qualified name of the MeshService's RunWithSecret
 	// RPC.
 	MeshServiceRunWithSecretProcedure = "/agentmesh.v1.MeshService/RunWithSecret"
+	// MeshServiceAddBreakGlassProcedure is the fully-qualified name of the MeshService's AddBreakGlass
+	// RPC.
+	MeshServiceAddBreakGlassProcedure = "/agentmesh.v1.MeshService/AddBreakGlass"
+	// MeshServiceListBreakGlassProcedure is the fully-qualified name of the MeshService's
+	// ListBreakGlass RPC.
+	MeshServiceListBreakGlassProcedure = "/agentmesh.v1.MeshService/ListBreakGlass"
+	// MeshServiceCheckBreakGlassProcedure is the fully-qualified name of the MeshService's
+	// CheckBreakGlass RPC.
+	MeshServiceCheckBreakGlassProcedure = "/agentmesh.v1.MeshService/CheckBreakGlass"
+	// MeshServiceRemoveBreakGlassProcedure is the fully-qualified name of the MeshService's
+	// RemoveBreakGlass RPC.
+	MeshServiceRemoveBreakGlassProcedure = "/agentmesh.v1.MeshService/RemoveBreakGlass"
+	// MeshServiceSetBreakGlassKeyProcedure is the fully-qualified name of the MeshService's
+	// SetBreakGlassKey RPC.
+	MeshServiceSetBreakGlassKeyProcedure = "/agentmesh.v1.MeshService/SetBreakGlassKey"
 	// MeshServiceSSHSudoProcedure is the fully-qualified name of the MeshService's SSHSudo RPC.
 	MeshServiceSSHSudoProcedure = "/agentmesh.v1.MeshService/SSHSudo"
 	// MeshServiceCreateGuestRunProcedure is the fully-qualified name of the MeshService's
@@ -773,6 +788,18 @@ type MeshServiceClient interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest]) (*connect.ServerStreamForClient[v1.RunWithSecretResponse], error)
+	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
+	// `mesh ssh` still gets in when the home or its relay is down.
+	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
+	// The break-glass keys this host holds, never their private half.
+	ListBreakGlass(context.Context, *connect.Request[v1.ListBreakGlassRequest]) (*connect.Response[v1.ListBreakGlassResponse], error)
+	// Log in with a host's break-glass key now, straight from this host.
+	CheckBreakGlass(context.Context, *connect.Request[v1.CheckBreakGlassRequest]) (*connect.Response[v1.CheckBreakGlassResponse], error)
+	// Remove a host's break-glass key from the host and from this host.
+	RemoveBreakGlass(context.Context, *connect.Request[v1.RemoveBreakGlassRequest]) (*connect.Response[v1.RemoveBreakGlassResponse], error)
+	// On the home: install or remove a paired host's break-glass public key on a knowledge host. Only an owned paired
+	// host calls it, from its own AddBreakGlass or RemoveBreakGlass.
+	SetBreakGlassKey(context.Context, *connect.Request[v1.SetBreakGlassKeyRequest]) (*connect.Response[v1.SetBreakGlassKeyResponse], error)
 	// Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
 	// opens the ssh connection and gives the password to sudo over it. Redacted output.
 	SSHSudo(context.Context, *connect.Request[v1.SSHSudoRequest]) (*connect.ServerStreamForClient[v1.SSHSudoResponse], error)
@@ -1602,6 +1629,36 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
 			connect.WithClientOptions(opts...),
 		),
+		addBreakGlass: connect.NewClient[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse](
+			httpClient,
+			baseURL+MeshServiceAddBreakGlassProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AddBreakGlass")),
+			connect.WithClientOptions(opts...),
+		),
+		listBreakGlass: connect.NewClient[v1.ListBreakGlassRequest, v1.ListBreakGlassResponse](
+			httpClient,
+			baseURL+MeshServiceListBreakGlassProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListBreakGlass")),
+			connect.WithClientOptions(opts...),
+		),
+		checkBreakGlass: connect.NewClient[v1.CheckBreakGlassRequest, v1.CheckBreakGlassResponse](
+			httpClient,
+			baseURL+MeshServiceCheckBreakGlassProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CheckBreakGlass")),
+			connect.WithClientOptions(opts...),
+		),
+		removeBreakGlass: connect.NewClient[v1.RemoveBreakGlassRequest, v1.RemoveBreakGlassResponse](
+			httpClient,
+			baseURL+MeshServiceRemoveBreakGlassProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RemoveBreakGlass")),
+			connect.WithClientOptions(opts...),
+		),
+		setBreakGlassKey: connect.NewClient[v1.SetBreakGlassKeyRequest, v1.SetBreakGlassKeyResponse](
+			httpClient,
+			baseURL+MeshServiceSetBreakGlassKeyProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetBreakGlassKey")),
+			connect.WithClientOptions(opts...),
+		),
 		sSHSudo: connect.NewClient[v1.SSHSudoRequest, v1.SSHSudoResponse](
 			httpClient,
 			baseURL+MeshServiceSSHSudoProcedure,
@@ -1870,6 +1927,11 @@ type meshServiceClient struct {
 	sSHPublicKey          *connect.Client[v1.SSHPublicKeyRequest, v1.SSHPublicKeyResponse]
 	sSHSign               *connect.Client[v1.SSHSignRequest, v1.SSHSignResponse]
 	runWithSecret         *connect.Client[v1.RunWithSecretRequest, v1.RunWithSecretResponse]
+	addBreakGlass         *connect.Client[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse]
+	listBreakGlass        *connect.Client[v1.ListBreakGlassRequest, v1.ListBreakGlassResponse]
+	checkBreakGlass       *connect.Client[v1.CheckBreakGlassRequest, v1.CheckBreakGlassResponse]
+	removeBreakGlass      *connect.Client[v1.RemoveBreakGlassRequest, v1.RemoveBreakGlassResponse]
+	setBreakGlassKey      *connect.Client[v1.SetBreakGlassKeyRequest, v1.SetBreakGlassKeyResponse]
 	sSHSudo               *connect.Client[v1.SSHSudoRequest, v1.SSHSudoResponse]
 	createGuestRun        *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
 	closeGuestRun         *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
@@ -2520,6 +2582,31 @@ func (c *meshServiceClient) RunWithSecret(ctx context.Context, req *connect.Requ
 	return c.runWithSecret.CallServerStream(ctx, req)
 }
 
+// AddBreakGlass calls agentmesh.v1.MeshService.AddBreakGlass.
+func (c *meshServiceClient) AddBreakGlass(ctx context.Context, req *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {
+	return c.addBreakGlass.CallUnary(ctx, req)
+}
+
+// ListBreakGlass calls agentmesh.v1.MeshService.ListBreakGlass.
+func (c *meshServiceClient) ListBreakGlass(ctx context.Context, req *connect.Request[v1.ListBreakGlassRequest]) (*connect.Response[v1.ListBreakGlassResponse], error) {
+	return c.listBreakGlass.CallUnary(ctx, req)
+}
+
+// CheckBreakGlass calls agentmesh.v1.MeshService.CheckBreakGlass.
+func (c *meshServiceClient) CheckBreakGlass(ctx context.Context, req *connect.Request[v1.CheckBreakGlassRequest]) (*connect.Response[v1.CheckBreakGlassResponse], error) {
+	return c.checkBreakGlass.CallUnary(ctx, req)
+}
+
+// RemoveBreakGlass calls agentmesh.v1.MeshService.RemoveBreakGlass.
+func (c *meshServiceClient) RemoveBreakGlass(ctx context.Context, req *connect.Request[v1.RemoveBreakGlassRequest]) (*connect.Response[v1.RemoveBreakGlassResponse], error) {
+	return c.removeBreakGlass.CallUnary(ctx, req)
+}
+
+// SetBreakGlassKey calls agentmesh.v1.MeshService.SetBreakGlassKey.
+func (c *meshServiceClient) SetBreakGlassKey(ctx context.Context, req *connect.Request[v1.SetBreakGlassKeyRequest]) (*connect.Response[v1.SetBreakGlassKeyResponse], error) {
+	return c.setBreakGlassKey.CallUnary(ctx, req)
+}
+
 // SSHSudo calls agentmesh.v1.MeshService.SSHSudo.
 func (c *meshServiceClient) SSHSudo(ctx context.Context, req *connect.Request[v1.SSHSudoRequest]) (*connect.ServerStreamForClient[v1.SSHSudoResponse], error) {
 	return c.sSHSudo.CallServerStream(ctx, req)
@@ -2997,6 +3084,18 @@ type MeshServiceHandler interface {
 	SSHSign(context.Context, *connect.Request[v1.SSHSignRequest]) (*connect.Response[v1.SSHSignResponse], error)
 	// Run a listed program on the home host with a secret and stream its redacted output.
 	RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error
+	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
+	// `mesh ssh` still gets in when the home or its relay is down.
+	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
+	// The break-glass keys this host holds, never their private half.
+	ListBreakGlass(context.Context, *connect.Request[v1.ListBreakGlassRequest]) (*connect.Response[v1.ListBreakGlassResponse], error)
+	// Log in with a host's break-glass key now, straight from this host.
+	CheckBreakGlass(context.Context, *connect.Request[v1.CheckBreakGlassRequest]) (*connect.Response[v1.CheckBreakGlassResponse], error)
+	// Remove a host's break-glass key from the host and from this host.
+	RemoveBreakGlass(context.Context, *connect.Request[v1.RemoveBreakGlassRequest]) (*connect.Response[v1.RemoveBreakGlassResponse], error)
+	// On the home: install or remove a paired host's break-glass public key on a knowledge host. Only an owned paired
+	// host calls it, from its own AddBreakGlass or RemoveBreakGlass.
+	SetBreakGlassKey(context.Context, *connect.Request[v1.SetBreakGlassKeyRequest]) (*connect.Response[v1.SetBreakGlassKeyResponse], error)
 	// Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
 	// opens the ssh connection and gives the password to sudo over it. Redacted output.
 	SSHSudo(context.Context, *connect.Request[v1.SSHSudoRequest], *connect.ServerStream[v1.SSHSudoResponse]) error
@@ -3822,6 +3921,36 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("RunWithSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceAddBreakGlassHandler := connect.NewUnaryHandler(
+		MeshServiceAddBreakGlassProcedure,
+		svc.AddBreakGlass,
+		connect.WithSchema(meshServiceMethods.ByName("AddBreakGlass")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListBreakGlassHandler := connect.NewUnaryHandler(
+		MeshServiceListBreakGlassProcedure,
+		svc.ListBreakGlass,
+		connect.WithSchema(meshServiceMethods.ByName("ListBreakGlass")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceCheckBreakGlassHandler := connect.NewUnaryHandler(
+		MeshServiceCheckBreakGlassProcedure,
+		svc.CheckBreakGlass,
+		connect.WithSchema(meshServiceMethods.ByName("CheckBreakGlass")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRemoveBreakGlassHandler := connect.NewUnaryHandler(
+		MeshServiceRemoveBreakGlassProcedure,
+		svc.RemoveBreakGlass,
+		connect.WithSchema(meshServiceMethods.ByName("RemoveBreakGlass")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetBreakGlassKeyHandler := connect.NewUnaryHandler(
+		MeshServiceSetBreakGlassKeyProcedure,
+		svc.SetBreakGlassKey,
+		connect.WithSchema(meshServiceMethods.ByName("SetBreakGlassKey")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceSSHSudoHandler := connect.NewServerStreamHandler(
 		MeshServiceSSHSudoProcedure,
 		svc.SSHSudo,
@@ -4212,6 +4341,16 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSSHSignHandler.ServeHTTP(w, r)
 		case MeshServiceRunWithSecretProcedure:
 			meshServiceRunWithSecretHandler.ServeHTTP(w, r)
+		case MeshServiceAddBreakGlassProcedure:
+			meshServiceAddBreakGlassHandler.ServeHTTP(w, r)
+		case MeshServiceListBreakGlassProcedure:
+			meshServiceListBreakGlassHandler.ServeHTTP(w, r)
+		case MeshServiceCheckBreakGlassProcedure:
+			meshServiceCheckBreakGlassHandler.ServeHTTP(w, r)
+		case MeshServiceRemoveBreakGlassProcedure:
+			meshServiceRemoveBreakGlassHandler.ServeHTTP(w, r)
+		case MeshServiceSetBreakGlassKeyProcedure:
+			meshServiceSetBreakGlassKeyHandler.ServeHTTP(w, r)
 		case MeshServiceSSHSudoProcedure:
 			meshServiceSSHSudoHandler.ServeHTTP(w, r)
 		case MeshServiceCreateGuestRunProcedure:
@@ -4765,6 +4904,26 @@ func (UnimplementedMeshServiceHandler) SSHSign(context.Context, *connect.Request
 
 func (UnimplementedMeshServiceHandler) RunWithSecret(context.Context, *connect.Request[v1.RunWithSecretRequest], *connect.ServerStream[v1.RunWithSecretResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RunWithSecret is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddBreakGlass is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListBreakGlass(context.Context, *connect.Request[v1.ListBreakGlassRequest]) (*connect.Response[v1.ListBreakGlassResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListBreakGlass is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CheckBreakGlass(context.Context, *connect.Request[v1.CheckBreakGlassRequest]) (*connect.Response[v1.CheckBreakGlassResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CheckBreakGlass is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RemoveBreakGlass(context.Context, *connect.Request[v1.RemoveBreakGlassRequest]) (*connect.Response[v1.RemoveBreakGlassResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RemoveBreakGlass is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetBreakGlassKey(context.Context, *connect.Request[v1.SetBreakGlassKeyRequest]) (*connect.Response[v1.SetBreakGlassKeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetBreakGlassKey is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SSHSudo(context.Context, *connect.Request[v1.SSHSudoRequest], *connect.ServerStream[v1.SSHSudoResponse]) error {

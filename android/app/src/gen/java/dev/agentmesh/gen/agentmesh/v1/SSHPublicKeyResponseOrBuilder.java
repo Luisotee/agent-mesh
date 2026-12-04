@@ -71,4 +71,35 @@ public interface SSHPublicKeyResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getUserBytes();
+
+  /**
+   * <pre>
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   * </pre>
+   *
+   * <code>string known_host = 6 [json_name = "knownHost"];</code>
+   * @return The knownHost.
+   */
+  java.lang.String getKnownHost();
+  /**
+   * <pre>
+   * Set for the break-glass key: the host's key as a `known_hosts` line, which `ssh` must check against.
+   * </pre>
+   *
+   * <code>string known_host = 6 [json_name = "knownHost"];</code>
+   * @return The bytes for knownHost.
+   */
+  com.google.protobuf.ByteString
+      getKnownHostBytes();
+
+  /**
+   * <pre>
+   * The key is this host's break-glass key (the home is unreachable, or it was asked for): sign with SSHSign's
+   * `break_glass`.
+   * </pre>
+   *
+   * <code>bool break_glass = 7 [json_name = "breakGlass"];</code>
+   * @return The breakGlass.
+   */
+  boolean getBreakGlass();
 }

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
+	"os"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -58,6 +59,22 @@ func (d *Daemon) SSHPublicKey(ctx context.Context, req *connect.Request[v1.SSHPu
 		return nil, err
 	}
 	host := strings.TrimSpace(req.Msg.Host)
+	if req.Msg.BreakGlass {
+		if who.host {
+			return nil, denied("a break-glass key is used by the host that holds it, not over a host link")
+		}
+		if err := d.breakGlassHomeDown(ctx, r, who, host); err != nil {
+			return nil, err
+		}
+		out, err := d.breakGlassPublicKey(who, host)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, notFound("no break-glass key for %q on this host (`mesh break-glass add --host %s`)", host, host)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	var out *v1.SSHPublicKeyResponse
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.SSHPublicKey(ctx, connect.NewRequest(&v1.SSHPublicKeyRequest{Host: host, OnBehalfOf: who.name, Kind: who.kind}))
@@ -67,6 +84,16 @@ func (d *Daemon) SSHPublicKey(ctx context.Context, req *connect.Request[v1.SSHPu
 		out = resp.Msg
 		return nil
 	})
+	if err != nil && isHomeUnreachable(err) && !who.host {
+		// The way back in: this host's own key for the host, when it has one.
+		d.markHomeDown()
+		if bg, berr := d.breakGlassPublicKey(who, host); berr == nil {
+			return connect.NewResponse(bg), nil
+		} else if !errors.Is(berr, os.ErrNotExist) {
+			return nil, failedPrecondition("%s; and the break-glass key: %v", errMessage(err), berr)
+		}
+		return nil, failedPrecondition("%s. This host has no break-glass key for %s: with the home back, `mesh break-glass add --host %s` makes one", errMessage(err), host, host)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -92,6 +119,16 @@ func (d *Daemon) SSHSign(ctx context.Context, req *connect.Request[v1.SSHSignReq
 		return nil, err
 	}
 	host := strings.TrimSpace(m.Host)
+	if m.BreakGlass {
+		if who.host {
+			return nil, denied("a break-glass key is used by the host that holds it, not over a host link")
+		}
+		out, err := d.breakGlassSign(ctx, r, who, host, m)
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
 	var out *v1.SSHSignResponse
 	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.SSHSign(ctx, connect.NewRequest(&v1.SSHSignRequest{Host: host, Key: m.Key, Data: m.Data, Flags: m.Flags,

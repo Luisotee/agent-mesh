@@ -138,8 +138,20 @@ func (d *Daemon) knowledgeUnreachable(h *v1.Host, cause error) error {
 	if !seen.IsZero() {
 		when = "last seen " + d.now().Sub(seen).Round(time.Minute).String() + " ago"
 	}
-	return failedPrecondition("home host %s unreachable (%s): knowledge and secrets need it (%v). Check `mesh host ping %s`, that meshd runs on %s, and the relay it goes through (%s)",
-		h.Name, when, cause, h.Name, h.Name, cmp.Or(h.RelayUrl, "none: direct only"))
+	return connect.NewError(connect.CodeFailedPrecondition, homeUnreachable{fmt.Errorf("home host %s unreachable (%s): knowledge and secrets need it (%v). Check `mesh host ping %s`, that meshd runs on %s, and the relay it goes through (%s)",
+		h.Name, when, cause, h.Name, h.Name, cmp.Or(h.RelayUrl, "none: direct only"))})
+}
+
+// homeUnreachable marks the refusal of a home that did not answer, so a caller can tell it from the home's own
+// refusals (`mesh ssh` then falls back to a break-glass key).
+type homeUnreachable struct{ error }
+
+func (e homeUnreachable) Unwrap() error { return e.error }
+
+// isHomeUnreachable reports the refusal knowledgeUnreachable makes.
+func isHomeUnreachable(err error) bool {
+	var hu homeUnreachable
+	return errors.As(err, &hu)
 }
 
 func (s *knowledgeState) lastSeenOr(h *v1.Host) time.Time {
@@ -699,6 +711,7 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 	if err != nil {
 		return nil, err
 	}
+	d.breakGlassReconcileSoon() // break-glass lines put in by the host's old access come off
 	d.syncRulesBlocks(ctx)
 	return connect.NewResponse(out), nil
 }
@@ -807,6 +820,7 @@ func (d *Daemon) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
+	d.breakGlassReconcileSoon() // break-glass lines put in by the host's old access come off
 	d.syncRulesBlocks(ctx)
 	return connect.NewResponse(out), nil
 }
@@ -958,5 +972,6 @@ func (d *Daemon) SetHostOwned(ctx context.Context, req *connect.Request[v1.SetHo
 	if err != nil {
 		return nil, err
 	}
+	d.breakGlassReconcileSoon() // an un-owned host's break-glass lines come off the knowledge hosts
 	return connect.NewResponse(out), nil
 }

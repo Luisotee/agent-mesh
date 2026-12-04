@@ -31,7 +31,9 @@ function startRelayFollow(): void {
 // real directories then.
 const userData = process.env.AGENT_MESH_DESKTOP_USERDATA
 if (userData) app.setPath('userData', userData)
-const hosts = new Hosts(path.join(app.getPath('userData'), 'hosts.json'), process.env.AGENT_MESH_DESKTOP_STATE, redeemPairing)
+const hosts = new Hosts(path.join(app.getPath('userData'), 'hosts.json'), process.env.AGENT_MESH_DESKTOP_STATE, (link, name) =>
+  redeemPairing(link, name, path.join(app.getPath('userData'), 'redeem.key')),
+)
 const local = new Local(hosts)
 
 let mainWindow: BrowserWindow | undefined

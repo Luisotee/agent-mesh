@@ -26,7 +26,11 @@ type RedeemPairingRequest struct {
 	// The one-time pairing token (`amp_...`) from the QR code or pairing URI.
 	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	// Optional device name chosen by the app (for example "Pixel 9").
-	DeviceName    string `protobuf:"bytes,2,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	DeviceName string `protobuf:"bytes,2,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	// A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+	// client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+	// the one it never received being replaced. Empty means the token is spent by the first call, as before.
+	RedeemId      string `protobuf:"bytes,3,opt,name=redeem_id,json=redeemId,proto3" json:"redeem_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -71,6 +75,13 @@ func (x *RedeemPairingRequest) GetToken() string {
 func (x *RedeemPairingRequest) GetDeviceName() string {
 	if x != nil {
 		return x.DeviceName
+	}
+	return ""
+}
+
+func (x *RedeemPairingRequest) GetRedeemId() string {
+	if x != nil {
+		return x.RedeemId
 	}
 	return ""
 }
@@ -173,11 +184,12 @@ var File_agentmesh_v1_pairing_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_pairing_proto_rawDesc = "" +
 	"\n" +
-	"\x1aagentmesh/v1/pairing.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\"M\n" +
+	"\x1aagentmesh/v1/pairing.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/actor.proto\"j\n" +
 	"\x14RedeemPairingRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1f\n" +
 	"\vdevice_name\x18\x02 \x01(\tR\n" +
-	"deviceName\"\x89\x02\n" +
+	"deviceName\x12\x1b\n" +
+	"\tredeem_id\x18\x03 \x01(\tR\bredeemId\"\x89\x02\n" +
 	"\x15RedeemPairingResponse\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1f\n" +
 	"\vdevice_name\x18\x02 \x01(\tR\n" +
