@@ -102,7 +102,7 @@ Each line links to its section of the [guide](docs/guide.md).
 - **More than one machine:** [workers on other hosts, QR pairing, a relay or Tailscale, and a break-glass key so an agent can't lock you out](docs/guide.md#more-than-one-machine).
 - **Pings that matter:** [a desktop or phone notification only when an agent is stuck on you or answered you](docs/guide.md#notifications).
 - **The apps:** [a command palette, Watch all, tabs and splits, rewind, six themes; on the phone prompt cards, quota bars and a usage screen with pace](docs/guide.md#the-desktop-app).
-- **Extend it:** [plugins that ship skills and agent profiles, and your own Claude Code session as the root (`mesh adopt`)](docs/guide.md#plugins).
+- **Extend it:** [plugins that ship skills, and your own Claude Code session as the root (`mesh adopt`)](docs/guide.md#plugins).
 
 ## Install
 

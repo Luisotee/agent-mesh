@@ -103,7 +103,7 @@ Idle agents don't hold your RAM. An agent that finished is closed after five min
 
 ## Voice and recordings
 
-Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server that speaks the OpenAI transcription API, such as a self-hosted faster-whisper or whisper.cpp; `transcribe.*` settings, the key kept in your knowledge store) and the audio is dropped. The apps' **Record** button records a meeting, a call or a note to yourself (your microphone and the system audio as "Me" and "Them"), transcribes it as it goes, and opens an agent on the transcript: the `interpret-recording` skill summarises it, lists the decisions and tasks, and gives feedback on an interview. The desktop and the Android app both record ([`daemon/README.md`](../daemon/README.md), "Voice and recordings").
+Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server that speaks the OpenAI transcription API, such as a self-hosted faster-whisper or whisper.cpp; `transcribe.*` settings, the key kept in your knowledge store) and the audio is dropped. The apps' **Record** button records a meeting, a call or a note to yourself (your microphone as "Me" and, where the system can share it, the system audio as "Them": Windows desktops do, the Android app records the microphone only), transcribes it as it goes, and opens an agent on the transcript: the `interpret-recording` skill summarises it, lists the decisions and tasks, and gives feedback on an interview. The desktop and the Android app both record ([`daemon/README.md`](../daemon/README.md), "Voice and recordings").
 
 ## Schedules
 
@@ -127,7 +127,7 @@ Beyond the run's pipeline and the live dock (the [README](../README.md) shows bo
 
 ## Plugins
 
-A declarative plugin is a folder with a `plugin.json` that ships skills and agent profiles, and nothing that runs: `mesh plugin install --source <git URL or folder>` (pinned to a commit; list with `mesh plugin`). The skills and the protocol are themselves a plugin, `agent-mesh`, for Claude Code (`/plugin marketplace add Luisotee/agent-mesh`), and `make-concise` is a second one.
+A declarative plugin is a folder with a `plugin.json` that ships skills, and nothing that runs (a plugin's agent profiles are read once the daemon's profile resolver lands; until then they are not picked): `mesh plugin install --source <git URL or folder>` (pinned to a commit; list with `mesh plugin`). The skills and the protocol are themselves a plugin, `agent-mesh`, for Claude Code (`/plugin marketplace add Luisotee/agent-mesh`), and `make-concise` is a second one.
 
 ## The apps
 
