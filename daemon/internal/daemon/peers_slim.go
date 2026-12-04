@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,10 +40,13 @@ func (d *Daemon) peersDir(r store.Reader) string {
 	return filepath.Clean(expandHome(v))
 }
 
+// scpLike is git's `user@host:path` form of a remote.
+var scpLike = regexp.MustCompile(`^[^/:]+:`)
+
 // peerRemakeable says why the daemon may not remove or re-clone a peer's clone ("" when it may). A clone it made (`Cloned`) or one in
 // `peers.dir` (the user's research folder, which the user has said is the daemon's to slim) qualifies only when it is clean: a real
-// clone (a `.git` folder), a working tree with no uncommitted file (a clone the daemon made has none checked out), no commit on a
-// local branch or on HEAD that no remote has, no stash, no other worktree of it than the peer's own, and an origin URL that answers
+// clone (a `.git` folder), a working tree with no uncommitted file, no commit on a
+// local branch, on HEAD or in the peer's checkout that the remote it is cloned from again does not have, no stash, no other worktree of it than the peer's own, and an origin URL that answers
 // `git ls-remote` (so the clone can be made again) and lists every tag the clone has. The user's own checkout (`InClone`) and a folder added by path elsewhere never do.
 func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer) string {
 	switch {
@@ -64,14 +68,43 @@ func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer
 	if fi, err := os.Lstat(filepath.Join(p.Repo, ".git")); err != nil || !fi.IsDir() {
 		return "it is not a clone (no .git folder)"
 	}
-	if !p.Cloned {
+	// Uncommitted files in the clone's own working tree, whoever made it (the daemon's first clones were checked out; one made again has no
+	// index, which is how a never-checked-out clone is told from one whose files are all deleted).
+	if pathExists(filepath.Join(p.Repo, ".git", "index")) {
 		if st, err := gitRO(ctx, p.Repo, "status", "--porcelain"); err != nil || st != "" {
 			return "its working tree has uncommitted files or can't be read"
 		}
 	}
-	for _, args := range [][]string{{"rev-list", "--count", "--branches", "--not", "--remotes"}, {"rev-list", "--count", "HEAD", "--not", "--remotes"}} {
-		if cnt, err := gitRO(ctx, p.Repo, args...); err != nil || cnt != "0" {
-			return "it has commits on a branch or on HEAD that no remote has, or they can't be read"
+	// The remote it would be cloned from again: only commits that remote has count as safe.
+	remote := p.GetUpstream().GetRemote()
+	if remote == "" {
+		remote = "origin"
+	}
+	url, err := gitRO(ctx, p.Repo, "remote", "get-url", remote)
+	if err != nil || url == "" {
+		return "it has no origin URL"
+	}
+	if !strings.Contains(url, "://") && !strings.HasPrefix(url, "/") && !scpLike.MatchString(url) {
+		return "its origin is a relative path, which a clone made by the daemon could not resolve"
+	}
+	here := "--remotes=" + remote
+	checks := []struct {
+		dir  string
+		args []string
+	}{
+		{p.Repo, []string{"rev-list", "--count", "--branches", "--not", here}},
+		{p.Repo, []string{"rev-list", "--count", "HEAD", "--not", here}},
+	}
+	if pathExists(p.Worktree) {
+		// A commit made in the peer's own checkout (a detached HEAD no branch holds) is work too.
+		checks = append(checks, struct {
+			dir  string
+			args []string
+		}{p.Worktree, []string{"rev-list", "--count", "HEAD", "--not", here}})
+	}
+	for _, c := range checks {
+		if cnt, err := gitRO(ctx, c.dir, c.args...); err != nil || cnt != "0" {
+			return "it has commits that " + remote + " does not have, or they can't be read"
 		}
 	}
 	if st, err := gitRO(ctx, p.Repo, "stash", "list"); err != nil || st != "" {
@@ -86,18 +119,10 @@ func (d *Daemon) peerRemakeable(ctx context.Context, peersDir string, p *v1.Peer
 			return "it has another worktree (" + w + ")"
 		}
 	}
-	remote := p.GetUpstream().GetRemote()
-	if remote == "" {
-		remote = "origin"
-	}
-	url, err := gitRO(ctx, p.Repo, "remote", "get-url", remote)
-	if err != nil || url == "" {
-		return "it has no origin URL"
-	}
 	lctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(lctx, "git", "ls-remote", "--tags", "--", url)
-	cmd.Env = peerCloneEnv()
+	cmd.Env, cmd.Dir = peerCloneEnv(), p.Repo
 	out, err := cmd.Output()
 	if err != nil {
 		return "its origin URL does not answer (git ls-remote), so it could not be cloned again"
@@ -288,10 +313,13 @@ func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
 		_ = d.ensurePeerWorktree(ctx, p)
 		return 0, err
 	}
-	_ = removeAllWritable(old)
-	// It is the daemon's clone now (made by it, from this URL): a TTL removal can make it again, and the registry says so.
+	// It is the daemon's clone now (made by it, from this URL): a TTL removal can make it again, and the registry says so. Recorded
+	// before the old clone goes: if it can't be, the old one stays beside the new.
 	p.Cloned, p.CloneUrl = true, url
-	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutPeer(p) })
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutPeer(p) }); err != nil {
+		return 0, fmt.Errorf("the swap is done but recording it failed (the old clone is kept at %s): %v", old, err)
+	}
+	_ = removeAllWritable(old)
 	return before - dirSize(ctx, p.Repo), nil
 }
 
