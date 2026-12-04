@@ -170,7 +170,7 @@ export function usageView(u: GetUsageResponse): UsageView {
   }
 }
 
-/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which the bar's elapsed mark already shows. */
+/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which needs no warning. */
 function paceText(p: string): string {
   if (p === 'ahead') return 'Running ahead of the window: it would hit the limit before the reset'
   if (p === 'under') return ''
@@ -295,7 +295,7 @@ export function quotaTone(l: QuotaLine): QuotaTone {
   return l.pace ? 'ahead' : 'ok'
 }
 
-/** One thin bar of a provider's footer row: the short label ("5h", "wk", else the window's own), its line, and where on the bar the window's time stands. */
+/** One thin bar of a provider's footer row: the short label ("5h", "wk", else the window's own), its line, and its tone (the bar's tick is the line's reserve). */
 export interface FooterBar {
   label: string
   line: QuotaLine
