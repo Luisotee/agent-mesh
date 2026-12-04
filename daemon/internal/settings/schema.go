@@ -815,6 +815,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "let a Claude agent keep Claude Code's own auto-memory (notes only Claude reads); false (the default) turns it off for mesh agents, so a preference goes to the guidance (`mesh guidance set`) and a server to the knowledge store, where every agent finds it"},
 		Leaf{Key: "claude.bg_shell_reaper", Label: "Claude's low-memory kill of background tasks", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
 			Summary: "let Claude Code stop an agent's background commands (a gate, a test run) when the host is low on memory; false (the default) turns that off for mesh agents, because a gate the queue admitted must finish: the gate queue's swap and pressure brakes protect the host instead"},
+		Leaf{Key: "claude.todo_tools", Label: "Claude's task tools for leads and workers", Group: GroupAgents, Advanced: true, Type: Bool, Default: true,
+			Summary: "give a Claude lead or worker Claude Code's task tools (TodoWrite, TaskCreate), which Claude 5 models get only on request, so the plan progress in the apps fills; false leaves a new model without them and the progress empty (askers and reviewers never get them)"},
 		Leaf{Key: "claude.deny_tools", Label: "Tools a Claude agent starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(leanDeny...),
 			Summary: "tools a lean Claude agent starts without (a bare name drops the tool's schema from every request)"},
 		Leaf{Key: "claude.root_deny_tools", Label: "Tools a Claude root starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(rootLeanDeny...),
