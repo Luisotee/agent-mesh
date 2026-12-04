@@ -192,17 +192,23 @@ func lookupPick(cands map[string]place, kind, name string) (place, bool) {
 	if want == "" {
 		return place{}, false
 	}
-	var found []place
-	for key, c := range cands {
-		if kind != "" && (kind == "group") != (c.kind == "group") {
-			continue
+	// By the kind the model gave first; then, when that finds nothing, by the name alone (a group called a project).
+	for _, byKind := range []bool{kind != "", false} {
+		var found []place
+		for key, c := range cands {
+			if byKind && (kind == "group") != (c.kind == "group") {
+				continue
+			}
+			if pickNorm(c.name) == want || (c.kind != "group" && pickNorm(key) == want) {
+				found = append(found, c)
+			}
 		}
-		if pickNorm(c.name) == want || (c.kind != "group" && pickNorm(key) == want) {
-			found = append(found, c)
+		if len(found) == 1 {
+			return found[0], true
 		}
-	}
-	if len(found) == 1 {
-		return found[0], true
+		if len(found) > 1 {
+			break
+		}
 	}
 	return place{}, false
 }
