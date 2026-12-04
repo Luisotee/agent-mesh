@@ -120,9 +120,9 @@ function resetWords(l: QuotaLine): string {
 
 /**
  * One host's quota, a row per provider in use: its mark and name, then a thin bar for its five-hour window and one for its
- * weekly window, each with its own percent (a provider with one window shows one). A tick on a bar is how far through its
- * window it is, so a bar past its tick is ahead of pace; amber says the host sees it running ahead, red that it is near where the
- * host starts nothing new. Every window, its reset and the reserve are in the row's tip (and each bar's value text, for a
+ * weekly window, each with its own percent, the weekly one always in the second column (a provider with no five-hour window
+ * leaves the first empty). A tick on a bar is the reserve line, where the host starts nothing new (`quota_stop`, `quota_stop_weekly`);
+ * a window with no reserve has no tick. Amber says the host sees the window running ahead of its pace, red that it is near the reserve. Every window, its reset and the reserve are in the row's tip (and each bar's value text, for a
  * screen reader); a click opens Usage and cost.
  */
 function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
@@ -159,14 +159,16 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
       {many && <span className="text-xs font-medium text-muted-foreground">{host.info.name}</span>}
       <ul aria-label="Quota" className="flex flex-col gap-1">
         {q.sections.map((s) => {
-          const bars = quotaBars(s.lines)
+          // The weekly bar keeps the weekly column: a provider with no five-hour meter (agy's tiers may use only a weekly row) leaves the first one empty.
+          const bars: (FooterBar | undefined)[] = quotaBars(s.lines)
+          if (bars[0]?.label === 'wk') bars.unshift(undefined)
           return (
             <Tip key={s.name} side="right" label={<div className="flex flex-col gap-0.5">{s.lines.map((l) => <span key={l.title} className={l.minor ? 'text-muted-foreground' : undefined}>{lineTip(l)}</span>)}</div>}>
               <li className="flex items-center gap-2 text-xs">
                 <VendorIcon vendor={s.vendor} decorative />
                 <span className="w-[3.25rem] shrink-0 truncate text-muted-foreground">{s.name.replace(/ Go$/, '')}</span>
                 <div className={`grid min-w-0 flex-1 gap-2 ${bars.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                  {bars.map((b, i) => <QuotaBarCell key={i} name={s.name} bar={b} />)}
+                  {bars.map((b, i) => (b ? <QuotaBarCell key={i} name={s.name} bar={b} /> : <span key={i} aria-hidden />))}
                 </div>
               </li>
             </Tip>
@@ -177,14 +179,15 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
   )
 }
 
-/** One window of a provider's row: its label, a thin bar with the pace tick, and its percent. */
+/** One window of a provider's row: its label, a thin bar with the reserve tick, and its percent. */
 function QuotaBarCell({ name, bar }: { name: string; bar: FooterBar }) {
   const { line: l, tone } = bar
-  const elapsed = l.elapsed > 0 && l.elapsed < 100 ? l.elapsed : undefined
+  // The tick is the reserve line (never the window's elapsed time): none for a window the host does not stop on.
+  const reserve = l.reserve > 0 && l.reserve < 100 ? l.reserve : undefined
   return (
     <span className="flex min-w-0 items-center gap-1">
       <span className="shrink-0 text-muted-foreground">{bar.label.length > 4 ? <span className="inline-block max-w-8 truncate align-bottom">{bar.label}</span> : bar.label}</span>
-      <Meter thin className="flex-1" label={`${name} ${l.label}`} valueText={lineTip(l)} value={l.used} tone={METER_TONE[tone]} mark={elapsed} />
+      <Meter thin className="flex-1" label={`${name} ${l.label}`} valueText={lineTip(l)} value={l.used} tone={METER_TONE[tone]} mark={reserve} />
       <span className={`w-8 shrink-0 text-right tabular-nums ${PCT_TONE[tone]}`}>{Math.round(l.used)}%</span>
     </span>
   )

@@ -50,7 +50,7 @@ private const val MAX_VOICE_MS = 15 * 60_000L
  */
 @Composable
 fun VoiceButton(
-    runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier, yieldToSend: Boolean = false,
+    runtime: HostRuntime, enabled: Boolean, onText: (String) -> Unit, onError: (String) -> Unit, modifier: Modifier = Modifier,
     /** The chat it dictates to: the host uses that agent's language, else its run's, else its dictation default. */
     agentId: String = "", runId: String = "",
     /** A language chosen for a chat not started yet (a draft), which has no agent to carry it. */
@@ -131,8 +131,8 @@ fun VoiceButton(
             }
         }
         VoicePhase.Sending -> CircularProgressIndicator(modifier.size(20.dp).testTag("voice-sending"), strokeWidth = 2.dp)
-        // At the composer's right, where Send is once there is something to send: idle, the mic then gives the place up (it stays composed, so a message being recorded or written out is never lost).
-        VoicePhase.Idle -> if (!yieldToSend) IconButton(
+        // At the composer's right, beside Send: always there, with text in the box or not.
+        VoicePhase.Idle -> IconButton(
             onClick = {
                 when {
                     RecordingHub.busy -> onError("A recording is running: it holds the microphone.")
