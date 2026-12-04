@@ -101,6 +101,21 @@ func (s *Store) Close() error {
 	return errors.Join(s.r.Close(), s.w.Close())
 }
 
+// Maintain gives the write-ahead log back to the file system (a checkpoint that truncates it) and, with vacuum, rewrites the
+// database without the pages deletes freed, which holds the writer for as long as the copy takes (a second or so for 100 MB).
+func (s *Store) Maintain(ctx context.Context, vacuum bool) error {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	if _, err := s.w.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		return err
+	}
+	if vacuum {
+		_, err := s.w.ExecContext(ctx, `VACUUM`)
+		return err
+	}
+	return nil
+}
+
 // Generation identifies this event log: a cursor from another generation can't be resumed.
 func (s *Store) Generation() string { return s.generation }
 

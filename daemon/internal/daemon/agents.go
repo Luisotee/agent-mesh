@@ -543,6 +543,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		t := time.NewTicker(d.rt.cfg.SpoolEvery)
 		defer t.Stop()
 		var pruned, retired, readersArchived, limited, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
+		pruned = d.housekeepingStart(ctx)
 		accountEvery := d.rt.cfg.AccountEvery
 		if accountEvery == 0 {
 			accountEvery = accountEveryDefault
@@ -653,13 +654,15 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					})
 				}
 			}
-			if now := d.now(); now.Sub(pruned) > time.Hour {
+			if now := d.now(); now.Sub(pruned) > housekeepingEvery {
 				pruned = now
+				d.setHousekeepingDue(ctx, now.Add(housekeepingEvery))
 				d.pruneMutations(ctx)
 				d.goBG(func() {
-					d.archiveRetiredPass(ctx)
 					d.tmpSweepPass(ctx)
 					d.pruneEndedRunsPass(ctx)
+					d.housekeepingPass(ctx) // the retired archive and the rest of the disk rules (housekeeping.go)
+					d.diskBudgetPass(ctx)
 				})
 			}
 			select {

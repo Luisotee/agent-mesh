@@ -133,6 +133,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                     <Chip>{ownerLabel(h)}</Chip>
                     {h.sshSecret && <Chip>{secretChip('ssh key', h.sshSecret, byName)}</Chip>}
                     {h.sudoSecret && <Chip>{secretChip('sudo', h.sudoSecret, byName)}</Chip>}
+                    {h.updatedBy?.by && <Chip>{h.updatedBy.agent ? `written by ${h.updatedBy.by}` : `by ${h.updatedBy.by}`}</Chip>}
                   </Chips>
                 </div>
                 {!readOnly && <Row label={h.name} onEdit={() => setEdit({ kind: 'host', host: h })} onDelete={() => setGone({ kind: 'host', name: h.name })} />}
@@ -146,6 +147,11 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
                 <div className="min-w-0 flex-1 text-xs">
                   <p className="text-[13px] font-medium">{n.name}</p>
                   <p className="text-muted-foreground">{n.about}</p>
+                  {n.updatedBy?.by && (
+                    <Chips className="mt-1">
+                      <Chip>{n.updatedBy.agent ? `written by ${n.updatedBy.by}` : `by ${n.updatedBy.by}`}</Chip>
+                    </Chips>
+                  )}
                 </div>
                 {!readOnly && <Row label={n.name} onEdit={() => setEdit({ kind: 'note', note: n })} onDelete={() => setGone({ kind: 'note', name: n.name })} />}
               </li>

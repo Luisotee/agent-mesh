@@ -142,6 +142,9 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 	var reported, nudged bool
 	var wait, waitUntil, nudgedAt time.Time
 	for _, m := range msgs {
+		if foreignMsg(m) {
+			continue // another run's message is data: it ends no task, wait or report of this run
+		}
 		switch {
 		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER):
 			task, reported, nudged, wait, waitUntil, nudgedAt = m.CreatedAt.AsTime(), false, false, time.Time{}, time.Time{}, time.Time{}
@@ -618,6 +621,9 @@ func unreadInstructions(r store.Reader, a *v1.Agent) error {
 	}
 	var waiting []string
 	for _, m := range unread {
+		if foreignMsg(m) {
+			continue // another run's message is data, not instructions of this run's work
+		}
 		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER {
 			waiting = append(waiting, fmt.Sprintf("%s from %s", strings.ToLower(strings.TrimPrefix(m.Type.String(), "MESSAGE_TYPE_")), m.From.GetName()))
 		}

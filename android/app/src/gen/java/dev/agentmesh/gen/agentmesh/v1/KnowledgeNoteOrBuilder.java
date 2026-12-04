@@ -89,4 +89,29 @@ public interface KnowledgeNoteOrBuilder extends
    * @return The updatedAt.
    */
   com.google.protobuf.Timestamp getUpdatedAt();
+
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry note --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 6 [json_name = "updatedBy"];</code>
+   * @return Whether the updatedBy field is set.
+   */
+  boolean hasUpdatedBy();
+  /**
+   * <pre>
+   * Who wrote it last, and which version it is (`mesh knowledge log --entry note --name &lt;name&gt;` lists them).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor updated_by = 6 [json_name = "updatedBy"];</code>
+   * @return The updatedBy.
+   */
+  dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getUpdatedBy();
+
+  /**
+   * <code>int32 version = 7 [json_name = "version"];</code>
+   * @return The version.
+   */
+  int getVersion();
 }

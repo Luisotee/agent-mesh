@@ -19,7 +19,7 @@ const KIND: Record<string, string> = {
   error: 'Error',
   finished: 'Finished',
   ready: 'Ready to merge',
-  guidance: 'Guidance changed',
+  guidance: 'Guidance or knowledge changed',
   answered: 'Answered you',
 }
 

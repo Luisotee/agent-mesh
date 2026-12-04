@@ -89,9 +89,10 @@ func (d *Daemon) sendDiskAlert(ctx context.Context, used float64, limit int) {
 		}
 	}
 	body := fmt.Sprintf("[mesh alert disk] The disk that holds the daemon's state is %.0f%% used (the line is %d%%). "+
-		"Tell the user: agents stop when it is full. The daemon removes retired agents' worktrees and its own leftover temp "+
-		"folders by itself (`retired.archive_after_hours`, `housekeeping.tmp_sweep_hours`); anything else big is theirs to "+
-		"decide on. Nothing for you to send; this is told once until the disk drops below the line and passes it again.", used, limit)
+		"Tell the user: agents stop when it is full. The daemon removes retired agents' worktrees, old database backups, idle "+
+		"worktrees' dependency folders, the Go cache over its cap and its own leftover temp folders by itself (`retired.archive_after_hours`, "+
+		"the `housekeeping.*` settings); `mesh disk` lists what is left, by part, and the open runs with their size, which are the "+
+		"user's to close or delete; anything else big is theirs to decide on. Nothing for you to send; this is told once until the disk drops below the line and passes it again.", used, limit)
 	for _, a := range agents {
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || !open[a.RunId] || stopped(a) {
 			continue
@@ -113,7 +114,7 @@ func (d *Daemon) sendDiskAlert(ctx context.Context, used float64, limit int) {
 		}
 	}
 	n := &notice.Notice{Kind: notice.Error, Title: fmt.Sprintf("The disk is %.0f%% full", used),
-		Body: "agent-mesh's disk passed the warning line. It removes retired agents' worktrees and its leftover temp folders by itself.",
+		Body: "agent-mesh's disk passed the warning line. It removes retired agents' worktrees, old backups, idle dependency folders and its leftover temp folders by itself; `mesh disk` shows what is left.",
 		Tab:  notice.TabOverview, ForUser: true, Tag: "disk"}
 	if d.push != nil {
 		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
