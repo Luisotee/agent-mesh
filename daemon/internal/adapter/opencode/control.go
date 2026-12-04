@@ -34,7 +34,7 @@ import (
 // ControlCommand is one command to the plugin.
 type ControlCommand struct {
 	ID string `json:"id"`
-	// Op is "prompt", "interrupt", "model", "agent" or "reply".
+	// Op is "prompt", "interrupt", "model", "agent", "context" or "reply".
 	Op      string `json:"op"`
 	Session string `json:"session,omitempty"`
 	Text    string `json:"text,omitempty"`
@@ -148,7 +148,14 @@ func SendControl(ctx context.Context, env map[string]string, cmd ControlCommand)
 		}
 		now := time.Now()
 		if _, err := os.Stat(file); err != nil {
-			// Taken: wait for the answer.
+			// Gone: taken (the plugin renames it to `.taken` and removes that after writing the answer), or deleted by a
+			// plugin starting up, which clears the folder and took nothing.
+			if _, terr := os.Stat(file[:len(file)-len(".json")] + ".taken"); terr != nil {
+				if _, oerr := os.Stat(out); oerr != nil {
+					return ControlResult{}, ErrControlNotReady
+				}
+				continue // the answer landed between the two looks
+			}
 			if now.After(answered) {
 				return ControlResult{}, fmt.Errorf("%s: %w", cmd.Op, ErrControlUnanswered)
 			}
