@@ -802,6 +802,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "launch Claude agents without the tools, skills, plugins and MCP servers a mesh doesn't use (about 39k tokens off every call); false loads the user's full set"},
 		Leaf{Key: "claude.lean_roots", Label: "Lean Claude roots", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
 			Summary: "false (the default): a Claude root ignores claude.lean and starts with every tool, skill, plugin, MCP server and claude.ai connector, so it knows what its workers can be given (deferred MCP tools cost their names only); true: a root is as lean as the other agents"},
+		Leaf{Key: "claude.auto_memory", Label: "Claude's own memory", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
+			Summary: "let a Claude agent keep Claude Code's own auto-memory (notes only Claude reads); false (the default) turns it off for mesh agents, so a preference goes to the guidance (`mesh guidance set`) and a server to the knowledge store, where every agent finds it"},
 		Leaf{Key: "claude.bg_shell_reaper", Label: "Claude's low-memory kill of background tasks", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
 			Summary: "let Claude Code stop an agent's background commands (a gate, a test run) when the host is low on memory; false (the default) turns that off for mesh agents, because a gate the queue admitted must finish: the gate queue's swap and pressure brakes protect the host instead"},
 		Leaf{Key: "claude.deny_tools", Label: "Tools a Claude agent starts without", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(leanDeny...),

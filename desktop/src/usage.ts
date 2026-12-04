@@ -285,6 +285,54 @@ export function quotaWorst(lines: QuotaLine[]): QuotaLine {
   return (main.length > 0 ? main : lines).reduce((w, l) => (rank(l) > rank(w) || (rank(l) === rank(w) && l.used > w.used) ? l : w))
 }
 
+/** How a footer bar reads: on or under pace, ahead of pace (amber), or near the stop reserve (red). */
+export type QuotaTone = 'ok' | 'ahead' | 'stop'
+
+/** A window within five percent of where the host starts nothing new, or past it, is red; one the host says runs ahead of its window is amber. */
+export function quotaTone(l: QuotaLine): QuotaTone {
+  if (l.used >= 100 || l.atReserve || l.reviewsOnly || (l.reserve < 100 && l.used >= l.reserve - 5)) return 'stop'
+  return l.pace ? 'ahead' : 'ok'
+}
+
+/** One thin bar of a provider's footer row: the short label ("5h", "wk", else the window's own), its line, and where on the bar the window's time stands. */
+export interface FooterBar {
+  label: string
+  line: QuotaLine
+  tone: QuotaTone
+}
+
+const SHORT_WINDOW = /five|\b5\s?h|hour/i
+const WEEK_WINDOW = /week|\b7\s?d|\bwk\b/i
+const MODEL_WINDOW = /\b(opus|sonnet)\b/i
+
+/**
+ * The bars of a provider's footer row: its five-hour window and its weekly window, each its own (a provider with one shows one).
+ * A minor line is left to the tip, and so is any other window (OpenCode Go's month) until it is at its line; a provider with
+ * neither window draws its fullest other one.
+ */
+export function quotaBars(lines: QuotaLine[]): FooterBar[] {
+  const main = lines.filter((l) => !l.minor)
+  const text = (l: QuotaLine) => `${l.label} ${l.title}`
+  // A label that says both ("5h and weekly") counts as the short one; a window of another length is neither.
+  const short = main.find((l) => SHORT_WINDOW.test(text(l)) && !MODEL_WINDOW.test(l.label))
+  // A plain weekly window wins over a model's (7d Opus), which only shows once it is at its line.
+  const isWeekly = (l: QuotaLine) => l !== short && WEEK_WINDOW.test(text(l))
+  const weekly = main.find((l) => isWeekly(l) && !MODEL_WINDOW.test(l.label)) ?? main.find(isWeekly)
+  const others = main.filter((l) => l !== short && l !== weekly)
+  const bar = (label: string, line: QuotaLine): FooterBar => ({ label, line, tone: quotaTone(line) })
+  const out: FooterBar[] = []
+  if (short) out.push(bar('5h', short))
+  if (weekly) out.push(bar('wk', weekly))
+  if (out.length === 0 && others.length > 0) {
+    const w = quotaWorst(others)
+    out.push(bar(w.label, w))
+  } else {
+    for (const o of others) if (quotaTone(o) === 'stop') out.push(bar(o.label, o))
+  }
+  if (out.length === 0 && lines.length > 0) out.push(bar(quotaWorst(lines).label, quotaWorst(lines)))
+  return out
+}
+
 /** When a window resets, as a span from `now` ("resets in 2 h 10 min") within a day, else the day and time. */
 export function resetText(at: Date | undefined, now = new Date()): string {
   if (!at) return 'reset time unknown'

@@ -904,7 +904,6 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
               <Paperclip />
             </Button>
           </Tip>
-          <VoiceButton host={host} disabled={!!why || readOnly || gone} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           <ModelPicker host={host} agent={agent} disabled={readOnly || gone} />
           <LaunchOptions kind={agent.kind} value={agent.launchArgs} applyLabel="Restart with these" note="The agent restarts in the same conversation with these arguments." disabled={readOnly || gone} onApply={async (args) => void (await switchAgent(host.client, agent.id, { launch: args }))} />
           <span className="flex-1" />
@@ -925,9 +924,13 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
               </Button>
             )
           )}
-          <Button type="submit" size="sm" title={nowFirst ? `Send now: ${sendNowEffect(agent.kind)} (Enter)` : undefined} disabled={!!why || busy || uploading || (!text.trim() && !images.some((i) => i.path))}>
-            {nowFirst ? <Zap /> : <Send />} {working && !nowFirst ? 'Queue' : 'Send'}
-          </Button>
+          {/* WhatsApp-style: the right-hand button is the mic while there is nothing to send, Send once there is. */}
+          {(text.trim() || images.some((i) => i.path)) && (
+            <Button type="submit" size="sm" title={nowFirst ? `Send now: ${sendNowEffect(agent.kind)} (Enter)` : undefined} disabled={!!why || busy || uploading}>
+              {nowFirst ? <Zap /> : <Send />} {working && !nowFirst ? 'Queue' : 'Send'}
+            </Button>
+          )}
+          <VoiceButton host={host} disabled={!!why || readOnly || gone} yieldToSend={!!text.trim() || images.some((i) => i.path)} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
         </div>
       </div>
       {assist.popup}

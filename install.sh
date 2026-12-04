@@ -122,7 +122,8 @@ PY
 
 # The user's guidance (their preferences and each project's private notes) reaches the user's own Claude sessions through
 # a SessionStart hook: the agent-mesh plugin's (share/hooks/hooks.json) when it is installed, else these two commands in
-# ~/.claude/settings.json, marked by `guidance-hook claude --user`. A mesh agent has its own and skips them (--user).
+# ~/.claude/settings.json, marked by `guidance-hook claude --user`, and with them a PreToolUse hook (`memory-hook claude`) that
+# refuses a preference or project fact saved to Claude's own memory. A mesh agent has its own and skips them (--user).
 # claude_guidance_hook 1 puts them in (once), 0 takes them out; the file's other hooks and keys stay as they are.
 CLAUDE_SETTINGS="$HOME/.claude/settings.json"
 claude_guidance_hook() {
@@ -132,30 +133,38 @@ claude_guidance_hook() {
   python3 - "$CLAUDE_SETTINGS" "$add" "$BIN_DIR/mesh" <<'PY2'
 import json, os, shlex, sys, tempfile
 path, add, mesh = sys.argv[1], sys.argv[2] == "1", sys.argv[3]
-mark = "guidance-hook claude --user"
+marks = {"SessionStart": "guidance-hook claude --user", "PreToolUse": "memory-hook claude"}
 try:
     doc = json.load(open(path)) if os.path.exists(path) else {}
 except ValueError:
     print(f"skip: {path} is not valid JSON, so the guidance hook is not changed there")
     sys.exit(0)
 hooks = doc.get("hooks") if isinstance(doc.get("hooks"), dict) else {}
-groups = hooks.get("SessionStart") if isinstance(hooks.get("SessionStart"), list) else []
-kept = []
-for g in groups:
-    if isinstance(g, dict) and isinstance(g.get("hooks"), list):
-        g = dict(g, hooks=[h for h in g["hooks"] if not (isinstance(h, dict) and mark in str(h.get("command", "")))])
-        if not g["hooks"]:
-            continue
-    kept.append(g)
-if add:
-    kept.append({"hooks": [{"type": "command", "command": f"{shlex.quote(mesh)} guidance-hook claude --user --part {part}", "timeout": 15}
-                           for part in ("all", "project")]})
-if kept == groups:
+changed = False
+for event, mark in marks.items():
+    groups = hooks.get(event) if isinstance(hooks.get(event), list) else []
+    kept = []
+    for g in groups:
+        if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+            g = dict(g, hooks=[h for h in g["hooks"] if not (isinstance(h, dict) and mark in str(h.get("command", "")))])
+            if not g["hooks"]:
+                continue
+        kept.append(g)
+    if add:
+        q = shlex.quote(mesh)
+        if event == "SessionStart":
+            kept.append({"hooks": [{"type": "command", "command": f"{q} guidance-hook claude --user --part {part}", "timeout": 15}
+                                   for part in ("all", "project")]})
+        else:  # refuses a preference or project fact saved to Claude's own memory (it belongs in the guidance)
+            kept.append({"matcher": "Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": f"{q} memory-hook claude", "timeout": 10}]})
+    if kept != groups:
+        changed = True
+        if kept:
+            hooks[event] = kept
+        else:
+            hooks.pop(event, None)
+if not changed:
     sys.exit(0)
-if kept:
-    hooks["SessionStart"] = kept
-else:
-    hooks.pop("SessionStart", None)
 if hooks:
     doc["hooks"] = hooks
 else:
@@ -167,7 +176,7 @@ with os.fdopen(fd, "w") as f:
     f.write("\n")
 os.chmod(tmp, os.stat(target).st_mode & 0o777 if os.path.exists(target) else 0o644)
 os.replace(tmp, target)
-print(("added" if add else "removed") + f" the guidance hook in {path}")
+print(("added" if add else "removed") + f" the guidance and memory hooks in {path}")
 PY2
 }
 
