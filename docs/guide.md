@@ -47,7 +47,16 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 
 `/find-peers` searches GitHub and the web for open-source projects that share your repo's core mechanisms, ranks them by overlap rather than stars, and on your yes clones and registers each one as a peer. `/harvest-peers` then asks them all at once (a fresh read-only asker each, on free models first) for ideas and bugs you may have, checks every finding in your code, and files the survivors in your tracker on your yes.
 
-### Skills that work on their own
+### Every skill, in one line
+
+- **`/delegate`**: hand a change in, or a question about, another repo to an agent inside it; also works through a backlog (above).
+- **`/delegate-review`**: a pull request reviewed by agents of several vendors, one round, one verdict.
+- **`/find-peers`** and **`/harvest-peers`**: find open-source projects like yours, then ask them all for ideas and bugs you may have.
+- **`/self-review`**: a worker reviews its own diff against the task before it reports done, and fixes what holds up.
+- **`/check-plan`**, **`/make-concise`** and **`/server-audit`**: below.
+- **`/interpret-recording`**: the agent a recording's transcript is sent to uses it (see Voice and recordings).
+
+#### The ones that work on their own
 
 - **`/check-plan`** checks a plan you or your agent wrote against the code: verifies its claims, finds the strongest objection, gives a verdict and fixes the plan. Every mesh worker runs it before sending a plan.
 - **`/make-concise`** rewrites a repo's `CLAUDE.md` / `AGENTS.md` in concise plain English without dropping a rule, with a validator that fails on anything lost.
@@ -80,6 +89,18 @@ What holds it together:
 - **You can step in at any time:** type into an agent's terminal or chat (what you type overrides), switch its model (`mesh switch`, the composer's model picker), send it back to planning in the same conversation (`mesh send --type task --plan`), interrupt a turn, or rewind a Claude conversation to before one of its prompts.
 - **Use your own Claude Code session as the root** with `mesh adopt`, instead of a root the daemon starts.
 
+## What you see while it works
+
+Every agent shows where it is, in the apps and in `mesh overview` (a text view of the run: each agent, its stage and what it is doing): a stage word (planning, building, in review, checks, merged), the model and effort it is **actually** running (read back from the CLI, not what was asked for) and, for a CLI whose todo list the host can read, a progress bar with the step it is on and the list itself. What waits on you (a plan, a question, a permission) is marked "Needs you".
+
+## Say it once: your preferences reach every agent
+
+How you work, and each project's private notes, are kept by agent-mesh (`mesh guidance`) and handed to every agent by itself when its session starts, whichever CLI it is: a worker, a reviewer, a free model, and your own Claude Code sessions. State a preference once ("a question is not an order", "small fixes need no reviewer") and every agent that follows has it. An agent that hears a lasting preference from you records it there, not in its own CLI's memory, which only that one CLI reads.
+
+## Memory use
+
+Idle agents don't hold your RAM. An agent that finished is closed after five minutes idle (a reviewer or asker after 15 seconds; one waiting on you after ten minutes; `idle_retire` in settings), and its conversation stays. The next answer, task or question reopens it in the same conversation in a few seconds, and approving a plan wakes a planner that was closed while it waited. An agent stopped at a quota limit is reopened by the daemon once the window resets, and a host short of memory or at its agent cap waits rather than thrashing. A closed worker's checkout is removed after 72 hours (its branch and conversation stay, and resuming makes the checkout again).
+
 ## Voice and recordings
 
 Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server that speaks the OpenAI transcription API, such as a self-hosted faster-whisper or whisper.cpp; `transcribe.*` settings, the key kept in your knowledge store) and the audio is dropped. The apps' **Record** button records a meeting, a call or a note to yourself (your microphone and the system audio as "Me" and "Them"), transcribes it as it goes, and opens an agent on the transcript: the `interpret-recording` skill summarises it, lists the decisions and tasks, and gives feedback on an interview. The desktop and the Android app both record ([`daemon/README.md`](../daemon/README.md), "Voice and recordings").
@@ -93,6 +114,8 @@ Dictate to an agent: a voice message is transcribed (Groq, OpenAI or any server 
 - **Remote workers:** `mesh pair --for-host` on one machine and `mesh host add <link>` on another link them, and a run led on the first can start a worker on the second (`mesh spawn --host`): it runs there with that machine's repos, CLIs and checks, and shows up as an agent in your run.
 - **Apps:** pair a desktop or a phone with a QR code or a link (`mesh pair`); every device has its own token and can be revoked (`mesh devices`, `mesh revoke-device`). A host with no open port is reached through a self-hosted relay ([`relay.md`](relay.md)) or the daemon's built-in Tailscale node (`meshd --tailscale`).
 - **Knowledge store:** your hosts, notes and secrets live on one home machine and the others use them over the link you mark as yours.
+
+**A way back in.** `mesh ssh` signs its login at your home server through the relay, so an agent that stops the home or breaks the relay would cut the connection it needs to undo that. `mesh break-glass add --host <host>` puts a key of this machine on that host, proves it logs in, and keeps it as a fallback used only when the home can't be reached (you get a notice when it is). Until one logs in, `mesh ssh` refuses a command that stops, restarts or masks agent-mesh on that host, or powers it off, and says how to add one. Pairing a device also survives a lost reply: if the answer to a pairing link never arrived, the same device can redeem it again, and nobody else can.
 
 ## Notifications
 
@@ -119,7 +142,7 @@ The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) 
 
 ![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](media/desktop-knowledge.png)
 
-The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer.
+The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer. Prompts (a plan, a question, a permission) arrive as cards you answer in place, a Usage and cost screen shows each window with its pace (is use running ahead of the reset?), the pools and the OpenCode models held at a limit, and the drawer carries the quota bars.
 
 <p align="center">
 <img src="media/android-live.png" width="230" alt="Android: the live runs, with a plan waiting on you">
