@@ -424,9 +424,11 @@ func (d *Daemon) sendInterruptKey(ctx context.Context, a *v1.Agent) error {
 		switch _, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "interrupt"}); {
 		case err == nil:
 			return nil
-		case !errors.Is(err, opencode.ErrControlNotReady):
+		case errors.Is(err, opencode.ErrControlUnanswered):
+			// Taken and not answered: it may have run, and a key typed after it could open a menu.
 			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("interrupting %s: %w", a.Name, err))
 		}
+		// Not ready, or the plugin refused it: the keys, as for OpenCode 1.
 	}
 	write := func() error {
 		_, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,

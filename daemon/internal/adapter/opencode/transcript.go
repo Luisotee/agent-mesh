@@ -117,10 +117,11 @@ func readTranscript(db *sql.DB, session string, offset int64, backward bool) ([]
 	var lastType string
 	if err := db.QueryRow(`SELECT m.data, `+typeCol+`, MAX(m.time_updated, COALESCE((SELECT MAX(p.time_updated) FROM `+t.part+` p WHERE p.message_id = m.id), 0)) FROM `+t.msg+` m WHERE m.rowid = ?`, maxRow.Int64).Scan(&lastData, &lastType, &touched); err == nil {
 		var last chatMessage
-		if json.Unmarshal([]byte(lastData), &last) == nil && t.v2 {
+		readable := json.Unmarshal([]byte(lastData), &last) == nil
+		if readable && t.v2 {
 			last.Role = lastType
 		}
-		if last.Role == "assistant" && last.Time.Completed == 0 &&
+		if readable && last.Role == "assistant" && last.Time.Completed == 0 &&
 			time.Since(time.UnixMilli(touched)) < quiet {
 			limit = maxRow.Int64
 		}

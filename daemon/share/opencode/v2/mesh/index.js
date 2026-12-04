@@ -81,6 +81,17 @@ export default {
     const pending = new Map() // requestID → the held `mesh hook` child of a prompt still open
     const replied = new Set() // requestIDs this plugin replied to: their `replied` event is not a terminal answer
     let current = env.AGENT_MESH_OC_SESSION || "" // the agent's own session: its newest top-level one
+    // A session's parent is on the event that creates it, or on its record: asked once for a session first met by another event.
+    const childOf = async (sessionID) => {
+      const s = sess(sessionID)
+      if (!s.known) {
+        s.known = true
+        try {
+          s.child = isChild(await ctx.session.get({ sessionID }))
+        } catch {}
+      }
+      return s.child
+    }
 
     const publish = () => {
       if (!mine) return
@@ -161,6 +172,9 @@ export default {
     let timer
     if (mine) {
       try {
+        mkdirSync(ctlDir, { recursive: true, mode: 0o700 })
+        // An earlier life's `ready` is stale until this one says so: no command is sent while the folder is cleared.
+        writeAtomic(join(ctlDir, "state.json"), JSON.stringify({ ready: false, session: "" }))
         rmSync(cmdDir, { recursive: true, force: true }) // commands of an earlier life of this agent are stale
         mkdirSync(cmdDir, { recursive: true, mode: 0o700 })
       } catch {}
@@ -285,6 +299,7 @@ export default {
           if (type === "session.created") {
             const s = sess(data.sessionID)
             s.child = isChild(data)
+            s.known = true
             if (!s.child && data.sessionID) {
               // The event may not carry the parent (a subagent's session): the session's own record does.
               try {
@@ -296,6 +311,7 @@ export default {
               publish()
             }
           } else if (type === "session.execution.started") {
+            await childOf(data.sessionID)
             const s = sess(data.sessionID)
             s.failed = false
             s.idleReported = false
