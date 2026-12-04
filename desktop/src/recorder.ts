@@ -1,11 +1,14 @@
-import { addRecordingSegment, finishRecording, startRecording, transcribeAudio, type MeshClient } from './actions'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { addRecordingFile, addRecordingSegment, discardRecording, finishRecording, startRecording, transcribeAudio, type MeshClient } from './actions'
 import { RecordingTrack } from './gen/agentmesh/v1/voice_pb'
-import type { RecorderApi } from '../shared/api'
+import { refusal } from './models'
+import type { RecorderApi, SystemAudio } from '../shared/api'
 
 /**
  * Audio capture for the voice-message button and the Record button, with the browser engine's own recorder: the
- * microphone through `getUserMedia`, and on Windows what the machine plays (the other side of a call, in any app)
- * through `getDisplayMedia` (main grants it as WASAPI loopback only while a recording runs: electron/recorder.ts).
+ * microphone through `getUserMedia`, and what the machine plays (the other side of a call, in any app): through
+ * `getDisplayMedia` on Windows and macOS 14.2 or later (main grants it as loopback only while a recording runs:
+ * electron/recorder.ts), and on Linux as the default output's monitor source opened like a microphone (electron/system-audio.ts).
  * Light on purpose: no audio graph, no decoding; one Opus `MediaRecorder` per track at 24 kbit/s (about 11 MB an hour),
  * and the recording is cut into segments of ten minutes that are sent as they close, so nothing big is held or uploaded
  * at once and the host can transcribe while the meeting goes on.
@@ -77,10 +80,10 @@ export async function startVoice(onLimit: () => void): Promise<VoiceTake> {
 }
 
 /** A voice message's text, from the host's transcription service. */
-export async function transcribeVoice(client: MeshClient, take: { blob: Blob; name: string }): Promise<string> {
+export async function transcribeVoice(client: MeshClient, take: { blob: Blob; name: string }, opts: { language?: string; agentId?: string; runId?: string } = {}): Promise<string> {
   if (take.blob.size === 0) throw new Error('Nothing was recorded.')
   if (take.blob.size > MAX_AUDIO) throw new Error('That message is too long to send: keep it under 15 minutes.')
-  const res = await transcribeAudio(client, take.name, new Uint8Array(await take.blob.arrayBuffer()))
+  const res = await transcribeAudio(client, take.name, new Uint8Array(await take.blob.arrayBuffer()), opts)
   return res.text.trim()
 }
 
@@ -97,9 +100,11 @@ export interface RecordingSnapshot {
   pending: number
   /** Segments that could not be sent after their retries: the transcript has a gap there. */
   failed: number
+  /** Why the last of them could not be sent, in full. */
+  error: string
 }
 
-const IDLE: RecordingSnapshot = { phase: 'idle', hostId: '', startedAt: 0, system: false, pending: 0, failed: 0 }
+const IDLE: RecordingSnapshot = { phase: 'idle', hostId: '', startedAt: 0, system: false, pending: 0, failed: 0, error: '' }
 let snapshot: RecordingSnapshot = IDLE
 const listeners = new Set<() => void>()
 const publish = (next: RecordingSnapshot) => {
@@ -146,8 +151,12 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`
 }
 
-/** What the machine plays, as a track. The video the capture API insists on is stopped at once (it is never used). */
-async function systemStream(): Promise<{ source: MediaStream; audio: MediaStream }> {
+/** What the machine plays, as a track, by the way main says this system has (`SystemAudio`). */
+async function systemStream(how: SystemAudio): Promise<{ source: MediaStream; audio: MediaStream }> {
+  if (how.method === 'monitor') return monitorStream(how.monitor ?? '')
+  if (how.method === 'none') throw new Error(how.reason ?? "This system's audio can't be recorded.")
+  // The loopback capture. The video the API insists on is stopped at once (it is never used): on Windows that is thought to be
+  // safe, but it is unverified on a real machine, so a track that died with it is asked for again below with a video kept.
   const first = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })
   for (const t of first.getVideoTracks()) t.stop()
   const a = first.getAudioTracks()[0]
@@ -156,11 +165,25 @@ async function systemStream(): Promise<{ source: MediaStream; audio: MediaStream
   // Stopping the video ended the audio on this system: ask again for a video that costs nothing (1×1, 1 frame a second) and keep it.
   const second = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: { width: 1, height: 1, frameRate: 1 } })
   const b = second.getAudioTracks()[0]
-  if (!b) {
+  if (!b || b.readyState !== 'live') {
     for (const t of second.getTracks()) t.stop()
-    throw new Error('This system gave no audio to record.')
+    // On macOS an audio track that is born ended means the capture was not allowed (or the Info.plist lacks the usage text).
+    throw new Error(
+      /Mac/i.test(navigator.userAgent)
+        ? "The computer's audio was not allowed: turn on agent-mesh under System Settings → Privacy & Security → Screen & System Audio Recording, then try again."
+        : 'This system gave no audio to record.',
+    )
   }
   return { source: second, audio: new MediaStream([b]) }
+}
+
+/** Linux: the default output's monitor source, an input like a microphone, found by its description among the audio inputs. */
+async function monitorStream(description: string): Promise<{ source: MediaStream; audio: MediaStream }> {
+  const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput')
+  const dev = inputs.find((d) => d.label === description) ?? inputs.find((d) => description && d.label.includes(description)) ?? inputs.find((d) => /^monitor of /i.test(d.label))
+  if (!dev) throw new Error(`No audio input named "${description}" was found: this computer's output has no monitor the app can open.`)
+  const source = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: dev.deviceId }, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+  return { source, audio: source }
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -184,7 +207,7 @@ function enqueue(l: Live, kind: RecordingTrack, index: number, startMs: number, 
   l.uploads = l.uploads.then(() =>
     upload(l, kind, index, startMs, blob).then(
       () => publish({ ...snapshot, pending: snapshot.pending - 1 }),
-      () => publish({ ...snapshot, pending: snapshot.pending - 1, failed: snapshot.failed + 1 }),
+      (e: unknown) => publish({ ...snapshot, pending: snapshot.pending - 1, failed: snapshot.failed + 1, error: refusal(e) }),
     ),
   )
 }
@@ -236,7 +259,7 @@ export interface StartResult {
  * Starts a recording on a host: the microphone, and the machine's audio when `system`. Throws when nothing can be
  * recorded (the microphone is refused, the host refuses the recording).
  */
-export async function startMeeting(opts: { client: MeshClient; hostId: string; api: RecorderApi; title: string; system: boolean }): Promise<StartResult> {
+export async function startMeeting(opts: { client: MeshClient; hostId: string; api: RecorderApi; title: string; system: boolean; systemAudio: SystemAudio }): Promise<StartResult> {
   if (snapshot.phase !== 'idle') throw new Error('A recording is already running.')
   publish({ ...IDLE, phase: 'starting', hostId: opts.hostId, system: opts.system })
   opts.api.state({ phase: 'arming' })
@@ -247,7 +270,7 @@ export async function startMeeting(opts: { client: MeshClient; hostId: string; a
     tracks.push({ kind: RecordingTrack.MIC, source: mic, audio: mic, index: 0 })
     if (opts.system) {
       try {
-        const sys = await systemStream()
+        const sys = await systemStream(opts.systemAudio)
         tracks.push({ kind: RecordingTrack.SYSTEM, source: sys.source, audio: sys.audio, index: 0 })
       } catch (e) {
         warnings.push(`This computer's audio could not be captured (${captureProblem(e)}): only the microphone is recorded.`)
@@ -283,6 +306,8 @@ export async function startMeeting(opts: { client: MeshClient; hostId: string; a
 export interface FinishResult {
   /** Segments that could not be sent: the transcript has a gap there. */
   failed: number
+  /** Why the last of them could not, in full. */
+  error: string
 }
 
 /** Ends the recording: closes the last segments, waits for every upload, and has the host merge and interpret it. */
@@ -296,12 +321,62 @@ export async function stopMeeting(): Promise<FinishResult | undefined> {
     await Promise.all(l.tracks.map(stopTrack))
     for (const t of l.tracks) for (const s of t.source.getTracks()) s.stop()
     await l.uploads
-    const failed = snapshot.failed
+    const { failed, error } = snapshot
     await finishRecording(l.client, l.id)
-    return { failed }
+    return { failed, error }
   } finally {
     live = undefined
     l.api.state({ phase: 'idle' })
     publish(IDLE)
+  }
+}
+
+// ── an audio file ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The most of a file sent in one call (the host takes 10 MB). */
+const IMPORT_CHUNK = 8 << 20
+
+/**
+ * Sends an audio file the user already has (a meeting recorded elsewhere) through the same pipeline as a recording: the
+ * host assembles it from chunks, cuts it into ten-minute segments (it needs ffmpeg for a file over 10 MB or one the transcription
+ * service does not read: the host says so when it lacks it), transcribes them, and opens an agent on the transcript.
+ * `onProgress` gets the bytes sent so far.
+ */
+export async function importAudio(client: MeshClient, file: File, title: string, onProgress: (sent: number, total: number) => void): Promise<void> {
+  if (file.size === 0) throw new Error('That file is empty.')
+  const started = await startRecording(client, title.trim(), [RecordingTrack.MIXED])
+  const id = started.recording?.id
+  if (!id) throw new Error('The host started no recording.')
+  try {
+    let offset = 0
+    do {
+      const end = Math.min(file.size, offset + IMPORT_CHUNK)
+      const data = new Uint8Array(await file.slice(offset, end).arrayBuffer())
+      for (let i = 0; ; i++) {
+        try {
+          await addRecordingFile(client, id, RecordingTrack.MIXED, file.name, offset, data, end >= file.size)
+          break
+        } catch (e) {
+          // A refusal (the file needs ffmpeg, the host says so) is not retried; a lost answer or a dropped link is.
+          if (i >= 3 || (e instanceof ConnectError && e.code !== Code.Unavailable && e.code !== Code.DeadlineExceeded && e.code !== Code.Unknown)) throw e
+          await sleep(1000 * 2 ** i)
+        }
+      }
+      offset = end
+      onProgress(offset, file.size)
+    } while (offset < file.size)
+    // The host cuts a long file in the background and refuses to finish until it is done: ask again for up to ten minutes.
+    for (let i = 0; ; i++) {
+      try {
+        await finishRecording(client, id)
+        return
+      } catch (e) {
+        if (i >= 200 || !(e instanceof ConnectError && e.code === Code.FailedPrecondition && /still cutting/.test(e.message))) throw e
+        await sleep(3000)
+      }
+    }
+  } catch (e) {
+    await discardRecording(client, id).catch(() => {})
+    throw e
   }
 }

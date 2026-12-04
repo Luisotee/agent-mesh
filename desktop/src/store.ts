@@ -263,6 +263,15 @@ function applyEvent(s: HostState, e: Event): HostState {
       const changed: Run = { ...r, headline: p.value.headline, headlineAt: e.time ?? r.headlineAt, headlineSeq: e.seq }
       return { ...next, runs: { ...s.runs, [r.id]: changed } }
     }
+    // The language the user dictates in (`mesh language`): for one agent when the event names it, else for the run.
+    case 'languageChanged': {
+      if (e.agentId) {
+        const a = s.agents[e.agentId]
+        return a ? { ...next, agents: { ...s.agents, [a.id]: { ...a, language: p.value.language } } } : next
+      }
+      const r = s.runs[e.runId]
+      return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, language: p.value.language } } } : next
+    }
     // What an agent is for (`mesh about`, or derived from its plan or task): its row and the overview's show it.
     case 'agentAboutChanged': {
       const a = s.agents[e.agentId]

@@ -112,6 +112,7 @@ const api: DesktopApi = {
   },
   recorder: {
     state: (st) => ipcRenderer.send('recorder:state', st),
+    systemAudio: () => ipcRenderer.invoke('recorder:systemAudio'),
     onStopRequest(cb) {
       const handler = () => cb()
       ipcRenderer.on('recorder:stop', handler)

@@ -14,7 +14,17 @@ import { captureProblem, clock, recordingBusy, startVoice, transcribeVoice, type
  * there is something to send: `yieldToSend` hides it then, but only while idle, so a message being recorded or written out is never lost
  * (the component stays mounted either way).
  */
-export function VoiceButton({ host, disabled, yieldToSend, onText }: { host: HostRuntime; disabled?: boolean; yieldToSend?: boolean; onText: (text: string) => void }) {
+export function VoiceButton({ host, disabled, yieldToSend, agentId, runId, language, onText }: {
+  host: HostRuntime
+  disabled?: boolean
+  yieldToSend?: boolean
+  /** The chat it dictates to: the host uses that agent's language, else its run's, else its dictation default. */
+  agentId?: string
+  runId?: string
+  /** A language chosen for a chat not started yet (a draft), which has no agent to carry it. */
+  language?: string
+  onText: (text: string) => void
+}) {
   const app = useApp()
   const [phase, setPhase] = useState<'idle' | 'recording' | 'sending'>('idle')
   const [ms, setMs] = useState(0)
@@ -59,7 +69,7 @@ export function VoiceButton({ host, disabled, yieldToSend, onText }: { host: Hos
     take.current = undefined
     setPhase('sending')
     try {
-      const text = await transcribeVoice(host.client, await t.stop())
+      const text = await transcribeVoice(host.client, await t.stop(), { agentId, runId, language })
       if (!alive.current) return
       if (text) onText(text)
       else app.notify('No speech was heard.', 'info')

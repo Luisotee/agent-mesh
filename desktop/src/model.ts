@@ -21,7 +21,7 @@ import { LAYOUT_KEY, layoutOf, parseLayout, pruneHost, restoreOf } from './layou
 import { agentProject } from './sidebar'
 import { repoName, type JumpTarget } from './derive'
 import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } from './shells'
-import { closeShell as callCloseShell, listShells, openShell, promptAgent, setSetting, spawnAgent, startRun, stopRun } from './actions'
+import { closeShell as callCloseShell, listShells, openShell, promptAgent, setLanguage, setSetting, spawnAgent, startRun, stopRun } from './actions'
 import { draftProject, draftTabId, isDraftTab, slugOf, titleOf, type Draft, type DraftRole, type DraftSend } from './drafts'
 import { groupsOf } from './sidebar'
 import { refusal } from './models'
@@ -666,8 +666,13 @@ export function createAppModel(api: DesktopApi): AppModel {
         // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.
         if (run?.run && res.agent.runId && res.agent.runId !== run.run.id) await stopRun(h.client, run.run.id).catch(() => {})
         started = true
+        let made = res.agent
+        if (send.language) {
+          const l = send.language
+          made = await setLanguage(h.client, { agent: res.agent.id }, l).then((r) => r.agent ?? { ...res.agent!, language: l }, () => res.agent!)
+        }
         // Put them in the host's state now, so the tab doesn't say "not on this host" until the event arrives.
-        const agent = res.agent
+        const agent = made
         h.store.setState((st) => ({ agents: { ...st.agents, [agent.id]: agent }, runs: run?.run ? { ...st.runs, [run.run.id]: run.run } : st.runs }))
         model.selectAgent(d.hostId, res.agent.id, 'chat')
         model.closeTab({ hostId: d.hostId, agentId: draftId }, true)
@@ -684,7 +689,8 @@ export function createAppModel(api: DesktopApi): AppModel {
     notify: (text, tone = 'info') => {
       const id = ++noticeSeq
       set((s) => ({ notices: [...s.notices, { id, text, tone }].slice(-4) }))
-      setTimeout(() => model.dismissNotice(id), tone === 'error' ? 8000 : 4000)
+      // A failure with a long reason (a recording's, the host's own words) stays long enough to be read.
+      setTimeout(() => model.dismissNotice(id), tone === 'error' ? Math.min(30_000, 8000 + text.length * 40) : 4000)
     },
     copyText: async (text, what) => {
       try {

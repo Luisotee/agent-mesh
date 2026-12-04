@@ -34,8 +34,13 @@ to-dos), a **call** with one other person, or something else. The title in the p
 ## 2. Read the transcript
 
 `[hh:mm:ss] Me: …` is the user's microphone; `Them: …` is what the machine played (the other side of a call). A
-recording with one track has no "Them". The header's `speakers` list is open: a later version may name people or
-number several remote speakers, so read the labels, don't assume two. Whisper-style services make errors on names,
+recording with one track has no "Them". The header's `speakers` list is open: the host may have told several remote
+speakers apart (`Speaker A`, `Speaker B`; the header's `diarization:` line says how: `per segment` means a letter's
+number before it, `Speaker 2A`, is the ten-minute part it is from, and the same letter in two parts is not known to be
+the same person), so read the labels, don't assume two. When the user tells you who a speaker is, or the conversation
+makes it certain (they introduce themselves), write the names into the transcript with `mesh recording-speakers --run-id
+<your run> --names 'Speaker A=Ana' --names 'Speaker B=Ben'` (one `--names` per label; the file is rewritten in place) and use the names
+from then on. Whisper-style services make errors on names,
 numbers and jargon: quote carefully, and mark what you are unsure of instead of guessing. Without headphones the other
 side leaks into the "Me" track: the same words at the same time on both belong to "Them".
 

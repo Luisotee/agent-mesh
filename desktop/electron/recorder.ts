@@ -68,11 +68,13 @@ export class Recorder {
 
   /**
    * The page asks for the screen's audio (`getDisplayMedia({ audio: true })`): granted as `loopback` (what the machine
-   * plays) only while a recording starts or runs, with the first screen as the video the call needs (the page stops it).
+   * plays: WASAPI on Windows, CoreAudio's tap on macOS 14.2 or later) only while a recording starts or runs, with the first
+   * screen as the video the call needs (the page stops it). Linux has no loopback in the browser engine: the page records
+   * the output's monitor source as an input instead (`system-audio.ts`), so a request there is refused.
    */
   install(ses: Session): void {
     ses.setDisplayMediaRequestHandler((request, callback) => {
-      if (!this.active || !request.audioRequested) return callback(null)
+      if (!this.active || !request.audioRequested || process.platform === 'linux') return callback(null)
       desktopCapturer.getSources({ types: ['screen'] }).then(
         (sources) => (sources[0] ? callback({ video: sources[0], audio: 'loopback' }) : callback(null)),
         () => callback(null),
