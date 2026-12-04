@@ -349,6 +349,38 @@ func (d *Daemon) cutParts(ctx context.Context, id, src string) ([]string, error)
 	return parts, nil
 }
 
+// recordingCutResume starts again the cut a restart interrupted: the received file is still in the folder (it goes only
+// once its segments are recorded), so the cut runs again from it and the recording is not left "still cutting" for good.
+func (d *Daemon) recordingCutResume(id string) {
+	d.recMu.Lock()
+	rec, err := d.recLoad(id)
+	var tracks []int32
+	if err == nil && rec.Cutting {
+		for k := range rec.Imports {
+			var t int32
+			if _, err := fmt.Sscan(k, &t); err == nil {
+				tracks = append(tracks, t)
+			}
+		}
+	}
+	d.recMu.Unlock()
+	if len(tracks) == 0 {
+		return
+	}
+	if leftovers, _ := filepath.Glob(filepath.Join(d.recordingDir(id), "cut-*")); len(leftovers) > 0 {
+		for _, l := range leftovers {
+			_ = os.RemoveAll(l)
+		}
+	}
+	for _, t := range tracks {
+		d.goBG(func() {
+			bg, stop := d.stopCtx()
+			defer stop()
+			d.recordingCut(bg, id, t)
+		})
+	}
+}
+
 var transcriptLineRE = regexp.MustCompile(`^\[(\d\d:\d\d:\d\d)\] ([^:\n]+): `)
 
 // NameRecordingSpeakers replaces speaker labels in an opened recording's transcript with names (the file is the run's
@@ -361,6 +393,9 @@ func (d *Daemon) NameRecordingSpeakers(ctx context.Context, req *connect.Request
 	}
 	if len(m.Names) == 0 {
 		return nil, invalid("give at least one label and its name (`--names 'Speaker A=Ana'`)")
+	}
+	if _, err := d.store.Read(ctx).GetRun(m.RunId); err != nil { // also keeps a path out of the run id
+		return nil, notFound("no run %q", m.RunId)
 	}
 	found, _ := filepath.Glob(filepath.Join(d.paths.RunDir(m.RunId), "recordings", "*", "transcript.md"))
 	if len(found) == 0 {
