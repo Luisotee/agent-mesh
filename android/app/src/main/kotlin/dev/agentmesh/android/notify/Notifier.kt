@@ -122,6 +122,20 @@ class Notifier(private val context: Context) {
         )
     }
 
+    /**
+     * A recording that did not go through whole (the microphone refused, parts the host never got, a host that did not finish
+     * it): the full reason, which stays until the user has read it. The loud channel, as something only the user can fix.
+     */
+    fun showRecordingProblem(hostId: String, text: String) {
+        if (!allowed()) return
+        notifySafely(
+            tag(hostId), id(hostId, "recording"),
+            NotificationCompat.Builder(context, CH_WAITING).setSmallIcon(R.drawable.ic_stat_mesh).setContentTitle("The recording had a problem").setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build(),
+        )
+    }
+
     /** Replaces an agent's notification with the outcome of its action (an error the user should see). */
     fun showError(hostId: String, agentId: String, title: String, text: String) {
         if (!allowed()) return

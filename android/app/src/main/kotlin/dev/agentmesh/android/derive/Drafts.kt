@@ -30,6 +30,8 @@ data class DraftChoice(
     val base: String = "",
     /** Extra CLI arguments; null takes the project's or the host's, empty means none. */
     val launch: List<String>? = null,
+    /** The language the user dictates in for this chat (the composer's chip); empty follows the run's, then the host's default. */
+    val language: String = "",
 )
 
 /** The agent a draft started, and why its first message did not go (a plain agent starts first and is then prompted: a refusal is told, not undone). */
