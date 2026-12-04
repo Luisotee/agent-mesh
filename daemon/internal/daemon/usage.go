@@ -1191,7 +1191,9 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			if h.ResetsAt.After(d.now()) && h.ResetsAt.After(a.resets) {
 				a.resets = h.ResetsAt
 			}
-			a.tokens = append(a.tokens, h.TokensSinceReset)
+			if h.TokensSinceReset > 0 { // 0: not counted (no database, or no replies in the window)
+				a.tokens = append(a.tokens, h.TokensSinceReset)
+			}
 		}
 		sort.Strings(models)
 		for _, m := range models {

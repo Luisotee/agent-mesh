@@ -143,11 +143,12 @@ export function helpersOf(a: Agent, agents: Iterable<Agent>): Agent[] {
 }
 
 /**
- * A short name for a card, two to four words: the agent's name without its repo's prefix, in words
+ * A short name for a card, two to four words: the one its starter wrote (`spawn --title`), else the agent's name without its repo's prefix, in words
  * ("agent-mesh-knowledge-vault" in the repo `agent-mesh` is "Knowledge vault"). A name that is only the repo, or an
  * agent with no repo prefix, is read as it is.
  */
-export function shortName(a: Pick<Agent, 'name' | 'repo'>): string {
+export function shortName(a: Pick<Agent, 'name' | 'repo'> & { title?: string }): string {
+  if (a.title?.trim()) return a.title.trim()
   const repo = repoName(a.repo)
   let rest = a.name
   if (repo && rest.toLowerCase().startsWith(repo.toLowerCase() + '-') && rest.length > repo.length + 1) rest = rest.slice(repo.length + 1)

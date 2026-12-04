@@ -43,6 +43,12 @@ func capLine(s string, limit int) string {
 	return s
 }
 
+// maxTitle is the characters of an agent's card title (`Agent.title`): two to four words.
+const maxTitle = 32
+
+// capTitle is a card title: on one line, at most maxTitle characters.
+func capTitle(s string) string { return capLine(s, maxTitle) }
+
 // capAbout is an about line: on one line, at most maxAbout characters.
 func capAbout(s string) string { return capLine(s, maxAbout) }
 

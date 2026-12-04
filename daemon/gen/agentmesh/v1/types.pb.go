@@ -880,8 +880,11 @@ type Agent struct {
 	// are never what a switch or a reopen takes (those use `model` and `effort`).
 	ObservedModel  string `protobuf:"bytes,56,opt,name=observed_model,json=observedModel,proto3" json:"observed_model,omitempty"`
 	ObservedEffort string `protobuf:"bytes,57,opt,name=observed_effort,json=observedEffort,proto3" json:"observed_effort,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+	// characters). Empty: the apps make one from the name.
+	Title         string `protobuf:"bytes,58,opt,name=title,proto3" json:"title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Agent) Reset() {
@@ -1309,6 +1312,13 @@ func (x *Agent) GetObservedModel() string {
 func (x *Agent) GetObservedEffort() string {
 	if x != nil {
 		return x.ObservedEffort
+	}
+	return ""
+}
+
+func (x *Agent) GetTitle() string {
+	if x != nil {
+		return x.Title
 	}
 	return ""
 }
@@ -5745,7 +5755,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xc1\x0f\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xd7\x0f\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -5817,7 +5827,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"launchArgs\x12\x1a\n" +
 	"\bsecurity\x187 \x01(\bR\bsecurity\x12%\n" +
 	"\x0eobserved_model\x188 \x01(\tR\robservedModel\x12'\n" +
-	"\x0fobserved_effort\x189 \x01(\tR\x0eobservedEffort\"\xa8\x03\n" +
+	"\x0fobserved_effort\x189 \x01(\tR\x0eobservedEffort\x12\x14\n" +
+	"\x05title\x18: \x01(\tR\x05title\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +

@@ -232,6 +232,9 @@ message Agent {
   // are never what a switch or a reopen takes (those use `model` and `effort`).
   string observed_model = 56;
   string observed_effort = 57;
+  // A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+  // characters). Empty: the apps make one from the name.
+  string title = 58;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and

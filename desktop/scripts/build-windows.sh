@@ -5,6 +5,7 @@
 # copied to the Downloads folder. No admin prompt.
 #
 #   desktop/scripts/build-windows.sh            # from the repo, in WSL: builds what is committed (HEAD)
+#   OUT_DIR=dir desktop/scripts/build-windows.sh  # a release's files (installer, blockmap, zip, latest.yml) into dir instead
 #
 # SOURCE_REPO builds another checkout's HEAD. Not code-signed: SmartScreen warns on the first run.
 set -euo pipefail
@@ -49,13 +50,21 @@ Set-Location "$root\src\desktop"
 $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
 pnpm install --frozen-lockfile
 if ($LASTEXITCODE -ne 0) { exit 1 }
-pnpm run pack
+pnpm run pack --publish never
 exit $LASTEXITCODE
 PS
 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root_win\\build.ps1"
 
 out="$root/src/desktop/release"
+if [ -n "${OUT_DIR:-}" ]; then
+  # A release (scripts/release.sh): the installer and zip, plus what the installed app's updater reads (latest.yml)
+  # and its differential download (the installer's blockmap).
+  mkdir -p "$OUT_DIR"
+  cp -f "$out"/agent-mesh*Setup*.exe "$out"/agent-mesh*Setup*.exe.blockmap "$out"/agent-mesh-*-win.zip "$out"/latest.yml "$OUT_DIR"/
+  ls -l "$OUT_DIR"
+  exit 0
+fi
 downloads="$profile/Downloads"
 mkdir -p "$downloads"
 cp -f "$out"/agent-mesh*Setup*.exe "$out"/agent-mesh-*-win.zip "$downloads"/
