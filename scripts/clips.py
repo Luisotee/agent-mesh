@@ -21,8 +21,9 @@ END_HOLD = 1800  # ms on the last frame before the loop restarts
 
 
 def build(folder, out):
-    width = json.load(open(os.path.join(folder, 'clips.json'))).get('width', WIDTH)
-    meta = json.load(open(os.path.join(folder, 'clips.json')))
+    with open(os.path.join(folder, 'clips.json')) as f:
+        meta = json.load(f)
+    width = meta.get('width', WIDTH)
     paths = sorted(glob.glob(os.path.join(folder, '*.png')))
     frames, durations = [], []
     for path, ms in zip(paths, meta['durations']):
@@ -33,6 +34,8 @@ def build(folder, out):
         else:
             frames.append(im)
             durations.append(ms)
+    if not frames:
+        sys.exit(f'{folder}: no PNG frames next to clips.json')
     durations = [min(d, meta.get('maxhold', d)) for d in durations]  # a long wait on one screen is cut, the clip stays short
     durations[-1] += END_HOLD
     name = os.path.basename(folder)

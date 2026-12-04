@@ -33,7 +33,7 @@ PALETTE = {'black': (33, 34, 44), 'red': (255, 85, 85), 'green': (80, 250, 123),
 
 # What the clip types: the commands someone would run to see what their agents are doing.
 COMMANDS = ['mesh overview --run-id {run}', 'mesh log --run-id {run} | tail -6']
-PROMPT = '\x1b[38;2;80;250;123m~/shop-web\x1b[0m \x1b[38;2;189;147;249m$\x1b[0m '
+PROMPT = '\\[\x1b[38;2;80;250;123m\\]~/shop-web\\[\x1b[0m\\] \\[\x1b[38;2;189;147;249m\\]$\\[\x1b[0m\\] '  # \[ \] mark the colour codes as zero-width for bash
 
 
 def render(screen, font, bold, cw, ch):
