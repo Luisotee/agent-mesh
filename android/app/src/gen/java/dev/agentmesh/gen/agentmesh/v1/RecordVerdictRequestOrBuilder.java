@@ -23,7 +23,7 @@ public interface RecordVerdictRequestOrBuilder extends
 
   /**
    * <pre>
-   * The pull request (URL or number) of the round.
+   * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
    * </pre>
    *
    * <code>string pr = 2 [json_name = "pr"];</code>
@@ -32,7 +32,7 @@ public interface RecordVerdictRequestOrBuilder extends
   java.lang.String getPr();
   /**
    * <pre>
-   * The pull request (URL or number) of the round.
+   * The pull request (URL or number) of the round. Required with `reviewer`; left out with `ask`.
    * </pre>
    *
    * <code>string pr = 2 [json_name = "pr"];</code>
@@ -43,7 +43,7 @@ public interface RecordVerdictRequestOrBuilder extends
 
   /**
    * <pre>
-   * The reviewer, by name.
+   * The reviewer, by name. Required with `pr`; left out with `ask`.
    * </pre>
    *
    * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -52,7 +52,7 @@ public interface RecordVerdictRequestOrBuilder extends
   java.lang.String getReviewer();
   /**
    * <pre>
-   * The reviewer, by name.
+   * The reviewer, by name. Required with `pr`; left out with `ask`.
    * </pre>
    *
    * <code>string reviewer = 3 [json_name = "reviewer"];</code>
@@ -95,4 +95,30 @@ public interface RecordVerdictRequestOrBuilder extends
    * @return The declinedBlocking.
    */
   int getDeclinedBlocking();
+
+  /**
+   * <pre>
+   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+   * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+   * `mesh cost` under the askers' own table.
+   * </pre>
+   *
+   * <code>string ask = 9 [json_name = "ask"];</code>
+   * @return The ask.
+   */
+  java.lang.String getAsk();
+  /**
+   * <pre>
+   * Instead of `pr` and `reviewer`: the asker, by name, whose answer to a plain question (`mesh ask &lt;name&gt; --body …`
+   * or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
+   * other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
+   * `mesh cost` under the askers' own table.
+   * </pre>
+   *
+   * <code>string ask = 9 [json_name = "ask"];</code>
+   * @return The bytes for ask.
+   */
+  com.google.protobuf.ByteString
+      getAskBytes();
 }

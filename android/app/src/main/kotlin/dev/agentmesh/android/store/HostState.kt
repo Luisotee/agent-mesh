@@ -249,6 +249,17 @@ private fun applyEvent(s: HostState, e: Event): HostState {
                 runEpoch = s.runEpoch - e.runId,
             )
         }
+        // Agents were deleted (`DeleteAgent`): they and what is held for them go.
+        Event.PayloadCase.AGENTS_DELETED -> {
+            val gone = e.agentsDeleted.agentIdsList.toSet()
+            next.copy(
+                agents = s.agents - gone,
+                messages = s.messages.filterValues { it.from.id !in gone && it.toId !in gone },
+                prompts = s.prompts - gone,
+                pullRequests = s.pullRequests - gone,
+                waiting = s.waiting?.filter { it.agentId !in gone },
+            )
+        }
         // A PR's state or checks changed: it replaces what we hold for it (or is added), so the buckets follow a merge at once.
         Event.PayloadCase.PULL_REQUEST_CHANGED -> if (e.pullRequestChanged.hasPullRequest()) {
             val pr = e.pullRequestChanged.pullRequest

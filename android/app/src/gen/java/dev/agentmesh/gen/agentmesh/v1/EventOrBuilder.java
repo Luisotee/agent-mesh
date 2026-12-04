@@ -564,5 +564,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.Deployed getDeployed();
 
+  /**
+   * <code>.agentmesh.v1.AgentsDeleted agents_deleted = 52 [json_name = "agentsDeleted"];</code>
+   * @return Whether the agentsDeleted field is set.
+   */
+  boolean hasAgentsDeleted();
+  /**
+   * <code>.agentmesh.v1.AgentsDeleted agents_deleted = 52 [json_name = "agentsDeleted"];</code>
+   * @return The agentsDeleted.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentsDeleted getAgentsDeleted();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

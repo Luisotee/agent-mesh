@@ -122,10 +122,12 @@ func (d *Daemon) alertAsMember(tx *store.Tx, member *v1.Agent, kind, text string
 	if err != nil || a == nil {
 		return nil, false, err
 	}
-	if kind == "exited" && a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Starting && replacedIn(a) < stuckReplacements {
-		// Another CLI takes the place of a reviewer that exited: marked here (the member stays pending, so the round is
-		// not finished under it), done by replaceStuckReviewers, which settles it `lost` when none can.
-		a.Members[idx].Type, a.Members[idx].Line = "exited", lineOf(text)
+	if a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Starting && replacedIn(a) < stuckReplacements {
+		// Another reviewer takes the place of one that exited, or that ended a turn without reporting and again after the
+		// nudge (a free model that returns an empty turn at the moment it should write its report): marked here (the member
+		// stays pending, so the round is not finished under it), done by replaceStuckReviewers, which settles it `lost`
+		// (exited) or `silent` when none can.
+		a.Members[idx].Type, a.Members[idx].Line = kind, lineOf(text)
 		return nil, true, tx.PutAsk(a)
 	}
 	status, typ := v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, kind
@@ -269,12 +271,17 @@ func (d *Daemon) settleReport(tx *store.Tx, c *collectRef, typ v1.MessageType, b
 	return err
 }
 
-// recordSingleAnswer marks a single reviewer's member ANSWERED when it sends its `done` to the worker that asked it. A
+// recordSingleAnswer marks a single reviewer's (or an asker's, for a plain question kept as an ask) member ANSWERED when it sends its `done` to the agent that asked it. A
 // single review is no collected round (its `done` rings the asker as an ordinary report), so nothing else settles its
 // member; `workerRoundsUsed` and `reviewedPR` read the status. The newest still-pending member of the agent wins (a
 // reviewer asked again has one ask per time).
 func recordSingleAnswer(tx *store.Tx, reviewer, caller *v1.Agent) error {
-	if reviewer.Role != v1.AgentRole_AGENT_ROLE_REVIEWER {
+	want := v1.AskKind_ASK_KIND_REVIEW
+	switch reviewer.Role {
+	case v1.AgentRole_AGENT_ROLE_REVIEWER:
+	case v1.AgentRole_AGENT_ROLE_ASKER:
+		want = v1.AskKind_ASK_KIND_QUESTION
+	default:
 		return nil
 	}
 	asks, err := tx.RunAsks(reviewer.RunId)
@@ -283,7 +290,7 @@ func recordSingleAnswer(tx *store.Tx, reviewer, caller *v1.Agent) error {
 	}
 	for i := len(asks) - 1; i >= 0; i-- {
 		a := asks[i]
-		if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Collected || a.CallerId != caller.Id {
+		if a.Kind != want || a.Collected || a.CallerId != caller.Id {
 			continue
 		}
 		for _, m := range a.Members {

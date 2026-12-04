@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -206,8 +207,53 @@ func (d *Daemon) projectPullRequests(ctx context.Context, dir string) []*v1.Proj
 		return nil
 	}
 	prs := make([]*v1.ProjectPullRequest, 0, len(rows))
+	var forks []int32
 	for _, p := range rows {
 		prs = append(prs, &v1.ProjectPullRequest{Number: p.Number, Title: p.Title, HeadRef: p.HeadRefName, Url: p.URL, Draft: p.IsDraft, CrossRepository: p.CrossRepo})
+		if p.CrossRepo {
+			forks = append(forks, p.Number)
+		}
+	}
+	// A fork's branch is not a ref of the repo's remote: GitHub keeps every PR's head at `pull/<n>/head` of the base
+	// repo, so those are fetched (one call) into `refs/pull/<n>/head`, which `base` of SpawnAgent takes like a branch.
+	// A fork PR whose head could not be fetched has no head_ref: it can't be started from.
+	fetched := fetchForkPullHeads(ctx, dir, forks)
+	for _, pr := range prs {
+		if pr.CrossRepository {
+			pr.HeadRef = fetched[pr.Number]
+		}
 	}
 	return prs
+}
+
+// forkPullRefsMax caps how many fork pull requests have their heads fetched in one listing.
+const forkPullRefsMax = 20
+
+// forkPullRef is the local ref a fork pull request's head is fetched into.
+func forkPullRef(n int32) string { return fmt.Sprintf("refs/pull/%d/head", n) }
+
+// fetchForkPullHeads fetches the heads of pull requests from forks from the repo's origin and returns the ref each one
+// is at (a number absent from the result could not be fetched).
+func fetchForkPullHeads(ctx context.Context, dir string, numbers []int32) map[int32]string {
+	if len(numbers) == 0 {
+		return nil
+	}
+	if len(numbers) > forkPullRefsMax {
+		numbers = numbers[:forkPullRefsMax]
+	}
+	args := []string{"fetch", "--quiet", "origin"}
+	for _, n := range numbers {
+		args = append(args, fmt.Sprintf("+pull/%d/head:%s", n, forkPullRef(n)))
+	}
+	fctx, stop := context.WithTimeout(ctx, 15*time.Second)
+	defer stop()
+	// A failed fetch is not all or nothing: a head that is already there from an earlier listing still stands.
+	_, _ = git(fctx, dir, args...)
+	got := map[int32]string{}
+	for _, n := range numbers {
+		if _, err := git(ctx, dir, "rev-parse", "--verify", "--quiet", forkPullRef(n)+"^{commit}"); err == nil {
+			got[n] = forkPullRef(n)
+		}
+	}
+	return got
 }

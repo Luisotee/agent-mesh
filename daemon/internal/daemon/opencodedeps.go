@@ -1,13 +1,17 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 )
 
 // OpenCode installs `@opencode-ai/plugin` into its config directory on every start, and an agent's own config
@@ -20,7 +24,8 @@ import (
 // Two things follow. A launch is seeded with a copy of an earlier install (`seedOpenCodeDeps`: the first finished
 // install is kept under the state dir as the template, one version at a time), so OpenCode finds `node_modules` and
 // has nothing to fetch. And an agent is not idle while its install runs (`openCodeInstalling`, read by
-// `settleStartingAgents`), so a first launch with no template waits instead of ringing a dead input.
+// `settleStartingAgents`), so a first launch with no template waits instead of ringing a dead input. With no template
+// at all (a new machine, a new OpenCode version) the daemon builds one at start (`seedOpenCodeTemplate`), so no launch waits.
 
 // openCodeInstallCap is the longest a starting agent is held for its install, counted from its first output.
 const openCodeInstallCap = 5 * time.Minute
@@ -128,17 +133,74 @@ func (d *Daemon) keepOpenCodeDeps(a *v1.Agent) {
 	if copyTree(cfg, tmp) != nil || pluginVersion(tmp) != version {
 		return
 	}
+	if d.placeOpenCodeTemplate(tmp) {
+		d.log.Info("kept an OpenCode install as the seed of the next launches", "plugin", version)
+	}
+}
+
+// placeOpenCodeTemplate renames a finished install in `tmp` (beside the template) into the template's place, an older
+// version moved aside first (a rename onto a folder with content fails). False when another agent kept its install first.
+func (d *Daemon) placeOpenCodeTemplate(tmp string) bool {
 	old := d.openCodeTemplate()
 	if exists(old) {
-		// An older version in the place: moved aside first, as a rename onto a folder with content fails.
 		aside := tmp + "-old"
 		if os.Rename(old, aside) != nil {
-			return
+			return false
 		}
 		defer os.RemoveAll(aside)
 	}
-	if os.Rename(tmp, old) != nil {
-		return // another agent kept its install first
+	return os.Rename(tmp, old) == nil
+}
+
+var openCodeVersion = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+
+// seedOpenCodeTemplate builds the template at daemon start when none of the installed OpenCode's version is kept: with
+// no agent having finished an install yet (a new machine, or a new OpenCode version), the first launch would wait for
+// the real `npm install`. OpenCode installs `@opencode-ai/plugin` of its own version, so that version is installed here,
+// in a folder beside the template and renamed into place as `keepOpenCodeDeps` does. Best effort and silent: with no
+// OpenCode or no `npm` on the PATH, a failed install or a version OpenCode does not report plainly, a launch installs
+// as before.
+func (d *Daemon) seedOpenCodeTemplate(ctx context.Context) {
+	if _, have := d.opencodeBinary(); !have {
+		return
 	}
-	d.log.Info("kept an OpenCode install as the seed of the next launches", "plugin", version)
+	version := d.cliVersionOf(ctx, opencode.Kind, 30*time.Second)
+	if !openCodeVersion.MatchString(version) || pluginVersion(d.openCodeTemplate()) == version {
+		return
+	}
+	npm, ok := d.cliBinary("npm")
+	if !ok {
+		return
+	}
+	root := filepath.Dir(d.openCodeTemplate())
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return
+	}
+	tmp, err := os.MkdirTemp(root, "tmp-")
+	if err != nil {
+		return
+	}
+	defer os.RemoveAll(tmp)
+	manifest := "{\n  \"dependencies\": {\n    \"@opencode-ai/plugin\": \"" + version + "\"\n  }\n}\n" // as OpenCode writes it
+	if os.WriteFile(filepath.Join(tmp, "package.json"), []byte(manifest), 0o600) != nil {
+		return
+	}
+	ictx, cancel := context.WithTimeout(ctx, openCodeInstallCap*2)
+	defer cancel()
+	cmd := exec.CommandContext(ictx, npm, "install", "--no-audit", "--no-fund", "--ignore-scripts", "--loglevel=error")
+	cmd.Dir = tmp
+	cmd.Env = envSlice(d.cliBaseEnv())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		if ctx.Err() == nil {
+			d.log.Warn("building the OpenCode install template", "plugin", version, "err", err, "output", strings.TrimSpace(string(out)))
+		}
+		return
+	}
+	// Another agent may have kept an install of this version while npm ran.
+	if pluginVersion(tmp) != version || pluginVersion(d.openCodeTemplate()) == version {
+		return
+	}
+	if d.placeOpenCodeTemplate(tmp) {
+		d.log.Info("built the OpenCode install template at start", "plugin", version)
+	}
 }

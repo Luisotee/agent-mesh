@@ -128,4 +128,15 @@ public interface ModelPhaseCostOrBuilder extends
    * @return The providerUsd.
    */
   double getProviderUsd();
+
+  /**
+   * <pre>
+   * Copilot's premium requests this row used: the sum of each call's multiplier (`session.usage_record` `cost`, 1.0
+   * for a base model, more for one billed at a higher rate); 0 for every other CLI.
+   * </pre>
+   *
+   * <code>double premium_requests = 15 [json_name = "premiumRequests"];</code>
+   * @return The premiumRequests.
+   */
+  double getPremiumRequests();
 }
