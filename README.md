@@ -78,7 +78,7 @@ Each line links to its doc.
 | Claude Code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | OpenCode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Antigravity or Gemini CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Codex and Cursor Agent | ❌ | Codex | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Codex and Cursor Agent | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Desktop app on macOS | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Phone app | Android | iOS, Android | iOS, Android | ❌ | iOS, Android | ❌ | ❌ |
@@ -86,15 +86,15 @@ Each line links to its doc.
 | Plan approved before any edit | ✅ | opt-in | ✅ | ❌ | opt-in | opt-in | ❌ |
 | PR reviewed by another vendor's agent | ✅ | by hand | ❌ | ❌ | by hand | ❌ | ❌ |
 | Quota windows shown | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| A reserve kept, work moved on a limit | ✅ | — | stops when spent | ❌ | ❌ | ❌ | ❌ |
-| Model and effort picked per task | ✅ | profiles | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Budget or quality mode | ✅ | — | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Cost per task | ✅ | — | ✅ | ❌ | ✅ | ❌ | ✅ |
+| A reserve kept, work moved on a limit | ✅ | ❌ | stops when spent | ❌ | ❌ | ❌ | ❌ |
+| Model and effort picked per task | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Budget or quality mode | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Cost per task | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Meeting recording, interpreted by an agent | ✅ | voice only | dictation | ❌ | dictation | ❌ | ❌ |
-| Your servers, notes and secrets known to agents | ✅ | — | ❌ | ❌ | partly | ❌ | ❌ |
-| Your own session becomes the lead | ✅ | — | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Your servers, notes and secrets known to agents | ✅ | partly | ❌ | ❌ | partly | ❌ | ❌ |
+| Your own session becomes the lead | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Agents message each other | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
-| Schedules and event triggers | ✅ | cron | ✅ | cron | ✅ | ❌ | ❌ |
+| Schedules and event triggers | ✅ | ✅ | ✅ | cron | ✅ | ❌ | ❌ |
 | Built-in browser, inline diff comments | ❌ | ✅ | ✅ | — | ✅ | ✅ | — |
 | Tickets in (Linear, GitHub, Jira) | ❌ | — | ✅ | ✅ | ✅ | ✅ | — |
 | Free for commercial use | ❌ | mostly | ✅ | ✅ | ✅ | ✅ | ✅ |
