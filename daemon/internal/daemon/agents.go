@@ -1586,8 +1586,8 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	if err != nil {
 		return nil, err
 	}
-	if v2 {
-		d.markOpenCodeV2(a) // OpenCode 2 installs no plugin package: its start is never held for one (opencodedeps.go)
+	if a.Kind == opencode.Kind {
+		d.markOpenCodeV2(a, v2) // OpenCode 2 installs no plugin package: its start is never held for one (opencodedeps.go)
 	}
 	// The host runs argv[0] on its own PATH (a systemd unit's is minimal): a bare name is resolved here, on the
 	// agent's.

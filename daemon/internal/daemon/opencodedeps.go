@@ -67,8 +67,13 @@ func (d *Daemon) openCodeV2Marker(a *v1.Agent) string {
 	return filepath.Join(d.paths.Agent(a.Id), "opencode-v2")
 }
 
-func (d *Daemon) markOpenCodeV2(a *v1.Agent) {
-	_ = os.WriteFile(d.openCodeV2Marker(a), nil, 0o600)
+// markOpenCodeV2 records the line of an agent's launch: an agent moved back to OpenCode 1 waits for its install again.
+func (d *Daemon) markOpenCodeV2(a *v1.Agent, v2 bool) {
+	if v2 {
+		_ = os.WriteFile(d.openCodeV2Marker(a), nil, 0o600)
+	} else {
+		_ = os.Remove(d.openCodeV2Marker(a))
+	}
 }
 
 // opencodeLine is the line (OpenCode 1 or 2) of the binary a launch with this env runs; the adapter keeps the answer
