@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Frames the README's pictures as promo images (`scripts/promo.sh` runs this).
+"""Frames the README's pictures as promo images (`uv run --no-project --with pillow python scripts/promo.py docs/media`).
 
     promo.py <media dir>
 
 Reads <media dir>/desktop-{run,chat,knowledge}.png and android-{live,plan,chat}.png (the pictures of a made-up run: `desktop/scripts/shots.sh`,
 `android/README.md` "Pictures for the README") and writes <media dir>/promo/*.jpg: each picture in a window or a phone, on a
-Dracula gradient, with a headline. Pillow only (`uv run --no-project --with pillow python scripts/promo.py docs/media`); nothing is read but those pictures.
+Dracula gradient, with a headline. Pillow only; nothing is read but those pictures.
 """
 import os
 import sys

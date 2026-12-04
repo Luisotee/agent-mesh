@@ -195,9 +195,9 @@ test('stage a run and take the README pictures', async () => {
   await page.waitForTimeout(1200)
   await page.screenshot({ path: path.join(out, 'desktop-knowledge.png') })
 
-  // The Android pictures are taken from a phone against this same run (`android/scripts/shots.sh`): SHOTS_HOLD=<dir> keeps the
+  // The Android pictures are taken from a phone against this same run (`android/README.md`, "Pictures for the README"): SHOTS_HOLD=<dir> keeps the
   // host up after the desktop pictures and writes a pairing link (for SHOTS_LISTEN, which the phone reaches by `adb reverse`)
-  // to <dir>/pair.link until <dir>/release exists.
+  // to <dir>/pair.uri until <dir>/release exists.
   const hold = process.env.SHOTS_HOLD
   if (hold) {
     const listen = process.env.SHOTS_LISTEN
