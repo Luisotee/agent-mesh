@@ -270,9 +270,13 @@ func (d *Daemon) recordingPickChain(ctx context.Context, r store.Reader) (steps 
 }
 
 func (d *Daemon) openCodeStep(model string, free bool) recPickStep {
+	timeout := pickTimeout // only a free model is cut short: a paid one is not known to hang
+	if free {
+		timeout = pickFreeTimeout
+	}
 	return recPickStep{name: "OpenCode " + strings.TrimPrefix(model, "opencode/"), kind: opencode.Kind, model: model, free: free,
 		run: func(ctx context.Context, system, text string) (string, error) {
-			return d.opencodeHeadlessTurn(ctx, model, system, text, pickFreeTimeout)
+			return d.opencodeHeadlessTurn(ctx, model, system, text, timeout)
 		}}
 }
 
