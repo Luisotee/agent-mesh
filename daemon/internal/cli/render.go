@@ -1295,20 +1295,21 @@ func humanBytes(n int64) string {
 
 func renderDisk(m proto.Message, w io.Writer) {
 	d := m.(*v1.DiskResponse)
-	fmt.Fprintf(w, "agent-mesh owns %s; the disk is %.0f%% used.\n", humanBytes(d.OwnedBytes), d.DiskUsedPercent)
+	target := ""
+	if d.BudgetBytes > 0 {
+		target = fmt.Sprintf(" (target %s: shown only, nothing is removed for it)", humanBytes(d.BudgetBytes))
+	}
+	fmt.Fprintf(w, "agent-mesh owns %s%s; the disk is %.0f%% used.\n", humanBytes(d.OwnedBytes), target, d.DiskUsedPercent)
 	for _, p := range d.Parts {
 		tag := ""
 		if p.Shared {
-			tag = " (shared, report only)"
+			tag = " (not agent-mesh's: reported, never pruned)"
 		}
 		fmt.Fprintf(w, "%7s  %s%s\n         %s\n", humanBytes(p.Bytes), p.Name, tag, p.Path)
 	}
 	if len(d.Runs) > 0 {
 		fmt.Fprintln(w, "\nWorktrees by run (an open run is never touched; close or delete it to let housekeeping reclaim it):")
 		for _, r := range d.Runs {
-			if r.Bytes < 1<<20 {
-				continue
-			}
 			title := r.Title
 			if r.Status == "none" {
 				title = "(no run of this host has this id)"
@@ -1325,14 +1326,14 @@ func renderDisk(m proto.Message, w io.Writer) {
 func renderItems(items []*v1.HousekeepingItem, w io.Writer) {
 	for _, it := range items {
 		if it.Action == "remove" {
-			fmt.Fprintf(w, "%7s  remove  [%s] %s\n", humanBytes(it.Bytes), it.Rule, it.Path)
+			fmt.Fprintf(w, "%7s  remove  [%s] %s %s\n", humanBytes(it.Bytes), it.Rule, it.Path, it.Reason)
 		}
 	}
 	for _, it := range items {
 		switch it.Action {
 		case "remove":
-		case "convert":
-			fmt.Fprintf(w, "%7s  convert [%s] %s %s\n", humanBytes(it.Bytes), it.Rule, it.Path, it.Reason)
+		case "convert", "run":
+			fmt.Fprintf(w, "%7s  %-7s [%s] %s %s\n", humanBytes(it.Bytes), it.Action, it.Rule, it.Path, it.Reason)
 		default:
 			fmt.Fprintf(w, "%7s  keep    [%s] %s: %s\n", humanBytes(it.Bytes), it.Rule, it.Path, it.Reason)
 		}

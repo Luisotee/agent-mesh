@@ -83,4 +83,15 @@ public interface DiskResponseOrBuilder extends
    * @return The diskUsedPercent.
    */
   double getDiskUsedPercent();
+
+  /**
+   * <pre>
+   * `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+   * pass, never what decides to remove something); 0 when none is set.
+   * </pre>
+   *
+   * <code>int64 budget_bytes = 6 [json_name = "budgetBytes"];</code>
+   * @return The budgetBytes.
+   */
+  long getBudgetBytes();
 }

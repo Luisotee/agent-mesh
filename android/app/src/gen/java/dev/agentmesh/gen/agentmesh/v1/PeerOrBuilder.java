@@ -295,4 +295,26 @@ public interface PeerOrBuilder extends
    * @return The inClone.
    */
   boolean getInClone();
+
+  /**
+   * <pre>
+   * Where the daemon cloned it from, kept so a clone removed after `housekeeping.peer_clone_ttl_days` unused is made again by the next
+   * ask; empty for a peer added by path or imported.
+   * </pre>
+   *
+   * <code>string clone_url = 19 [json_name = "cloneUrl"];</code>
+   * @return The cloneUrl.
+   */
+  java.lang.String getCloneUrl();
+  /**
+   * <pre>
+   * Where the daemon cloned it from, kept so a clone removed after `housekeeping.peer_clone_ttl_days` unused is made again by the next
+   * ask; empty for a peer added by path or imported.
+   * </pre>
+   *
+   * <code>string clone_url = 19 [json_name = "cloneUrl"];</code>
+   * @return The bytes for cloneUrl.
+   */
+  com.google.protobuf.ByteString
+      getCloneUrlBytes();
 }

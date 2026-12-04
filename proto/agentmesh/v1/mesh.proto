@@ -3462,11 +3462,11 @@ message DiskRun {
 
 // One thing a housekeeping rule removes (or would) or keeps, with its size.
 message HousekeepingItem {
-  // The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+  // The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
   string rule = 1;
   string path = 2;
   int64 bytes = 3;
-  // "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+  // "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
   string action = 4;
   string reason = 5;
 }
@@ -3480,6 +3480,9 @@ message DiskResponse {
   int64 owned_bytes = 4;
   // Used share of the disk that holds the state, 0 to 100.
   double disk_used_percent = 5;
+  // `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
+  // pass, never what decides to remove something); 0 when none is set.
+  int64 budget_bytes = 6;
 }
 
 message RunHousekeepingRequest {

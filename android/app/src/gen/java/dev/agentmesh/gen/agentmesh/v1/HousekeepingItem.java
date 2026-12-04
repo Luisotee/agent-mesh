@@ -28,7 +28,7 @@ public  final class HousekeepingItem extends
   private java.lang.String rule_;
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -40,7 +40,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -53,7 +53,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -67,7 +67,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -78,7 +78,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -168,7 +168,7 @@ public  final class HousekeepingItem extends
   private java.lang.String action_;
   /**
    * <pre>
-   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
    * </pre>
    *
    * <code>string action = 4 [json_name = "action"];</code>
@@ -180,7 +180,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
    * </pre>
    *
    * <code>string action = 4 [json_name = "action"];</code>
@@ -193,7 +193,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
    * </pre>
    *
    * <code>string action = 4 [json_name = "action"];</code>
@@ -207,7 +207,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
    * </pre>
    *
    * <code>string action = 4 [json_name = "action"];</code>
@@ -218,7 +218,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+   * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
    * </pre>
    *
    * <code>string action = 4 [json_name = "action"];</code>
@@ -381,7 +381,7 @@ public  final class HousekeepingItem extends
 
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -393,7 +393,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -406,7 +406,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -421,7 +421,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -434,7 +434,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "db_backups", "peers", "go_cache", "audit_cache", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -527,7 +527,7 @@ public  final class HousekeepingItem extends
 
     /**
      * <pre>
-     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
      * </pre>
      *
      * <code>string action = 4 [json_name = "action"];</code>
@@ -539,7 +539,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
      * </pre>
      *
      * <code>string action = 4 [json_name = "action"];</code>
@@ -552,7 +552,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
      * </pre>
      *
      * <code>string action = 4 [json_name = "action"];</code>
@@ -567,7 +567,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
      * </pre>
      *
      * <code>string action = 4 [json_name = "action"];</code>
@@ -580,7 +580,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "keep" (not removed, with the reason).
+     * "remove" (applied, or planned in a plan), "convert" (a peer's clone made blobless), "run" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), "keep" (not removed, with the reason).
      * </pre>
      *
      * <code>string action = 4 [json_name = "action"];</code>

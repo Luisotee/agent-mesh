@@ -46,7 +46,7 @@ func (d *Daemon) hkPeers(ctx context.Context, apply bool) []*v1.HousekeepingItem
 		if ctx.Err() != nil {
 			break
 		}
-		if !p.Cloned || p.InClone || peerIsBlobless(ctx, p.Repo) {
+		if !p.Cloned || p.InClone || !pathExists(p.Repo) || peerIsBlobless(ctx, p.Repo) {
 			continue
 		}
 		size := dirSize(ctx, p.Repo)

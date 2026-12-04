@@ -190,14 +190,14 @@ private fun sizeText(bytes: Long): String = when {
 @Composable
 private fun DiskSection(d: dev.agentmesh.gen.agentmesh.v1.DiskResponse) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("disk-section"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("${sizeText(d.ownedBytes)} · the disk is ${Math.round(d.diskUsedPercent)}% full", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${sizeText(d.ownedBytes)}" + (if (d.budgetBytes > 0) " of a ${sizeText(d.budgetBytes)} target (shown only)" else "") + " · the disk is ${Math.round(d.diskUsedPercent)}% full", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         d.partsList.forEach { p ->
             Column(Modifier.testTag("disk-part")) {
-                Row { Text(p.name + if (p.shared) " (shared, never deleted)" else "", Modifier.weight(1f)); Text(sizeText(p.bytes)) }
+                Row { Text(p.name + if (p.shared) " (not agent-mesh's, never pruned)" else "", Modifier.weight(1f)); Text(sizeText(p.bytes)) }
                 if (p.note.isNotEmpty()) Text(p.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        val runs = d.runsList.filter { it.bytes >= 1L shl 20 }.take(12)
+        val runs = d.runsList.take(12)
         if (runs.isNotEmpty()) Text("Worktrees by run", style = MaterialTheme.typography.titleSmall)
         runs.forEach { r ->
             Column(Modifier.testTag("disk-run")) {
