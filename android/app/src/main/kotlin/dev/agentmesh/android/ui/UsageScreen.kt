@@ -81,6 +81,9 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
     var effortProblems by remember { mutableStateOf<List<String>>(emptyList()) }
     var cost by remember { mutableStateOf<CostView?>(null) }
     var costError by remember { mutableStateOf("") }
+    // What the host keeps on its disk, read once per open (sizing its folders takes seconds); an older host shows a line, not an error.
+    var disk by remember { mutableStateOf<dev.agentmesh.gen.agentmesh.v1.DiskResponse?>(null) }
+    var diskError by remember { mutableStateOf("") }
     // "24h", "7d", "30d", or "run:<id>".
     var scope by rememberSaveable { mutableStateOf("7d") }
     var refresh by remember { mutableIntStateOf(0) }
@@ -116,6 +119,17 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+        }
+    }
+    LaunchedEffect(connected) {
+        if (!connected) return@LaunchedEffect
+        try {
+            disk = runtime.awaitApi().disk()
+            diskError = ""
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            diskError = say(e)
         }
     }
     LaunchedEffect(connected, scope, refresh, perAgent) {
@@ -154,10 +168,42 @@ fun UsageScreen(runtime: HostRuntime, onBack: () -> Unit, onLog: () -> Unit = {}
                 open.forEach { ReserveRow(runtime, it.id, it.title.ifEmpty { it.id }) }
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            SectionHeader("Disk")
+            disk?.let { DiskSection(it) } ?: if (diskError.isEmpty()) SkeletonLines("Measuring the disk", Modifier.padding(horizontal = 16.dp).testTag("disk-skeleton"), lines = 3) else Unit
+            if (diskError.isNotEmpty()) Text("Not shown: $diskError", Modifier.padding(horizontal = 16.dp).testTag("disk-error"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
             SectionHeader("Spend")
             SpendScope(scope, state.runs.values.sortedByDescending { it.createdAt.seconds }.map { it.id to it.title.ifEmpty { it.id } }, perAgent, { perAgent = it }) { scope = it }
             cost?.let { CostSection(it) } ?: if (costError.isEmpty()) SkeletonLines("Reading the spend", Modifier.padding(horizontal = 16.dp).testTag("cost-skeleton"), lines = 3) else Unit
             if (costError.isNotEmpty()) Text("Couldn't read the spend: $costError", Modifier.padding(horizontal = 16.dp).testTag("cost-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun sizeText(bytes: Long): String = when {
+    bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1 shl 30).toDouble())
+    bytes >= 1L shl 20 -> "${bytes shr 20} MB"
+    else -> "${bytes shr 10} KB"
+}
+
+/** What `mesh disk` prints: each part with its size and what the host does with it, then the runs whose worktrees hold the most. */
+@Composable
+private fun DiskSection(d: dev.agentmesh.gen.agentmesh.v1.DiskResponse) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("disk-section"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("${sizeText(d.ownedBytes)}" + (if (d.budgetBytes > 0) " of a ${sizeText(d.budgetBytes)} target (shown only)" else "") + " · the disk is ${Math.round(d.diskUsedPercent)}% full", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        d.partsList.forEach { p ->
+            Column(Modifier.testTag("disk-part")) {
+                Row { Text(p.name + if (p.shared) " (not agent-mesh's, never pruned)" else "", Modifier.weight(1f)); Text(sizeText(p.bytes)) }
+                if (p.note.isNotEmpty()) Text(p.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        val runs = d.runsList.take(12)
+        if (runs.isNotEmpty()) Text("Worktrees by run", style = MaterialTheme.typography.titleSmall)
+        runs.forEach { r ->
+            Column(Modifier.testTag("disk-run")) {
+                Row { Text(if (r.status == "none") "no run of this host has this id" else r.title.ifEmpty { r.runId }, Modifier.weight(1f)); Text(sizeText(r.bytes)) }
+                Text(if (r.status == "open") "open: close or delete it to free this" else r.status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
