@@ -150,8 +150,12 @@ func (p *planState) apply(line []byte) {
 			}
 			switch b.Name {
 			case "TodoWrite":
+				todos, ok := todoWriteInput(b.Input)
+				if !ok {
+					continue // a call that doesn't parse changes nothing
+				}
 				p.entries = nil
-				for _, t := range todoWriteInput(b.Input) {
+				for _, t := range todos {
 					p.entries = append(p.entries, planEntry{content: t.Content, status: t.Status})
 				}
 			case "TaskCreate":
@@ -246,14 +250,14 @@ type todoItem struct {
 	Status  string `json:"status"`
 }
 
-func todoWriteInput(input json.RawMessage) []todoItem {
+func todoWriteInput(input json.RawMessage) ([]todoItem, bool) {
 	var in struct {
 		Todos []todoItem `json:"todos"`
 	}
 	if json.Unmarshal(input, &in) != nil {
-		return nil
+		return nil, false
 	}
-	return in.Todos
+	return in.Todos, true
 }
 
 // todoWriteOf is the list a line's TodoWrite call holds; false for a line with none (or one of a subagent).
@@ -268,7 +272,7 @@ func todoWriteOf(line []byte) ([]todoItem, bool) {
 	}
 	for i := len(blocks) - 1; i >= 0; i-- {
 		if blocks[i].Type == "tool_use" && blocks[i].Name == "TodoWrite" {
-			return todoWriteInput(blocks[i].Input), true
+			return todoWriteInput(blocks[i].Input) // a call that doesn't parse is no list: the scan goes on to an older one
 		}
 	}
 	return nil, false
