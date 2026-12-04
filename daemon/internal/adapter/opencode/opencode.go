@@ -41,8 +41,14 @@ const Kind = "opencode"
 // FreeFamily is OpenCode's built-in family of zero-cost tool-calling `opencode/*` models, newest first.
 const FreeFamily = "free"
 
-// VerifiedVersions are the OpenCode versions this adapter was verified against.
-var VerifiedVersions = []string{"1.19.6"}
+// VerifiedVersions are the OpenCode versions this adapter was verified against: the last 1.x (V1) and the 2.x (V2)
+// the port was checked on live (isolated prefix, 2026-12-04).
+var VerifiedVersions = []string{"1.19.6", "2.4.4"}
+
+// capInboxSocket is the capability the daemon's doorbell lane asks for (`claude.CapInboxSocket`, the same string:
+// this package can't import claude's). OpenCode has it on the V2 line: the mesh plugin takes the doorbell as a
+// session prompt (`share/opencode/v2`), and `DeliverNative` says no for a V1 agent, so it is typed as before.
+const capInboxSocket = "inbox-socket"
 
 const (
 	modelsCacheTTL = 6 * time.Hour
@@ -72,6 +78,8 @@ type Adapter struct {
 	// UserHome returns the home directory used when env sets neither HOME nor XDG_*_HOME; nil defaults to
 	// os.UserHomeDir. Tests set it (or pass HOME in env) to stay off the host's real home directory.
 	UserHome func() (string, error)
+	// Line overrides the version probe (`bin --version`) that picks V1 or V2 in tests.
+	Line func(binary string) Line
 }
 
 func (a *Adapter) userHome() string {
@@ -95,7 +103,7 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 		Kind:             Kind,
 		DisplayName:      "OpenCode",
 		VerifiedVersions: VerifiedVersions,
-		Capabilities:     []string{"session-lookup", capTranscript, adapter.CapInterruptEscEsc},
+		Capabilities:     []string{"session-lookup", capTranscript, adapter.CapInterruptEscEsc, capInboxSocket},
 	}), nil
 }
 
@@ -149,6 +157,10 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		return connect.NewResponse(out), nil
 	}
 	switch p.Event {
+	case "start":
+		// OpenCode 2's plugin says a turn began (`session.execution.started`): the agent is WORKING from that moment, not
+		// from the next poll, so a prompt asked in the turn's first second finds it working (`holdInput`).
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnStarted{TurnStarted: &adapterv1.TurnStarted{}}})
 	case "idle":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}})
 	case "permission-ended":
@@ -406,6 +418,7 @@ func (a *Adapter) listModelsDirect(ctx context.Context, bin string, env map[stri
 		}
 		return ParseModels(raw), nil
 	}
+	line := a.LineOf(ctx, bin, env) // before the cache path: the cache is kept per line
 	cacheFile := a.modelsCachePath(bin, env)
 	if !force && cacheFile != "" {
 		if st, err := os.Stat(cacheFile); err == nil && time.Since(st.ModTime()) < modelsCacheTTL {
@@ -418,18 +431,25 @@ func (a *Adapter) listModelsDirect(ctx context.Context, bin string, env map[stri
 		}
 	}
 	// A probe: it can't open a login (internal/probe).
-	out, err := probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"models", "--verbose"}, Env: mapToEnv(env), Dir: a.ProbeDir, Timeout: 60 * time.Second})
-	if err == nil {
-		models := ParseModels(string(out))
-		if len(models) > 0 {
-			if cacheFile != "" {
-				if b, merr := json.Marshal(models); merr == nil {
-					_ = os.MkdirAll(filepath.Dir(cacheFile), 0o700)
-					_ = fsutil.WriteAtomic(cacheFile, b, 0o600)
-				}
-			}
-			return models, nil
+	var models map[string]ModelInfo
+	var err error
+	if line == LineV2 {
+		models, err = a.listModelsV2(ctx, bin, env)
+	} else {
+		var out []byte
+		out, err = probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"models", "--verbose"}, Env: mapToEnv(env), Dir: a.ProbeDir, Timeout: 60 * time.Second})
+		if err == nil {
+			models = ParseModels(string(out))
 		}
+	}
+	if err == nil && len(models) > 0 {
+		if cacheFile != "" {
+			if b, merr := json.Marshal(models); merr == nil {
+				_ = os.MkdirAll(filepath.Dir(cacheFile), 0o700)
+				_ = fsutil.WriteAtomic(cacheFile, b, 0o600)
+			}
+		}
+		return models, nil
 	}
 	if !force && cacheFile != "" {
 		if b, rerr := os.ReadFile(cacheFile); rerr == nil {
@@ -442,7 +462,7 @@ func (a *Adapter) listModelsDirect(ctx context.Context, bin string, env map[stri
 	if err != nil {
 		return nil, err
 	}
-	return nil, errors.New("`opencode models --verbose` returned no models")
+	return nil, errors.New("`opencode models` returned no models")
 }
 
 func (a *Adapter) modelsCachePath(bin string, env map[string]string) string {
@@ -459,7 +479,11 @@ func (a *Adapter) modelsCachePath(bin string, env map[string]string) string {
 	if base == "" {
 		return ""
 	}
-	sum := sha256.Sum256([]byte(bin))
+	key := bin
+	if a.knownLine(bin, env) == LineV2 {
+		key += "#v2" // another listing (the server's catalog), kept apart from V1's
+	}
+	sum := sha256.Sum256([]byte(key))
 	return filepath.Join(base, "agent-mesh", "opencode-models-"+hex.EncodeToString(sum[:6])+".json")
 }
 
@@ -839,6 +863,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		// re-plan or a switch would run on the old one (`AgentName`'s per-model names exist for that).
 		agentName = PlanAgentName(model, effort)
 	}
+	if a.LineOf(ctx, bin, env) == LineV2 {
+		return a.planLaunchV2(ctx, m, bin, env, model, effort, agentName)
+	}
 	agentCfg := map[string]any{
 		"mode": "primary",
 	}
@@ -1119,6 +1146,13 @@ func lookupSessionDB(db *sql.DB, cwd, repo string, notBefore time.Time) string {
 	if cwd == "" || (repo != "" && resolvePathIncludingMissing(cwd) == resolvePathIncludingMissing(repo)) {
 		return ""
 	}
+	if dbV2(db) {
+		// A database holds both lines' tables once OpenCode 2 has opened a 1.x one: the agent's own session is the one made
+		// in its worktree after its launch, whichever table the line that ran it writes.
+		if id := lookupSessionV2(db, cwd, notBefore); id != "" {
+			return id
+		}
+	}
 	rows, err := db.Query(`SELECT id, directory, time_created FROM session WHERE parent_id IS NULL ORDER BY time_created DESC`)
 	if err != nil {
 		return ""
@@ -1207,6 +1241,9 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 	sinceMs := int64(0)
 	if !since.IsZero() {
 		sinceMs = since.UnixMilli()
+	}
+	if sessionInV2(db, sessionID) {
+		return inspectSessionV2(db, sessionID, model, sinceMs, out)
 	}
 	rows, err := db.Query(`SELECT id, data, time_created FROM message WHERE session_id = ? AND time_created >= ? ORDER BY time_created ASC, rowid ASC`,
 		sessionID, sinceMs)
@@ -1419,7 +1456,8 @@ func ParseDuration(text string) time.Duration {
 // ClassifyReplyError checks whether an OpenCode stored assistant error is a usage limit, 429 rate limit, or
 // withdrawn model ("Upstream request failed: Model is unavailable").
 func ClassifyReplyError(msgID, errName, errMsg, respBody string, statusCode int) (LimitHit, bool) {
-	freeOrGo := strings.Contains(respBody, "FreeUsageLimitError") || strings.Contains(respBody, "GoUsageLimitError")
+	freeOrGo := strings.Contains(respBody, "FreeUsageLimitError") || strings.Contains(respBody, "GoUsageLimitError") ||
+		strings.Contains(errName, "go-limit") || strings.Contains(errName, "free-limit") // V2's names of the same errors
 	unavailable := modelUnavailRE.MatchString(errMsg) || modelUnavailRE.MatchString(respBody)
 	if !freeOrGo && !unavailable && statusCode != 429 {
 		return LimitHit{}, false
@@ -1597,12 +1635,15 @@ func RecentSessions(dbPath string, since time.Time) []string {
 	if !since.IsZero() {
 		sinceMs = since.UnixMilli()
 	}
+	var out []string
+	if dbV2(db) {
+		out = recentSessionsV2(db, sinceMs)
+	}
 	rows, err := db.Query(`SELECT id FROM session WHERE time_updated >= ? ORDER BY time_updated, id`, sinceMs)
 	if err != nil {
-		return nil
+		return out
 	}
 	defer rows.Close()
-	var out []string
 	for rows.Next() {
 		var id string
 		if rows.Scan(&id) == nil && id != "" {
@@ -1621,14 +1662,17 @@ func ModelTokensSince(dbPath, model string, since time.Time) int64 {
 		return 0
 	}
 	defer db.Close()
+	var total int64
+	if dbV2(db) {
+		total = modelTokensSinceV2(db, model, since)
+	}
 	rows, err := db.Query(`SELECT data FROM message WHERE time_created >= ?
 		AND json_extract(data, '$.role') = 'assistant'
 		AND json_extract(data, '$.providerID') || '/' || json_extract(data, '$.modelID') = ?`, since.UnixMilli(), model)
 	if err != nil {
-		return 0
+		return total
 	}
 	defer rows.Close()
-	var total int64
 	for rows.Next() {
 		var raw string
 		var m opencodeUsageMessage
@@ -1650,6 +1694,9 @@ func SessionCalls(dbPath, session string) []SessionCall {
 		return nil
 	}
 	defer db.Close()
+	if sessionInV2(db, session) {
+		return sessionCallsV2(db, session)
+	}
 	rows, err := db.Query(`SELECT id, data FROM message WHERE session_id = ? ORDER BY time_created ASC, rowid ASC`, session)
 	if err != nil {
 		return nil

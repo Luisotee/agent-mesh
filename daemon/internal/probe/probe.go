@@ -40,6 +40,11 @@ type Spec struct {
 	Stdin   []byte   // what the CLI reads on stdin (then end of input); empty means /dev/null
 	Env     []string // KEY=VALUE; empty means the daemon's own environment
 	Timeout time.Duration
+	// Use is for a CLI that serves (OpenCode 2's `opencode serve`): the probe is the call Use makes to it, not the
+	// process's exit. Use runs once the process has started, and when it returns the process and everything it
+	// started are killed, and Run returns Use's error (the kill is no error). A process that ends first ends Use's
+	// context, and its own error is returned.
+	Use func(ctx context.Context) error
 }
 
 // Run runs the probe and returns its standard output. It is killed (with everything it started) at the timeout,
@@ -126,11 +131,36 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 			}
 		}
 	}()
+	var useDone chan error
+	var useCancel context.CancelFunc
+	if s.Use != nil {
+		var uctx context.Context
+		uctx, useCancel = context.WithCancel(ctx)
+		defer useCancel()
+		useDone = make(chan error, 1)
+		go func() {
+			err := s.Use(uctx)
+			useDone <- err
+			mu.Lock()
+			if !reaped {
+				syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			}
+			mu.Unlock()
+		}()
+	}
 	werr := cmd.Wait()
 	mu.Lock()
 	reaped = true
 	mu.Unlock()
 	close(done)
+	if useDone != nil {
+		useCancel()
+		if uerr := <-useDone; uerr == nil {
+			werr = nil // Use finished and the process was killed for it
+		} else if !errors.Is(uerr, context.Canceled) {
+			werr = uerr
+		}
+	}
 	if _, err := os.Stat(opened); err == nil {
 		return nil, ErrLoginNeeded
 	}

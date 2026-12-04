@@ -15,6 +15,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -417,6 +418,18 @@ func (d *Daemon) canInterrupt(kind string) bool {
 // with the first (OpenCode) a second after escPairGap. It notes the Esc so a second request doesn't send another
 // while the first may still be stopping the turn. An error means the key may not have gone in (unavailable).
 func (d *Daemon) sendInterruptKey(ctx context.Context, a *v1.Agent) error {
+	if a.Kind == opencode.Kind {
+		// OpenCode 2 takes the interrupt as a command to its mesh plugin (no key typed, so no menu can open); a V1
+		// agent, or a plugin not loaded yet, has no channel and gets the keys.
+		switch _, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "interrupt"}); {
+		case err == nil:
+			return nil
+		case errors.Is(err, opencode.ErrControlUnanswered):
+			// Taken and not answered: it may have run, and a key typed after it could open a menu.
+			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("interrupting %s: %w", a.Name, err))
+		}
+		// Not ready, or the plugin refused it: the keys, as for OpenCode 1.
+	}
 	write := func() error {
 		_, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId,
 			Data: []byte("\x1b")}))
