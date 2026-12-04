@@ -32,6 +32,7 @@ public  final class SpawnAgentRequest extends
     execProfile_ = "";
     host_ = "";
     group_ = "";
+    title_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1617,6 +1618,78 @@ public  final class SpawnAgentRequest extends
   private void clearSecurity() {
 
     security_ = false;
+  }
+
+  public static final int TITLE_FIELD_NUMBER = 24;
+  private java.lang.String title_;
+  /**
+   * <pre>
+   * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+   * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+   * </pre>
+   *
+   * <code>string title = 24 [json_name = "title"];</code>
+   * @return The title.
+   */
+  @java.lang.Override
+  public java.lang.String getTitle() {
+    return title_;
+  }
+  /**
+   * <pre>
+   * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+   * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+   * </pre>
+   *
+   * <code>string title = 24 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTitleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(title_);
+  }
+  /**
+   * <pre>
+   * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+   * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+   * </pre>
+   *
+   * <code>string title = 24 [json_name = "title"];</code>
+   * @param value The title to set.
+   */
+  private void setTitle(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    title_ = value;
+  }
+  /**
+   * <pre>
+   * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+   * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+   * </pre>
+   *
+   * <code>string title = 24 [json_name = "title"];</code>
+   */
+  private void clearTitle() {
+
+    title_ = getDefaultInstance().getTitle();
+  }
+  /**
+   * <pre>
+   * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+   * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+   * </pre>
+   *
+   * <code>string title = 24 [json_name = "title"];</code>
+   * @param value The bytes for title to set.
+   */
+  private void setTitleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    title_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SpawnAgentRequest parseFrom(
@@ -3349,6 +3422,80 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+     * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+     * </pre>
+     *
+     * <code>string title = 24 [json_name = "title"];</code>
+     * @return The title.
+     */
+    @java.lang.Override
+    public java.lang.String getTitle() {
+      return instance.getTitle();
+    }
+    /**
+     * <pre>
+     * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+     * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+     * </pre>
+     *
+     * <code>string title = 24 [json_name = "title"];</code>
+     * @return The bytes for title.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTitleBytes() {
+      return instance.getTitleBytes();
+    }
+    /**
+     * <pre>
+     * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+     * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+     * </pre>
+     *
+     * <code>string title = 24 [json_name = "title"];</code>
+     * @param value The title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitle(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTitle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+     * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+     * </pre>
+     *
+     * <code>string title = 24 [json_name = "title"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTitle() {
+      copyOnWrite();
+      instance.clearTitle();
+      return this;
+    }
+    /**
+     * <pre>
+     * A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
+     * characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
+     * </pre>
+     *
+     * <code>string title = 24 [json_name = "title"];</code>
+     * @param value The bytes for title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTitleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -3389,12 +3536,14 @@ public  final class SpawnAgentRequest extends
             "launch_",
             "group_",
             "security_",
+            "title_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
-              "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007";
+              "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018" +
+              "\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

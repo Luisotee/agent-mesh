@@ -25,6 +25,10 @@ func renderOverview(m proto.Message, w io.Writer) {
 	section := func(name string) { fmt.Fprintf(w, "\n%s\n", name) }
 	agent := func(a *v1.OverviewAgent) {
 		fmt.Fprintf(w, "  %s", a.Name)
+		if a.Stage != v1.AgentStage_AGENT_STAGE_UNSPECIFIED {
+			// The stage word the apps' cards show (Planning, Building, Review, Checks, Needs you, Done, Failed).
+			fmt.Fprintf(w, " [%s]", strings.ReplaceAll(enumLower(a.Stage, "AGENT_STAGE_"), "_", " "))
+		}
 		if a.About != "" {
 			fmt.Fprintf(w, " — %s", a.About)
 		}

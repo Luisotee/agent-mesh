@@ -27,7 +27,7 @@
     "destructive-foreground": "#eff1f5",
     "state-working": "#04a5e5",
     "state-needs": "#fe640b",
-    "state-idle": "#9ca0b0",
+    "state-idle": "#7d8297",
     "state-done": "#40a02b",
     "state-failed": "#d20f39",
     "state-unknown": "#df8e1d",
@@ -69,6 +69,7 @@
     "yellow": "#df8e1d",
     "blue": "#1e66f5",
     "magenta": "#ea76cb",
-    "cyan": "#179299"
+    "cyan": "#179299",
+    "brightBlack": "#9ca0b0"
   }
 }

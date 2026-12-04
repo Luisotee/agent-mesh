@@ -47,6 +47,7 @@ public  final class Agent extends
     launchArgs_ = emptyProtobufList();
     observedModel_ = "";
     observedEffort_ = "";
+    title_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3406,6 +3407,78 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     observedEffort_ = value.toStringUtf8();
+
+  }
+
+  public static final int TITLE_FIELD_NUMBER = 58;
+  private java.lang.String title_;
+  /**
+   * <pre>
+   * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+   * characters). Empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 58 [json_name = "title"];</code>
+   * @return The title.
+   */
+  @java.lang.Override
+  public java.lang.String getTitle() {
+    return title_;
+  }
+  /**
+   * <pre>
+   * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+   * characters). Empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 58 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTitleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(title_);
+  }
+  /**
+   * <pre>
+   * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+   * characters). Empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 58 [json_name = "title"];</code>
+   * @param value The title to set.
+   */
+  private void setTitle(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    title_ = value;
+  }
+  /**
+   * <pre>
+   * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+   * characters). Empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 58 [json_name = "title"];</code>
+   */
+  private void clearTitle() {
+
+    title_ = getDefaultInstance().getTitle();
+  }
+  /**
+   * <pre>
+   * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+   * characters). Empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 58 [json_name = "title"];</code>
+   * @param value The bytes for title to set.
+   */
+  private void setTitleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    title_ = value.toStringUtf8();
 
   }
 
@@ -6979,6 +7052,80 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+     * characters). Empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 58 [json_name = "title"];</code>
+     * @return The title.
+     */
+    @java.lang.Override
+    public java.lang.String getTitle() {
+      return instance.getTitle();
+    }
+    /**
+     * <pre>
+     * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+     * characters). Empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 58 [json_name = "title"];</code>
+     * @return The bytes for title.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTitleBytes() {
+      return instance.getTitleBytes();
+    }
+    /**
+     * <pre>
+     * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+     * characters). Empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 58 [json_name = "title"];</code>
+     * @param value The title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitle(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTitle(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+     * characters). Empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 58 [json_name = "title"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTitle() {
+      copyOnWrite();
+      instance.clearTitle();
+      return this;
+    }
+    /**
+     * <pre>
+     * A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32
+     * characters). Empty: the apps make one from the name.
+     * </pre>
+     *
+     * <code>string title = 58 [json_name = "title"];</code>
+     * @param value The bytes for title to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTitleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTitleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -7053,16 +7200,17 @@ public  final class Agent extends
             "security_",
             "observedModel_",
             "observedEffort_",
+            "title_",
           };
           java.lang.String info =
-              "\u00009\u0000\u0001\u000199\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000:\u0000\u0001\u0001::\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208";
+              "7\u00078\u02089\u0208:\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

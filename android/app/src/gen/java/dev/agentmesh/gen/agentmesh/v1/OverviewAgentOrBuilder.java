@@ -212,4 +212,24 @@ public interface OverviewAgentOrBuilder extends
    * @return The reviewed.
    */
   boolean getReviewed();
+
+  /**
+   * <pre>
+   * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 15 [json_name = "title"];</code>
+   * @return The title.
+   */
+  java.lang.String getTitle();
+  /**
+   * <pre>
+   * The short name of its card (`Agent.title`); empty: the apps make one from the name.
+   * </pre>
+   *
+   * <code>string title = 15 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  com.google.protobuf.ByteString
+      getTitleBytes();
 }
