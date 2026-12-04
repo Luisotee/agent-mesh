@@ -18,6 +18,7 @@ public  final class TranscribeAudioResponse extends
     text_ = "";
     language_ = "";
     segments_ = emptyProtobufList();
+    diarizationNote_ = "";
   }
   public static final int TEXT_FIELD_NUMBER = 1;
   private java.lang.String text_;
@@ -305,6 +306,73 @@ public  final class TranscribeAudioResponse extends
   private void removeSegments(int index) {
     ensureSegmentsIsMutable();
     segments_.remove(index);
+  }
+
+  public static final int DIARIZATION_NOTE_FIELD_NUMBER = 4;
+  private java.lang.String diarizationNote_;
+  /**
+   * <pre>
+   * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+   * </pre>
+   *
+   * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+   * @return The diarizationNote.
+   */
+  @java.lang.Override
+  public java.lang.String getDiarizationNote() {
+    return diarizationNote_;
+  }
+  /**
+   * <pre>
+   * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+   * </pre>
+   *
+   * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+   * @return The bytes for diarizationNote.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDiarizationNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(diarizationNote_);
+  }
+  /**
+   * <pre>
+   * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+   * </pre>
+   *
+   * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+   * @param value The diarizationNote to set.
+   */
+  private void setDiarizationNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    diarizationNote_ = value;
+  }
+  /**
+   * <pre>
+   * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+   * </pre>
+   *
+   * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+   */
+  private void clearDiarizationNote() {
+
+    diarizationNote_ = getDefaultInstance().getDiarizationNote();
+  }
+  /**
+   * <pre>
+   * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+   * </pre>
+   *
+   * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+   * @param value The bytes for diarizationNote to set.
+   */
+  private void setDiarizationNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    diarizationNote_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.TranscribeAudioResponse parseFrom(
@@ -709,6 +777,75 @@ public  final class TranscribeAudioResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+     * </pre>
+     *
+     * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+     * @return The diarizationNote.
+     */
+    @java.lang.Override
+    public java.lang.String getDiarizationNote() {
+      return instance.getDiarizationNote();
+    }
+    /**
+     * <pre>
+     * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+     * </pre>
+     *
+     * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+     * @return The bytes for diarizationNote.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDiarizationNoteBytes() {
+      return instance.getDiarizationNoteBytes();
+    }
+    /**
+     * <pre>
+     * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+     * </pre>
+     *
+     * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+     * @param value The diarizationNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDiarizationNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDiarizationNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+     * </pre>
+     *
+     * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDiarizationNote() {
+      copyOnWrite();
+      instance.clearDiarizationNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * Empty, or why `diarize` was not honoured (no `transcribe.diarize_model`, a provider that does not diarize).
+     * </pre>
+     *
+     * <code>string diarization_note = 4 [json_name = "diarizationNote"];</code>
+     * @param value The bytes for diarizationNote to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDiarizationNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDiarizationNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscribeAudioResponse)
   }
   @java.lang.Override
@@ -729,10 +866,11 @@ public  final class TranscribeAudioResponse extends
             "language_",
             "segments_",
             dev.agentmesh.gen.agentmesh.v1.TranscribedSegment.class,
+            "diarizationNote_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u001b";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u001b\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -409,6 +409,22 @@ public interface MeshServiceClientInterface {
   public suspend fun reopenRecording(request: ReopenRecordingRequest, headers: Headers = emptyMap()): ResponseMessage<ReopenRecordingResponse>
 
   /**
+   *  Add a whole audio file (a meeting recorded elsewhere) to a recording in chunks; the last chunk has the host cut
+   *  it into ten-minute segments with ffmpeg and send them through the same transcription as a live recording.
+   */
+  public suspend fun addRecordingFile(request: AddRecordingFileRequest, headers: Headers = emptyMap()): ResponseMessage<AddRecordingFileResponse>
+
+  /**
+   *  Replace the speaker labels of an opened recording's transcript (`Speaker A`, `Them`) with names.
+   */
+  public suspend fun nameRecordingSpeakers(request: NameRecordingSpeakersRequest, headers: Headers = emptyMap()): ResponseMessage<NameRecordingSpeakersResponse>
+
+  /**
+   *  Set the language the user dictates in for a run or for one agent of it (empty clears it).
+   */
+  public suspend fun setLanguage(request: SetLanguageRequest, headers: Headers = emptyMap()): ResponseMessage<SetLanguageResponse>
+
+  /**
    *  Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
    *  the root of the setup run (`StartSetup`), may call this.
    */

@@ -944,6 +944,37 @@ service MeshService {
     };
   }
 
+  // Add a whole audio file (a meeting recorded elsewhere) to a recording in chunks; the last chunk has the host cut
+  // it into ten-minute segments with ffmpeg and send them through the same transcription as a live recording.
+  rpc AddRecordingFile(AddRecordingFileRequest) returns (AddRecordingFileResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "recording-file"
+      summary: "Add an audio file to a recording (cut into segments by the host)"
+    };
+  }
+
+  // Replace the speaker labels of an opened recording's transcript (`Speaker A`, `Them`) with names.
+  rpc NameRecordingSpeakers(NameRecordingSpeakersRequest) returns (NameRecordingSpeakersResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "recording-speakers"
+      summary: "Name the speakers of a recording's transcript"
+    };
+  }
+
+  // Set the language the user dictates in for a run or for one agent of it (empty clears it).
+  rpc SetLanguage(SetLanguageRequest) returns (SetLanguageResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "language"
+      summary: "Set the language the user dictates in for a run or an agent"
+    };
+  }
+
   // Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
   // the root of the setup run (`StartSetup`), may call this.
   rpc CreatePairing(CreatePairingRequest) returns (CreatePairingResponse) {
@@ -2114,6 +2145,20 @@ message SetAgentAboutRequest {
 }
 message SetAgentAboutResponse {
   Agent agent = 1;
+}
+
+message SetLanguageRequest {
+  RequestMeta meta = 1;
+  // Exactly one of: a run (its agents without a language of their own follow it) or an agent (id or name).
+  string run_id = 2;
+  string agent = 3;
+  // An ISO-639-1 code (`en`, `pt`), `auto` to let the service detect it, or empty to clear and follow the next level up
+  // (the agent's run, then the `transcribe.dictation_language` setting).
+  string language = 4;
+}
+message SetLanguageResponse {
+  Run run = 1;
+  Agent agent = 2;
 }
 
 message SetRunHeadlineRequest {

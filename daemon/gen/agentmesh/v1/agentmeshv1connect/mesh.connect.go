@@ -203,6 +203,14 @@ const (
 	// MeshServiceReopenRecordingProcedure is the fully-qualified name of the MeshService's
 	// ReopenRecording RPC.
 	MeshServiceReopenRecordingProcedure = "/agentmesh.v1.MeshService/ReopenRecording"
+	// MeshServiceAddRecordingFileProcedure is the fully-qualified name of the MeshService's
+	// AddRecordingFile RPC.
+	MeshServiceAddRecordingFileProcedure = "/agentmesh.v1.MeshService/AddRecordingFile"
+	// MeshServiceNameRecordingSpeakersProcedure is the fully-qualified name of the MeshService's
+	// NameRecordingSpeakers RPC.
+	MeshServiceNameRecordingSpeakersProcedure = "/agentmesh.v1.MeshService/NameRecordingSpeakers"
+	// MeshServiceSetLanguageProcedure is the fully-qualified name of the MeshService's SetLanguage RPC.
+	MeshServiceSetLanguageProcedure = "/agentmesh.v1.MeshService/SetLanguage"
 	// MeshServiceCreatePairingProcedure is the fully-qualified name of the MeshService's CreatePairing
 	// RPC.
 	MeshServiceCreatePairingProcedure = "/agentmesh.v1.MeshService/CreatePairing"
@@ -630,6 +638,13 @@ type MeshServiceClient interface {
 	// (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
 	// the host lists. The old agent is stopped and the new one told the correction.
 	ReopenRecording(context.Context, *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error)
+	// Add a whole audio file (a meeting recorded elsewhere) to a recording in chunks; the last chunk has the host cut
+	// it into ten-minute segments with ffmpeg and send them through the same transcription as a live recording.
+	AddRecordingFile(context.Context, *connect.Request[v1.AddRecordingFileRequest]) (*connect.Response[v1.AddRecordingFileResponse], error)
+	// Replace the speaker labels of an opened recording's transcript (`Speaker A`, `Them`) with names.
+	NameRecordingSpeakers(context.Context, *connect.Request[v1.NameRecordingSpeakersRequest]) (*connect.Response[v1.NameRecordingSpeakersResponse], error)
+	// Set the language the user dictates in for a run or for one agent of it (empty clears it).
+	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
 	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
 	// the root of the setup run (`StartSetup`), may call this.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
@@ -1281,6 +1296,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ReopenRecording")),
 			connect.WithClientOptions(opts...),
 		),
+		addRecordingFile: connect.NewClient[v1.AddRecordingFileRequest, v1.AddRecordingFileResponse](
+			httpClient,
+			baseURL+MeshServiceAddRecordingFileProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("AddRecordingFile")),
+			connect.WithClientOptions(opts...),
+		),
+		nameRecordingSpeakers: connect.NewClient[v1.NameRecordingSpeakersRequest, v1.NameRecordingSpeakersResponse](
+			httpClient,
+			baseURL+MeshServiceNameRecordingSpeakersProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("NameRecordingSpeakers")),
+			connect.WithClientOptions(opts...),
+		),
+		setLanguage: connect.NewClient[v1.SetLanguageRequest, v1.SetLanguageResponse](
+			httpClient,
+			baseURL+MeshServiceSetLanguageProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetLanguage")),
+			connect.WithClientOptions(opts...),
+		),
 		createPairing: connect.NewClient[v1.CreatePairingRequest, v1.CreatePairingResponse](
 			httpClient,
 			baseURL+MeshServiceCreatePairingProcedure,
@@ -1869,6 +1902,9 @@ type meshServiceClient struct {
 	discardRecording      *connect.Client[v1.DiscardRecordingRequest, v1.DiscardRecordingResponse]
 	listRecordings        *connect.Client[v1.ListRecordingsRequest, v1.ListRecordingsResponse]
 	reopenRecording       *connect.Client[v1.ReopenRecordingRequest, v1.ReopenRecordingResponse]
+	addRecordingFile      *connect.Client[v1.AddRecordingFileRequest, v1.AddRecordingFileResponse]
+	nameRecordingSpeakers *connect.Client[v1.NameRecordingSpeakersRequest, v1.NameRecordingSpeakersResponse]
+	setLanguage           *connect.Client[v1.SetLanguageRequest, v1.SetLanguageResponse]
 	createPairing         *connect.Client[v1.CreatePairingRequest, v1.CreatePairingResponse]
 	listDevices           *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
 	revokeDevice          *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
@@ -2290,6 +2326,21 @@ func (c *meshServiceClient) ListRecordings(ctx context.Context, req *connect.Req
 // ReopenRecording calls agentmesh.v1.MeshService.ReopenRecording.
 func (c *meshServiceClient) ReopenRecording(ctx context.Context, req *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error) {
 	return c.reopenRecording.CallUnary(ctx, req)
+}
+
+// AddRecordingFile calls agentmesh.v1.MeshService.AddRecordingFile.
+func (c *meshServiceClient) AddRecordingFile(ctx context.Context, req *connect.Request[v1.AddRecordingFileRequest]) (*connect.Response[v1.AddRecordingFileResponse], error) {
+	return c.addRecordingFile.CallUnary(ctx, req)
+}
+
+// NameRecordingSpeakers calls agentmesh.v1.MeshService.NameRecordingSpeakers.
+func (c *meshServiceClient) NameRecordingSpeakers(ctx context.Context, req *connect.Request[v1.NameRecordingSpeakersRequest]) (*connect.Response[v1.NameRecordingSpeakersResponse], error) {
+	return c.nameRecordingSpeakers.CallUnary(ctx, req)
+}
+
+// SetLanguage calls agentmesh.v1.MeshService.SetLanguage.
+func (c *meshServiceClient) SetLanguage(ctx context.Context, req *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error) {
+	return c.setLanguage.CallUnary(ctx, req)
 }
 
 // CreatePairing calls agentmesh.v1.MeshService.CreatePairing.
@@ -2926,6 +2977,13 @@ type MeshServiceHandler interface {
 	// (a device) may reopen any; the plain agent of the recording's own run may reopen its own, and only in a place
 	// the host lists. The old agent is stopped and the new one told the correction.
 	ReopenRecording(context.Context, *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error)
+	// Add a whole audio file (a meeting recorded elsewhere) to a recording in chunks; the last chunk has the host cut
+	// it into ten-minute segments with ffmpeg and send them through the same transcription as a live recording.
+	AddRecordingFile(context.Context, *connect.Request[v1.AddRecordingFileRequest]) (*connect.Response[v1.AddRecordingFileResponse], error)
+	// Replace the speaker labels of an opened recording's transcript (`Speaker A`, `Them`) with names.
+	NameRecordingSpeakers(context.Context, *connect.Request[v1.NameRecordingSpeakersRequest]) (*connect.Response[v1.NameRecordingSpeakersResponse], error)
+	// Set the language the user dictates in for a run or for one agent of it (empty clears it).
+	SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error)
 	// Create a one-time pairing token and QR/link payload for pairing a new device. Only the host's own device, or
 	// the root of the setup run (`StartSetup`), may call this.
 	CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error)
@@ -3571,6 +3629,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceReopenRecordingProcedure,
 		svc.ReopenRecording,
 		connect.WithSchema(meshServiceMethods.ByName("ReopenRecording")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceAddRecordingFileHandler := connect.NewUnaryHandler(
+		MeshServiceAddRecordingFileProcedure,
+		svc.AddRecordingFile,
+		connect.WithSchema(meshServiceMethods.ByName("AddRecordingFile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceNameRecordingSpeakersHandler := connect.NewUnaryHandler(
+		MeshServiceNameRecordingSpeakersProcedure,
+		svc.NameRecordingSpeakers,
+		connect.WithSchema(meshServiceMethods.ByName("NameRecordingSpeakers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetLanguageHandler := connect.NewUnaryHandler(
+		MeshServiceSetLanguageProcedure,
+		svc.SetLanguage,
+		connect.WithSchema(meshServiceMethods.ByName("SetLanguage")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceCreatePairingHandler := connect.NewUnaryHandler(
@@ -4225,6 +4301,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListRecordingsHandler.ServeHTTP(w, r)
 		case MeshServiceReopenRecordingProcedure:
 			meshServiceReopenRecordingHandler.ServeHTTP(w, r)
+		case MeshServiceAddRecordingFileProcedure:
+			meshServiceAddRecordingFileHandler.ServeHTTP(w, r)
+		case MeshServiceNameRecordingSpeakersProcedure:
+			meshServiceNameRecordingSpeakersHandler.ServeHTTP(w, r)
+		case MeshServiceSetLanguageProcedure:
+			meshServiceSetLanguageHandler.ServeHTTP(w, r)
 		case MeshServiceCreatePairingProcedure:
 			meshServiceCreatePairingHandler.ServeHTTP(w, r)
 		case MeshServiceListDevicesProcedure:
@@ -4672,6 +4754,18 @@ func (UnimplementedMeshServiceHandler) ListRecordings(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) ReopenRecording(context.Context, *connect.Request[v1.ReopenRecordingRequest]) (*connect.Response[v1.ReopenRecordingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ReopenRecording is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) AddRecordingFile(context.Context, *connect.Request[v1.AddRecordingFileRequest]) (*connect.Response[v1.AddRecordingFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.AddRecordingFile is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) NameRecordingSpeakers(context.Context, *connect.Request[v1.NameRecordingSpeakersRequest]) (*connect.Response[v1.NameRecordingSpeakersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.NameRecordingSpeakers is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetLanguage(context.Context, *connect.Request[v1.SetLanguageRequest]) (*connect.Response[v1.SetLanguageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetLanguage is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CreatePairing(context.Context, *connect.Request[v1.CreatePairingRequest]) (*connect.Response[v1.CreatePairingResponse], error) {
