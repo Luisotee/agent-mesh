@@ -202,7 +202,7 @@ if [[ "$apps" == 1 ]]; then
   cp -f "$apk" "$out/agent-mesh_${version}_android.apk"
   app_assets+=("agent-mesh_${version}_android.apk")
 fi
-(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz "${app_assets[@]}" > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
+(cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"
 if [[ "$no_sign" == 0 ]]; then
   minisign -S -s "$sign_key" -m "$out/SHA256SUMS"
