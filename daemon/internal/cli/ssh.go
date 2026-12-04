@@ -217,18 +217,18 @@ func hostFlagsBoth(name string, env Env, args []string) (state, host string, sud
 	case "ssh":
 		sudoFlag = fs.Bool("sudo", false, "run the command after -- as root with the host's sudo password from the store: the home host connects and gives it to sudo, it never reaches this machine (the command gets no stdin)")
 		fs.Usage = func() {
-			fmt.Fprintln(fs.Output(), "usage: mesh ssh --host <host> [--sudo] [-- ssh arguments, e.g. a command to run]\nssh to a host of the knowledge store with the key the home host keeps: this machine never holds it.\nWith --sudo, the command after -- runs as root through the home host, with the host's sudo password from the store.")
+			fmt.Fprintln(fs.Output(), "usage: mesh ssh --host <host> [--sudo] [--] [ssh arguments, e.g. a command to run]\nssh to a host of the knowledge store with the key the home host keeps: this machine never holds it.\nWith --sudo, the command after -- runs as root through the home host, with the host's sudo password from the store.")
 			fs.PrintDefaults()
 		}
 	case "ssh-sudo":
 		cmdFlag = fs.String("command", "", "the command, as a shell line (`sh -c`); or give it after --")
 		fs.Usage = func() {
-			fmt.Fprintln(fs.Output(), "usage: mesh ssh-sudo --host <host> (--command <command> | -- <command>)\nThe same as mesh ssh --host <host> --sudo -- <command>: runs the command as root through the home host, with the host's sudo password from the store (never on this machine). The command gets no stdin.")
+			fmt.Fprintln(fs.Output(), "usage: mesh ssh-sudo --host <host> (--command <command> | [--] <command>)\nThe same as mesh ssh --host <host> --sudo -- <command>: runs the command as root through the home host, with the host's sudo password from the store (never on this machine). The command gets no stdin.")
 			fs.PrintDefaults()
 		}
 	default:
 		fs.Usage = func() {
-			fmt.Fprintln(fs.Output(), "usage: mesh with-host --host <host> -- <program> [args]\nRuns the program (scp, rsync, git...) with an ssh agent that signs as that host's key; the key is never on this machine.")
+			fmt.Fprintln(fs.Output(), "usage: mesh with-host --host <host> [--] <program> [args]\nRuns the program (scp, rsync, git...) with an ssh agent that signs as that host's key; the key is never on this machine.")
 			fs.PrintDefaults()
 		}
 	}
