@@ -1,0 +1,15 @@
+ ▐▛███▛█   Claude Code v2.1.336
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Max
+ ▝▝   ▝▝   /work/state/worktrees/raus2jc/repo-limits
+❯ hi
+  ⎿  You've hit your 5-hour limit · resets 11:56pm (America/Sao_Paulo)
+● Usage limit reached · set to continue automatically at 11:56pm
+❯ hi
+● Usage limit reached again · set to continue automatically at 11:56pm
+  ⎿  You've hit your weekly limit · resets 11:56pm (America/Sao_Paulo)
+❯ hi
+✻ 429 Number of request tokens has exceeded your per-minute rate limit · retrying in 11s · attempt 6/10
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← 1 agent

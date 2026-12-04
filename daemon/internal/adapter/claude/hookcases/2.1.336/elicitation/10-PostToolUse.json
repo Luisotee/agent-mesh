@@ -1,0 +1,27 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/-work-state-worktrees-rjhm6ug-repo-cases/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/work/state/worktrees/rjhm6ug/repo-cases",
+  "scratchpad_dir": "/tmp/claude-user/s/832325061156/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000070",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__elicit__ask_name",
+  "tool_input": {},
+  "tool_response": [
+    {
+      "type": "text",
+      "text": "action=accept content={\"name\": \"Ada\"}"
+    }
+  ],
+  "tool_use_id": "toolu_01RYGSi78EwYpD8GZhZ1KLXU",
+  "duration_ms": 13377,
+  "mcp_server": {
+    "name": "elicit",
+    "source": "project"
+  }
+}
+

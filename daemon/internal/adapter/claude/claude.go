@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -121,7 +122,15 @@ func Settings(hookArgv []string, denyPublish bool) (string, error) {
 // settingsWith is Settings plus extra top-level keys (a lean launch's).
 func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (string, error) {
 	hooks := map[string][]hookGroup{}
-	for _, ev := range hookEvents {
+	events := hookEvents
+	// A capture run (scripts/capture-claude-cases.sh) registers more events to record what they carry; meshd's
+	// environment names them, so a production launch is untouched.
+	for _, name := range strings.Split(os.Getenv("AGENT_MESH_HOOK_CAPTURE_EVENTS"), ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			events = append(events[:len(events):len(events)], struct{ name, matcher string }{name, ""})
+		}
+	}
+	for _, ev := range events {
 		argv := append([]string{}, hookArgv...)
 		if denyPublish && ev.name == "PreToolUse" {
 			argv = append(argv, "--deny-publish")

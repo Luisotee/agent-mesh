@@ -1,0 +1,99 @@
+{
+  "cases": [
+    {
+      "case": "idle-prompt",
+      "note": "a Notification with notification_type idle_prompt arrived while the agent sat idle",
+      "files": [
+        "01-UserPromptSubmit.json",
+        "02-Stop.json",
+        "03-Notification.json",
+        "mcp-approval-dialog.screen.txt"
+      ]
+    },
+    {
+      "case": "subagent",
+      "files": [
+        "01-UserPromptSubmit.json",
+        "02-PreToolUse.json",
+        "03-SubagentStart.json",
+        "04-PostToolUse.json",
+        "05-Stop.json"
+      ]
+    },
+    {
+      "case": "task-tools",
+      "note": "TaskCreate and TaskUpdate calls (CLAUDE_CODE_ENABLE_TODO_TOOLS=1); transcript.jsonl is the session's own record",
+      "files": [
+        "01-PreToolUse.json",
+        "02-PostToolUse.json",
+        "03-UserPromptSubmit.json",
+        "04-SubagentStop.json",
+        "05-PreToolUse.json",
+        "06-PostToolUse.json",
+        "07-UserPromptSubmit.json",
+        "08-PreToolUse.json",
+        "09-TaskCreated.json",
+        "10-PostToolUse.json",
+        "11-PreToolUse.json",
+        "12-TaskCreated.json",
+        "13-PostToolUse.json",
+        "14-PreToolUse.json",
+        "15-TaskCreated.json",
+        "16-PostToolUse.json",
+        "17-PreToolUse.json",
+        "18-PostToolUse.json",
+        "19-PreToolUse.json",
+        "20-PostToolUse.json",
+        "21-PreToolUse.json",
+        "22-TaskCompleted.json",
+        "23-PostToolUse.json",
+        "24-PreToolUse.json",
+        "25-PostToolUse.json",
+        "26-PreToolUse.json",
+        "27-PostToolUse.json",
+        "28-PreToolUse.json",
+        "29-TaskCompleted.json",
+        "30-PostToolUse.json",
+        "31-PreToolUse.json",
+        "32-PostToolUse.json",
+        "33-PreToolUse.json",
+        "34-PostToolUse.json",
+        "35-PreToolUse.json",
+        "36-TaskCompleted.json",
+        "37-PostToolUse.json",
+        "38-Stop.json"
+      ]
+    },
+    {
+      "case": "permission-denied",
+      "note": "a Write refused at its prompt with Esc; the agent's state 20 s later: AGENT_STATE_NEEDS_INPUT",
+      "files": [
+        "01-UserPromptSubmit.json",
+        "02-PreToolUse.json",
+        "03-PermissionRequest.json",
+        "04-Notification.json",
+        "prompt.screen.txt",
+        "refused.screen.txt"
+      ]
+    },
+    {
+      "case": "elicitation",
+      "note": "the dialog an MCP elicitation/create shows, answered with a name",
+      "files": [
+        "01-UserPromptSubmit.json",
+        "02-PreToolUse.json",
+        "03-PostToolUse.json",
+        "04-PreToolUse.json",
+        "05-PermissionRequest.json",
+        "06-Elicitation.json",
+        "07-Notification.json",
+        "08-ElicitationResult.json",
+        "09-Notification.json",
+        "10-PostToolUse.json",
+        "11-Stop.json",
+        "dialog.screen.txt"
+      ]
+    }
+  ],
+  "claude_version": "2.1.336"
+}

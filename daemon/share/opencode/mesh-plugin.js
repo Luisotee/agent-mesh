@@ -21,6 +21,8 @@
 // Everything is best-effort and asynchronous: the hook is a child process this plugin never waits on (a synchronous
 // spawn would stall the TUI's event loop), and every failure is swallowed — a plugin must never take the session down.
 import { spawn } from "node:child_process"
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
 
 const sessions = new Map() // sessionID → { child: bool, failed: bool, idleReported: bool }
 
@@ -48,6 +50,24 @@ const report = (event, sessionID, extra) => {
     }, 8000)
     if (timer.unref) timer.unref()
     if (child.unref) child.unref()
+  } catch {}
+}
+
+// A reply that streams writes nothing to `opencode.db` until each part ends (a 54 s text part was written once, at its
+// end; a reasoning part not for 90 s: checked live on 1.19.6), so the daemon's stall alert, which reads the DB, could
+// not tell a long reply from a dead stream. The part events (`message.part.delta`, `message.part.updated`) arrive as the
+// tokens do: they touch `<state>/agents/<agent>/stream-beat` at most every 2 s, and the daemon takes its mtime as the
+// last sign of life.
+let lastBeat = 0
+const beat = () => {
+  const now = Date.now()
+  if (now - lastBeat < 2000) return
+  lastBeat = now
+  const meshState = process.env.AGENT_MESH_STATE
+  const agent = process.env.AGENT_MESH_AGENT
+  if (!meshState || !agent) return
+  try {
+    writeFileSync(join(meshState, "agents", agent, "stream-beat"), String(now))
   } catch {}
 }
 
@@ -152,6 +172,7 @@ export const MeshPlugin = async (input) => ({
   event: async ({ event }) => {
     const type = event?.type ?? ""
     const props = event?.properties ?? {}
+    if (type === "message.part.delta" || type === "message.part.updated") return beat()
     // A prompt is the agent's whichever session raised it: a subagent's waits for an answer too.
     if (type === "permission.asked") return ask(input, "permission", props)
     if (type === "question.asked") return ask(input, "question", props)

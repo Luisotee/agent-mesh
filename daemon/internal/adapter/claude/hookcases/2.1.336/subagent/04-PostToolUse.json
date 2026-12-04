@@ -1,0 +1,31 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/-work-state-worktrees-rjhm6ug-repo-cases/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/work/state/worktrees/rjhm6ug/repo-cases",
+  "scratchpad_dir": "/tmp/claude-user/s/832325061156/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000003",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+    "description": "Read README first line",
+    "prompt": "Read the file README.md in the repository at /work/state/worktrees/rjhm6ug/repo-cases (absolute path: /work/state/worktrees/rjhm6ug/repo-cases/README.md). Do not modify anything. Reply with only the first line of the file, verbatim. If the file does not exist, reply with exactly: MISSING"
+  },
+  "tool_response": {
+    "isAsync": true,
+    "status": "async_launched",
+    "agentId": "a36c0a3d048a1d43a",
+    "description": "Read README first line",
+    "resolvedModel": "claude-haiku-5-5",
+    "prompt": "Read the file README.md in the repository at /work/state/worktrees/rjhm6ug/repo-cases (absolute path: /work/state/worktrees/rjhm6ug/repo-cases/README.md). Do not modify anything. Reply with only the first line of the file, verbatim. If the file does not exist, reply with exactly: MISSING",
+    "outputFile": "/tmp/claude-user/-work-state-worktrees-rjhm6ug-repo-cases/00000000-0000-4000-8000-000000000001/tasks/a36c0a3d048a1d43a.output",
+    "canReadOutputFile": true,
+    "canContinueAgent": true
+  },
+  "tool_use_id": "toolu_01DaNUX4fjNPXJFtL5283vAt",
+  "duration_ms": 78
+}
+

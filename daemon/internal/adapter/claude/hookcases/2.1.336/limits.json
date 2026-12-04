@@ -1,0 +1,37 @@
+{
+  "cases": [
+    {
+      "case": "limit-five-hour",
+      "mode": "five_hour",
+      "agent_state_after": "AGENT_STATE_LIMITED",
+      "files": [
+        "01-UserPromptSubmit.json",
+        "02-StopFailure.json",
+        "end.screen.txt"
+      ]
+    },
+    {
+      "case": "limit-seven-day",
+      "mode": "seven_day",
+      "agent_state_after": "AGENT_STATE_LIMITED",
+      "files": [
+        "01-UserPromptSubmit.json",
+        "02-StopFailure.json",
+        "end.screen.txt"
+      ]
+    },
+    {
+      "case": "limit-capacity",
+      "mode": "capacity",
+      "agent_state_after": "AGENT_STATE_ERROR",
+      "files": [
+        "01-UserPromptSubmit.json",
+        "02-StopFailure.json",
+        "end.screen.txt",
+        "retrying.screen.txt"
+      ]
+    }
+  ],
+  "claude_version": "2.1.336",
+  "note": "the API is a local stand-in (limit_stub.py): Claude Code's message and StopFailure hook are real, the 429s are made"
+}
