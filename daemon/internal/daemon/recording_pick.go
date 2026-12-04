@@ -299,9 +299,9 @@ func (d *Daemon) claudeStep(label, model string, onGo, free bool) recPickStep {
 }
 
 // cheapChain is the cheap models a recording uses, in the order to try them, and the ones left out with why (a CLI the
-// host lacks is skipped with its reason, never a block): the free OpenCode models (the user's choice, 2026-12-04), agy's
-// cheapest model (a Flash if `agy models` lists one, else Hydrogen at its lowest effort), Claude Haiku on the user's own
-// login, and last OpenCode Go's DeepSeek when the host has a key and room. It picks the project, and runs the agent
+// host lacks is skipped with its reason, never a block), in the user's order (2026-12-04): the free OpenCode models,
+// OpenCode Go's DeepSeek when the host has a key and room, agy's cheapest model (a Flash if `agy models` lists one, else
+// Hydrogen at its lowest effort), and last Claude Haiku on the user's own login. It picks the project, and runs the agent
 // that interprets a recording opened in the scratch project (`recordings.scratch_model`).
 func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPickStep, skipped []string) {
 	// 1. The free OpenCode models, when OpenCode lists them.
@@ -318,7 +318,17 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 			steps = append(steps, d.openCodeStep(m, costs[m] == opencode.CostZero))
 		}
 	}
-	// 2. agy's cheapest model.
+	// 2. OpenCode Go, when its key is there, the model is allowed and its weekly meter has room.
+	if _, err := d.goKey(); err != nil {
+		skipped = append(skipped, "OpenCode Go: no key on this host")
+	} else if !d.goAllowed(r, titleGoModel) {
+		skipped = append(skipped, "OpenCode Go: "+titleGoModel+" is not allowed here")
+	} else if m, ok := d.goUsage(ctx, false, false); ok && goMeterLocked(m, d.now()) {
+		skipped = append(skipped, "OpenCode Go: its usage limit is reached")
+	} else {
+		steps = append(steps, d.claudeStep("OpenCode Go ("+bareGoModel(titleGoModel)+")", titleGoModel, true, false))
+	}
+	// 3. agy's cheapest model.
 	if _, ok := d.agyBinary(); !ok && d.rt.cfg.Binaries["agy"] == "" {
 		skipped = append(skipped, "agy: not installed here")
 	} else if id, display, ok := d.agySmallModel(ctx); !ok {
@@ -330,21 +340,11 @@ func (d *Daemon) cheapChain(ctx context.Context, r store.Reader) (steps []recPic
 		}
 		steps = append(steps, d.agyStep(id, label))
 	}
-	// 3. Claude Haiku on the user's own login.
+	// 4. Claude Haiku on the user's own login.
 	if d.installed(claude.Kind) {
 		steps = append(steps, d.claudeStep("Claude Haiku", titleHaikuName, false, false))
 	} else {
 		skipped = append(skipped, "Claude: not installed here")
-	}
-	// 4. OpenCode Go, when its key is there, the model is allowed and its weekly meter has room.
-	if _, err := d.goKey(); err != nil {
-		skipped = append(skipped, "OpenCode Go: no key on this host")
-	} else if !d.goAllowed(r, titleGoModel) {
-		skipped = append(skipped, "OpenCode Go: "+titleGoModel+" is not allowed here")
-	} else if m, ok := d.goUsage(ctx, false, false); ok && goMeterLocked(m, d.now()) {
-		skipped = append(skipped, "OpenCode Go: its usage limit is reached")
-	} else {
-		steps = append(steps, d.claudeStep("OpenCode Go ("+bareGoModel(titleGoModel)+")", titleGoModel, true, false))
 	}
 	return steps, skipped
 }
