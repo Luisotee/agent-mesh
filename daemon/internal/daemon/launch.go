@@ -127,3 +127,19 @@ func (d *Daemon) memoryEnv(ctx context.Context, a *v1.Agent, env map[string]stri
 	}
 	env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
 }
+
+// todoToolsEnv gives a lead or a worker Claude Code's task tools unless `claude.todo_tools` is false. Claude 5 models
+// get no `TodoWrite` or `Task*` tools without CLAUDE_CODE_ENABLE_TODO_TOOLS=true, so the plan progress the apps show
+// (read from those calls) stays empty; the variable is read from the process environment. Askers, reviewers and a
+// plain chat keep their tool set: they have no plan to show.
+func (d *Daemon) todoToolsEnv(ctx context.Context, a *v1.Agent, env map[string]string) {
+	if a.Kind != claude.Kind || a.Plain || (a.Role != v1.AgentRole_AGENT_ROLE_WORKER && a.Role != v1.AgentRole_AGENT_ROLE_ROOT) {
+		return
+	}
+	if v, err := d.Setting(d.store.Read(ctx), "claude.todo_tools"); err == nil {
+		if on, ok := v.(bool); ok && !on {
+			return
+		}
+	}
+	env["CLAUDE_CODE_ENABLE_TODO_TOOLS"] = "true"
+}
