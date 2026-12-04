@@ -253,11 +253,17 @@ func (d *Daemon) storeQuestion(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		Members: []*v1.AskMember{{AgentId: ag.Id, Name: ag.Name, Kind: ag.Kind, How: how, Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING,
 			Line: "asked alone: its `done` comes to you directly", Model: ag.Model, Tier: ag.Tier, Effort: ag.Effort}}}
 	// The record's own mutation: a retry of the ask finds it stored and stores no second one.
-	if _, err := d.write(ctx, subMeta(m.Meta, "question"), agentmeshv1connect.MeshServiceAskProcedure, &v1.AskResponse{}, func(tx *store.Tx) error {
+	replayed, err := d.write(ctx, subMeta(m.Meta, "question"), agentmeshv1connect.MeshServiceAskProcedure, &v1.AskResponse{}, func(tx *store.Tx) error {
 		return tx.PutAsk(ask)
-	}); err != nil {
+	})
+	if err != nil {
 		d.log.Warn("keeping a question's record", "agent", ag.Name, "err", err)
 		return nil
+	}
+	if replayed { // the stored record may have moved on (its answer came): show that, not a fresh pending one
+		if cur, err := d.store.Read(ctx).GetAsk(ask.Id); err == nil {
+			return cur
+		}
 	}
 	return ask
 }
