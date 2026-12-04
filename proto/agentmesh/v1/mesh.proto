@@ -3451,6 +3451,9 @@ message AgyUsageRow {
   double elapsed = 7;
   string pace = 8;
   string worth = 9;
+  // Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+  // (100 when agy has no reserve); 0 from a host that predates the field.
+  int32 reserve = 10;
 }
 
 message AgyTierPick {
