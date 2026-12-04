@@ -275,7 +275,7 @@ message KnowledgeLogRequest {
   // `host` or `note`.
   string entry = 1;
   string name = 2;
-  // At most this many, newest first; 0 is 20.
+  // At most this many, newest first; 0 or more than 21 is 21: all an entry keeps (its newest 20 and the newest an agent did not write).
   int32 limit = 3;
   // The CLI of the agent asking, sent by a paired host forwarding its agent's request (the home cuts the versions to what
   // that CLI may be told, as ListKnowledge does); ignored from any other caller.

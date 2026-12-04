@@ -490,7 +490,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				}
 			}
 		} else {
-			to, err = d.FindAgent(r, actor, req.Msg.To)
+			to, err = d.resolveSendTarget(r, actor, req.Msg.To)
 		}
 		if to != nil && err == nil {
 			// Whatever the message is and whoever it is for (a root too): it may resume or reopen the agent, which
@@ -548,7 +548,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		// A stopped asker or reviewer that this task makes a worker (takeChange, in the write below) gets the
 		// worktree a worker gets: recreated if StopRun removed it, moved off a finished PR's branch.
 		isTask := req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK
-		if cand, cerr := d.FindAgent(r, actor, to); to != "" && cerr == nil && stopped(cand) &&
+		if cand, cerr := d.resolveSendTarget(r, actor, to); to != "" && cerr == nil && stopped(cand) &&
 			(!adapter.ReadOnly(cand.Role) || isTask && d.becomesWorker(r, cand, req.Msg.Body)) &&
 			(cand.Role != v1.AgentRole_AGENT_ROLE_ROOT || d.ownWorktree(cand)) &&
 			cand.Worktree != "" && cand.Repo != "" &&

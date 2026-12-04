@@ -1911,7 +1911,7 @@ type KnowledgeLogRequest struct {
 	// `host` or `note`.
 	Entry string `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
 	Name  string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// At most this many, newest first; 0 is 20.
+	// At most this many, newest first; 0 or more than 21 is 21: all an entry keeps (its newest 20 and the newest an agent did not write).
 	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// The CLI of the agent asking, sent by a paired host forwarding its agent's request (the home cuts the versions to what
 	// that CLI may be told, as ListKnowledge does); ignored from any other caller.

@@ -765,6 +765,9 @@ func (d *Daemon) SetKnowledgeHost(ctx context.Context, req *connect.Request[v1.S
 				}
 			}
 		}
+		if err := d.takeKnowledgeWrite(author); err != nil {
+			return err
+		}
 		if err := recordHost(t, h, author, false); err != nil {
 			return err
 		}
@@ -890,6 +893,9 @@ func (d *Daemon) DeleteKnowledgeHost(ctx context.Context, req *connect.Request[v
 		if author.Agent && linksSecret(old) {
 			return denied("%s: %s", name, knowledgeKeepsLinksNote)
 		}
+		if err := d.takeKnowledgeWrite(author); err != nil {
+			return err
+		}
 		if err := recordHost(t, old, author, true); err != nil {
 			return err
 		}
@@ -913,13 +919,13 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 	m := req.Msg
 	r := d.store.Read(ctx)
 	name := strings.TrimSpace(m.Name)
-	who, author, err := d.knowledgeEditor(ctx, r, m.By)
+	_, author, err := d.knowledgeEditor(ctx, r, m.By)
 	if err != nil {
 		return nil, err
 	}
 	if host, ok := auditNoteHost(name); ok && author.Agent {
 		// An agent's `audit-<host>` note is for a host of the store, in a smaller box, with a fixed line about it.
-		kinds, err := d.auditNoteKinds(ctx, r, host, who.kind)
+		kinds, err := d.auditNoteKinds(ctx, r, host, author.Kind)
 		if err != nil {
 			return nil, err
 		}
@@ -978,6 +984,9 @@ func (d *Daemon) SetKnowledgeNote(ctx context.Context, req *connect.Request[v1.S
 			}
 		}
 		n := &v1.KnowledgeNote{Name: name, About: strings.TrimSpace(m.About), Body: m.Body, Kinds: kinds, UpdatedAt: tsOf(t.Now())}
+		if err := d.takeKnowledgeWrite(author); err != nil {
+			return err
+		}
 		if err := recordNote(t, n, author, false); err != nil {
 			return err
 		}
@@ -1035,6 +1044,9 @@ func (d *Daemon) DeleteKnowledgeNote(ctx context.Context, req *connect.Request[v
 		}
 		if !agentSees(author, old.Kinds) {
 			return denied(notShownToYou, "note "+name)
+		}
+		if err := d.takeKnowledgeWrite(author); err != nil {
+			return err
 		}
 		if err := recordNote(t, old, author, true); err != nil {
 			return err

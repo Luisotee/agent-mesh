@@ -405,7 +405,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.KnowledgeHost.updated_by":                 "Who wrote it last, and which version it is (`mesh knowledge log --entry host --name <name>` lists them).",
 	"agentmesh.v1.KnowledgeLogRequest.entry":                "`host` or `note`.",
 	"agentmesh.v1.KnowledgeLogRequest.kind":                 "The CLI of the agent asking, sent by a paired host forwarding its agent's request (the home cuts the versions to what that CLI may be told, as ListKnowledge does); ignored from any other caller.",
-	"agentmesh.v1.KnowledgeLogRequest.limit":                "At most this many, newest first; 0 is 20.",
+	"agentmesh.v1.KnowledgeLogRequest.limit":                "At most this many, newest first; 0 or more than 21 is 21: all an entry keeps (its newest 20 and the newest an agent did not write).",
 	"agentmesh.v1.KnowledgeNote.body":                       "Markdown.",
 	"agentmesh.v1.KnowledgeNote.updated_by":                 "Who wrote it last, and which version it is (`mesh knowledge log --entry note --name <name>` lists them).",
 	"agentmesh.v1.KnowledgeProject.deploy":                  "One line: how it is deployed there (`docker compose (compose.yaml)`, `systemd user unit app`).",
