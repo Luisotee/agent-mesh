@@ -370,11 +370,13 @@ func (d *Daemon) RemoveBreakGlass(ctx context.Context, req *connect.Request[v1.R
 		_, err := c.Mesh.SetBreakGlassKey(ctx, connect.NewRequest(&v1.SetBreakGlassKeyRequest{Host: host, OnBehalfOf: who.name, Kind: who.kind}))
 		return err
 	})
-	if herr != nil && !isHomeUnreachable(herr) {
-		return nil, herr // the home answered and said no: its refusal stands
+	// The home's "no" stands; the key takes itself out only when the home can't be reached or no longer knows the host
+	// or its ssh key (deleted there first), so a key is never left here with no way to remove it.
+	if c := connect.CodeOf(herr); herr != nil && !isHomeUnreachable(herr) && c != connect.CodeNotFound && c != connect.CodeFailedPrecondition {
+		return nil, herr
 	}
 	if herr != nil {
-		// The home can't be reached: the key takes itself out, its own line, by its key.
+		// The key takes itself out: its own line, by its key.
 		if !kindAllowed(f.Kinds, who.kind) {
 			return nil, denied("the break-glass key of %s is not for this kind of agent", host)
 		}
