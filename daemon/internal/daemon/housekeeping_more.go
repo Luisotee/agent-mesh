@@ -41,6 +41,33 @@ func (d *Daemon) hkDue(ctx context.Context, name string, every time.Duration) bo
 	return true
 }
 
+// housekeepingEvery is the pass's period.
+const housekeepingEvery = 30 * time.Minute
+
+// housekeepingDueKey is the meta key holding when the next pass is due, so a restart does not move it.
+const housekeepingDueKey = "hk_pass_due"
+
+// housekeepingStart says what the pass loop takes as its last pass: the first pass is 30 minutes after the daemon starts, so an
+// install removes nothing before `mesh disk --plan` was read. A pass already due within the next 30 minutes (stored when the last one
+// ran or the daemon last started) keeps its time, so a daemon restarted every few minutes still gets its passes.
+func (d *Daemon) housekeepingStart(ctx context.Context) time.Time {
+	now := d.now()
+	due := now.Add(housekeepingEvery)
+	if v, err := d.store.Read(ctx).Meta(housekeepingDueKey); err == nil {
+		if t, err := time.Parse(time.RFC3339, v); err == nil && t.After(now) && t.Before(due) {
+			due = t
+		}
+	}
+	d.setHousekeepingDue(ctx, due)
+	return due.Add(-housekeepingEvery)
+}
+
+func (d *Daemon) setHousekeepingDue(ctx context.Context, due time.Time) {
+	_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		return tx.PutMeta(housekeepingDueKey, due.UTC().Format(time.RFC3339))
+	})
+}
+
 // procRunning says whether a process of the host runs a command line that has one of the words in its arguments (the first one
 // being its program, matched whole, the others by the start of their last path element): a rule that would clean what a build is using
 // waits for the build.

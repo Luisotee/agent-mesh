@@ -543,8 +543,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		t := time.NewTicker(d.rt.cfg.SpoolEvery)
 		defer t.Stop()
 		var pruned, retired, readersArchived, limited, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
-		// The first housekeeping pass is 30 minutes after the daemon starts, so an install removes nothing before `mesh disk --plan` was read.
-		pruned = d.now()
+		pruned = d.housekeepingStart(ctx)
 		accountEvery := d.rt.cfg.AccountEvery
 		if accountEvery == 0 {
 			accountEvery = accountEveryDefault
@@ -655,8 +654,9 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					})
 				}
 			}
-			if now := d.now(); now.Sub(pruned) > 30*time.Minute {
+			if now := d.now(); now.Sub(pruned) > housekeepingEvery {
 				pruned = now
+				d.setHousekeepingDue(ctx, now.Add(housekeepingEvery))
 				d.pruneMutations(ctx)
 				d.goBG(func() {
 					d.tmpSweepPass(ctx)
