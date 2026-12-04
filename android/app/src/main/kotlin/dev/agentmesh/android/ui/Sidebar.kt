@@ -716,8 +716,9 @@ private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 /**
  * One row per provider of each host, read every minute while the host is up: the provider's mark and name, then a thin bar
  * for its five-hour window and one for its weekly window, each with its own percent (a provider with one window shows one;
- * the desktop's footer, `quotaBars`). A tick on a bar is how far through its window it is, so a bar past its tick is ahead of
- * pace; amber says the host sees it running ahead, red that it is near where the host starts nothing new. Every window, its
+ * the desktop's footer, `quotaBars`; the weekly bar keeps the second column, a provider with no five-hour window leaves the first
+ * empty). A tick on a bar is the reserve line, where the host starts nothing new; a window with no reserve has none. Amber says the
+ * host sees the window running ahead of its pace, red that it is near the reserve. Every window, its
  * reset and the reserve are in the row's description for a screen reader; Usage and cost, which a tap opens, has them all. A
  * host that is up shows a skeleton row until its first reading, so the list above never jumps when it lands.
  */
@@ -768,11 +769,14 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
                     ) {
                         VendorIcon(kind = section.vendor, size = 14.dp)
                         Text(section.name.removeSuffix(" Go"), Modifier.width(56.dp).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        // Two slots (three only when an other window is near its stop): a lone bar keeps its slot's width.
-                        val slots = if (bars.size > 2) 3 else 2
+                        // Two slots (three only when an other window is near its stop): a lone bar keeps its slot's width, and a
+                        // weekly bar with no five-hour one before it keeps the weekly slot.
+                        val noShort = bars.first().label == "wk"
+                        val slots = if (bars.size + (if (noShort) 1 else 0) > 2) 3 else 2
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (noShort) Spacer(Modifier.weight(1f))
                             bars.forEach { QuotaBarCell(it, Modifier.weight(1f)) }
-                            repeat(slots - bars.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(slots - bars.size - (if (noShort) 1 else 0)) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -781,7 +785,7 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
     }
 }
 
-/** One window of a provider's row: its label, a thin bar with the pace tick, and its percent. */
+/** One window of a provider's row: its label, a thin bar with the reserve tick, and its percent. */
 @Composable
 private fun QuotaBarCell(bar: FooterBar, modifier: Modifier = Modifier) {
     val l = bar.line
@@ -790,8 +794,8 @@ private fun QuotaBarCell(bar: FooterBar, modifier: Modifier = Modifier) {
         Text(bar.label, Modifier.widthIn(max = 32.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         BoxWithConstraints(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth((l.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
-            // The pace: how far through its window the quota is.
-            if (l.elapsed > 0 && l.elapsed < 100) Box(Modifier.offset(x = maxWidth * (l.elapsed / 100).toFloat() - 1.dp).width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)))
+            // The reserve line, where the host starts nothing new (never the window's elapsed time); none for a window it does not stop on.
+            if (l.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (l.reserve / 100f) - 1.dp).width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)))
         }
         Text("${Math.round(l.used)}%", Modifier.width(32.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelSmall, color = if (l.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (l.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
     }

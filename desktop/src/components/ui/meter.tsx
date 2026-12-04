@@ -7,7 +7,7 @@ const TONE: Record<MeterTone, string> = { ok: 'bg-state-done', warn: 'bg-state-n
 
 /**
  * A small bar for a share of a quota (0 to 100): green, amber when it runs ahead of its window, red near the stop reserve.
- * `mark` is a tick at a point of the bar (how far through its window the quota is: the pace), as a percentage; none at 0 or
+ * `mark` is a tick at a point of the bar (the reserve line: where the host starts nothing new), as a percentage; none at 0 or
  * 100 or more. `thin` is the footer's hairline height.
  */
 export function Meter({ label, value, tone, mark, valueText, thin, className }: { label: string; value: number; tone: MeterTone; mark?: number; thin?: boolean; /** What a screen reader says of the value (the window, its reset, the reserve). */ valueText?: string; className?: string }) {

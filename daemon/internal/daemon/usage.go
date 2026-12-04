@@ -1097,6 +1097,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			Left:        int32(row.Left),
 			Resets:      row.Resets,
 			AtReserve:   atReserve,
+			Reserve:     int32(math.Round(line)),
 			ReviewsOnly: !stale && !atReserve && rowLimits.reviews < 100 && row.Left <= int(math.Round(100-rowLimits.reviews)),
 		}
 		if !stale { // a window that reset since the reading is worth nothing more than it read

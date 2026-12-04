@@ -10153,9 +10153,12 @@ type AgyUsageRow struct {
 	// Past quota_reviews_only.agy but under its reserve: the model takes only PR reviews.
 	ReviewsOnly bool `protobuf:"varint,6,opt,name=reviews_only,json=reviewsOnly,proto3" json:"reviews_only,omitempty"`
 	// As ClaudeUsageWindow.elapsed, .pace and .worth.
-	Elapsed       float64 `protobuf:"fixed64,7,opt,name=elapsed,proto3" json:"elapsed,omitempty"`
-	Pace          string  `protobuf:"bytes,8,opt,name=pace,proto3" json:"pace,omitempty"`
-	Worth         string  `protobuf:"bytes,9,opt,name=worth,proto3" json:"worth,omitempty"`
+	Elapsed float64 `protobuf:"fixed64,7,opt,name=elapsed,proto3" json:"elapsed,omitempty"`
+	Pace    string  `protobuf:"bytes,8,opt,name=pace,proto3" json:"pace,omitempty"`
+	Worth   string  `protobuf:"bytes,9,opt,name=worth,proto3" json:"worth,omitempty"`
+	// Percent used at which this row takes no new work: quota_stop.agy for a short row, quota_stop_weekly.agy for a weekly one
+	// (100 when agy has no reserve); 0 from a host that predates the field.
+	Reserve       int32 `protobuf:"varint,10,opt,name=reserve,proto3" json:"reserve,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10251,6 +10254,13 @@ func (x *AgyUsageRow) GetWorth() string {
 		return x.Worth
 	}
 	return ""
+}
+
+func (x *AgyUsageRow) GetReserve() int32 {
+	if x != nil {
+		return x.Reserve
+	}
+	return 0
 }
 
 type AgyTierPick struct {
@@ -13439,7 +13449,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06source\x18\x03 \x01(\tR\x06source\x12\x1d\n" +
 	"\n" +
 	"at_reserve\x18\x04 \x03(\tR\tatReserve\x12!\n" +
-	"\freviews_only\x18\x05 \x03(\tR\vreviewsOnly\"\xeb\x01\n" +
+	"\freviews_only\x18\x05 \x03(\tR\vreviewsOnly\"\x85\x02\n" +
 	"\vAgyUsageRow\x12\x14\n" +
 	"\x05group\x18\x01 \x01(\tR\x05group\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x12\n" +
@@ -13450,7 +13460,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\freviews_only\x18\x06 \x01(\bR\vreviewsOnly\x12\x18\n" +
 	"\aelapsed\x18\a \x01(\x01R\aelapsed\x12\x12\n" +
 	"\x04pace\x18\b \x01(\tR\x04pace\x12\x14\n" +
-	"\x05worth\x18\t \x01(\tR\x05worth\"\xa8\x01\n" +
+	"\x05worth\x18\t \x01(\tR\x05worth\x12\x18\n" +
+	"\areserve\x18\n" +
+	" \x01(\x05R\areserve\"\xa8\x01\n" +
 	"\vAgyTierPick\x12\x12\n" +
 	"\x04tier\x18\x01 \x01(\tR\x04tier\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x12\n" +
