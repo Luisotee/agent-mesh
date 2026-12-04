@@ -320,6 +320,12 @@ const (
 	// MeshServiceDeleteKnowledgeNoteProcedure is the fully-qualified name of the MeshService's
 	// DeleteKnowledgeNote RPC.
 	MeshServiceDeleteKnowledgeNoteProcedure = "/agentmesh.v1.MeshService/DeleteKnowledgeNote"
+	// MeshServiceKnowledgeLogProcedure is the fully-qualified name of the MeshService's KnowledgeLog
+	// RPC.
+	MeshServiceKnowledgeLogProcedure = "/agentmesh.v1.MeshService/KnowledgeLog"
+	// MeshServiceRevertKnowledgeProcedure is the fully-qualified name of the MeshService's
+	// RevertKnowledge RPC.
+	MeshServiceRevertKnowledgeProcedure = "/agentmesh.v1.MeshService/RevertKnowledge"
 	// MeshServiceGetGuidanceProcedure is the fully-qualified name of the MeshService's GetGuidance RPC.
 	MeshServiceGetGuidanceProcedure = "/agentmesh.v1.MeshService/GetGuidance"
 	// MeshServiceSetGuidanceProcedure is the fully-qualified name of the MeshService's SetGuidance RPC.
@@ -492,7 +498,10 @@ type MeshServiceClient interface {
 	// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
 	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
 	DeleteAgent(context.Context, *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error)
-	// Store a message for an agent and ring its doorbell. An agent sends only to its parent or its children.
+	// Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
+	// executor; a root also starts a conversation with any agent of another open run of this host (a question, an answer
+	// or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
+	// it. A device sends to any agent.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
 	// own run's.
@@ -679,7 +688,8 @@ type MeshServiceClient interface {
 	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
-	// again; a round of reviewers is collected into one answers file and one message to you.
+	// again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
+	// run it names (`run`): the answer goes to that run's lead.
 	Ask(context.Context, *connect.Request[v1.AskRequest]) (*connect.Response[v1.AskResponse], error)
 	// Record the judge's verdict on one reviewer's findings of a PR's newest round: the PR author's (a worker: its
 	// own newest round, never one the root asked) or the root's (which replaces it).
@@ -748,16 +758,20 @@ type MeshServiceClient interface {
 	ListKnowledge(context.Context, *connect.Request[v1.ListKnowledgeRequest]) (*connect.Response[v1.ListKnowledgeResponse], error)
 	// Where this host stands on the knowledge store: its home, whether the home answers and lets this host use it.
 	KnowledgeStatus(context.Context, *connect.Request[v1.KnowledgeStatusRequest]) (*connect.Response[v1.KnowledgeStatusResponse], error)
-	// Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+	// Add or replace a host in the knowledge store (on the home host, through the link when it is another). A root or
+	// worker that may be told the store may write it, as an agent: the entry shows who, and it reads as data to others.
 	SetKnowledgeHost(context.Context, *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error)
 	// Say whether a host of the knowledge store is the user's own or an organisation's, without touching the rest of its entry.
 	SetKnowledgeHostOwner(context.Context, *connect.Request[v1.SetKnowledgeHostOwnerRequest]) (*connect.Response[v1.SetKnowledgeHostOwnerResponse], error)
 	DeleteKnowledgeHost(context.Context, *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error)
-	// Add or replace a note in the knowledge store.
-	// A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
-	// (`knowledgeCaller`); every other note is the user's or the setup agent's.
+	// Add or replace a note in the knowledge store. A root or worker that may be told the store may write it (see
+	// SetKnowledgeHost); an `audit-<host>` note is held to a smaller size.
 	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
+	// The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
+	KnowledgeLog(context.Context, *connect.Request[v1.KnowledgeLogRequest]) (*connect.Response[v1.KnowledgeLogResponse], error)
+	// Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+	RevertKnowledge(context.Context, *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error)
 	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
 	// groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
 	// own session unless on a free model). Read on the home host, through the link when it is another. Its text is what
@@ -1572,6 +1586,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeNote")),
 			connect.WithClientOptions(opts...),
 		),
+		knowledgeLog: connect.NewClient[v1.KnowledgeLogRequest, v1.KnowledgeLogResponse](
+			httpClient,
+			baseURL+MeshServiceKnowledgeLogProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("KnowledgeLog")),
+			connect.WithClientOptions(opts...),
+		),
+		revertKnowledge: connect.NewClient[v1.RevertKnowledgeRequest, v1.RevertKnowledgeResponse](
+			httpClient,
+			baseURL+MeshServiceRevertKnowledgeProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RevertKnowledge")),
+			connect.WithClientOptions(opts...),
+		),
 		getGuidance: connect.NewClient[v1.GetGuidanceRequest, v1.GetGuidanceResponse](
 			httpClient,
 			baseURL+MeshServiceGetGuidanceProcedure,
@@ -1948,6 +1974,8 @@ type meshServiceClient struct {
 	deleteKnowledgeHost   *connect.Client[v1.DeleteKnowledgeHostRequest, v1.DeleteKnowledgeHostResponse]
 	setKnowledgeNote      *connect.Client[v1.SetKnowledgeNoteRequest, v1.SetKnowledgeNoteResponse]
 	deleteKnowledgeNote   *connect.Client[v1.DeleteKnowledgeNoteRequest, v1.DeleteKnowledgeNoteResponse]
+	knowledgeLog          *connect.Client[v1.KnowledgeLogRequest, v1.KnowledgeLogResponse]
+	revertKnowledge       *connect.Client[v1.RevertKnowledgeRequest, v1.RevertKnowledgeResponse]
 	getGuidance           *connect.Client[v1.GetGuidanceRequest, v1.GetGuidanceResponse]
 	setGuidance           *connect.Client[v1.SetGuidanceRequest, v1.SetGuidanceResponse]
 	guidanceLog           *connect.Client[v1.GuidanceLogRequest, v1.GuidanceLogResponse]
@@ -2558,6 +2586,16 @@ func (c *meshServiceClient) DeleteKnowledgeNote(ctx context.Context, req *connec
 	return c.deleteKnowledgeNote.CallUnary(ctx, req)
 }
 
+// KnowledgeLog calls agentmesh.v1.MeshService.KnowledgeLog.
+func (c *meshServiceClient) KnowledgeLog(ctx context.Context, req *connect.Request[v1.KnowledgeLogRequest]) (*connect.Response[v1.KnowledgeLogResponse], error) {
+	return c.knowledgeLog.CallUnary(ctx, req)
+}
+
+// RevertKnowledge calls agentmesh.v1.MeshService.RevertKnowledge.
+func (c *meshServiceClient) RevertKnowledge(ctx context.Context, req *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error) {
+	return c.revertKnowledge.CallUnary(ctx, req)
+}
+
 // GetGuidance calls agentmesh.v1.MeshService.GetGuidance.
 func (c *meshServiceClient) GetGuidance(ctx context.Context, req *connect.Request[v1.GetGuidanceRequest]) (*connect.Response[v1.GetGuidanceResponse], error) {
 	return c.getGuidance.CallUnary(ctx, req)
@@ -2831,7 +2869,10 @@ type MeshServiceHandler interface {
 	// while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
 	// the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
 	DeleteAgent(context.Context, *connect.Request[v1.DeleteAgentRequest]) (*connect.Response[v1.DeleteAgentResponse], error)
-	// Store a message for an agent and ring its doorbell. An agent sends only to its parent or its children.
+	// Store a message for an agent and ring its doorbell. An agent sends to its parent, its children, its planner and its
+	// executor; a root also starts a conversation with any agent of another open run of this host (a question, an answer
+	// or an info, by id, `<run>/<name>` or a unique name), and a worker replies to an agent of another run that wrote to
+	// it. A device sends to any agent.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// The tasks held for a task that is not reported done yet (`SendMessage` with `after`), oldest first. A lead reads its
 	// own run's.
@@ -3018,7 +3059,8 @@ type MeshServiceHandler interface {
 	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
-	// again; a round of reviewers is collected into one answers file and one message to you.
+	// again; a round of reviewers is collected into one answers file and one message to you. A device asks only peers, in a
+	// run it names (`run`): the answer goes to that run's lead.
 	Ask(context.Context, *connect.Request[v1.AskRequest]) (*connect.Response[v1.AskResponse], error)
 	// Record the judge's verdict on one reviewer's findings of a PR's newest round: the PR author's (a worker: its
 	// own newest round, never one the root asked) or the root's (which replaces it).
@@ -3087,16 +3129,20 @@ type MeshServiceHandler interface {
 	ListKnowledge(context.Context, *connect.Request[v1.ListKnowledgeRequest]) (*connect.Response[v1.ListKnowledgeResponse], error)
 	// Where this host stands on the knowledge store: its home, whether the home answers and lets this host use it.
 	KnowledgeStatus(context.Context, *connect.Request[v1.KnowledgeStatusRequest]) (*connect.Response[v1.KnowledgeStatusResponse], error)
-	// Add or replace a host in the knowledge store (on the home host, through the link when it is another).
+	// Add or replace a host in the knowledge store (on the home host, through the link when it is another). A root or
+	// worker that may be told the store may write it, as an agent: the entry shows who, and it reads as data to others.
 	SetKnowledgeHost(context.Context, *connect.Request[v1.SetKnowledgeHostRequest]) (*connect.Response[v1.SetKnowledgeHostResponse], error)
 	// Say whether a host of the knowledge store is the user's own or an organisation's, without touching the rest of its entry.
 	SetKnowledgeHostOwner(context.Context, *connect.Request[v1.SetKnowledgeHostOwnerRequest]) (*connect.Response[v1.SetKnowledgeHostOwnerResponse], error)
 	DeleteKnowledgeHost(context.Context, *connect.Request[v1.DeleteKnowledgeHostRequest]) (*connect.Response[v1.DeleteKnowledgeHostResponse], error)
-	// Add or replace a note in the knowledge store.
-	// A root or worker may write only the `audit-<host>` note of a host of the store, within a smaller size
-	// (`knowledgeCaller`); every other note is the user's or the setup agent's.
+	// Add or replace a note in the knowledge store. A root or worker that may be told the store may write it (see
+	// SetKnowledgeHost); an `audit-<host>` note is held to a smaller size.
 	SetKnowledgeNote(context.Context, *connect.Request[v1.SetKnowledgeNoteRequest]) (*connect.Response[v1.SetKnowledgeNoteResponse], error)
 	DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error)
+	// The versions of a host or note, newest first, each with its author and the lines it changed (a deleted entry's too).
+	KnowledgeLog(context.Context, *connect.Request[v1.KnowledgeLogRequest]) (*connect.Response[v1.KnowledgeLogResponse], error)
+	// Put a host or note back as an earlier version had it, or back from a deletion: the user's undo of an agent's change.
+	RevertKnowledge(context.Context, *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error)
 	// What a folder's sessions get of the user's guidance (guidance.proto): the `all` scope, and the repo's and its
 	// groups' notes when the caller may be told them (a root, worker, plain agent or asker on a paid model; the user's
 	// own session unless on a free model). Read on the home host, through the link when it is another. Its text is what
@@ -3907,6 +3953,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("DeleteKnowledgeNote")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceKnowledgeLogHandler := connect.NewUnaryHandler(
+		MeshServiceKnowledgeLogProcedure,
+		svc.KnowledgeLog,
+		connect.WithSchema(meshServiceMethods.ByName("KnowledgeLog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRevertKnowledgeHandler := connect.NewUnaryHandler(
+		MeshServiceRevertKnowledgeProcedure,
+		svc.RevertKnowledge,
+		connect.WithSchema(meshServiceMethods.ByName("RevertKnowledge")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceGetGuidanceHandler := connect.NewUnaryHandler(
 		MeshServiceGetGuidanceProcedure,
 		svc.GetGuidance,
@@ -4393,6 +4451,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceSetKnowledgeNoteHandler.ServeHTTP(w, r)
 		case MeshServiceDeleteKnowledgeNoteProcedure:
 			meshServiceDeleteKnowledgeNoteHandler.ServeHTTP(w, r)
+		case MeshServiceKnowledgeLogProcedure:
+			meshServiceKnowledgeLogHandler.ServeHTTP(w, r)
+		case MeshServiceRevertKnowledgeProcedure:
+			meshServiceRevertKnowledgeHandler.ServeHTTP(w, r)
 		case MeshServiceGetGuidanceProcedure:
 			meshServiceGetGuidanceHandler.ServeHTTP(w, r)
 		case MeshServiceSetGuidanceProcedure:
@@ -4938,6 +5000,14 @@ func (UnimplementedMeshServiceHandler) SetKnowledgeNote(context.Context, *connec
 
 func (UnimplementedMeshServiceHandler) DeleteKnowledgeNote(context.Context, *connect.Request[v1.DeleteKnowledgeNoteRequest]) (*connect.Response[v1.DeleteKnowledgeNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DeleteKnowledgeNote is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) KnowledgeLog(context.Context, *connect.Request[v1.KnowledgeLogRequest]) (*connect.Response[v1.KnowledgeLogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.KnowledgeLog is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RevertKnowledge(context.Context, *connect.Request[v1.RevertKnowledgeRequest]) (*connect.Response[v1.RevertKnowledgeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RevertKnowledge is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) GetGuidance(context.Context, *connect.Request[v1.GetGuidanceRequest]) (*connect.Response[v1.GetGuidanceResponse], error) {

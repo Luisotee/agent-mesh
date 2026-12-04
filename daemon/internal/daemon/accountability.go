@@ -618,6 +618,9 @@ func unreadInstructions(r store.Reader, a *v1.Agent) error {
 	}
 	var waiting []string
 	for _, m := range unread {
+		if foreignMsg(m) {
+			continue // another run's message is data, not instructions of this run's work
+		}
 		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER {
 			waiting = append(waiting, fmt.Sprintf("%s from %s", strings.ToLower(strings.TrimPrefix(m.Type.String(), "MESSAGE_TYPE_")), m.From.GetName()))
 		}
