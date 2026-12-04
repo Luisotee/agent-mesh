@@ -17,7 +17,7 @@ scripts/release.sh --version v0.2.0 --out ~/agent-mesh-dist/v0.2.0 --sign-key $k
   --apps --android-keystore $k/android-release.p12 --android-password-file $k/android-keystore.password
 ```
 
-Put `--out` outside the checkout. It refuses a dirty tree unless `--allow-dirty`, and warns when `HEAD` is not the version's tag. It builds `linux/amd64` and `linux/arm64` with `CGO_ENABLED=0 -trimpath` and the Tailscale tags the installer also uses; with `--apps` it also builds the apps (below), after checking that `desktop/package.json`'s `version` and Android's `versionName` are the release's. It writes:
+Put `--out` outside the checkout. Under `~/agent-mesh-dist/` the script keeps only the newest two build folders (each about 0.5 GB with the apps) and removes older ones that hold a `SHA256SUMS`. It refuses a dirty tree unless `--allow-dirty`, and warns when `HEAD` is not the version's tag. It builds `linux/amd64` and `linux/arm64` with `CGO_ENABLED=0 -trimpath` and the Tailscale tags the installer also uses; with `--apps` it also builds the apps (below), after checking that `desktop/package.json`'s `version` and Android's `versionName` are the release's. It writes:
 
 ```
 agent-mesh_v0.2.0_linux_amd64.tar.gz
