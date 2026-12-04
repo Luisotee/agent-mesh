@@ -355,6 +355,9 @@ func eachEventAfter(r store.Reader, seq int64, runID string, fn func(*v1.Event))
 func lastReports(msgs []*v1.Message) map[string]*v1.Message {
 	out := map[string]*v1.Message{}
 	for _, m := range msgs {
+		if foreignMsg(m) {
+			continue // another run's message is data: it clears no report of this run's agents
+		}
 		if (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER) && m.ToId != "" {
 			delete(out, m.ToId)
 		}

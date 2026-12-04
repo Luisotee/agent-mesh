@@ -50,6 +50,7 @@ import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.inScaffold
 import dev.agentmesh.gen.agentmesh.v1.GuidanceNote
+import dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeHost
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeNote
 import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
@@ -67,6 +68,10 @@ private fun ownerLabel(h: KnowledgeHost): String = when (h.owner) {
     KnowledgeOwner.KNOWLEDGE_OWNER_WORK -> if (h.org.isNotEmpty()) "work · ${h.org}" else "work"
     else -> "owner unknown"
 }
+
+/** Who wrote an entry last, as a chip: "written by agent …" for an agent's (its text is data to other agents), else "by …". */
+private fun authorBit(a: KnowledgeAuthor): String? =
+    a.by.takeIf { it.isNotEmpty() }?.let { if (a.agent) "written by $it" else "by $it" }
 
 /** A service as one line, `name | port or URL | about`, and back: how the form edits the list. */
 private fun serviceLine(s: KnowledgeService): String =
@@ -197,6 +202,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             ownerLabel(h),
                             h.sshSecret.takeIf { it.isNotEmpty() }?.let { secretBit("ssh key", it, secrets) },
                             h.sudoSecret.takeIf { it.isNotEmpty() }?.let { secretBit("sudo", it, secrets) },
+                            authorBit(h.updatedBy),
                         ),
                         canAct, { editing = Editing.Host(h) }, { deleting = AgentAction.DeleteKnowledge("host", h.name) },
                     )
@@ -204,7 +210,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                 item(key = "notes-head") { Header("Notes (${notes.size})", usable, "knowledge-add-note") { editing = Editing.Note(null) } }
                 if (notes.isEmpty()) item(key = "notes-empty") { Empty("No note yet.") }
                 items(notes, key = { "n:${it.name}" }) { n ->
-                    Entry("knowledge-note-${n.name}", n.name, n.about, emptyList(), canAct, { editing = Editing.Note(n) }, { deleting = AgentAction.DeleteKnowledge("note", n.name) })
+                    Entry("knowledge-note-${n.name}", n.name, n.about, listOfNotNull(authorBit(n.updatedBy)), canAct, { editing = Editing.Note(n) }, { deleting = AgentAction.DeleteKnowledge("note", n.name) })
                 }
                 item(key = "secrets-head") { Header("Secrets (${secrets.size})", usable && secretsError.isEmpty(), "knowledge-add-secret") { editing = Editing.Secret(null) } }
                 if (secretsError.isNotEmpty()) item(key = "secrets-error") {

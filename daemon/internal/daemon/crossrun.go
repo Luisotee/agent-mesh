@@ -1,0 +1,239 @@
+package daemon
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// Messages between runs (PROTOCOL.md, "Sending messages"). An agent of one run may be written to by an agent of another
+// of the same user on this host, under rules that keep it talk and never command:
+//
+//   - a root (a lead, an adopted session, a plain agent) may start a conversation with any agent of an open run, in a
+//     question, an answer or an info;
+//   - a worker may only reply to an agent that wrote to it first;
+//   - an asker or reviewer never sends outside its run;
+//   - the message is another run's data to its reader (the doorbell and `mesh inbox` say so), never its parent's
+//     instruction: it is skipped by every rule that reads a run's own instructions (foreignMsg), and no task, plan or
+//     report crosses runs.
+const (
+	crossRunBodyMax    = 16 << 10         // bytes of a message to another run: SendMessage has no other cap
+	crossRunWindow     = 10 * time.Minute // the span crossRunCap counts in
+	crossRunCap        = 20               // messages to other runs one agent may send in the window
+	rateLimiterMaxKept = 80               // callers kept before the sweep drops the idle ones
+	crossRunRefused    = "a message to another run"
+)
+
+// rateLimiter counts what an agent does in a window (messages to other runs, writes of the knowledge store); in memory,
+// so a restart resets it.
+type rateLimiter struct {
+	mu   sync.Mutex
+	sent map[string][]time.Time
+}
+
+// allow records a send by `id` at `now` and reports how long to wait when it is over the cap (0 when allowed).
+func (l *rateLimiter) allow(id string, now time.Time, cap int, window time.Duration) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.sent == nil {
+		l.sent = map[string][]time.Time{}
+	}
+	cut := now.Add(-window)
+	kept := l.sent[id][:0]
+	for _, t := range l.sent[id] {
+		if t.After(cut) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) >= cap {
+		l.sent[id] = kept
+		return kept[0].Add(window).Sub(now)
+	}
+	l.sent[id] = append(kept, now)
+	if len(l.sent) > rateLimiterMaxKept {
+		for k, v := range l.sent {
+			if len(v) == 0 || !v[len(v)-1].After(cut) {
+				delete(l.sent, k)
+			}
+		}
+	}
+	return 0
+}
+
+// foreignMsg reports whether an agent of another run sent the message (its RunId is the recipient's run). A mirrored
+// message of a worker on another host carries the local run as the sender's, so it is not foreign.
+func foreignMsg(m *v1.Message) bool {
+	f := m.GetFrom()
+	return f != nil && IsAgent(f.Class) && f.RunId != "" && f.RunId != m.RunId
+}
+
+// runQualified splits `<run>/<name>`: a run id and an agent name. ok is false for a reference of another form.
+func runQualified(ref string) (run, name string, ok bool) {
+	run, name, ok = strings.Cut(ref, "/")
+	return run, name, ok && run != "" && name != "" && !strings.Contains(name, "/")
+}
+
+// resolveSendTarget finds the agent a message is for. It is FindAgent (an id or a name of the sender's own run, any
+// open run's for a device) and then, for the agents allowed outside their own run, the other runs: an id, `<run>/<name>`
+// or a bare name that is unique across the open runs (a root), or the agent that wrote to it (a worker's reply). Whether
+// the send is allowed is checkSendScope's.
+func (d *Daemon) resolveSendTarget(r store.Reader, actor *v1.Actor, ref string) (*v1.Agent, error) {
+	if run, name, ok := runQualified(ref); ok {
+		found, err := r.AgentsNamed(run, name)
+		if err != nil {
+			return nil, err
+		}
+		// A worker finds another run's agent only as a reply: anything else answers as if it were not there. No such
+		// agent in that run: the whole reference may be a name with a slash in it (a peer's), so go on.
+		if len(found) == 1 && !(IsAgent(actor.Class) && actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT && found[0].RunId != actor.RunId &&
+			repliedBy(r, actor.Id, found[0]) != nil) {
+			return found[0], nil
+		}
+	}
+	to, err := d.FindAgent(r, actor, ref)
+	if err == nil || !IsAgent(actor.Class) || actor.RunId == "" {
+		return to, err
+	}
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound {
+		return nil, err
+	}
+	switch actor.Class {
+	case v1.ActorClass_ACTOR_CLASS_ROOT:
+		if a, gerr := r.GetAgent(ref); gerr == nil {
+			return a, nil
+		}
+		found, ferr := r.AgentsNamed("", ref)
+		if ferr != nil {
+			return nil, ferr
+		}
+		switch len(found) {
+		case 0:
+			return nil, err
+		case 1:
+			return found[0], nil
+		}
+		names := make([]string, len(found))
+		for i, x := range found {
+			names[i] = x.RunId + "/" + x.Name + " (" + x.Id + ")"
+		}
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("%q names several agents: %s; give an id or run/name", ref, strings.Join(names, ", ")))
+	case v1.ActorClass_ACTOR_CLASS_WORKER:
+		// A worker's reply: by the id or the name of an agent that wrote to it.
+		msgs, ierr := r.Inbox(actor.Id, true)
+		if ierr != nil {
+			return nil, ierr
+		}
+		seen := map[string]bool{}
+		var ids []string
+		for _, m := range msgs {
+			if foreignMsg(m) && !seen[m.From.Id] && (m.From.Id == ref || m.From.Name == ref) {
+				seen[m.From.Id] = true
+				ids = append(ids, m.From.Id)
+			}
+		}
+		switch len(ids) {
+		case 0:
+			return nil, err
+		case 1:
+			return d.getAgent(r, ids[0])
+		}
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("%q names several agents that wrote to you: %s; give an id", ref, strings.Join(ids, ", ")))
+	}
+	return nil, err
+}
+
+// repliedBy returns nil when `to` has sent the agent `selfID` a message from another run (the only way a worker may
+// write outside its run), else a refusal.
+func repliedBy(r store.Reader, selfID string, to *v1.Agent) error {
+	msgs, err := r.Inbox(selfID, true)
+	if err != nil {
+		return err
+	}
+	for _, m := range msgs {
+		if foreignMsg(m) && m.From.Id == to.Id {
+			return nil
+		}
+	}
+	return denied("a worker replies to an agent of another run that wrote to it, and starts no conversation there: %s has not written to you", to.Name)
+}
+
+// checkSendScope is the one rule of who an agent may write to. Its own parent, children, planner and executor are
+// always allowed (the run's own structure); anything else in its own run is refused; another run only as the table
+// above says. `self` is the sender's agent row, `to` the target.
+func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMessageRequest) (cross bool, err error) {
+	if to.Id == self.ParentId || to.ParentId == self.Id || to.Id == self.PlannerId || to.Id == self.ExecutorId {
+		return false, nil
+	}
+	if to.RunId == self.RunId || self.RunId == "" {
+		return false, denied("an agent sends only to its parent, its children, its planner or its executor in its own run; %s is none (an agent of another run: give its id or <run>/<name>)", to.Name)
+	}
+	switch self.Role {
+	case v1.AgentRole_AGENT_ROLE_ROOT:
+	case v1.AgentRole_AGENT_ROLE_WORKER:
+		if err := repliedBy(r, self.Id, to); err != nil {
+			return false, err
+		}
+	default:
+		return false, denied("an asker or a reviewer sends only to its own run: %s is in another", to.Name)
+	}
+	switch m.Type {
+	case v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_ANSWER, v1.MessageType_MESSAGE_TYPE_INFO:
+	default:
+		return false, denied("%s is a question, an answer or an info: a task, plan, report or wait stays within a run (%s is in run %s)",
+			crossRunRefused, to.Name, to.RunId)
+	}
+	if m.After != "" || m.Until != "" || strings.TrimSpace(m.Re) != "" || m.Plan || m.Tier != "" || m.Effort != "" {
+		return false, invalid("%s takes only a type and a body: no --after, --until, --re, --plan, --tier or --effort", crossRunRefused)
+	}
+	if len(m.Body) > crossRunBodyMax {
+		return false, invalid("%s is at most %d KiB (this one is %d bytes): put the rest in a file the other agent can read, and name it", crossRunRefused, crossRunBodyMax>>10, len(m.Body))
+	}
+	if to.RemoteId != "" {
+		return false, denied("%s is an agent on another host: a message crosses runs on one host only", to.Name)
+	}
+	if run, err := r.GetRun(to.RunId); err != nil || run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+		return false, failedPrecondition("run %s of %s is closed", to.RunId, to.Name)
+	}
+	if stopped(to) {
+		return false, failedPrecondition("%s is stopped, and a message from another run does not resume it: ask the user, or the lead of run %s", to.Name, to.RunId)
+	}
+	return true, nil
+}
+
+// takeCrossRunSlot counts one message of an agent to another run, once everything else about the send is checked, and
+// refuses it when the agent is over its cap.
+func (d *Daemon) takeCrossRunSlot(selfID string, now time.Time) error {
+	if wait := d.crossRun.allow(selfID, now, crossRunCap, crossRunWindow); wait > 0 {
+		return connect.NewError(connect.CodeResourceExhausted,
+			fmt.Errorf("you sent %d messages to other runs in %s: wait %s", crossRunCap, crossRunWindow, wait.Round(time.Second)))
+	}
+	return nil
+}
+
+// leadForDeviceAsk is the root a device's `mesh ask --peers --run <run>` is made as: the lead of an open run, which the
+// answer goes to (a device has no inbox of its own).
+func (d *Daemon) leadForDeviceAsk(r store.Reader, runID string) (*v1.Agent, error) {
+	if strings.TrimSpace(runID) == "" {
+		return nil, invalid("name the run whose lead the answer goes to: `mesh ask --peers <names> --run <run>` (`mesh runs` lists them)")
+	}
+	run, err := r.GetRun(runID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, notFound("no run %s", runID)
+	} else if err != nil {
+		return nil, err
+	}
+	if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+		return nil, failedPrecondition("run %s is closed: ask in an open run", runID)
+	}
+	return d.runRoot(r, runID)
+}

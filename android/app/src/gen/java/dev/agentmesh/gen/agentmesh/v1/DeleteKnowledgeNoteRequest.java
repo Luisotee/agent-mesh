@@ -112,6 +112,73 @@ public  final class DeleteKnowledgeNoteRequest extends
 
   }
 
+  public static final int BY_FIELD_NUMBER = 3;
+  private dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor by_;
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+   */
+  @java.lang.Override
+  public boolean hasBy() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getBy() {
+    return by_ == null ? dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.getDefaultInstance() : by_;
+  }
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+   */
+  private void setBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    by_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+    java.util.Objects.requireNonNull(value);
+    if (by_ != null &&
+        by_ != dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.getDefaultInstance()) {
+      by_ =
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.newBuilder(by_).mergeFrom(value).buildPartial();
+    } else {
+      by_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * As on SetKnowledgeHostRequest.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+   */
+  private void clearBy() {
+    by_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -305,6 +372,77 @@ public  final class DeleteKnowledgeNoteRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * As on SetKnowledgeHostRequest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+     */
+    @java.lang.Override
+    public boolean hasBy() {
+      return instance.hasBy();
+    }
+    /**
+     * <pre>
+     * As on SetKnowledgeHostRequest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor getBy() {
+      return instance.getBy();
+    }
+    /**
+     * <pre>
+     * As on SetKnowledgeHostRequest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+     */
+    public Builder setBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+      copyOnWrite();
+      instance.setBy(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * As on SetKnowledgeHostRequest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+     */
+    public Builder setBy(
+        dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor.Builder builderForValue) {
+      copyOnWrite();
+      instance.setBy(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * As on SetKnowledgeHostRequest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+     */
+    public Builder mergeBy(dev.agentmesh.gen.agentmesh.v1.KnowledgeAuthor value) {
+      copyOnWrite();
+      instance.mergeBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * As on SetKnowledgeHostRequest.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.KnowledgeAuthor by = 3 [json_name = "by"];</code>
+     */
+    public Builder clearBy() {  copyOnWrite();
+      instance.clearBy();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DeleteKnowledgeNoteRequest)
   }
   @java.lang.Override
@@ -324,10 +462,11 @@ public  final class DeleteKnowledgeNoteRequest extends
             "bitField0_",
             "meta_",
             "name_",
+            "by_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0001\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208";
+              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
