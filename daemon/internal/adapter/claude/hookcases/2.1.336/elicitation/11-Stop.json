@@ -1,0 +1,17 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/-work-state-worktrees-rjhm6ug-repo-cases/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/work/state/worktrees/rjhm6ug/repo-cases",
+  "scratchpad_dir": "/tmp/claude-user/s/832325061156/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000070",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "The tool returned the name **Ada**.",
+  "background_tasks": [],
+  "session_crons": []
+}
+

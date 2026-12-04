@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -642,7 +643,11 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 	if after <= 0 {
 		return
 	}
-	if idle := d.now().Sub(info.UpdatedAt); idle < after {
+	last := info.UpdatedAt
+	if t := d.openCodeStreamBeat(a); t.After(last) {
+		last = t // tokens still arrive: the reply is not stalled, however long the DB stayed put
+	}
+	if d.now().Sub(last) < after {
 		return
 	}
 	// A Go agent that looks stalled may be at Go's shared lockout, which is not on the screen: the meter settles it
@@ -659,10 +664,10 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 			return
 		}
 	}
-	inStore, err := d.alertOnceSince(ctx, r, a, "stalled", info.UpdatedAt, func(ctx context.Context) string {
-		return fmt.Sprintf("%s's OpenCode reply has been open for %s with no new part or token (%s). Look at its terminal; "+
+	inStore, err := d.alertOnceSince(ctx, r, a, "stalled", last, func(ctx context.Context) string {
+		return fmt.Sprintf("%s's OpenCode reply has been open for %s with no new part, token or streamed text (%s). Look at its terminal; "+
 			"if it is stuck, interrupt it (esc) and send it a task to go on.",
-			a.Name, ago(d.now().Sub(info.UpdatedAt)), what) + d.afterwards(ctx, a)
+			a.Name, ago(d.now().Sub(last)), what) + d.afterwards(ctx, a)
 	})
 	if err != nil {
 		if ctx.Err() == nil {
@@ -678,6 +683,18 @@ func (d *Daemon) openCodeStalled(ctx context.Context, a *v1.Agent, info opencode
 		ps.stalledFor = info.UpdatedAt
 	}
 	d.rt.openCode.mu.Unlock()
+}
+
+// openCodeStreamBeat is when the mesh plugin last saw a part of the agent's reply stream (`message.part.delta` and
+// `message.part.updated`: share/opencode/mesh-plugin.js touches `<state>/agents/<id>/stream-beat` as they arrive). A
+// part is written to `opencode.db` once, at its end, so a long reply leaves every `time_updated` where it was while it
+// streams; the zero time when there is no beat (the plugin is not loaded, or nothing streamed).
+func (d *Daemon) openCodeStreamBeat(a *v1.Agent) time.Time {
+	fi, err := os.Stat(filepath.Join(d.paths.Agent(a.Id), "stream-beat"))
+	if err != nil {
+		return time.Time{}
+	}
+	return fi.ModTime()
 }
 
 // openCodeStallAfter is `opencode.stall_after` as a duration; 0 when it is off (or can't be read).

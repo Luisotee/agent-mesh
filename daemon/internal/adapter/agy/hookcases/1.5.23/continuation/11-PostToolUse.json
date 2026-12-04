@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "cwd": "/work/state/worktrees/rkenusi/repo-cases",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "Start a background command that waits 25 seconds and then writes the word done into done.txt (a command that keeps running after you answer: use your command tool's background or asynchronous option, not a foreground wait). Answer 'started' right away and end your turn. When the command finishes you are told: then read done.txt and reply with its content.",
+  "modelName": "gemini-4-hydrogen-medium",
+  "result": "Created At: 2026-12-03T20:51:51-03:00\nCompleted At: 2026-12-03T20:51:51-03:00\nShowing lines 1-1 of 1\n1: done",
+  "rootConversationId": "00000000-0000-4000-8000-000000000001",
+  "stepIdx": 6,
+  "toolCall": {
+    "args": {
+      "Path": "/work/state/worktrees/rkenusi/repo-cases/done.txt"
+    },
+    "id": "call_5768059840042647077",
+    "name": "read_file"
+  },
+  "transcriptPath": "/home/user/.gemini/antigravity-cli/brain/00000000-0000-4000-8000-000000000001/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/work/state/worktrees/rkenusi/repo-cases"
+  ]
+}

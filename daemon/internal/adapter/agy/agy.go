@@ -855,7 +855,7 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			// A Stop agy goes on from (a continuation, which ends in a Stop of its own): the turn is not over, so
 			// it is only activity, and no doorbell is typed into it. `fullyIdle: false` alone still ends the turn:
 			// nothing says another Stop follows it, and an agent left WORKING would never get a doorbell. Every
-			// captured Stop (1.5.17) has fullyIdle true and no continuation. A continuation that ends on a limit
+			// captured Stop (1.5.17) has fullyIdle true and no continuation. Live on 1.5.23 (`hookcases/1.5.23/continuation`): a turn that started a background command ended in a Stop with `fullyIdle: false` and `continuationActive: false`, and agy woke when the command ended (PreInvocation, then a Stop with `fullyIdle: true`) as a turn of its own: ending the turn at the first Stop and starting a new one at the wake-up is what that looks like here. `continuationActive: true` has not been seen. A continuation that ends on a limit
 			// error (a 429) is the exception: agy does not go on from it, so the agent is LIMITED, not WORKING.
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "continuing"}}})
 			break

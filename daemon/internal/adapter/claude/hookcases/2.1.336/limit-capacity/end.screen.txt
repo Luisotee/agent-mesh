@@ -1,0 +1,18 @@
+ ▐▛███▛█   Claude Code v2.1.336
+▝▜██████▀  Haiku 5.5 with medium effort · Claude Max
+ ▝▝   ▝▝   /work/state/worktrees/raus2jc/repo-limits
+❯ hi
+  ⎿  You've hit your 5-hour limit · resets 11:56pm (America/Sao_Paulo)
+     /upgrade or /usage-credits to finish what you’re working on.
+● Usage limit reached · set to continue automatically at 11:56pm
+❯ hi
+● Usage limit reached again · set to continue automatically at 11:56pm
+  ⎿  You've hit your weekly limit · resets 11:56pm (America/Sao_Paulo)
+     /upgrade or /usage-credits to finish what you’re working on.
+❯ hi
+● API Error: Server is temporarily limiting requests (not your usage limit) · Number of request tokens has
+  exceeded your per-minute rate limit
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Resend your message to try again
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 1 agent

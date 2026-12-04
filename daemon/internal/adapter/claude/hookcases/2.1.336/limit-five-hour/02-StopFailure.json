@@ -1,0 +1,14 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/-work-state-worktrees-raus2jc-repo-limits/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/work/state/worktrees/raus2jc/repo-limits",
+  "scratchpad_dir": "/tmp/claude-user/s/284202964683/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000002",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "StopFailure",
+  "error": "rate_limit",
+  "last_assistant_message": "You've hit your 5-hour limit · resets 11:56pm (America/Sao_Paulo)"
+}
+

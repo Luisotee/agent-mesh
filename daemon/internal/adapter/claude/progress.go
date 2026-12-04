@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Progress is what a Claude Code session file says of how far an agent is: the todo list it keeps (the TodoWrite tool) and the
+// Progress is what a Claude Code session file says of how far an agent is: the todo list it keeps (the TodoWrite tool, or Claude Code's task tools TaskCreate and TaskUpdate) and the
 // size of its conversation.
 type Progress struct {
 	Plan          []PlanItem
@@ -25,12 +25,12 @@ type PlanItem struct {
 // maxPlanItems bounds the list a client is sent; a todo list is a dozen lines, never hundreds.
 const maxPlanItems = 50
 
-// maxTodoScan is how far back from the end of the file a TodoWrite is looked for: a root's session grows to tens of MB, and a
+// maxTodoScan is how far back from the end of the file the plan's tool calls are looked for: a root's session grows to tens of MB, and a
 // plan older than this is not the plan of what the agent does now.
 const maxTodoScan = 16 << 20
 
-// ReadProgress reads a session file backwards from its end: the newest TodoWrite of the main conversation (a subagent's
-// list, in a sidechain line, is another conversation's), and the newest reply's prompt since the last compaction. A file that
+// ReadProgress reads a session file backwards from its end: the plan of the main conversation (a subagent's list, in a
+// sidechain line, is another conversation's), and the newest reply's prompt since the last compaction. A file that
 // can't be read is an error; one with neither is an empty Progress.
 func ReadProgress(path string) (Progress, error) {
 	var p Progress
@@ -41,7 +41,7 @@ func ReadProgress(path string) (Progress, error) {
 	if have {
 		p.ContextTokens = tokens
 	}
-	p.Plan, err = lastTodos(path, 1<<20)
+	p.Plan, err = readPlan(path, 1<<20)
 	return p, err
 }
 
@@ -51,11 +51,29 @@ type todoLine struct {
 	Message     struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	// ToolUseResult is a user line's structured result: a TaskCreate's holds the id Claude Code gave the task
+	// (`{"task":{"id":"1","subject":…}}`; any other tool's differs, and a string or list is not one).
+	ToolUseResult json.RawMessage `json:"toolUseResult"`
 }
 
-// lastTodos finds the newest TodoWrite call in the file, reading it from the end in chunks; nil when there is none.
-// The scan stops at the first one: a call replaces the whole list, so the newest is the plan.
-func lastTodos(path string, chunk int64) ([]PlanItem, error) {
+// planKeys are the strings a line holds when it can change the plan: the cheap test before a line is parsed.
+var planKeys = [][]byte{[]byte(`"TodoWrite"`), []byte(`"TaskCreate"`), []byte(`"TaskUpdate"`), []byte(`"toolUseResult":{"task":`)}
+
+func planRelevant(line []byte) bool {
+	for _, k := range planKeys {
+		if bytes.Contains(line, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// readPlan is the plan the conversation holds now, from its newest tool calls: a TodoWrite replaces the whole list
+// (the scan stops at the newest), and Claude Code's task tools (TaskCreate, TaskUpdate: what 2.1.336 offers in place
+// of TodoWrite, checked live) add to it and change entries by the id the create's result carries. The file is read
+// from the end in chunks, back to the newest TodoWrite or the scan limit, then those lines are replayed in order;
+// nil when there is none.
+func readPlan(path string, chunk int64) ([]PlanItem, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -66,7 +84,9 @@ func lastTodos(path string, chunk int64) ([]PlanItem, error) {
 		return nil, err
 	}
 	var rest []byte
+	var found [][]byte // the lines that can change the plan, newest first
 	floor := end - maxTodoScan
+scan:
 	for end > 0 && end > floor {
 		start := end - chunk
 		if start < 0 {
@@ -82,20 +102,166 @@ func lastTodos(path string, chunk int64) ([]PlanItem, error) {
 			rest, lines = lines[0], lines[1:]
 		}
 		for i := len(lines) - 1; i >= 0; i-- {
-			if items, ok := todosOfLine(lines[i]); ok {
-				return items, nil
+			if !planRelevant(lines[i]) {
+				continue
+			}
+			found = append(found, lines[i])
+			if bytes.Contains(lines[i], []byte(`"TodoWrite"`)) {
+				if _, ok := todoWriteOf(lines[i]); ok {
+					break scan // it replaces the list: nothing older matters
+				}
 			}
 		}
 		end = start
 	}
-	return nil, nil
+	var plan planState
+	for i := len(found) - 1; i >= 0; i-- {
+		plan.apply(found[i])
+	}
+	return plan.items(), nil
 }
 
-// todosOfLine is the list a line's TodoWrite call holds: false for any other line.
-func todosOfLine(line []byte) ([]PlanItem, bool) {
-	if !bytes.Contains(line, []byte(`"TodoWrite"`)) {
+type planEntry struct {
+	id      string
+	content string
+	status  string
+}
+
+// planState replays the plan's tool calls.
+type planState struct {
+	entries []planEntry
+	pending map[string]string // a TaskCreate's tool_use id -> its subject, until its result gives the task's id
+}
+
+func (p *planState) apply(line []byte) {
+	var l todoLine
+	if json.Unmarshal(line, &l) != nil || l.IsSidechain {
+		return
+	}
+	switch l.Type {
+	case "assistant":
+		var blocks []contentBlock
+		if json.Unmarshal(l.Message.Content, &blocks) != nil {
+			return
+		}
+		for _, b := range blocks {
+			if b.Type != "tool_use" {
+				continue
+			}
+			switch b.Name {
+			case "TodoWrite":
+				todos, ok := todoWriteInput(b.Input)
+				if !ok {
+					continue // a call that doesn't parse changes nothing
+				}
+				p.entries = nil
+				for _, t := range todos {
+					p.entries = append(p.entries, planEntry{content: t.Content, status: t.Status})
+				}
+			case "TaskCreate":
+				var in struct {
+					Subject string `json:"subject"`
+				}
+				if json.Unmarshal(b.Input, &in) == nil && strings.TrimSpace(in.Subject) != "" {
+					if p.pending == nil {
+						p.pending = map[string]string{}
+					}
+					p.pending[b.ID] = in.Subject
+				}
+			case "TaskUpdate":
+				var in struct {
+					TaskID  string `json:"taskId"`
+					Status  string `json:"status"`
+					Subject string `json:"subject"`
+				}
+				if json.Unmarshal(b.Input, &in) == nil {
+					p.update(in.TaskID, in.Status, in.Subject)
+				}
+			}
+		}
+	case "user":
+		var blocks []contentBlock
+		if json.Unmarshal(l.Message.Content, &blocks) != nil || len(l.ToolUseResult) == 0 || l.ToolUseResult[0] != '{' {
+			return
+		}
+		var res struct {
+			Task struct {
+				ID      string `json:"id"`
+				Subject string `json:"subject"`
+			} `json:"task"`
+		}
+		if json.Unmarshal(l.ToolUseResult, &res) != nil || res.Task.ID == "" {
+			return
+		}
+		for _, b := range blocks {
+			if subject, ok := p.pending[b.ToolUseID]; ok && b.Type == "tool_result" {
+				delete(p.pending, b.ToolUseID)
+				if res.Task.Subject != "" {
+					subject = res.Task.Subject
+				}
+				p.entries = append(p.entries, planEntry{id: res.Task.ID, content: subject, status: "pending"})
+			}
+		}
+	}
+}
+
+// update applies a TaskUpdate to the task with that id (one this scan never saw created is left out).
+func (p *planState) update(id, status, subject string) {
+	for i := range p.entries {
+		if p.entries[i].id == "" || p.entries[i].id != id {
+			continue
+		}
+		if status == "deleted" {
+			p.entries = append(p.entries[:i], p.entries[i+1:]...)
+			return
+		}
+		if status != "" {
+			p.entries[i].status = status
+		}
+		if strings.TrimSpace(subject) != "" {
+			p.entries[i].content = subject
+		}
+		return
+	}
+}
+
+// items is the list as a client is sent it: bounded, with a known status and short entries.
+func (p *planState) items() []PlanItem {
+	var out []PlanItem
+	for _, e := range p.entries {
+		c := strings.TrimSpace(e.content)
+		if c == "" || len(out) >= maxPlanItems {
+			continue
+		}
+		st := e.status
+		if st != "in_progress" && st != "completed" {
+			st = "pending"
+		}
+		if len(c) > 200 {
+			c = strings.ToValidUTF8(c[:200], "") // cut inside a character: a proto string must stay valid UTF-8
+		}
+		out = append(out, PlanItem{Content: c, Status: st})
+	}
+	return out
+}
+
+type todoItem struct {
+	Content string `json:"content"`
+	Status  string `json:"status"`
+}
+
+func todoWriteInput(input json.RawMessage) ([]todoItem, bool) {
+	var in struct {
+		Todos []todoItem `json:"todos"`
+	}
+	if json.Unmarshal(input, &in) != nil {
 		return nil, false
 	}
+	return in.Todos, true
+}
+
+// todoWriteOf is the list a line's TodoWrite call holds; false for a line with none (or one of a subagent).
+func todoWriteOf(line []byte) ([]todoItem, bool) {
 	var l todoLine
 	if json.Unmarshal(line, &l) != nil || l.Type != "assistant" || l.IsSidechain {
 		return nil, false
@@ -105,35 +271,9 @@ func todosOfLine(line []byte) ([]PlanItem, bool) {
 		return nil, false
 	}
 	for i := len(blocks) - 1; i >= 0; i-- {
-		b := blocks[i]
-		if b.Type != "tool_use" || b.Name != "TodoWrite" {
-			continue
+		if blocks[i].Type == "tool_use" && blocks[i].Name == "TodoWrite" {
+			return todoWriteInput(blocks[i].Input) // a call that doesn't parse is no list: the scan goes on to an older one
 		}
-		var in struct {
-			Todos []struct {
-				Content string `json:"content"`
-				Status  string `json:"status"`
-			} `json:"todos"`
-		}
-		if json.Unmarshal(b.Input, &in) != nil {
-			return nil, false
-		}
-		var out []PlanItem
-		for _, t := range in.Todos {
-			c := strings.TrimSpace(t.Content)
-			if c == "" || len(out) >= maxPlanItems {
-				continue
-			}
-			st := t.Status
-			if st != "in_progress" && st != "completed" {
-				st = "pending"
-			}
-			if len(c) > 200 {
-				c = strings.ToValidUTF8(c[:200], "") // cut inside a character: a proto string must stay valid UTF-8
-			}
-			out = append(out, PlanItem{Content: c, Status: st})
-		}
-		return out, true
 	}
 	return nil, false
 }
