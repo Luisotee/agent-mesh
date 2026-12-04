@@ -146,6 +146,9 @@ func guardLockout(env Env, name, state, host string, rest []string) bool {
 	if conn, err := dialAs(env, state); err == nil {
 		resp, err := conn.Mesh.CheckBreakGlass(context.Background(), connect.NewRequest(&v1.CheckBreakGlassRequest{Host: host}))
 		switch {
+		case err == nil && resp.Msg.Home:
+			fmt.Fprintf(env.Stderr, "mesh %s: this command %s on %s; this host is the knowledge home, which signs here and not through a relay: going ahead (if it stops this host's own meshd, `mesh ssh` stops here until it is back)\n", name, what, host)
+			return true
 		case err == nil && resp.Msg.Key.GetOk():
 			fmt.Fprintf(env.Stderr, "mesh %s: this command %s on %s; this host's break-glass key for it logs in, so there is a way back: going ahead\n", name, what, host)
 			return true
