@@ -484,6 +484,20 @@ public interface MeshServiceClientInterface {
   public suspend fun getUsage(request: GetUsageRequest, headers: Headers = emptyMap()): ResponseMessage<GetUsageResponse>
 
   /**
+   *  What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
+   *  caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
+   *  size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
+   */
+  public suspend fun disk(request: DiskRequest, headers: Headers = emptyMap()): ResponseMessage<DiskResponse>
+
+  /**
+   *  Run every disk housekeeping rule once now (the hourly pass does the same): old backups, retired agents' folders, idle
+   *  worktrees' dependency folders, orphan worktrees, the Go cache over its cap, the audit cache, the bin/mesh leftovers. It
+   *  never removes uncommitted or unpushed work, a live agent's files or an open run's. Answers what went and what stayed.
+   */
+  public suspend fun runHousekeeping(request: RunHousekeepingRequest, headers: Headers = emptyMap()): ResponseMessage<RunHousekeepingResponse>
+
+  /**
    *  Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
    */
   public suspend fun setReserve(request: SetReserveRequest, headers: Headers = emptyMap()): ResponseMessage<SetReserveResponse>

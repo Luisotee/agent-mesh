@@ -1288,6 +1288,40 @@ public class MeshServiceClient(
 
 
   /**
+   *  What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
+   *  caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
+   *  size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
+   */
+  override suspend fun disk(request: DiskRequest, headers: Headers): ResponseMessage<DiskResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/Disk",
+      dev.agentmesh.gen.agentmesh.v1.DiskRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DiskResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Run every disk housekeeping rule once now (the hourly pass does the same): old backups, retired agents' folders, idle
+   *  worktrees' dependency folders, orphan worktrees, the Go cache over its cap, the audit cache, the bin/mesh leftovers. It
+   *  never removes uncommitted or unpushed work, a live agent's files or an open run's. Answers what went and what stayed.
+   */
+  override suspend fun runHousekeeping(request: RunHousekeepingRequest, headers: Headers): ResponseMessage<RunHousekeepingResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RunHousekeeping",
+      dev.agentmesh.gen.agentmesh.v1.RunHousekeepingRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RunHousekeepingResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
    */
   override suspend fun setReserve(request: SetReserveRequest, headers: Headers): ResponseMessage<SetReserveResponse> = client.unary(

@@ -236,6 +236,11 @@ const (
 	MeshServiceTailnetStatusProcedure = "/agentmesh.v1.MeshService/TailnetStatus"
 	// MeshServiceGetUsageProcedure is the fully-qualified name of the MeshService's GetUsage RPC.
 	MeshServiceGetUsageProcedure = "/agentmesh.v1.MeshService/GetUsage"
+	// MeshServiceDiskProcedure is the fully-qualified name of the MeshService's Disk RPC.
+	MeshServiceDiskProcedure = "/agentmesh.v1.MeshService/Disk"
+	// MeshServiceRunHousekeepingProcedure is the fully-qualified name of the MeshService's
+	// RunHousekeeping RPC.
+	MeshServiceRunHousekeepingProcedure = "/agentmesh.v1.MeshService/RunHousekeeping"
 	// MeshServiceSetReserveProcedure is the fully-qualified name of the MeshService's SetReserve RPC.
 	MeshServiceSetReserveProcedure = "/agentmesh.v1.MeshService/SetReserve"
 	// MeshServiceSetModeProcedure is the fully-qualified name of the MeshService's SetMode RPC.
@@ -674,6 +679,14 @@ type MeshServiceClient interface {
 	TailnetStatus(context.Context, *connect.Request[v1.TailnetStatusRequest]) (*connect.Response[v1.TailnetStatusResponse], error)
 	// Quota usage for Claude and agy, what each agy tier would start on, and the reserve threshold.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
+	// caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
+	// size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
+	Disk(context.Context, *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error)
+	// Run every disk housekeeping rule once now (the hourly pass does the same): old backups, retired agents' folders, idle
+	// worktrees' dependency folders, orphan worktrees, the Go cache over its cap, the audit cache, the bin/mesh leftovers. It
+	// never removes uncommitted or unpushed work, a live agent's files or an open run's. Answers what went and what stayed.
+	RunHousekeeping(context.Context, *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error)
 	// Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
 	SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error)
 	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
@@ -1374,6 +1387,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("GetUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		disk: connect.NewClient[v1.DiskRequest, v1.DiskResponse](
+			httpClient,
+			baseURL+MeshServiceDiskProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("Disk")),
+			connect.WithClientOptions(opts...),
+		),
+		runHousekeeping: connect.NewClient[v1.RunHousekeepingRequest, v1.RunHousekeepingResponse](
+			httpClient,
+			baseURL+MeshServiceRunHousekeepingProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RunHousekeeping")),
+			connect.WithClientOptions(opts...),
+		),
 		setReserve: connect.NewClient[v1.SetReserveRequest, v1.SetReserveResponse](
 			httpClient,
 			baseURL+MeshServiceSetReserveProcedure,
@@ -1915,6 +1940,8 @@ type meshServiceClient struct {
 	startSetup            *connect.Client[v1.StartSetupRequest, v1.StartSetupResponse]
 	tailnetStatus         *connect.Client[v1.TailnetStatusRequest, v1.TailnetStatusResponse]
 	getUsage              *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	disk                  *connect.Client[v1.DiskRequest, v1.DiskResponse]
+	runHousekeeping       *connect.Client[v1.RunHousekeepingRequest, v1.RunHousekeepingResponse]
 	setReserve            *connect.Client[v1.SetReserveRequest, v1.SetReserveResponse]
 	setMode               *connect.Client[v1.SetModeRequest, v1.SetModeResponse]
 	ask                   *connect.Client[v1.AskRequest, v1.AskResponse]
@@ -2391,6 +2418,16 @@ func (c *meshServiceClient) TailnetStatus(ctx context.Context, req *connect.Requ
 // GetUsage calls agentmesh.v1.MeshService.GetUsage.
 func (c *meshServiceClient) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return c.getUsage.CallUnary(ctx, req)
+}
+
+// Disk calls agentmesh.v1.MeshService.Disk.
+func (c *meshServiceClient) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error) {
+	return c.disk.CallUnary(ctx, req)
+}
+
+// RunHousekeeping calls agentmesh.v1.MeshService.RunHousekeeping.
+func (c *meshServiceClient) RunHousekeeping(ctx context.Context, req *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error) {
+	return c.runHousekeeping.CallUnary(ctx, req)
 }
 
 // SetReserve calls agentmesh.v1.MeshService.SetReserve.
@@ -3013,6 +3050,14 @@ type MeshServiceHandler interface {
 	TailnetStatus(context.Context, *connect.Request[v1.TailnetStatusRequest]) (*connect.Response[v1.TailnetStatusResponse], error)
 	// Quota usage for Claude and agy, what each agy tier would start on, and the reserve threshold.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// What agent-mesh uses on the host's disk, by part (state database and backups, agents, runs, worktrees per run, peers, the
+	// caches it owns, the retired bin/mesh folders, and the shared package caches it only reports), the open runs with their
+	// size, and with `plan` what each housekeeping rule would remove now and why it would keep the rest. Read-only.
+	Disk(context.Context, *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error)
+	// Run every disk housekeeping rule once now (the hourly pass does the same): old backups, retired agents' folders, idle
+	// worktrees' dependency folders, orphan worktrees, the Go cache over its cap, the audit cache, the bin/mesh leftovers. It
+	// never removes uncommitted or unpushed work, a live agent's files or an open run's. Answers what went and what stayed.
+	RunHousekeeping(context.Context, *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error)
 	// Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
 	SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error)
 	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
@@ -3709,6 +3754,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("GetUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceDiskHandler := connect.NewUnaryHandler(
+		MeshServiceDiskProcedure,
+		svc.Disk,
+		connect.WithSchema(meshServiceMethods.ByName("Disk")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceRunHousekeepingHandler := connect.NewUnaryHandler(
+		MeshServiceRunHousekeepingProcedure,
+		svc.RunHousekeeping,
+		connect.WithSchema(meshServiceMethods.ByName("RunHousekeeping")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceSetReserveHandler := connect.NewUnaryHandler(
 		MeshServiceSetReserveProcedure,
 		svc.SetReserve,
@@ -4327,6 +4384,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceTailnetStatusHandler.ServeHTTP(w, r)
 		case MeshServiceGetUsageProcedure:
 			meshServiceGetUsageHandler.ServeHTTP(w, r)
+		case MeshServiceDiskProcedure:
+			meshServiceDiskHandler.ServeHTTP(w, r)
+		case MeshServiceRunHousekeepingProcedure:
+			meshServiceRunHousekeepingHandler.ServeHTTP(w, r)
 		case MeshServiceSetReserveProcedure:
 			meshServiceSetReserveHandler.ServeHTTP(w, r)
 		case MeshServiceSetModeProcedure:
@@ -4806,6 +4867,14 @@ func (UnimplementedMeshServiceHandler) TailnetStatus(context.Context, *connect.R
 
 func (UnimplementedMeshServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetUsage is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) Disk(context.Context, *connect.Request[v1.DiskRequest]) (*connect.Response[v1.DiskResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.Disk is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RunHousekeeping(context.Context, *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RunHousekeeping is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error) {
