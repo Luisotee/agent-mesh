@@ -16,20 +16,21 @@ android {
         versionName = "0.1.0"
     }
 
-    // The release key: a keystore kept off the repo (docs/releases.md, "Android"), named by the environment. Without
+    // The release key: a keystore kept off the repo (docs/releases.md, "The keys"), named by the environment. Without
     // AGENT_MESH_ANDROID_KEYSTORE the release APK is left unsigned (app-release-unsigned.apk), never signed with the debug
     // key: a debug-signed APK under the real application id could not be upgraded by a release-signed one.
     val releaseKeystore = providers.environmentVariable("AGENT_MESH_ANDROID_KEYSTORE").orNull?.takeIf { it.isNotBlank() }
     if (releaseKeystore != null) {
-        val storePw = providers.environmentVariable("AGENT_MESH_ANDROID_KEYSTORE_PASSWORD").orNull
-            ?: error("AGENT_MESH_ANDROID_KEYSTORE is set but AGENT_MESH_ANDROID_KEYSTORE_PASSWORD is not")
+        fun env(name: String) = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+        val storePw = env("AGENT_MESH_ANDROID_KEYSTORE_PASSWORD")
+            ?: error("AGENT_MESH_ANDROID_KEYSTORE is set but AGENT_MESH_ANDROID_KEYSTORE_PASSWORD is empty or not set")
         check(file(releaseKeystore).isFile) { "AGENT_MESH_ANDROID_KEYSTORE: $releaseKeystore is not a file" }
         signingConfigs.create("release") {
             storeFile = file(releaseKeystore)
             storeType = "PKCS12"
             storePassword = storePw
-            keyAlias = providers.environmentVariable("AGENT_MESH_ANDROID_KEY_ALIAS").orNull ?: "agent-mesh"
-            keyPassword = providers.environmentVariable("AGENT_MESH_ANDROID_KEY_PASSWORD").orNull ?: storePw
+            keyAlias = env("AGENT_MESH_ANDROID_KEY_ALIAS") ?: "agent-mesh"
+            keyPassword = env("AGENT_MESH_ANDROID_KEY_PASSWORD") ?: storePw
         }
     }
 
