@@ -55,7 +55,7 @@ Each line links to its doc.
 - **Your own session as the lead.** `mesh adopt` turns your running Claude Code session into a run's lead; leads can message agents of other runs: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
 
 **Spend less**
-- **The right model and effort per task.** Tiers (`light`, `mid`, `strong`) and profiles pick each worker's CLI, model and effort, and move it on a limit: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
+- **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort, and move it on a limit: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 - **Budget, balanced or quality** per run, project or host: [modes](docs/guide.md#who-decides-autonomy-modes-and-quota).
 - **Token optimisation.** Lean sessions without the tools nobody needs (about 39k tokens per call), idle agents closed and reopened in the same conversation, small tasks straight to a PR: [what it costs](docs/configuration.md#what-it-costs).
 - **Spend and usage trackers.** Quota windows with pace, a reserve per vendor, tokens and API-equivalent cost per agent, phase and model (`mesh usage`, `mesh cost`): [what it costs](docs/configuration.md#what-it-costs).
@@ -134,7 +134,7 @@ It verifies the signature and checksum, then installs and starts the daemon (a s
 
 ## Supported agent CLIs
 
-agent-mesh runs the CLIs you already pay for, as real sessions: chat or the raw terminal, your login, your plan. No CLI is the default and none is required: use any one, or mix them in one run, and a missing one is skipped. The ❌ are gaps today, not preferences.
+agent-mesh runs the CLIs you already pay for, as real sessions: chat or the raw terminal, your login, your plan. You need one of them, not all: use any one, or mix them in one run; a missing one is skipped. The ❌ are gaps today, not preferences.
 
 | | Claude Code (`claude`) | Antigravity (`agy`, Gemini) | OpenCode (`opencode`, free models and OpenCode Go) |
 |---|:---:|:---:|:---:|
