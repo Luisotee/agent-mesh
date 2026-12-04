@@ -109,7 +109,8 @@ fun usageView(u: GetUsageResponse): UsageView {
     val agy = u.agyRowsList.map {
         AgyRow(
             it.group, it.label, it.left, it.resets, if (split) it.atReserve else reserve < 100 && it.left <= u.minQuota, it.reviewsOnly,
-            if (Regex("week", RegexOption.IGNORE_CASE).containsMatchIn(it.label)) reserveWeekly else reserve,
+            // The row's own reserve (agy's `quota_stop.agy`, 100 for none); an older host sends none, and the global lines stand.
+            if (it.reserve > 0) it.reserve else if (Regex("week", RegexOption.IGNORE_CASE).containsMatchIn(it.label)) reserveWeekly else reserve,
             it.elapsed, it.pace, it.worth,
         )
     }
@@ -129,7 +130,7 @@ fun usageView(u: GetUsageResponse): UsageView {
     )
 }
 
-/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which the bar's elapsed mark already shows. */
+/** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which needs no warning. */
 private fun paceText(p: String): String = when (p) {
     "ahead" -> "Running ahead of the window: it would hit the limit before the reset"
     "under" -> ""
@@ -171,7 +172,7 @@ class QuotaLine(
     val resetsIn: String = "",
     /** Told in the description only, never drawn in the bar or its tone: agy's Claude and GPT pool, when a Gemini pool is reported. */
     val minor: Boolean = false,
-    /** Percent of the window already gone, 0 when unknown: the pace tick. */
+    /** Percent of the window already gone, 0 when unknown (it feeds the pace in the tip, not a tick). */
     val elapsed: Double = 0.0,
     /** Words when use runs ahead of the window; empty on pace. */
     val pace: String = "",

@@ -118,13 +118,13 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
             />
             <LanguageChip own={language} inherited={hostLanguage} disabled={busy} onPick={setLanguage} />
             <span className="flex-1" />
-            {/* WhatsApp-style: the right-hand button is the mic while the text is empty, Send once there is some. */}
+            {/* Send shows once there is text; the mic beside it is always there. */}
             {text.trim() && (
               <Button type="submit" size="sm" disabled={busy || !synced}>
                 <Send /> {busy ? 'Starting…' : 'Send'}
               </Button>
             )}
-            <VoiceButton host={host} runId={draft.role === 'worker' ? draft.runId : undefined} language={language || undefined} disabled={busy} yieldToSend={!!text.trim()} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
+            <VoiceButton host={host} runId={draft.role === 'worker' ? draft.runId : undefined} language={language || undefined} disabled={busy} onText={(t) => setText((cur) => (cur && !/\s$/.test(cur) ? `${cur} ${t}` : cur + t))} />
           </div>
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
