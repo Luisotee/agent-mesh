@@ -227,6 +227,11 @@ message Agent {
   // something they shouldn't: ORCHESTRATE.md, "Security-sensitive"). In a repo of `review.security.repos` its
   // review outcome stays NEEDS YOU until a security review of the PR (`mesh ask --security`) has been judged.
   bool security = 55;
+  // The model and the effort the CLI itself says it runs on (Claude Code's hooks and transcript), for an agent started
+  // on "the CLI's default", whose `model` and `effort` are empty. The apps show them when the agent names none; they
+  // are never what a switch or a reopen takes (those use `model` and `effort`).
+  string observed_model = 56;
+  string observed_effort = 57;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -420,6 +425,7 @@ message Event {
     HostOwnedChanged host_owned_changed = 49;
     SecretChanged secret_changed = 50;
     Deployed deployed = 51;
+    AgentsDeleted agents_deleted = 52;
   }
 }
 
@@ -642,6 +648,12 @@ message RunStopped {}
 // A run was deleted (`DeleteRun`): the run, its agents and messages are gone from the host. The event has the run's id and
 // is the only one of the run left; a client that was away reads it when it resumes, and drops what it holds of the run.
 message RunDeleted {}
+
+// Agents were deleted (`DeleteAgent`): the agent and the ones it started are gone from the host with their messages. The
+// event names them; a client drops what it holds of them.
+message AgentsDeleted {
+  repeated string agent_ids = 1;
+}
 
 // A run's quota reserve override changed (`mesh reserve on|off`).
 message ReserveChanged {

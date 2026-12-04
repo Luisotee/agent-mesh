@@ -291,7 +291,9 @@ public class MeshServiceClient(
    *  Delete an ended run: its agents, messages, events, asks, queued prompts, pull-request marks and files on the host
    *  (`runs/<id>/`: attachments, plans, reports), after the same worktree removal as StopRun (clean worktrees and branches
    *  that hold nothing go; one with changes or commits no remote has stays on disk, and is listed in the answer). Refused
-   *  while an agent of the run has a process: stop the run first. There is no undo. A device only.
+   *  while an agent of the run has a process: stop the run first. There is no undo. The run's tokens stay in `mesh cost` as
+   *  one total row (`deleted_runs`); the host also deletes runs on its own once they have been over for
+   *  `housekeeping.prune_ended_runs_days` (0: never). A device only.
    */
   override suspend fun deleteRun(request: DeleteRunRequest, headers: Headers): ResponseMessage<DeleteRunResponse> = client.unary(
     request,
@@ -300,6 +302,25 @@ public class MeshServiceClient(
     "agentmesh.v1.MeshService/DeleteRun",
       dev.agentmesh.gen.agentmesh.v1.DeleteRunRequest::class,
       dev.agentmesh.gen.agentmesh.v1.DeleteRunResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Delete an ended agent and the agents it started, all that have no process: their messages (sent and received), events,
+   *  queued prompts, pull-request marks and asks, and their files on the host, after the same worktree removal as StopRun
+   *  (a worktree with changes, or a branch with commits no remote has, stays on disk and is listed in the answer). Refused
+   *  while it or one it started has a process (retire it first), and for a run's root (delete the run). There is no undo, and
+   *  the agents' lines leave `mesh cost` with them (a run's total row is kept only when the whole run is deleted). A device only.
+   */
+  override suspend fun deleteAgent(request: DeleteAgentRequest, headers: Headers): ResponseMessage<DeleteAgentResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DeleteAgent",
+      dev.agentmesh.gen.agentmesh.v1.DeleteAgentRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DeleteAgentResponse::class,
       StreamType.UNARY,
     ),
   )

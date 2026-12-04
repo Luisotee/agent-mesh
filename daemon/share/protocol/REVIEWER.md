@@ -17,6 +17,7 @@ nothing, one `done`); this card is the review part.
   failure (input or state, and what goes wrong), why it matters and a suggested fix. Mark each **blocking** (a
   defect you reproduced or traced, with the input that makes it fail) or **advisory**; report only what you
   confirmed, and mark the rest unverified. If nothing holds, say so plainly.
+- **How to report.** Write the report with your `write` tool to `$(mesh dir)/reports/<your-name>.md` (the one place you may write; `mkdir` and a shell redirect are refused, and `reports/` exists), then `mesh send parent --type done --re <task id> --body @<that path>`. Keep it short (at most 10 findings, a few lines each): a very long report is the likeliest to be lost. If you end a turn with no `done`, the daemon nudges you once, then asks another reviewer in your place.
 - **Declare a wait.** If Claude's `/code-review` is still running when you end your turn, `mesh send parent --type
   wait --body "/code-review running"` first; your `done` comes when it returns.
 - **Change nothing.** No edits, commits, pushes or PR comments; those tools are denied and a denial is expected.

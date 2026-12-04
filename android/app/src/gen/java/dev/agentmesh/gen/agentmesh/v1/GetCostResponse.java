@@ -27,6 +27,8 @@ public  final class GetCostResponse extends
     profiles_ = emptyProtobufList();
     plans_ = emptyProtobufList();
     authors_ = emptyProtobufList();
+    askerVerdicts_ = emptyProtobufList();
+    deletedRuns_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SCOPE_FIELD_NUMBER = 1;
@@ -1426,6 +1428,315 @@ public  final class GetCostResponse extends
   private void removeAuthors(int index) {
     ensureAuthorsIsMutable();
     authors_.remove(index);
+  }
+
+  public static final int ASKER_VERDICTS_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> askerVerdicts_;
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> getAskerVerdictsList() {
+    return askerVerdicts_;
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.VerdictCostSummaryOrBuilder> 
+      getAskerVerdictsOrBuilderList() {
+    return askerVerdicts_;
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  @java.lang.Override
+  public int getAskerVerdictsCount() {
+    return askerVerdicts_.size();
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary getAskerVerdicts(int index) {
+    return askerVerdicts_.get(index);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.VerdictCostSummaryOrBuilder getAskerVerdictsOrBuilder(
+      int index) {
+    return askerVerdicts_.get(index);
+  }
+  private void ensureAskerVerdictsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> tmp = askerVerdicts_;
+    if (!tmp.isModifiable()) {
+      askerVerdicts_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void setAskerVerdicts(
+      int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void addAskerVerdicts(dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.add(value);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void addAskerVerdicts(
+      int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void addAllAskerVerdicts(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> values) {
+    ensureAskerVerdictsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, askerVerdicts_);
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void clearAskerVerdicts() {
+    askerVerdicts_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+   * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+   */
+  private void removeAskerVerdicts(int index) {
+    ensureAskerVerdictsIsMutable();
+    askerVerdicts_.remove(index);
+  }
+
+  public static final int DELETED_RUNS_FIELD_NUMBER = 19;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> deletedRuns_;
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> getDeletedRunsList() {
+    return deletedRuns_;
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.DeletedRunCostOrBuilder> 
+      getDeletedRunsOrBuilderList() {
+    return deletedRuns_;
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  @java.lang.Override
+  public int getDeletedRunsCount() {
+    return deletedRuns_.size();
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.DeletedRunCost getDeletedRuns(int index) {
+    return deletedRuns_.get(index);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.DeletedRunCostOrBuilder getDeletedRunsOrBuilder(
+      int index) {
+    return deletedRuns_.get(index);
+  }
+  private void ensureDeletedRunsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> tmp = deletedRuns_;
+    if (!tmp.isModifiable()) {
+      deletedRuns_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void setDeletedRuns(
+      int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void addDeletedRuns(dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.add(value);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void addDeletedRuns(
+      int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+    java.util.Objects.requireNonNull(value);
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void addAllDeletedRuns(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> values) {
+    ensureDeletedRunsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, deletedRuns_);
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void clearDeletedRuns() {
+    deletedRuns_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+   * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+   * `total_tokens` or any other row above: those read what the host still holds.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+   */
+  private void removeDeletedRuns(int index) {
+    ensureDeletedRunsIsMutable();
+    deletedRuns_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
@@ -3033,6 +3344,342 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> getAskerVerdictsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAskerVerdictsList());
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    @java.lang.Override
+    public int getAskerVerdictsCount() {
+      return instance.getAskerVerdictsCount();
+    }/**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary getAskerVerdicts(int index) {
+      return instance.getAskerVerdicts(index);
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder setAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+      copyOnWrite();
+      instance.setAskerVerdicts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder setAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAskerVerdicts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+      copyOnWrite();
+      instance.addAskerVerdicts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary value) {
+      copyOnWrite();
+      instance.addAskerVerdicts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(
+        dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAskerVerdicts(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAskerVerdicts(
+        int index, dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAskerVerdicts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder addAllAskerVerdicts(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary> values) {
+      copyOnWrite();
+      instance.addAllAskerVerdicts(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder clearAskerVerdicts() {
+      copyOnWrite();
+      instance.clearAskerVerdicts();
+      return this;
+    }
+    /**
+     * <pre>
+     * The verdicts on askers' answers to plain questions (`mesh verdict --ask`), per kind, model, tier and effort of the
+     * asker; `reviews` counts the verdicts and `blocking` is 0 (it is a review's).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.VerdictCostSummary asker_verdicts = 18 [json_name = "askerVerdicts"];</code>
+     */
+    public Builder removeAskerVerdicts(int index) {
+      copyOnWrite();
+      instance.removeAskerVerdicts(index);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> getDeletedRunsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getDeletedRunsList());
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    @java.lang.Override
+    public int getDeletedRunsCount() {
+      return instance.getDeletedRunsCount();
+    }/**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.DeletedRunCost getDeletedRuns(int index) {
+      return instance.getDeletedRuns(index);
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder setDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+      copyOnWrite();
+      instance.setDeletedRuns(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder setDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.setDeletedRuns(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+      copyOnWrite();
+      instance.addDeletedRuns(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost value) {
+      copyOnWrite();
+      instance.addDeletedRuns(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(
+        dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addDeletedRuns(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addDeletedRuns(
+        int index, dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.Builder builderForValue) {
+      copyOnWrite();
+      instance.addDeletedRuns(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder addAllDeletedRuns(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.DeletedRunCost> values) {
+      copyOnWrite();
+      instance.addAllDeletedRuns(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder clearDeletedRuns() {
+      copyOnWrite();
+      instance.clearDeletedRuns();
+      return this;
+    }
+    /**
+     * <pre>
+     * The runs deleted from the host (`mesh delete-run`, or after `housekeeping.prune_ended_runs_days`) whose span meets the
+     * measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
+     * `total_tokens` or any other row above: those read what the host still holds.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
+     */
+    public Builder removeDeletedRuns(int index) {
+      copyOnWrite();
+      instance.removeDeletedRuns(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -3077,12 +3724,16 @@ public  final class GetCostResponse extends
             dev.agentmesh.gen.agentmesh.v1.PlanCost.class,
             "authors_",
             dev.agentmesh.gen.agentmesh.v1.AuthorCostSummary.class,
+            "askerVerdicts_",
+            dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.class,
+            "deletedRuns_",
+            dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.class,
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\n\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\f\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
               "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u001b" +
-              "";
+              "\u0012\u001b\u0013\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

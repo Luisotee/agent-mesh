@@ -10,6 +10,7 @@ import { mergedText, type Pipeline, type PipelineRow, type RowTone } from '@/pip
 import { usePolled } from '@/polled'
 import { STAGE_TONE, todoBar } from '@/stage'
 import { ModelBadge } from './model-badge'
+import { shownEffort, shownModel } from '../models'
 import { useOnScreen } from './agent-card'
 
 /**
@@ -166,7 +167,7 @@ function Row({ host, row, current }: { host: HostRuntime; row: PipelineRow; curr
         <Track row={row} />
         {row.doing && <span className="truncate text-xs text-muted-foreground" title={row.doing}>{row.doing}</span>}
         <RowTodo host={host} row={row} />
-        {agent && <ModelBadge kind={agent.kind} model={agent.model} effort={agent.effort} className="text-xs" iconClassName="size-3" />}
+        {agent && <ModelBadge kind={agent.kind} model={shownModel(agent)} effort={shownEffort(agent)} className="text-xs" iconClassName="size-3" />}
       </button>
     </li>
   )
