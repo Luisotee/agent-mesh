@@ -512,7 +512,7 @@ func TestPairingsAndDevicesRoundTrip(t *testing.T) {
 	}
 
 	err = s.Write(ctx, by, "", func(tx *Tx) error {
-		if err := tx.MarkPairingUsed("hpair1", "dev1"); err != nil {
+		if err := tx.MarkPairingUsed("hpair1", "dev1", ""); err != nil {
 			return err
 		}
 		if err := tx.ScrubPairingMutation("device-local", rec.MutationID); err != nil {

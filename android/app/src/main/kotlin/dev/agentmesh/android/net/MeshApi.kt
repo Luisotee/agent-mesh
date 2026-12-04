@@ -821,8 +821,8 @@ class ConnectPairingApi(connection: Connection) : PairingApi {
         ),
     )
 
-    override suspend fun redeem(token: String, deviceName: String): Redeemed =
-        when (val r = pairingService.redeemPairing(RedeemPairingRequest.newBuilder().setToken(token).setDeviceName(deviceName).build())) {
+    override suspend fun redeem(token: String, deviceName: String, redeemId: String): Redeemed =
+        when (val r = pairingService.redeemPairing(RedeemPairingRequest.newBuilder().setToken(token).setDeviceName(deviceName).setRedeemId(redeemId).build())) {
             is ResponseMessage.Success -> r.message.let { Redeemed(it.deviceId, it.deviceName, it.deviceToken, it.hostId, it.hostName, it.certFingerprint) }
             is ResponseMessage.Failure -> throw ApiException(r.cause.code, r.cause.message ?: r.cause.code.name.lowercase(), r.cause)
         }

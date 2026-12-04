@@ -26,8 +26,9 @@ private data class Stored(val host: Host, val token: String)
 /** Marks a relay client token that is sealed; one without it was written in the clear by the first version and is sealed on the next save. */
 private const val SEALED = "sealed:"
 
+/** [redeemKey] is this app's key for the redeem ids it sends with a pairing code, sealed like a token (see [HostRepository.redeemKey]). */
 @Serializable
-private data class Stash(val hosts: List<Stored> = emptyList())
+private data class Stash(val hosts: List<Stored> = emptyList(), val redeemKey: String = "")
 
 /**
  * The host list, which can't live on a host (it comes before any connection): `hosts.json` in the app's private
@@ -57,7 +58,7 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
         return try {
             val raw = json.decodeFromString<Stash>(file.readText())
             // In memory a route's relay token is plain, like the device token once opened for a request.
-            Stash(raw.hosts.map { it.copy(host = it.host.copy(routes = it.host.routes.map(::openRoute))) })
+            Stash(raw.hosts.map { it.copy(host = it.host.copy(routes = it.host.routes.map(::openRoute))) }, raw.redeemKey)
         } catch (e: Exception) {
             // Never let the next save replace an unreadable list: keep it beside the new one.
             val bad = File(file.parentFile, file.name + ".bad")
@@ -83,13 +84,28 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
     private fun save(next: Stash) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         java.io.FileOutputStream(tmp).use { out ->
-            out.write(json.encodeToString(Stash(next.hosts.map { it.copy(host = it.host.copy(routes = it.host.routes.map(::sealRoute))) })).toByteArray())
+            out.write(json.encodeToString(Stash(next.hosts.map { it.copy(host = it.host.copy(routes = it.host.routes.map(::sealRoute))) }, next.redeemKey)).toByteArray())
             out.fd.sync()
         }
         java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 
     fun get(id: String): Host? = flow.value.firstOrNull { it.id == id }
+
+    /**
+     * This app's key for redeem ids (32 random bytes, made once and kept sealed): the id it sends with a pairing code is
+     * an HMAC of the code's token under it, the same on every retry of that code, so a host whose reply was lost
+     * answers the retry with a fresh token instead of "already used". A key the Keystore can't open (a restored
+     * backup) is replaced: only a code being retried across it is affected.
+     */
+    fun redeemKey(): ByteArray = synchronized(lock) {
+        if (stash.redeemKey.isNotEmpty()) {
+            runCatching { java.util.Base64.getDecoder().decode(secrets.open(stash.redeemKey)) }.getOrNull()?.takeIf { it.size == 32 }?.let { return it }
+        }
+        val key = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        commit(stash.copy(redeemKey = secrets.seal(java.util.Base64.getEncoder().encodeToString(key))))
+        key
+    }
 
     /** The token of a host, read when a request is made so a changed token takes effect on the next call. */
     fun token(id: String): String? = synchronized(lock) {
@@ -98,13 +114,13 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
 
     fun add(name: String, routes: List<Route>, token: String, daemonId: String? = null): Host = synchronized(lock) {
         val host = Host(UUID.randomUUID().toString(), name.trim(), routes, daemonId)
-        commit(Stash(stash.hosts + Stored(host, secrets.seal(token.trim()))))
+        commit(stash.copy(hosts = stash.hosts + Stored(host, secrets.seal(token.trim()))))
         host
     }
 
     /** Changes a host's name, routes or token (null keeps the token). */
     fun update(id: String, name: String, routes: List<Route>, token: String? = null) = synchronized(lock) {
-        commit(Stash(stash.hosts.map {
+        commit(stash.copy(hosts = stash.hosts.map {
             if (it.host.id != id) it else Stored(it.host.copy(name = name.trim(), routes = routes), if (token == null) it.token else secrets.seal(token.trim()))
         }))
     }
@@ -112,7 +128,7 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
     fun setDaemonId(id: String, daemonId: String) = synchronized(lock) {
         val cur = stash.hosts.firstOrNull { it.host.id == id } ?: return@synchronized
         if (cur.host.daemonId == daemonId) return@synchronized
-        commit(Stash(stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(daemonId = daemonId)) else it }))
+        commit(stash.copy(hosts = stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(daemonId = daemonId)) else it }))
     }
 
     /** The host moved its relay and said so (`Hello`): keep the new address; the pin and tokens stay. Used at the next connection. */
@@ -120,10 +136,10 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
         val cur = stash.hosts.firstOrNull { it.host.id == id } ?: return@synchronized
         if (cur.host.routes.none { it is Route.Relay && it.relayTcp != relayTcp }) return@synchronized
         val routes = cur.host.routes.map { if (it is Route.Relay) it.copy(relayTcp = relayTcp) else it }
-        commit(Stash(stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(routes = routes)) else it }))
+        commit(stash.copy(hosts = stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(routes = routes)) else it }))
     }
 
     fun remove(id: String) = synchronized(lock) {
-        commit(Stash(stash.hosts.filterNot { it.host.id == id }))
+        commit(stash.copy(hosts = stash.hosts.filterNot { it.host.id == id }))
     }
 }

@@ -41,7 +41,8 @@ object RelayDns : Dns {
 /**
  * The relay's raw TCP client endpoint as an OkHttp [SocketFactory] (docs/relay.md, "Relay raw TCP client
  * listener"): a socket from here connects to [relayTcp] (`host:port`) wherever it is asked to connect, sends
- * `MESH1 <hostId> <token>\n`, waits for `OK\n`, and only then is handed back, so OkHttp's TLS handshake runs on the
+ * `MESH2 <hostId>\n`, answers the relay's `CHAL` with `AUTH <mac>` (a proof of the token, never the token), waits for
+ * `OK\n`, and only then is handed back, so OkHttp's TLS handshake runs on the
  * spliced stream to the host's own listener, end to end and pinned. Every connection OkHttp opens, a terminal's
  * WebSocket included, is a stream of its own at the relay and so goes through the preamble of its own.
  */

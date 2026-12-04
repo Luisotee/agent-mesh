@@ -737,6 +737,33 @@ public interface MeshServiceClientInterface {
   public suspend fun runWithSecret(headers: Headers = emptyMap()): ServerOnlyStreamInterface<RunWithSecretRequest, RunWithSecretResponse>
 
   /**
+   *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
+   *  `mesh ssh` still gets in when the home or its relay is down.
+   */
+  public suspend fun addBreakGlass(request: AddBreakGlassRequest, headers: Headers = emptyMap()): ResponseMessage<AddBreakGlassResponse>
+
+  /**
+   *  The break-glass keys this host holds, never their private half.
+   */
+  public suspend fun listBreakGlass(request: ListBreakGlassRequest, headers: Headers = emptyMap()): ResponseMessage<ListBreakGlassResponse>
+
+  /**
+   *  Log in with a host's break-glass key now, straight from this host.
+   */
+  public suspend fun checkBreakGlass(request: CheckBreakGlassRequest, headers: Headers = emptyMap()): ResponseMessage<CheckBreakGlassResponse>
+
+  /**
+   *  Remove a host's break-glass key from the host and from this host.
+   */
+  public suspend fun removeBreakGlass(request: RemoveBreakGlassRequest, headers: Headers = emptyMap()): ResponseMessage<RemoveBreakGlassResponse>
+
+  /**
+   *  On the home: install or remove a paired host's break-glass public key on a knowledge host. Only an owned paired
+   *  host calls it, from its own AddBreakGlass or RemoveBreakGlass.
+   */
+  public suspend fun setBreakGlassKey(request: SetBreakGlassKeyRequest, headers: Headers = emptyMap()): ResponseMessage<SetBreakGlassKeyResponse>
+
+  /**
    *  Run a command as root on a knowledge host with its sudo password, which stays on the home host: the home's meshd
    *  opens the ssh connection and gives the password to sudo over it. Redacted output.
    */

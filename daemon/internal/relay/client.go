@@ -35,7 +35,7 @@ var (
 	ErrBusy = errors.New("relay busy")
 )
 
-// DialRelayTCP opens a raw TCP connection to relayTCPAddr, completes the MESH1 preamble, and upgrades the
+// DialRelayTCP opens a raw TCP connection to relayTCPAddr, completes the MESH2 preamble, and upgrades the
 // socket to end-to-end TLS pinned to certFingerprint.
 func DialRelayTCP(ctx context.Context, relayTCPAddr, hostID, clientToken, certFingerprint string, nextProtos ...string) (net.Conn, error) {
 	tlsCfg, err := tlsutil.PinnedConfig(certFingerprint, nextProtos...)

@@ -5,6 +5,9 @@ package remote
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/url"
@@ -161,22 +164,41 @@ func unavailable(err error) bool {
 	return errors.As(err, &ce) && ce.Code() == connect.CodeUnavailable
 }
 
+// noAnswer reports a call that got no answer from the host: refused, unreachable, or cut before its reply.
+func noAnswer(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		return true
+	}
+	switch ce.Code() {
+	case connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeUnknown, connect.CodeCanceled:
+		return true
+	}
+	return false
+}
+
 // Redeem exchanges a pairing link's one-time token for the other host's device token, over the route the link
-// carried (no token is needed for it).
-func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
+// carried (no token is needed for it). redeemID is this host's secret for this link (RedeemID): with it, a call
+// whose reply was lost is retried over the relay, and the host answers the retry with a fresh token for the same
+// device. Without it (none given), only a route that refused outright is tried again.
+func Redeem(ctx context.Context, r Route, pairingToken, redeemID string) (*Agent, error) {
+	req := &v1.RedeemPairingRequest{Token: pairingToken, RedeemId: redeemID}
 	c, err := New(r, "", true)
 	if err == nil {
 		defer func() { c.HTTP.CloseIdleConnections() }()
 		hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		resp, rerr := c.Pairing.RedeemPairing(hctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+		resp, rerr := c.Pairing.RedeemPairing(hctx, connect.NewRequest(req))
 		cancel()
 		if rerr == nil {
 			return &Agent{Client: c, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
 				CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
 		}
-		if !unavailable(rerr) {
-			// Not retried: the request may have reached the host even with no reply, and a second redeem would
-			// burn the one-time token on a HOST token this client never received.
+		if !unavailable(rerr) && (redeemID == "" || !noAnswer(ctx, rerr)) {
+			// Not retried: without a redeem id the request may have reached the host even with no reply, and a
+			// second redeem would burn the one-time token on a HOST token this client never received.
 			return nil, rerr
 		}
 		err = rerr
@@ -189,14 +211,29 @@ func Redeem(ctx context.Context, r Route, pairingToken string) (*Agent, error) {
 		return nil, rerr
 	}
 	hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	resp, rerr := rc.Pairing.RedeemPairing(hctx, connect.NewRequest(&v1.RedeemPairingRequest{Token: pairingToken}))
+	resp, rerr := rc.Pairing.RedeemPairing(hctx, connect.NewRequest(req))
 	cancel()
 	rc.HTTP.CloseIdleConnections()
 	if rerr != nil {
+		// The host answered the relay's try with a refusal: the direct try's error says more (an Unknown there can be
+		// the host's own refusal, not a lost reply), unless that try never got an answer at all.
+		var first *connect.Error
+		if err != nil && !noAnswer(ctx, rerr) && errors.As(err, &first) && first.Code() == connect.CodeUnknown {
+			return nil, err
+		}
 		return nil, rerr
 	}
 	return &Agent{Client: rc, DeviceToken: resp.Msg.DeviceToken, HostID: resp.Msg.HostId, HostName: resp.Msg.HostName,
 		CertFingerprint: resp.Msg.CertFingerprint, Class: resp.Msg.Class}, nil
+}
+
+// RedeemID is the redeem id a client sends with a pairing link: hex(HMAC-SHA256(key, "agentmesh-redeem-v1\0" +
+// token)). The key is the client's own secret, so the id is the same on every retry of one link from that client and
+// nobody else, holding the link alone, can make it. The desktop and Android apps compute it the same way.
+func RedeemID(key []byte, pairingToken string) string {
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte("agentmesh-redeem-v1\x00" + pairingToken))
+	return hex.EncodeToString(m.Sum(nil))
 }
 
 // Agent is what a redeemed host link gives us: the other daemon's identity and the device token to act as it.

@@ -15,6 +15,10 @@ message RedeemPairingRequest {
   string token = 1;
   // Optional device name chosen by the app (for example "Pixel 9").
   string device_name = 2;
+  // A secret of this client's for this one link, the same on every retry of it (an HMAC of the token under a key the
+  // client keeps): a retry within the link's TTL whose reply was lost gets a fresh device token for the same device,
+  // the one it never received being replaced. Empty means the token is spent by the first call, as before.
+  string redeem_id = 3;
 }
 
 message RedeemPairingResponse {

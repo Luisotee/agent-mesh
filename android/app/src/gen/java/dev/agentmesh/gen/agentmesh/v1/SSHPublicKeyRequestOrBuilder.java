@@ -69,4 +69,14 @@ public interface SSHPublicKeyRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getKindBytes();
+
+  /**
+   * <pre>
+   * Use only this host's break-glass key (`mesh ssh --break-glass`): to try it while the home is up.
+   * </pre>
+   *
+   * <code>bool break_glass = 4 [json_name = "breakGlass"];</code>
+   * @return The breakGlass.
+   */
+  boolean getBreakGlass();
 }

@@ -191,7 +191,7 @@ func SecretPathsOf(dir string) []string {
 	}
 	p := statedir.Paths{Dir: dir}
 	var out []string
-	for _, s := range []string{p.SecretsKey(), p.SecretsRun(), p.Hosts()} {
+	for _, s := range []string{p.SecretsKey(), p.SecretsRun(), p.Hosts(), p.RedeemKey(), p.BreakGlass()} {
 		out = append(out, s)
 		// The real path too: a state dir reached through a link.
 		if real, err := filepath.EvalSymlinks(filepath.Dir(s)); err == nil {

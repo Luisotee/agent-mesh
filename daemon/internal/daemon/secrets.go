@@ -411,6 +411,8 @@ func (d *Daemon) SetSecret(ctx context.Context, req *connect.Request[v1.SetSecre
 		}
 		return connect.NewResponse(out), nil
 	}
+	// A new value for a key: the break-glass lines put in with the old one come off while it can still log in.
+	d.breakGlassBeforeSecretGone(ctx, name)
 	return d.storeSecret(ctx, r, m, name, kind, value)
 }
 
@@ -603,6 +605,8 @@ func (d *Daemon) DeleteSecret(ctx context.Context, req *connect.Request[v1.Delet
 	}
 	name := strings.TrimSpace(m.Name)
 	out := &v1.DeleteSecretResponse{Name: name}
+	// The break-glass lines put in with this key come off while it can still log in.
+	d.breakGlassBeforeSecretGone(ctx, name)
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceDeleteSecretProcedure, out, func(t *store.Tx) error {
 		ok, err := t.DeleteSecret(name)
 		if err != nil {
@@ -742,6 +746,7 @@ func (d *Daemon) SetSecretPolicy(ctx context.Context, req *connect.Request[v1.Se
 		return nil, err
 	}
 	out.Secret = secretView(d.store.Read(ctx), out.Secret)
+	d.breakGlassReconcileSoon() // a key confirmed for another host, or its kinds changed: its break-glass lines come off
 	return connect.NewResponse(out), nil
 }
 
