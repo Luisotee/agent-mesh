@@ -311,7 +311,12 @@ func (d *Daemon) settleHeld(ctx context.Context, r store.Reader, id string) {
 	}
 	named := strings.Split(h.After, ",") // a row from before several tasks held one id
 	for _, id := range named {
-		if after, err := r.MessageByID(id); err == nil {
+		after, err := r.MessageByID(id)
+		if errors.Is(err, store.ErrNotFound) { // its agent was deleted (`DeleteAgent`), and the task with it
+			d.endHeld(ctx, h, "the task it waited for ("+id+") is gone, so no done can come", false)
+			return
+		}
+		if err == nil {
 			if _, err := r.GetAgent(after.ToId); errors.Is(err, store.ErrNotFound) {
 				d.endHeld(ctx, h, "the agent that had the task it waited for ("+id+") is gone, so no done can come", false)
 				return

@@ -212,6 +212,13 @@ func (d *Daemon) DeleteAgent(ctx context.Context, req *connect.Request[v1.Delete
 		mu.Lock()
 		defer mu.Unlock()
 	}
+	// Read again under the locks: a resume or a spawn that landed before them is seen now, on the agent itself too.
+	if a, err = d.store.Read(ctx).GetAgent(a.Id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, notFound("no agent %q", req.Msg.Agent)
+		}
+		return nil, err
+	}
 	if tree, err = d.agentTree(d.store.Read(ctx), a); err != nil { // an agent started meanwhile, or one that came back
 		return nil, err
 	}
@@ -225,7 +232,11 @@ func (d *Daemon) DeleteAgent(ctx context.Context, req *connect.Request[v1.Delete
 		}
 	}
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceDeleteAgentProcedure, out, func(tx *store.Tx) error {
-		cur, err := d.agentTree(tx.Reader, a)
+		self, err := tx.GetAgent(a.Id)
+		if err != nil {
+			return err
+		}
+		cur, err := d.agentTree(tx.Reader, self)
 		if err != nil {
 			return err
 		}
