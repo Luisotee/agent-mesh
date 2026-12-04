@@ -783,9 +783,15 @@ func (d *Daemon) hkLegacy(ctx context.Context, apply bool) []*v1.HousekeepingIte
 				items = append(items, keepItem("legacy", p, size, why))
 				continue
 			}
-			checkouts := findCheckouts(ctx, p)
+			checkouts, deeper := findCheckouts(ctx, p)
 			why := ""
+			if deeper {
+				why = "it holds folders too deep to be sure no checkout with work is in it"
+			}
 			for _, c := range checkouts {
+				if why != "" {
+					break
+				}
 				if w := checkoutWork(ctx, c); w != "" {
 					why = filepath.Base(c) + ": " + w
 					break
@@ -817,27 +823,29 @@ func legacyInUse(p string, inUse []string) string {
 	return ""
 }
 
-// findCheckouts lists the git checkouts (a folder with `.git`) in a folder, to a depth of four, without looking inside them.
-func findCheckouts(ctx context.Context, root string) []string {
-	var out []string
+// findCheckouts lists the git checkouts (a folder with `.git`) in a folder, to a depth of six, without looking inside them or into
+// `node_modules`. deeper says a folder lies below that depth, so a checkout there was not looked for: the caller keeps the folder.
+func findCheckouts(ctx context.Context, root string) (out []string, deeper bool) {
 	rootDepth := strings.Count(filepath.Clean(root), string(filepath.Separator))
 	_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
 		if err != nil || ctx.Err() != nil {
+			deeper = true // unreadable: not known to be free of work
 			return filepath.SkipDir
 		}
-		if !e.IsDir() || e.Type()&fs.ModeSymlink != 0 {
+		if !e.IsDir() || e.Type()&fs.ModeSymlink != 0 || e.Name() == "node_modules" {
 			return nil
-		}
-		if strings.Count(p, string(filepath.Separator))-rootDepth > 4 {
-			return filepath.SkipDir
 		}
 		if pathExists(filepath.Join(p, ".git")) {
 			out = append(out, p)
 			return filepath.SkipDir
 		}
+		if strings.Count(p, string(filepath.Separator))-rootDepth >= 6 {
+			deeper = true
+			return filepath.SkipDir
+		}
 		return nil
 	})
-	return out
+	return out, deeper
 }
 
 // removeLegacy removes a legacy child. A linked worktree goes through its repository (`git worktree remove`, unforced) so no
@@ -880,7 +888,6 @@ func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest])
 	add("database backups", d.paths.DB()+".bak-v*", "one per schema migration; the newest two and the last `housekeeping.db_backup_keep_days` days are kept", false, globSize(ctx, d.paths.DB()+".bak-v*"))
 	add("agents", filepath.Join(state, "agents"), "a folder per agent: an OpenCode config copy and a token; trimmed once the agent is retired (`housekeeping.agent_dir_trim_hours`)", false, cachedSize(ctx, filepath.Join(state, "agents")))
 	add("runs", filepath.Join(state, "runs"), "each run's plans, reports, attachments; goes with the run when it is deleted (`housekeeping.prune_ended_runs_days`)", false, cachedSize(ctx, filepath.Join(state, "runs")))
-	add("worktrees", d.worktrees(), "a worktree per agent; retired agents' go after `retired.archive_after_hours`, a closed run's after `housekeeping.closed_run_worktree_hours`, idle ones lose their dependency folders (`housekeeping.deps_idle_days`)", false, cachedSize(ctx, d.worktrees()))
 	r := d.store.Read(ctx)
 	if peers, err := r.ListPeers(""); err == nil {
 		var n int64
@@ -929,11 +936,15 @@ func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest])
 			out.Runs = append(out.Runs, dr)
 		}
 	}
+	// The worktrees part adds up the runs (each sized once) and the peers' folder.
+	worktrees := cachedSize(ctx, filepath.Join(d.worktrees(), "peers"))
+	for _, dr := range out.Runs {
+		worktrees += dr.Bytes
+	}
+	add("worktrees", d.worktrees(), "a worktree per agent; retired agents' go after `retired.archive_after_hours`, a closed run's after `housekeeping.closed_run_worktree_hours`, idle ones lose their dependency folders (`housekeeping.deps_idle_days`)", false, worktrees)
 	sort.Slice(out.Runs, func(i, j int) bool { return out.Runs[i].Bytes > out.Runs[j].Bytes })
 	sort.SliceStable(out.Parts, func(i, j int) bool { return out.Parts[i].Bytes > out.Parts[j].Bytes })
 	if req.Msg.Plan {
-		hkMu.Lock()
-		defer hkMu.Unlock()
 		for _, rule := range d.housekeepingRules() {
 			out.Items = append(out.Items, rule.run(ctx, false)...)
 		}
