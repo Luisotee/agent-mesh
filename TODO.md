@@ -92,6 +92,8 @@ herdr and the terminal workflow are replaced by a daemon per host plus desktop a
 - [ ] Workers on other hosts: a daemon on a second host (a VPS), reached through the same routes.
 - [ ] Messages between runs across hosts: `mesh send` across runs is for agents of one host (`daemon/README.md`, "Messages between runs"); an agent of another host is reached only through its run's own mirrors. Reaching an agent of another run on a paired owned host needs the sending host to vouch for who sent it (the way a forwarded knowledge change carries its `by`) and the receiving host to apply its own cross-run rules to that sender, not the bridge root's identity.
 - [ ] The rest of `docs/apps.md`'s feature list: the apps' schedule screens were removed on 2026-12-01 (the API and CLI stay); usage screens (the git, PR and CI review features and the web client are deferred, above).
+- [ ] Feature parity between Claude Code, Antigravity (agy) and OpenCode, per the README's "Supported agent CLIs" table (the user, 2026-12-04: "there is no reason for us to not have feature parity between agy, claude and opencode"): OpenCode leading a run (root), `/delegate` from an OpenCode session, `mesh adopt` for agy and OpenCode sessions. Update the README's table and the "Use it" install step when each lands.
+- [ ] Remove the apps' usage and quota window (desktop and Android) in the future (the user: "Quota windows screenshot sucks. That whole window should go away in the future, I never use it."): first check what the footer bars and other screens depend on, and keep the footer bars. `mesh usage` / `mesh cost` and the reserve stay.
 
 **Orchestration ideas from them**
 
