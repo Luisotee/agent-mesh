@@ -3,7 +3,7 @@
 <h3 align="center">Run, watch and steer coding agents across your repos and machines.<br>From the desktop, your phone or the CLI.</h3>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: PolyForm Noncommercial" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue.svg"></a>
   <img alt="Daemon runs on Linux and WSL" src="https://img.shields.io/badge/daemon-Linux%20%7C%20WSL-555.svg">
   <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-supported-2ea44f.svg">
   <img alt="Antigravity" src="https://img.shields.io/badge/Antigravity-supported-2ea44f.svg">
@@ -93,7 +93,6 @@ Each line links to its doc.
 | Schedules and event triggers | ✅ | ✅ | ✅ | cron | ✅ | ❌ | ❌ |
 | Built-in browser, inline diff comments | ❌ | ✅ | ✅ | — | ✅ | ✅ | — |
 | Tickets in (Linear, GitHub, Jira) | ❌ | — | ✅ | ✅ | ✅ | ✅ | — |
-| Free for commercial use | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 For the others, ✅ was found in the project's repo and ❌ was not found there (December 2026: read and searched, not run); — was not checked. For agent-mesh, ❌ is a gap we know. Vibe Kanban is sunsetting; Gas Town's mac and Windows desktop story is a terminal and a web dashboard. [How the table was made, and what each project is](docs/compare.md).
 
@@ -156,4 +155,4 @@ A GitHub Copilot CLI adapter exists but stays out of the automatic picks until i
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE): free for personal use, hobby projects, research, charities, schools and public bodies. Any commercial use, including inside a company, needs a commercial licence: contact [@Luisotee](https://github.com/Luisotee). The LICENSE text governs; commits up to f73ee32 (2026-11-25) remain under the MIT License.
+[Apache License 2.0](LICENSE): free to use, change and share, commercially too. Commits up to f73ee32 (2026-11-25) were under the MIT License, and those up to 2026-12-04 under PolyForm Noncommercial 1.0.0; the author relicensed all of it under Apache 2.0.
