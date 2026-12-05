@@ -67,8 +67,6 @@ import dev.agentmesh.gen.agentmesh.v1.RequestBacklogStartRequest
 import dev.agentmesh.gen.agentmesh.v1.ResumeAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.RetireAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.Run
-import dev.agentmesh.gen.agentmesh.v1.SetReserveRequest
-import dev.agentmesh.gen.agentmesh.v1.SetReserveResponse
 import dev.agentmesh.gen.agentmesh.v1.StopAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteRunRequest
 import dev.agentmesh.gen.agentmesh.v1.StopRunRequest
@@ -87,8 +85,6 @@ import dev.agentmesh.gen.agentmesh.v1.GetCostRequest
 import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.GetRunOverviewRequest
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
-import dev.agentmesh.gen.agentmesh.v1.DiskRequest
-import dev.agentmesh.gen.agentmesh.v1.DiskResponse
 import dev.agentmesh.gen.agentmesh.v1.GetUsageRequest
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.HoldPullRequestRequest
@@ -165,12 +161,12 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf",
-    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "disk", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "checkModels", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
-    "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "setReserve", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
+    "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
     "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
 
@@ -366,8 +362,6 @@ interface MeshApi {
 
     suspend fun getUsage(refresh: Boolean = false): GetUsageResponse
 
-    /** What agent-mesh keeps on the host's disk, by part (`mesh disk`). Sizing folders takes a few seconds the first time. */
-    suspend fun disk(): DiskResponse = error("not implemented")
 
     /**
      * The mode (`budget`, `balanced`, `quality`) of a run or a project, as the host resolves it. [mode] is one of those,
@@ -384,8 +378,6 @@ interface MeshApi {
     /** Asks the lead to start a held piece of work now; the item as recorded (with when it was asked). */
     suspend fun requestBacklogStart(id: String): BacklogItem = BacklogItem.getDefaultInstance()
 
-    /** Whether the run may go past the quota reserve: [mode] `on` holds it to the reserve, `off` lets it past, empty reads where it stands. */
-    suspend fun setReserve(runId: String, mode: String = ""): SetReserveResponse = SetReserveResponse.getDefaultInstance()
 
     /** The plugins the host loads: built-in and installed. */
     suspend fun listPlugins(): List<Plugin> = emptyList()
@@ -695,7 +687,6 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
 
     override suspend fun getUsage(refresh: Boolean): GetUsageResponse = service.getUsage(GetUsageRequest.newBuilder().setRefresh(refresh).build()).ok()
 
-    override suspend fun disk(): DiskResponse = service.disk(DiskRequest.newBuilder().build()).ok()
 
     override suspend fun setMode(mode: String, runId: String, repo: String): SetModeResponse =
         service.setMode(SetModeRequest.newBuilder().setMeta(newMeta()).setMode(mode).setRunId(runId).setRepo(repo).build()).ok()
@@ -741,8 +732,6 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun requestBacklogStart(id: String): BacklogItem =
         service.requestBacklogStart(RequestBacklogStartRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok().item
 
-    override suspend fun setReserve(runId: String, mode: String): SetReserveResponse =
-        service.setReserve(SetReserveRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setMode(mode).build()).ok()
 
     override suspend fun listPlugins(): List<Plugin> = service.listPlugins(ListPluginsRequest.getDefaultInstance()).ok().pluginsList
 

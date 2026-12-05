@@ -405,11 +405,11 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			since := ps.since
 			d.rt.openCode.mu.Unlock()
 			if quiet {
-				var notBefore time.Time
-				if a.CreatedAt != nil {
-					notBefore = a.CreatedAt.AsTime()
+				var tmStarted time.Time
+				if tm.StartedAt != nil {
+					tmStarted = tm.StartedAt.AsTime()
 				}
-				if info, err := opencode.InspectSession(oc.DBPath(d.agentEnv(a, "")), a.SessionId, a.Worktree, a.Repo, a.Model, since, notBefore); err == nil {
+				if info, err := opencode.InspectSession(oc.DBPath(d.agentEnv(a, "")), a.SessionId, a.Worktree, a.Repo, a.Model, since, sessionNotBefore(a, tmStarted)); err == nil {
 					d.openCodeStalled(ctx, a, info)
 				}
 			}
@@ -418,16 +418,17 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 		since, prevMsgID, prevMsgStatus := ps.since, ps.lastMsgID, ps.lastMsgStatus
 		d.rt.openCode.mu.Unlock()
 
-		var notBefore time.Time
-		if a.CreatedAt != nil {
-			notBefore = a.CreatedAt.AsTime()
+		var tmStarted time.Time
+		if tm.StartedAt != nil {
+			tmStarted = tm.StartedAt.AsTime()
 		}
+		notBefore := sessionNotBefore(a, tmStarted)
 		dbPath := oc.DBPath(d.agentEnv(a, ""))
 		info, dbErr := opencode.InspectSession(dbPath, a.SessionId, a.Worktree, a.Repo, a.Model, since, notBefore)
 
 		now := d.now()
 		var events []*adapterv1.AgentEvent
-		if dbErr == nil && info.SessionID != "" && a.SessionId == "" {
+		if dbErr == nil && info.SessionID != "" && a.SessionId == "" && !isStaleResetSession(a, info.SessionID) {
 			events = append(events, &adapterv1.AgentEvent{
 				Time: timestamppb.New(now),
 				Kind: &adapterv1.AgentEvent_SessionStarted{

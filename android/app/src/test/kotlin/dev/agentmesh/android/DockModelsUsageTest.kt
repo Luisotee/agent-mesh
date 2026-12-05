@@ -1,6 +1,5 @@
 package dev.agentmesh.android
 
-import dev.agentmesh.android.derive.COST_WINDOWS
 import dev.agentmesh.android.derive.DockHost
 import dev.agentmesh.android.derive.QuotaLine
 import dev.agentmesh.android.derive.quotaWorst
@@ -8,7 +7,6 @@ import dev.agentmesh.android.derive.dockTilesAcross
 import dev.agentmesh.android.derive.activityAgo
 import dev.agentmesh.android.derive.ago
 import dev.agentmesh.android.derive.sentAgo
-import dev.agentmesh.android.derive.costView
 import dev.agentmesh.android.derive.dockTiles
 import dev.agentmesh.android.derive.currentFamily
 import dev.agentmesh.android.derive.familiesOf
@@ -142,21 +140,6 @@ class DockModelsUsageTest {
 
     @Test fun `token counts the way mesh cost writes them`() {
         assertEquals("999", tokens(999)); assertEquals("340k", tokens(340_000)); assertEquals("1.2M", tokens(1_200_000)); assertEquals("1.0M", tokens(999_600))
-    }
-
-    @Test fun `the cost view leads with tokens and keeps the dollars beside them`() {
-        val r = GetCostResponse.newBuilder().setScope("since 7d").setPricesAsOf("2026-11-01").setUsd(4.5).setTotalTokens(12_300_000).setTotalRead(40_000_000).setResets(2)
-            .addClis(CliCost.newBuilder().setCli("claude").setCalls(40).setInput(1_000_000).setW1(2_000_000).setW5(300_000).setOutput(500_000).setRead(40_000_000).setTotal(3_800_000).setBasis("exact").setUsd(4.5))
-            .build()
-        val v = costView(r)
-        assertEquals("12.3M tokens", v.tokens)
-        assertEquals("input 1.0M, cache write 2.3M, output 500k; cache reads 40.0M apart", v.breakdown)
-        assertEquals("≈ $4.50", v.usd)
-        assertEquals(listOf("claude" to "exact"), v.bases)
-        val row = v.sections.single().rows.single()
-        assertEquals("claude · 40 calls", row.name); assertEquals("3.8M", row.tokens); assertEquals("≈ $4.50", row.usd)
-        assertEquals(listOf("Root resets: 2"), v.notes)
-        assertEquals(listOf("24h", "7d", "30d"), COST_WINDOWS.map { it.first })
     }
 
     @Test fun `an agent that has done nothing has no age, whatever the clocks say`() {

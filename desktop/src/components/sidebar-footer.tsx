@@ -32,7 +32,7 @@ export function SidebarFooter() {
   const [removing, setRemoving] = useState<HostRuntime>()
   const fixed = app.api.hosts.fixed
   const many = hosts.length > 1
-  // One way to each thing: the gear opens the settings and the quota opens Usage and cost; a new lead starts from a tab's
+  // One way to each thing: the gear opens the settings; a new lead starts from a tab's
   // + or a project's menu. The Hosts menu is for the hosts themselves (and each one's settings when there are several).
   const hostEntries: MenuEntry[] = [
     ...(many ? hosts.map((h) => ({ label: `${h.info.name}: settings`, onSelect: () => { pickHost(app, h.info.id); app.openSettings(true) } })) : []),
@@ -63,7 +63,7 @@ export function SidebarFooter() {
   )
 }
 
-/** "wsl, daemon 0.9.1, you are Desktop": which host the settings, usage and pairing screens are of. */
+/** "wsl, daemon 0.9.1, you are Desktop": which host the settings and pairing screens are of. */
 function HostLine({ host }: { host: HostRuntime }) {
   const c = useHostState(host, (s) => s.conn)
   return (
@@ -71,20 +71,6 @@ function HostLine({ host }: { host: HostRuntime }) {
       {c.kind === 'ready' ? `${host.info.name}, daemon ${c.hello.version}${c.hello.actor?.name ? `, you are ${c.hello.actor.name}` : ''}` : `${host.info.name}, ${c.kind}`}
     </span>
   )
-}
-
-/** Opens a host's Usage and cost, or closes it when it is the one showing. */
-function toggleUsage(app: ReturnType<typeof useApp>, hostId: string) {
-  const st = app.store.getState()
-  if (st.usageOpen && st.hostId === hostId) return app.openUsage(false)
-  pickHost(app, hostId)
-  app.openUsage(true)
-}
-
-/** Opens a host's Usage and cost (and makes it the host the screens are of). */
-export function showUsage(app: ReturnType<typeof useApp>, hostId: string) {
-  pickHost(app, hostId)
-  app.openUsage(true)
 }
 
 /** Makes a host the one the host screens are of; the open agent stays open when it is that host's. */
@@ -123,14 +109,12 @@ function resetWords(l: QuotaLine): string {
  * weekly window, each with its own percent, the weekly one always in the second column (a provider with no five-hour window
  * leaves the first empty). A tick on a bar is the reserve line, where the host starts nothing new (`quota_stop`, `quota_stop_weekly`);
  * a window with no reserve has no tick. Amber says the host sees the window running ahead of its pace, red that it is near the reserve. Every window, its reset and the reserve are in the row's tip (and each bar's value text, for a
- * screen reader); a click opens Usage and cost.
+ * screen reader).
  */
 function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
-  const app = useApp()
   const up = useHostState(host, (s) => s.conn.kind === 'ready')
   const usage = usePolled(() => getUsage(host.client), host.info.id, 60_000, up)
   const q = useMemo(() => (usage.value ? quotaSections(usage.value) : undefined), [usage.value])
-  // A host with no reading (no Claude account, no agy, a failed or slow read) still has its Usage and cost screen: the way in stays.
   // The first reading can take a while (agy's is read from its CLI): bars in its place, so the footer does not jump when it lands.
   if (!q && !usage.error) {
     return up ? (
@@ -142,20 +126,9 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
       </div>
     ) : null
   }
-  if (!q || q.sections.length === 0) {
-    return (
-      <Button type="button" size="sm" variant="ghost" className="mb-1 h-6 w-full justify-start px-1.5 text-xs text-muted-foreground" aria-label={`Quota${many ? ` of ${host.info.name}` : ''}: open usage and cost`} onClick={() => toggleUsage(app, host.info.id)}>
-        Usage and cost
-      </Button>
-    )
-  }
+  if (!q || q.sections.length === 0) return null
   return (
-    <button
-      type="button"
-      aria-label={`Quota${many ? ` of ${host.info.name}` : ''}: open usage and cost`}
-      onClick={() => toggleUsage(app, host.info.id)}
-      className="mb-1 flex w-full flex-col gap-1 rounded-md px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-    >
+    <div className="mb-1 flex w-full flex-col gap-1 px-1.5 py-1">
       {many && <span className="text-xs font-medium text-muted-foreground">{host.info.name}</span>}
       <ul aria-label="Quota" className="flex flex-col gap-1">
         {q.sections.map((s) => {
@@ -175,7 +148,7 @@ function HostQuota({ host, many }: { host: HostRuntime; many: boolean }) {
           )
         })}
       </ul>
-    </button>
+    </div>
   )
 }
 

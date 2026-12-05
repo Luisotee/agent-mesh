@@ -25,7 +25,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * The calls of the chat, the dock, the buckets and the usage screen against a real meshd (the fake `claude` in its
+ * The calls of the chat, the dock, the buckets and the quota against a real meshd (the fake `claude` in its
  * PTYs, an isolated HOME and state dir, no real CLI, no network): the generated client and the host agree on the wire.
  * `CheckModels` is not called: it asks the CLIs the host has for their models.
  */
