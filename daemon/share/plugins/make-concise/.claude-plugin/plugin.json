@@ -6,6 +6,6 @@
   },
   "homepage": "https://github.com/Luisotee/agent-mesh",
   "repository": "https://github.com/Luisotee/agent-mesh",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "Apache-2.0",
   "keywords": ["rules", "documentation", "claude-md", "agents-md"]
 }

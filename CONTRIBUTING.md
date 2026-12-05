@@ -26,7 +26,7 @@ Do not run a real `claude`, `agy`, Copilot or OpenCode from a test: the suites u
 
 ## Changes and PRs
 
-- **License:** contributions are under [PolyForm Noncommercial 1.0.0](LICENSE), like the repo. Commercial use needs a separate license (see the README).
+- **License:** contributions are under the [Apache License 2.0](LICENSE), like the repo.
 - **Find work:** open tasks are in [`TODO.md`](TODO.md), one short line each; whoever takes one works out its details. Bugs go in issues (a template asks for what is needed). Tick or remove the `TODO.md` line you land, reword it when its scope changes, and add a line for a follow-up you found but did not do.
 - **Ask before a big change:** put a proposal in the PR body first (or open a draft PR) for a new mechanism, a schema break, or anything touching the daemon's supervision, delivery or review flow.
 - Branch off `main`, one topic per branch. A PR that depends on another says so and is stacked on it.
