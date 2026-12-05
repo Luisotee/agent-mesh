@@ -175,7 +175,6 @@ export interface AppState extends WorkspaceState {
   settingsQuery: string
   /** A queued prompt taken back to edit, for its agent's composer to take (and clear). */
   composerFill?: { agentId: string; text: string; /** Images to put back in its strip (a rewound prompt's), by host path. */ images?: string[] }
-  /** The main pane shows the host's quota usage and spend. */
   /** The tab being dragged (not kept: it only shows the edges a tab can be dropped on). */
   dragTab?: TabRef
   /** Views an agent or the CLI asked the app to show, waiting for the user to open or dismiss them (the toasts). */
