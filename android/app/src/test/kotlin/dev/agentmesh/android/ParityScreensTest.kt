@@ -34,7 +34,6 @@ import dev.agentmesh.android.ui.AllHostsDockScreen
 import dev.agentmesh.android.ui.HomeScreen
 import dev.agentmesh.android.ui.rememberSidebar
 import dev.agentmesh.android.ui.LocalContainer
-import dev.agentmesh.android.ui.UsageScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
 import dev.agentmesh.android.ui.settings.PluginsScreen
 import dev.agentmesh.gen.agentmesh.v1.Actor
@@ -361,72 +360,8 @@ class ParityScreensTest {
         compose.onAllNodesWithTag("hold").assertCountEquals0()
     }
 
-    // ── Usage and cost ──
+    // ── Quota ──
 
-    @Test fun `usage shows the quota bars against the reserve, and the spend with tokens first`() {
-        api = RecordingApi().apply {
-            usage = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10).setClaude(
-                ClaudeUsage.newBuilder().addAtReserve("five-hour window")
-                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("five_hour").setLabel("five-hour window").setUsed(93.0))
-                    .addWindows(ClaudeUsageWindow.newBuilder().setKey("seven_day").setLabel("seven-day window").setUsed(40.0)),
-            ).build()
-            cost = GetCostResponse.newBuilder().setScope("since 7d").setUsd(4.5).setTotalTokens(12_300_000).setTotalRead(40_000_000)
-                .addClis(CliCost.newBuilder().setCli("claude").setCalls(40).setInput(1_000_000).setOutput(500_000).setTotal(3_800_000).setBasis("exact").setUsd(4.5)).build()
-        }
-        NotificationsTest.api = api
-        val rt = host(worker)
-        show { UsageScreen(rt, {}, quotaEveryMs = 300) }
-        waitForTag("quota-warning")
-        compose.onNodeWithText("At the reserve: Claude five-hour window").assertIsDisplayed()
-        compose.onAllNodesWithTag("quota-bar").assertCountEquals(2)
-        waitForTag("cost-tokens")
-        compose.onNodeWithText("12.3M tokens").assertIsDisplayed()
-        compose.onNodeWithTag("cost-usd").assertIsDisplayed()
-        assertEquals(listOf("" to "7d"), api.costCalls.toList())
-        // Another span, then Refresh asks the host to read the quotas again.
-        compose.onNodeWithTag("span-24h").performClick()
-        compose.waitUntil(5_000) { api.costCalls.size >= 2 }
-        assertEquals("" to "24h", api.costCalls.last())
-        compose.onNodeWithTag("refresh").performClick()
-        compose.waitUntil(5_000) { true in api.usageCalls }
-        // The timed reads after it don't force the host's cache again.
-        compose.waitUntil(5_000) { api.usageCalls.size >= 4 }
-        assertEquals(1, api.usageCalls.snapshot().count { it })
-    }
-
-    @Test fun `usage says where each open run stands on the quota reserve and flips it`() {
-        api = RecordingApi()
-        NotificationsTest.api = api
-        val rt = host(worker, runs = listOf(run("r1", "Fix the typo")))
-        show { UsageScreen(rt, onBack = {}) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("reserve-summary").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("reserve on: new tasks stop at claude 80%/90%").assertExists()
-        compose.onNodeWithTag("reserve-flip").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("reserve off: new tasks allowed past the plan reserves").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(listOf("reserve r1 off"), api.lifecycle.toList())
-        compose.onNodeWithText("Hold to the reserve").assertExists()
-    }
-
-    @Test fun `a read-only device gets no quota reserve block on usage`() {
-        api = RecordingApi()
-        NotificationsTest.api = api
-        val rt = host(worker, actor = ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE)
-        show { UsageScreen(rt, onBack = {}) }
-        waitForTag("cost-tokens")
-        compose.onAllNodesWithText("Quota reserve").assertCountEquals(0)
-    }
-
-    @Test fun `the spend of one run is asked for by its id`() {
-        api = RecordingApi()
-        NotificationsTest.api = api
-        val rt = host(worker)
-        show { UsageScreen(rt, onBack = {}) }
-        waitForTag("cost-tokens")
-        compose.onNodeWithTag("span-run").performClick()
-        // The run's title is also on its quota reserve row: the menu item is the clickable one.
-        compose.onNode(hasText("Fix the typo") and hasClickAction()).performClick()
-        compose.waitUntil(5_000) { api.costCalls.snapshot().any { it.first == "r1" } }
-    }
 
     // ── Settings ──
 
@@ -622,37 +557,6 @@ class ParityScreensTest {
         compose.onAllNodesWithText("Approve").assertCountEquals(0)
     }
 
-    @Test fun `a forced quota read happens once per press, not again after a reconnect`() {
-        api = RecordingApi()
-        NotificationsTest.api = api
-        val rt = host(worker)
-        show { UsageScreen(rt, onBack = {}, quotaEveryMs = 60_000) }
-        waitForTag("refresh")
-        compose.waitUntil(5_000) { api.usageCalls.isNotEmpty() }
-        compose.onNodeWithTag("refresh").performClick()
-        compose.waitUntil(5_000) { true in api.usageCalls }
-        assertEquals(1, api.usageCalls.snapshot().count { it })
-        val before = api.usageCalls.size
-        // The connection drops and returns: the quota is read again, without forcing the host's cache.
-        rt.onState(ConnState.Reconnecting(1, System.currentTimeMillis() + 60_000, "gone"))
-        compose.waitForIdle()
-        rt.onState(ConnState.Ready(HelloResponse.getDefaultInstance()))
-        compose.waitUntil(5_000) { api.usageCalls.size > before }
-        assertEquals(1, api.usageCalls.snapshot().count { it })
-    }
-
-    @Test fun `a spend error doesn't outlive the span it was for, and the per-agent table can be asked for`() {
-        api = RecordingApi().apply { failCost = ApiException(Code.UNAVAILABLE, "[unavailable] gh missing") }
-        NotificationsTest.api = api
-        val rt = host(worker)
-        show { UsageScreen(rt, onBack = {}) }
-        waitForTag("cost-error")
-        api.failCost = null
-        compose.onNodeWithTag("span-24h").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("cost-error").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithTag("per-agent").performClick()
-        compose.waitUntil(5_000) { true in api.costAgents }
-    }
     @Test fun `the pull requests are open first, then the merged and closed ones in a fold, with checks as icons`() {
         api = RecordingApi().apply {
             transcript = { _, _, _ -> page(emptyList()) }

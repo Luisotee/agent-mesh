@@ -26,7 +26,7 @@ import { VendorIcon } from './vendor-icon'
 /**
  * The run's part of the side panel, in a few lines: what it is doing now, which mode it runs in (and the project's), and
  * what it cost each subscription by role, the work the lead holds for later, and what the lead decided (read-only).
- * (Whether the run may pass the quota reserve is on Usage and cost.) Everything is the host's (`GetRunOverview`,
+ * Everything is the host's (`GetRunOverview`,
  * `SetMode`, `GetCost`, `ListBacklog`), read again when the run's events move it, never on a timer.
  */
 export function RunPanel({ host, runId, repo, openId }: { host: HostRuntime; runId: string; repo: string; openId?: string }) {

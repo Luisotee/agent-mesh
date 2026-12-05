@@ -26,7 +26,7 @@ const baseEnv = (): NodeJS.ProcessEnv => {
   return env
 }
 
-/** The rows the fake agy reports for `-p /usage` (what the usage screen shows in the e2e tests). */
+/** The rows the fake agy reports for `-p /usage` (what the footer's quota bars show in the e2e tests). */
 export const AGY_USAGE = ['Gemini 4 Neon\tNeon\t5%\t1h', 'Gemini and Claude models\tShared\t80%\t2h'].join('\n')
 
 /** Builds meshd, mesh-term, mesh, mesh-relay and the fake claude into `dir`. */
@@ -178,7 +178,7 @@ export function makeHost(bins: string, opts: HostOptions = {}): Host {
         ['--state', state, '--tcp', '127.0.0.1:0', '--max-lifetime', opts.maxLifetime ?? '10m', '--term-launch', 'detached',
           '--term-binary', path.join(bins, 'mesh-term'), '--mesh', path.join(bins, 'mesh'),
           '--cli', `claude=${claude}`, '--cli', `agy=${path.join(bins, 'agy')}`,
-          // What `agy -p /usage` prints, so the usage screen has rows and never runs a real agy.
+          // What `agy -p /usage` prints, so the quota bars have rows and never runs a real agy.
           '--agent-env', `FAKEAGY_USAGE=${opts.agyUsage ?? AGY_USAGE}`, '--worktrees', worktrees,
           ...(opts.listen ? ['--listen', opts.listen] : []),
           ...(opts.hostName ? ['--host-name', opts.hostName] : []),
