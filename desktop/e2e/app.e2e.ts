@@ -354,28 +354,3 @@ test('a repo is kept from free models by a switch in its project settings, opene
   await dialog.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click() // back to the agents
 })
-
-test('the usage and cost screen asks the host for what mesh usage and mesh cost print', async () => {
-  const { page } = app
-  // The shipped per-plan default leaves agy at 100 (only Claude is reserved): this test wants an agy reserve.
-  await host.client().setSetting({ key: 'quota_stop.agy', value: { kind: { case: 'numberValue', value: 90 } } })
-  await page.getByRole('button', { name: /^Quota.*open usage and cost/ }).click()
-  const panel = page.getByRole('region', { name: 'Usage' })
-  await panel.getByRole('heading', { name: /Usage and cost of local/ }).waitFor()
-  // A throwaway host has no Claude account (the screen says so), and the fake agy reports two quota rows, one nearly spent.
-  await panel.getByText(/Reserve: the host starts nothing new on a quota window once 90% of a five-hour one/).waitFor({ timeout: 30_000 })
-  await panel.getByText(/No reading/).waitFor()
-  await expect.poll(() => panel.getByRole('row', { name: /Neon/ }).innerText()).toContain('5% left')
-  await expect.poll(() => panel.getByRole('alert').innerText()).toContain('agy Gemini 4 Neon Neon')
-  // The same figures the host computes for the CLI: tokens first, the dollars beside them.
-  await panel.getByTestId('cost-total').waitFor({ timeout: 30_000 })
-  const cli = await host.client().getCost({ since: '7d' })
-  await expect.poll(() => panel.getByTestId('cost-total').innerText()).toContain('tokens')
-  await expect.poll(() => panel.getByTestId('cost-usd').innerText()).toContain(`≈ $${cli.usd.toFixed(2)}`)
-  await page.screenshot({ path: path.join(shots, 'usage.png') })
-
-  // A run is a scope of its own, named by its title.
-  await panel.getByRole('combobox', { name: 'Cost of' }).selectOption({ label: 'e2e run' })
-  await expect.poll(() => panel.getByTestId('cost-scope').innerText(), { timeout: 30_000 }).toContain('run ')
-  await page.getByRole('button', { name: /^Quota.*open usage and cost/ }).click() // back to the agents
-})

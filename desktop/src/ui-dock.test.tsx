@@ -404,8 +404,8 @@ describe('SidebarFooter', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Activity' })).not.toHaveTextContent('2'))
   })
 
-  it('shows one row per CLI from its fullest window, amber at the reserve, and opens Usage and cost on a click', async () => {
-    const { client, wrap, model } = fixture()
+  it('shows one row per CLI from its fullest window, amber at the reserve', async () => {
+    const { client, wrap } = fixture()
     const usage = create(GetUsageResponseSchema, {
       quotaStop: 90,
       minQuota: 10,
@@ -424,8 +424,6 @@ describe('SidebarFooter', () => {
     expect(screen.queryByText('Free models')).toBeNull()
     // The reserve (quota_stop 90) is a line on the bar.
     expect(screen.getAllByTestId('meter-mark').map((m) => m.style.left)).toEqual(['90%'])
-    await userEvent.click(screen.getByRole('button', { name: /Quota: open usage and cost/ }))
-    expect(model.store.getState().usageOpen).toBe(true)
   })
 
   it('lists every window of a CLI in the row\'s tip', async () => {
@@ -449,16 +447,17 @@ describe('SidebarFooter', () => {
     expect(screen.queryByRole('status', { name: 'Reading the quota' })).toBeNull()
   })
 
-  it('keeps the way into Usage and cost when the host has no quota reading, and says an agy reset as it can be read', async () => {
-    const { client, wrap, model } = fixture()
+  it('draws nothing for a host with no quota reading', async () => {
+    const { client, wrap } = fixture()
     Object.assign(client, { getUsage: vi.fn(async () => create(GetUsageResponseSchema, { quotaStop: 90 })) })
     render(wrap(<SidebarFooter />))
-    await userEvent.click(await screen.findByRole('button', { name: /Quota: open usage and cost/ }))
-    expect(model.store.getState().usageOpen).toBe(true)
+    await waitFor(() => expect(client.getUsage).toHaveBeenCalled())
+    expect(screen.queryByRole('meter')).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Reading the quota' })).toBeNull()
   })
 
-  it('says an agy reset as a span when it is one ("3h45m") and as given when it is a time, and keeps the way in when the read failed', async () => {
-    const { client, wrap, model } = fixture()
+  it('says an agy reset as a span when it is one ("3h45m") and as given when it is a time, and draws nothing when the read failed', async () => {
+    const { client, wrap } = fixture()
     Object.assign(client, { getUsage: vi.fn(async () => create(GetUsageResponseSchema, { quotaStop: 90, minQuota: 10, agyRows: [create(AgyUsageRowSchema, { group: 'Gemini 4 Neon', label: 'Neon', left: 40, resets: '3h45m' }), create(AgyUsageRowSchema, { group: 'Gemini 4 Neon', label: 'Neon', left: 70, resets: '12:00' })], agyTiers: [{ tier: 'strong', model: 'neon', hasLeft: true, left: 40, notes: [] }] })) })
     const { unmount } = render(wrap(<SidebarFooter />))
     // One bar, the fullest row (the 3h45m one, 60% used); both resets are in its value text.
@@ -469,8 +468,8 @@ describe('SidebarFooter', () => {
     unmount()
     Object.assign(client, { getUsage: vi.fn(async () => { throw new Error('[unimplemented] no such action') }) })
     render(wrap(<SidebarFooter />))
-    await userEvent.click(await screen.findByRole('button', { name: /Quota: open usage and cost/ }))
-    expect(model.store.getState().usageOpen).toBe(true)
+    await waitFor(() => expect(client.getUsage).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('meter')).toBeNull()
   })
 
   it('the quota bar tells a screen reader its window, reset and reserve', async () => {

@@ -207,7 +207,7 @@ class ProjectsTest {
             .setSplitReserves(true).setQuotaStopWeekly(70).setReviewsOnlyClaude(100).setReviewsOnlyAgy(100)
             .build()
         val sections = quotaSections(u)
-        // The Opus window is minor and off its reserve: it is left to Usage and cost.
+        // The Opus window is minor and off its reserve: it is left out of the footer.
         assertEquals(listOf("5h"), sections[0].lines.map { it.label })
         assertEquals(80, sections[0].lines.single().reserve)
         assertEquals(listOf("Pro"), sections[1].lines.map { it.label })

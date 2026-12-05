@@ -1,12 +1,11 @@
 package dev.agentmesh.android.derive
 
 import dev.agentmesh.android.store.toMillis
-import dev.agentmesh.gen.agentmesh.v1.GetCostResponse
 import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import java.util.Locale
 
 /**
- * What `mesh usage` and `mesh cost` show, as rows a screen draws (the desktop's `usage.ts`, with its rules). Nothing
+ * What `mesh usage` shows, as the rows of the drawer's quota footer (the desktop's `usage.ts`, with its rules). Nothing
  * here asks the host for anything.
  */
 class QuotaBar(
@@ -150,9 +149,6 @@ private fun poolLabel(pool: String): String {
     }
     return (listOf(name) + parts + whenText).filter { it.isNotEmpty() }.joinToString(" ")
 }
-
-/** "≈ 1.2M tokens" a percent, for a pool's row. */
-fun perPercent(n: Double) = "${tokens(Math.round(n))} tokens a percent"
 
 /** One bar of the drawer's quota footer: a line of a provider. */
 class QuotaLine(
@@ -327,90 +323,9 @@ private fun resetWords(text: String, nowMs: Long, dayAndTime: (Long) -> String):
     return if (Regex("^(\\d+\\s*[dhms][a-z]*\\s*)+$", RegexOption.IGNORE_CASE).matches(t)) "resets in $t" else "resets $t"
 }
 
-fun usd(v: Double): String = String.format(Locale.US, "$%.2f", v)
-
 /** Token counts the way `mesh cost` writes them: 1.2M, 340k. */
 fun tokens(n: Long): String {
     if (n < 1000) return n.toString()
     // The unit is chosen after rounding: 999_600 is 1.0M, not 1000k.
     return if (Math.round(n / 1e3) >= 1000) String.format(Locale.US, "%.1fM", n / 1e6) else "${Math.round(n / 1e3)}k"
 }
-
-/** One line of a cost table: the name, its total tokens first, how they split, and the dollars beside them. */
-class CostRow(val name: String, val tokens: String, val detail: String, val usd: String, val unit: String = "tokens")
-
-class CostSection(val title: String, val rows: List<CostRow>)
-
-class CostView(
-    /** "run abc123", "since 7d" and the like, as the host names what it measured. */
-    val scope: String,
-    /** The main figure: input + cache writes + output over every CLI, as "12.3M tokens". */
-    val tokens: String,
-    /** What the total holds, and the cache reads kept apart from it. */
-    val breakdown: String,
-    /** What the Claude sessions would cost at API prices ("≈ $4.51"): context beside the tokens, not the measure. */
-    val usd: String,
-    val pricesAsOf: String,
-    /** Per CLI, how far its counts can be trusted. */
-    val bases: List<Pair<String, String>>,
-    val sections: List<CostSection>,
-    /** Summary lines under the tables: reviews and root resets. */
-    val notes: List<String>,
-)
-
-private fun split(input: Long, write: Long, output: Long, read: Long) =
-    "input ${tokens(input)} · cache write ${tokens(write)} · output ${tokens(output)} · cache read ${tokens(read)}"
-
-private fun approx(v: Double) = "≈ ${usd(v)}"
-
-/** `mesh cost`'s tables for a phone: a row per CLI, kind, model and phase, agent; tokens first, dollars beside. */
-fun costView(r: GetCostResponse): CostView {
-    val sections = ArrayList<CostSection>()
-    if (r.clisCount > 0) sections.add(CostSection("By CLI", r.clisList.map { CostRow("${it.cli} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), approx(it.usd)) }))
-    if (r.kindsCount > 0) sections.add(CostSection("By kind", r.kindsList.map {
-        CostRow("${it.kind} · ${it.sessions} sessions, ${it.calls} calls", tokens(it.total), "${String.format(Locale.US, "%.1f", it.tokenShare)}% of tokens · ${split(it.input, it.w1 + it.w5, it.output, it.read)}", approx(it.usd))
-    }))
-    if (r.byModelCount > 0) sections.add(CostSection("By model and phase", r.byModelList.map {
-        val cost = if (it.providerUsd != 0.0 || it.model.startsWith("opencode-go/") || it.model.startsWith("opencode/")) {
-            val kind = when {
-                it.model.startsWith("opencode-go/") -> "Go"
-                it.providerUsd != 0.0 -> "paid"
-                else -> "free"
-            }
-            String.format(Locale.US, "%.2f (%s)", it.providerUsd, kind)
-        } else approx(it.usd)
-        CostRow("${it.model} · ${it.phase.ifEmpty { "-" }} · effort ${it.effort.ifEmpty { "-" }} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), cost)
-    }))
-    if (r.agentsCount > 0) sections.add(CostSection("By agent", r.agentsList.map {
-        val name = if (it.run.isNotEmpty() && !r.scope.startsWith("run ")) "${it.run}:${it.name}" else it.name
-        CostRow("$name · ${it.kind} · ${it.calls} calls", tokens(it.total), split(it.input, it.w1 + it.w5, it.output, it.read), "${approx(it.usd)} (plan ${String.format(Locale.US, "%.2f", it.planUsd)} / exec ${String.format(Locale.US, "%.2f", it.execUsd)})")
-    }))
-    if (r.verdictsCount > 0) sections.add(CostSection("Review findings by the root's verdict", r.verdictsList.map {
-        val agreed = if (it.hasAgreedPct) "${it.agreedPct}% agreed" else "no verdicts yet"
-        CostRow("${it.kind} · ${it.model} · ${it.tier} · effort ${it.effort.ifEmpty { "-" }}", it.reviews.toString(), "${it.findings} findings · $agreed · ${it.blocking} blocking", "", "reviews")
-    }))
-    val notes = ArrayList<String>()
-    val rev = r.reviews
-    if (rev.reviewedPrs > 0) {
-        val by = rev.byCliMap.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${trim(it.value)}" }
-        notes.add("Reviews: ${rev.reviewedPrs} PRs, ${trim(rev.reviewersPerPr)} reviewers per PR ($by)")
-    }
-    if (rev.prs > 0) notes.add("Claude reviews: ${rev.prs} PRs, ≈ ${usd(rev.usd)} at API prices (≈ ${usd(rev.usdPerPr)} per PR)")
-    if (r.resets > 0) notes.add("Root resets: ${r.resets}")
-    return CostView(
-        scope = r.scope,
-        tokens = "${tokens(r.totalTokens)} tokens",
-        breakdown = "input ${tokens(r.clisList.sumOf { it.input })}, cache write ${tokens(r.clisList.sumOf { it.w1 + it.w5 })}, output ${tokens(r.clisList.sumOf { it.output })}; cache reads ${tokens(r.totalRead)} apart",
-        usd = "≈ ${usd(r.usd)}",
-        pricesAsOf = r.pricesAsOf,
-        bases = r.clisList.map { it.cli to it.basis },
-        sections = sections,
-        notes = notes,
-    )
-}
-
-/** A number as `mesh cost` writes it: two decimals at most, no trailing zeros. */
-private fun trim(v: Double): String = String.format(Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
-
-/** The spans the cost view offers, besides one run: the host's `--since` and what the chip says. */
-val COST_WINDOWS = listOf("24h" to "Last 24 hours", "7d" to "Last 7 days", "30d" to "Last 30 days")

@@ -73,7 +73,7 @@ class SidebarTest {
 
     private val opened = mutableListOf<Triple<String, String, Tab>>()
     private val actions = SidebarActions(
-        openAgent = { h, ag, t -> opened += Triple(h, ag, t) }, home = {}, settings = {}, live = {}, usage = { opened += Triple("usage", it, Tab.Chat) },
+        openAgent = { h, ag, t -> opened += Triple(h, ag, t) }, home = {}, settings = {}, live = {},
         newLead = { _, _ -> }, addAgent = { _, _ -> }, addProject = {}, newAgent = { h, r, k -> newAgents += Triple(h, r, k) },
         openShell = { h, s -> shellsOpened += h to s }, newShell = { h, r, g -> shellsStarted += h to (if (g.isEmpty()) r else "group:$g") },
     )
@@ -247,7 +247,7 @@ class SidebarTest {
         compose.onNodeWithTag("host-offline").assertIsDisplayed()
     }
 
-    @Test fun `the quota footer is one meter per provider, its fullest window, every window in its description, and opens that host's usage`() {
+    @Test fun `the quota footer is one meter per provider, its fullest window, every window in its description`() {
         api = RecordingApi().apply {
             usage = GetUsageResponse.newBuilder().setQuotaStop(90).setMinQuota(10)
                 .setClaude(
@@ -269,8 +269,6 @@ class SidebarTest {
         compose.onNodeWithTag("quota-section-Claude", useUnmergedTree = true).assertContentDescriptionContains("5 h", substring = true).assertContentDescriptionContains("7 d", substring = true)
         compose.onNodeWithTag("quota-section-agy", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("agy", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("quota-wsl").performClick()
-        assertEquals(listOf(Triple("usage", rt.hostId, Tab.Chat)), opened)
     }
 
     @Test fun `home shows each live run as its lead with its workers counted, and what waits`() {
@@ -330,7 +328,7 @@ class SidebarTest {
         api = RecordingApi(); NotificationsTest.api = api
         host("wsl", listOf(run("r9", "Empty run")), emptyList())
         val added = mutableListOf<Pair<String, String>>()
-        val acts = SidebarActions({ _, _, _ -> }, {}, {}, {}, {}, { _, _ -> }, { h, r -> added += h to r }, {})
+        val acts = SidebarActions({ _, _, _ -> }, {}, {}, {}, { _, _ -> }, { h, r -> added += h to r }, {})
         compose.setContent {
             CompositionLocalProvider(LocalContainer provides container) {
                 AgentMeshTheme(theme) {

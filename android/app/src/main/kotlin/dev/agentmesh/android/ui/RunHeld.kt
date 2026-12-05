@@ -31,7 +31,6 @@ import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.BacklogItem
 import dev.agentmesh.gen.agentmesh.v1.RunDecision
-import dev.agentmesh.gen.agentmesh.v1.SetReserveResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -100,56 +99,6 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
         if (failed.isNotEmpty()) Text(failed, Modifier.testTag("backlog-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
     dropping?.let { a -> AgentActionDialog(runtime, a) { ok -> dropping = null; if (ok) again++ } }
-}
-
-/**
- * Whether one open run may go past the plans' quota reserve: the host's own summary of where it stands, and one button
- * to flip it. It sits on Usage and cost, one row per open run, not in the run's details.
- */
-@Composable
-fun ReserveRow(runtime: HostRuntime, runId: String, title: String) {
-    val state by runtime.state.collectAsStateWithLifecycleCompat()
-    val epoch = state.runEpoch[runId] ?: 0
-    var res by remember(runtime.hostId, runId) { mutableStateOf<SetReserveResponse?>(null) }
-    var error by remember(runtime.hostId, runId) { mutableStateOf("") }
-    var again by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(runtime.hostId, runId, epoch, again) {
-        try {
-            res = runtime.awaitApi().setReserve(runId)
-            error = ""
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = say(e)
-        }
-    }
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).testTag("run-reserve-$runId"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val r = res
-        if (r == null) {
-            if (error.isNotEmpty()) Text("Couldn't read the reserve: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            else SkeletonLines("Reading the reserve", lines = 1)
-            return@Column
-        }
-        Text(r.summary, Modifier.testTag("reserve-summary"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(
-            onClick = {
-                scope.launch {
-                    try {
-                        runtime.awaitApi().setReserve(runId, if (r.overReserve) "on" else "off")
-                        again++
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        error = say(e)
-                    }
-                }
-            },
-            modifier = Modifier.heightIn(min = 44.dp).testTag("reserve-flip"),
-        ) { Text(if (r.overReserve) "Hold to the reserve" else "Let past the reserve") }
-        if (error.isNotEmpty()) Text(error, Modifier.testTag("reserve-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    }
 }
 
 /** What the lead decided in the run and why: read-only (the lead records them; the user tells the lead), folded to one line until opened. */

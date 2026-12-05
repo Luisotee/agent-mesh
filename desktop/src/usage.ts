@@ -1,8 +1,7 @@
 import type { GetUsageResponse } from './gen/agentmesh/v1/mesh_pb'
-import type { GetCostResponse } from './gen/agentmesh/v1/report_pb'
 import type { Vendor } from './vendor'
 
-/** What `mesh usage` and `mesh cost` show, as rows the screen draws. Nothing here asks the host for anything. */
+/** What `mesh usage` shows, as the rows of the sidebar footer's quota bars. Nothing here asks the host for anything. */
 
 export interface QuotaBar {
   key: string
@@ -186,9 +185,6 @@ function poolLabel(pool: string): string {
   return [name, ...rest, when].filter(Boolean).join(' ')
 }
 
-/** "≈ 1.2M tokens" a percent, for a pool's row. */
-export const perPercent = (n: number) => `${tokens(Math.round(n))} tokens a percent`
-
 /** One bar of the footer's quota: a window of a provider. */
 export interface QuotaLine {
   /** What the bar says: "5h", "7d", an agy row's name. */
@@ -251,7 +247,7 @@ const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
 /**
  * What the sidebar's footer shows of the quota, a section per provider (one row each, drawn from its fullest window: `quotaWorst`; OpenCode's free models have no percent and stay in Usage and cost): Claude's windows (the short ones, "5h" and "7d")
  * and the agy rows a tier of the chain starts on (the row the host matched to the tier, else the names compared here; when none matches, the fullest row stands for agy). The minor ones (Claude's Opus and Sonnet windows, an agy pool no tier
- * uses) are left out until one is at the reserve; Usage and cost has them all. With no reading, no sections.
+ * uses) are left out until one is at the reserve. With no reading, no sections.
  * agy's bar is drawn from its Gemini pool (the group name says "Gemini"): its other pools (Claude and GPT) stay in the tip as
  * minor lines and never drive the bar, even when used up. With no Gemini pool reported, the rows are chosen as above.
  */
@@ -344,8 +340,6 @@ export function resetText(at: Date | undefined, now = new Date()): string {
   return `resets ${at.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
 }
 
-export const usd = (v: number) => `$${v.toFixed(2)}`
-
 /** Token counts the way `mesh cost` writes them: 1.2M, 340k. */
 export function tokens(n: bigint | number): string {
   const v = Number(n)
@@ -353,111 +347,3 @@ export function tokens(n: bigint | number): string {
   // The unit is chosen after rounding: 999_600 is 1.0M, not 1000k.
   return Math.round(v / 1e3) >= 1000 ? `${(v / 1e6).toFixed(1)}M` : `${Math.round(v / 1e3)}k`
 }
-
-export interface CostTable {
-  title: string
-  headers: string[]
-  rows: string[][]
-}
-
-export interface CostView {
-  /** "run abc123", "since 7d" and the like, as the host names what it measured. */
-  scope: string
-  /** The main figure: input + cache writes + output over every CLI, as "12.3M tokens". */
-  tokens: string
-  /** What the total holds, and the cache reads kept apart from it. */
-  breakdown: string
-  /** What the Claude sessions would cost at API prices ("≈ $4.51"): context beside the tokens, not the measure. */
-  usd: string
-  pricesAsOf: string
-  /** Per CLI, how far its counts can be trusted. */
-  bases: { cli: string; basis: string }[]
-  tables: CostTable[]
-  /** Summary lines under the tables: reviews and root resets. */
-  notes: string[]
-}
-
-const phase = (p: string) => p || '-'
-
-interface Counts {
-  input: bigint
-  w1: bigint
-  w5: bigint
-  output: bigint
-  total: bigint
-  read: bigint
-}
-
-/** The token columns every table opens with: input, cache write, output, the total, and the cache reads apart. */
-const COUNT_HEADERS = ['input', 'cache write', 'output', 'total', 'cache read']
-const counts = (c: Counts) => [tokens(c.input), tokens(c.w1 + c.w5), tokens(c.output), tokens(c.total), tokens(c.read)]
-
-/** A by-model row's dollars: Claude's API-equivalent price, or an OpenCode provider's own (reported or estimated). */
-function modelCost(m: GetCostResponse['byModel'][number]): string {
-  if (m.providerUsd !== 0 || m.model.startsWith('opencode-go/') || m.model.startsWith('opencode/')) {
-    const kind = m.model.startsWith('opencode-go/') ? 'Go' : m.providerUsd !== 0 ? 'paid' : 'free'
-    return `${m.providerUsd.toFixed(2)} (${kind})`
-  }
-  return m.usd.toFixed(2)
-}
-
-/** `mesh cost`'s tables: tokens first (CLI, kind, model and phase, agent), dollars as a trailing "≈ $" column. */
-export function costView(r: GetCostResponse): CostView {
-  const tables: CostTable[] = []
-  if (r.clis.length)
-    tables.push({
-      title: 'By CLI',
-      headers: ['cli', 'calls', ...COUNT_HEADERS, '≈ $'],
-      rows: r.clis.map((c) => [c.cli, String(c.calls), ...counts(c), c.usd.toFixed(2)]),
-    })
-  if (r.kinds.length)
-    tables.push({
-      title: 'By kind',
-      headers: ['kind', 'sessions', 'calls', ...COUNT_HEADERS, '% of tokens', '≈ $', 'ctx/call', 'out/call'],
-      rows: r.kinds.map((k) => [k.kind, String(k.sessions), String(k.calls), ...counts(k), k.tokenShare.toFixed(1), k.usd.toFixed(2), tokens(k.ctxPerCall), String(k.outPerCall)]),
-    })
-  if (r.byModel.length)
-    tables.push({
-      title: 'By model and phase',
-      headers: ['model', 'phase', 'effort', 'calls', ...COUNT_HEADERS, '≈ $', 'ctx/call', 'out/call'],
-      rows: r.byModel.map((m) => [m.model, phase(m.phase), m.effort || '-', String(m.calls), ...counts(m), modelCost(m), tokens(m.ctxPerCall), String(m.outPerCall)]),
-    })
-  if (r.agents.length)
-    tables.push({
-      title: 'By agent',
-      headers: ['agent', 'kind', 'calls', ...COUNT_HEADERS, '≈ $', 'plan/exec ≈ $'],
-      rows: r.agents.map((a) => [a.run && !r.scope.startsWith('run ') ? `${a.run}:${a.name}` : a.name, a.kind, String(a.calls), ...counts(a), a.usd.toFixed(2), `${a.planUsd.toFixed(2)}/${a.execUsd.toFixed(2)}`]),
-    })
-  if (r.verdicts.length)
-    tables.push({
-      title: "Review findings by the root's verdict",
-      headers: ['kind', 'model', 'tier', 'effort', 'reviews', 'findings', 'agreed', 'blocking'],
-      rows: r.verdicts.map((v) => [v.kind, v.model, v.tier, v.effort || '-', String(v.reviews), String(v.findings), v.hasAgreedPct ? `${v.agreedPct}%` : '', String(v.blocking)]),
-    })
-  const notes: string[] = []
-  const rev = r.reviews
-  if (rev && rev.reviewedPrs > 0) {
-    const by = Object.entries(rev.byCli).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k} ${+v.toFixed(2)}`)
-    notes.push(`Reviews: ${rev.reviewedPrs} PRs, ${+rev.reviewersPerPr.toFixed(2)} reviewers per PR (${by.join(', ')})`)
-  }
-  if (rev && rev.prs > 0) notes.push(`Claude reviews: ${rev.prs} PRs, ≈ ${usd(rev.usd)} at API prices (≈ ${usd(rev.usdPerPr)} per PR)`)
-  if (r.resets > 0) notes.push(`Root resets: ${r.resets}`)
-  const sum = (f: (c: GetCostResponse['clis'][number]) => bigint) => r.clis.reduce((n, c) => n + f(c), 0n)
-  return {
-    scope: r.scope,
-    tokens: `${tokens(r.totalTokens)} tokens`,
-    breakdown: `input ${tokens(sum((c) => c.input))}, cache write ${tokens(sum((c) => c.w1 + c.w5))}, output ${tokens(sum((c) => c.output))}; cache reads ${tokens(r.totalRead)} apart`,
-    usd: `≈ ${usd(r.usd)}`,
-    pricesAsOf: r.pricesAsOf,
-    bases: r.clis.map((c) => ({ cli: c.cli, basis: c.basis })),
-    tables,
-    notes,
-  }
-}
-
-/** The spans the cost view offers, besides one run. */
-export const WINDOWS = [
-  { since: '24h', label: 'Last 24 hours' },
-  { since: '7d', label: 'Last 7 days' },
-  { since: '30d', label: 'Last 30 days' },
-] as const
