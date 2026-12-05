@@ -16,29 +16,25 @@
 <p align="center">
   <picture>
     <source srcset="docs/media/hero.webp" type="image/webp">
-    <img src="docs/media/hero.poster.jpg" alt="The desktop app: a worker's plan arrives in shop-api and waits for Approve; one click, and the worker starts building" width="100%">
+    <img src="docs/media/hero.poster.jpg" alt="The desktop app: a worker's plan in shop-api, with Approve and Request changes" width="100%">
   </picture>
 </p>
 
-**Plans wait for your Approve.** An agent in each repo researches, writes a plan and stops; one click and the same conversation builds it, runs the repo's checks and opens a pull request that another agent reviews.
+**The agents run on their own.** An agent in each repo researches and writes a plan; the lead approves it (you can step in, or have plans wait for you in a project's autonomy setting) and the same conversation builds it, runs the repo's checks and opens a pull request that another agent reviews.
 
-<img src="docs/media/feature-plan.jpg" alt="A plan with its findings, steps and done-when, waiting for Approve or Request changes" width="100%">
+<img src="docs/media/feature-plan.jpg" alt="A plan with its findings, steps and done-when, with Approve and Request changes" width="100%">
 
 **Every agent in one view.** A tile for each live agent with its last lines, what needs you at the top, one click into its terminal or chat.
 
-<img src="docs/media/feature-watch.jpg" alt="Watch all: a tile for each live agent, one with a plan waiting for approval" width="100%">
-
-**What you spend, and how fast.** Each CLI's five-hour and weekly windows with their pace, and a reserve that stops new work before a window runs out.
-
-<img src="docs/media/feature-usage.jpg" alt="Usage and cost: quota windows with their pace and the reserve" width="100%">
+<img src="docs/media/feature-watch.jpg" alt="Watch all: a tile for each live agent, with what needs you at the top" width="100%">
 
 **Your servers, known to every agent.** Hosts, notes and secrets live in one knowledge store; agents use a secret and never read it.
 
 <img src="docs/media/feature-knowledge.jpg" alt="Settings, Knowledge: guidance for all projects, hosts and notes" width="100%">
 
-**Keep working from your phone.** Answer a plan, read an agent and send it a message from the Android app.
+**Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app.
 
-<img src="docs/media/feature-android.jpg" alt="The Android app: the runs waiting on you, and a plan with Approve" width="100%">
+<img src="docs/media/feature-android.jpg" alt="The Android app: the runs that need you, and a plan with Approve" width="100%">
 
 <sub>Pictures of a made-up run on a throwaway daemon with a fake agent, never real data.</sub>
 
@@ -48,7 +44,7 @@ Each line links to its doc.
 
 **Run agents**
 - **Agents inside your repos.** `/delegate` hands a repo's part of a change, or a question, to an agent running in that repo with its own rules, hooks and skills, on its own git branch: [guide](docs/guide.md#ways-to-use-it).
-- **Plan first, then build.** Nothing is edited until the plan is approved, by you or the lead: [how a task runs](docs/guide.md#how-a-task-runs-in-detail).
+- **Plan first, then build.** Nothing is edited until the plan is approved, by the lead or, if you choose, by you: [how a task runs](docs/guide.md#how-a-task-runs-in-detail).
 - **Reviews by other vendors.** One reviewer per PR, a relay of three model families for a risky one: [reviews](docs/guide.md#reviews-from-several-vendors).
 - **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go from you: [backlog](docs/guide.md#work-through-a-backlog).
 - **Schedules.** Start a run on a cron spec or when a PR opens, CI fails or you deploy: [schedules](docs/guide.md#schedules).
@@ -83,7 +79,7 @@ Each line links to its doc.
 | Desktop app on macOS | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Phone app | Android | iOS, Android | iOS, Android | ❌ | iOS, Android | ❌ | ❌ |
 | Agents on other machines | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| Plan approved before any edit | ✅ | opt-in | ✅ | ❌ | opt-in | opt-in | ❌ |
+| Plan approved before any edit (by the lead or you) | ✅ | opt-in | ✅ | ❌ | opt-in | opt-in | ❌ |
 | PR reviewed by another vendor's agent | ✅ | by hand | ❌ | ❌ | by hand | ❌ | ❌ |
 | Quota windows shown | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | A reserve kept, work moved on a limit | ✅ | ❌ | stops when spent | ❌ | ❌ | ❌ | ❌ |
@@ -134,7 +130,7 @@ It verifies the signature and checksum, then installs and starts the daemon (a s
 
 ## Supported agent CLIs
 
-agent-mesh runs the CLIs you already pay for, as real sessions: chat or the raw terminal, your login, your plan. You need one of them, not all: use any one, or mix them in one run; a missing one is skipped. The ❌ are gaps today, not preferences.
+agent-mesh runs the CLIs you already pay for, as real sessions: chat or the raw terminal, your login, your plan. You need one of them, not all: use any one, or mix them in one run; a missing one is skipped. The ❌ are gaps today, not preferences, and closing them is on the [TODO](TODO.md).
 
 | | Claude Code (`claude`) | Antigravity (`agy`, Gemini) | OpenCode (`opencode`, free models and OpenCode Go) |
 |---|:---:|:---:|:---:|
