@@ -191,7 +191,7 @@ describe('RunPanel', () => {
     expect(screen.queryByRole('region', { name: 'Held work' })).toBeNull()
   })
 
-  it('has no quota reserve block: it is on Usage and cost', async () => {
+  it('has no quota reserve block', async () => {
     const { host, client, wrap } = fixture()
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
     await screen.findByTestId('run-headline')

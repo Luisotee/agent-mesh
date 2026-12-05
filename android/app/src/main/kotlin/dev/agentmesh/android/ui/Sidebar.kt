@@ -193,7 +193,6 @@ class SidebarActions(
     val home: () -> Unit,
     val settings: () -> Unit,
     val live: () -> Unit,
-    val usage: (hostId: String) -> Unit,
     val newLead: (hostId: String, repo: String) -> Unit,
     val addAgent: (hostId: String, runId: String) -> Unit,
     val addProject: (hostId: String) -> Unit,
@@ -280,7 +279,7 @@ fun SidebarContent(model: SidebarModel, current: Pair<String, String>?, a: Sideb
                 }
             }
         }
-        QuotaFooter(model, active, a.usage)
+        QuotaFooter(model, active)
         HorizontalDivider()
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = a.settings, Modifier.testTag("open-settings")) { Icon(Icons.Default.Settings, "Settings") }
@@ -623,7 +622,6 @@ private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a
                 DropdownMenuItem(text = { Text("Add an agent") }, enabled = canAdd, onClick = { menu = false; a.addAgent(r.hostId, r.run.id) }, modifier = Modifier.testTag("menu-add-agent"))
                 DropdownMenuItem(text = { Text("Rename the run…") }, onClick = { menu = false; act(r.hostId, AgentAction.RenameRun(r.run.id, r.run.title.ifEmpty { r.title })) }, modifier = Modifier.testTag("menu-rename-run"))
                 DropdownMenuItem(text = { Text("Delete the run…") }, enabled = r.earlier && !reopening, onClick = { menu = false; act(r.hostId, AgentAction.DeleteRun(r.run.id, r.title)) }, modifier = Modifier.testTag("menu-delete-run"))
-                DropdownMenuItem(text = { Text("Quota reserve…") }, enabled = r.run.status == RunStatus.RUN_STATUS_OPEN, onClick = { menu = false; a.usage(r.hostId) }, modifier = Modifier.testTag("menu-quota-reserve"))
                 DropdownMenuItem(text = { Text("Stop the run…") }, enabled = r.run.status == RunStatus.RUN_STATUS_OPEN, onClick = { menu = false; act(r.hostId, AgentAction.StopRun(r.run.id, r.title)) }, modifier = Modifier.testTag("menu-stop-run"))
             }
             if (lead != null) AgentMenuItems(r.hostId, lead, canAct, a) { menu = false }
@@ -719,11 +717,11 @@ private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
  * the desktop's footer, `quotaBars`; the weekly bar keeps the second column, a provider with no five-hour window leaves the first
  * empty). A tick on a bar is the reserve line, where the host starts nothing new; a window with no reserve has none. Amber says the
  * host sees the window running ahead of its pace, red that it is near the reserve. Every window, its
- * reset and the reserve are in the row's description for a screen reader; Usage and cost, which a tap opens, has them all. A
+ * reset and the reserve are in the row's description for a screen reader. A
  * host that is up shows a skeleton row until its first reading, so the list above never jumps when it lands.
  */
 @Composable
-private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) -> Unit) {
+private fun QuotaFooter(model: SidebarModel, active: Boolean) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val container = LocalContainer.current
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
@@ -755,7 +753,7 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean, onUsage: (String) 
     Column(Modifier.padding(vertical = 4.dp).testTag("quota-footer")) {
         shown.forEach { h ->
             val sections = quotas[h.hostId]
-            Column(Modifier.fillMaxWidth().clickable { onUsage(h.hostId) }.padding(horizontal = 20.dp, vertical = 2.dp).testTag("quota-${h.name}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp).testTag("quota-${h.name}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (model.many) Text(h.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (sections == null) QuotaSkeleton()
                 else sections.forEach { section ->

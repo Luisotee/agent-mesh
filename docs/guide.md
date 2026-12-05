@@ -85,7 +85,7 @@ What holds it together:
 
 - **Autonomy per project** (and per run): *Autonomous* (the root approves plans, reviewers review each PR, and it merges once checks pass and findings are fixed), *I merge* (PRs wait for your merge) or *I approve plans and merge*. Set in a project's settings in the apps (the `repos.user_approves_plans` and `repos.user_merges` lists). A **Hold merge** button on a PR makes the root skip it.
 - **One mode** (`budget`, `balanced`, `quality`; `mesh mode`) per run, per project or as the host default steers the models, review tiers and reviewer slots toward saving or quality.
-- **A quota reserve** per vendor: nothing new starts on a quota window once it is 90% used, a worker that hits a limit moves to the next model of its tier, and a Usage and cost screen (apps) or `mesh usage` / `mesh cost` shows the windows, their pace and what each run spent. Details: [configuration.md](configuration.md).
+- **A quota reserve** per vendor: nothing new starts on a quota window once it is 90% used, a worker that hits a limit moves to the next model of its tier, and `mesh usage` / `mesh cost` show the windows, their pace and what each run spent (the apps' sidebar and drawer carry the quota bars). Details: [configuration.md](configuration.md).
 - **You can step in at any time:** type into an agent's terminal or chat (what you type overrides), switch its model (`mesh switch`, the composer's model picker), send it back to planning in the same conversation (`mesh send --type task --plan`), interrupt a turn, or rewind a Claude conversation to before one of its prompts.
 - **Use your own Claude Code session as the root** with `mesh adopt`, instead of a root the daemon starts. A lead (adopted or not) can write to an agent of another run or project on the same machine, `mesh send <run>/<name> --type question --body …`; that agent's workers can only reply.
 
@@ -123,7 +123,7 @@ The host decides what is worth a ping, once, for every app: an agent **stuck** o
 
 ## The desktop app
 
-Beyond the run's pipeline and the live dock (the [README](../README.md) shows both): a command palette (Ctrl+Shift+P) across hosts, runs and agents (Ctrl+K searches the sidebar); **Watch all**, a grid of every live agent with its last lines; tabs per project with side-by-side or stacked splits; a project shell on the host; the composer with `/` commands and skills, pasted images and files (Claude Code and agy), a queue for what you send while an agent is busy, and Esc to interrupt; archive a worker and restore it later; Open in editor; a Usage and cost screen; a Settings screen generated from the host's own settings table; six themes (Dracula, Alucard, Catppuccin Mocha and Latte, Tokyo Night, Nord) and rebindable shortcuts. A first-run **setup agent** finds your repos and existing memories, asks only what it cannot find, and connects machines and devices when you say yes (`mesh setup`).
+Beyond the run's pipeline and the live dock (the [README](../README.md) shows both): a command palette (Ctrl+Shift+P) across hosts, runs and agents (Ctrl+K searches the sidebar); **Watch all**, a grid of every live agent with its last lines; tabs per project with side-by-side or stacked splits; a project shell on the host; the composer with `/` commands and skills, pasted images and files (Claude Code and agy), a queue for what you send while an agent is busy, and Esc to interrupt; archive a worker and restore it later; Open in editor; a Settings screen generated from the host's own settings table; six themes (Dracula, Alucard, Catppuccin Mocha and Latte, Tokyo Night, Nord) and rebindable shortcuts. A first-run **setup agent** finds your repos and existing memories, asks only what it cannot find, and connects machines and devices when you say yes (`mesh setup`).
 
 ## Plugins
 
@@ -142,7 +142,7 @@ The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) 
 
 ![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](media/desktop-knowledge.png)
 
-The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer. Prompts (a plan, a question, a permission) arrive as cards you answer in place, a Usage and cost screen shows each window with its pace (is use running ahead of the reset?), the pools and the OpenCode models held at a limit, and the drawer carries the quota bars.
+The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer. Prompts (a plan, a question, a permission) arrive as cards you answer in place, and the drawer carries the quota bars.
 
 <p align="center">
 <img src="media/android-live.png" width="230" alt="Android: the live runs, with a plan waiting on you">

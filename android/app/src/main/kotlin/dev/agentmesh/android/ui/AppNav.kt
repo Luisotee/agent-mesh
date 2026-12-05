@@ -60,7 +60,6 @@ object Routes {
     const val PLUGINS = "host/{id}/plugins"
     const val KNOWLEDGE = "host/{id}/knowledge"
     const val DOCK_ALL = "live"
-    const val USAGE = "host/{id}/usage"
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
     const val SETTINGS = "settings"
     const val ACTIVITY = "activity"
@@ -73,7 +72,6 @@ object Routes {
     fun hostSettings(id: String) = "host/$id/settings"
     fun plugins(id: String) = "host/$id/plugins"
     fun knowledge(id: String) = "host/$id/knowledge"
-    fun usage(id: String) = "host/$id/usage"
     fun shell(id: String, shell: String) = "host/$id/shell/$shell"
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
     fun draft(d: DraftSpec): String {
@@ -126,7 +124,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         else -> null
     }
     // The drawer is on the screens that are about the work; settings and forms use the whole window.
-    val hasDrawer = route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DOCK_ALL || route == Routes.USAGE
+    val hasDrawer = route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DOCK_ALL
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_DP.dp
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -144,7 +142,6 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         home = { closeDrawer { nav.popBackStack(Routes.HOME, inclusive = false) } },
         settings = { closeDrawer { nav.navigate(Routes.SETTINGS) } },
         live = { closeDrawer { nav.navigate(Routes.DOCK_ALL) { launchSingleTop = true } } },
-        usage = { h -> closeDrawer { nav.navigate(Routes.usage(h)) } },
         newLead = { h, repo -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Lead, repo = repo)) } },
         addAgent = { h, run -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) } },
         newAgent = { h, repo, kind -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Agent, kind = kind, repo = repo)) } },
@@ -235,7 +232,7 @@ private fun Routed(
         composable(Routes.HOSTS) {
             HostsScreen(
                 onBack = { nav.popBackStack() }, onAdd = { nav.navigate(Routes.ADD) }, onPair = { nav.navigate(Routes.PAIR) }, onEdit = { nav.navigate(Routes.edit(it)) },
-                onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onUsage = { nav.navigate(Routes.usage(it)) }, onLog = { nav.navigate(Routes.log(it)) },
+                onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onLog = { nav.navigate(Routes.log(it)) },
             )
         }
         composable(Routes.PAIR) {
@@ -251,7 +248,6 @@ private fun Routed(
         composable(Routes.SETTINGS) { DeviceSettingsScreen(onBack = { nav.popBackStack() }, onHosts = { nav.navigate(Routes.HOSTS) }) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
         composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
-        composable(Routes.USAGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { UsageScreen(it, onBack = { nav.popBackStack() }, onLog = { nav.navigate(Routes.log(e.arguments!!.getString("id")!!)) }) } ?: Gone { nav.popBackStack() } }
         composable(Routes.HOST_SETTINGS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.PLUGINS) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { PluginsScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }

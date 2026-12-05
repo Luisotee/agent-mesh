@@ -18,7 +18,6 @@ import { canArchive } from '@/agent-work'
 import { githubNote } from '@/buckets'
 import { isLead, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/types_pb'
-import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import { useAgentWait, useKeys, useSidebarHosts, useWorkersBusy } from '@/hooks'
 import { hueStyle } from '@/hue'
 import { displayChord } from '@/keys'
@@ -28,7 +27,7 @@ import { buildHosts, filterSections, groupsOf, helpersLabel, anyWorking, sameAge
 import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
 import { RecordControl } from './record-control'
-import { showUsage, SidebarFooter } from './sidebar-footer'
+import { SidebarFooter } from './sidebar-footer'
 import { cliKinds, cliName, hostClis } from '@/cli'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
@@ -485,7 +484,6 @@ type RowDialog = { kind: 'stop' | 'retire' | 'archive'; agent: Agent } | { kind:
 const DELETE_LOSES = "Its chats, messages, plans and attachments are removed from the host for good, and so are its agents' lines in the cost report (the run's total stays as one row). Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk."
 
 /** Whether the host can delete runs (a host from before `DeleteRun` has no such capability). */
-const readOnlyHost = (app: ReturnType<typeof useApp>, hostId: string) => hostOf(app, hostId)?.store.getState().daemon?.actor?.class === ActorClass.READ_ONLY_DEVICE
 const canDelete = (app: ReturnType<typeof useApp>, hostId: string) => !!hostOf(app, hostId)?.store.getState().daemon?.capabilities.includes('delete_run')
 
 function RowDialogs({ host, dialog, onClose }: { host?: HostRuntime; dialog: RowDialog; onClose: () => void }) {
@@ -580,7 +578,6 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
       : []),
     { label: 'Rename', onSelect: () => app.renameRun({ hostId: row.hostId, runId: row.run.id }), hint: 'F2' },
     { label: 'Add an agent', onSelect: () => app.openDraft(row.hostId, { role: 'worker', runId: row.run.id, repo: lead?.repo }) },
-    ...(readOnlyHost(app, row.hostId) ? [] : [{ label: 'Quota reserve…', onSelect: () => showUsage(app, row.hostId), disabled: row.run.status !== RunStatus.OPEN }]),
     { label: 'Copy run id', onSelect: () => app.copyText(row.run.id, 'the run id') },
     { label: 'Stop run…', onSelect: () => setDialog({ kind: 'stoprun', runId: row.run.id, title }), disabled: row.run.status !== RunStatus.OPEN, destructive: true },
     ...(canDelete(app, row.hostId) ? [{ label: 'Delete…', onSelect: () => setDialog({ kind: 'delete', runIds: [row.run.id], title }), disabled: !rowEnded(row), destructive: true }] : []),
