@@ -352,7 +352,7 @@ daemon_install() {
 # and the herdr plugin. Nothing of the old run state (~/.local/state/agent-mesh) is read or removed here, and
 # ~/.config/agent-mesh.json is left for meshd to import at its first start (--policy-file).
 clean_old_world() {
-  local root skill file
+  local root skill opencode_had_block=0 file
   for root in "${SKILL_ROOTS[@]}" "$OPENCODE_SKILLS"; do
     for skill in "${RETIRED_SKILLS[@]}" "${SKILLS[@]}"; do unlink_if_into "$root/$skill" "$REPO/skills"; done
     for skill in "${RETIRED_SKILLS[@]}"; do unlink_if_into "$root/$skill" "$DAEMON_LIB"; done
@@ -360,7 +360,15 @@ clean_old_world() {
   unlink_if_into "$BIN_DIR/mesh" "$REPO/bin"
   unlink_if_into "$CONFIG_LINK" "$REPO/protocol"
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
-  for file in "${STALE_RULE_FILES[@]}"; do set_block "$file" 0; done
+  if ! has opencode; then
+    grep -qF "$BEGIN" "$OPENCODE_RULES" 2>/dev/null && opencode_had_block=1
+    for file in "${STALE_RULE_FILES[@]}" "$OPENCODE_RULES"; do set_block "$file" 0; done
+    if [[ "$opencode_had_block" == 1 && -f "$OPENCODE_RULES" ]] && ! grep -q '[^[:space:]]' "$OPENCODE_RULES"; then
+      rm -f "$OPENCODE_RULES" && echo "removed $OPENCODE_RULES (only the block was in it)"
+    fi
+  else
+    for file in "${STALE_RULE_FILES[@]}"; do set_block "$file" 0; done
+  fi
   if has herdr && herdr plugin list 2>/dev/null | grep -qF "$HERDR_PLUGIN_ID"; then
     herdr plugin unlink "$HERDR_PLUGIN_ID" >/dev/null && echo "unlinked herdr plugin $HERDR_PLUGIN_ID"
   fi
@@ -492,14 +500,18 @@ if has opencode; then
   mkdir -p "$(dirname "$OPENCODE_GUIDANCE")" "$OPENCODE_SKILLS" "$OPENCODE_COMMANDS"
   link "$DAEMON_LIB/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
   link "$DAEMON_LIB/share/opencode/v2/guidance" "$OPENCODE_GUIDANCE_V2"
-  for skill in "${SKILLS[@]}"; do
+  for skill in "${OPENCODE_COMMAND_NAMES[@]}"; do
     link "$(skill_source "$skill")" "$OPENCODE_SKILLS/$skill"
+    link "$DAEMON_LIB/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"
   done
-  for cmd in "${OPENCODE_COMMAND_NAMES[@]}"; do
-    link "$DAEMON_LIB/share/opencode/commands/$cmd.md" "$OPENCODE_COMMANDS/$cmd.md"
-  done
-  if ! has claude || [[ -f "$OPENCODE_RULES" ]]; then
+  if [[ -f "$OPENCODE_RULES" ]]; then
     set_block "$OPENCODE_RULES" 1
+  elif ! has claude; then
+    if [[ -s "$HOME/.claude/CLAUDE.md" ]]; then
+      set_block "$HOME/.claude/CLAUDE.md" 1
+    else
+      set_block "$OPENCODE_RULES" 1
+    fi
   fi
 fi
 clean_old_world
