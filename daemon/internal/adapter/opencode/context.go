@@ -39,7 +39,9 @@ type measureMessage struct {
 func (a *Adapter) MeasureContext(_ context.Context, req *connect.Request[adapterv1.MeasureContextRequest]) (*connect.Response[adapterv1.MeasureContextResponse], error) {
 	m := req.Msg
 	dbPath := a.DBPath(m.Env)
-	out := &agentmeshv1.ContextUsage{Transcript: dbPath, TtlSeconds: int32(defaultCacheTTL / time.Second)}
+	// Transcript is left empty: opencode.db is a shared binary SQLite database holding every host session, not a
+	// per-session readable file to hand to `mesh brief`.
+	out := &agentmeshv1.ContextUsage{TtlSeconds: int32(defaultCacheTTL / time.Second)}
 	if m.SessionId == "" || dbPath == "" {
 		return connect.NewResponse(&adapterv1.MeasureContextResponse{Usage: out}), nil
 	}

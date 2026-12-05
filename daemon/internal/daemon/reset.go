@@ -77,8 +77,8 @@ type rootCtx struct {
 	idle  time.Duration // since its last turn, when it is idle
 }
 
-// rootContext measures a root's conversation, or nil when it can't be read (an agy root before its first turn, a
-// transcript not found, a CLI that compacts itself).
+// rootContext measures a root's conversation, or nil when it can't be read (an agy or OpenCode root before its
+// first turn, a transcript not found, a CLI without `context`).
 func (d *Daemon) rootContext(ctx context.Context, root *v1.Agent) *rootCtx {
 	if root == nil || !d.rt.adapters.HasCapability(root.Kind, capContext) {
 		return nil
@@ -217,13 +217,17 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 		return nil, invalid("name the run (run_id)")
 	}
 	out := &v1.ResetRootResponse{}
-	var rootID string
-	usage := func() *v1.ContextUsage { // read before the write: a file read, never inside the transaction
-		root, err := d.runRoot(d.store.Read(ctx), runID)
+	var rootID, freeOff string
+	usage := func() *v1.ContextUsage { // read before the write: file/git/CLI reads never run inside the SQLite writer lock
+		r := d.store.Read(ctx)
+		root, err := d.runRoot(r, runID)
 		if err != nil {
 			return nil
 		}
 		d.warmOpenCodeModels(ctx, root.Kind)
+		if m.Model != "" && root.Kind == opencode.Kind && root.Repo != "" {
+			freeOff = d.freeModelsOff(r, root.Repo)
+		}
 		return d.measureContext(ctx, root)
 	}()
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceResetRootProcedure, out, func(tx *store.Tx) error {
@@ -253,7 +257,7 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 		}
 		targetModel := m.Model
 		if m.Model != "" {
-			if targetModel, err = d.checkRootFamily(tx.Reader, root, m); err != nil {
+			if targetModel, err = d.checkRootFamily(tx.Reader, root, m, freeOff); err != nil {
 				return err
 			}
 		}
@@ -299,7 +303,7 @@ func (d *Daemon) claudeFamilies(r store.Reader) ([]string, error) {
 // checkRootFamily refuses a reset's model that the root can't take and resolves the model name when needed: a
 // Claude root takes a family of `tiers.claude.*`, an OpenCode root validates against `opencode.go_models` and
 // `repos.no_free_models` (requiring `root_reset.relaunch` since OpenCode's `/model` opens a dialog).
-func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRootRequest) (string, error) {
+func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRootRequest, freeOff string) (string, error) {
 	if m.Compact {
 		return "", invalid("--model does not go with --compact: a compaction keeps the conversation (and its model)")
 	}
@@ -309,9 +313,9 @@ func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRoot
 		} else if relaunch != true {
 			return "", invalid("--model on an OpenCode root needs `root_reset.relaunch` on (OpenCode's /model opens a dialog)")
 		}
-		freeRepo, freeOff := "", ""
+		freeRepo := ""
 		if root.Repo != "" {
-			freeRepo, freeOff = root.Repo, d.freeModelsOff(r, root.Repo)
+			freeRepo = root.Repo
 		}
 		chosen, _, err := d.pickIn(r, freeRepo, freeOff, opencode.Kind, "", m.Model, "", "the root", false)
 		return chosen, err
@@ -567,8 +571,9 @@ func (d *Daemon) startReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset, 
 	return true, checkErr
 }
 
-// beginReset starts the reset at a quiet prompt: relaunch the root lean in a fresh conversation (a Claude root,
-// `root_reset.relaunch`), else type /clear, or /compact for a compacting reset.
+// beginReset starts the reset at a quiet prompt: relaunch the root lean in a fresh conversation (a Claude or OpenCode
+// root under `root_reset.relaunch`), else type `/clear` (`agy` / `claude`) or `/new` (`opencode`), or `/compact` for a
+// compacting reset.
 func (d *Daemon) beginReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset) (bool, error) {
 	r := d.store.Read(ctx)
 	relaunch, err := d.Setting(r, "root_reset.relaunch")
