@@ -106,26 +106,27 @@ The **daemon** runs the agents (Linux or WSL); the **apps** show and steer it. D
 | The desktop app | Linux: `agent-mesh-desktop_0.1.1_amd64.deb` or `agent-mesh-0.1.1.AppImage`. Windows: `agent-mesh-Setup-0.1.1.exe` (not code-signed: SmartScreen warns once; it finds the daemon in your WSL distro) |
 | The Android app | `agent-mesh_v0.1.1_android.apk` (from the release, not Google Play) |
 
-You need `git`, [`gh`](https://cli.github.com) logged in to GitHub, and at least one [agent CLI](#supported-agent-clis). No macOS build.
+You need `git`, [`gh`](https://cli.github.com) logged in to GitHub (for pull requests: [what it is for](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), logged in. No macOS build.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held only by their own git worktree and branch, a deny list for read-only agents, and a rule to push their own branch and never merge or deploy. Use it where that is acceptable, or turn it off (`mesh set --key skip_permissions --value false`). [Details](docs/install.md#requirements).
 
-**1. Install the daemon** in a Linux terminal, or inside your WSL distro on Windows (needs systemd user services and [minisign](https://jedisct1.github.io/minisign/)):
+**1. Install the daemon** in a Linux terminal, or inside your WSL distro on Windows ([turn systemd on there first](docs/install.md#windows-wsl)). It needs systemd user services and [minisign](docs/install.md#minisign) (`sudo apt install minisign` on Debian and Ubuntu; other distros there):
 
 ```bash
-B=https://github.com/Luisotee/agent-mesh/releases/download/v0.1.1
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.1/release/minisign.pub
-curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/v0.1.1/scripts/install-release.sh
-curl -fsSLO $B/agent-mesh_v0.1.1_linux_amd64.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
-bash install-release.sh agent-mesh_v0.1.1_linux_amd64.tar.gz --pubkey minisign.pub
+V=v0.1.1; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64)
+B=https://github.com/Luisotee/agent-mesh/releases/download/$V
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/scripts/install-release.sh
+curl -fsSLO $B/agent-mesh_${V}_linux_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
+bash install-release.sh agent-mesh_${V}_linux_$ARCH.tar.gz --pubkey minisign.pub
 ```
 
-It verifies the signature and checksum, then installs and starts the daemon (a systemd user service), links `mesh` and adds the skills ([what is signed](docs/releases.md)). From a checkout: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed).
+It verifies the signature and checksum, then installs and starts the daemon (a systemd user service), links `mesh` and adds the skills ([what is signed](docs/releases.md)). From a checkout instead: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed). Check it: `mesh hello` prints the daemon's version, and `systemctl --user is-active agent-mesh` says `active` ([if it does not](docs/install.md#check-that-it-works)).
 
-**2. Open the desktop app.** It finds the daemon and a setup agent adapts the settings to what you have. For the phone, run `mesh pair` and scan the code.
+**2. Open the desktop app** (optional; the CLI works without it). It finds the daemon, and a [setup agent](docs/install.md#first-run-the-setup-agent) adapts the settings to the agent CLIs you have. For the phone, run `mesh pair` and scan the code. Without the app, tell the daemon where your repos live: `mesh set --key repos.dir --value '["~/projects"]'`.
 
-**3. Use it.** In any repo, from Claude Code, Antigravity or OpenCode, `/delegate` hands work to another one (OpenCode agents work, review and lead runs). More: [`docs/install.md`](docs/install.md).
+**3. Delegate once.** In a Claude Code, Antigravity or OpenCode session in one repo, ask a question of another: `/delegate how does shop-api compute restockedAt, and is it ever null?` A read-only agent starts in that repo and answers. What a repo must be, and your first change: [first delegate](docs/install.md#your-first-delegate).
 
 ## Supported agent CLIs
 
