@@ -17,6 +17,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -174,7 +175,7 @@ func oneLine(s string) string {
 // requestReset stores a reset on the root, with its event. The caller stores the agent and calls deliverSoon.
 func (d *Daemon) requestReset(tx *store.Tx, root *v1.Agent, via, next, focus, model, why string, compact bool, usage *v1.ContextUsage) (*v1.RootReset, error) {
 	if !d.rt.adapters.HasCapability(root.Kind, capContext) {
-		return nil, failedPrecondition("%s has no Claude or agy session to reset", root.Name)
+		return nil, failedPrecondition("%s's CLI (%s) has no context measurement to reset", root.Name, root.Kind)
 	}
 	if compact && !d.rt.adapters.HasCapability(root.Kind, capCompactLive) {
 		return nil, invalid("compact is for a Claude root: %s runs %s", root.Name, root.Kind)
@@ -222,6 +223,7 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 		if err != nil {
 			return nil
 		}
+		d.warmOpenCodeModels(ctx, root.Kind)
 		return d.measureContext(ctx, root)
 	}()
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceResetRootProcedure, out, func(tx *store.Tx) error {
@@ -249,12 +251,13 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 		if m.Why != "" && m.Model == "" {
 			return invalid("--why says why the model changes: give --model too")
 		}
+		targetModel := m.Model
 		if m.Model != "" {
-			if err := d.checkRootFamily(tx.Reader, root, m); err != nil {
+			if targetModel, err = d.checkRootFamily(tx.Reader, root, m); err != nil {
 				return err
 			}
 		}
-		if out.RootReset, err = d.requestReset(tx, root, "command", m.Next, m.Focus, m.Model, m.Why, m.Compact, usage); err != nil {
+		if out.RootReset, err = d.requestReset(tx, root, "command", m.Next, m.Focus, targetModel, m.Why, m.Compact, usage); err != nil {
 			return err
 		}
 		out.Notes = []string{"end your turn now: once it has ended (and nobody is typing), mesh starts the fresh session and types the prompt that runs `mesh brief`"}
@@ -293,32 +296,45 @@ func (d *Daemon) claudeFamilies(r store.Reader) ([]string, error) {
 	return out, nil
 }
 
-// checkRootFamily refuses a reset's model that the root can't take: not a Claude root (agy's `/model` is another
-// thing), a compacting reset (it keeps the conversation, and the prompt cache with it), or a name that is no family
-// of the settings' Claude tiers (never a raw id), or one a Go hold or lockout refuses.
-func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRootRequest) error {
-	if root.Kind != claude.Kind {
-		return invalid("--model is for a Claude root: %s runs %s", root.Name, root.Kind)
-	}
+// checkRootFamily refuses a reset's model that the root can't take and resolves the model name when needed: a
+// Claude root takes a family of `tiers.claude.*`, an OpenCode root validates against `opencode.go_models` and
+// `repos.no_free_models` (requiring `root_reset.relaunch` since OpenCode's `/model` opens a dialog).
+func (d *Daemon) checkRootFamily(r store.Reader, root *v1.Agent, m *v1.ResetRootRequest) (string, error) {
 	if m.Compact {
-		return invalid("--model does not go with --compact: a compaction keeps the conversation (and its model)")
+		return "", invalid("--model does not go with --compact: a compaction keeps the conversation (and its model)")
+	}
+	if root.Kind == opencode.Kind {
+		if relaunch, err := d.Setting(r, "root_reset.relaunch"); err != nil {
+			return "", err
+		} else if relaunch != true {
+			return "", invalid("--model on an OpenCode root needs `root_reset.relaunch` on (OpenCode's /model opens a dialog)")
+		}
+		freeRepo, freeOff := "", ""
+		if root.Repo != "" {
+			freeRepo, freeOff = root.Repo, d.freeModelsOff(r, root.Repo)
+		}
+		chosen, _, err := d.pickIn(r, freeRepo, freeOff, opencode.Kind, "", m.Model, "", "the root", false)
+		return chosen, err
+	}
+	if root.Kind != claude.Kind {
+		return "", invalid("--model is for a Claude or OpenCode root: %s runs %s", root.Name, root.Kind)
 	}
 	if goModel(claude.Kind, root.Model) {
-		return invalid("%s runs on a Go model (%s), whose endpoint is fixed at launch: switch it with `mesh switch`, not a reset", root.Name, root.Model)
+		return "", invalid("%s runs on a Go model (%s), whose endpoint is fixed at launch: switch it with `mesh switch`, not a reset", root.Name, root.Model)
 	}
 	fams, err := d.claudeFamilies(r)
 	if err != nil {
-		return err
+		return "", err
 	}
 	found := false
 	for _, f := range fams {
 		found = found || f == m.Model
 	}
 	if !found {
-		return invalid("model %q: one of %s (the families of `mesh settings --prefix tiers.claude.`)", m.Model, strings.Join(fams, ", "))
+		return "", invalid("model %q: one of %s (the families of `mesh settings --prefix tiers.claude.`)", m.Model, strings.Join(fams, ", "))
 	}
 	_, _, err = d.pickIn(r, "", "", claude.Kind, "", m.Model, "", "the root", false)
-	return err
+	return m.Model, err
 }
 
 // ── carrying a reset out ──
@@ -415,7 +431,8 @@ func (d *Daemon) resetStep(ctx context.Context, a *v1.Agent) (bool, error) {
 			}
 			return true, nil
 		}
-		if a.SessionId == "" || a.SessionId == pr.OldSession {
+		if (a.SessionId == "" && d.rt.adapters.HasCapability(a.Kind, "session-id")) ||
+			(pr.OldSession != "" && a.SessionId == pr.OldSession) {
 			// Another reopen (a model switch, an automatic limit switch) replaced the reset's fresh one, and the root
 			// came back on its old conversation: it must not be told its context is gone.
 			return false, d.finishReset(ctx, a.Id, pr, "failed", "another reopen replaced the reset's fresh session, so the root is still on its old conversation", a.SessionId)
@@ -562,7 +579,7 @@ func (d *Daemon) beginReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset) 
 	switch {
 	case pr.Compact:
 		mode = "compact"
-	case relaunch == true && a.Kind == claude.Kind:
+	case relaunch == true && (a.Kind == claude.Kind || a.Kind == opencode.Kind):
 		mode = "relaunch"
 	}
 	now := d.now()
@@ -607,8 +624,12 @@ func (d *Daemon) beginReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset) 
 			return tx.PutAgent(cur)
 		})
 		if err == nil {
-			if terr := d.typeLineConfirmed(ctx, a, "/clear"); terr != nil {
-				_ = d.finishReset(ctx, a.Id, pr, "failed", "typing /clear failed: "+terr.Error()+notSubmittedHint(terr), "")
+			clearCmd := "/clear"
+			if a.Kind == opencode.Kind {
+				clearCmd = "/new"
+			}
+			if terr := d.typeLineConfirmed(ctx, a, clearCmd); terr != nil {
+				_ = d.finishReset(ctx, a.Id, pr, "failed", "typing "+clearCmd+" failed: "+terr.Error()+notSubmittedHint(terr), "")
 				return false, nil
 			}
 			if a.Kind != claude.Kind {
