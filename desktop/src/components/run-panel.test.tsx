@@ -8,7 +8,7 @@ import { createHostStore } from '@/store'
 import { createAppModel, type HostRuntime } from '@/model'
 import { ActorClass, ActorSchema } from '@/gen/agentmesh/v1/actor_pb'
 import { AgentSchema, AgentRole, AgentStage, AgentState, RunDecisionSchema, RunSchema, RunStatus } from '@/gen/agentmesh/v1/types_pb'
-import { BacklogItemSchema, GetRunOverviewResponseSchema, ListBacklogResponseSchema, OverviewAgentSchema, RunOverviewSchema, SetModeResponseSchema, WaitingSchema, SetReserveResponseSchema } from '@/gen/agentmesh/v1/mesh_pb'
+import { BacklogItemSchema, GetRunOverviewResponseSchema, ListBacklogResponseSchema, OverviewAgentSchema, RunOverviewSchema, SetModeResponseSchema, WaitingSchema } from '@/gen/agentmesh/v1/mesh_pb'
 import { GetCostResponseSchema, PlanCostSchema, RoleCostSchema } from '@/gen/agentmesh/v1/report_pb'
 import { RunPanel } from './run-panel'
 
@@ -32,10 +32,6 @@ function fixture(opts: { setup?: boolean; mode?: string } = {}) {
     requestBacklogStart: vi.fn(async (req: { id: string }) => {
       held.items = held.items.map((i) => (i.id === req.id ? { ...i, requestedAt: { seconds: BigInt(Math.floor(Date.now() / 1000)), nanos: 0 } } as typeof i : i))
       return {}
-    }),
-    setReserve: vi.fn(async (req: { mode: string }) => {
-      if (req.mode) held.over = req.mode === 'off'
-      return create(SetReserveResponseSchema, { overReserve: held.over, summary: held.over ? 'reserve off: new tasks allowed past the plan reserves' : 'reserve on: new tasks stop at claude 80%/90%' })
     }),
     setMode: vi.fn(async (req: { mode: string; runId: string; repo: string }) => {
       if (req.mode) {
@@ -196,7 +192,6 @@ describe('RunPanel', () => {
     render(wrap(<RunPanel host={host} runId="r1" repo="/w/app" />))
     await screen.findByTestId('run-headline')
     expect(screen.queryByText('Quota reserve')).toBeNull()
-    expect(client.setReserve).not.toHaveBeenCalled()
   })
 
   it("lists the lead's decisions in a folded, read-only section", async () => {

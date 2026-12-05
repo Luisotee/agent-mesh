@@ -245,7 +245,7 @@ function rowIsUsed(r: AgyRow, tiers: AgyTier[]): boolean {
 const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
 
 /**
- * What the sidebar's footer shows of the quota, a section per provider (one row each, drawn from its fullest window: `quotaWorst`; OpenCode's free models have no percent and stay in Usage and cost): Claude's windows (the short ones, "5h" and "7d")
+ * What the sidebar's footer shows of the quota, a section per provider (one row each, drawn from its fullest window: `quotaWorst`; OpenCode's free models have no percent and stay out of the footer): Claude's windows (the short ones, "5h" and "7d")
  * and the agy rows a tier of the chain starts on (the row the host matched to the tier, else the names compared here; when none matches, the fullest row stands for agy). The minor ones (Claude's Opus and Sonnet windows, an agy pool no tier
  * uses) are left out until one is at the reserve. With no reading, no sections.
  * agy's bar is drawn from its Gemini pool (the group name says "Gemini"): its other pools (Claude and GPT) stay in the tip as

@@ -50,7 +50,7 @@ import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { createHostStore } from './store'
 import { AgentPullRequestsSchema, PullRequestSchema } from './gen/agentmesh/v1/pr_pb'
 import { AgentCostSchema, GetCostResponseSchema, PlanCostSchema, RoleCostSchema } from './gen/agentmesh/v1/report_pb'
-import { GetRunOverviewResponseSchema, ListBacklogResponseSchema, RunOverviewSchema, OverviewAgentSchema, SetModeResponseSchema, SetReserveResponseSchema } from './gen/agentmesh/v1/mesh_pb'
+import { GetRunOverviewResponseSchema, ListBacklogResponseSchema, RunOverviewSchema, OverviewAgentSchema, SetModeResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { CheckModelsResponseSchema, KindModelsSchema, ModelFamilyEntrySchema } from './gen/agentmesh/v1/report_pb'
 import { ShellSchema, ListShellsResponseSchema, OpenShellResponseSchema, CloseShellResponseSchema } from './gen/agentmesh/v1/mesh_pb'
 import { type ListProjectsResponse, ClaudeUsageSchema, ClaudeUsageWindowSchema, FreeModelLimitSchema, GetUsageResponseSchema, ListProjectsResponseSchema, ProjectPullRequestSchema, ProjectSchema } from './gen/agentmesh/v1/mesh_pb'
@@ -208,7 +208,7 @@ describe('SidePanel', () => {
 
   function panelFixture() {
     const f = fixture()
-    Object.assign(f.client, { listBacklog: vi.fn(async () => create(ListBacklogResponseSchema, {})), setReserve: vi.fn(async () => create(SetReserveResponseSchema, {})), getCost: vi.fn(async () => costResp), getUsage: vi.fn(async () => usageResp), getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser', working: [create(OverviewAgentSchema, { agentId: 'w1', name: 'app-fix', role: AgentRole.WORKER, stage: AgentStage.REVIEW, stageDetail: 'round 1 · 1 of 1 answered', pullRequests: [create(PullRequestSchema, { agentId: 'w1', number: 12, url: 'https://github.com/o/r/pull/12', state: 'open', checks: 'failing' })] })] }) })), setMode: vi.fn(async () => create(SetModeResponseSchema, { mode: 'balanced', source: 'host' })) })
+    Object.assign(f.client, { listBacklog: vi.fn(async () => create(ListBacklogResponseSchema, {})), getCost: vi.fn(async () => costResp), getUsage: vi.fn(async () => usageResp), getRunOverview: vi.fn(async () => create(GetRunOverviewResponseSchema, { overview: create(RunOverviewSchema, { runId: 'r1', seq: 1n, headline: 'Fixing the parser', working: [create(OverviewAgentSchema, { agentId: 'w1', name: 'app-fix', role: AgentRole.WORKER, stage: AgentStage.REVIEW, stageDetail: 'round 1 · 1 of 1 answered', pullRequests: [create(PullRequestSchema, { agentId: 'w1', number: 12, url: 'https://github.com/o/r/pull/12', state: 'open', checks: 'failing' })] })] }) })), setMode: vi.fn(async () => create(SetModeResponseSchema, { mode: 'balanced', source: 'host' })) })
     f.host.store.setState((s) => ({
       waiting: [create(WaitingSchema, { kind: WaitingKind.PLAN, runId: 'r1', agentId: 'w1', message: create(MessageSchema, { id: 'm1', type: MessageType.PLAN, runId: 'r1', toId: 'lead' }) })],
       pullRequests: { w1: create(AgentPullRequestsSchema, { agentId: 'w1', pullRequests: [create(PullRequestSchema, { agentId: 'w1', number: 12, url: 'https://github.com/o/r/pull/12', state: 'open', checks: 'failing' })] }) },
