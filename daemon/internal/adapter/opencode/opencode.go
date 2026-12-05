@@ -921,11 +921,12 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if err != nil {
 		return nil, err
 	}
-	// The mesh's skills, per launch and never installed into the user's own config: the share's `skills/` folder is in
-	// OpenCode's own SKILL.md format, and an inline source list replaces the user's paths for this launch, which is
-	// what a mesh agent wants. The four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a
-	// worker, a planner, an asker and a reviewer, whose listing is tokens they do not spend, lean or not; a root keeps
-	// them (a plain OpenCode chat started from the app is a root, and a root starts meshes).
+	// The mesh's skills, per launch (so lean agents don't load the user's own config, while user sessions get the
+	// user-invocable skills and commands via install.sh): the share's `skills/` folder is in OpenCode's own SKILL.md
+	// format, and an inline source list replaces the user's paths for this launch, which is what a mesh agent wants. The
+	// four a root alone uses (`claude.worker_skills_hidden`'s default) are hidden from a worker, a planner, an asker and
+	// a reviewer, whose listing is tokens they do not spend, lean or not; a root keeps them (a plain OpenCode chat
+	// started from the app is a root, and a root starts meshes).
 	if share := env["AGENT_MESH_SHARE"]; filepath.IsAbs(share) {
 		cfg["skills"] = map[string]any{"paths": []string{filepath.ToSlash(filepath.Join(share, "skills"))}}
 		if m.Role != agentmeshv1.AgentRole_AGENT_ROLE_ROOT {

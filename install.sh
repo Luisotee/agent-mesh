@@ -15,14 +15,17 @@ CONFIG_LINK="$HOME/.config/agent-mesh"
 SKILL_ROOTS=("$HOME/.claude/skills" "$HOME/.gemini/config/skills")
 RULE_FILES=("$HOME/.claude/CLAUDE.md" "$HOME/.gemini/AGENTS.md")
 ROOT_CLIS=(claude agy)  # the CLI each SKILL_ROOTS / RULE_FILES entry belongs to: installed only when it is on PATH
-# Files an earlier install put the rules block in for Copilot and OpenCode: the old block names the herdr mesh, so it
-# is taken out and none is written (a daemon OpenCode or Copilot agent learns the protocol from its first
-# doorbell). OpenCode reads the first of
-# ~/.config/opencode/AGENTS.md and ~/.claude/CLAUDE.md, so a file left with nothing but the block is removed (an
-# empty one would hide the user's CLAUDE.md from it).
+# Files an earlier install put the rules block in for Copilot: the old block names the herdr mesh, so it
+# is taken out and none is written (a daemon Copilot agent learns the protocol from its first doorbell).
+# OpenCode reads the first of ~/.config/opencode/AGENTS.md and ~/.claude/CLAUDE.md: install writes the block to
+# OpenCode's file when it already exists or Claude Code isn't installed, and removes an empty one so it never hides
+# ~/.claude/CLAUDE.md.
 STALE_RULE_FILES=("${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md")
 OPENCODE_RULES="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
+OPENCODE_SKILLS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
+OPENCODE_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
 SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording)
+OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise)
 # Which Claude Code plugin ships a skill: the seven mesh skills travel in the share folder's plugin, make-concise
 # in its own bundled plugin under share/plugins/. The two are separate marketplace plugins (and separate skill
 # links), so an install of one does not stand in for the other.
@@ -263,7 +266,7 @@ daemon_install() {
   fi
   local share_src="$REPO/daemon/share" unit_src="$REPO/daemon/packaging/systemd"
   if [[ "$prebuilt" == 1 ]]; then share_src="$REPO/share"; unit_src="$REPO/packaging/systemd"; fi
-  has claude || has agy || echo "warning: neither Claude Code (claude) nor agy is on PATH; the daemon needs at least one to run agents (and its units get this PATH)" >&2
+  has claude || has agy || has opencode || echo "warning: neither Claude Code (claude), agy nor OpenCode (opencode) is on PATH; the daemon needs at least one to run agents (and its units get this PATH)" >&2
   # The folders this run creates are removed again if it fails before installing anything.
   d="$DAEMON_LIB"
   while [[ ! -d "$d" ]]; do created+=("$d"); d="$(dirname "$d")"; done
@@ -345,22 +348,26 @@ daemon_install() {
 
 
 # The files an install of the bin/mesh era left behind: links into the
-# old checkout (dangling once it is pulled), the retired skills, the Copilot and OpenCode rules blocks, `meshctl`
+# old checkout (dangling once it is pulled), the retired skills, the Copilot rules block, `meshctl`
 # and the herdr plugin. Nothing of the old run state (~/.local/state/agent-mesh) is read or removed here, and
 # ~/.config/agent-mesh.json is left for meshd to import at its first start (--policy-file).
 clean_old_world() {
   local root skill opencode_had_block=0 file
-  for root in "${SKILL_ROOTS[@]}"; do
+  for root in "${SKILL_ROOTS[@]}" "$OPENCODE_SKILLS"; do
     for skill in "${RETIRED_SKILLS[@]}" "${SKILLS[@]}"; do unlink_if_into "$root/$skill" "$REPO/skills"; done
     for skill in "${RETIRED_SKILLS[@]}"; do unlink_if_into "$root/$skill" "$DAEMON_LIB"; done
   done
   unlink_if_into "$BIN_DIR/mesh" "$REPO/bin"
   unlink_if_into "$CONFIG_LINK" "$REPO/protocol"
   unlink_if_into "$BIN_DIR/meshctl" "$DAEMON_LIB"
-  grep -qF "$BEGIN" "$OPENCODE_RULES" 2>/dev/null && opencode_had_block=1
-  for file in "${STALE_RULE_FILES[@]}" "$OPENCODE_RULES"; do set_block "$file" 0; done
-  if [[ "$opencode_had_block" == 1 && -f "$OPENCODE_RULES" ]] && ! grep -q '[^[:space:]]' "$OPENCODE_RULES"; then
-    rm -f "$OPENCODE_RULES" && echo "removed $OPENCODE_RULES (only the block was in it)"
+  if ! has opencode; then
+    grep -qF "$BEGIN" "$OPENCODE_RULES" 2>/dev/null && opencode_had_block=1
+    for file in "${STALE_RULE_FILES[@]}" "$OPENCODE_RULES"; do set_block "$file" 0; done
+    if [[ "$opencode_had_block" == 1 && -f "$OPENCODE_RULES" ]] && ! grep -q '[^[:space:]]' "$OPENCODE_RULES"; then
+      rm -f "$OPENCODE_RULES" && echo "removed $OPENCODE_RULES (only the block was in it)"
+    fi
+  else
+    for file in "${STALE_RULE_FILES[@]}"; do set_block "$file" 0; done
   fi
   if has herdr && herdr plugin list 2>/dev/null | grep -qF "$HERDR_PLUGIN_ID"; then
     herdr plugin unlink "$HERDR_PLUGIN_ID" >/dev/null && echo "unlinked herdr plugin $HERDR_PLUGIN_ID"
@@ -433,13 +440,21 @@ if [[ "$UNINSTALL" == 0 && "$PLUGIN" == 0 ]]; then
 fi
 
 if [[ "$UNINSTALL" == 1 ]]; then
-  for root in "${SKILL_ROOTS[@]}"; do
+  for root in "${SKILL_ROOTS[@]}" "$OPENCODE_SKILLS"; do
     for skill in "${SKILLS[@]}"; do unlink_if_into "$root/$skill" "$DAEMON_LIB"; done
   done
+  for cmd in "${OPENCODE_COMMAND_NAMES[@]}"; do unlink_if_into "$OPENCODE_COMMANDS/$cmd.md" "$DAEMON_LIB"; done
   unlink_if_into "$BIN_DIR/mesh" "$DAEMON_LIB"
   unlink_if_into "$CONFIG_LINK" "$DAEMON_LIB"
   clean_old_world
   for file in "${RULE_FILES[@]}"; do set_block "$file" 0; remove_private_block "$file"; done
+  opencode_had_block=0
+  grep -qF "$BEGIN" "$OPENCODE_RULES" 2>/dev/null && opencode_had_block=1
+  set_block "$OPENCODE_RULES" 0
+  remove_private_block "$OPENCODE_RULES"
+  if [[ "$opencode_had_block" == 1 && -f "$OPENCODE_RULES" ]] && ! grep -q '[^[:space:]]' "$OPENCODE_RULES"; then
+    rm -f "$OPENCODE_RULES" && echo "removed $OPENCODE_RULES (only the block was in it)"
+  fi
   claude_guidance_hook 0
   unlink_if_into "$OPENCODE_GUIDANCE" "$DAEMON_LIB"
   unlink_if_into "$OPENCODE_GUIDANCE_V2" "$DAEMON_LIB"
@@ -482,9 +497,22 @@ if has claude; then
   if [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope agent-mesh; then claude_guidance_hook 0; else claude_guidance_hook 1; fi
 fi
 if has opencode; then
-  mkdir -p "$(dirname "$OPENCODE_GUIDANCE")"
+  mkdir -p "$(dirname "$OPENCODE_GUIDANCE")" "$OPENCODE_SKILLS" "$OPENCODE_COMMANDS"
   link "$DAEMON_LIB/share/opencode/guidance-plugin.js" "$OPENCODE_GUIDANCE"
   link "$DAEMON_LIB/share/opencode/v2/guidance" "$OPENCODE_GUIDANCE_V2"
+  for skill in "${OPENCODE_COMMAND_NAMES[@]}"; do
+    link "$(skill_source "$skill")" "$OPENCODE_SKILLS/$skill"
+    link "$DAEMON_LIB/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"
+  done
+  if [[ -f "$OPENCODE_RULES" ]]; then
+    set_block "$OPENCODE_RULES" 1
+  elif ! has claude; then
+    if [[ -s "$HOME/.claude/CLAUDE.md" ]]; then
+      set_block "$HOME/.claude/CLAUDE.md" 1
+    else
+      set_block "$OPENCODE_RULES" 1
+    fi
+  fi
 fi
 clean_old_world
 echo "agent-mesh installed. Try: mesh version"
