@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -160,9 +161,9 @@ func (d *Daemon) learnSession(ctx context.Context, actor *v1.Actor, ref string, 
 		Cwd:       a.Worktree,
 		Repo:      a.Repo,
 		Env:       d.agentEnv(a, ""),
-		NotBefore: a.CreatedAt,
+		NotBefore: timestamppb.New(sessionNotBefore(a, time.Time{})),
 	}))
-	if err != nil || res.Msg.SessionId == "" {
+	if err != nil || res.Msg.SessionId == "" || isStaleResetSession(a, res.Msg.SessionId) {
 		return
 	}
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
@@ -175,4 +176,36 @@ func (d *Daemon) learnSession(ctx context.Context, actor *v1.Actor, ref string, 
 	}); err != nil {
 		d.log.Warn("session lookup", "agent", a.Name, "err", err)
 	}
+}
+
+// sessionNotBefore returns the earliest session creation time valid for a's current conversation, advancing past
+// non-compacting root resets (and terminal start when the agent has had no turn yet) so lookups never re-attach
+// a pre-reset session.
+func sessionNotBefore(a *v1.Agent, terminalStarted time.Time) time.Time {
+	var nb time.Time
+	if a.CreatedAt != nil {
+		nb = a.CreatedAt.AsTime()
+	}
+	for _, rs := range []*v1.RootReset{a.PendingReset, a.LastReset} {
+		if rs != nil && !rs.Compact && rs.TypedAt != nil && rs.TypedAt.AsTime().After(nb) {
+			nb = rs.TypedAt.AsTime()
+		}
+	}
+	if !a.HadTurn && terminalStarted.After(nb) {
+		nb = terminalStarted
+	}
+	return nb
+}
+
+// isStaleResetSession reports whether sid is the pre-reset session id of an active or completed non-compacting reset.
+func isStaleResetSession(a *v1.Agent, sid string) bool {
+	if sid == "" {
+		return false
+	}
+	for _, rs := range []*v1.RootReset{a.PendingReset, a.LastReset} {
+		if rs != nil && !rs.Compact && rs.OldSession == sid {
+			return true
+		}
+	}
+	return false
 }

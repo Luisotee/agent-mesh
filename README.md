@@ -125,7 +125,7 @@ It verifies the signature and checksum, then installs and starts the daemon (a s
 
 **2. Open the desktop app.** It finds the daemon and a setup agent adapts the settings to what you have. For the phone, run `mesh pair` and scan the code.
 
-**3. Use it.** In any repo, from Claude Code or Antigravity, `/delegate` hands work to another one (an OpenCode session can't lead a run yet; OpenCode agents work and review). More: [`docs/install.md`](docs/install.md).
+**3. Use it.** In any repo, from Claude Code or Antigravity, `/delegate` hands work to another one (OpenCode agents work, review and lead runs; `/delegate` from your own OpenCode session is separate). More: [`docs/install.md`](docs/install.md).
 
 ## Supported agent CLIs
 
@@ -136,7 +136,7 @@ agent-mesh runs the CLIs you already pay for, as real sessions: chat or the raw 
 | Workers, askers and reviewers | ✅ | ✅ | ✅ |
 | Quota read, a reserve kept, models moved on a limit | ✅ | ✅ | ✅ |
 | Your preferences in every session | ✅ | ✅ | ✅ |
-| Leads a run (the root) | ✅ | ✅ | ❌ |
+| Leads a run (the root) | ✅ | ✅ | ✅ |
 | `/delegate` from your own session | ✅ | ✅ | ❌ |
 | `mesh adopt`: your session becomes the lead in place | ✅ | ❌ | ❌ |
 
