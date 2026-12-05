@@ -103,7 +103,7 @@ func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeR
 		Kind:             Kind,
 		DisplayName:      "OpenCode",
 		VerifiedVersions: VerifiedVersions,
-		Capabilities:     []string{"session-lookup", capTranscript, adapter.CapInterruptEscEsc, capInboxSocket},
+		Capabilities:     []string{"session-lookup", "context", capTranscript, adapter.CapInterruptEscEsc, capInboxSocket},
 	}), nil
 }
 
@@ -636,6 +636,41 @@ func (a *Adapter) externalPermission(env map[string]string, cwd, repo string, al
 	return perm, nil
 }
 
+// denyReadPaths adds `read` deny rules for paths (absolute and, when inside/relative to cwd, relative to the worktree).
+func denyReadPaths(perm map[string]any, cwd string, paths ...string) {
+	if len(paths) == 0 {
+		return
+	}
+	read, _ := perm["read"].(map[string]string)
+	if read == nil {
+		read = map[string]string{}
+	}
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		read[p], read[p+"/**"] = "deny", "deny"
+		if rel, ok := relFrom(cwd, p); ok {
+			read[rel], read[rel+"/**"] = "deny", "deny"
+		}
+	}
+	perm["read"] = read
+}
+
+// procedureReadPaths are the protocol paths an OpenCode root must read via `mesh protocol <part>` rather than directly,
+// matching Claude's ProcedureReadRules.
+func procedureReadPaths(share string) []string {
+	if !filepath.IsAbs(share) {
+		return nil
+	}
+	path := filepath.Join(share, "protocol", "ORCHESTRATE.md")
+	out := []string{path}
+	if real, err := filepath.EvalSymlinks(path); err == nil && real != "" && real != path {
+		out = append(out, real)
+	}
+	return out
+}
+
 // denySecretPaths adds the daemon's secret paths (adapter.SecretPaths) to the `read` and `edit` permissions of every
 // agent: the key of the stored secrets, the scratch folders of brokered runs and the host links. A rule has no `*`
 // allow before it (OpenCode takes the last match, and a `*` allow would lift its own default of denying `.env`), and
@@ -646,20 +681,18 @@ func denySecretPaths(perm map[string]any, cwd string, env map[string]string) {
 	if len(paths) == 0 {
 		return
 	}
-	read := map[string]string{}
+	denyReadPaths(perm, cwd, paths...)
 	edit, _ := perm["edit"].(map[string]string)
 	if edit == nil {
 		edit = map[string]string{}
 	}
 	for _, p := range paths {
-		read[p], read[p+"/**"] = "deny", "deny"
 		edit[p], edit[p+"/**"] = "deny", "deny"
 		if rel, ok := relFrom(cwd, p); ok {
-			read[rel], read[rel+"/**"] = "deny", "deny"
 			edit[rel], edit[rel+"/**"] = "deny", "deny"
 		}
 	}
-	perm["read"], perm["edit"] = read, edit
+	perm["edit"] = edit
 }
 
 // relFrom is d as OpenCode writes a path in an edit's permission pattern: relative to the worktree (cwd).
@@ -954,6 +987,9 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 	}
 	denySecretPaths(perm, m.Cwd, env)
+	if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+		denyReadPaths(perm, m.Cwd, procedureReadPaths(env["AGENT_MESH_SHARE"])...)
+	}
 	cfg["permission"] = perm
 	// The guards are files of the installed share; a meshd with no share has no protocol for its agents either, so it is
 	// no real launch. Every agent's bash refuses a kill by pattern (kill-guard.js); a read-only or planning agent's also

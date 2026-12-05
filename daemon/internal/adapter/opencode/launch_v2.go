@@ -249,6 +249,9 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 	}
 	secrets := map[string]any{}
 	denySecretPaths(secrets, m.Cwd, env)
+	if m.Role == agentmeshv1.AgentRole_AGENT_ROLE_ROOT {
+		denyReadPaths(secrets, m.Cwd, procedureReadPaths(share)...)
+	}
 	secretRules, err := rulesFromV1(secrets)
 	if err != nil {
 		return nil, err
