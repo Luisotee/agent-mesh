@@ -250,14 +250,6 @@ test('stage a run and take the README pictures', async () => {
   await tour('watch')
   await page.keyboard.press('Escape')
 
-  // Usage and cost: the quota windows with their pace, and what each model spent.
-  await page.getByRole('button', { name: /^Quota.*open usage and cost/ }).click()
-  await page.getByRole('region', { name: 'Usage' }).getByRole('heading', { name: /Usage and cost of/ }).waitFor()
-  // The throwaway host's fake agy lists models whose efforts the shipped tiers don't match: a warning a real host would not show.
-  await page.getByText('An effort a tier asks for is not offered by a model of its chain').first().evaluate((el) => { let n = el as HTMLElement; while (n.parentElement && n.parentElement.innerText.length < 300) n = n.parentElement; n.style.display = 'none' }).catch(() => {})
-  await page.waitForTimeout(2500)
-  await tour('usage')
-
   // The Android pictures are taken from a phone against this same run (`android/README.md`, "Pictures for the README"): SHOTS_HOLD=<dir> keeps the
   // host up after the desktop pictures and writes a pairing link (for SHOTS_LISTEN, which the phone reaches by `adb reverse`)
   // to <dir>/pair.uri until <dir>/release exists.
