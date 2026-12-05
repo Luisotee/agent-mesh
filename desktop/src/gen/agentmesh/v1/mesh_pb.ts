@@ -3161,16 +3161,17 @@ export type ResetRootRequest = Message<"agentmesh.v1.ResetRootRequest"> & {
   focus: string;
 
   /**
-   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-   * per model. Empty keeps the current model. Not with `compact`.
+   * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+   * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+   * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+   * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
    *
    * @generated from field: string model = 6;
    */
   model: string;
 
   /**
-   * Why, for `mesh brief`'s "root on <family> since …, because …".
+   * Why, for `mesh brief`'s "root on <model> since …, because …".
    *
    * @generated from field: string why = 7;
    */
