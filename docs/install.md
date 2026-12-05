@@ -4,7 +4,7 @@ The short version is in the [README](../README.md#install). This page has what i
 
 ## Requirements
 
-You need Linux or WSL with systemd user services, [Go](https://go.dev) (the installer builds the daemon), git, GitHub with [`gh`](https://cli.github.com) logged in, and at least one agent CLI: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. To lead a run or `/delegate` from your own session you need Claude Code or Antigravity (an OpenCode agent works, asks and reviews, but does not lead yet).
+You need Linux or WSL with systemd user services, [Go](https://go.dev) (the installer builds the daemon), git, GitHub with [`gh`](https://cli.github.com) logged in, and at least one agent CLI: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. `/delegate` works from Claude Code, Antigravity or OpenCode; to lead a run you need Claude Code or Antigravity (an OpenCode agent works, asks and reviews, but does not lead yet).
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`, so they can run any command on your machine without asking. What holds them: each works only in its own git worktree on a `mesh/<run>/<slug>` branch, read-only agents (askers, reviewers, and planners before approval) run under a deny list (no edits, no publishing), and workers are told to push only their own branch and open a PR, never to merge or deploy. Use it on repos and machines where that is acceptable, or turn the `skip_permissions` setting off (`mesh set --key skip_permissions --value false`) and answer the prompts in the agent's terminal yourself.
