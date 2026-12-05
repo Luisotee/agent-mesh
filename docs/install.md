@@ -4,12 +4,33 @@ The short version is in the [README](../README.md#install). This page has what i
 
 ## Requirements
 
-You need Linux or WSL with systemd user services, [Go](https://go.dev) (the installer builds the daemon), git, GitHub with [`gh`](https://cli.github.com) logged in, and at least one agent CLI: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three.
+You need Linux or WSL with systemd user services (on WSL, [turn systemd on first](#windows-wsl)), git, `curl` and `tar`, GitHub with [`gh`](https://cli.github.com) logged in ([what for](#what-gh-is-for)), and at least one agent CLI, logged in: [Claude Code](https://claude.com/claude-code), the [Antigravity CLI](https://antigravity.google) (`agy`) or [OpenCode](https://opencode.ai), in any mix. A release install also needs [minisign](#minisign); a checkout install needs [Go](https://go.dev) instead (it builds the daemon). Claude Code, Antigravity and OpenCode can all lead runs, work, ask and review, and `/delegate` works from any of the three.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`, so they can run any command on your machine without asking. What holds them: each works only in its own git worktree on a `mesh/<run>/<slug>` branch, read-only agents (askers, reviewers, and planners before approval) run under a deny list (no edits, no publishing), and workers are told to push only their own branch and open a PR, never to merge or deploy. Use it on repos and machines where that is acceptable, or turn the `skip_permissions` setting off (`mesh set --key skip_permissions --value false`) and answer the prompts in the agent's terminal yourself.
 
 ## Install
+
+Two ways, the same result. The release install needs no Go.
+
+### From a release
+
+Install [minisign](#minisign), then take the archive for your machine from the [Releases](https://github.com/Luisotee/agent-mesh/releases) page. The commands pick `amd64` or `arm64` for you:
+
+```bash
+V=v0.1.1; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64)
+B=https://github.com/Luisotee/agent-mesh/releases/download/$V
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
+curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/scripts/install-release.sh
+curl -fsSLO $B/agent-mesh_${V}_linux_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256SUMS.minisig
+bash install-release.sh agent-mesh_${V}_linux_$ARCH.tar.gz --pubkey minisign.pub
+```
+
+`install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". Releases are pre-releases for now.
+
+**What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zip are **not code-signed** (SmartScreen warns on the first run), and there is no macOS build yet (that needs an Apple certificate and notarization).
+
+### From a checkout
 
 ```bash
 git clone https://github.com/Luisotee/agent-mesh
@@ -20,6 +41,63 @@ agent-mesh/install.sh          # builds and starts the daemon, links mesh and th
 
 Claude Code users can also take the skills from the plugin marketplace (`/plugin marketplace add Luisotee/agent-mesh`; the skills are then namespaced, `/agent-mesh:delegate`); `install.sh` is still needed for the daemon and CLI.
 
-To install without Go, take the archive for your machine from the [Releases](https://github.com/Luisotee/agent-mesh/releases) page with `SHA256SUMS` and `SHA256SUMS.minisig`, and run `scripts/install-release.sh <archive> --pubkey release/minisign.pub` (the key pinned in this repo; you need [minisign](https://jedisct1.github.io/minisign/)): it verifies the signature and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Releases are pre-releases for now.
+### Check that it works
 
-**What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zip are **not code-signed** (SmartScreen warns on the first run), and there is no macOS build yet (that needs an Apple certificate and notarization).
+```bash
+mesh hello                          # the daemon answers with its version and capabilities
+systemctl --user is-active agent-mesh   # active
+```
+
+These need no desktop app. If `mesh` is not found, open a new terminal, and make sure `~/.local/bin` is on your `PATH`. If the service is not `active`, `systemctl --user status agent-mesh` and `journalctl --user -u agent-mesh -e` say why; on WSL the usual cause is systemd being off (below).
+
+### minisign
+
+The release install verifies the download with [minisign](https://jedisct1.github.io/minisign/). It is packaged under that name on the common distros:
+
+| Distro | Install |
+|---|---|
+| Debian, Ubuntu | `sudo apt install minisign` |
+| Fedora | `sudo dnf install minisign` |
+| Arch | `sudo pacman -S minisign` |
+| Alpine | `sudo apk add minisign` |
+
+Elsewhere, take a binary from the minisign page above, or use the checkout install, which needs Go and no minisign.
+
+### Windows (WSL)
+
+The daemon runs inside a WSL distro, and WSL needs systemd for the user services. Check inside the distro with `systemctl is-system-running`: `offline` or an error means systemd is off (a new WSL install may already have it on). To turn it on, put this in `/etc/wsl.conf` inside the distro:
+
+```ini
+[boot]
+systemd=true
+```
+
+Then, in PowerShell, `wsl --shutdown`, and open the distro again. After that, install as above inside the distro. The Windows desktop app finds the daemon in your WSL distro.
+
+### What `gh` is for
+
+Agents use your `gh` login for what touches GitHub: a worker opens its pull request with it, a reviewer reads one, the project list shows a repo's open pull requests, and a bug in agent-mesh itself is reported through it (redacted; [`configuration.md`](configuration.md#bug-reports); off with `mesh set --key bugs.report --value false`). Without a login the install and the daemon work, and so do read-only questions to an agent in a repo; what breaks is a change that ends in a pull request, a PR review, and the bug reports (nothing is sent or queued). `gh auth login` fixes it.
+
+### First run: the setup agent
+
+The first time the desktop or Android app connects, it starts a **setup agent**: a lead agent on your host that helps you set agent-mesh up, in a chat you watch. It needs at least one agent CLI installed and logged in on the host, because it is one (it cannot log in for you; it tells you the command). It first reads, without asking and read-only: `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` above and in your repos, your global rules files, the CLIs' memories and recent logs, and `mesh usage` and `mesh models` for the CLIs and plans you have. It then says what it found and offers each setting as a yes or no line: where your repos live, which model plans, builds and reviews, your preferences, a knowledge store for your servers, pairing a phone, bug reports. It changes nothing until you say yes in the chat, and it never edits your repos or starts workers. Everything it offers is also in `mesh settings` and `mesh set`; open the chat again later from the app's Set up. The settings are explained in [`configuration.md`](configuration.md); the setup agent's own instructions are `daemon/share/protocol/SETUP.md`.
+
+With no app, do the one setting a first delegate needs yourself: `mesh set --key repos.dir --value '["~/projects"]'` (the folders that hold your repos; `~` is the daemon's home).
+
+### Your first delegate
+
+A repo is known to the daemon when it is a git repo (a folder with its own `.git`) and one of these holds: it is directly inside a `repos.dir` folder (`mesh projects` lists them), you give its path (`~/work/shop-api`), or it is the repo you are standing in. A name that is none of these fails; say the path then. A change that ends in a pull request also needs its `origin` on GitHub and a `gh` login ([above](#what-gh-is-for)). Workers branch from the repo's `origin/HEAD` as last fetched, in a worktree of their own, so your checkout is never touched.
+
+In a Claude Code, Antigravity or OpenCode session in any repo, start with a question, which needs nothing more:
+
+```
+/delegate how does shop-api compute restockedAt, and is it ever null?
+```
+
+A read-only agent starts in `shop-api` with that repo's own rules and answers; ask again later and it still has what it read. Then a change:
+
+```
+/delegate add a restockedAt field to GET /products/:id in shop-api
+```
+
+The lead proposes the work and waits for your go in the app. A worker in `shop-api` then builds it, runs the repo's checks and opens a pull request that another agent reviews; a large task gets a plan first, approved by the lead or by you ([how a task runs](guide.md#how-a-task-runs-in-detail)), and a small one skips the plan. `mesh waiting` lists what waits on you, and `mesh open <agent>` attaches your terminal to an agent. More to say: [`guide.md`](guide.md#ways-to-use-it).
