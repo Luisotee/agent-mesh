@@ -87,7 +87,7 @@ class RowMenuTest {
     @Test fun `a held run offers add, rename and stop, and its lead what an agent offers`() {
         setUp()
         compose.onNodeWithTag("lead-r1").performTouchInput { longClick() }
-        for (t in listOf("menu-add-agent", "menu-rename-run", "menu-quota-reserve", "menu-stop-run", "menu-open", "menu-terminal", "menu-stop-agent", "menu-retire-agent", "menu-copy-worktree")) compose.onNodeWithTag(t).assertExists()
+        for (t in listOf("menu-add-agent", "menu-rename-run", "menu-stop-run", "menu-open", "menu-terminal", "menu-stop-agent", "menu-retire-agent", "menu-copy-worktree")) compose.onNodeWithTag(t).assertExists()
     }
 
     @Test fun `Stop the run asks first, then sends StopRun`() {

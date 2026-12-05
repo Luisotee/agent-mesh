@@ -258,31 +258,6 @@ describe('ProjectSidebar', () => {
     await waitFor(() => expect(stopRunMock).toHaveBeenCalledWith(expect.objectContaining({ runId: 'r1' })))
   })
 
-  it('opens Usage and cost from the run\'s "Quota reserve…", absent for a read-only device and off for a closed run', async () => {
-    const { host, wrap, model } = fixture()
-    host.store.setState({ daemon: { capabilities: [], actor: { class: ActorClass.READ_ONLY_DEVICE } } as never })
-    const readOnly = render(wrap(<ProjectSidebar />))
-    await userEvent.click(screen.getByRole('button', { name: 'Menu of ship it' }))
-    await screen.findByRole('menuitem', { name: 'Copy run id' })
-    expect(screen.queryByRole('menuitem', { name: 'Quota reserve…' })).toBeNull()
-    readOnly.unmount()
-    host.store.setState({ daemon: { capabilities: [], actor: { class: ActorClass.DEVICE } } as never })
-    const live = render(wrap(<ProjectSidebar />))
-    await userEvent.click(screen.getByRole('button', { name: 'Menu of ship it' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Quota reserve…' }))
-    expect(model.store.getState().usageOpen).toBe(true)
-    live.unmount()
-    // A closed run (nothing alive in it) is under Earlier: the entry is shown and off.
-    act(() => host.store.setState((s) => ({
-      runs: { r1: create(RunSchema, { id: 'r1', title: 'ship it', status: RunStatus.CLOSED }) },
-      agents: Object.fromEntries(Object.entries(s.agents).map(([id, a]) => [id, { ...a, state: AgentState.EXITED }])),
-    })))
-    render(wrap(<ProjectSidebar />))
-    await userEvent.click(await screen.findByRole('button', { name: /Earlier/ }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Menu of ship it' }))
-    expect(await screen.findByRole('menuitem', { name: 'Quota reserve…' })).toHaveAttribute('aria-disabled', 'true')
-  })
-
   it('deletes an ended run from its menu after a confirmation, only where the host can, and says what stayed on disk', async () => {
     const { host, client, wrap } = fixture()
     const deleteRun = vi.fn(async (_req: unknown) => ({ worktrees: [{ worktree: '/w/fix', worktreeRemoved: false, branch: 'mesh/r1/fix', branchKept: true, reason: 'uncommitted changes: the worktree and its branch stay' }, { worktree: '/w/lead', worktreeRemoved: true, branch: 'mesh/r1/lead', branchKept: false }] }))

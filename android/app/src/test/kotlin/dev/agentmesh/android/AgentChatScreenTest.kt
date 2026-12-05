@@ -38,7 +38,6 @@ import dev.agentmesh.android.ui.AllHostsDockScreen
 import dev.agentmesh.android.ui.HomeScreen
 import dev.agentmesh.android.ui.rememberSidebar
 import dev.agentmesh.android.ui.LocalContainer
-import dev.agentmesh.android.ui.UsageScreen
 import dev.agentmesh.android.ui.settings.HostSettingsScreen
 import dev.agentmesh.gen.agentmesh.v1.Actor
 import dev.agentmesh.gen.agentmesh.v1.ActorClass

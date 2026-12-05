@@ -312,9 +312,10 @@ public  final class ResetRootRequest extends
   private java.lang.String model_;
   /**
    * <pre>
-   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-   * per model. Empty keeps the current model. Not with `compact`.
+   * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+   * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+   * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+   * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
    * </pre>
    *
    * <code>string model = 6 [json_name = "model"];</code>
@@ -326,9 +327,10 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-   * per model. Empty keeps the current model. Not with `compact`.
+   * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+   * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+   * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+   * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
    * </pre>
    *
    * <code>string model = 6 [json_name = "model"];</code>
@@ -341,9 +343,10 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-   * per model. Empty keeps the current model. Not with `compact`.
+   * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+   * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+   * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+   * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
    * </pre>
    *
    * <code>string model = 6 [json_name = "model"];</code>
@@ -357,9 +360,10 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-   * per model. Empty keeps the current model. Not with `compact`.
+   * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+   * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+   * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+   * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
    * </pre>
    *
    * <code>string model = 6 [json_name = "model"];</code>
@@ -370,9 +374,10 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-   * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-   * per model. Empty keeps the current model. Not with `compact`.
+   * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+   * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+   * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+   * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
    * </pre>
    *
    * <code>string model = 6 [json_name = "model"];</code>
@@ -389,7 +394,7 @@ public  final class ResetRootRequest extends
   private java.lang.String why_;
   /**
    * <pre>
-   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
    * </pre>
    *
    * <code>string why = 7 [json_name = "why"];</code>
@@ -401,7 +406,7 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
    * </pre>
    *
    * <code>string why = 7 [json_name = "why"];</code>
@@ -414,7 +419,7 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
    * </pre>
    *
    * <code>string why = 7 [json_name = "why"];</code>
@@ -428,7 +433,7 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
    * </pre>
    *
    * <code>string why = 7 [json_name = "why"];</code>
@@ -439,7 +444,7 @@ public  final class ResetRootRequest extends
   }
   /**
    * <pre>
-   * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+   * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
    * </pre>
    *
    * <code>string why = 7 [json_name = "why"];</code>
@@ -845,9 +850,10 @@ public  final class ResetRootRequest extends
 
     /**
      * <pre>
-     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-     * per model. Empty keeps the current model. Not with `compact`.
+     * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+     * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+     * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+     * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
      * </pre>
      *
      * <code>string model = 6 [json_name = "model"];</code>
@@ -859,9 +865,10 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-     * per model. Empty keeps the current model. Not with `compact`.
+     * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+     * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+     * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+     * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
      * </pre>
      *
      * <code>string model = 6 [json_name = "model"];</code>
@@ -874,9 +881,10 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-     * per model. Empty keeps the current model. Not with `compact`.
+     * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+     * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+     * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+     * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
      * </pre>
      *
      * <code>string model = 6 [json_name = "model"];</code>
@@ -891,9 +899,10 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-     * per model. Empty keeps the current model. Not with `compact`.
+     * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+     * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+     * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+     * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
      * </pre>
      *
      * <code>string model = 6 [json_name = "model"];</code>
@@ -906,9 +915,10 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * The model family the root runs on from now (a Claude root: one of the families in the `tiers.claude.*` chains,
-     * such as `sonnet` or `opus`): the reset's own `/clear` is the cheap moment to change it, since the prompt cache is
-     * per model. Empty keeps the current model. Not with `compact`.
+     * The model the root runs on from now (a Claude root takes a family in `tiers.claude.*` such as `sonnet` or
+     * `opus`; an OpenCode root takes a listed OpenCode model, validated against `opencode.go_models` and
+     * `repos.no_free_models`, and requires `root_reset.relaunch`): the reset is the cheap moment to change it, since
+     * the prompt cache starts fresh. Empty keeps the current model. Not with `compact`.
      * </pre>
      *
      * <code>string model = 6 [json_name = "model"];</code>
@@ -924,7 +934,7 @@ public  final class ResetRootRequest extends
 
     /**
      * <pre>
-     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
      * </pre>
      *
      * <code>string why = 7 [json_name = "why"];</code>
@@ -936,7 +946,7 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
      * </pre>
      *
      * <code>string why = 7 [json_name = "why"];</code>
@@ -949,7 +959,7 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
      * </pre>
      *
      * <code>string why = 7 [json_name = "why"];</code>
@@ -964,7 +974,7 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
      * </pre>
      *
      * <code>string why = 7 [json_name = "why"];</code>
@@ -977,7 +987,7 @@ public  final class ResetRootRequest extends
     }
     /**
      * <pre>
-     * Why, for `mesh brief`'s "root on &lt;family&gt; since …, because …".
+     * Why, for `mesh brief`'s "root on &lt;model&gt; since …, because …".
      * </pre>
      *
      * <code>string why = 7 [json_name = "why"];</code>

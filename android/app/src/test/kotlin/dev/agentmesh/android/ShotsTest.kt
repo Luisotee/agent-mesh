@@ -169,7 +169,7 @@ class ShotsTest {
         shot("$name-light")
     }
 
-    private val noActions = SidebarActions({ _, _, _ -> }, {}, {}, {}, {}, { _, _ -> }, { _, _ -> }, {})
+    private val noActions = SidebarActions({ _, _, _ -> }, {}, {}, {}, { _, _ -> }, { _, _ -> }, {})
 
     @Test fun home() { val c = seeded(); both("home", { HomeScreen(rememberSidebar(), {}, { _, _, _ -> }, {}, {}, {}, {}) }, c = c) }
 

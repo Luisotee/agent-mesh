@@ -42,8 +42,9 @@ const (
 	// compaction to show in the conversation's transcript before it goes on (AgentConfig's CompactSettle).
 	compactSettle = 20 * time.Second
 
-	capContext     = "context"      // the adapter can measure a conversation and plan a headless compaction
-	capCompactLive = "compact-live" // Claude: a warm prompt cache whose compaction can be typed into the live session
+	capContext         = "context"          // the adapter can measure a conversation
+	capCompactHeadless = "compact-headless" // the adapter can plan a headless compaction (Claude, agy)
+	capCompactLive     = "compact-live"     // Claude: a warm prompt cache whose compaction can be typed into the live session
 )
 
 // The focus of a compaction: what its summary keeps (bin/mesh's COMPACT_FOCUS, PEER_FOCUS and APPROVE_FOCUS).
@@ -163,8 +164,8 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 	if mode == "" {
 		mode = "auto"
 	}
-	if mode == "no" || a.Plain || !d.rt.adapters.HasCapability(a.Kind, capContext) {
-		return nil // a plain agent's conversation is the user's to compact
+	if mode == "no" || a.Plain || (!d.rt.adapters.HasCapability(a.Kind, capCompactLive) && !d.rt.adapters.HasCapability(a.Kind, capCompactHeadless)) {
+		return nil // a plain agent's conversation is the user's to compact; OpenCode compacts itself
 	}
 	readOnly := adapter.ReadOnly(a.Role) || isReadOnlyTask(spec.taskText)
 	pc := &v1.PendingCompaction{Id: ids.New("c", 10), Why: "resume", Focus: spec.focus, RequestedAt: tsOf(tx.Now())}
@@ -366,7 +367,7 @@ func (d *Daemon) compactStep(ctx context.Context, a *v1.Agent) (bool, error) {
 		// may still be running or may have finished, and running it again could compact twice: the request ends.
 		return false, d.endCompaction(ctx, a, pc, "meshd restarted while it was compacting; it was not run again", pc.TokensBefore, 0)
 	}
-	if !d.rt.adapters.HasCapability(a.Kind, capContext) {
+	if !d.rt.adapters.HasCapability(a.Kind, capCompactLive) && !d.rt.adapters.HasCapability(a.Kind, capCompactHeadless) {
 		return false, d.endCompaction(ctx, a, pc, "", 0, 0)
 	}
 	leftover := a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != ""

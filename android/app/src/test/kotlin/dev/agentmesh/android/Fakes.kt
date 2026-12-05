@@ -478,7 +478,6 @@ class RecordingApi : MeshApi {
 
     /** The run's held work, the reserve and the plugins as the host would keep them; each change is also in [lifecycle]. */
     @Volatile var backlog: List<dev.agentmesh.gen.agentmesh.v1.BacklogItem> = emptyList()
-    @Volatile var overReserve = false
     @Volatile var plugins: List<dev.agentmesh.gen.agentmesh.v1.Plugin> = emptyList()
     @Volatile var overview: dev.agentmesh.gen.agentmesh.v1.RunOverview = dev.agentmesh.gen.agentmesh.v1.RunOverview.getDefaultInstance()
 
@@ -490,11 +489,6 @@ class RecordingApi : MeshApi {
         lifecycle += "backlog-start $id"
         backlog = backlog.map { if (it.id == id) it.toBuilder().setRequestedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(System.currentTimeMillis() / 1000)).build() else it }
         return backlog.first { it.id == id }
-    }
-    override suspend fun setReserve(runId: String, mode: String): dev.agentmesh.gen.agentmesh.v1.SetReserveResponse {
-        if (mode.isNotEmpty()) { lifecycle += "reserve $runId $mode"; overReserve = mode == "off" }
-        return dev.agentmesh.gen.agentmesh.v1.SetReserveResponse.newBuilder().setOverReserve(overReserve)
-            .setSummary(if (overReserve) "reserve off: new tasks allowed past the plan reserves" else "reserve on: new tasks stop at claude 80%/90%").build()
     }
     override suspend fun listPlugins() = plugins
     override suspend fun installPlugin(source: String, ref: String): dev.agentmesh.gen.agentmesh.v1.Plugin {
