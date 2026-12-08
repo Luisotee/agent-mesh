@@ -56,6 +56,7 @@ func main() {
 	maxLife := flag.Duration("max-lifetime", 0, "exit after this long (tests)")
 	trustedProxy := flag.String("trusted-proxy", "127.0.0.1/32,::1/128", "comma-separated CIDRs or addresses of reverse proxies in front of --listen whose X-Forwarded-For names the client for the per-source limits (empty: trust none)")
 	noMesh1 := flag.Bool("no-mesh1", false, "refuse the old MESH1 preamble, which sends a client token in the clear (only once every app and daemon speaks MESH2)")
+	maxStreams := flag.Int("max-streams-per-host", 256, "most streams one host may have open through the relay at once, pending dial-backs and spliced ones together, over both client listeners")
 	flag.Parse()
 
 	if *genToken {
@@ -65,6 +66,10 @@ func main() {
 	secret, err := loadSecret(*tokenFile)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mesh-relay:", err)
+		os.Exit(2)
+	}
+	if *maxStreams < 1 {
+		fmt.Fprintln(os.Stderr, "mesh-relay: --max-streams-per-host must be at least 1")
 		os.Exit(2)
 	}
 	if (*tlsCert == "") != (*tlsKey == "") {
@@ -79,7 +84,8 @@ func main() {
 	}
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Logger: log, DisableMESH1: *noMesh1, TrustedProxies: trusted})
+	srv, err := relay.NewServer(relay.ServerConfig{Secret: secret, Logger: log, DisableMESH1: *noMesh1, TrustedProxies: trusted,
+		MaxStreamsPerHost: *maxStreams})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mesh-relay:", err)
 		os.Exit(1)

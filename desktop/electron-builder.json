@@ -10,6 +10,12 @@
     "dist-electron/**",
     "package.json"
   ],
+  "extraResources": [
+    {
+      "from": "../release/minisign.pub",
+      "to": "minisign.pub"
+    }
+  ],
   "npmRebuild": false,
   "protocols": [
     {

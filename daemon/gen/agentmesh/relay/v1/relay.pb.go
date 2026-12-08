@@ -179,8 +179,15 @@ type Register struct {
 	DaemonVersion string                 `protobuf:"bytes,3,opt,name=daemon_version,json=daemonVersion,proto3" json:"daemon_version,omitempty"`
 	// The daemon gives the relay its devices' tokens: the relay then accepts a client only by a token in
 	// client_tokens (or a later ClientTokens), never by the host-wide token derived from the relay secret.
-	DeviceTokens  bool           `protobuf:"varint,4,opt,name=device_tokens,json=deviceTokens,proto3" json:"device_tokens,omitempty"`
-	ClientTokens  []*ClientToken `protobuf:"bytes,5,rep,name=client_tokens,json=clientTokens,proto3" json:"client_tokens,omitempty"`
+	DeviceTokens bool           `protobuf:"varint,4,opt,name=device_tokens,json=deviceTokens,proto3" json:"device_tokens,omitempty"`
+	ClientTokens []*ClientToken `protobuf:"bytes,5,rep,name=client_tokens,json=clientTokens,proto3" json:"client_tokens,omitempty"`
+	// Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+	// relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+	// relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+	// public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1\0" + host_id +
+	// "\0" + nonce), the nonce as the raw bytes the header encodes.
+	DaemonSpki    []byte `protobuf:"bytes,6,opt,name=daemon_spki,json=daemonSpki,proto3" json:"daemon_spki,omitempty"`
+	Proof         []byte `protobuf:"bytes,7,opt,name=proof,proto3" json:"proof,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -246,6 +253,20 @@ func (x *Register) GetDeviceTokens() bool {
 func (x *Register) GetClientTokens() []*ClientToken {
 	if x != nil {
 		return x.ClientTokens
+	}
+	return nil
+}
+
+func (x *Register) GetDaemonSpki() []byte {
+	if x != nil {
+		return x.DaemonSpki
+	}
+	return nil
+}
+
+func (x *Register) GetProof() []byte {
+	if x != nil {
+		return x.Proof
 	}
 	return nil
 }
@@ -553,13 +574,16 @@ const file_agentmesh_relay_v1_relay_proto_rawDesc = "" +
 	" \x01(\v2\x1e.agentmesh.relay.v1.RegisteredH\x00R\n" +
 	"registered\x12.\n" +
 	"\x04pong\x18\v \x01(\v2\x18.agentmesh.relay.v1.PongH\x00R\x04pongB\a\n" +
-	"\x05frame\"\xd2\x01\n" +
+	"\x05frame\"\x89\x02\n" +
 	"\bRegister\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1b\n" +
 	"\thost_name\x18\x02 \x01(\tR\bhostName\x12%\n" +
 	"\x0edaemon_version\x18\x03 \x01(\tR\rdaemonVersion\x12#\n" +
 	"\rdevice_tokens\x18\x04 \x01(\bR\fdeviceTokens\x12D\n" +
-	"\rclient_tokens\x18\x05 \x03(\v2\x1f.agentmesh.relay.v1.ClientTokenR\fclientTokens\"G\n" +
+	"\rclient_tokens\x18\x05 \x03(\v2\x1f.agentmesh.relay.v1.ClientTokenR\fclientTokens\x12\x1f\n" +
+	"\vdaemon_spki\x18\x06 \x01(\fR\n" +
+	"daemonSpki\x12\x14\n" +
+	"\x05proof\x18\a \x01(\fR\x05proof\"G\n" +
 	"\fClientTokens\x127\n" +
 	"\x06tokens\x18\x01 \x03(\v2\x1f.agentmesh.relay.v1.ClientTokenR\x06tokens\"F\n" +
 	"\vClientToken\x12\x16\n" +

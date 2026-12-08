@@ -3,8 +3,10 @@ package relay
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -30,14 +32,30 @@ import (
 // Typed WebSocket close codes on the relay's control endpoint.
 const (
 	CloseReplaced   websocket.StatusCode = 4001
+	CloseHostInUse  websocket.StatusCode = 4002
 	CloseBadRequest websocket.StatusCode = 4003
 	CloseShutdown   websocket.StatusCode = 4006
 )
 
+// NonceHeader carries the relay's registration nonce in the control upgrade response; a daemon that sees it proves
+// its key in Register (daemon_spki, proof).
+const NonceHeader = "X-Agentmesh-Nonce"
+
+// registerProofLabel prefixes what a daemon signs to prove its key at registration.
+const registerProofLabel = "agentmesh-relay-register-v1\x00"
+
+// RegisterProofDigest is what a daemon signs (ECDSA, ASN.1) to prove its key when it registers hostID.
+func RegisterProofDigest(hostID string, nonce []byte) []byte {
+	h := sha256.New()
+	h.Write([]byte(registerProofLabel + hostID + "\x00"))
+	h.Write(nonce)
+	return h.Sum(nil)
+}
+
 var (
 	errDaemonOffline   = errors.New("daemon offline")
 	errDialBackTimeout = errors.New("dial-back timed out")
-	errRelayBusy       = errors.New("too many pending streams for host")
+	errRelayBusy       = errors.New("too many streams for host")
 )
 
 // ServerConfig configures a relay Server.
@@ -55,6 +73,15 @@ type ServerConfig struct {
 	DialBackTimeout time.Duration
 	// MaxPendingPerHost caps simultaneous unresolved dial-back tickets per host (default 64).
 	MaxPendingPerHost int
+	// MaxStreamsPerHost caps a host's streams, pending dial-backs and spliced ones together, over both client
+	// listeners (default 256): a token holder can't open streams without bound.
+	MaxStreamsPerHost int
+	// PinGrace is how long a host id stays bound to the key of its last proven session after that session ends
+	// (default 5m): while it holds, only that key registers the id ("Binding a host id to its daemon").
+	PinGrace time.Duration
+	// ReplacePingTimeout bounds the ping a registration sends the host's current session: only a session that
+	// doesn't answer in time is replaced (default 5s).
+	ReplacePingTimeout time.Duration
 	// ControlIdleTimeout closes a daemon's control connection that sent no frame for this long (default 90s, over
 	// three of the daemon's 25s pings), so a daemon whose link died silently is offline here instead of answering
 	// every client with a dial-back timeout until the kernel gives up on the socket.
@@ -78,6 +105,12 @@ type ServerConfig struct {
 	TrustedProxies []netip.Prefix
 }
 
+// hostPin is the key a host id is bound to. until is zero while a session with the key is registered.
+type hostPin struct {
+	key   [sha256.Size]byte
+	until time.Time
+}
+
 type pendingStream struct {
 	conn net.Conn
 	done chan struct{}
@@ -97,6 +130,9 @@ type hostSession struct {
 	writeMu sync.Mutex
 	closed  chan struct{}
 	cancel  context.CancelFunc
+	// key is the SHA-256 of the daemon's proven public key (Register.daemon_spki); zero when it proved none.
+	key    [sha256.Size]byte
+	proven bool
 
 	// deviceTokens: the daemon gives its devices' tokens (Register.device_tokens), and tokens holds them by
 	// hash, with the time each expires on the relay's clock (zero: never). Without it, the host-wide token is
@@ -184,6 +220,10 @@ type Server struct {
 	hosts    map[string]*hostSession
 	tickets  map[string]*pendingTicket
 	mesh1Log map[string]time.Time // when each host's last MESH1 client was logged (noteMESH1)
+	// pins binds a host id to the key of its proven session, while it lives and PinGrace after.
+	pins map[string]*hostPin
+	// streams counts each host's spliced streams (a dial-back delivered and not yet ended).
+	streams  map[string]int
 	stopping chan struct{}
 	stopOnce sync.Once
 }
@@ -211,6 +251,15 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	if cfg.MaxPendingPerHost == 0 {
 		cfg.MaxPendingPerHost = 64
 	}
+	if cfg.MaxStreamsPerHost == 0 {
+		cfg.MaxStreamsPerHost = 256
+	}
+	if cfg.PinGrace == 0 {
+		cfg.PinGrace = 5 * time.Minute
+	}
+	if cfg.ReplacePingTimeout == 0 {
+		cfg.ReplacePingTimeout = 5 * time.Second
+	}
 	if cfg.ControlIdleTimeout == 0 {
 		cfg.ControlIdleTimeout = 90 * time.Second
 	}
@@ -237,6 +286,8 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		mux:      http.NewServeMux(),
 		hosts:    map[string]*hostSession{},
 		tickets:  map[string]*pendingTicket{},
+		pins:     map[string]*hostPin{},
+		streams:  map[string]int{},
 		stopping: make(chan struct{}),
 	}
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -453,7 +504,7 @@ func (s *Server) HandleClientConn(ctx context.Context, rawConn net.Conn) {
 		case errors.Is(err, errDaemonOffline):
 			writeTCPAbort(rawConn, "offline", "daemon offline")
 		case errors.Is(err, errRelayBusy):
-			writeTCPAbort(rawConn, "busy", "too many pending streams")
+			writeTCPAbort(rawConn, "busy", "too many streams for this host")
 		case errors.Is(err, errDialBackTimeout):
 			writeTCPAbort(rawConn, "timeout", "dial-back timed out")
 		default:
@@ -644,6 +695,12 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 	if !s.checkDaemonSecret(w, r) {
 		return
 	}
+	nonce := make([]byte, 32)
+	if _, err := rand.Read(nonce); err != nil {
+		http.Error(w, "nonce", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set(NonceHeader, base64.RawURLEncoding.EncodeToString(nonce))
 	ws, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -672,15 +729,19 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 	if reg.DeviceTokens {
 		sess.setTokens(reg.ClientTokens, s.now())
 	}
+	if len(reg.DaemonSpki) > 0 || len(reg.Proof) > 0 {
+		if err := verifyRegisterProof(reg, nonce); err != nil {
+			s.log.Warn("daemon registration refused: bad key proof", "host", sess.id, "err", err)
+			_ = ws.Close(CloseBadRequest, "bad key proof")
+			return
+		}
+		sess.key, sess.proven = sha256.Sum256(reg.DaemonSpki), true
+	}
 
-	s.mu.Lock()
-	old := s.hosts[sess.id]
-	s.hosts[sess.id] = sess
-	s.mu.Unlock()
-	if old != nil {
-		s.log.Info("replacing daemon control connection", "host", sess.id)
-		_ = old.ws.Close(CloseReplaced, "replaced")
-		old.cancel()
+	if why := s.claimHost(ctx, sess); why != "" {
+		s.log.Warn("daemon registration refused", "host", sess.id, "why", why, "proven", sess.proven)
+		_ = ws.Close(CloseHostInUse, why)
+		return
 	}
 
 	defer func() {
@@ -688,6 +749,9 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		if s.hosts[sess.id] == sess {
 			delete(s.hosts, sess.id)
+			if p := s.pins[sess.id]; p != nil && sess.proven && p.key == sess.key && p.until.IsZero() {
+				p.until = s.now().Add(s.cfg.PinGrace)
+			}
 		}
 		s.mu.Unlock()
 		s.log.Info("daemon control disconnected", "host", sess.id)
@@ -739,6 +803,91 @@ func (s *Server) serveDaemonControl(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// verifyRegisterProof checks that reg.Proof is the signature of the key in reg.DaemonSpki over the registration
+// digest of reg.HostId and the relay's nonce.
+func verifyRegisterProof(reg *relayv1.Register, nonce []byte) error {
+	pub, err := x509.ParsePKIXPublicKey(reg.DaemonSpki)
+	if err != nil {
+		return fmt.Errorf("daemon_spki: %w", err)
+	}
+	ec, ok := pub.(*ecdsa.PublicKey)
+	if !ok {
+		return errors.New("daemon_spki is not an ECDSA key")
+	}
+	if !ecdsa.VerifyASN1(ec, RegisterProofDigest(reg.HostId, nonce), reg.Proof) {
+		return errors.New("proof does not verify")
+	}
+	return nil
+}
+
+// claimHost makes sess the host's registered session, or says why not (docs/relay.md, "Binding a host id to its
+// daemon"):
+//   - a host id bound to a key (a proven session, live or ended within PinGrace) is registered only with that key;
+//   - a session already registered for the id is replaced only when it doesn't answer a ping within
+//     ReplacePingTimeout (a daemon reconnecting finds its old session dead, a second claimant finds it alive), or
+//     when the newcomer proves a key and the session proved none: an unproven session can't show the id is its
+//     own, so a secret holder registering without a proof can't keep a proving daemon out.
+//
+// A proven session binds the id to its key.
+func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
+	for {
+		now := s.now()
+		s.mu.Lock()
+		for id, p := range s.pins {
+			if !p.until.IsZero() && now.After(p.until) {
+				delete(s.pins, id)
+			}
+		}
+		if p := s.pins[sess.id]; p != nil && (!sess.proven || p.key != sess.key) {
+			s.mu.Unlock()
+			return "host id is bound to another daemon key"
+		}
+		old := s.hosts[sess.id]
+		if old == nil {
+			s.installLocked(sess)
+			s.mu.Unlock()
+			return ""
+		}
+		s.mu.Unlock()
+
+		var err error
+		if sess.proven && !old.proven {
+			err = errors.New("the newcomer proved a key and the session did not")
+		} else {
+			pctx, cancel := context.WithTimeout(ctx, s.cfg.ReplacePingTimeout)
+			err = old.ws.Ping(pctx)
+			cancel()
+			if ctx.Err() != nil {
+				return "registration canceled"
+			}
+			if err == nil {
+				return "host id is registered by a live session"
+			}
+		}
+
+		s.mu.Lock()
+		if s.hosts[sess.id] != old {
+			// Another registration (or the old session's end) changed the slot during the ping: look again.
+			s.mu.Unlock()
+			continue
+		}
+		s.installLocked(sess)
+		s.mu.Unlock()
+		s.log.Info("replacing daemon control connection", "host", sess.id, "why", err)
+		_ = old.ws.Close(CloseReplaced, "replaced")
+		old.cancel()
+		return ""
+	}
+}
+
+// installLocked registers sess for its host id and binds the id to its key when it proved one. s.mu is held.
+func (s *Server) installLocked(sess *hostSession) {
+	s.hosts[sess.id] = sess
+	if sess.proven {
+		s.pins[sess.id] = &hostPin{key: sess.key}
+	}
+}
+
 func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 	if !s.checkDaemonSecret(w, r) {
 		return
@@ -752,12 +901,21 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 	pt, ok := s.tickets[tk]
 	if ok {
 		delete(s.tickets, tk)
+		// Counted from the claim on, so a stream between its ticket and its splice still counts against the cap.
+		s.streams[pt.hostID]++
 	}
 	s.mu.Unlock()
 	if !ok {
 		http.Error(w, "invalid or already used ticket", http.StatusNotFound)
 		return
 	}
+	defer func() {
+		s.mu.Lock()
+		if s.streams[pt.hostID]--; s.streams[pt.hostID] <= 0 {
+			delete(s.streams, pt.hostID)
+		}
+		s.mu.Unlock()
+	}()
 	if s.now().After(pt.expires) {
 		http.Error(w, "ticket expired", http.StatusGone)
 		return
@@ -821,7 +979,7 @@ func (s *Server) serveClientWS(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, errDaemonOffline):
 			http.Error(w, "daemon offline", http.StatusServiceUnavailable)
 		case errors.Is(err, errRelayBusy):
-			http.Error(w, "too many pending streams", http.StatusTooManyRequests)
+			http.Error(w, "too many streams for this host", http.StatusTooManyRequests)
 		case errors.Is(err, errDialBackTimeout):
 			http.Error(w, "dial-back timed out", http.StatusGatewayTimeout)
 		default:
@@ -858,7 +1016,7 @@ func (s *Server) openStream(ctx context.Context, hostID string) (pendingStream, 
 			pendingCount++
 		}
 	}
-	if pendingCount >= s.cfg.MaxPendingPerHost {
+	if pendingCount >= s.cfg.MaxPendingPerHost || pendingCount+s.streams[hostID] >= s.cfg.MaxStreamsPerHost {
 		s.mu.Unlock()
 		return pendingStream{}, errRelayBusy
 	}

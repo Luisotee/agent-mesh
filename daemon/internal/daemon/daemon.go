@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"context"
+	"crypto"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -273,6 +274,12 @@ func New(cfg Config) (*Daemon, error) {
 		d.capabilities = append(d.capabilities, "tls")
 	}
 	if cfg.Relay.URL != "" {
+		// The TLS key proves to the relay that this daemon owns its host id (docs/relay.md, "Binding a host id to
+		// its daemon").
+		var signer crypto.Signer
+		if len(d.tlsCfg.Certificates) > 0 {
+			signer, _ = d.tlsCfg.Certificates[0].PrivateKey.(crypto.Signer)
+		}
 		d.relay, err = relay.NewConnector(relay.ConnectorConfig{
 			RelayURL:      cfg.Relay.URL,
 			Secret:        cfg.Relay.Token,
@@ -281,6 +288,7 @@ func New(cfg Config) (*Daemon, error) {
 			DaemonVersion: Version,
 			Logger:        d.log,
 			ClientTokens:  d.relayClientTokens,
+			Signer:        signer,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("relay: %w", err)
@@ -295,6 +303,7 @@ func New(cfg Config) (*Daemon, error) {
 				DaemonVersion: Version,
 				Logger:        d.log,
 				ClientTokens:  d.relayClientTokens,
+				Signer:        signer,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("old relay: %w", err)
