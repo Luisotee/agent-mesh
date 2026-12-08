@@ -43,6 +43,11 @@ func (d *Daemon) writeWorktreeFiles(ctx context.Context, worktree string, files 
 		}
 		target := filepath.Join(worktree, rel)
 		parent := filepath.Dir(target)
+		// Before any folder is made: a PR head's committed `.agent` or `.github` that links out of the worktree must
+		// not get a folder created at the far end, even if the write itself is then refused.
+		if err := inside(realWT, target); err != nil {
+			return fmt.Errorf("worktree file %q escapes worktree %q: %w", f.Path, worktree, err)
+		}
 		if err := os.MkdirAll(parent, 0o755); err != nil {
 			return err
 		}
@@ -288,6 +293,22 @@ func clearAgyMeshHooks(ctx context.Context, worktree string) error {
 	}
 	slashRel := ".agents/hooks.json"
 	hooksPath := filepath.Join(worktree, filepath.FromSlash(slashRel))
+	// A head may commit `.agents` (or the file) as a link to another folder, another agent's worktree say: nothing is
+	// read, rewritten or removed through it.
+	realWT, err := evalExisting(worktree)
+	if err != nil {
+		return err
+	}
+	if fi, err := os.Lstat(hooksPath); os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	} else if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file of the worktree: left alone", hooksPath)
+	}
+	if err := inside(realWT, hooksPath); err != nil {
+		return err
+	}
 	raw, err := os.ReadFile(hooksPath)
 	if os.IsNotExist(err) {
 		return nil
@@ -657,22 +678,29 @@ func (d *Daemon) moveFencedWorktree(ctx context.Context, a *v1.Agent, from, head
 	if err != nil || (len(st.Files) == 0 && len(st.Dirs) == 0) || a.State == v1.AgentState_AGENT_STATE_WORKING {
 		return moveWorktree(ctx, a, from, head)
 	}
+	return d.refence(ctx, agentDir, a.Worktree, a.Kind, a.Name, st, func() string { return moveWorktree(ctx, a, from, head) })
+}
+
+// refence lifts the fences recorded in stateDir (st) from worktree, runs move, and puts them back from the record on
+// whatever the worktree holds then (moved or not): a reviewer's worktree moving to a newer head, a peer's checkout
+// moving to its upstream. move says why it did not move ("" when it did).
+func (d *Daemon) refence(ctx context.Context, stateDir, worktree, kind, who string, st roFences, move func() string) string {
 	var files []*adapterv1.WorktreeFile
 	for _, n := range st.Neutral {
 		files = append(files, &adapterv1.WorktreeFile{Path: n.Path, Content: n.Content, Mode: n.Mode, GitExclude: true})
 	}
 	var why string
-	if err := restoreReadOnlyFences(ctx, agentDir, a.Worktree); err != nil {
+	if err := restoreReadOnlyFences(ctx, stateDir, worktree); err != nil {
 		// Some of it is back: the record goes, and what is still set aside is found there when the fences are applied.
-		_ = os.Remove(roFencesFile(agentDir))
+		_ = os.Remove(roFencesFile(stateDir))
 		why = "its fences could not be lifted for the move"
 	} else {
-		why = moveWorktree(ctx, a, from, head)
+		why = move()
 	}
-	if err := applyReadOnlyFences(ctx, agentDir, a.Worktree, a.Kind, files); err != nil {
-		d.log.Warn("fencing a moved worktree", "agent", a.Name, "err", err)
-	} else if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {
-		d.log.Warn("fencing a moved worktree", "agent", a.Name, "err", err)
+	if err := applyReadOnlyFences(ctx, stateDir, worktree, kind, files); err != nil {
+		d.log.Warn("fencing a moved worktree", "agent", who, "err", err)
+	} else if err := d.writeWorktreeFiles(ctx, worktree, files); err != nil {
+		d.log.Warn("fencing a moved worktree", "agent", who, "err", err)
 	}
 	return why
 }

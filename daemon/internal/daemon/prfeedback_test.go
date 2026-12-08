@@ -28,6 +28,7 @@ type fbWorld struct {
 func startFB(t *testing.T) *fbWorld {
 	t.Helper()
 	w := &fbWorld{prWorld: startPR(t)}
+	w.perms = map[string]string{"bob": "write", "carol": "write"} // a member's or collaborator's comment is heard with write access
 	w.head = w.branchTip
 	w.rollup = []any{run("COMPLETED", "SUCCESS")}
 	w.publish()

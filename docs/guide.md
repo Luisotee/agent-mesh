@@ -127,7 +127,7 @@ Beyond the run's pipeline and the live dock (the [README](../README.md) shows bo
 
 ## Plugins
 
-A declarative plugin is a folder with a `plugin.json` that ships skills, and nothing that runs (a plugin's agent profiles are read once the daemon's profile resolver lands; until then they are not picked): `mesh plugin install --source <git URL or folder>` (pinned to a commit; list with `mesh plugin`). The skills and the protocol are themselves a plugin, `agent-mesh`, for Claude Code (`/plugin marketplace add Luisotee/agent-mesh`), and `make-concise` is a second one.
+A declarative plugin is a folder with a `plugin.json` that ships skills, and nothing that runs (an install refuses one that carries Claude Code hooks, MCP or LSP servers, `bin/`, agents or commands: [daemon/README.md](../daemon/README.md#plugins)) (a plugin's agent profiles are read once the daemon's profile resolver lands; until then they are not picked): `mesh plugin install --source <git URL or folder>` (pinned to a commit; list with `mesh plugin`). The skills and the protocol are themselves a plugin, `agent-mesh`, for Claude Code (`/plugin marketplace add Luisotee/agent-mesh`), and `make-concise` is a second one.
 
 ## The apps
 
