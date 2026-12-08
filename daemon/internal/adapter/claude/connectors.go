@@ -55,6 +55,36 @@ func connectorKey(s string) string {
 	return strings.TrimSpace(connectorSep.ReplaceAllString(strings.ToLower(s), " "))
 }
 
+// IsConnectorGroup is whether a name means the claude.ai connectors as a group (`claude.ai`, `claude_ai`,
+// `Claude AI`), rather than one connector.
+func IsConnectorGroup(name string) bool {
+	return connectorKey(name) == "claude ai"
+}
+
+// ConnectorDenials are the known connectors to deny so that only the ones a launch named load: every connector in
+// known that no name in allowed matches (`Gmail`, `claude.ai Gmail`). nil when none are named.
+func ConnectorDenials(allowed, known []string) []string {
+	if len(allowed) == 0 {
+		return nil
+	}
+	keep := map[string]bool{}
+	for _, a := range allowed {
+		keep[connectorKey(a)] = true
+		if s := connectorKey(ConnectorShort(a)); s != "" {
+			keep[s] = true
+		}
+	}
+	var out []string
+	for _, c := range known {
+		k := connectorKey(c)
+		if keep[k] || keep[strings.TrimPrefix(k, "claude ai ")] {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
 // MatchConnector finds the connector a name means (`Gmail`, `gmail`, `claude.ai Gmail`, `claude_ai_Gmail`).
 func MatchConnector(connectors []string, name string) (string, bool) {
 	key := connectorKey(name)

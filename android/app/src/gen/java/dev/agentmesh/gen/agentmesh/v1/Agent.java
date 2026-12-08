@@ -49,6 +49,7 @@ public  final class Agent extends
     observedEffort_ = "";
     title_ = "";
     language_ = "";
+    mcpConnectors_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3553,6 +3554,153 @@ public  final class Agent extends
     checkByteStringIsUtf8(value);
     language_ = value.toStringUtf8();
 
+  }
+
+  public static final int MCP_CONNECTORS_FIELD_NUMBER = 60;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> mcpConnectors_;
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @return A list containing the mcpConnectors.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getMcpConnectorsList() {
+    return mcpConnectors_;
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @return The count of mcpConnectors.
+   */
+  @java.lang.Override
+  public int getMcpConnectorsCount() {
+    return mcpConnectors_.size();
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param index The index of the element to return.
+   * @return The mcpConnectors at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getMcpConnectors(int index) {
+    return mcpConnectors_.get(index);
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the mcpConnectors at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getMcpConnectorsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        mcpConnectors_.get(index));
+  }
+  private void ensureMcpConnectorsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        mcpConnectors_;  if (!tmp.isModifiable()) {
+      mcpConnectors_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param index The index to set the value at.
+   * @param value The mcpConnectors to set.
+   */
+  private void setMcpConnectors(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureMcpConnectorsIsMutable();
+    mcpConnectors_.set(index, value);
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param value The mcpConnectors to add.
+   */
+  private void addMcpConnectors(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureMcpConnectorsIsMutable();
+    mcpConnectors_.add(value);
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param values The mcpConnectors to add.
+   */
+  private void addAllMcpConnectors(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureMcpConnectorsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, mcpConnectors_);
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   */
+  private void clearMcpConnectors() {
+    mcpConnectors_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param value The bytes of the mcpConnectors to add.
+   */
+  private void addMcpConnectorsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureMcpConnectorsIsMutable();
+    mcpConnectors_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -7273,6 +7421,152 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @return A list containing the mcpConnectors.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getMcpConnectorsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getMcpConnectorsList());
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @return The count of mcpConnectors.
+     */
+    @java.lang.Override
+    public int getMcpConnectorsCount() {
+      return instance.getMcpConnectorsCount();
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @param index The index of the element to return.
+     * @return The mcpConnectors at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getMcpConnectors(int index) {
+      return instance.getMcpConnectors(index);
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the mcpConnectors at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getMcpConnectorsBytes(int index) {
+      return instance.getMcpConnectorsBytes(index);
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @param index The index to set the value at.
+     * @param value The mcpConnectors to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMcpConnectors(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setMcpConnectors(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @param value The mcpConnectors to add.
+     * @return This builder for chaining.
+     */
+    public Builder addMcpConnectors(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addMcpConnectors(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @param values The mcpConnectors to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllMcpConnectors(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllMcpConnectors(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMcpConnectors() {
+      copyOnWrite();
+      instance.clearMcpConnectors();
+      return this;
+    }
+    /**
+     * <pre>
+     * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+     * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+     * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+     * </pre>
+     *
+     * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+     * @param value The bytes of the mcpConnectors to add.
+     * @return This builder for chaining.
+     */
+    public Builder addMcpConnectorsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addMcpConnectorsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -7349,16 +7643,17 @@ public  final class Agent extends
             "observedEffort_",
             "title_",
             "language_",
+            "mcpConnectors_",
           };
           java.lang.String info =
-              "\u0000;\u0000\u0001\u0001;;\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000<\u0000\u0001\u0001<<\u0000\u0004\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

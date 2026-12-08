@@ -108,6 +108,10 @@ message LeanLaunch {
   // extra model call). False while a lean launch still carries its MCP file (`mcp_config_path`), which is not a
   // strip.
   bool lean = 7;
+  // claude.ai connectors this launch denies (`--settings` `deniedMcpServers`), full names (`claude.ai Gmail`):
+  // every other known connector, when the launch named one. Only read when `mcp_config_path` is empty (a strict
+  // launch turns every connector off already).
+  repeated string denied_connectors = 8;
 }
 
 message WorktreeFile {
