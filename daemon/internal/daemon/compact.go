@@ -300,7 +300,7 @@ func (d *Daemon) measureContext(ctx context.Context, a *v1.Agent) *v1.ContextUsa
 		return &v1.ContextUsage{}
 	}
 	res, err := ad.MeasureContext(ctx, connect.NewRequest(&adapterv1.MeasureContextRequest{
-		SessionId: a.SessionId, Cwd: a.Worktree, Env: d.cliBaseEnv()}))
+		SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.cliBaseEnv()}))
 	if err != nil || res.Msg.Usage == nil {
 		return &v1.ContextUsage{}
 	}

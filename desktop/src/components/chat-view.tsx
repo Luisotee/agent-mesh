@@ -471,7 +471,7 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
         {agent.state === AgentState.WORKING && agent.stateDetail ? `Working: ${agent.stateDetail}` : statusSentence(agent, wait, workers)}
       </p>
       <Composer host={host} agentId={agentId} readOnly={readOnly} active={active} dropper={dropper} onSending={sentNow} onSent={afterSend} openTerminal={onTerminal ?? (() => app.setTab('terminal'))} />
-      {!readOnly && <RewindDialog host={host} agentId={agentId} blocks={blocks} messages={mine} />}
+      {!readOnly && agent.adoptedPid === 0 && <RewindDialog host={host} agentId={agentId} blocks={blocks} messages={mine} />}
     </section>
   )
 }
@@ -666,17 +666,20 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   const [confirmingNow, setConfirmingNow] = useState(false)
   const assist = useComposerAssist({
     host, agentId, kind: agent?.kind ?? '', state: agent?.state, text, setText, field: fieldRef,
-    disabled: readOnly || !agent || agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || !agent.terminalId,
+    disabled: readOnly || !agent || agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || (!agent.terminalId && agent.adoptedPid === 0),
   })
   if (!agent) return null
-  const gone = agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || !agent.terminalId
+  // A session the user adopted has no terminal of the daemon's: it is live while its process is (`adoptedPid`), and the
+  // host takes a prompt through its inbox socket, not by typing into a terminal.
+  const adopted = agent.adoptedPid > 0
+  const gone = agent.state === AgentState.EXITED || agent.state === AgentState.RETIRED || (!agent.terminalId && !adopted)
   const atPrompt = agent.state === AgentState.NEEDS_INPUT
   // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays.
   const working = agent.state === AgentState.WORKING || agent.state === AgentState.UNKNOWN || atPrompt
   // Only Claude Code's interrupt key is known to the host (`interrupt-esc`, TODO.md for the other CLIs).
-  const canStop = agent.kind === 'claude'
+  const canStop = agent.kind === 'claude' && !adopted
   // Send now: ahead of a running turn, for the CLIs the host can do it for (all but Copilot); never at a prompt the agent waits at.
-  const canSendNow = working && !atPrompt && agent.kind !== 'copilot'
+  const canSendNow = working && !atPrompt && agent.kind !== 'copilot' && !adopted
   // For the CLIs the host lists (`app.send_now`) Enter sends now and Ctrl+Enter queues; for the others it is the other way round.
   const nowFirst = canSendNow && sendNowFor.includes(agent.kind)
   const mod = isMac ? 'Cmd' : 'Ctrl'
@@ -757,8 +760,9 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
       // A queued prompt shows in the queue and a command that opens a dialog in the terminal: no bubble for either.
       onSending(body, !!res.queued || dialog)
       if (res.queued) host.store.setState(addPrompt(res.queued))
-      // Typed at once, a dialog is on the terminal's screen now: take the user there.
-      else if (dialog) openTerminal()
+      // Typed at once, a dialog is on the terminal's screen now: take the user there (an adopted session has no
+      // terminal of the daemon's to show).
+      else if (dialog && !adopted) openTerminal()
       // What was sent goes; text written while it was in flight stays. The saved draft too, directly: a composer
       // unmounted meanwhile (another tab opened) runs no updater.
       const left = (cur: string) => {
@@ -824,7 +828,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
       {atPrompt && !why && !cardShown && (
         <p role="status" className="flex items-center gap-2 text-xs text-state-needs">
           It is waiting at a prompt in its terminal: answer it there. What you send now waits until then.
-          <Button type="button" size="sm" variant="outline" onClick={openTerminal}>Open the terminal</Button>
+          {!adopted && <Button type="button" size="sm" variant="outline" onClick={openTerminal}>Open the terminal</Button>}
         </p>
       )}
       {/* One box, as claude.ai and Gemini draw it: the field above, a toolbar under it inside the same border. */}
@@ -872,7 +876,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
               return
             }
             // At an idle agent with nothing written, the interrupt key twice opens Rewind, as Esc Esc does in Claude Code.
-            if (interrupt && agent.state === AgentState.IDLE && !text && !rewindUnsupported(agent.kind) && matches(e.nativeEvent, interrupt) && !e.repeat) {
+            if (interrupt && agent.state === AgentState.IDLE && !text && !rewindUnsupported(agent.kind) && !adopted && matches(e.nativeEvent, interrupt) && !e.repeat) {
               const now = Date.now()
               if (now - lastEsc.current < 600) {
                 e.preventDefault()
@@ -905,8 +909,8 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
               <Paperclip />
             </Button>
           </Tip>
-          <ModelPicker host={host} agent={agent} disabled={readOnly || gone} />
-          <LaunchOptions kind={agent.kind} value={agent.launchArgs} applyLabel="Restart with these" note="The agent restarts in the same conversation with these arguments." disabled={readOnly || gone} onApply={async (args) => void (await switchAgent(host.client, agent.id, { launch: args }))} />
+          <ModelPicker host={host} agent={agent} disabled={readOnly || gone || adopted} />
+          <LaunchOptions kind={agent.kind} value={agent.launchArgs} applyLabel="Restart with these" note="The agent restarts in the same conversation with these arguments." disabled={readOnly || gone || adopted} onApply={async (args) => void (await switchAgent(host.client, agent.id, { launch: args }))} />
           <DictationLanguage host={host} agent={agent} disabled={readOnly || gone} />
           <span className="flex-1" />
           <ContextMeter host={host} agent={agent} active={active} />
