@@ -669,7 +669,7 @@ func (d *Daemon) exitWords(ctx context.Context, a *v1.Agent) string {
 	ctx, cancel := context.WithTimeout(ctx, exitWordsRead)
 	defer cancel()
 	res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
-		SessionId: a.SessionId, Cwd: a.Worktree, Env: d.agentEnv(a, ""), Offset: -1, Backward: true, MaxBytes: exitWordsBytes}))
+		SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: -1, Backward: true, MaxBytes: exitWordsBytes}))
 	if err != nil {
 		return ""
 	}

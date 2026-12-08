@@ -285,7 +285,8 @@ function agentCommands(app: AppModel, h: HostRuntime, a: Agent, many: boolean, r
   })
   cmds.push(act('Ring', ringAgent))
   cmds.push(act('Retire', retireAgent, { confirm: `Retire ${a.name}? Its process stops and its conversation is kept; a task or an answer brings it back.` }))
-  cmds.push(act('Shut down', stopAgent, { confirm: `Shut down ${a.name}? Its process ends.` }))
+  // Shut down is the daemon's process, and an adopted session is the user's own: there is none of the daemon's to stop.
+  if (a.adoptedPid === 0) cmds.push(act('Shut down', stopAgent, { confirm: `Shut down ${a.name}? Its process ends.` }))
   if (a.state === AgentState.LIMITED) cmds.push(act('Switch', switchToNextModel, { title: `Move ${a.name} to its next model${on}` }))
   if (hasPlan) cmds.push(act('Approve', approveAgent, { title: `Approve the plan of ${a.name}${on}`, confirm: `Approve ${a.name}'s plan? It goes on at its execution tier.` }))
   return cmds

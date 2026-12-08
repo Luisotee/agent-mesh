@@ -35,6 +35,22 @@ import (
 // isAdopted reports whether an agent is a user's own session the daemon adopted.
 func isAdopted(a *v1.Agent) bool { return a.AdoptedPid > 0 }
 
+// agentCwd is where an agent's CLI keeps its conversation: its worktree; an adopted session's own folder, read from
+// the record Claude Code keeps of its process (a session started in a subfolder doesn't run in the row's repo, the
+// git top), falling back to that repo. "" for an agent with neither.
+func (d *Daemon) agentCwd(a *v1.Agent) string {
+	if a.Worktree != "" {
+		return a.Worktree
+	}
+	if !isAdopted(a) {
+		return ""
+	}
+	if sess, ok := claude.ReadSession(d.claudeEnv(), int(a.AdoptedPid), a.AdoptedPidStart); ok && sess.Cwd != "" {
+		return sess.Cwd
+	}
+	return a.Repo
+}
+
 // claudeEnv is the environment the daemon reads Claude Code's own files by (its config folder).
 func (d *Daemon) claudeEnv() map[string]string {
 	env := map[string]string{}
@@ -387,6 +403,46 @@ func (d *Daemon) adoptedGone(ctx context.Context, a *v1.Agent) {
 		return
 	}
 	_ = os.Remove(d.paths.Adopted(int(a.AdoptedPid)))
+}
+
+// promptAdopted writes the user's own words into an adopted session's inbox socket as one user frame: the chat's
+// composer has no terminal of the daemon's to type into. Unlike a doorbell it is not retried and nothing is queued
+// (there is no box to queue for): a frame the socket refuses is an error, while one it takes is the prompt.
+func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, meta *v1.RequestMeta) (*connect.Response[v1.PromptAgentResponse], error) {
+	env := d.claudeEnv()
+	ad, err := d.rt.adapters.Get(a.Kind)
+	if err != nil {
+		return nil, failedPrecondition("%s has no session that takes a prompt", a.Name)
+	}
+	cwd := a.Repo
+	if sess, ok := claude.ReadSession(env, int(a.AdoptedPid), a.AdoptedPidStart); ok && sess.Cwd != "" {
+		cwd = sess.Cwd
+	}
+	res, err := ad.DeliverNative(ctx, connect.NewRequest(&adapterv1.DeliverNativeRequest{AgentId: a.Id, Pid: int64(a.AdoptedPid),
+		PidStartTicks: a.AdoptedPidStart, Cwd: cwd, Env: env, Text: text}))
+	if err != nil {
+		return nil, err
+	}
+	if !res.Msg.Delivered {
+		return nil, failedPrecondition("%s did not take the prompt: %s", a.Name, res.Msg.Reason)
+	}
+	d.notePromptTyped(a.Id, d.now())
+	// Recorded even if the caller left meanwhile: the session has the prompt, and a retry must find that.
+	rec := proto.CloneOf(meta)
+	if rec != nil {
+		rec.ExpiresAt = nil
+	}
+	out := &v1.PromptAgentResponse{}
+	if _, err := d.write(context.WithoutCancel(ctx), rec, agentmeshv1connect.MeshServicePromptAgentProcedure, out,
+		func(tx *store.Tx) error {
+			if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+				return nil
+			}
+			return tx.ClearAskedUser(a.Id)
+		}); err != nil {
+		d.log.Warn("recording a prompt to an adopted session", "agent", a.Name, "err", err)
+	}
+	return connect.NewResponse(out), nil
 }
 
 // refusedPrefix starts the StateDetail of an adopted session whose doorbells are refused.

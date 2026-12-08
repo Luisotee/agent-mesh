@@ -639,7 +639,7 @@ private fun AgentMenuItems(hostId: String, agent: Agent, canAct: Boolean, a: Sid
     if (canAct) {
         DropdownMenuItem(text = { Text("Open its terminal") }, enabled = live && agent.terminalId.isNotEmpty(), onClick = { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }, modifier = Modifier.testTag("menu-terminal"))
         if (live) {
-            DropdownMenuItem(text = { Text("Shut down ${agent.name}…") }, onClick = { dismiss(); act(hostId, AgentAction.StopAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-stop-agent"))
+            if (agent.adoptedPid == 0) DropdownMenuItem(text = { Text("Shut down ${agent.name}…") }, onClick = { dismiss(); act(hostId, AgentAction.StopAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-stop-agent"))
             DropdownMenuItem(text = { Text("Retire ${agent.name}…") }, onClick = { dismiss(); act(hostId, AgentAction.RetireAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-retire-agent"))
         } else {
             DropdownMenuItem(text = { Text("Resume ${agent.name}…") }, onClick = { dismiss(); act(hostId, AgentAction.ResumeAgent(agent.id, agent.name)) }, modifier = Modifier.testTag("menu-resume-agent"))
