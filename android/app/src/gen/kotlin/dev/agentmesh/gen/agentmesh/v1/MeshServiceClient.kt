@@ -2246,6 +2246,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  The measurements the compaction study left open (docs/cost-research/compaction.md): each trial's arms, how many
+   *  agents each has, and when it is due; with --entries every record, for docs/cost-research/scripts/compact_trials.py.
+   */
+  override suspend fun getTrials(request: GetTrialsRequest, headers: Headers): ResponseMessage<GetTrialsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetTrials",
+      dev.agentmesh.gen.agentmesh.v1.GetTrialsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetTrialsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
    */
   override suspend fun checkModels(request: CheckModelsRequest, headers: Headers): ResponseMessage<CheckModelsResponse> = client.unary(

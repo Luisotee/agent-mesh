@@ -834,6 +834,12 @@ public interface MeshServiceClientInterface {
   public suspend fun getCost(request: GetCostRequest, headers: Headers = emptyMap()): ResponseMessage<GetCostResponse>
 
   /**
+   *  The measurements the compaction study left open (docs/cost-research/compaction.md): each trial's arms, how many
+   *  agents each has, and when it is due; with --entries every record, for docs/cost-research/scripts/compact_trials.py.
+   */
+  public suspend fun getTrials(request: GetTrialsRequest, headers: Headers = emptyMap()): ResponseMessage<GetTrialsResponse>
+
+  /**
    *  Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
    */
   public suspend fun checkModels(request: CheckModelsRequest, headers: Headers = emptyMap()): ResponseMessage<CheckModelsResponse>

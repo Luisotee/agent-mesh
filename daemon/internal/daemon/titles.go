@@ -139,7 +139,7 @@ func (d *Daemon) headlessTurn(ctx context.Context, model string, onGo bool, syst
 		// here, so this is belt and braces). Before claudeGoEnv, which then sets the Go key and base URL.
 		withholdProviderEnv(env, claude.Kind, model, d.rt.cfg.Env)
 		delete(env, "SSH_AUTH_SOCK")
-		if _, err := d.claudeGoEnv(ctx, r, model, env); err != nil {
+		if _, err := d.claudeGoEnv(ctx, r, model, env, 0); err != nil {
 			return "", err
 		}
 		env["CLAUDE_CONFIG_DIR"] = dir

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package agentmesh.v1;
 
+import "agentmesh/v1/ask.proto";
+import "agentmesh/v1/context.proto";
 import "agentmesh/v1/types.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -374,3 +376,82 @@ message CheckConflictsResponse {
   repeated BranchConflict overlaps = 3;
   repeated string warnings = 4;
 }
+
+// ── Trials (`mesh trials`): the measurements of docs/cost-research/compaction.md ──
+//
+// The daemon keeps their records in a log of their own, which deleting a run does not touch (an ended run is
+// deleted after `housekeeping.prune_ended_runs_days`, before a trial is due), for 180 days.
+
+message GetTrialsRequest {
+  // Window start: a span back from now (28d, 36h) or ISO 8601 (local time when no offset is given); default 60d.
+  string since = 1;
+  // Include every record and the Go usage readings, not only the summary.
+  bool entries = 2;
+}
+
+// One record of the trial log.
+message TrialEntry {
+  google.protobuf.Timestamp at = 1;
+  string agent_id = 2;
+  string agent_name = 3;
+  string run_id = 4;
+  AgentRole role = 5;
+  string kind = 6;
+  // The model it runs on at this record.
+  string model = 7;
+  bool peer = 8;
+  oneof entry {
+    // Given at spawn.
+    TrialArm assigned = 10;
+    // Its conversation's size when it was retired ("retire") or asked to resume ("resume"), every CLI that can
+    // measure one (Claude, agy, OpenCode).
+    TrialContext context = 11;
+    // A conversation it started (a Claude session id, an agy conversation, an OpenCode session): the transcripts
+    // the script reads.
+    string session_id = 12;
+    // The verdict on its findings (a reviewer's, or an asker's answer).
+    Verdict verdict = 13;
+    // A report it sent its parent: "done", "failed" or "question".
+    string report = 14;
+  }
+}
+
+message TrialContext {
+  // "retire" or "resume".
+  string when = 1;
+  ContextUsage usage = 2;
+}
+
+// What one trial has so far, and when it decides.
+message TrialSummary {
+  // The trial's setting.
+  string trial = 1;
+  // Its arms now (empty: off).
+  repeated int64 arms = 2;
+  google.protobuf.Timestamp first_assigned = 3;
+  // Agents per arm and stratum: "<arm> <stratum>: <n>".
+  repeated string counts = 4;
+  // What it needs before it decides, and what decides it.
+  string due = 5;
+  // What the log has towards that ("12 of 30 reviews per arm").
+  string progress = 6;
+  bool due_met = 7;
+}
+
+// A reading of a quota window, for the Go billing regression.
+message TrialUsageSample {
+  // "opencode-go:rolling" (five hours) or "opencode-go:weekly".
+  string pool = 1;
+  google.protobuf.Timestamp at = 2;
+  double used = 3;
+  google.protobuf.Timestamp resets = 4;
+}
+
+message GetTrialsResponse {
+  repeated TrialSummary trials = 1;
+  repeated TrialEntry entries = 2;
+  repeated TrialUsageSample usage_samples = 3;
+  // How to read the rest: the script that joins these with the transcripts.
+  string note = 4;
+}
+

@@ -27,6 +27,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
+  /agentmesh.v1.MeshService/GetTrials
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
@@ -123,6 +124,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/GetCost
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
+  /agentmesh.v1.MeshService/GetTrials
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
@@ -176,6 +178,7 @@ ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/GetCost
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
+  /agentmesh.v1.MeshService/GetTrials
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/ListAgents
@@ -204,6 +207,7 @@ ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/GetCost
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetRunOverview
+  /agentmesh.v1.MeshService/GetTrials
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/ListAgents
@@ -269,6 +273,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetSchedule
+  /agentmesh.v1.MeshService/GetTrials
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
@@ -392,6 +397,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GetPromptSuggestion
   /agentmesh.v1.MeshService/GetRunOverview
+  /agentmesh.v1.MeshService/GetTrials
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello

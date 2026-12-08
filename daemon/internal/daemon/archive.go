@@ -87,7 +87,7 @@ func (d *Daemon) archiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 		if err != nil {
 			return err
 		}
-		_, err = retireWithHelpersTx(tx, a, "archived")
+		_, err = d.retireWithHelpersTx(tx, a, "archived")
 		return err
 	}); err != nil {
 		return nil, err

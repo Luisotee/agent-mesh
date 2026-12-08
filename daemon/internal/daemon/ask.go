@@ -1138,11 +1138,14 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 					}
 				}
 				tier, profile := mem.Tier, ""
-				if a, err := tx.GetAgent(mem.AgentId); err == nil {
-					if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.ExecTier != "" {
-						tier = a.ExecTier
+				member, merr := tx.GetAgent(mem.AgentId)
+				if merr == nil {
+					if member.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && member.ExecTier != "" {
+						tier = member.ExecTier
 					}
-					profile = agentProfile(a, a.Phase)
+					profile = agentProfile(member, member.Phase)
+				} else {
+					member = nil
 				}
 				v := &v1.Verdict{Reviewer: mem.Name, Kind: mem.Kind, Model: mem.Model, Tier: tier, Agree: m.Agree, Other: m.Other,
 					Disagree: m.Disagree, Blocking: m.Blocking, DeclinedBlocking: m.DeclinedBlocking, At: timestamppb.New(tx.Now()), Judge: judge, Effort: mem.Effort, Profile: profile}
@@ -1154,6 +1157,9 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 				}
 				ask.Verdicts = append(kept, v)
 				out.Ask, out.Verdict = ask, v
+				if err := d.noteTrialVerdict(tx, member, v); err != nil { // the free-model trial's outcome (`mesh trials`)
+					return err
+				}
 				return tx.PutAsk(ask)
 			}
 		}

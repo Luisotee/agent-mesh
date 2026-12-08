@@ -393,6 +393,8 @@ const (
 	MeshServiceCloseGuestRunProcedure = "/agentmesh.v1.MeshService/CloseGuestRun"
 	// MeshServiceGetCostProcedure is the fully-qualified name of the MeshService's GetCost RPC.
 	MeshServiceGetCostProcedure = "/agentmesh.v1.MeshService/GetCost"
+	// MeshServiceGetTrialsProcedure is the fully-qualified name of the MeshService's GetTrials RPC.
+	MeshServiceGetTrialsProcedure = "/agentmesh.v1.MeshService/GetTrials"
 	// MeshServiceCheckModelsProcedure is the fully-qualified name of the MeshService's CheckModels RPC.
 	MeshServiceCheckModelsProcedure = "/agentmesh.v1.MeshService/CheckModels"
 	// MeshServiceResolveModelProcedure is the fully-qualified name of the MeshService's ResolveModel
@@ -856,6 +858,9 @@ type MeshServiceClient interface {
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
+	// The measurements the compaction study left open (docs/cost-research/compaction.md): each trial's arms, how many
+	// agents each has, and when it is due; with --entries every record, for docs/cost-research/scripts/compact_trials.py.
+	GetTrials(context.Context, *connect.Request[v1.GetTrialsRequest]) (*connect.Response[v1.GetTrialsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
 	CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error)
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
@@ -1767,6 +1772,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("GetCost")),
 			connect.WithClientOptions(opts...),
 		),
+		getTrials: connect.NewClient[v1.GetTrialsRequest, v1.GetTrialsResponse](
+			httpClient,
+			baseURL+MeshServiceGetTrialsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetTrials")),
+			connect.WithClientOptions(opts...),
+		),
 		checkModels: connect.NewClient[v1.CheckModelsRequest, v1.CheckModelsResponse](
 			httpClient,
 			baseURL+MeshServiceCheckModelsProcedure,
@@ -2027,6 +2038,7 @@ type meshServiceClient struct {
 	createGuestRun        *connect.Client[v1.CreateGuestRunRequest, v1.CreateGuestRunResponse]
 	closeGuestRun         *connect.Client[v1.CloseGuestRunRequest, v1.CloseGuestRunResponse]
 	getCost               *connect.Client[v1.GetCostRequest, v1.GetCostResponse]
+	getTrials             *connect.Client[v1.GetTrialsRequest, v1.GetTrialsResponse]
 	checkModels           *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel          *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
 	checkConflicts        *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
@@ -2753,6 +2765,11 @@ func (c *meshServiceClient) GetCost(ctx context.Context, req *connect.Request[v1
 	return c.getCost.CallUnary(ctx, req)
 }
 
+// GetTrials calls agentmesh.v1.MeshService.GetTrials.
+func (c *meshServiceClient) GetTrials(ctx context.Context, req *connect.Request[v1.GetTrialsRequest]) (*connect.Response[v1.GetTrialsResponse], error) {
+	return c.getTrials.CallUnary(ctx, req)
+}
+
 // CheckModels calls agentmesh.v1.MeshService.CheckModels.
 func (c *meshServiceClient) CheckModels(ctx context.Context, req *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error) {
 	return c.checkModels.CallUnary(ctx, req)
@@ -3259,6 +3276,9 @@ type MeshServiceHandler interface {
 	// Tokens per agent, kind, model and phase from session files (Claude, agy and OpenCode alike), plus reviewer verdicts.
 	// The total is input + cache writes + output; cache reads are listed apart. Dollars are Claude's at API prices, context only.
 	GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error)
+	// The measurements the compaction study left open (docs/cost-research/compaction.md): each trial's arms, how many
+	// agents each has, and when it is due; with --entries every record, for docs/cost-research/scripts/compact_trials.py.
+	GetTrials(context.Context, *connect.Request[v1.GetTrialsRequest]) (*connect.Response[v1.GetTrialsResponse], error)
 	// Check listed model families against the tiers: flag new or retired families, and acknowledge decided ones.
 	CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error)
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
@@ -4166,6 +4186,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("GetCost")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceGetTrialsHandler := connect.NewUnaryHandler(
+		MeshServiceGetTrialsProcedure,
+		svc.GetTrials,
+		connect.WithSchema(meshServiceMethods.ByName("GetTrials")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceCheckModelsHandler := connect.NewUnaryHandler(
 		MeshServiceCheckModelsProcedure,
 		svc.CheckModels,
@@ -4564,6 +4590,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceCloseGuestRunHandler.ServeHTTP(w, r)
 		case MeshServiceGetCostProcedure:
 			meshServiceGetCostHandler.ServeHTTP(w, r)
+		case MeshServiceGetTrialsProcedure:
+			meshServiceGetTrialsHandler.ServeHTTP(w, r)
 		case MeshServiceCheckModelsProcedure:
 			meshServiceCheckModelsHandler.ServeHTTP(w, r)
 		case MeshServiceResolveModelProcedure:
@@ -5173,6 +5201,10 @@ func (UnimplementedMeshServiceHandler) CloseGuestRun(context.Context, *connect.R
 
 func (UnimplementedMeshServiceHandler) GetCost(context.Context, *connect.Request[v1.GetCostRequest]) (*connect.Response[v1.GetCostResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetCost is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetTrials(context.Context, *connect.Request[v1.GetTrialsRequest]) (*connect.Response[v1.GetTrialsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetTrials is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CheckModels(context.Context, *connect.Request[v1.CheckModelsRequest]) (*connect.Response[v1.CheckModelsResponse], error) {

@@ -42,9 +42,10 @@ var claudeGoProviderVars = []string{
 // claudeGoEnv turns env into the launch environment of a Claude agent on a Go model and returns the model's context
 // window: the user's Anthropic credentials and base URL are dropped (an inherited `ANTHROPIC_API_KEY` makes Claude
 // Code ask about a custom key and fall back to the subscription), the Go key takes their place as
-// `ANTHROPIC_AUTH_TOKEN`, every tier variable is pinned to the bare id, and a window below 1M is declared. The key
-// goes only into the child's env.
-func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, env map[string]string) (int64, error) {
+// `ANTHROPIC_AUTH_TOKEN`, every tier variable is pinned to the bare id, a window below 1M is declared, and the
+// auto-compact window is the lower of the model's and capAt (the agent's `compact.claude_window`; 0: the model's
+// own). The key goes only into the child's env.
+func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, env map[string]string, capAt int64) (int64, error) {
 	key, err := d.goKey()
 	if err != nil {
 		return 0, fmt.Errorf("reading the OpenCode Go key: %w", err)
@@ -74,11 +75,18 @@ func (d *Daemon) claudeGoEnv(ctx context.Context, r store.Reader, model string, 
 	// agent otherwise never does. Read it here so the first launch gets the listed window, not the fallback.
 	d.warmGoWindow(ctx, r, model)
 	window := d.goContextWindow(r, model)
-	// Claude Code already assumes 1M for an unknown model (DeepSeek's own size); the variables only correct a model
-	// with a smaller window, and a trigger at about two thirds of it.
+	// Claude Code already assumes 1M for an unknown model (DeepSeek's own size): the size is declared only for a
+	// model with a smaller window. The auto-compact window is set for every model, a 1M one too (it would otherwise
+	// compact near 1M): the model's window, or the agent's when that is lower.
 	if window > 0 && window < 1_000_000 {
 		env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = strconv.FormatInt(window, 10)
-		env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.FormatInt(window, 10)
+	}
+	compactAt := window
+	if capAt > 0 && (compactAt <= 0 || capAt < compactAt) {
+		compactAt = capAt
+	}
+	if compactAt > 0 && compactAt < 1_000_000 {
+		env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = strconv.FormatInt(compactAt, 10)
 	}
 	return window, nil
 }

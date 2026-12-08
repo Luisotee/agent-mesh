@@ -275,7 +275,8 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 		}
 	}
 	if m.CompactAt > 0 {
-		if id, ok := strings.CutPrefix(model, "opencode-go/"); ok {
+		// The daemon sets it for a Go model (`opencode.compact_at`) and for a free one in its trial (`mesh trials`).
+		if provider, id, ok := strings.Cut(model, "/"); ok && (provider == "opencode-go" || provider == "opencode") {
 			ctxLimit, outLimit := 1000000, 32000
 			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
 				if info, ok := listing[model]; ok {
@@ -287,7 +288,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 					}
 				}
 			}
-			cfg["providers"] = map[string]any{"opencode-go": map[string]any{"models": map[string]any{
+			cfg["providers"] = map[string]any{provider: map[string]any{"models": map[string]any{
 				id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
 			}}}
 		}

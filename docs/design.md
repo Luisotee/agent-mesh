@@ -272,6 +272,8 @@ By 0.6 mesh had its own copies of things Claude Code now does natively: typing d
 
 ## 12. Compaction on resume
 
+> **Superseded in part (2026-12-08).** The compaction study (`docs/cost-research/compaction.md`) retired the warm resume threshold (`compact.claude`), the same-model approve (`compact.approve`) and the follow-up round (`compact.followup`, `compact.followup_cold`); a cold Claude resume compacts above `compact.claude_cold` 150k, Claude's own auto-compaction (`compact.claude_window` 250k) caps a working conversation, and reviewers and askers are back on the 5-minute cache. What follows is the record of how the earlier rules were reached.
+
 Resuming a worker is the point of §8, but a large conversation is expensive to resume. Every turn re-reads it from cache, and once its prompt cache has expired the first turn writes it all again. A 150k-token conversation resumed for a 30-turn fix reads about 4.5M cached tokens before it does anything new.
 
 - **Compact first, headless:** before reopening, mesh runs `/compact <focus>` on the stopped conversation in print mode, in the worker's own directory, without its `MESH_*` identity so the compaction turn can't message anyone: `claude -p --resume <id>` / `agy --conversation <id> -p`. Both CLIs expand slash commands in print mode. The worker then reopens on the compacted conversation, in a pane or in the background as before.

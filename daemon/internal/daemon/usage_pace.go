@@ -361,7 +361,7 @@ func (d *Daemon) sizeLoop(ctx context.Context) {
 // readingGapOf is how far apart two readings of a pool may be to count as one stretch of use: by the length of its
 // window (a Claude seven-day window or an agy row labelled weekly is a weekly one).
 func readingGapOf(pool string) time.Duration {
-	if pool == "claude:five_hour" || (kindOfPool(pool) == "agy" && !strings.Contains(strings.ToLower(pool), "week")) {
+	if pool == "claude:five_hour" || pool == goRollingPool || (kindOfPool(pool) == "agy" && !strings.Contains(strings.ToLower(pool), "week")) {
 		return shortReadingGap
 	}
 	return weeklyReadingGap

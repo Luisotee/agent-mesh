@@ -121,7 +121,8 @@ type PendingCompaction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unique per request.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// "resume", "approve", "follow-up", or "reset" (a root's compacting reset: the reset fails unless it is done).
+	// "resume", "approve" (onto another model), or "reset" (a root's compacting reset: the reset fails unless it is done).
+	// "follow-up" was retired 2026-12-08 (older events may carry it).
 	Why string `protobuf:"bytes,2,opt,name=why,proto3" json:"why,omitempty"`
 	// What the compaction keeps: the CLI's `/compact` argument.
 	Focus       string                 `protobuf:"bytes,3,opt,name=focus,proto3" json:"focus,omitempty"`

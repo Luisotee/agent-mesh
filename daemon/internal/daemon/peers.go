@@ -1196,6 +1196,11 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	mu := d.agentLock(agent.Id)
 	mu.Lock()
 	defer mu.Unlock()
+	// Its trial arms (`mesh trials`) are picked first: the launch carries them.
+	if err := d.pickTrials(d.store.Read(ctx), agent); err != nil {
+		os.RemoveAll(d.paths.Agent(agent.Id))
+		return nil, false, err
+	}
 	plan, err := d.planLaunch(ctx, ad, agent, token, session)
 	if err != nil {
 		os.RemoveAll(d.paths.Agent(agent.Id))
@@ -1229,6 +1234,9 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 			return err
 		}
 		if err := tx.PutAgent(agent); err != nil {
+			return err
+		}
+		if err := d.logTrialAssignments(tx, agent); err != nil {
 			return err
 		}
 		if err := tx.PutToken(auth.Hash(token), store.TokenRecord{Class: ClassOf(agent.Role), SubjectID: agent.Id, Name: agent.Name, RunID: agent.RunId}); err != nil {
