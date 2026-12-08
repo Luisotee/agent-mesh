@@ -17,7 +17,9 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os/exec"
 	"regexp"
 	"sort"
 	"strings"
@@ -156,7 +158,12 @@ func (d *Daemon) writeAccess(ctx context.Context, dir, repo, login string) (bool
 	}
 	out, err := d.runGH(ctx, dir, "api", "repos/"+repo+"/collaborators/"+login+"/permission", "--jq", ".permission")
 	if err != nil {
-		if msg := err.Error(); strings.Contains(msg, "HTTP 404") || strings.Contains(msg, "HTTP 403") {
+		msg := err.Error()
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			msg += " " + string(exit.Stderr) // gh says "(HTTP 404)" on stderr; the exit error is "exit status 1"
+		}
+		if strings.Contains(msg, "HTTP 404") || strings.Contains(msg, "HTTP 403") {
 			d.log.Info("PR feedback: GitHub gives no permission for the commenter, so the comment is skipped", "repo", repo, "login", login, "err", err)
 			return false, nil
 		}

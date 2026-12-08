@@ -157,13 +157,14 @@ func Unloaded(m Manifest) []string {
 
 // Inert parts of a plugin folder, beside its content: what Claude Code never runs. Anything else at the top is
 // refused (an allowlist, so a folder Claude Code starts running in a later version is refused too), and so is a
-// Claude manifest key that is not plain metadata or `skills` (`hooks`, `mcpServers`, `lspServers`, `commands`
-// and `agents`, whose frontmatter may carry hooks and MCP servers, `dependencies`, `userConfig`, …).
+// Claude manifest key that is not plain metadata (`hooks`, `mcpServers`, `lspServers`, `commands` and `agents`, whose
+// frontmatter may carry hooks and MCP servers, `dependencies`, `userConfig`, and `skills`, which could point the
+// skill loader at a folder whose SKILL.md files are not checked here: Claude Code finds `skills/` by itself).
 var (
 	inertDirs       = []string{"skills", "profiles", ".claude-plugin", "docs", "assets", "images", "examples", ".github"}
 	inertFiles      = []string{ManifestFile, LockFile, ".gitignore", ".gitattributes"}
 	inertFilePrefix = []string{"readme", "license", "licence", "changelog"}
-	claudeInertKeys = []string{"$schema", "name", "displayName", "version", "description", "author", "homepage", "repository", "license", "keywords", "metadata", "icon", "documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "defaultEnabled", "engines", "network", "skills"}
+	claudeInertKeys = []string{"$schema", "name", "displayName", "version", "description", "author", "homepage", "repository", "license", "keywords", "metadata", "icon", "documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "defaultEnabled", "engines", "network"}
 )
 
 // ClaudeExecutables lists what in a plugin folder with a Claude manifest Claude Code may run or load beyond
@@ -232,6 +233,9 @@ func claudeDirExtras(dir string) []string {
 // skill is active.
 var skillHooksRE = regexp.MustCompile(`(?m)^hooks\s*:`)
 
+// skillFenceRE is a frontmatter fence line (`---`, trailing blanks allowed).
+var skillFenceRE = regexp.MustCompile(`(?m)^---[ \t]*(\n|$)`)
+
 // skillHooks lists the SKILL.md files under dir whose frontmatter declares hooks.
 func skillHooks(dir string) []string {
 	var out []string
@@ -243,13 +247,15 @@ func skillHooks(dir string) []string {
 		if err != nil {
 			return nil
 		}
-		text := strings.ReplaceAll(string(data), "\r\n", "\n")
-		if !strings.HasPrefix(text, "---\n") {
+		text := strings.TrimPrefix(string(data), "\ufeff")
+		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+		open := skillFenceRE.FindStringIndex(text)
+		if open == nil || open[0] != 0 {
 			return nil
 		}
-		front := text[4:]
-		if end := strings.Index(front, "\n---"); end >= 0 {
-			front = front[:end]
+		front := text[open[1]:]
+		if end := skillFenceRE.FindStringIndex(front); end != nil {
+			front = front[:end[0]]
 		}
 		if skillHooksRE.MatchString(front) {
 			rel, _ := filepath.Rel(filepath.Dir(dir), p)
