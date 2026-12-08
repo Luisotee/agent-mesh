@@ -1558,9 +1558,6 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, errors.New("no mesh configured for the hooks")
 	}
 	env := d.agentEnv(a, token)
-	if a.Peer {
-		env[adapter.TrustedCheckoutEnv] = "1" // a peer's checkout is shared by its askers: no fences (adapter.FencedWorktree)
-	}
 	// Claude's own auto-compaction caps a long conversation where the CLI runs rather than at a resume; workers and
 	// the run's root carry one, reviewers and askers read a snapshot, and a plain agent is the user's own chat.
 	if a.Kind == claude.Kind && !a.Plain && (a.Role == v1.AgentRole_AGENT_ROLE_WORKER || a.Role == v1.AgentRole_AGENT_ROLE_ROOT) {
@@ -1632,9 +1629,16 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 		return "", err
 	}
 	// A read-only agent's worktree has the PR head's config that runs code set aside before the files are written, a
-	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own, nor in a
-	// peer's checkout, which its askers share (their fence state is per agent).
-	if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) && !a.Peer {
+	// worker's has it back (it was a reviewer's before): never in the main checkout, which is the user's own. A peer's
+	// checkout is fenced the same way with a record of the checkout's, as its askers share it (peer_fences.go).
+	// An agy agent's guidance is a rules file of its worktree (agyGuidanceFiles): agy adds no hook's output to its context.
+	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
+	if peerFenced(a) {
+		if err := d.fencePeerLaunch(ctx, a, plan.WorktreeFiles, files); err != nil {
+			return "", err // a read-only agent never starts unfenced
+		}
+		files = nil // written under the checkout's fence lock
+	} else if a.Worktree != "" && filepath.Clean(a.Worktree) != filepath.Clean(a.Repo) && !a.Peer {
 		var err error
 		if adapter.ReadOnly(a.Role) {
 			err = applyReadOnlyFences(ctx, d.paths.Agent(a.Id), a.Worktree, a.Kind, plan.WorktreeFiles)
@@ -1647,8 +1651,6 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 			d.log.Warn("restoring a worktree's files", "agent", a.Name, "err", err)
 		}
 	}
-	// An agy agent's guidance is a rules file of its worktree (agyGuidanceFiles): agy adds no hook's output to its context.
-	files := append(append([]*adapterv1.WorktreeFile{}, plan.WorktreeFiles...), d.agyGuidanceFiles(ctx, a)...)
 	if err := d.writeWorktreeFiles(ctx, a.Worktree, files); err != nil {
 		return "", err
 	}

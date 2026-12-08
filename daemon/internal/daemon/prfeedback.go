@@ -50,12 +50,19 @@ type feedbackItem struct {
 	text   string
 }
 
-// ghFeedback is what `gh pr view --json headRefOid,statusCheckRollup,reviews,comments` says.
+// ghFeedback is what `gh pr view --json createdAt,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup,reviews,comments` says.
 type ghFeedback struct {
-	CreatedAt  time.Time        `json:"createdAt"`
-	HeadRefOid string           `json:"headRefOid"`
-	Rollup     []map[string]any `json:"statusCheckRollup"`
-	Reviews    []struct {
+	CreatedAt      time.Time `json:"createdAt"`
+	HeadRefOid     string    `json:"headRefOid"`
+	HeadRefName    string    `json:"headRefName"`
+	HeadRepository struct {
+		Name string `json:"name"`
+	} `json:"headRepository"`
+	HeadRepositoryOwner struct {
+		Login string `json:"login"`
+	} `json:"headRepositoryOwner"`
+	Rollup  []map[string]any `json:"statusCheckRollup"`
+	Reviews []struct {
 		Author      ghAuthor  `json:"author"`
 		Assoc       string    `json:"authorAssociation"`
 		Body        string    `json:"body"`
@@ -127,13 +134,51 @@ func newestTime(v ghFeedback, inline []ghInline) time.Time {
 	return t
 }
 
-// trusted is who may give a worker work through a PR: the repo's owner, its members and collaborators. Anyone
-// else (a drive-by commenter on a public repo, a first-time contributor) is skipped, and so is a comment whose
-// association GitHub did not say: what a worker is told is acted on, and on `resume` unattended.
+// trusted is the first cut of who may give a worker work through a PR: the repo's owner, its members and
+// collaborators. Anyone else (a drive-by commenter on a public repo, a first-time contributor) is skipped, and so is
+// a comment whose association GitHub did not say: what a worker is told is acted on, and on `resume` unattended. An
+// association is a relationship, not a right (a read-only collaborator is COLLABORATOR, any org member MEMBER), so
+// watchPR also asks GitHub for a member's or collaborator's permission on the repo (writeAccess).
 func trusted(assoc string) bool {
 	switch strings.ToUpper(assoc) {
 	case "OWNER", "MEMBER", "COLLABORATOR":
 		return true
+	}
+	return false
+}
+
+// ghLoginRE is a GitHub login, checked before it goes into an API path.
+var ghLoginRE = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`)
+
+// writeAccess tells whether login may push to repo ("owner/name"): GitHub's permission on it is admin or write
+// (maintain counts as write, triage as read). A lookup that fails is no: the comment is skipped, not trusted.
+func (d *Daemon) writeAccess(ctx context.Context, dir, repo, login string) bool {
+	if !ghLoginRE.MatchString(login) {
+		return false
+	}
+	out, err := d.runGH(ctx, dir, "api", "repos/"+repo+"/collaborators/"+login+"/permission", "--jq", ".permission")
+	if err != nil {
+		d.log.Warn("PR feedback: the commenter's permission could not be read, so the comment is skipped", "repo", repo, "login", login, "err", err)
+		return false
+	}
+	switch strings.TrimSpace(string(out)) {
+	case "admin", "write":
+		return true
+	}
+	return false
+}
+
+// ownHead tells whether the PR's head is the worker's branch in one of its repo's GitHub remotes (the user's own
+// repo or fork): a PR its `done` names from a branch of the same name in someone else's repo is not its own.
+func ownHead(ctx context.Context, a *v1.Agent, v ghFeedback) bool {
+	if v.HeadRefName == "" || v.HeadRefName != a.Branch || v.HeadRepository.Name == "" || v.HeadRepositoryOwner.Login == "" {
+		return false
+	}
+	head := v.HeadRepositoryOwner.Login + "/" + v.HeadRepository.Name
+	for _, r := range githubRepos(ctx, a.Repo) {
+		if strings.EqualFold(r, head) {
+			return true
+		}
 	}
 	return false
 }
@@ -148,8 +193,9 @@ func clip(s string, n int) string {
 }
 
 // feedbackSince is what the PR's reviews and comments hold that is newer than the cursor and is not an agent's: the
-// items in time order, and the newest time seen of any (the cursor's next place, skipped ones included).
-func feedbackSince(v ghFeedback, inline []ghInline, cursor time.Time) (items []feedbackItem, newest time.Time) {
+// items in time order, and the newest time seen of any (the cursor's next place, skipped ones included). canWrite
+// says whether an author GitHub calls by that association may push to the repo (asked last, only for an item kept).
+func feedbackSince(v ghFeedback, inline []ghInline, cursor time.Time, canWrite func(login, assoc string) bool) (items []feedbackItem, newest time.Time) {
 	newest = cursor
 	add := func(at time.Time, login, assoc, where, body string) {
 		if at.IsZero() || !at.After(cursor) {
@@ -158,7 +204,7 @@ func feedbackSince(v ghFeedback, inline []ghInline, cursor time.Time) (items []f
 		if at.After(newest) {
 			newest = at
 		}
-		if strings.TrimSpace(body) == "" || !trusted(assoc) || agentAuthored(login, body) {
+		if strings.TrimSpace(body) == "" || !trusted(assoc) || agentAuthored(login, body) || !canWrite(login, assoc) {
 			return
 		}
 		items = append(items, feedbackItem{at: at, author: login, where: where, text: body})
@@ -342,7 +388,8 @@ func (d *Daemon) watchAgentPRs(ctx context.Context, a *v1.Agent, mode string) {
 		return
 	}
 	for _, p := range rows {
-		// Its own PRs only: one a `done` merely names (a dependency, a sibling's) is no one's to fix here.
+		// Its own PRs only: one a `done` merely names (a dependency, a sibling's) is no one's to fix here. The head branch
+		// recorded is only a first cut: watchPR also wants the head in one of the worker repo's remotes (ownHead).
 		if p.State == "open" && (p.Source == "branch" || p.HeadRef == a.Branch) && prRepoRE.MatchString(p.Url) {
 			d.watchPR(ctx, a, p, mode)
 		}
@@ -352,12 +399,18 @@ func (d *Daemon) watchAgentPRs(ctx context.Context, a *v1.Agent, mode string) {
 // watchPR reads one open PR and tells what is new on it.
 func (d *Daemon) watchPR(ctx context.Context, a *v1.Agent, p *v1.PullRequest, mode string) {
 	m := prRepoRE.FindStringSubmatch(p.Url)
-	out, err := d.runGH(ctx, ghDir(a), "pr", "view", p.Url, "--json", "createdAt,headRefOid,statusCheckRollup,reviews,comments")
+	out, err := d.runGH(ctx, ghDir(a), "pr", "view", p.Url, "--json",
+		"createdAt,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup,reviews,comments")
 	if err != nil {
 		return // tried again at the next pass; the cursor stays
 	}
 	var v ghFeedback
 	if json.Unmarshal(out, &v) != nil {
+		return
+	}
+	// A PR found from the branch is the worker's; one its `done` names is only when its head is the worker's branch in
+	// the worker's own repo or fork, never a same-named branch of another repo (whose owner would pass trusted).
+	if p.Source != "branch" && !ownHead(ctx, a, v) {
 		return
 	}
 	ran := d.checkRunsRan(ctx, ghDir(a), m[1], v.HeadRefOid, v.Rollup)
@@ -389,7 +442,19 @@ func (d *Daemon) watchPR(ctx context.Context, a *v1.Agent, p *v1.PullRequest, mo
 	} else {
 		cursor = p.FeedbackCursor.AsTime()
 	}
-	items, newest := feedbackSince(v, inline, cursor)
+	perms := map[string]bool{} // asked once per author per look
+	canWrite := func(login, assoc string) bool {
+		if strings.EqualFold(assoc, "OWNER") {
+			return true
+		}
+		ok, seen := perms[login]
+		if !seen {
+			ok = d.writeAccess(ctx, ghDir(a), m[1], login)
+			perms[login] = ok
+		}
+		return ok
+	}
+	items, newest := feedbackSince(v, inline, cursor, canWrite)
 	var checks []string
 	if failing && v.HeadRefOid != "" && v.HeadRefOid != p.FailingHead {
 		checks = failingChecksWith(v.Rollup, ran)

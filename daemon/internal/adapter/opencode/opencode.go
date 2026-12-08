@@ -1117,7 +1117,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 // `@opencode/v2/Config` still imports the plugins of those files and of `.opencode/` (checked live, also with
 // OPENCODE_PURE=1). The daemon quarantines `.opencode/` itself (`applyReadOnlyFences`), as a directory is no file.
 func readOnlyFiles(m *adapterv1.PlanLaunchRequest) []*adapterv1.WorktreeFile {
-	if !adapter.ReadOnly(m.Role) || !adapter.FencedWorktree(m.Cwd, m.Repo, m.Env) {
+	if !adapter.ReadOnly(m.Role) || !adapter.FencedWorktree(m.Cwd, m.Repo) {
 		return nil
 	}
 	var files []*adapterv1.WorktreeFile

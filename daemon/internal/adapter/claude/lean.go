@@ -202,6 +202,13 @@ func KnownMCPServers(env map[string]string, repo string) map[string]MCPServer {
 // KnownMCPServersCached is KnownMCPServers reading the global config once per file into cache (nil: every call
 // reads it), for a caller that asks about many agents in a row.
 func KnownMCPServersCached(env map[string]string, repo string, cache map[string]map[string]any) map[string]MCPServer {
+	return KnownMCPServersOf(env, repo, false, cache)
+}
+
+// KnownMCPServersOf is KnownMCPServersCached for a repo that may not be the user's: with untrustedRepo (a registered
+// peer's clone, a third party's code) its `.mcp.json` servers count only when the user approved them in their own
+// config, never because the repo's own `.claude/settings*.json` approves them.
+func KnownMCPServersOf(env map[string]string, repo string, untrustedRepo bool, cache map[string]map[string]any) map[string]MCPServer {
 	found := map[string]MCPServer{}
 	cfg, err := configFile(env)
 	if err != nil || cfg == "" {
@@ -225,7 +232,7 @@ func KnownMCPServersCached(env map[string]string, repo string, cache map[string]
 	add(state["mcpServers"], "user", always)
 	if repo != "" {
 		project := object(object(state["projects"])[repo])
-		every, yes, no := approvedProject(repo, project)
+		every, yes, no := approvedProject(repo, project, untrustedRepo)
 		add(readObject(filepath.Join(repo, ".mcp.json"))["mcpServers"], "project",
 			func(n string) bool { return !no[n] && (every || yes[n]) })
 		add(project["mcpServers"], "local", always)
@@ -234,11 +241,16 @@ func KnownMCPServersCached(env map[string]string, repo string, cache map[string]
 }
 
 // approvedProject is which of a repo's `.mcp.json` servers the user approved, from its project entry in the
-// global config and the repo's own `.claude/settings*.json`, as Claude Code asks the user once per server.
-func approvedProject(repo string, project map[string]any) (every bool, yes, no map[string]bool) {
+// global config and the repo's own `.claude/settings*.json`, as Claude Code asks the user once per server. An
+// untrusted repo's own files approve nothing: only the user's project entry does.
+func approvedProject(repo string, project map[string]any, untrustedRepo bool) (every bool, yes, no map[string]bool) {
 	yes, no = map[string]bool{}, map[string]bool{}
-	for _, src := range []map[string]any{project, readObject(filepath.Join(repo, ".claude", "settings.json")),
-		readObject(filepath.Join(repo, ".claude", "settings.local.json"))} {
+	sources := []map[string]any{project}
+	if !untrustedRepo {
+		sources = append(sources, readObject(filepath.Join(repo, ".claude", "settings.json")),
+			readObject(filepath.Join(repo, ".claude", "settings.local.json")))
+	}
+	for _, src := range sources {
 		if b, _ := src["enableAllProjectMcpServers"].(bool); b {
 			every = true
 		}
@@ -255,9 +267,9 @@ func approvedProject(repo string, project map[string]any) (every bool, yes, no m
 // LeanMCPConfig is the `--mcp-config` file of a lean agent: with mode `repo` the repo's own servers (`local` and
 // approved `project` ones), then, in any mode, the servers of `keep` and `extra` the user's config defines. A
 // name the config doesn't define is skipped. The second result is the names asked for but not defined. The repo's
-// own servers named in except are left out (another agent holds them).
-func LeanMCPConfig(env map[string]string, repo, mode string, keep, extra, except []string) ([]byte, []string, error) {
-	known := KnownMCPServers(env, repo)
+// own servers named in except are left out (another agent holds them). untrustedRepo is KnownMCPServersOf's.
+func LeanMCPConfig(env map[string]string, repo string, untrustedRepo bool, mode string, keep, extra, except []string) ([]byte, []string, error) {
+	known := KnownMCPServersOf(env, repo, untrustedRepo, nil)
 	want := map[string]any{}
 	if mode == MCPRepo {
 		for n, s := range known {

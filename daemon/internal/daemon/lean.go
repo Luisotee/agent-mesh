@@ -223,7 +223,8 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 		except = append(except, n)
 		d.log.Info("an exclusive MCP server another agent holds is left out", "agent", a.Name, "server", n, "holder", h.Name)
 	}
-	cfg, missing, err := claude.LeanMCPConfig(env, a.Repo, mode, keep, a.Mcp, except)
+	// A peer asker's repo is a third party's clone: its own settings approve none of its servers.
+	cfg, missing, err := claude.LeanMCPConfig(env, a.Repo, a.Peer, mode, keep, a.Mcp, except)
 	if err != nil {
 		return "", err
 	}
@@ -457,7 +458,7 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		}
 		env := d.agentEnv(other, "")
 		if other.Kind == claude.Kind && !d.leanSetting(r) {
-			for n := range claude.KnownMCPServersCached(env, other.Repo, cache) {
+			for n := range claude.KnownMCPServersOf(env, other.Repo, other.Peer, cache) {
 				if exclSet[n] {
 					hold(n, other)
 				}

@@ -174,7 +174,7 @@ func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string, cac
 	} else if mode != claude.MCPNone && mode != claude.MCPInherit {
 		mode = claude.MCPRepo
 	}
-	known := claude.KnownMCPServersCached(env, a.Repo, cache)
+	known := claude.KnownMCPServersOf(env, a.Repo, a.Peer, cache)
 	if mode == claude.MCPInherit {
 		for n := range known {
 			loaded = append(loaded, n)
