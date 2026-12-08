@@ -232,27 +232,34 @@ func claudeDirExtras(dir string) []string {
 }
 
 // skillHooksRE is a top-level `hooks:` key of a SKILL.md's frontmatter (quoted or not): hooks Claude Code runs on its
-// own while the skill is active. The frontmatter is also read as YAML (any spelling of the key); this line match is
-// what catches one that does not parse.
+// own while the skill is active. The frontmatter must parse as YAML (one that does not is refused: an escaped key
+// would pass a line match); the line match is a second net over the parsed keys.
 var skillHooksRE = regexp.MustCompile(`(?m)^["']?hooks["']?\s*:`)
 
 // skillFenceRE is a frontmatter fence line (`---`, trailing blanks allowed).
 var skillFenceRE = regexp.MustCompile(`(?m)^---[ \t]*(\n|$)`)
 
-// skillHooks lists the SKILL.md files under dir whose frontmatter declares hooks, and any link (a walk does not follow
-// one, and Claude Code may: an install refuses links, so one is an edit made since).
+// skillShellRE is a command Claude Code runs while it loads a skill, before the model reads it: an inline `!` then a
+// backtick at a line's start or after a blank, or a fence opened with three backticks and `!`.
+var skillShellRE = regexp.MustCompile("(?m)(^|[ \t])!`|^[ \t]*```!")
+
+// skillHooks lists what under dir Claude Code would run on its own: a SKILL.md whose frontmatter declares hooks or
+// does not parse, a Markdown file holding a shell command Claude Code runs as it loads the skill (the daemon's agents
+// also run with `disableSkillShellExecution`; this keeps such a plugin out of the user's own sessions' reach too), and
+// any link (a walk does not follow one, and Claude Code may: an install refuses links, so one is an edit made since).
 func skillHooks(dir string) []string {
 	var out []string
 	_ = filepath.WalkDir(dir, func(p string, de os.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
+		rel, _ := filepath.Rel(filepath.Dir(dir), p)
+		rel = filepath.ToSlash(rel)
 		if de.Type()&os.ModeSymlink != 0 {
-			rel, _ := filepath.Rel(filepath.Dir(dir), p)
-			out = append(out, filepath.ToSlash(rel)+" (a link)")
+			out = append(out, rel+" (a link)")
 			return nil
 		}
-		if de.IsDir() || de.Name() != "SKILL.md" {
+		if de.IsDir() || !strings.EqualFold(filepath.Ext(de.Name()), ".md") {
 			return nil
 		}
 		data, err := os.ReadFile(p)
@@ -261,6 +268,12 @@ func skillHooks(dir string) []string {
 		}
 		text := strings.TrimPrefix(string(data), "\ufeff")
 		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+		if skillShellRE.MatchString(text) {
+			out = append(out, rel+" (a shell command run as the skill loads)")
+		}
+		if de.Name() != "SKILL.md" {
+			return nil
+		}
 		open := skillFenceRE.FindStringIndex(text)
 		if open == nil || open[0] != 0 {
 			return nil
@@ -270,14 +283,12 @@ func skillHooks(dir string) []string {
 			front = front[:end[0]]
 		}
 		var keys map[string]any
-		if yaml.Unmarshal([]byte(front), &keys) == nil {
-			if _, ok := keys["hooks"]; ok {
-				front = "hooks:"
-			}
+		if err := yaml.Unmarshal([]byte(front), &keys); err != nil {
+			out = append(out, rel+" (frontmatter that does not parse as YAML)")
+			return nil
 		}
-		if skillHooksRE.MatchString(front) {
-			rel, _ := filepath.Rel(filepath.Dir(dir), p)
-			out = append(out, filepath.ToSlash(rel)+" (frontmatter hooks)")
+		if _, ok := keys["hooks"]; ok || skillHooksRE.MatchString(front) {
+			out = append(out, rel+" (frontmatter hooks)")
 		}
 		return nil
 	})
