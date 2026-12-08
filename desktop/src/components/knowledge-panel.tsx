@@ -1,6 +1,6 @@
 import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, listKnowledge, listSecrets, setKnowledgeHost, setKnowledgeHostOwner, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
+import { deleteKnowledgeHost, deleteKnowledgeNote, deleteSecret, listGuidance, listKnowledge, listSecrets, setKnowledgeHost, setKnowledgeHostOwner, setKnowledgeNote, setSecret, setSecretPolicy } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
@@ -61,6 +61,7 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
   const [notes, setNotes] = useState<KnowledgeNote[]>([])
   const [secrets, setSecrets] = useState<SecretInfo[]>([])
   const [secretsError, setSecretsError] = useState('')
+  const [topics, setTopics] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
   const [again, setAgain] = useState(0)
@@ -77,6 +78,10 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
         setHosts(k.hosts)
         setNotes(k.notes)
         setError('')
+        // The topics are guidance, read on their own: their failure must not hide the hosts and notes.
+        const g = await listGuidance(host.client).catch(() => undefined)
+        if (!alive) return
+        setTopics(g?.notes.filter((n) => n.scope.startsWith('topic:') && n.body.trim()).map((n) => n.scope) ?? [])
         // The secrets are the home's: a home that does not answer has none to list.
         // Its failure belongs to the Secrets group alone: the hosts and notes stay editable.
         setSecretsError('')
@@ -120,6 +125,14 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
               <GuidanceEditor host={host} scope="all" hint="How you work, told to every agent in every project, free models included. Never a host, address, private path, organisation or project fact: those go in a project's own guidance or a note." />
             </div>
           </section>
+          {topics.map((t) => (
+            <section key={t} aria-label={`Guidance for ${t.slice('topic:'.length)}`} className="rounded-lg border bg-card px-4 py-3">
+              <h2 className="text-[13px] font-semibold">Guidance: {t.slice('topic:'.length)}</h2>
+              <div className="mt-2">
+                <GuidanceEditor host={host} scope={t} hint="Your rules for one kind of job. Agents are told the first line, and read the rest when that job comes up." />
+              </div>
+            </section>
+          ))}
           <Group title="Hosts" count={hosts.length} add={!readOnly && usable ? () => setEdit({ kind: 'host' }) : undefined}>
             {hosts.length === 0 && <Empty>No host yet.</Empty>}
             {hosts.map((h) => (

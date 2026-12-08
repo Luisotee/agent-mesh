@@ -28,7 +28,7 @@ public  final class GuidanceNote extends
   private java.lang.String scope_;
   /**
    * <pre>
-   * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+   * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
    * </pre>
    *
    * <code>string scope = 1 [json_name = "scope"];</code>
@@ -40,7 +40,7 @@ public  final class GuidanceNote extends
   }
   /**
    * <pre>
-   * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+   * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
    * </pre>
    *
    * <code>string scope = 1 [json_name = "scope"];</code>
@@ -53,7 +53,7 @@ public  final class GuidanceNote extends
   }
   /**
    * <pre>
-   * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+   * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
    * </pre>
    *
    * <code>string scope = 1 [json_name = "scope"];</code>
@@ -67,7 +67,7 @@ public  final class GuidanceNote extends
   }
   /**
    * <pre>
-   * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+   * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
    * </pre>
    *
    * <code>string scope = 1 [json_name = "scope"];</code>
@@ -78,7 +78,7 @@ public  final class GuidanceNote extends
   }
   /**
    * <pre>
-   * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+   * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
    * </pre>
    *
    * <code>string scope = 1 [json_name = "scope"];</code>
@@ -413,7 +413,7 @@ public  final class GuidanceNote extends
 
     /**
      * <pre>
-     * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+     * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
      * </pre>
      *
      * <code>string scope = 1 [json_name = "scope"];</code>
@@ -425,7 +425,7 @@ public  final class GuidanceNote extends
     }
     /**
      * <pre>
-     * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+     * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
      * </pre>
      *
      * <code>string scope = 1 [json_name = "scope"];</code>
@@ -438,7 +438,7 @@ public  final class GuidanceNote extends
     }
     /**
      * <pre>
-     * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+     * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
      * </pre>
      *
      * <code>string scope = 1 [json_name = "scope"];</code>
@@ -453,7 +453,7 @@ public  final class GuidanceNote extends
     }
     /**
      * <pre>
-     * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+     * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
      * </pre>
      *
      * <code>string scope = 1 [json_name = "scope"];</code>
@@ -466,7 +466,7 @@ public  final class GuidanceNote extends
     }
     /**
      * <pre>
-     * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+     * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
      * </pre>
      *
      * <code>string scope = 1 [json_name = "scope"];</code>

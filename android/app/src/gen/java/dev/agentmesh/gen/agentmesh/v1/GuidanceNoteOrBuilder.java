@@ -12,7 +12,7 @@ public interface GuidanceNoteOrBuilder extends
 
   /**
    * <pre>
-   * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+   * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
    * </pre>
    *
    * <code>string scope = 1 [json_name = "scope"];</code>
@@ -21,7 +21,7 @@ public interface GuidanceNoteOrBuilder extends
   java.lang.String getScope();
   /**
    * <pre>
-   * `all`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
+   * `all`, `topic:&lt;name&gt;`, `group:&lt;name&gt;` or `repo:&lt;key&gt;`.
    * </pre>
    *
    * <code>string scope = 1 [json_name = "scope"];</code>
