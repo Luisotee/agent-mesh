@@ -673,6 +673,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				if reTask, err = reportTask(t.Reader, self, req.Msg.Type, strings.TrimSpace(req.Msg.Re)); err != nil {
 					return err
 				}
+				if err := d.noteTrialReport(t, self, req.Msg.Type); err != nil { // the window trial's secondary outcomes
+					return err
+				}
 			}
 			// A plan from an agent with no plan phase (a direct task that turned out to need one, or an approved one
 			// given a follow-up) enters one, so approving it moves it to an execution tier. It plans on the model
@@ -745,11 +748,6 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		}
 		if replan && !stopped(to) {
 			if err := d.replanTask(t, to, req.Msg.Tier, req.Msg.Effort); err != nil {
-				return err
-			}
-		}
-		if !stopped(to) && !replan && !cross { // a message from another run is no follow-up round; a follow-up round for a finished Claude worker: compacted before the message rings (a re-plan asks for none: it enters planning with its context, and `compact.*` applies when its plan is approved)
-			if err := d.requestFollowupCompaction(t, to, req.Msg.Type, req.Msg.Body); err != nil {
 				return err
 			}
 		}

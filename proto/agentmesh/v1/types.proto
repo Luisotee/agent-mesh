@@ -246,6 +246,20 @@ message Agent {
   // loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
   // sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
   repeated string mcp_connectors = 60;
+  // The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+  // auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+  // resumes and reopens included (docs/cost-research/compaction.md).
+  repeated TrialArm trials = 61;
+}
+
+// One arm of a measurement an agent is in.
+message TrialArm {
+  // The trial's setting: "compact.claude_window_trial", "compact.claude_idle_trial" or "opencode.free_compact_trial".
+  string trial = 1;
+  // What the arms are balanced within: "<kind>/<role>/<model at spawn>".
+  string stratum = 2;
+  // The arm: the value it sets at launch (0: the CLI's own).
+  int64 value = 3;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and

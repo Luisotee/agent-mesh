@@ -40,6 +40,11 @@ var policyUnused = map[string]string{
 	"side_panes":    "not used by the daemon (it has no herdr panes)",
 	"watch.timeout": "not used by the daemon (it has no watch)",
 	"models":        "not used by the daemon (it has no herdr panes or background views; models are `tiers.<kind>.<tier>.*`)",
+	// Retired 2026-12-08 by the compaction study (docs/cost-research/compaction.md).
+	"compact.claude":        "retired: a warm resume is no longer compacted (`compact.claude_cold` is the resume threshold)",
+	"compact.approve":       "retired: an approve onto the same model is no longer compacted (`compact.approve_switch` remains)",
+	"compact.followup":      "retired: a follow-up round is no longer compacted (Claude's own auto-compaction, `compact.claude_window`, caps it)",
+	"compact.followup_cold": "retired: a follow-up round is no longer compacted (Claude's own auto-compaction, `compact.claude_window`, caps it)",
 }
 
 // copilotModelKey is the old leaf that stood in for every built-in Copilot model: an import writes it onto each

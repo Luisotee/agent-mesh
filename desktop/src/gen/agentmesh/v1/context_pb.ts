@@ -87,7 +87,8 @@ export type PendingCompaction = Message<"agentmesh.v1.PendingCompaction"> & {
   id: string;
 
   /**
-   * "resume", "approve", "follow-up", or "reset" (a root's compacting reset: the reset fails unless it is done).
+   * "resume", "approve" (onto another model), or "reset" (a root's compacting reset: the reset fails unless it is done).
+   * "follow-up" was retired 2026-12-08 (older events may carry it).
    *
    * @generated from field: string why = 2;
    */

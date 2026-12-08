@@ -50,6 +50,7 @@ public  final class Agent extends
     title_ = "";
     language_ = "";
     mcpConnectors_ = emptyProtobufList();
+    trials_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3701,6 +3702,166 @@ public  final class Agent extends
     checkByteStringIsUtf8(value);
     ensureMcpConnectorsIsMutable();
     mcpConnectors_.add(value.toStringUtf8());
+  }
+
+  public static final int TRIALS_FIELD_NUMBER = 61;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TrialArm> trials_;
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.TrialArm> getTrialsList() {
+    return trials_;
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.TrialArmOrBuilder> 
+      getTrialsOrBuilderList() {
+    return trials_;
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  @java.lang.Override
+  public int getTrialsCount() {
+    return trials_.size();
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.TrialArm getTrials(int index) {
+    return trials_.get(index);
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.TrialArmOrBuilder getTrialsOrBuilder(
+      int index) {
+    return trials_.get(index);
+  }
+  private void ensureTrialsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TrialArm> tmp = trials_;
+    if (!tmp.isModifiable()) {
+      trials_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  private void setTrials(
+      int index, dev.agentmesh.gen.agentmesh.v1.TrialArm value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTrialsIsMutable();
+    trials_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  private void addTrials(dev.agentmesh.gen.agentmesh.v1.TrialArm value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTrialsIsMutable();
+    trials_.add(value);
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  private void addTrials(
+      int index, dev.agentmesh.gen.agentmesh.v1.TrialArm value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTrialsIsMutable();
+    trials_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  private void addAllTrials(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TrialArm> values) {
+    ensureTrialsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, trials_);
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  private void clearTrials() {
+    trials_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  private void removeTrials(int index) {
+    ensureTrialsIsMutable();
+    trials_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -7567,6 +7728,180 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.TrialArm> getTrialsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getTrialsList());
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    @java.lang.Override
+    public int getTrialsCount() {
+      return instance.getTrialsCount();
+    }/**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.TrialArm getTrials(int index) {
+      return instance.getTrials(index);
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder setTrials(
+        int index, dev.agentmesh.gen.agentmesh.v1.TrialArm value) {
+      copyOnWrite();
+      instance.setTrials(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder setTrials(
+        int index, dev.agentmesh.gen.agentmesh.v1.TrialArm.Builder builderForValue) {
+      copyOnWrite();
+      instance.setTrials(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder addTrials(dev.agentmesh.gen.agentmesh.v1.TrialArm value) {
+      copyOnWrite();
+      instance.addTrials(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder addTrials(
+        int index, dev.agentmesh.gen.agentmesh.v1.TrialArm value) {
+      copyOnWrite();
+      instance.addTrials(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder addTrials(
+        dev.agentmesh.gen.agentmesh.v1.TrialArm.Builder builderForValue) {
+      copyOnWrite();
+      instance.addTrials(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder addTrials(
+        int index, dev.agentmesh.gen.agentmesh.v1.TrialArm.Builder builderForValue) {
+      copyOnWrite();
+      instance.addTrials(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder addAllTrials(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TrialArm> values) {
+      copyOnWrite();
+      instance.addAllTrials(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder clearTrials() {
+      copyOnWrite();
+      instance.clearTrials();
+      return this;
+    }
+    /**
+     * <pre>
+     * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+     * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+     * resumes and reopens included (docs/cost-research/compaction.md).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+     */
+    public Builder removeTrials(int index) {
+      copyOnWrite();
+      instance.removeTrials(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -7644,16 +7979,18 @@ public  final class Agent extends
             "title_",
             "language_",
             "mcpConnectors_",
+            "trials_",
+            dev.agentmesh.gen.agentmesh.v1.TrialArm.class,
           };
           java.lang.String info =
-              "\u0000<\u0000\u0001\u0001<<\u0000\u0004\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000=\u0000\u0001\u0001==\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

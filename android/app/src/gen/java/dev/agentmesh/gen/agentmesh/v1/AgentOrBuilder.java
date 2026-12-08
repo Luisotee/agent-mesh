@@ -1067,4 +1067,36 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getMcpConnectorsBytes(int index);
+
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.TrialArm> 
+      getTrialsList();
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.TrialArm getTrials(int index);
+  /**
+   * <pre>
+   * The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
+   * auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
+   * resumes and reopens included (docs/cost-research/compaction.md).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
+   */
+  int getTrialsCount();
 }

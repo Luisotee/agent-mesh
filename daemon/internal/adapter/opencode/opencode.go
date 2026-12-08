@@ -1039,24 +1039,29 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			agents["title"] = map[string]any{"disable": true}
 		}
 	}
-	// An OpenCode Go conversation compacts at the mesh's threshold (OpenCode would otherwise use the model's ~1M
-	// context). OpenCode requires all three `limit` keys, so context and output come from the listing.
+	// An OpenCode Go conversation (or a free one in its trial) compacts at the mesh's threshold (OpenCode would
+	// otherwise use the model's whole context). OpenCode requires all three `limit` keys, so context and output come
+	// from the listing.
 	if m.CompactAt > 0 {
-		if id, ok := strings.CutPrefix(model, "opencode-go/"); ok {
-			ctxLimit, outLimit := 1000000, 32000
+		// The daemon sets it for a Go model (`opencode.compact_at`) and for a free one in its trial (`mesh trials`).
+		if provider, id, ok := strings.Cut(model, "/"); ok && (provider == "opencode-go" || provider == "opencode") {
+			// Go's models are 1M; a free model's size is only what the listing says (none: no override, OpenCode's own).
+			ctxLimit, outLimit, listed := 1000000, 32000, false
 			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
 				if info, ok := listing[model]; ok {
 					if info.Limit.Context > 0 {
-						ctxLimit = info.Limit.Context
+						ctxLimit, listed = info.Limit.Context, true
 					}
 					if info.Limit.Output > 0 {
 						outLimit = info.Limit.Output
 					}
 				}
 			}
-			cfg["provider"] = map[string]any{"opencode-go": map[string]any{"models": map[string]any{
-				id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
-			}}}
+			if provider != "opencode" || listed {
+				cfg["provider"] = map[string]any{provider: map[string]any{"models": map[string]any{
+					id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
+				}}}
+			}
 		}
 	}
 	cfgBytes, err := json.Marshal(cfg)

@@ -27,7 +27,7 @@ import (
 // retireTx marks an agent retired: the state, a pending reopen dropped, the token revoked, and the event. Its
 // process is stopped afterwards (finishRetire), so that anything the dying process says finds a retired agent.
 // It reports whether anything changed.
-func retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
+func (d *Daemon) retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
 	if stopped(a) {
 		// Already stopped, but a resume may be on its way (stored, not launched yet): retiring ends that too, or
 		// it would launch into a retired agent, or a closed run.
@@ -54,17 +54,19 @@ func retireTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
 	if err := tx.PutAgent(a); err != nil {
 		return false, err
 	}
+	id := a.Id
+	tx.AfterCommit(func() { d.logTrialContext(context.Background(), id, "retire") }) // its size, for `mesh trials`
 	return true, nil
 }
 
 // retireWithHelpersTx is retireTx and its reviewers and peer askers too, in the same write
 // (stopping a run retires every agent of it on its own, so it uses retireTx).
-func retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
-	changed, err := retireTx(tx, a, reason)
+func (d *Daemon) retireWithHelpersTx(tx *store.Tx, a *v1.Agent, reason string) (bool, error) {
+	changed, err := d.retireTx(tx, a, reason)
 	if err != nil {
 		return false, err
 	}
-	return changed, retireHelpersTx(tx, a) // also for one retired before: helpers it left running go now
+	return changed, d.retireHelpersTx(tx, a) // also for one retired before: helpers it left running go now
 }
 
 // helpersOf are the reviewers and peer askers a worker spawned that are still running: a reviewer answers to it and
@@ -90,13 +92,13 @@ func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 
 // retireHelpersTx retires a retired worker's reviewers and peer askers in the same write; their processes are stopped
 // after it (stopRetiredHelpers).
-func retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
+func (d *Daemon) retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 	hs, err := helpersOf(tx.Reader, parent)
 	if err != nil {
 		return err
 	}
 	for _, h := range hs {
-		if _, err := retireTx(tx, h, "its parent "+parent.Name+" was retired"); err != nil {
+		if _, err := d.retireTx(tx, h, "its parent "+parent.Name+" was retired"); err != nil {
 			return err
 		}
 	}
@@ -104,7 +106,7 @@ func retireHelpersTx(tx *store.Tx, parent *v1.Agent) error {
 	if parent.PlannerId != "" {
 		if p, perr := tx.Reader.GetAgent(parent.PlannerId); perr == nil && p.State != v1.AgentState_AGENT_STATE_RETIRED &&
 			p.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
-			if _, err := retireTx(tx, p, "its executor "+parent.Name+" was retired"); err != nil {
+			if _, err := d.retireTx(tx, p, "its executor "+parent.Name+" was retired"); err != nil {
 				return err
 			}
 		}
@@ -234,7 +236,7 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 		if err := mayRetire(tx.Actor, a); err != nil {
 			return err
 		}
-		if _, err := retireWithHelpersTx(tx, a, "requested"); err != nil {
+		if _, err := d.retireWithHelpersTx(tx, a, "requested"); err != nil {
 			return err
 		}
 		out.Agent = a
@@ -552,7 +554,7 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 		if unread, err := tx.Inbox(a.Id, false); err != nil || len(unread) > 0 {
 			return err
 		}
-		retired, err = retireWithHelpersTx(tx, a, reason)
+		retired, err = d.retireWithHelpersTx(tx, a, reason)
 		return err
 	})
 	if err != nil || !retired {
@@ -654,7 +656,7 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 				}
 			}
 			for _, a := range all {
-				changed, err := retireTx(tx, a, "run stopped")
+				changed, err := d.retireTx(tx, a, "run stopped")
 				if err != nil {
 					return err
 				}
@@ -1008,7 +1010,7 @@ func (d *Daemon) retireReviewer(ctx context.Context, agentID, reason string) err
 		if unread, err := tx.Inbox(a.Id, false); err != nil || len(unread) > 0 {
 			return err
 		}
-		retired, err = retireTx(tx, a, reason)
+		retired, err = d.retireTx(tx, a, reason)
 		return err
 	})
 	if err != nil || !retired {
