@@ -245,7 +245,7 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 		return ExitError
 	}
 	if err := call(context.Background(), conn, env, a, req, cmd.format == "text"); err != nil {
-		fmt.Fprintf(env.Stderr, "mesh %s: %v\n", spoken(a.CLI), err)
+		fmt.Fprintf(termSafe{env.Stderr}, "mesh %s: %v\n", spoken(a.CLI), err)
 		return ExitError
 	}
 	return ExitOK
@@ -725,7 +725,7 @@ var (
 // call runs the action. A unary response is printed as indented JSON (or in its short text form, when text is set); a stream prints one JSON object per
 // line as it arrives, until the daemon ends it.
 func call(ctx context.Context, conn *client.Conn, env Env, a *registry.Action, req *dynamicpb.Message, text bool) error {
-	out, errOut := env.Stdout, env.Stderr
+	out, errOut := termSafe{env.Stdout}, termSafe{env.Stderr}
 	c := connect.NewClient[dynamicpb.Message, dynamicpb.Message](conn.HTTP, client.BaseURL+a.Procedure,
 		connect.WithSchema(a.Method), connect.WithResponseInitializer(initDynamic),
 		connect.WithInterceptors(auth.ClientToken(conn.Token)))
