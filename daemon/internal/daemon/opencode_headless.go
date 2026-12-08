@@ -33,8 +33,13 @@ func (d *Daemon) opencodeHeadlessTurn(ctx context.Context, model, system, text s
 		return "", errors.New("opencode is not installed on this host")
 	}
 	// OpenCode 2's `run` has no `--pure` (2.4.4 refuses the flag) and no OPENCODE_PERMISSION, so the deny-all below would
-	// not hold there: the turn is refused by name, and the chain moves on.
-	if d.opencodeAdapter().LineOf(ctx, bin, d.cliBaseEnv()) == opencode.LineV2 { // a nil adapter probes the binary itself
+	// not hold there: the turn runs only on a binary that says it is 1.x, and the chain moves on otherwise (a version
+	// probe that fails is no answer, where LineOf would take it for 1.x).
+	version := d.cliVersionOf(ctx, opencode.Kind, 20*time.Second)
+	if opencode.VersionOf(version) == "" {
+		return "", errors.New("opencode --version gave no version: no headless turn on a line that can't be told")
+	}
+	if opencode.LineOfVersion(version) == opencode.LineV2 {
 		return "", errors.New("OpenCode 2 has no headless turn here (its `run` takes no --pure and no OPENCODE_PERMISSION)")
 	}
 	work := filepath.Join(d.cfg.StateDir, "titles", "opencode")

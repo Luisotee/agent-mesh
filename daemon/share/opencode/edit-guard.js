@@ -125,6 +125,56 @@ const real = (p, depth = 0) => {
   }
   return cur
 }
+// braces expands a word's brace expressions as bash does (`a{b,c}d`, nested, `{1..3}`, `{a..e}`), every result a word;
+// null when there would be more than BRACE_CAP of them (the caller refuses). A `{` after `$` (`${VAR}`) and a brace with
+// neither a top-level comma nor a sequence (`{print}`) stay as they are.
+const BRACE_CAP = 256
+const braces = (w) => {
+  const out = []
+  const go = (s) => {
+    if (out.length > BRACE_CAP) return
+    for (let i = s.indexOf("{"); i >= 0; i = s.indexOf("{", i + 1)) {
+      if (i > 0 && s[i - 1] === "$") continue
+      let depth = 0
+      let j = i
+      const commas = []
+      for (; j < s.length; j++) {
+        if (s[j] === "{") depth++
+        else if (s[j] === "}" && --depth === 0) break
+        else if (s[j] === "," && depth === 1) commas.push(j)
+      }
+      if (j >= s.length) return void out.push(s) // no closing brace: the rest is text
+      const body = s.slice(i + 1, j)
+      let alts = null
+      if (commas.length) {
+        alts = []
+        let from = i + 1
+        for (const c of commas) {
+          alts.push(s.slice(from, c))
+          from = c + 1
+        }
+        alts.push(s.slice(from, j))
+      } else {
+        const m = body.match(/^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(?:\.\.(-?\d+))?$/)
+        if (m) {
+          const num = /\d/.test(m[1])
+          const a = num ? Number(m[1]) : m[1].charCodeAt(0)
+          const b = num ? Number(m[2]) : m[2].charCodeAt(0)
+          const step = Math.max(1, Math.abs(Number(m[3] || 1)))
+          if (Math.abs(b - a) / step > BRACE_CAP) return void (out.length = BRACE_CAP + 1)
+          alts = []
+          for (let k = a; a <= b ? k <= b : k >= b; k += a <= b ? step : -step) alts.push(num ? String(k) : String.fromCharCode(k))
+        }
+      }
+      if (!alts) continue // `{print}`: text, look for the next brace
+      for (const alt of alts) go(s.slice(0, i) + alt + s.slice(j + 1))
+      return
+    }
+    out.push(s)
+  }
+  go(w)
+  return out.length > BRACE_CAP ? null : out
+}
 const devices = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/stdin", "/dev/tty", "/dev/fd"]
 
 // words splits one simple command into its shell words, quotes removed; `dyn` marks a word a variable or a command
@@ -244,7 +294,13 @@ const walk = (command, cwd, visit) => {
     else if (tok.kind === "pop") {
       if (stack.length) ({ dir, known } = stack.pop())
     } else {
-      const w = stripWrappers(words(tok.text))
+      // Each word as bash expands its braces (`rm <repo>/{a,b}`); too many to judge is a word the guard can't read.
+      const w = stripWrappers(
+        words(tok.text).flatMap((x) => {
+          const each = braces(x.text)
+          return each ? each.map((t) => ({ text: t, dyn: x.dyn })) : [{ text: x.text, dyn: true }]
+        }),
+      )
       const r = visit(tok.text, w, dir, known)
       if (r) return r
       ;({ dir, known } = stepDir(w, dir, known))
@@ -311,6 +367,19 @@ const repoWrite = (command, cwd, repo, allow) => {
     const r = real(path)
     return under(r, repo) && !allow.some((d) => under(r, d))
   }
+  // inRepoEntry judges the entry a path names, not where it leads: `rm`, `unlink` and a `mv` source act on a link
+  // itself, so only its folder is resolved (removing the worktree's link to a file of the checkout is no write there).
+  const inRepoEntry = (path) => {
+    if (!path) return false
+    if (path.endsWith("/")) return inRepo(path) // `rm -r link/` goes through the link
+    const t = path
+    const i = t.lastIndexOf("/")
+    const leaf = t.slice(i + 1)
+    if (i < 0 || leaf === "" || leaf === "." || leaf === "..") return inRepo(path)
+    const r = norm(real(t.slice(0, i) || "/") + "/" + leaf)
+    return under(r, repo) && !allow.some((d) => under(r, d))
+  }
+  const ENTRY_OPS = new Set(["rm", "unlink", "mv"])
   return walk(command, cwd, (_seg, w, dir, known) => {
     if (!w.length) return ""
     const cmd = w[0].text.split("/").pop()
@@ -374,7 +443,13 @@ const repoWrite = (command, cwd, repo, allow) => {
     } else if (ALL_ARGS_WRITTEN.has(cmd)) {
       // `chmod MODE path…` and `chown OWNER path…` name their first word no path (unless a `--reference` stands for it).
       const paths = (cmd === "chmod" || cmd === "chown") && plain.length >= 2 && !flag(/^--reference(=|$)/) ? plain.slice(1) : plain
-      hit = paths.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+      if (ENTRY_OPS.has(cmd)) {
+        // A source is the entry itself; `mv`'s last word (when no `-t`) is where it goes, judged where it leads.
+        const dest = cmd === "mv" && !targetDir(args) && paths.length > 1 ? paths[paths.length - 1] : undefined
+        const srcs = dest ? paths.slice(0, -1) : paths
+        hit = srcs.map((a) => resolve(a, dir, known)).find(inRepoEntry) || ""
+        if (!hit && dest) hit = [resolve(dest, dir, known)].find(inRepo) || ""
+      } else hit = paths.map((a) => resolve(a, dir, known)).find(inRepo) || ""
       // `mv -t DIR a b` moves into DIR, which the words after the flags never name.
       const t = cmd === "mv" ? targetDir(args) : undefined
       if (!hit && t) hit = [resolve(t, dir, known)].find(inRepo) || ""

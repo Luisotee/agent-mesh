@@ -12,7 +12,7 @@
 //    has no business reading (`/etc`, `/root`, `/home`, `/var` but its scratch, `/proc`, `/sys`, `/mnt`, `/srv`, `/boot`,
 //    `~`, `$HOME`, or `..` out of the worktree) is refused, unless it is under the worktree, the run's folder, the
 //    share, the repo's checkout (a planner's `AGENT_MESH_READ_DIRS`) or the toolchain and scratch dirs the `external_directory` rule allows (`toolchainDirs`, adapter/opencode).
-//    A word is read as the shell reads it, quotes and backslashes removed and each part of a brace expansion apart,
+//    A word is read as the shell reads it, quotes and backslashes removed and its braces expanded (each word judged),
 //    an option's attached value (`-f/x`) included, a glob judged by its literal part (`/e?c/x` as `/`, so a link a
 //    wildcard would match is not seen), `~user` refused, and every path, relative ones and the `workdir` too, judged
 //    where its links lead (a link a PR head committed, a `..` after it included).
@@ -65,6 +65,56 @@ const real = (p, depth = 0) => {
   return cur
 }
 const GLOB = /[*?[]/
+// braces expands a word's brace expressions as bash does (`a{b,c}d`, nested, `{1..3}`, `{a..e}`), every result a word;
+// null when there would be more than BRACE_CAP of them (the caller refuses). A `{` after `$` (`${VAR}`) and a brace with
+// neither a top-level comma nor a sequence (`{print}`) stay as they are.
+const BRACE_CAP = 256
+const braces = (w) => {
+  const out = []
+  const go = (s) => {
+    if (out.length > BRACE_CAP) return
+    for (let i = s.indexOf("{"); i >= 0; i = s.indexOf("{", i + 1)) {
+      if (i > 0 && s[i - 1] === "$") continue
+      let depth = 0
+      let j = i
+      const commas = []
+      for (; j < s.length; j++) {
+        if (s[j] === "{") depth++
+        else if (s[j] === "}" && --depth === 0) break
+        else if (s[j] === "," && depth === 1) commas.push(j)
+      }
+      if (j >= s.length) return void out.push(s) // no closing brace: the rest is text
+      const body = s.slice(i + 1, j)
+      let alts = null
+      if (commas.length) {
+        alts = []
+        let from = i + 1
+        for (const c of commas) {
+          alts.push(s.slice(from, c))
+          from = c + 1
+        }
+        alts.push(s.slice(from, j))
+      } else {
+        const m = body.match(/^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(?:\.\.(-?\d+))?$/)
+        if (m) {
+          const num = /\d/.test(m[1])
+          const a = num ? Number(m[1]) : m[1].charCodeAt(0)
+          const b = num ? Number(m[2]) : m[2].charCodeAt(0)
+          const step = Math.max(1, Math.abs(Number(m[3] || 1)))
+          if (Math.abs(b - a) / step > BRACE_CAP) return void (out.length = BRACE_CAP + 1)
+          alts = []
+          for (let k = a; a <= b ? k <= b : k >= b; k += a <= b ? step : -step) alts.push(num ? String(k) : String.fromCharCode(k))
+        }
+      }
+      if (!alts) continue // `{print}`: text, look for the next brace
+      for (const alt of alts) go(s.slice(0, i) + alt + s.slice(j + 1))
+      return
+    }
+    out.push(s)
+  }
+  go(w)
+  return out.length > BRACE_CAP ? null : out
+}
 const reads = (command, cwd, workdir, env) => {
   const home = env.HOME || ""
   // TMPDIR only as edit-guard.js takes it: absolute, not `/` and not HOME, which would allow every path.
@@ -106,10 +156,12 @@ const reads = (command, cwd, workdir, env) => {
     return ""
   }
   for (const raw of command.split(/[\s;&|()<`]+/)) {
-    // The shell's quote and backslash removal (`/"etc"/x`, `\/etc/x`, `"$HOME"/x`), then each part of a brace
-    // expansion (`{/etc/x,}`) on its own.
-    // `${HOME}` is HOME's spelling, not a brace expansion: made `$HOME` before the braces are split.
-    for (let w of raw.replace(/["'\\]/g, "").replaceAll("${HOME}", "$HOME").split(/[{},]/)) {
+    // The shell's quote and backslash removal (`/"etc"/x`, `\/etc/x`, `"$HOME"/x`), then its brace expansion
+    // (`/e{tc,x}/x`, `{/etc/x,}`), each word it makes judged on its own; too many words is refused. `${HOME}` is HOME's
+    // spelling, not a brace.
+    const words = braces(raw.replace(/["'\\]/g, "").replaceAll("${HOME}", "$HOME"))
+    if (!words) return `${raw} (a brace expansion of more than ${BRACE_CAP} words)`
+    for (let w of words) {
       const eq = w.indexOf("=")
       if (eq > 0 && /^[A-Za-z_-]/.test(w) && !w.startsWith("/")) w = w.slice(eq + 1) // `--dir=/etc`, `VAR=/etc`
       if (w.startsWith("-")) {
