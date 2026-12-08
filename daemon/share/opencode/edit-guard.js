@@ -10,8 +10,11 @@
 // same command; a `cd` whose target can't be read (a variable, a substitution, `cd -`, a `popd`) leaves the base
 // unknown, and a relative redirect after it is refused rather than assumed to be in the worktree. A path a variable
 // spells in the target itself is left alone, and a command that writes through a tool the guard does not read (a
-// script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a determined agent (as the kill guard is). A read-only or planning agent loads readonly-guard.js instead, which
-// refuses every redirect.
+// script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a determined agent (as the kill
+// guard is). A redirect's target and a path a write names are judged where their links lead (a link a PR head
+// committed), but a `cd` through a link and then `..` is read as text. A read-only or planning agent loads
+// readonly-guard.js instead, which refuses every redirect.
+import { lstatSync, readlinkSync } from "node:fs"
 const under = (p, dir) => {
   if (!dir) return false
   const d = dir.replace(/\/+$/, "")
@@ -94,6 +97,33 @@ const scratch = () => {
   const dirs = []
   if (tmp.startsWith("/") && norm(tmp) !== "/" && (!home || norm(tmp) !== norm(home))) dirs.push(tmp)
   return dirs.concat(["/tmp", "/var/tmp"])
+}
+// real is a path with its links resolved: the part that exists resolved link by link, the rest kept as text,
+// so a link in the worktree (one a PR head committed) is judged where it leads. It takes the path as written.
+const real = (p, depth = 0) => {
+  // Part by part, as the kernel walks it: node's and Bun's `realpathSync` (`.native` too) collapse a `..` as text first.
+  const segs = p.split("/")
+  let cur = "/"
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i]
+    if (!s || s === ".") continue
+    if (s === "..") {
+      cur = cur.slice(0, cur.lastIndexOf("/")) || "/"
+      continue
+    }
+    const next = cur === "/" ? "/" + s : cur + "/" + s
+    let st
+    try {
+      st = lstatSync(next)
+    } catch {
+      return norm(next + "/" + segs.slice(i + 1).join("/")) // the rest doesn't exist: kept as text
+    }
+    if (st.isSymbolicLink() && depth < 40) {
+      const t = readlinkSync(next)
+      cur = real(t.startsWith("/") ? t : cur + "/" + t, depth + 1)
+    } else cur = next
+  }
+  return cur
 }
 const devices = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/stdin", "/dev/tty", "/dev/fd"]
 
@@ -268,7 +298,11 @@ const targetDir = (args) => {
 // variable, `cd -`) is not judged.
 const repoWrite = (command, cwd, repo, allow) => {
   const resolve = resolveIn
-  const inRepo = (path) => path && under(path, repo) && !allow.some((d) => under(path, d))
+  const inRepo = (path) => {
+    if (!path) return false
+    const r = real(path)
+    return under(r, repo) && !allow.some((d) => under(r, d))
+  }
   return walk(command, cwd, (_seg, w, dir, known) => {
     if (!w.length) return ""
     const cmd = w[0].text.split("/").pop()
@@ -353,14 +387,14 @@ export const EditGuard = async (ctx) => ({
     if (input.tool !== "bash") return
     const command = String(output.args?.command ?? "")
     const cwd = ctx?.directory || process.cwd()
-    const allow = [cwd, process.env.AGENT_MESH_RUN_DIR, ...scratch()].filter(Boolean)
+    const allow = [cwd, process.env.AGENT_MESH_RUN_DIR, ...scratch()].filter(Boolean).map((d) => real(norm(d)))
     // The bash tool's `workdir` is where the command runs (a relative one against the worktree): every path and `cd` is
     // read from there, as the shell does.
     const wd = output.args?.workdir ? String(output.args.workdir) : ""
     const start = wd ? norm(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd
     const repo = process.env.AGENT_MESH_REPO
     if (repo?.startsWith("/") && norm(repo) !== "/") {
-      const hit = repoWrite(command, start, norm(repo), allow)
+      const hit = repoWrite(command, start, real(norm(repo)), allow)
       if (hit) {
         throw new Error(
           "agent-mesh: refused, this command writes the repo's main checkout (" +
@@ -389,8 +423,8 @@ export const EditGuard = async (ctx) => ({
           }
           path = dir + "/" + path
         }
-        path = norm(path)
-        if (devices.some((d) => under(path, d))) continue
+        if (devices.some((d) => under(norm(path), d))) continue
+        path = real(path) // where it leads, as written: a link (and a `..` after it) is followed as the shell does
         if (allow.some((d) => under(path, d))) continue
         throw refuse(target)
       }
