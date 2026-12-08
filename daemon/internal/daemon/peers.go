@@ -162,6 +162,16 @@ func redactedPeer(p *v1.Peer) *v1.Peer {
 	return out
 }
 
+// redactURLsIn is text (git's output) with each of the URLs in it replaced by its form without credentials.
+func redactURLsIn(text string, urls ...string) string {
+	for _, u := range urls {
+		if safe := redactedSource(u); u != "" && safe != u {
+			text = strings.ReplaceAll(text, u, safe)
+		}
+	}
+	return text
+}
+
 // peerUpstream reads a clone's upstream: its remote, branch and URL (empty for a clone with no remote).
 func peerUpstream(ctx context.Context, repo string) *v1.PeerUpstream {
 	up := &v1.PeerUpstream{}
@@ -265,7 +275,7 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 		cmd.Env = peerCloneEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			os.RemoveAll(clone)
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cloning %s: %v: %s", src, err, strings.TrimSpace(string(out))))
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cloning %s: %v: %s", redactedSource(src), err, redactURLsIn(strings.TrimSpace(string(out)), src)))
 		}
 		cloned = true
 	}
@@ -657,8 +667,8 @@ func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held
 		// Never a prompt for a password or a passphrase: a peer that needs one is reported, not waited on.
 		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 		fout, err := cmd.CombinedOutput()
-		if err != nil {
-			err = fmt.Errorf("%v: %s", err, strings.TrimSpace(string(fout)))
+		if err != nil { // the asker's task carries this: git's output without the URLs' credentials
+			err = fmt.Errorf("%v: %s", err, redactURLsIn(strings.TrimSpace(string(fout)), p.CloneUrl, up.Url))
 		}
 		cancel()
 		head, herr := git(ctx, p.Repo, "rev-parse", where)

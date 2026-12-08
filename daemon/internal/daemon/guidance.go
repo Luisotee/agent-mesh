@@ -515,7 +515,11 @@ func renderTopicIndex(notes []*v1.GuidanceNote) string {
 		if len(first) > 160 {
 			first = first[:utf8Floor(first, 160)] + "…"
 		}
-		lines = append(lines, "- `"+strings.TrimPrefix(n.Scope, guidanceTopicPrefix)+"`: "+first)
+		line := "- `" + strings.TrimPrefix(n.Scope, guidanceTopicPrefix) + "`: " + first
+		if agentWrote(n) != "" {
+			line += " (an agent wrote this topic last)"
+		}
+		lines = append(lines, line)
 	}
 	if len(lines) == 0 {
 		return ""
