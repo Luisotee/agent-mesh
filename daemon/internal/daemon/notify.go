@@ -449,7 +449,7 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 	out := &v1.SendMessageResponse{}
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
 		if !IsAgent(t.Actor.Class) {
-			return invalid("the user is who a device is: only a run's lead sends to `user`")
+			return invalid("the user is who a device is: only an agent sends to `user`")
 		}
 		self, err := d.getAgent(t.Reader, t.Actor.Id)
 		if err != nil {
