@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v4"
+
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
 
@@ -229,18 +231,28 @@ func claudeDirExtras(dir string) []string {
 	return out
 }
 
-// skillHooksRE is a top-level `hooks:` key of a SKILL.md's frontmatter: hooks Claude Code runs on its own while the
-// skill is active.
-var skillHooksRE = regexp.MustCompile(`(?m)^hooks\s*:`)
+// skillHooksRE is a top-level `hooks:` key of a SKILL.md's frontmatter (quoted or not): hooks Claude Code runs on its
+// own while the skill is active. The frontmatter is also read as YAML (any spelling of the key); this line match is
+// what catches one that does not parse.
+var skillHooksRE = regexp.MustCompile(`(?m)^["']?hooks["']?\s*:`)
 
 // skillFenceRE is a frontmatter fence line (`---`, trailing blanks allowed).
 var skillFenceRE = regexp.MustCompile(`(?m)^---[ \t]*(\n|$)`)
 
-// skillHooks lists the SKILL.md files under dir whose frontmatter declares hooks.
+// skillHooks lists the SKILL.md files under dir whose frontmatter declares hooks, and any link (a walk does not follow
+// one, and Claude Code may: an install refuses links, so one is an edit made since).
 func skillHooks(dir string) []string {
 	var out []string
 	_ = filepath.WalkDir(dir, func(p string, de os.DirEntry, err error) error {
-		if err != nil || de.IsDir() || de.Name() != "SKILL.md" {
+		if err != nil {
+			return nil
+		}
+		if de.Type()&os.ModeSymlink != 0 {
+			rel, _ := filepath.Rel(filepath.Dir(dir), p)
+			out = append(out, filepath.ToSlash(rel)+" (a link)")
+			return nil
+		}
+		if de.IsDir() || de.Name() != "SKILL.md" {
 			return nil
 		}
 		data, err := os.ReadFile(p)
@@ -256,6 +268,12 @@ func skillHooks(dir string) []string {
 		front := text[open[1]:]
 		if end := skillFenceRE.FindStringIndex(front); end != nil {
 			front = front[:end[0]]
+		}
+		var keys map[string]any
+		if yaml.Unmarshal([]byte(front), &keys) == nil {
+			if _, ok := keys["hooks"]; ok {
+				front = "hooks:"
+			}
 		}
 		if skillHooksRE.MatchString(front) {
 			rel, _ := filepath.Rel(filepath.Dir(dir), p)
