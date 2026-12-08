@@ -220,8 +220,9 @@ type PlanLaunchRequest struct {
 	// The agent is a worker in its plan phase: start the CLI in its own plan mode too (Claude `--permission-mode plan`),
 	// on top of the deny list, which stays the enforcement. An adapter with no plan mode ignores it.
 	PlanMode bool `protobuf:"varint,17,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
-	// Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The
-	// adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.
+	// Compact an OpenCode conversation on an `opencode-go/` or `opencode/` model at this many input tokens (0: OpenCode's
+	// own limit, about 1M for Go). The adapter sets it as the model's `limit.input` (plus its output reservation) in the
+	// launch config.
 	CompactAt int32 `protobuf:"varint,18,opt,name=compact_at,json=compactAt,proto3" json:"compact_at,omitempty"`
 	// The agent's own extra arguments (`Agent.launch_args`): appended last, after every flag the adapter owns. The
 	// daemon has already refused the flags the adapter owns.

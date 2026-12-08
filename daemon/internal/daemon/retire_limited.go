@@ -149,7 +149,7 @@ func (d *Daemon) retireLimited(ctx context.Context, agentID string, grace, far t
 		if holdsWaitingInStore(tx.Reader, a, all) {
 			return nil
 		}
-		retired, err = retireTx(tx, a, "at its usage limit until "+until.UTC().Format(time.RFC3339))
+		retired, err = d.retireTx(tx, a, "at its usage limit until "+until.UTC().Format(time.RFC3339))
 		if err != nil || !retired {
 			return err
 		}

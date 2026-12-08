@@ -2628,11 +2628,558 @@ func (x *CheckConflictsResponse) GetWarnings() []string {
 	return nil
 }
 
+type GetTrialsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Window start: a span back from now (28d, 36h) or ISO 8601 (local time when no offset is given); default 60d.
+	Since string `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
+	// Include every record and the Go usage readings, not only the summary.
+	Entries       bool `protobuf:"varint,2,opt,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTrialsRequest) Reset() {
+	*x = GetTrialsRequest{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTrialsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTrialsRequest) ProtoMessage() {}
+
+func (x *GetTrialsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTrialsRequest.ProtoReflect.Descriptor instead.
+func (*GetTrialsRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetTrialsRequest) GetSince() string {
+	if x != nil {
+		return x.Since
+	}
+	return ""
+}
+
+func (x *GetTrialsRequest) GetEntries() bool {
+	if x != nil {
+		return x.Entries
+	}
+	return false
+}
+
+// One record of the trial log.
+type TrialEntry struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	At        *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	AgentId   string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AgentName string                 `protobuf:"bytes,3,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
+	RunId     string                 `protobuf:"bytes,4,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Role      AgentRole              `protobuf:"varint,5,opt,name=role,proto3,enum=agentmesh.v1.AgentRole" json:"role,omitempty"`
+	Kind      string                 `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The model it runs on at this record.
+	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
+	Peer  bool   `protobuf:"varint,8,opt,name=peer,proto3" json:"peer,omitempty"`
+	// Types that are valid to be assigned to Entry:
+	//
+	//	*TrialEntry_Assigned
+	//	*TrialEntry_Context
+	//	*TrialEntry_SessionId
+	//	*TrialEntry_Verdict
+	//	*TrialEntry_Report
+	Entry         isTrialEntry_Entry `protobuf_oneof:"entry"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrialEntry) Reset() {
+	*x = TrialEntry{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrialEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrialEntry) ProtoMessage() {}
+
+func (x *TrialEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrialEntry.ProtoReflect.Descriptor instead.
+func (*TrialEntry) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *TrialEntry) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *TrialEntry) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *TrialEntry) GetAgentName() string {
+	if x != nil {
+		return x.AgentName
+	}
+	return ""
+}
+
+func (x *TrialEntry) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *TrialEntry) GetRole() AgentRole {
+	if x != nil {
+		return x.Role
+	}
+	return AgentRole_AGENT_ROLE_UNSPECIFIED
+}
+
+func (x *TrialEntry) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *TrialEntry) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *TrialEntry) GetPeer() bool {
+	if x != nil {
+		return x.Peer
+	}
+	return false
+}
+
+func (x *TrialEntry) GetEntry() isTrialEntry_Entry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
+func (x *TrialEntry) GetAssigned() *TrialArm {
+	if x != nil {
+		if x, ok := x.Entry.(*TrialEntry_Assigned); ok {
+			return x.Assigned
+		}
+	}
+	return nil
+}
+
+func (x *TrialEntry) GetContext() *TrialContext {
+	if x != nil {
+		if x, ok := x.Entry.(*TrialEntry_Context); ok {
+			return x.Context
+		}
+	}
+	return nil
+}
+
+func (x *TrialEntry) GetSessionId() string {
+	if x != nil {
+		if x, ok := x.Entry.(*TrialEntry_SessionId); ok {
+			return x.SessionId
+		}
+	}
+	return ""
+}
+
+func (x *TrialEntry) GetVerdict() *Verdict {
+	if x != nil {
+		if x, ok := x.Entry.(*TrialEntry_Verdict); ok {
+			return x.Verdict
+		}
+	}
+	return nil
+}
+
+func (x *TrialEntry) GetReport() string {
+	if x != nil {
+		if x, ok := x.Entry.(*TrialEntry_Report); ok {
+			return x.Report
+		}
+	}
+	return ""
+}
+
+type isTrialEntry_Entry interface {
+	isTrialEntry_Entry()
+}
+
+type TrialEntry_Assigned struct {
+	// Given at spawn.
+	Assigned *TrialArm `protobuf:"bytes,10,opt,name=assigned,proto3,oneof"`
+}
+
+type TrialEntry_Context struct {
+	// Its conversation's size when it was retired ("retire") or asked to resume ("resume"), every CLI that can
+	// measure one (Claude, agy, OpenCode).
+	Context *TrialContext `protobuf:"bytes,11,opt,name=context,proto3,oneof"`
+}
+
+type TrialEntry_SessionId struct {
+	// A conversation it started (a Claude session id, an agy conversation, an OpenCode session): the transcripts
+	// the script reads.
+	SessionId string `protobuf:"bytes,12,opt,name=session_id,json=sessionId,proto3,oneof"`
+}
+
+type TrialEntry_Verdict struct {
+	// The verdict on its findings (a reviewer's, or an asker's answer).
+	Verdict *Verdict `protobuf:"bytes,13,opt,name=verdict,proto3,oneof"`
+}
+
+type TrialEntry_Report struct {
+	// A report it sent its parent: "done", "failed" or "question".
+	Report string `protobuf:"bytes,14,opt,name=report,proto3,oneof"`
+}
+
+func (*TrialEntry_Assigned) isTrialEntry_Entry() {}
+
+func (*TrialEntry_Context) isTrialEntry_Entry() {}
+
+func (*TrialEntry_SessionId) isTrialEntry_Entry() {}
+
+func (*TrialEntry_Verdict) isTrialEntry_Entry() {}
+
+func (*TrialEntry_Report) isTrialEntry_Entry() {}
+
+type TrialContext struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "retire" or "resume".
+	When          string        `protobuf:"bytes,1,opt,name=when,proto3" json:"when,omitempty"`
+	Usage         *ContextUsage `protobuf:"bytes,2,opt,name=usage,proto3" json:"usage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrialContext) Reset() {
+	*x = TrialContext{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrialContext) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrialContext) ProtoMessage() {}
+
+func (x *TrialContext) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrialContext.ProtoReflect.Descriptor instead.
+func (*TrialContext) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *TrialContext) GetWhen() string {
+	if x != nil {
+		return x.When
+	}
+	return ""
+}
+
+func (x *TrialContext) GetUsage() *ContextUsage {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+// What one trial has so far, and when it decides.
+type TrialSummary struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The trial's setting.
+	Trial string `protobuf:"bytes,1,opt,name=trial,proto3" json:"trial,omitempty"`
+	// Its arms now (empty: off).
+	Arms          []int64                `protobuf:"varint,2,rep,packed,name=arms,proto3" json:"arms,omitempty"`
+	FirstAssigned *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=first_assigned,json=firstAssigned,proto3" json:"first_assigned,omitempty"`
+	// Agents per arm and stratum: "<arm> <stratum>: <n>".
+	Counts []string `protobuf:"bytes,4,rep,name=counts,proto3" json:"counts,omitempty"`
+	// What it needs before it decides, and what decides it.
+	Due string `protobuf:"bytes,5,opt,name=due,proto3" json:"due,omitempty"`
+	// What the log has towards that ("12 of 30 reviews per arm").
+	Progress      string `protobuf:"bytes,6,opt,name=progress,proto3" json:"progress,omitempty"`
+	DueMet        bool   `protobuf:"varint,7,opt,name=due_met,json=dueMet,proto3" json:"due_met,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrialSummary) Reset() {
+	*x = TrialSummary{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrialSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrialSummary) ProtoMessage() {}
+
+func (x *TrialSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrialSummary.ProtoReflect.Descriptor instead.
+func (*TrialSummary) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *TrialSummary) GetTrial() string {
+	if x != nil {
+		return x.Trial
+	}
+	return ""
+}
+
+func (x *TrialSummary) GetArms() []int64 {
+	if x != nil {
+		return x.Arms
+	}
+	return nil
+}
+
+func (x *TrialSummary) GetFirstAssigned() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FirstAssigned
+	}
+	return nil
+}
+
+func (x *TrialSummary) GetCounts() []string {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *TrialSummary) GetDue() string {
+	if x != nil {
+		return x.Due
+	}
+	return ""
+}
+
+func (x *TrialSummary) GetProgress() string {
+	if x != nil {
+		return x.Progress
+	}
+	return ""
+}
+
+func (x *TrialSummary) GetDueMet() bool {
+	if x != nil {
+		return x.DueMet
+	}
+	return false
+}
+
+// A reading of a quota window, for the Go billing regression.
+type TrialUsageSample struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "opencode-go:rolling" (five hours) or "opencode-go:weekly".
+	Pool          string                 `protobuf:"bytes,1,opt,name=pool,proto3" json:"pool,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
+	Used          float64                `protobuf:"fixed64,3,opt,name=used,proto3" json:"used,omitempty"`
+	Resets        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=resets,proto3" json:"resets,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrialUsageSample) Reset() {
+	*x = TrialUsageSample{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrialUsageSample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrialUsageSample) ProtoMessage() {}
+
+func (x *TrialUsageSample) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrialUsageSample.ProtoReflect.Descriptor instead.
+func (*TrialUsageSample) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *TrialUsageSample) GetPool() string {
+	if x != nil {
+		return x.Pool
+	}
+	return ""
+}
+
+func (x *TrialUsageSample) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *TrialUsageSample) GetUsed() float64 {
+	if x != nil {
+		return x.Used
+	}
+	return 0
+}
+
+func (x *TrialUsageSample) GetResets() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Resets
+	}
+	return nil
+}
+
+type GetTrialsResponse struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Trials       []*TrialSummary        `protobuf:"bytes,1,rep,name=trials,proto3" json:"trials,omitempty"`
+	Entries      []*TrialEntry          `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
+	UsageSamples []*TrialUsageSample    `protobuf:"bytes,3,rep,name=usage_samples,json=usageSamples,proto3" json:"usage_samples,omitempty"`
+	// How to read the rest: the script that joins these with the transcripts.
+	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTrialsResponse) Reset() {
+	*x = GetTrialsResponse{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTrialsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTrialsResponse) ProtoMessage() {}
+
+func (x *GetTrialsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTrialsResponse.ProtoReflect.Descriptor instead.
+func (*GetTrialsResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetTrialsResponse) GetTrials() []*TrialSummary {
+	if x != nil {
+		return x.Trials
+	}
+	return nil
+}
+
+func (x *GetTrialsResponse) GetEntries() []*TrialEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *GetTrialsResponse) GetUsageSamples() []*TrialUsageSample {
+	if x != nil {
+		return x.UsageSamples
+	}
+	return nil
+}
+
+func (x *GetTrialsResponse) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
 var File_agentmesh_v1_report_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\n" +
-	"\x19agentmesh/v1/report.proto\x12\fagentmesh.v1\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"k\n" +
+	"\x19agentmesh/v1/report.proto\x12\fagentmesh.v1\x1a\x16agentmesh/v1/ask.proto\x1a\x1aagentmesh/v1/context.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"k\n" +
 	"\x0eGetCostRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05since\x18\x02 \x01(\tR\x05since\x12\x14\n" +
@@ -2882,7 +3429,50 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x10checked_branches\x18\x01 \x01(\x05R\x0fcheckedBranches\x12:\n" +
 	"\tconflicts\x18\x02 \x03(\v2\x1c.agentmesh.v1.BranchConflictR\tconflicts\x128\n" +
 	"\boverlaps\x18\x03 \x03(\v2\x1c.agentmesh.v1.BranchConflictR\boverlaps\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings*d\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"B\n" +
+	"\x10GetTrialsRequest\x12\x14\n" +
+	"\x05since\x18\x01 \x01(\tR\x05since\x12\x18\n" +
+	"\aentries\x18\x02 \x01(\bR\aentries\"\xd9\x03\n" +
+	"\n" +
+	"TrialEntry\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x1d\n" +
+	"\n" +
+	"agent_name\x18\x03 \x01(\tR\tagentName\x12\x15\n" +
+	"\x06run_id\x18\x04 \x01(\tR\x05runId\x12+\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x17.agentmesh.v1.AgentRoleR\x04role\x12\x12\n" +
+	"\x04kind\x18\x06 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05model\x18\a \x01(\tR\x05model\x12\x12\n" +
+	"\x04peer\x18\b \x01(\bR\x04peer\x124\n" +
+	"\bassigned\x18\n" +
+	" \x01(\v2\x16.agentmesh.v1.TrialArmH\x00R\bassigned\x126\n" +
+	"\acontext\x18\v \x01(\v2\x1a.agentmesh.v1.TrialContextH\x00R\acontext\x12\x1f\n" +
+	"\n" +
+	"session_id\x18\f \x01(\tH\x00R\tsessionId\x121\n" +
+	"\averdict\x18\r \x01(\v2\x15.agentmesh.v1.VerdictH\x00R\averdict\x12\x18\n" +
+	"\x06report\x18\x0e \x01(\tH\x00R\x06reportB\a\n" +
+	"\x05entry\"T\n" +
+	"\fTrialContext\x12\x12\n" +
+	"\x04when\x18\x01 \x01(\tR\x04when\x120\n" +
+	"\x05usage\x18\x02 \x01(\v2\x1a.agentmesh.v1.ContextUsageR\x05usage\"\xda\x01\n" +
+	"\fTrialSummary\x12\x14\n" +
+	"\x05trial\x18\x01 \x01(\tR\x05trial\x12\x12\n" +
+	"\x04arms\x18\x02 \x03(\x03R\x04arms\x12A\n" +
+	"\x0efirst_assigned\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\rfirstAssigned\x12\x16\n" +
+	"\x06counts\x18\x04 \x03(\tR\x06counts\x12\x10\n" +
+	"\x03due\x18\x05 \x01(\tR\x03due\x12\x1a\n" +
+	"\bprogress\x18\x06 \x01(\tR\bprogress\x12\x17\n" +
+	"\adue_met\x18\a \x01(\bR\x06dueMet\"\x9a\x01\n" +
+	"\x10TrialUsageSample\x12\x12\n" +
+	"\x04pool\x18\x01 \x01(\tR\x04pool\x12*\n" +
+	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
+	"\x04used\x18\x03 \x01(\x01R\x04used\x122\n" +
+	"\x06resets\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06resets\"\xd4\x01\n" +
+	"\x11GetTrialsResponse\x122\n" +
+	"\x06trials\x18\x01 \x03(\v2\x1a.agentmesh.v1.TrialSummaryR\x06trials\x122\n" +
+	"\aentries\x18\x02 \x03(\v2\x18.agentmesh.v1.TrialEntryR\aentries\x12C\n" +
+	"\rusage_samples\x18\x03 \x03(\v2\x1e.agentmesh.v1.TrialUsageSampleR\fusageSamples\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note*d\n" +
 	"\fConflictKind\x12\x1d\n" +
 	"\x19CONFLICT_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONFLICT_KIND_CONFLICT\x10\x01\x12\x19\n" +
@@ -2902,7 +3492,7 @@ func file_agentmesh_v1_report_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_agentmesh_v1_report_proto_goTypes = []any{
 	(ConflictKind)(0),              // 0: agentmesh.v1.ConflictKind
 	(*GetCostRequest)(nil),         // 1: agentmesh.v1.GetCostRequest
@@ -2930,12 +3520,22 @@ var file_agentmesh_v1_report_proto_goTypes = []any{
 	(*CheckConflictsRequest)(nil),  // 23: agentmesh.v1.CheckConflictsRequest
 	(*BranchConflict)(nil),         // 24: agentmesh.v1.BranchConflict
 	(*CheckConflictsResponse)(nil), // 25: agentmesh.v1.CheckConflictsResponse
-	nil,                            // 26: agentmesh.v1.ReviewCostSummary.ByCliEntry
-	(*timestamppb.Timestamp)(nil),  // 27: google.protobuf.Timestamp
-	(*RequestMeta)(nil),            // 28: agentmesh.v1.RequestMeta
+	(*GetTrialsRequest)(nil),       // 26: agentmesh.v1.GetTrialsRequest
+	(*TrialEntry)(nil),             // 27: agentmesh.v1.TrialEntry
+	(*TrialContext)(nil),           // 28: agentmesh.v1.TrialContext
+	(*TrialSummary)(nil),           // 29: agentmesh.v1.TrialSummary
+	(*TrialUsageSample)(nil),       // 30: agentmesh.v1.TrialUsageSample
+	(*GetTrialsResponse)(nil),      // 31: agentmesh.v1.GetTrialsResponse
+	nil,                            // 32: agentmesh.v1.ReviewCostSummary.ByCliEntry
+	(*timestamppb.Timestamp)(nil),  // 33: google.protobuf.Timestamp
+	(*RequestMeta)(nil),            // 34: agentmesh.v1.RequestMeta
+	(AgentRole)(0),                 // 35: agentmesh.v1.AgentRole
+	(*TrialArm)(nil),               // 36: agentmesh.v1.TrialArm
+	(*Verdict)(nil),                // 37: agentmesh.v1.Verdict
+	(*ContextUsage)(nil),           // 38: agentmesh.v1.ContextUsage
 }
 var file_agentmesh_v1_report_proto_depIdxs = []int32{
-	26, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
+	32, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
 	2,  // 1: agentmesh.v1.GetCostResponse.agents:type_name -> agentmesh.v1.AgentCost
 	3,  // 2: agentmesh.v1.GetCostResponse.kinds:type_name -> agentmesh.v1.KindCost
 	4,  // 3: agentmesh.v1.GetCostResponse.token_kinds:type_name -> agentmesh.v1.TokenKindCost
@@ -2949,24 +3549,36 @@ var file_agentmesh_v1_report_proto_depIdxs = []int32{
 	12, // 11: agentmesh.v1.GetCostResponse.authors:type_name -> agentmesh.v1.AuthorCostSummary
 	8,  // 12: agentmesh.v1.GetCostResponse.asker_verdicts:type_name -> agentmesh.v1.VerdictCostSummary
 	11, // 13: agentmesh.v1.GetCostResponse.deleted_runs:type_name -> agentmesh.v1.DeletedRunCost
-	27, // 14: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
-	27, // 15: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
-	27, // 16: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
+	33, // 14: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
+	33, // 15: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
+	33, // 16: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
 	9,  // 17: agentmesh.v1.DeletedRunCost.clis:type_name -> agentmesh.v1.CliCost
 	14, // 18: agentmesh.v1.PlanCost.roles:type_name -> agentmesh.v1.RoleCost
-	28, // 19: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	34, // 19: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	17, // 20: agentmesh.v1.KindModels.listed:type_name -> agentmesh.v1.ModelFamilyEntry
-	27, // 21: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
+	33, // 21: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
 	18, // 22: agentmesh.v1.CheckModelsResponse.kinds:type_name -> agentmesh.v1.KindModels
 	21, // 23: agentmesh.v1.ResolveModelResponse.chain:type_name -> agentmesh.v1.ChainModel
 	0,  // 24: agentmesh.v1.BranchConflict.kind:type_name -> agentmesh.v1.ConflictKind
 	24, // 25: agentmesh.v1.CheckConflictsResponse.conflicts:type_name -> agentmesh.v1.BranchConflict
 	24, // 26: agentmesh.v1.CheckConflictsResponse.overlaps:type_name -> agentmesh.v1.BranchConflict
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	33, // 27: agentmesh.v1.TrialEntry.at:type_name -> google.protobuf.Timestamp
+	35, // 28: agentmesh.v1.TrialEntry.role:type_name -> agentmesh.v1.AgentRole
+	36, // 29: agentmesh.v1.TrialEntry.assigned:type_name -> agentmesh.v1.TrialArm
+	28, // 30: agentmesh.v1.TrialEntry.context:type_name -> agentmesh.v1.TrialContext
+	37, // 31: agentmesh.v1.TrialEntry.verdict:type_name -> agentmesh.v1.Verdict
+	38, // 32: agentmesh.v1.TrialContext.usage:type_name -> agentmesh.v1.ContextUsage
+	33, // 33: agentmesh.v1.TrialSummary.first_assigned:type_name -> google.protobuf.Timestamp
+	33, // 34: agentmesh.v1.TrialUsageSample.at:type_name -> google.protobuf.Timestamp
+	33, // 35: agentmesh.v1.TrialUsageSample.resets:type_name -> google.protobuf.Timestamp
+	29, // 36: agentmesh.v1.GetTrialsResponse.trials:type_name -> agentmesh.v1.TrialSummary
+	27, // 37: agentmesh.v1.GetTrialsResponse.entries:type_name -> agentmesh.v1.TrialEntry
+	30, // 38: agentmesh.v1.GetTrialsResponse.usage_samples:type_name -> agentmesh.v1.TrialUsageSample
+	39, // [39:39] is the sub-list for method output_type
+	39, // [39:39] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_report_proto_init() }
@@ -2974,14 +3586,23 @@ func file_agentmesh_v1_report_proto_init() {
 	if File_agentmesh_v1_report_proto != nil {
 		return
 	}
+	file_agentmesh_v1_ask_proto_init()
+	file_agentmesh_v1_context_proto_init()
 	file_agentmesh_v1_types_proto_init()
+	file_agentmesh_v1_report_proto_msgTypes[26].OneofWrappers = []any{
+		(*TrialEntry_Assigned)(nil),
+		(*TrialEntry_Context)(nil),
+		(*TrialEntry_SessionId)(nil),
+		(*TrialEntry_Verdict)(nil),
+		(*TrialEntry_Report)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_report_proto_rawDesc), len(file_agentmesh_v1_report_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   26,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

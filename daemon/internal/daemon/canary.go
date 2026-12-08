@@ -178,7 +178,7 @@ func (d *Daemon) runClaudeCanary(ctx context.Context, r store.Reader, model stri
 	// the Go key is in the environment.
 	_ = os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(`{"hasCompletedOnboarding":true}`), 0o600)
 	env := d.cliBaseEnv()
-	window, err := d.claudeGoEnv(ctx, r, model, env)
+	window, err := d.claudeGoEnv(ctx, r, model, env, 0)
 	if err != nil {
 		return err.Error()
 	}

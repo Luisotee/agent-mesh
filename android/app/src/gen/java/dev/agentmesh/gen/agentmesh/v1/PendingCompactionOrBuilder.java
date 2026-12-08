@@ -32,7 +32,8 @@ public interface PendingCompactionOrBuilder extends
 
   /**
    * <pre>
-   * "resume", "approve", "follow-up", or "reset" (a root's compacting reset: the reset fails unless it is done).
+   * "resume", "approve" (onto another model), or "reset" (a root's compacting reset: the reset fails unless it is done).
+   * "follow-up" was retired 2026-12-08 (older events may carry it).
    * </pre>
    *
    * <code>string why = 2 [json_name = "why"];</code>
@@ -41,7 +42,8 @@ public interface PendingCompactionOrBuilder extends
   java.lang.String getWhy();
   /**
    * <pre>
-   * "resume", "approve", "follow-up", or "reset" (a root's compacting reset: the reset fails unless it is done).
+   * "resume", "approve" (onto another model), or "reset" (a root's compacting reset: the reset fails unless it is done).
+   * "follow-up" was retired 2026-12-08 (older events may carry it).
    * </pre>
    *
    * <code>string why = 2 [json_name = "why"];</code>

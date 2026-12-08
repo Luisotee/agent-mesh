@@ -1039,10 +1039,12 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 			agents["title"] = map[string]any{"disable": true}
 		}
 	}
-	// An OpenCode Go conversation compacts at the mesh's threshold (OpenCode would otherwise use the model's ~1M
-	// context). OpenCode requires all three `limit` keys, so context and output come from the listing.
+	// An OpenCode Go conversation (or a free one in its trial) compacts at the mesh's threshold (OpenCode would
+	// otherwise use the model's whole context). OpenCode requires all three `limit` keys, so context and output come
+	// from the listing.
 	if m.CompactAt > 0 {
-		if id, ok := strings.CutPrefix(model, "opencode-go/"); ok {
+		// The daemon sets it for a Go model (`opencode.compact_at`) and for a free one in its trial (`mesh trials`).
+		if provider, id, ok := strings.Cut(model, "/"); ok && (provider == "opencode-go" || provider == "opencode") {
 			ctxLimit, outLimit := 1000000, 32000
 			if listing, lerr := a.listModels(ctx, bin, env); lerr == nil {
 				if info, ok := listing[model]; ok {
@@ -1054,7 +1056,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 					}
 				}
 			}
-			cfg["provider"] = map[string]any{"opencode-go": map[string]any{"models": map[string]any{
+			cfg["provider"] = map[string]any{provider: map[string]any{"models": map[string]any{
 				id: map[string]any{"limit": map[string]any{"context": ctxLimit, "input": int(m.CompactAt) + 20000, "output": outLimit}},
 			}}}
 		}
