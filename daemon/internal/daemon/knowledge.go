@@ -100,11 +100,48 @@ func (d *Daemon) privateFiles(r store.Reader) []privateFile {
 // model known to be paid. An OpenCode model, or Claude on an OpenCode Go model, counts only when `opencode models`
 // lists a price for it (the cost class that `repos.no_free_models` uses): a free model, one with no listed cost, and
 // the CLI's default ("") are never told.
+//
+// An agent of a guest run is told only when the host that leads the run is one this host marks owned (guestBarred).
 func (d *Daemon) knowledgeHolder(r store.Reader, a *v1.Agent) bool {
 	if a == nil || (a.Role != v1.AgentRole_AGENT_ROLE_ROOT && a.Role != v1.AgentRole_AGENT_ROLE_WORKER) {
 		return false
 	}
-	return !((a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model))
+	if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model) {
+		return false
+	}
+	return !d.guestBarred(r, a)
+}
+
+// readOrZero is a reader of the store, or the zero one for a daemon built without a store (knowledgeHolder reads
+// nothing then).
+func (d *Daemon) readOrZero(ctx context.Context) store.Reader {
+	if d.store == nil {
+		return store.Reader{}
+	}
+	return d.store.Read(ctx)
+}
+
+// guestBarred says whether an agent is kept from what is the user's alone (the knowledge store, secrets, ssh, the
+// private guidance, the user's ssh agent) because of the run it is in. A host link that is not marked owned gets
+// nothing (knowledge_store.go), and a paired host can make a guest run here and spawn workers in it: so every agent
+// of a run a HOST created is barred unless that host is owned now (read on every call: un-owning cuts at once), and
+// a guest run's bridge row (no CLI, no kind) is barred whatever its host. A run that can't be read bars.
+func (d *Daemon) guestBarred(r store.Reader, a *v1.Agent) bool {
+	if a.Bridge {
+		return true
+	}
+	if d.store == nil || a.RunId == "" {
+		return false
+	}
+	run, err := r.GetRun(a.RunId)
+	if err != nil || run == nil {
+		return true
+	}
+	if run.CreatedBy.GetClass() != v1.ActorClass_ACTOR_CLASS_HOST {
+		return false
+	}
+	owned, err := r.HostOwned(run.CreatedBy.GetId())
+	return err != nil || !owned
 }
 
 // modelIsPaid reports whether `opencode models` lists a price for the model (an unknown or default model is not).

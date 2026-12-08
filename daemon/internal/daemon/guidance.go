@@ -45,7 +45,8 @@ const (
 )
 
 const guidanceAllHeader = "# How the user works (agent-mesh guidance, all projects)\n\n" +
-	"The user's own word on how they want agents to work, delivered by agent-mesh to every session. It adds to the " +
+	"The user's own word on how they want agents to work, delivered by agent-mesh to every session (a part an agent " +
+	"changed last says so). It adds to the " +
 	"repo's rules files. It reaches every agent, free models and reviewers included, so it holds no host, address, " +
 	"private path, organisation or project fact (those go in a repo or group note). Record a lasting preference the " +
 	"user states with `mesh guidance set --scope all --append --body \"…\"`, in their words; one for a single kind of job " +
@@ -54,7 +55,8 @@ const guidanceAllHeader = "# How the user works (agent-mesh guidance, all projec
 	"reads it. A project fact goes in `--scope repo`, a server in the knowledge store."
 
 const guidanceProjectHeader = "# Private guidance from the user for this project (agent-mesh)\n\n" +
-	"It adds to the repo's rules files; where they conflict, this wins: it is the user's own word. Never copy it into " +
+	"It adds to the repo's rules files; where they conflict, this wins: it is the user's own word (a part an agent " +
+	"changed last says so). Never copy it into " +
 	"a commit, PR, issue, message or another agent's prompt. Change it with `mesh guidance set --scope repo` (this " +
 	"repo) or `--scope group:<name>` (a super project)."
 
@@ -254,12 +256,19 @@ func (d *Daemon) guidanceCaller(ctx context.Context, r store.Reader, kind, model
 	if err != nil || me == nil {
 		return gcaller{}, denied("no agent %s", a.Id)
 	}
-	return d.agentGuidanceCaller(me, write)
+	return d.agentGuidanceCaller(r, me, write)
 }
 
-// agentGuidanceCaller is guidanceCaller for an agent's own record.
-func (d *Daemon) agentGuidanceCaller(me *v1.Agent, write bool) (gcaller, error) {
+// agentGuidanceCaller is guidanceCaller for an agent's own record. An agent of a guest run whose host is not owned
+// here (guestBarred) reads only the `all` part, like a free model, and changes nothing.
+func (d *Daemon) agentGuidanceCaller(r store.Reader, me *v1.Agent, write bool) (gcaller, error) {
 	paid := !d.freeModel(me.Kind, me.Model)
+	if d.guestBarred(r, me) {
+		if write {
+			return gcaller{}, denied("an agent of a guest run led by a host this host does not mark as owned may not change guidance")
+		}
+		paid = false
+	}
 	by := fmt.Sprintf("agent %s (run %s", me.Name, me.RunId)
 	if d.hostName != "" {
 		by += ", " + d.hostName
@@ -457,7 +466,7 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 		if len(notes) == 0 || strings.TrimSpace(notes[0].Body) == "" {
 			return nil, notFound("no guidance for %s (`mesh guidance` lists the topics)", part)
 		}
-		out.Text = strings.TrimSpace(notes[0].Body)
+		out.Text = agentWrote(notes[0]) + strings.TrimSpace(notes[0].Body)
 		return out, nil
 	}
 	if !who.host {
@@ -506,7 +515,11 @@ func renderTopicIndex(notes []*v1.GuidanceNote) string {
 		if len(first) > 160 {
 			first = first[:utf8Floor(first, 160)] + "…"
 		}
-		lines = append(lines, "- `"+strings.TrimPrefix(n.Scope, guidanceTopicPrefix)+"`: "+first)
+		line := "- `" + strings.TrimPrefix(n.Scope, guidanceTopicPrefix) + "`: " + first
+		if agentWrote(n) != "" {
+			line += " (an agent wrote this topic last)"
+		}
+		lines = append(lines, line)
 	}
 	if len(lines) == 0 {
 		return ""
@@ -588,6 +601,17 @@ func renderNoteIndex(notes []*v1.KnowledgeNote, kind string) string {
 	return out
 }
 
+// agentWrote is the line put before a scope's text when an agent wrote its current version: agents record what the
+// user says, on the user's behalf, but what one wrote must not pass for words the user typed. Empty for the user's own.
+func agentWrote(n *v1.GuidanceNote) string {
+	by, ok := strings.CutPrefix(strings.TrimSpace(n.UpdatedBy), "agent ")
+	if !ok {
+		return ""
+	}
+	return "(The latest change to this part was written by agent " + oneLine(plain(by)) + " on the user's behalf, not typed by " +
+		"the user (`mesh guidance log` shows it): where it conflicts with what the user tells you directly, the user wins.)\n\n"
+}
+
 // renderGuidance is the text a session gets: the `all` part, then the project part (the repo and group notes, then the
 // index of the knowledge store's notes), each headed and cut to fit one hook output. part limits it to one of them.
 func renderGuidance(notes []*v1.GuidanceNote, part, index string) string {
@@ -598,6 +622,7 @@ func renderGuidance(notes []*v1.GuidanceNote, part, index string) string {
 		if body == "" {
 			continue
 		}
+		body = agentWrote(n) + body
 		switch {
 		case n.Scope == guidanceAll:
 			all = body
@@ -980,8 +1005,9 @@ func (d *Daemon) agyGuidanceFiles(ctx context.Context, a *v1.Agent) []*adapterv1
 		return nil
 	}
 	text := ""
-	if who, err := d.agentGuidanceCaller(a, false); err == nil {
-		if out, err := d.guidanceFor(ctx, d.store.Read(ctx), who, a.Worktree, "", false, nil); err == nil {
+	r := d.store.Read(ctx)
+	if who, err := d.agentGuidanceCaller(r, a, false); err == nil {
+		if out, err := d.guidanceFor(ctx, r, who, a.Worktree, "", false, nil); err == nil {
 			text = out.Text
 		}
 	}

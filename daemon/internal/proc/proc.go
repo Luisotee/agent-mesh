@@ -211,3 +211,18 @@ func PPID(pid int) (int, error) {
 	}
 	return strconv.Atoi(f[1])
 }
+
+// Environ is the environment a process started with (/proc/<pid>/environ): a process of the same user reads it.
+func Environ(pid int) (map[string]string, error) {
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, kv := range strings.Split(string(b), "\x00") {
+		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {
+			out[k] = v
+		}
+	}
+	return out, nil
+}
