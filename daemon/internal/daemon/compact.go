@@ -24,8 +24,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// Compaction (docs/design.md §12): a conversation a resume, an approve or a follow-up round would re-read in full is
-// compacted first when it pays. The request (a PendingCompaction on the agent) fixes the thresholds; whatever runs
+// Compaction (docs/design.md §12, docs/cost-research/compaction.md): a conversation a cold resume, an approve onto
+// another model or a compacting reset would re-read in full is compacted first when it pays. The request (a PendingCompaction on the agent) fixes the thresholds; whatever runs
 // it measures the conversation then and decides. A stopped conversation is compacted headless, before its reopen;
 // a live Claude one by typing `/compact <focus>` at its quiet prompt, which the CLI's own hooks confirm
 // (PreCompact, then SessionStart of source compact). It is never a failure: whatever goes wrong, the agent goes
@@ -142,23 +142,12 @@ func resumeFocus(a *v1.Agent, task string) string {
 
 // ── requests ──
 
-// nonzeroMin is the smaller of the thresholds that are on (0 is off), or 0.
-func nonzeroMin(xs ...int) int {
-	out := 0
-	for _, x := range xs {
-		if x > 0 && (out == 0 || x < out) {
-			out = x
-		}
-	}
-	return out
-}
-
 // requestResumeCompaction asks for the compaction a resume does before it reopens a stopped conversation, when it
-// pays (bin/mesh's should_compact, design §12): a warm conversation above `compact.<kind>`, a cold one (its prompt
-// cache expired, so the first turn writes it all again) above the lower of that and `compact.claude_cold`, twice
-// as much for a read-only task but not a peer asker's; an agy conversation of unreadable size only when it
-// comes back from another run and the task isn't read-only. A switch never compacts. mode is "auto" (or empty),
-// "yes" or "no". The caller stores the agent.
+// pays (docs/cost-research/compaction.md): a Claude conversation whose prompt cache expired (its first turn writes it
+// all again anyway) above `compact.claude_cold`, twice as much for a read-only task but not a peer asker's; a warm one
+// never (it reads warm, and Claude's own auto-compaction caps it); an agy conversation above `compact.agy`, or one of
+// unreadable size only when it comes back from another run and the task isn't read-only. A switch never compacts.
+// mode is "auto" (or empty), "yes" or "no". The caller stores the agent.
 func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveSpec) error {
 	mode := spec.compact
 	if mode == "" {
@@ -182,15 +171,11 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 		scale = 2
 	}
 	if d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
-		warm, err := d.settingInt(tx.Reader, "compact.claude")
-		if err != nil {
-			return err
-		}
 		cold, err := d.settingInt(tx.Reader, "compact.claude_cold")
 		if err != nil {
 			return err
 		}
-		pc.WarmAt, pc.ColdAt = int64(warm*scale), int64(nonzeroMin(warm, cold)*scale)
+		pc.ColdAt = int64(cold * scale) // WarmAt 0: a warm conversation is not compacted
 	} else {
 		warm, err := d.settingInt(tx.Reader, "compact.agy")
 		if err != nil {
@@ -206,20 +191,16 @@ func (d *Daemon) requestResumeCompaction(tx *store.Tx, a *v1.Agent, spec reviveS
 	return nil
 }
 
-// requestApproveCompaction asks for the compaction `approve` does before the reopen that lifts a planner's deny
-// list or moves it to its execution model: over `compact.approve_switch` when the model differs (the new model
-// writes the whole context anyway, a prompt cache being per model), over `compact.approve` when it stays (the
-// reopen keeps the cache, so only a big context repays it). Claude only. noPlan is an approval of a planner that had
-// sent none, so the focus names no plan file. The caller stores the agent.
+// requestApproveCompaction asks for the compaction `approve` does before the reopen that moves a planner to another
+// execution model, over `compact.approve_switch` (the new model writes the whole context anyway, a prompt cache being
+// per model). An approve that keeps the model compacts nothing: the reopen reads warm, and Claude's own
+// auto-compaction caps the conversation. Claude only. noPlan is an approval of a planner that had sent none, so the
+// focus names no plan file. The caller stores the agent.
 func (d *Daemon) requestApproveCompaction(tx *store.Tx, a *v1.Agent, model string, noPlan bool) error {
-	if !d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
+	if !d.rt.adapters.HasCapability(a.Kind, capCompactLive) || model == a.Model {
 		return nil
 	}
-	key := "compact.approve"
-	if model != a.Model {
-		key = "compact.approve_switch"
-	}
-	at, err := d.settingInt(tx.Reader, key)
+	at, err := d.settingInt(tx.Reader, "compact.approve_switch")
 	if err != nil || at <= 0 {
 		return err
 	}
@@ -230,42 +211,6 @@ func (d *Daemon) requestApproveCompaction(tx *store.Tx, a *v1.Agent, model strin
 	a.PendingCompaction = &v1.PendingCompaction{Id: ids.New("c", 10), Why: "approve", Focus: focus,
 		RequestedAt: tsOf(tx.Now()), WarmAt: int64(at), ColdAt: int64(at)}
 	return nil
-}
-
-// requestFollowupCompaction asks for the compaction before a follow-up round: a task or answer for a live Claude
-// change worker that has reported done or failed since its last one. Over `compact.followup` while its cache is
-// warm, over the lower of that and `compact.followup_cold` once it is cold. The caller stores the agent.
-func (d *Daemon) requestFollowupCompaction(tx *store.Tx, a *v1.Agent, typ v1.MessageType, body string) error {
-	if typ != v1.MessageType_MESSAGE_TYPE_TASK && typ != v1.MessageType_MESSAGE_TYPE_ANSWER {
-		return nil
-	}
-	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.Peer || a.PendingCompaction != nil || a.TerminalId == "" ||
-		stopped(a) || !d.rt.adapters.HasCapability(a.Kind, capCompactLive) {
-		return nil
-	}
-	report, err := lastReport(tx.Reader, a)
-	if err != nil || report == nil ||
-		(report.Type != v1.MessageType_MESSAGE_TYPE_DONE && report.Type != v1.MessageType_MESSAGE_TYPE_FAILED) {
-		return err
-	}
-	warm, err := d.settingInt(tx.Reader, "compact.followup")
-	if err != nil {
-		return err
-	}
-	cold, err := d.settingInt(tx.Reader, "compact.followup_cold")
-	if err != nil {
-		return err
-	}
-	if warm == 0 && cold == 0 {
-		return nil
-	}
-	g := taskGist(body)
-	if g == "" {
-		g = "the follow-up you are about to get"
-	}
-	a.PendingCompaction = &v1.PendingCompaction{Id: ids.New("c", 10), Why: "follow-up", Focus: fmt.Sprintf(compactFocusText, g),
-		RequestedAt: tsOf(tx.Now()), WarmAt: int64(warm), ColdAt: int64(nonzeroMin(warm, cold))}
-	return tx.PutAgent(a)
 }
 
 // wants reports whether a conversation of this size is worth compacting now.
@@ -406,7 +351,7 @@ func (d *Daemon) compactStep(ctx context.Context, a *v1.Agent) (bool, error) {
 	}
 	if gone {
 		if a.PendingReopen == nil && pc.Why != "resume" {
-			// Asked for a live agent (approve, follow-up) whose process ended before it was typed: nothing reopens it
+			// Asked for a live agent (approve, reset) whose process ended before it was typed: nothing reopens it
 			// now, and a later resume asks for its own.
 			return false, d.endCompaction(ctx, a, pc, "", 0, 0)
 		}
@@ -566,7 +511,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	}
 	withholdProviderEnv(env, a.Kind, model, d.rt.cfg.Env) // as agentEnv does
 	if a.Kind == claude.Kind && goModel(a.Kind, model) {
-		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), model, env); err != nil {
+		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), model, env, 0); err != nil {
 			return false, d.endCompaction(ctx, a, pc, "preparing the OpenCode Go compaction: "+err.Error(), usage.Tokens, 0)
 		}
 	}

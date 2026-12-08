@@ -182,8 +182,9 @@ export type PlanLaunchRequest = Message<"agentmesh.adapter.v1.PlanLaunchRequest"
   planMode: boolean;
 
   /**
-   * Compact an OpenCode Go conversation at this many input tokens (0: OpenCode's own limit, about 1M for Go). The
-   * adapter sets it as the model's `limit.input` (plus its output reservation) in the launch config.
+   * Compact an OpenCode conversation on an `opencode-go/` or `opencode/` model at this many input tokens (0: OpenCode's
+   * own limit, about 1M for Go). The adapter sets it as the model's `limit.input` (plus its output reservation) in the
+   * launch config.
    *
    * @generated from field: int32 compact_at = 18;
    */

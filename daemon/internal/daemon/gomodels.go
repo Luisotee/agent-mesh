@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"context"
 	"strings"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -76,18 +75,6 @@ func (d *Daemon) allowGoChain(r store.Reader, chain []string) []string {
 		}
 	}
 	return out
-}
-
-// openCodeCompactAt is `opencode.compact_at` as the PlanLaunch field (0: OpenCode's own limit).
-func (d *Daemon) openCodeCompactAt(ctx context.Context, r store.Reader) int32 {
-	v, err := d.Setting(r, "opencode.compact_at")
-	if err != nil {
-		return 0
-	}
-	if f, ok := v.(float64); ok && f > 0 {
-		return int32(f)
-	}
-	return 0
 }
 
 // dropFreeKeepPaid is a strong-tier review's chain without its free models while a paid one is left: free models are

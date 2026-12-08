@@ -1637,7 +1637,9 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	if err != nil {
 		return nil, err
 	}
-	return rv, d.requestResumeCompaction(tx, a, spec) // a resume re-reads the conversation: compact it first when it pays
+	id := a.Id
+	tx.AfterCommit(func() { d.logTrialContext(context.Background(), id, "resume") }) // its size, for `mesh trials`
+	return rv, d.requestResumeCompaction(tx, a, spec)                                // a resume re-reads the conversation: compact it first when it pays
 }
 
 // ── carrying a reopen out ──

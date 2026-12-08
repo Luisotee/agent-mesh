@@ -235,14 +235,21 @@ func (d *Daemon) goUsage(ctx context.Context, network, force bool) (goMeter, boo
 // goWeeklyPool is the usage pool of Go's weekly window, whose readings give a run's Go tokens their share.
 const goWeeklyPool = "opencode-go:weekly"
 
-// recordGoUsage keeps a live reading of Go's weekly window (usage_samples), as the Claude and agy readings are, so the
-// size of the window can be worked out and a run's Go tokens shown as a share of it.
+// recordGoUsage keeps a live reading of Go's weekly and five-hour windows (usage_samples), as the Claude and agy
+// readings are, so the size of a window can be worked out, a run's Go tokens shown as a share of it, and Go's billing of
+// cache hits regressed (`mesh trials`).
 func (d *Daemon) recordGoUsage(ctx context.Context, m goMeter) {
 	for _, w := range m.Windows {
-		if w.Key != "weekly" || w.ResetsAt.IsZero() {
+		pool := goWeeklyPool
+		switch {
+		case w.ResetsAt.IsZero():
+			continue
+		case w.Key == "rolling": // the five-hour window: the Go billing regression of `mesh trials` reads it
+			pool = goRollingPool
+		case w.Key != "weekly":
 			continue
 		}
-		s := store.UsageSample{Pool: goWeeklyPool, At: m.FetchedAt, Used: w.Percent, Resets: w.ResetsAt}
+		s := store.UsageSample{Pool: pool, At: m.FetchedAt, Used: w.Percent, Resets: w.ResetsAt}
 		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 			return tx.PutUsageSample(s, usageSampleEvery, usageSampleKeep)
 		}); err != nil && ctx.Err() == nil {

@@ -727,6 +727,9 @@ func DefaultLeaves() []Leaf {
 			Summary: "OpenCode Go's weekly reserve; 100 may run out. A bare `quota_stop_weekly` does not move it: set this key"},
 		Leaf{Key: "opencode.compact_at", Label: "Compact OpenCode on Go at", Group: GroupLimits, Advanced: true, Type: Int, Default: 110000.0,
 			Summary: "input tokens at which an OpenCode Go agent compacts its conversation (OpenCode compacts at its context limit otherwise, about 1M for Go); 0 uses OpenCode's own. Set as the model's `limit.input` in the launch config"},
+		Leaf{Key: "opencode.free_compact_trial", Label: "Trial: OpenCode free models compact at", Group: GroupLimits, Advanced: true, Type: JSON, Default: []any{},
+			Summary:  "a measurement (docs/cost-research/compaction.md): the input tokens a new OpenCode reviewer or asker (peers included) compacts at on a free model, one of these, balanced by role and model, kept for its life (`mesh trials`); 0 is OpenCode's own limit, any other at least 50000; empty is off (OpenCode's own)",
+			Validate: trialArms("opencode.free_compact_trial", 50000)},
 		Leaf{Key: "quota_stop", Label: "Stop starting agents at 5h quota", Group: GroupLimits, Type: Percent, Default: 90.0,
 			Summary: "percent of a vendor's short quota window (Claude's five-hour one, an agy five-hour row) used at which nothing new starts on it"},
 		Leaf{Key: "quota_stop_weekly", Label: "Stop starting agents at weekly quota", Group: GroupLimits, Type: Percent, Default: 90.0,
@@ -815,28 +818,29 @@ func DefaultLeaves() []Leaf {
 			Summary: "the most, in megabytes, a new worktree gets copied in from the repo's .worktreeinclude list (git-ignored files such as a .env); 0 copies nothing"},
 		Leaf{Key: "editor.command", Label: "Editor command", Group: GroupProjects, Type: String, Default: "code",
 			Summary: "the program that opens a path in an editor on this host (the app's open-in-editor button): run without a shell, with the path as its one argument, found on the login shell's PATH"},
-		Leaf{Key: "compact.claude", Label: "Compact a Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 300000.0,
-			Summary: "tokens a stopped Claude conversation has at resume above which it is compacted first (a read-only task's threshold is double, except a peer's); 0 turns it off"},
-		Leaf{Key: "compact.claude_cold", Label: "Compact a cold Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
-			Summary: "the same threshold once the conversation's prompt cache has expired (its next turn re-reads all of it at the cache-write price); the lower of the two counts; 0 turns it off"},
-		Leaf{Key: "compact.claude_window", Label: "Auto-compact a Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
-			Summary: "the context window the Claude Code CLI auto-compacts a worker's or the root's conversation at while it runs (CLAUDE_CODE_AUTO_COMPACT_WINDOW; at least 100000); 0 leaves Claude's default, and a value above the model's own window never triggers",
+		Leaf{Key: "compact.claude_cold", Label: "Compact a cold Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 150000.0,
+			Summary: "tokens a stopped Claude conversation whose prompt cache has expired has at resume above which it is compacted first (its next turn writes all of it again anyway; a read-only task's threshold is double, except a peer's); a warm one is never compacted at resume; 0 turns it off"},
+		Leaf{Key: "compact.claude_window", Label: "Auto-compact a Claude conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 250000.0,
+			Summary: "the context window the Claude Code CLI auto-compacts a worker's or the root's conversation at while it runs (CLAUDE_CODE_AUTO_COMPACT_WINDOW, about 33k below it; at least 100000), on a Go model too, capped at the model's own window; 0 leaves Claude's default, and a value above the model's own window never triggers",
 			Validate: func(v any) error {
 				if n, _ := v.(float64); n != 0 && n < 100000 {
 					return fmt.Errorf("compact.claude_window must be 0 or at least 100000")
 				}
 				return nil
 			}},
+		Leaf{Key: "compact.claude_window_trial", Label: "Trial: Claude auto-compact windows", Group: GroupLimits, Advanced: true, Type: JSON, Default: []any{},
+			Summary:  "a measurement (docs/cost-research/compaction.md): the windows a new Claude worker or root (not on a Go model) is given one of, balanced by role and model, kept for its life and logged on its spawn (`mesh trials`); each 0 or at least 100000; empty is off and every agent gets `compact.claude_window`",
+			Validate: trialArms("compact.claude_window_trial", 100000)},
+		Leaf{Key: "compact.claude_idle_trial", Label: "Trial: Claude idle compaction on roots", Group: GroupLimits, Advanced: true, Type: JSON, Default: []any{},
+			Summary:  "a measurement (docs/cost-research/compaction.md): the idle-compaction thresholds (CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS) a new Claude root is given one of, balanced by model, kept for its life (`mesh trials`); 0 is Claude Code's own (200000), any other at least 100000; empty is off",
+			Validate: trialArms("compact.claude_idle_trial", 100000)},
 		Leaf{Key: "compact.agy", Label: "Compact an agy conversation at", Group: GroupLimits, Advanced: true, Type: Int, Default: 100000.0,
 			Summary: "tokens an agy conversation has at resume above which it is compacted first; 0 turns it off"},
-		Leaf{Key: "compact.approve", Label: "Compact a plan when approved", Group: GroupLimits, Advanced: true, Type: Int, Default: 250000.0,
-			Summary: "tokens a planner's conversation has at approve above which it is compacted, keeping the approved plan, before it carries the plan out on the same model; 0 turns it off"},
 		Leaf{Key: "compact.approve_switch", Label: "Compact a plan approved onto another model", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
-			Summary: "the same threshold when approve moves it to another model (the new model's first call re-reads all of it, uncached); 0 turns it off"},
-		Leaf{Key: "compact.followup", Label: "Compact before a follow-up", Group: GroupLimits, Advanced: true, Type: Int, Default: 250000.0,
-			Summary: "tokens a finished change worker has above which it is compacted before its next follow-up round (a warm cache); 0 turns it off"},
-		Leaf{Key: "compact.followup_cold", Label: "Compact before a cold follow-up", Group: GroupLimits, Advanced: true, Type: Int, Default: 200000.0,
-			Summary: "the same threshold once its prompt cache has expired; the lower of the two counts; 0 turns it off"},
+			Summary: "tokens a planner's conversation has at approve above which it is compacted, keeping the approved plan, when approve moves it to another model (the new model's first call writes all of it again, a cache being per model); approved onto the same model it is never compacted; 0 turns it off"},
+		Leaf{Key: "claude.read_only_cache_ttl", Label: "Prompt cache of Claude reviewers and askers", Group: GroupLimits, Advanced: true, Type: String, Default: "5m",
+			Choices: []string{"5m", "1h", "auto"},
+			Summary: "the prompt cache lifetime a Claude reviewer or asker (not a peer) runs on (CLAUDE_CODE_PROMPT_CACHE_TTL): 5m, as each is a fresh session retired once it answers; 1h; or auto, Claude Code's own choice (1h on a subscription). Workers, roots and peers keep Claude's own"},
 		Leaf{Key: "root_reset.at", Label: "Reset a big root at", Group: GroupLimits, Advanced: true, Type: Int, Default: 150000.0,
 			Summary: "tokens a root's conversation has above which its commands say to run `mesh reset` once it is cold, and the keeper resets it when idle"},
 		Leaf{Key: "root_reset.auto", Label: "Reset an idle root by itself", Group: GroupLimits, Advanced: true, Type: Bool, Default: true,
@@ -1104,4 +1108,26 @@ func ParseReviewsOnlyModel(entry string) (kind, model string, percent float64, e
 		return "", "", 0, bad()
 	}
 	return kind, model, percent, nil
+}
+
+// trialArms checks a trial's arms: a list of whole numbers, each 0 (the CLI's own) or at least min, with no repeats.
+func trialArms(key string, min float64) func(any) error {
+	return func(v any) error {
+		list, ok := v.([]any)
+		if !ok {
+			return fmt.Errorf("%s must be a list of numbers", key)
+		}
+		seen := map[float64]bool{}
+		for _, x := range list {
+			n, ok := x.(float64)
+			if !ok || n != float64(int64(n)) || n < 0 || (n != 0 && n < min) {
+				return fmt.Errorf("%s: each arm must be 0 or a whole number of at least %.0f", key, min)
+			}
+			if seen[n] {
+				return fmt.Errorf("%s: arm %.0f is listed twice", key, n)
+			}
+			seen[n] = true
+		}
+		return nil
+	}
 }
