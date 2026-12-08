@@ -723,7 +723,7 @@ func (d *Daemon) DeleteProfile(ctx context.Context, req *connect.Request[v1.Dele
 // runs: nothing is written when one is refused.
 func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent, row profileRow) error {
 	if len(row.MCP) > 0 {
-		merged := dedupe(append(append([]string{}, a.Mcp...), row.MCP...))
+		merged := dedupe(append(append(append([]string{}, a.Mcp...), a.McpConnectors...), row.MCP...))
 		if err := d.checkMCP(ctx, a.Kind, a.Repo, merged); err != nil {
 			return err
 		}
@@ -735,9 +735,12 @@ func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent,
 		if err := d.checkMCPLease(tx.Reader, leaseServers, a.Id, tx.Actor); err != nil {
 			return err
 		}
-		a.Mcp, a.McpConnectors = servers, connectors
-		if all {
+		a.Mcp = servers
+		if all || a.McpAll {
 			a.McpAll = true
+			a.McpConnectors = nil
+		} else {
+			a.McpConnectors = connectors
 		}
 	}
 	if len(row.Tools) > 0 {

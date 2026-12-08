@@ -495,12 +495,41 @@ func (d *Daemon) settleDismissedPrompts(ctx context.Context) {
 		if !d.atIdleScreen(ctx, a) {
 			continue
 		}
-		if err := d.recordInterrupted(ctx, a.Id); err != nil {
+		done, err := d.recordDismissedPrompt(ctx, a)
+		if err != nil {
 			d.log.Warn("recording a dismissed prompt as a turn end", "agent", a.Name, "err", err)
 			continue
 		}
-		d.deliverSoon(a.Id)
+		if done {
+			d.deliverSoon(a.Id)
+		}
 	}
+}
+
+// recordDismissedPrompt records the turn end of a prompt the screen shows refused, but only if the agent is still the
+// one settleDismissedPrompts looked at: still NEEDS_INPUT, on the same LastActivity. A new turn (or a new prompt)
+// that started while atIdleScreen ran is left alone, so its permission is not ended and its turn not closed.
+func (d *Daemon) recordDismissedPrompt(ctx context.Context, want *v1.Agent) (bool, error) {
+	done := false
+	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		a, err := tx.GetAgent(want.Id)
+		if err != nil {
+			return err
+		}
+		if a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT || !proto.Equal(a.LastActivity, want.LastActivity) {
+			return nil
+		}
+		done = true
+		return d.applyEvents(tx, a, []*adapterv1.AgentEvent{{Time: timestamppb.New(tx.Now()),
+			Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}}})
+	})
+	if err != nil {
+		return false, err
+	}
+	if done {
+		d.perms.endFor(want.Id, "", "", "")
+	}
+	return done, nil
 }
 
 // waitForPrompt watches an agent's screen after its interrupt key: true once its box reads empty and the screen has
