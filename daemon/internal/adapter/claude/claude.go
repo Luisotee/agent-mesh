@@ -655,11 +655,36 @@ var months = map[string]time.Month{"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may"
 
 // ── PreToolUse publish check ──
 
+// ShellTools are the Claude Code tools that run a shell command from their input's `command`: Bash, Monitor (a
+// watch whose output lines are events; PROTOCOL tells agents to use it) and PowerShell (Windows). The hooks read
+// any tool whose input carries a `command` string as a shell call (shellCommand), so a shell tool Claude Code adds
+// later is read too; a permission prompt's routing (daemon `neverForward`), which sees only the tool's name and its
+// summary, goes by this list.
+var ShellTools = map[string]bool{"Bash": true, "Monitor": true, "PowerShell": true}
+
+// shellCommand is the shell command a tool call runs: its input's `command` string, whatever the tool's name (as
+// secretRead reads every tool's strings). shell is false for a tool whose input holds no `command` string (a Monitor
+// on a WebSocket runs none); err is set when the input of one of ShellTools can't be read.
+func shellCommand(p payload) (cmd string, shell bool, err error) {
+	var in map[string]json.RawMessage
+	if err := json.Unmarshal(p.ToolInput, &in); err != nil {
+		return "", ShellTools[p.ToolName], err
+	}
+	raw, ok := in["command"]
+	if !ok {
+		return "", false, nil
+	}
+	if err := json.Unmarshal(raw, &cmd); err != nil {
+		return "", ShellTools[p.ToolName], err
+	}
+	return cmd, true, nil
+}
+
 // EvaluatePreToolUse checks a Claude PreToolUse payload against the publish rules, and says whether the tool
-// call is denied and why. Only the Bash tool's command is read, by shellmatch (the same list of gh reads, the
-// same unwrapping of `env`, `sh -c` and the like). With denyPublish set, a payload that can't be read is denied:
-// the rule fails closed. It guards against an agent's mistake, not a determined one (a script it writes, a git
-// alias): the role's prompt says what it may do.
+// call is denied and why. A shell call's command (Bash's, Monitor's, any tool's input `command`: shellCommand) is
+// read by shellmatch (the same list of gh reads, the same unwrapping of `env`, `sh -c` and the like). With
+// denyPublish set, a payload that can't be read is denied: the rule fails closed. It guards against an agent's
+// mistake, not a determined one (a script it writes, a git alias): the role's prompt says what it may do.
 func EvaluatePreToolUse(raw []byte, denyPublish bool) (bool, string) {
 	if !denyPublish {
 		return false, ""
@@ -668,35 +693,32 @@ func EvaluatePreToolUse(raw []byte, denyPublish bool) (bool, string) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return true, "read-only/planning agent: the tool call could not be checked (" + err.Error() + ")"
 	}
-	if p.ToolName != "Bash" {
+	cmd, shell, err := shellCommand(p)
+	if !shell {
 		return false, ""
 	}
-	var in struct {
-		Command string `json:"command"`
-	}
-	if err := json.Unmarshal(p.ToolInput, &in); err != nil {
+	if err != nil {
 		return true, "read-only/planning agent: the shell command could not be read (" + err.Error() + ")"
 	}
-	if pub := shellmatch.MatchPublishCommand(in.Command); pub != "" {
+	if pub := shellmatch.MatchPublishCommand(cmd); pub != "" {
 		return true, fmt.Sprintf("read-only/planning agent may not run %q", pub)
 	}
 	return false, ""
 }
 
-// EvaluatePatternKill checks a Claude PreToolUse payload for a kill by pattern (`pkill`, `killall`, `kill $(pgrep …)`),
-// which every agent is refused, not only a read-only one: it fails open, so a payload it can't read passes.
+// EvaluatePatternKill checks a Claude PreToolUse payload's shell call (shellCommand) for a kill by pattern (`pkill`,
+// `killall`, `kill $(pgrep …)`), which every agent is refused, not only a read-only one: it fails open, so a payload
+// it can't read passes.
 func EvaluatePatternKill(raw []byte) (bool, string) {
 	var p payload
-	if json.Unmarshal(raw, &p) != nil || p.ToolName != "Bash" {
+	if json.Unmarshal(raw, &p) != nil {
 		return false, ""
 	}
-	var in struct {
-		Command string `json:"command"`
-	}
-	if json.Unmarshal(p.ToolInput, &in) != nil {
+	cmd, shell, err := shellCommand(p)
+	if err != nil || !shell {
 		return false, ""
 	}
-	if what := shellmatch.MatchPatternKill(in.Command); what != "" {
+	if what := shellmatch.MatchPatternKill(cmd); what != "" {
 		return true, shellmatch.KillAdvice(what)
 	}
 	return false, ""

@@ -279,6 +279,10 @@ func (d *Daemon) agentGuidanceCaller(r store.Reader, me *v1.Agent, write bool) (
 		if write && !paid {
 			return gcaller{}, denied("an agent on a free model may not change guidance: ask the user, or a lead on a paid model")
 		}
+		if write && d.recordingRun(store.Reader{}, me.RunId) {
+			return gcaller{}, denied("an agent opened on a recording may not change guidance (its transcript is anyone's speech): " +
+				"give the user the `mesh guidance set …` command to run")
+		}
 		return gcaller{agent: me, private: paid, by: by}, nil
 	case v1.AgentRole_AGENT_ROLE_ASKER:
 		if write {

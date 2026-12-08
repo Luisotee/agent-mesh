@@ -728,6 +728,9 @@ func relFrom(cwd, d string) (string, bool) {
 // Not listed on purpose: `sed` (`w` and `e` write and run inside the script), `xargs`, `env`, `sh`, `rm`, `mv`,
 // `cp`, `tee`, `git -C`, `git branch` that is not a `--list`, `git fetch`, and a command with a leading
 // `VAR=value` (its text starts with the variable, which no allow matches).
+//
+// Allowed on purpose, and not a fence: the test runners (`go test`, `pnpm test`, `uvx pytest`) run the worktree's own
+// code, a PR head's included, as the user (SECURITY.md, "What the guards promise"). awk's program files are not.
 var readOnlyBash = func() []orderedKV {
 	var p []orderedKV
 	add := func(act string, pats ...string) {
@@ -754,6 +757,10 @@ var readOnlyBash = func() []orderedKV {
 	add("deny", "*>*", "*-exec*", "*toolexec*", "*--output*",
 		"find *-delete*", "find *-ok*", "find *-fprint*", "find *-fls*",
 		"awk *system*", "awk *getline*", "awk *|*", "awk *-i *", "awk *-l *",
+		// A program awk reads from a file (a PR head's `x.awk`) or includes runs what the command line doesn't show.
+		"awk -f*", "awk * -f*", "awk --file*", "awk * --file*", "awk -E*", "awk * -E*", "awk --exec*", "awk * --exec*",
+		"awk -i*", "awk * -i*", "awk --include*", "awk * --include*", "awk -l*", "awk * -l*", "awk --load*", "awk * --load*",
+		"awk *@include*", "awk *@load*",
 		"sort *-o*", "sort *--compress-program*",
 		"rg *--pre=*", "rg *--pre *", "rg *--hostname-bin*",
 		"git grep*-O*", "git grep*--open-files-in-pager*",

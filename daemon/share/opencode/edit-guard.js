@@ -6,8 +6,8 @@
 //
 // The command is read with a small quote-aware scan: a `>` or a `cd` inside a quoted string is text, a redirect glued
 // to a word (`cmd>file`) counts, and a quoted target (`> "$D/x"`) or `cd` argument is read whole. A relative target is
-// resolved against the `cd`s before it in the same command; a `cd` whose target can't be read (a variable, a substitution,
-// `cd -`) leaves the base unknown, and a relative redirect after it is refused rather than assumed to be in the
+// resolved against the bash tool's `workdir` (the worktree when it has none) and the `cd`s and `pushd`s before it in the
+// same command; a `cd` whose target can't be read (a variable, a substitution, `cd -`, a `popd`) leaves the base unknown, and a relative redirect after it is refused rather than assumed to be in the
 // worktree. A path a variable spells in the target itself is left alone, and a command that writes through a tool the
 // guard does not read (a script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a
 // determined agent (as the kill guard is). A read-only or planning agent loads readonly-guard.js instead, which
@@ -172,11 +172,20 @@ const stripWrappers = (w) => {
 }
 // CD_FLAGS are the flags of `cd` (`-` is its target, the previous directory, not a flag).
 const CD_FLAGS = /^-[LPe@]+$/
-// stepDir is the directory after a simple command, which only a `cd` changes: its target resolved against the
+// stepDir is the directory after a simple command, which a `cd` or a `pushd` changes: its target resolved against the
 // directory before it, and whether that is known (a variable, a substitution, `cd -` and `~user` leave it unknown, and a
-// relative path is then not judged). A bare `cd` goes to HOME.
+// relative path is then not judged). A bare `cd` goes to HOME. A `popd`, and a `pushd` with no directory or a stack
+// index (`+1`), go back to a directory the guard didn't keep: unknown.
 const stepDir = (w, dir, known) => {
-  if (!w.length || w[0].text !== "cd") return { dir, known }
+  if (!w.length) return { dir, known }
+  if (w[0].text === "popd") return { dir, known: false }
+  if (w[0].text === "pushd") {
+    const t = w.slice(1).find((a) => a.text !== "-n" && a.text !== "--")
+    if (!t || /^[+-][0-9]*$/.test(t.text)) return { dir, known: false }
+    const next = resolveIn(t, dir, known)
+    return next ? { dir: next, known: true } : { dir, known: false }
+  }
+  if (w[0].text !== "cd") return { dir, known }
   let t
   let ddash = false
   for (const a of w.slice(1)) {
@@ -345,9 +354,13 @@ export const EditGuard = async (ctx) => ({
     const command = String(output.args?.command ?? "")
     const cwd = ctx?.directory || process.cwd()
     const allow = [cwd, process.env.AGENT_MESH_RUN_DIR, ...scratch()].filter(Boolean)
+    // The bash tool's `workdir` is where the command runs (a relative one against the worktree): every path and `cd` is
+    // read from there, as the shell does.
+    const wd = output.args?.workdir ? String(output.args.workdir) : ""
+    const start = wd ? norm(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd
     const repo = process.env.AGENT_MESH_REPO
     if (repo?.startsWith("/") && norm(repo) !== "/") {
-      const hit = repoWrite(command, cwd, norm(repo), allow)
+      const hit = repoWrite(command, start, norm(repo), allow)
       if (hit) {
         throw new Error(
           "agent-mesh: refused, this command writes the repo's main checkout (" +
@@ -359,7 +372,7 @@ export const EditGuard = async (ctx) => ({
       }
     }
     // Each redirect is resolved against the directory in effect where it stands: the `cd`s before it in the line.
-    walk(command, cwd, (seg, _w, dir, ok) => {
+    walk(command, start, (seg, _w, dir, ok) => {
       for (const target of redirects(seg)) {
         // A descriptor, a discarded path, or one a variable or a command substitution spells: not resolvable here.
         if (!target || target === "-" || target.startsWith("&") || target.includes("$") || target.includes("`")) continue
