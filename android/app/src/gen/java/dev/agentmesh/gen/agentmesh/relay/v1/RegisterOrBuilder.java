@@ -70,4 +70,24 @@ public interface RegisterOrBuilder extends
    * <code>repeated .agentmesh.relay.v1.ClientToken client_tokens = 5 [json_name = "clientTokens"];</code>
    */
   int getClientTokensCount();
+
+  /**
+   * <pre>
+   * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+   * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+   * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+   * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1&#92;0" + host_id +
+   * "&#92;0" + nonce), the nonce as the raw bytes the header encodes.
+   * </pre>
+   *
+   * <code>bytes daemon_spki = 6 [json_name = "daemonSpki"];</code>
+   * @return The daemonSpki.
+   */
+  com.google.protobuf.ByteString getDaemonSpki();
+
+  /**
+   * <code>bytes proof = 7 [json_name = "proof"];</code>
+   * @return The proof.
+   */
+  com.google.protobuf.ByteString getProof();
 }

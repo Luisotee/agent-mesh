@@ -1,6 +1,13 @@
-/** What the app needs of an updater (`electron-updater`'s `autoUpdater`): look for a newer release and download it. */
+/**
+ * What the app needs of an updater (`electron-updater`'s `autoUpdater`): look for a newer release, download it, and
+ * install it when told. `autoInstallOnAppQuit` is turned off so it never installs by itself; `installerPath` (its
+ * downloaded file) is read to install only the file that was verified.
+ */
 export interface Updater {
   checkForUpdates(): Promise<{ downloadPromise?: Promise<unknown> | null; updateInfo?: { version?: string } } | null | undefined>
+  autoInstallOnAppQuit?: boolean
+  readonly installerPath?: string | null
+  install?(isSilent?: boolean, isForceRunAfter?: boolean): boolean
 }
 
 export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
@@ -25,8 +32,13 @@ export function canSelfUpdate(platform: string, env: { APPIMAGE?: string }, nsis
  * Looks for a newer release now and then every few hours, in an installed app only: a dev or test run (not packaged, or
  * with a user-data dir of its own) must never fetch an update or touch the user's real install. A failed check or
  * download (offline, no release yet, a release missing this platform's installer) is logged and nothing more: every
- * promise the updater hands back is awaited here, because one left alone would crash the main process. `notify` says
- * a download is ready (it installs when the app quits). Returns how to stop.
+ * promise the updater hands back is awaited here, because one left alone would crash the main process.
+ *
+ * electron-updater checks a download only against the sha512 in `latest.yml`, which sits in the same GitHub release, so
+ * it never installs by itself here: `verify` (the release's minisign signature, `releasesig.ts`) must pass for the
+ * downloaded file first. Only then is it installed when the app quits (`onQuit`, as electron-updater's own handler
+ * does) and `notify` says it is ready. A failed verification is logged, quietly, and the next check tries again.
+ * Returns how to stop.
  */
 export function startUpdates(o: {
   packaged: boolean
@@ -38,12 +50,21 @@ export function startUpdates(o: {
   load: () => Promise<Updater>
   log: (m: string) => void
   notify?: (version: string) => void
+  /** Throws unless files (what was downloaded) are this version's signed installer; returns its SHA-256 (hex). */
+  verify: (version: string, files: string[]) => Promise<string>
+  /** Whether file still has this SHA-256 (hex), read at quit, synchronously. */
+  unchanged: (file: string, sha256: string) => boolean
+  /** Runs fn once as the app quits, with its exit code (Electron's `quit` event). */
+  onQuit: (fn: (exitCode: number) => void) => void
   everyMs?: number
 }): () => void {
   if (!o.packaged || o.isolated || !canSelfUpdate(o.platform, o.env, o.nsis)) return () => {}
   let stopped = false
   let checking = false
   let told: string | undefined
+  // The file that passed verification, and the updater that downloaded it: what the quit handler may install.
+  let verified: { updater: Updater; file: string; sha256: string } | undefined
+  let armed = false
   const check = async () => {
     // A slow check or download is not started over by the next tick.
     if (checking) return
@@ -51,12 +72,28 @@ export function startUpdates(o: {
     try {
       const updater = await o.load()
       if (stopped) return
+      updater.autoInstallOnAppQuit = false
       const found = await updater.checkForUpdates()
       if (found?.downloadPromise) {
-        await found.downloadPromise
+        // A verified file stays installable while a later check runs (a failed re-check, offline say, doesn't
+        // undo it): the quit handler installs it only if it is still the downloaded file, with the same bytes.
+        const got = await found.downloadPromise
         if (stopped) return
-        // A later check finds the same cached download again: say it once (a download with no version too).
+        const files = Array.isArray(got) ? got.filter((f): f is string => typeof f === 'string') : []
         const version = found.updateInfo?.version ?? ''
+        const sha256 = await o.verify(version, files)
+        if (stopped) return
+        verified = { updater, file: files[0]!, sha256 }
+        if (!armed) {
+          armed = true
+          o.onQuit((code) => {
+            const v = verified
+            // electron-updater's own rule: install on a clean quit only, and only the file that was verified.
+            if (code !== 0 || !v || v.updater.installerPath !== v.file || !o.unchanged(v.file, v.sha256)) return
+            v.updater.install?.(true, false)
+          })
+        }
+        // A later check finds the same cached download again: say it once.
         if (version !== told) o.notify?.(version)
         told = version
       }

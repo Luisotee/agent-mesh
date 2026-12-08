@@ -32,7 +32,35 @@ fun interface PairingClients {
  * disk) means the host must make a new one, and the message says so.
  */
 class PairingFlow(private val repo: HostRepository, private val clients: PairingClients = PairingClients.Default) {
+    /** The saved host this code is for: by the daemon's id, or (a host added by hand has none yet) by an address the code also names. */
+    fun existingFor(payload: PairingPayload): Host? {
+        val routes = payload.routes()
+        return repo.hosts.value.firstOrNull { it.daemonId == payload.hostId }
+            ?: repo.hosts.value.firstOrNull { h -> h.daemonId == null && h.routes.any { r -> routes.any { sameRoute(r, it, payload.hostId) } } }
+    }
+
+    /**
+     * Why this code may not change a saved host, or null when it may. Anyone can make a link that names a paired host's
+     * id (it is no secret) with a certificate of their own; a host keeps its certificate for life (meshd refuses to start
+     * rather than make a new one), so a code for a saved host must name a certificate that host is already pinned to.
+     * Otherwise pairing would replace the host's device token and add or re-pin routes to whoever made the link.
+     */
+    fun conflict(payload: PairingPayload): String? {
+        val existing = existingFor(payload) ?: return null
+        val pins = existing.routes.mapNotNull { r ->
+            when (r) { is Route.Direct -> r.pinSha256; is Route.Relay -> r.pinSha256 }?.takeIf { it.isNotBlank() }?.let(Fingerprint::normalize)
+        }.toSet()
+        if (Fingerprint.normalize(payload.pinSha256) in pins) return null
+        return if (pins.isEmpty()) {
+            "This code names ${existing.name}, a host you added without a pinned certificate, so the app can't tell that the code came from it. Remove ${existing.name} in Hosts first if you want to pair it with this code."
+        } else {
+            "This code names ${existing.name}, a host you already paired, but with a different certificate. A host keeps its certificate for life, so this code didn't come from it. If that host really was set up again, remove it in Hosts first, then pair."
+        }
+    }
+
     suspend fun pair(payload: PairingPayload, deviceName: String): Host {
+        // Before the redeem: a refused code is not spent, and nothing is saved.
+        conflict(payload)?.let { throw PairingException(it) }
         val routes = payload.routes()
         val failures = mutableListOf<String>()
         var redeemed: dev.agentmesh.android.net.Redeemed? = null
@@ -63,10 +91,11 @@ class PairingFlow(private val repo: HostRepository, private val clients: Pairing
             throw PairingException("The host that answered isn't the one in the code (the code was used up: make a new one).")
         }
         val name = payload.hostName.ifEmpty { got.hostName }.ifEmpty { "Host" }
+        // The saved hosts may have changed during the call: the code must still agree with the one it would change.
+        conflict(payload)?.let { throw PairingException("$it The code was used up: make a new one.") }
         return try {
-            // The same host: by the daemon's id, or (a host added by hand has none yet) by an address the code also names.
-            val existing = repo.hosts.value.firstOrNull { it.daemonId == got.hostId }
-                ?: repo.hosts.value.firstOrNull { h -> h.daemonId == null && h.routes.any { r -> routes.any { sameRoute(r, it, got.hostId) } } }
+            // got.hostId and the pin equal the code's (checked above), so this is the host conflict() just accepted.
+            val existing = existingFor(payload)
             if (existing != null) {
                 // The same host paired again (a revoked device, a new relay): its entry gets the new routes and token.
                 repo.update(existing.id, existing.name, mergeRoutes(existing.routes, routes), got.deviceToken)
