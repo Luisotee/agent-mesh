@@ -372,11 +372,15 @@ func withoutDataHeredocs(cmd string) string {
 // neverForward says why a prompt is never passed to the root, or "": the outward actions PROTOCOL's rule 11
 // keeps for the user (a push, a merge or another write to the remote, a deploy or a publish) and a file write
 // outside the agent's worktree (its run's own dir, where its reports, plans and notes go, is not outside). Those prompts stay on the agent's screen for the person there, whatever the
-// root might answer. The tool is Claude's (`Bash`, `Edit`) or OpenCode's permission name (`bash`, `edit`, `write`,
-// `patch`, `external_directory`); an OpenCode path permission's summary is its paths, one to a line, and each is checked.
+// root might answer. The tool is Claude's (a shell tool of `claude.ShellTools`: `Bash`, `Monitor`; `Edit`) or
+// OpenCode's permission name (`bash`, `edit`, `write`, `patch`, `external_directory`); an OpenCode path permission's
+// summary is its paths, one to a line, and each is checked.
 func neverForward(worktree, runDir, tool, summary string) string {
+	if claude.ShellTools[tool] {
+		tool = "bash"
+	}
 	switch tool {
-	case "Bash", "bash":
+	case "bash":
 		if pub := shellmatch.MatchPublishCommand(summary); pub != "" {
 			return pub
 		}

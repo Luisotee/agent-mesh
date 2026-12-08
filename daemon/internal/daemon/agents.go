@@ -153,6 +153,34 @@ var inheritedEnv = []string{"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", 
 // so read-only free reviewers of an untrusted PR never receive third-party provider secrets.
 var opencodeInheritedEnv = []string{"OPENAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY"}
 
+// providerEnv are the entries of inheritedEnv that log in to, or point at, a model provider (Anthropic, Bedrock,
+// Vertex, Gemini, AWS): withheld from a session whose model is served by OpenCode's own provider (withholdsProviderEnv).
+var providerEnv = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+	"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "ANTHROPIC_VERTEX_PROJECT_ID", "CLOUD_ML_REGION",
+	"GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_API_KEY", "GOOGLE_API_KEY", "AWS_PROFILE", "AWS_REGION",
+	"AWS_DEFAULT_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"}
+
+// withholdsProviderEnv says whether a session on this CLI and model gets none of providerEnv: an OpenCode one on an
+// `opencode/*` model (OpenCode's own provider, the free models among them) or on an OpenCode Go model, and a Claude one
+// on a Go model (claudeGoEnv gives it the Go key). Their model never needs the user's Anthropic, Google or AWS
+// credentials, and a free model's provider must not see them (a free reviewer of an untrusted PR can print its env).
+func withholdsProviderEnv(kind, model string) bool {
+	return kind == opencode.Kind && strings.HasPrefix(model, "opencode/") || goModel(kind, model)
+}
+
+// withholdProviderEnv deletes providerEnv from env when withholdsProviderEnv holds, except what the user passed on
+// purpose with `--agent-env` (keep).
+func withholdProviderEnv(env map[string]string, kind, model string, keep map[string]string) {
+	if !withholdsProviderEnv(kind, model) {
+		return
+	}
+	for _, k := range providerEnv {
+		if _, ok := keep[k]; !ok {
+			delete(env, k)
+		}
+	}
+}
+
 type ticket struct {
 	agentID    string
 	shellID    string // a project shell's terminal (agentID is empty)
@@ -1064,6 +1092,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.knowledgeHolder(d.readOrZero(context.Background()), a) && !d.keepsSSHAgent() {
 		delete(env, "SSH_AUTH_SOCK")
 	}
+	withholdProviderEnv(env, a.Kind, a.Model, nil) // before the `--agent-env` extras, which are added below
 	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") {
 		for _, k := range opencodeInheritedEnv {
 			if v, ok := os.LookupEnv(k); ok {

@@ -1138,6 +1138,10 @@ func scanDevice(sc interface{ Scan(...any) error }) (*v1.Device, error) {
 
 // ── meta ──
 
+// Zero reports whether r is the zero Reader (`store.Reader{}`), which some callers pass for "no reader at hand": it
+// can read nothing.
+func (r Reader) Zero() bool { return r.q == nil }
+
 // Meta reads a value of the meta table.
 func (r Reader) Meta(key string) (string, error) {
 	var v string
