@@ -6,12 +6,15 @@
 //
 // The command is read with a small quote-aware scan: a `>` or a `cd` inside a quoted string is text, a redirect glued
 // to a word (`cmd>file`) counts, and a quoted target (`> "$D/x"`) or `cd` argument is read whole. A relative target is
-// resolved against the `cd`s before it in the same command; a `cd` whose target can't be read (a variable, a substitution,
-// `cd -`) leaves the base unknown, and a relative redirect after it is refused rather than assumed to be in the
-// worktree. A path a variable spells in the target itself is left alone, and a command that writes through a tool the
-// guard does not read (a script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a
-// determined agent (as the kill guard is). A read-only or planning agent loads readonly-guard.js instead, which
-// refuses every redirect.
+// resolved against the bash tool's `workdir` (the worktree when it has none) and the `cd`s and `pushd`s before it in the
+// same command; a `cd` whose target can't be read (a variable, a substitution, `cd -`, a `popd`) leaves the base
+// unknown, and a relative redirect after it is refused rather than assumed to be in the worktree. A path a variable
+// spells in the target itself is left alone, and a command that writes through a tool the guard does not read (a
+// script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a determined agent (as the kill
+// guard is). A redirect's target and a path a write names are judged where their links lead (a link a PR head
+// committed), but a `cd` through a link and then `..` is read as text. A read-only or planning agent loads
+// readonly-guard.js instead, which refuses every redirect.
+import { lstatSync, readlinkSync } from "node:fs"
 const under = (p, dir) => {
   if (!dir) return false
   const d = dir.replace(/\/+$/, "")
@@ -95,6 +98,83 @@ const scratch = () => {
   if (tmp.startsWith("/") && norm(tmp) !== "/" && (!home || norm(tmp) !== norm(home))) dirs.push(tmp)
   return dirs.concat(["/tmp", "/var/tmp"])
 }
+// real is a path with its links resolved: the part that exists resolved link by link, the rest kept as text,
+// so a link in the worktree (one a PR head committed) is judged where it leads. It takes the path as written.
+const real = (p, depth = 0) => {
+  // Part by part, as the kernel walks it: node's and Bun's `realpathSync` (`.native` too) collapse a `..` as text first.
+  const segs = p.split("/")
+  let cur = "/"
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i]
+    if (!s || s === ".") continue
+    if (s === "..") {
+      cur = cur.slice(0, cur.lastIndexOf("/")) || "/"
+      continue
+    }
+    const next = cur === "/" ? "/" + s : cur + "/" + s
+    let st
+    try {
+      st = lstatSync(next)
+    } catch {
+      return norm(next + "/" + segs.slice(i + 1).join("/")) // the rest doesn't exist: kept as text
+    }
+    if (st.isSymbolicLink() && depth < 40) {
+      const t = readlinkSync(next)
+      cur = real(t.startsWith("/") ? t : cur + "/" + t, depth + 1)
+    } else cur = next
+  }
+  return cur
+}
+// braces expands a word's brace expressions as bash does (`a{b,c}d`, nested, `{1..3}`, `{a..e}`), every result a word;
+// null when there would be more than BRACE_CAP of them (the caller refuses). A `{` after `$` (`${VAR}`) and a brace with
+// neither a top-level comma nor a sequence (`{print}`) stay as they are.
+const BRACE_CAP = 256
+const braces = (w) => {
+  const out = []
+  const go = (s) => {
+    if (out.length > BRACE_CAP) return
+    for (let i = s.indexOf("{"); i >= 0; i = s.indexOf("{", i + 1)) {
+      if (i > 0 && s[i - 1] === "$") continue
+      let depth = 0
+      let j = i
+      const commas = []
+      for (; j < s.length; j++) {
+        if (s[j] === "{") depth++
+        else if (s[j] === "}" && --depth === 0) break
+        else if (s[j] === "," && depth === 1) commas.push(j)
+      }
+      if (j >= s.length) return void out.push(s) // no closing brace: the rest is text
+      const body = s.slice(i + 1, j)
+      let alts = null
+      if (commas.length) {
+        alts = []
+        let from = i + 1
+        for (const c of commas) {
+          alts.push(s.slice(from, c))
+          from = c + 1
+        }
+        alts.push(s.slice(from, j))
+      } else {
+        const m = body.match(/^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(?:\.\.(-?\d+))?$/)
+        if (m) {
+          const num = /\d/.test(m[1])
+          const a = num ? Number(m[1]) : m[1].charCodeAt(0)
+          const b = num ? Number(m[2]) : m[2].charCodeAt(0)
+          const step = Math.max(1, Math.abs(Number(m[3] || 1)))
+          if (Math.abs(b - a) / step > BRACE_CAP) return void (out.length = BRACE_CAP + 1)
+          alts = []
+          for (let k = a; a <= b ? k <= b : k >= b; k += a <= b ? step : -step) alts.push(num ? String(k) : String.fromCharCode(k))
+        }
+      }
+      if (!alts) continue // `{print}`: text, look for the next brace
+      for (const alt of alts) go(s.slice(0, i) + alt + s.slice(j + 1))
+      return
+    }
+    out.push(s)
+  }
+  go(w)
+  return out.length > BRACE_CAP ? null : out
+}
 const devices = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/stdin", "/dev/tty", "/dev/fd"]
 
 // words splits one simple command into its shell words, quotes removed; `dyn` marks a word a variable or a command
@@ -172,11 +252,20 @@ const stripWrappers = (w) => {
 }
 // CD_FLAGS are the flags of `cd` (`-` is its target, the previous directory, not a flag).
 const CD_FLAGS = /^-[LPe@]+$/
-// stepDir is the directory after a simple command, which only a `cd` changes: its target resolved against the
+// stepDir is the directory after a simple command, which a `cd` or a `pushd` changes: its target resolved against the
 // directory before it, and whether that is known (a variable, a substitution, `cd -` and `~user` leave it unknown, and a
-// relative path is then not judged). A bare `cd` goes to HOME.
+// relative path is then not judged). A bare `cd` goes to HOME. A `popd`, and a `pushd` with no directory or a stack
+// index (`+1`), go back to a directory the guard didn't keep: unknown.
 const stepDir = (w, dir, known) => {
-  if (!w.length || w[0].text !== "cd") return { dir, known }
+  if (!w.length) return { dir, known }
+  if (w[0].text === "popd") return { dir, known: false }
+  if (w[0].text === "pushd") {
+    const t = w.slice(1).find((a) => a.text !== "-n" && a.text !== "--")
+    if (!t || /^[+-][0-9]*$/.test(t.text)) return { dir, known: false }
+    const next = resolveIn(t, dir, known)
+    return next ? { dir: next, known: true } : { dir, known: false }
+  }
+  if (w[0].text !== "cd") return { dir, known }
   let t
   let ddash = false
   for (const a of w.slice(1)) {
@@ -205,7 +294,13 @@ const walk = (command, cwd, visit) => {
     else if (tok.kind === "pop") {
       if (stack.length) ({ dir, known } = stack.pop())
     } else {
-      const w = stripWrappers(words(tok.text))
+      // Each word as bash expands its braces (`rm <repo>/{a,b}`); too many to judge is a word the guard can't read.
+      const w = stripWrappers(
+        words(tok.text).flatMap((x) => {
+          const each = braces(x.text)
+          return each ? each.map((t) => ({ text: t, dyn: x.dyn })) : [{ text: x.text, dyn: true }]
+        }),
+      )
       const r = visit(tok.text, w, dir, known)
       if (r) return r
       ;({ dir, known } = stepDir(w, dir, known))
@@ -219,6 +314,14 @@ const resolveIn = (w, base, baseKnown) => {
   const t = expand(w.text)
   if (t.startsWith("/")) return norm(t)
   return baseKnown ? norm(base + "/" + t) : ""
+}
+// resolveRaw is resolveIn without the textual `..` collapse: the path a write names, as written, for real() to follow
+// link by link (`link/../x` is `x` beside where the link leads, as the kernel opens it).
+const resolveRaw = (w, base, baseKnown) => {
+  if (w.dyn || !w.text || w.text === "-" || (w.text.startsWith("~") && w.text !== "~" && !w.text.startsWith("~/"))) return ""
+  const t = expand(w.text)
+  if (t.startsWith("/")) return t
+  return baseKnown ? base + "/" + t : ""
 }
 // Every git subcommand that changes the working tree, the index or the branch the checkout is on.
 const GIT_WRITES = new Set([
@@ -258,8 +361,25 @@ const targetDir = (args) => {
 // `dir` follows the `cd`s in order (a subshell's end undoes its own); a path or a directory the guard can't resolve (a
 // variable, `cd -`) is not judged.
 const repoWrite = (command, cwd, repo, allow) => {
-  const resolve = resolveIn
-  const inRepo = (path) => path && under(path, repo) && !allow.some((d) => under(path, d))
+  const resolve = resolveRaw // inRepo follows the links (real)
+  const inRepo = (path) => {
+    if (!path) return false
+    const r = real(path)
+    return under(r, repo) && !allow.some((d) => under(r, d))
+  }
+  // inRepoEntry judges the entry a path names, not where it leads: `rm`, `unlink` and a `mv` source act on a link
+  // itself, so only its folder is resolved (removing the worktree's link to a file of the checkout is no write there).
+  const inRepoEntry = (path) => {
+    if (!path) return false
+    if (path.endsWith("/")) return inRepo(path) // `rm -r link/` goes through the link
+    const t = path
+    const i = t.lastIndexOf("/")
+    const leaf = t.slice(i + 1)
+    if (i < 0 || leaf === "" || leaf === "." || leaf === "..") return inRepo(path)
+    const r = norm(real(t.slice(0, i) || "/") + "/" + leaf)
+    return under(r, repo) && !allow.some((d) => under(r, d))
+  }
+  const ENTRY_OPS = new Set(["rm", "unlink", "mv"])
   return walk(command, cwd, (_seg, w, dir, known) => {
     if (!w.length) return ""
     const cmd = w[0].text.split("/").pop()
@@ -323,7 +443,13 @@ const repoWrite = (command, cwd, repo, allow) => {
     } else if (ALL_ARGS_WRITTEN.has(cmd)) {
       // `chmod MODE path…` and `chown OWNER path…` name their first word no path (unless a `--reference` stands for it).
       const paths = (cmd === "chmod" || cmd === "chown") && plain.length >= 2 && !flag(/^--reference(=|$)/) ? plain.slice(1) : plain
-      hit = paths.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+      if (ENTRY_OPS.has(cmd)) {
+        // A source is the entry itself; `mv`'s last word (when no `-t`) is where it goes, judged where it leads.
+        const dest = cmd === "mv" && !targetDir(args) && paths.length > 1 ? paths[paths.length - 1] : undefined
+        const srcs = dest ? paths.slice(0, -1) : paths
+        hit = srcs.map((a) => resolve(a, dir, known)).find(inRepoEntry) || ""
+        if (!hit && dest) hit = [resolve(dest, dir, known)].find(inRepo) || ""
+      } else hit = paths.map((a) => resolve(a, dir, known)).find(inRepo) || ""
       // `mv -t DIR a b` moves into DIR, which the words after the flags never name.
       const t = cmd === "mv" ? targetDir(args) : undefined
       if (!hit && t) hit = [resolve(t, dir, known)].find(inRepo) || ""
@@ -344,10 +470,14 @@ export const EditGuard = async (ctx) => ({
     if (input.tool !== "bash") return
     const command = String(output.args?.command ?? "")
     const cwd = ctx?.directory || process.cwd()
-    const allow = [cwd, process.env.AGENT_MESH_RUN_DIR, ...scratch()].filter(Boolean)
+    const allow = [cwd, process.env.AGENT_MESH_RUN_DIR, ...scratch()].filter(Boolean).map((d) => real(norm(d)))
+    // The bash tool's `workdir` is where the command runs (a relative one against the worktree): every path and `cd` is
+    // read from there, as the shell does.
+    const wd = output.args?.workdir ? String(output.args.workdir) : ""
+    const start = wd ? real(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd // where it leads, a link then `..` included
     const repo = process.env.AGENT_MESH_REPO
     if (repo?.startsWith("/") && norm(repo) !== "/") {
-      const hit = repoWrite(command, cwd, norm(repo), allow)
+      const hit = repoWrite(command, start, real(norm(repo)), allow)
       if (hit) {
         throw new Error(
           "agent-mesh: refused, this command writes the repo's main checkout (" +
@@ -359,7 +489,7 @@ export const EditGuard = async (ctx) => ({
       }
     }
     // Each redirect is resolved against the directory in effect where it stands: the `cd`s before it in the line.
-    walk(command, cwd, (seg, _w, dir, ok) => {
+    walk(command, start, (seg, _w, dir, ok) => {
       for (const target of redirects(seg)) {
         // A descriptor, a discarded path, or one a variable or a command substitution spells: not resolvable here.
         if (!target || target === "-" || target.startsWith("&") || target.includes("$") || target.includes("`")) continue
@@ -376,8 +506,8 @@ export const EditGuard = async (ctx) => ({
           }
           path = dir + "/" + path
         }
-        path = norm(path)
-        if (devices.some((d) => under(path, d))) continue
+        if (devices.some((d) => under(norm(path), d))) continue
+        path = real(path) // where it leads, as written: a link (and a `..` after it) is followed as the shell does
         if (allow.some((d) => under(path, d))) continue
         throw refuse(target)
       }

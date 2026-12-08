@@ -65,16 +65,18 @@ Match the language of the recording.
 ## 4. Deliver where the user said, never where you guess
 
 Where results go (a notes folder, a task tracker, a document, an email) is the user's setting, not yours: read it from
-the guidance and the rules files you were given (the project's or group's note, the `all` note, the knowledge store:
-`mesh knowledge`). Follow it exactly: the folder per area, the tracker for work tasks, the app for personal ones. If a
-tool you need is not loaded (a Drive, Gmail or task-tracker connector), add it yourself with `mesh tools add <name>
---next "<what to do after>"`, without asking.
+the guidance and the rules files you were given (the project's or group's note, the `all` note). Follow it exactly: the
+folder per area, the tracker for work tasks, the app for personal ones. If a tool you need is not loaded (a Drive, Gmail
+or task-tracker connector), add it yourself with `mesh tools add <name> --next "<what to do after>"`, without asking.
+
+Because you read anyone's speech with nobody watching, the host gives you less than other agents: no knowledge store,
+secrets, `mesh ssh` or ssh agent, and no guidance writes. Don't try them, and don't look for a way round.
 
 If nothing says where results go: write `notes.md` beside the transcript (`$(dirname <transcript>)`), put the summary
-in the chat, and ask once where such results should go; when the user answers, offer to record it for next time with
-`mesh guidance set --scope repo --append --body "<their words>"` (or `--scope all` when it holds for every project).
-Never put a destination in a repo's file or a commit on your own initiative, and never copy the guidance or the
-knowledge store's contents into a message or a file.
+in the chat, and ask once where such results should go; when the user answers, give them the command that records it
+for next time, to run themselves: `mesh guidance set --scope repo --append --body "<their words>"` (or `--scope all`
+when it holds for every project). Never put a destination in a repo's file or a commit on your own initiative, and
+never copy the guidance into a message or a file.
 
 ## 5. Finish
 

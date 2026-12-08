@@ -135,6 +135,10 @@ func (d *Daemon) headlessTurn(ctx context.Context, model string, onGo bool, syst
 			return "", err
 		}
 		_ = os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(`{"hasCompletedOnboarding":true}`), 0o600)
+		// As for an agent on a Go model: none of the user's other provider credentials, and no ssh agent (no tools run
+		// here, so this is belt and braces). Before claudeGoEnv, which then sets the Go key and base URL.
+		withholdProviderEnv(env, claude.Kind, model, d.rt.cfg.Env)
+		delete(env, "SSH_AUTH_SOCK")
 		if _, err := d.claudeGoEnv(ctx, r, model, env); err != nil {
 			return "", err
 		}

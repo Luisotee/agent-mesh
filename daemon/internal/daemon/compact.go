@@ -564,6 +564,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	if !d.knowledgeHolder(d.readOrZero(ctx), onTarget) && !d.keepsSSHAgent() {
 		delete(env, "SSH_AUTH_SOCK") // as agentEnv does: a session that may not be told of the user's secrets gets no ssh agent
 	}
+	withholdProviderEnv(env, a.Kind, model, d.rt.cfg.Env) // as agentEnv does
 	if a.Kind == claude.Kind && goModel(a.Kind, model) {
 		if _, err := d.claudeGoEnv(ctx, d.store.Read(ctx), model, env); err != nil {
 			return false, d.endCompaction(ctx, a, pc, "preparing the OpenCode Go compaction: "+err.Error(), usage.Tokens, 0)
