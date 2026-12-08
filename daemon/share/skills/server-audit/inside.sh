@@ -19,7 +19,7 @@ configs=""
 while IFS= read -r p || [ -n "$p" ]; do
 	case "$p" in
 		'') continue ;;
-		*[!A-Za-z0-9/._-]*) printf 'inside.sh: left out (characters not allowed): %s\n' "$p" >&2 ;;
+		*[!A-Za-z0-9/._-]*) printf 'inside.sh: left out (characters not allowed): %s\n' "$(printf '%s' "$p" | tr -c '[:print:]' '?')" >&2 ;;
 		/*) configs="$configs $p" ;;
 		*) printf 'inside.sh: left out (not an absolute path): %s\n' "$p" >&2 ;;
 	esac
