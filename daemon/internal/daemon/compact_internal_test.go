@@ -51,13 +51,6 @@ func TestWantsFollowsTheThresholdsAndTheCache(t *testing.T) {
 	}
 }
 
-func TestNonzeroMinTreatsZeroAsOff(t *testing.T) {
-	t.Parallel()
-	if nonzeroMin(300, 200) != 200 || nonzeroMin(0, 200) != 200 || nonzeroMin(300, 0) != 300 || nonzeroMin(0, 0) != 0 {
-		t.Fatal("nonzeroMin")
-	}
-}
-
 func TestHookTextCutsFromTheMiddleKeepingTheLastLine(t *testing.T) {
 	t.Parallel()
 	short := "agent-mesh reminder (resume): you are x.\nRun `mesh inbox` now."

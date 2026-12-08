@@ -79,7 +79,7 @@ func TestClaudeGoEnv(t *testing.T) {
 		"CLAUDE_CODE_MAX_CONTEXT_TOKENS":  "999999",
 		"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "999999",
 	}
-	window, err := d.claudeGoEnv(ctx, d.store.Read(ctx), canaryModel, env)
+	window, err := d.claudeGoEnv(ctx, d.store.Read(ctx), canaryModel, env, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestClaudeGoEnvLeavesAOneMillionWindowAlone(t *testing.T) {
 	d := goClaudeDaemon(t, true)
 	d.rt.openCode.windows = map[string]int{canaryModel: 1_000_000}
 	env := map[string]string{"CLAUDE_CODE_MAX_CONTEXT_TOKENS": "200000", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"}
-	window, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env)
+	window, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestClaudeGoEnvFallbacks(t *testing.T) {
 	settingString(t, d, "claude.go.window", "131072")
 	settingString(t, d, "claude.go.base_url", `"https://go.example/anthropic"`)
 	env := map[string]string{}
-	if _, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env); err != nil {
+	if _, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env, 0); err != nil {
 		t.Fatal(err)
 	}
 	if env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] != "131072" {
@@ -264,7 +264,7 @@ func TestClaudeGoEnvWarmsTheListingForItsWindow(t *testing.T) {
 			`{"cost":{"input":0.15,"output":0.6,"cache":{"read":0.003}},"limit":{"context":1000000}}` + "\n", nil
 	}
 	env := map[string]string{}
-	window, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env)
+	window, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestClaudeGoEnvDropsProviderRoutes(t *testing.T) {
 	for _, k := range claudeGoProviderVars {
 		env[k] = "inherited"
 	}
-	if _, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env); err != nil {
+	if _, err := d.claudeGoEnv(context.Background(), d.store.Read(context.Background()), canaryModel, env, 0); err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range claudeGoProviderVars {
