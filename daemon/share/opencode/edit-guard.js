@@ -7,10 +7,10 @@
 // The command is read with a small quote-aware scan: a `>` or a `cd` inside a quoted string is text, a redirect glued
 // to a word (`cmd>file`) counts, and a quoted target (`> "$D/x"`) or `cd` argument is read whole. A relative target is
 // resolved against the bash tool's `workdir` (the worktree when it has none) and the `cd`s and `pushd`s before it in the
-// same command; a `cd` whose target can't be read (a variable, a substitution, `cd -`, a `popd`) leaves the base unknown, and a relative redirect after it is refused rather than assumed to be in the
-// worktree. A path a variable spells in the target itself is left alone, and a command that writes through a tool the
-// guard does not read (a script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a
-// determined agent (as the kill guard is). A read-only or planning agent loads readonly-guard.js instead, which
+// same command; a `cd` whose target can't be read (a variable, a substitution, `cd -`, a `popd`) leaves the base
+// unknown, and a relative redirect after it is refused rather than assumed to be in the worktree. A path a variable
+// spells in the target itself is left alone, and a command that writes through a tool the guard does not read (a
+// script, `bash -c`, an interpreter) is not caught: a guard against a mistake, not a determined agent (as the kill guard is). A read-only or planning agent loads readonly-guard.js instead, which
 // refuses every redirect.
 const under = (p, dir) => {
   if (!dir) return false
