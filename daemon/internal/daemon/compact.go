@@ -24,8 +24,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// Compaction (docs/design.md §12): a conversation a resume, an approve or a follow-up round would re-read in full is
-// compacted first when it pays. The request (a PendingCompaction on the agent) fixes the thresholds; whatever runs
+// Compaction (docs/design.md §12, docs/cost-research/compaction.md): a conversation a cold resume, an approve onto
+// another model or a compacting reset would re-read in full is compacted first when it pays. The request (a PendingCompaction on the agent) fixes the thresholds; whatever runs
 // it measures the conversation then and decides. A stopped conversation is compacted headless, before its reopen;
 // a live Claude one by typing `/compact <focus>` at its quiet prompt, which the CLI's own hooks confirm
 // (PreCompact, then SessionStart of source compact). It is never a failure: whatever goes wrong, the agent goes
@@ -351,7 +351,7 @@ func (d *Daemon) compactStep(ctx context.Context, a *v1.Agent) (bool, error) {
 	}
 	if gone {
 		if a.PendingReopen == nil && pc.Why != "resume" {
-			// Asked for a live agent (approve, follow-up) whose process ended before it was typed: nothing reopens it
+			// Asked for a live agent (approve, reset) whose process ended before it was typed: nothing reopens it
 			// now, and a later resume asks for its own.
 			return false, d.endCompaction(ctx, a, pc, "", 0, 0)
 		}
