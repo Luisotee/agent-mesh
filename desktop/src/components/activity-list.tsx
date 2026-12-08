@@ -12,6 +12,7 @@ const KIND: Record<string, string> = {
   input: 'Needs you',
   plan: 'Plan',
   question: 'Question',
+  notify: 'Notification',
   report: 'Report',
   failed: 'Failed',
   exited: 'Exited',

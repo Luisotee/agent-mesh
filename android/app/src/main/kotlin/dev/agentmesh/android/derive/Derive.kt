@@ -312,6 +312,7 @@ fun messageLabel(type: MessageType): String = when (type) {
     MessageType.MESSAGE_TYPE_TASK -> "Task"
     MessageType.MESSAGE_TYPE_PLAN -> "Plan"
     MessageType.MESSAGE_TYPE_QUESTION -> "Question"
+    MessageType.MESSAGE_TYPE_NOTIFY -> "Notification"
     MessageType.MESSAGE_TYPE_ANSWER -> "Answer"
     MessageType.MESSAGE_TYPE_DONE -> "Report"
     MessageType.MESSAGE_TYPE_FAILED -> "Failed"

@@ -23,8 +23,9 @@ public interface SendMessageRequestOrBuilder extends
 
   /**
    * <pre>
-   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a run's lead only: a
-   * question, plan or info, stored in the run and never delivered to an agent; the user answers the lead).
+   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
+   * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+   * notify asks nothing. A worker may send only a notify to `user`).
    * </pre>
    *
    * <code>string to = 2 [json_name = "to"];</code>
@@ -33,8 +34,9 @@ public interface SendMessageRequestOrBuilder extends
   java.lang.String getTo();
   /**
    * <pre>
-   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a run's lead only: a
-   * question, plan or info, stored in the run and never delivered to an agent; the user answers the lead).
+   * An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
+   * notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+   * notify asks nothing. A worker may send only a notify to `user`).
    * </pre>
    *
    * <code>string to = 2 [json_name = "to"];</code>
