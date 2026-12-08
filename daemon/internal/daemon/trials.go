@@ -102,7 +102,7 @@ func (d *Daemon) trialArmsOf(r store.Reader, trial string) []int64 {
 func (d *Daemon) pickTrials(r store.Reader, a *v1.Agent, resume string) error {
 	inherited := map[string]*v1.TrialArm{}
 	if resume != "" {
-		prev, err := r.TrialEntries(time.Time{})
+		prev, err := r.TrialEntries(time.Unix(0, 0))
 		if err != nil {
 			return err
 		}
