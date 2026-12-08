@@ -93,13 +93,15 @@ if [[ -n "$sums" ]]; then
   command -v sha256sum >/dev/null || tool="shasum -a 256"
   base="$(basename "$archive")"
   # Only the archive being installed: --ignore-missing would skip it when the sums name another arch instead.
-  line="$(grep -F "  $base" "$sums" | head -1 || true)"
-  if [[ -z "$line" ]]; then
+  # The name field must equal this archive's name (a substring would also match `x.tar.gz` for `x.tar`), and the hash
+  # is taken of the file that gets extracted, not of whichever file the line names.
+  want="$(B="$base" awk '{ sub(/\r$/, ""); name = $0; if (sub(/^[^ ]+ [ *]/, "", name) && name == ENVIRON["B"]) { print tolower($1); exit } }' "$sums")"
+  if [[ -z "$want" ]]; then
     echo "install-release.sh: $sums has no line for $base: it does not vouch for this archive" >&2
     exit 1
   fi
-  printf '%s\n' "$line" > "$tmp/one.sum"
-  (cd "$dir" && $tool -c "$tmp/one.sum") || { echo "install-release.sh: the checksum does not match (corrupted or tampered archive)" >&2; exit 1; }
+  got="$($tool < "$archive" | awk '{print $1}')"
+  [[ "$got" == "$want" ]] || { echo "install-release.sh: the checksum does not match (corrupted or tampered archive)" >&2; exit 1; }
   echo "checksum: ok"
 elif [[ "$yes" == 1 ]]; then
   echo "warning: no SHA256SUMS: --yes accepts an unverified archive (a local test build)" >&2

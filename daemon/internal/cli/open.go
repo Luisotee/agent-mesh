@@ -60,12 +60,12 @@ func execOpen(res *v1.OpenAgentResponse, env Env) error {
 	}
 	name := openAgentLabel(res)
 	if res.Branch != "" {
-		fmt.Fprintf(env.Stderr, "Reopening %s (%s) on branch %s\n", name, res.GetAgent().GetKind(), res.Branch)
+		fmt.Fprintf(termSafe{env.Stderr}, "Reopening %s (%s) on branch %s\n", name, res.GetAgent().GetKind(), res.Branch)
 	} else {
-		fmt.Fprintf(env.Stderr, "Reopening %s (%s)\n", name, res.GetAgent().GetKind())
+		fmt.Fprintf(termSafe{env.Stderr}, "Reopening %s (%s)\n", name, res.GetAgent().GetKind())
 	}
 	for _, note := range res.Notes {
-		fmt.Fprintln(env.Stderr, note)
+		fmt.Fprintln(termSafe{env.Stderr}, note)
 	}
 	environFn := env.Environ
 	if environFn == nil {
@@ -186,7 +186,7 @@ func attachOpen(ctx context.Context, conn *client.Conn, res *v1.OpenAgentRespons
 		})
 	}
 
-	fmt.Fprintf(env.Stderr, "Attached to %s (Ctrl-] to detach)\n", name)
+	fmt.Fprintf(termSafe{env.Stderr}, "Attached to %s (Ctrl-] to detach)\n", name)
 	attachCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stream, err := attach(attachCtx, res.TerminalPath)
@@ -278,19 +278,19 @@ func attachOpen(ctx context.Context, conn *client.Conn, res *v1.OpenAgentRespons
 		if !errors.As(perr, &te) || redo == nil {
 			restore()
 			if errors.Is(perr, errDetached) {
-				fmt.Fprintln(env.Stderr, "\n[detached]")
+				fmt.Fprintln(termSafe{env.Stderr}, "\n[detached]")
 				return nil
 			}
 			return perr
 		}
 		// The daemon went away (an upgrade, a restart): the terminal stays raw and one status line says so, then
 		// the attach is retried until the daemon is back, a repaint at the current size redrawing the screen.
-		fmt.Fprint(env.Stderr, "\r\n[meshd went away, reconnecting… Ctrl-] to give up]\r\n")
+		fmt.Fprint(termSafe{env.Stderr}, "\r\n[meshd went away, reconnecting… Ctrl-] to give up]\r\n")
 		next, err := reconnect(attachCtx, redo, attach, stop, te)
 		if err != nil {
 			restore()
 			if errors.Is(err, errDetached) {
-				fmt.Fprintln(env.Stderr, "\n[detached]")
+				fmt.Fprintln(termSafe{env.Stderr}, "\n[detached]")
 				return nil
 			}
 			return err
@@ -381,14 +381,14 @@ func pumpOutput(ctx context.Context, stream *termclient.Stream, outFile *os.File
 			}
 		case *termv1.TermFrame_Exited:
 			restore()
-			fmt.Fprintf(env.Stderr, "\n[%s exited (%d)]\n", name, v.Exited.ExitCode)
+			fmt.Fprintf(termSafe{env.Stderr}, "\n[%s exited (%d)]\n", name, v.Exited.ExitCode)
 			return nil
 		case *termv1.TermFrame_Closing:
 			restore()
 			if v.Closing.Reason != "" {
-				fmt.Fprintf(env.Stderr, "\n[%s closed: %s]\n", name, v.Closing.Reason)
+				fmt.Fprintf(termSafe{env.Stderr}, "\n[%s closed: %s]\n", name, v.Closing.Reason)
 			} else {
-				fmt.Fprintf(env.Stderr, "\n[%s closed]\n", name)
+				fmt.Fprintf(termSafe{env.Stderr}, "\n[%s closed]\n", name)
 			}
 			return nil
 		}

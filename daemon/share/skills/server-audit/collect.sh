@@ -6,8 +6,8 @@
 # blocks as a second line of defence.
 #
 # Run it as root over ssh, the script on stdin (a root run is what the tools need; a non-root run skips them):
-#   ssh <host> 'sudo -n env AUDIT_CONFIGS="/path/a /path/b" sh -s' < collect.sh
-# AUDIT_CONFIGS: config files of the services the knowledge store names (paths without spaces; never keys or .env).
+#   sh inside.sh <file of config paths> ssh <host> > inside.txt
+# AUDIT_CONFIGS (set by inside.sh): config files of the services the knowledge store names; never keys or .env.
 #
 # Tools (each pinned by version and sha256, fetched from its release page; a failed download or hash is "not checked"):
 #   Lynis 3.1.7, Trivy 0.76.2 (rootfs and every running image), docker-bench-security (a pinned commit, when Docker runs).
@@ -58,6 +58,7 @@ redact() {
 		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*[[:space:]]*=[[:space:]]*)[^[:space:]]+#\1\3[redacted]#g' \
 		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*:[[:space:]]+)[^[:space:]]+#\1\3[redacted]#g' \
 		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*:)[^/[:space:]][^[:space:]]*#\1\3[redacted]#g' \
+		-e 's#\$(1|2[abxy]?|5|6|7|y|gy|apr1|argon2id|argon2i|argon2d)\$[A-Za-z0-9./+=$,]{16,}#[redacted hash]#g' \
 		-e 's#NOPAS%SWD#NOPASSWD#g' | awk '
 		/-----BEGIN [A-Z ]*PRIVATE KEY-----/ { print "[pem block redacted]"; if ($0 !~ /-----END/) pem = 1; next }
 		pem { if ($0 ~ /-----END [A-Z ]*PRIVATE KEY-----/) pem = 0; next }
@@ -250,20 +251,32 @@ containers() {
 	fi
 }
 
+# never_read PATH: a file whose content is a key, a password hash or a credential, by its full path.
+never_read() {
+	case "$1" in
+		/proc/*|/sys/*|/dev/*|*/secrets/*|*/.ssh/*|/root/.*|/home/*/.*) return 0 ;;
+	esac
+	case "${1##*/}" in
+		.env*|*.env|*.pem|*.key|id_*|ssh_host_*_key|shadow*|gshadow*|opasswd*|.pgpass|.netrc|*htpasswd*|*credentials*|*secret*|*password*|*passwd*|*token*|*apikey*|*api_key*|*api-key*|*.p12|*.pfx|*.jks|*.keystore) return 0 ;;
+	esac
+	return 1
+}
+
+# The name given and the file it resolves to are both checked: whoever can write a project's folder can make its
+# compose file a link to /etc/shadow, which root would follow.
 configs() {
 	section service-configs
 	if [ -z "${AUDIT_CONFIGS:-}" ]; then skip "AUDIT_CONFIGS is empty: no service config was named by the knowledge store"; return; fi
+	set -f # the names are split on spaces, never expanded as patterns
 	for f in $AUDIT_CONFIGS; do
-		case "$(basename "$f")" in
-			.env*|*.pem|*.key|id_*|shadow|*credentials*|*secret*) skip "$f: a key, .env or credentials file is never read"; continue ;;
-		esac
-		if [ -f "$f" ] && [ -r "$f" ]; then
-			printf -- '-- %s (mode %s)\n' "$f" "$(stat -c %a "$f" 2>/dev/null)"
-			grep -vE '^[[:space:]]*(#|$)' "$f" 2>/dev/null | head -n 200
-		else
-			skip "$f: not a readable file"
-		fi
+		real=$(readlink -f "$f" 2>/dev/null) || real=""
+		if [ -z "$real" ] || [ ! -f "$real" ] || [ ! -r "$real" ]; then skip "$f: not a readable file"; continue; fi
+		if never_read "$f" || never_read "$real"; then skip "$f: a key, .env, password or credentials file is never read"; continue; fi
+		printf -- '-- %s (mode %s)\n' "$f" "$(stat -c %a "$real" 2>/dev/null)"
+		[ "$real" = "$f" ] || printf '(resolves to %s)\n' "$real"
+		grep -vE '^[[:space:]]*(#|$)' "$real" 2>/dev/null | head -n 200
 	done
+	set +f
 }
 
 lynis() {
