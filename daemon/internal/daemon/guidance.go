@@ -466,7 +466,7 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 		if len(notes) == 0 || strings.TrimSpace(notes[0].Body) == "" {
 			return nil, notFound("no guidance for %s (`mesh guidance` lists the topics)", part)
 		}
-		out.Text = strings.TrimSpace(notes[0].Body)
+		out.Text = agentWrote(notes[0]) + strings.TrimSpace(notes[0].Body)
 		return out, nil
 	}
 	if !who.host {
