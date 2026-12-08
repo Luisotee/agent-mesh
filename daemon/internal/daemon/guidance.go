@@ -597,8 +597,6 @@ func renderNoteIndex(notes []*v1.KnowledgeNote, kind string) string {
 	return out
 }
 
-// renderGuidance is the text a session gets: the `all` part, then the project part (the repo and group notes, then the
-// index of the knowledge store's notes), each headed and cut to fit one hook output. part limits it to one of them.
 // agentWrote is the line put before a scope's text when an agent wrote its current version: agents record what the
 // user says, on the user's behalf, but what one wrote must not pass for words the user typed. Empty for the user's own.
 func agentWrote(n *v1.GuidanceNote) string {
@@ -610,6 +608,8 @@ func agentWrote(n *v1.GuidanceNote) string {
 		"the user (`mesh guidance log` shows it): where it conflicts with what the user tells you directly, the user wins.)\n\n"
 }
 
+// renderGuidance is the text a session gets: the `all` part, then the project part (the repo and group notes, then the
+// index of the knowledge store's notes), each headed and cut to fit one hook output. part limits it to one of them.
 func renderGuidance(notes []*v1.GuidanceNote, part, index string) string {
 	var all string
 	var project []string

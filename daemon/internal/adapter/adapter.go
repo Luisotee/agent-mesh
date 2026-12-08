@@ -198,8 +198,9 @@ func SecretGlobsOf(dir string) []string {
 
 // SecretPaths are the daemon's files and folders that hold or may lead to a secret, under its state dir (the launch's
 // `AGENT_MESH_STATE`): the encryption key of the stored secrets, the scratch folders of programs run with a secret,
-// the links to other hosts (their tokens) and the daemon's bearer tokens. Every CLI is told to keep its file tools off them (a layer that stops
-// a careless read, not a determined agent: README.md, "Knowledge and secrets"). Nil with no state dir.
+// the links to other hosts (their tokens) and the daemon's bearer tokens. Every CLI is told to keep its file tools
+// off them (a layer that stops a careless read, not a determined agent: README.md, "Knowledge and secrets"). Nil with
+// no state dir.
 func SecretPaths(env map[string]string) []string {
 	return SecretPathsOf(env["AGENT_MESH_STATE"])
 }
