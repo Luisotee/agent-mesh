@@ -546,7 +546,7 @@ function agentEntries(app: ReturnType<typeof useApp>, hostId: string, a: Agent, 
     'separator',
     { label: 'Copy worktree path', onSelect: () => app.copyText(a.worktree, 'the worktree path'), disabled: !a.worktree },
     'separator',
-    { label: 'Shut down', onSelect: () => open({ kind: 'stop', agent: a }), disabled: !live(a), destructive: true },
+    { label: 'Shut down', onSelect: () => open({ kind: 'stop', agent: a }), disabled: !live(a) || a.adoptedPid > 0, destructive: true },
     { label: 'Retire', onSelect: () => open({ kind: 'retire', agent: a }), disabled: !live(a), destructive: true },
   ]
 }

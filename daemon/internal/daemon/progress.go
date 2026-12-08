@@ -27,10 +27,14 @@ func (d *Daemon) GetAgentProgress(ctx context.Context, req *connect.Request[v1.G
 		r := d.store.Read(ctx)
 		out.Marks = d.contextMarks(r, a, d.agentContextWindow(r, a))
 	}
-	if a.Kind != claude.Kind || a.SessionId == "" || a.Worktree == "" {
+	if a.Kind != claude.Kind || a.SessionId == "" {
 		return connect.NewResponse(out), nil
 	}
-	path := claude.TranscriptPath(d.cliBaseEnv(), a.Worktree, a.SessionId)
+	cwd := d.agentCwd(a)
+	if cwd == "" {
+		return connect.NewResponse(out), nil
+	}
+	path := claude.TranscriptPath(d.cliBaseEnv(), cwd, a.SessionId)
 	if path == "" {
 		return connect.NewResponse(out), nil
 	}
