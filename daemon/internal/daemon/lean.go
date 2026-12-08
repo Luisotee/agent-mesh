@@ -189,7 +189,7 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 	lean.McpConfigPath = path
 	// A named connector keeps the CLI's own config loading (there is no per-connector flag): the known connectors
 	// it did not name are denied, and one the account added since is unknown here and loads too.
-	if len(a.McpConnectors) > 0 {
+	if len(a.McpConnectors) > 0 && !a.McpAll {
 		lean.DeniedConnectors = claude.ConnectorDenials(a.McpConnectors, claude.ConnectorNames(env))
 	}
 	return lean, nil
@@ -300,6 +300,9 @@ func (d *Daemon) splitMCP(repo string, names []string) (servers, connectors []st
 				servers = append(servers, n)
 			}
 		}
+	}
+	if all {
+		connectors = nil // `claude.ai` turns every connector on: a named one is redundant
 	}
 	return servers, dedupe(connectors), all
 }
@@ -672,7 +675,7 @@ func (d *Daemon) dropHeldExclusiveMCP(r store.Reader, a *v1.Agent) (string, bool
 	droppedAll := everyServer(a.McpAll, a.McpConnectors)
 	back := "claude.ai"
 	if len(a.McpConnectors) > 0 && !a.McpAll {
-		back = strings.Join(connectorShorts(a.McpConnectors), ", ")
+		back = `"` + strings.Join(connectorShorts(a.McpConnectors), `" "`) + `"` // quoted: a short name may hold a space
 	}
 	if droppedAll {
 		a.McpAll = false

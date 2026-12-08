@@ -115,7 +115,7 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 	var connectorInfo []*v1.ConnectorInfo
 	// A connector is addable unless every one of them already loads: under `claude.mcp` `inherit` or `mcp_all`.
 	// A launch that named one loads it and denies the rest, so the others are still offered.
-	if mode != claude.MCPInherit || len(a.McpConnectors) > 0 {
+	if !a.McpAll && (mode != claude.MCPInherit || len(a.McpConnectors) > 0) {
 		on := map[string]bool{}
 		for _, c := range a.McpConnectors {
 			on[strings.ToLower(claude.ConnectorShort(c))] = true
@@ -141,7 +141,9 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 	if a.McpAll {
 		added = append(added, claude.ClaudeAIConnectors)
 	}
-	added = append(added, connectorShorts(a.McpConnectors)...)
+	if !a.McpAll {
+		added = append(added, connectorShorts(a.McpConnectors)...)
+	}
 	added = dedupe(added)
 	slices.Sort(added)
 
@@ -429,12 +431,14 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 
 		a.AddedTools = dedupe(append(a.AddedTools, addedTools...))
 		a.Mcp = dedupe(append(a.Mcp, addedMCP...))
-		a.McpConnectors = dedupe(append(a.McpConnectors, addedConnectors...))
 		if toolsAdded {
 			a.ToolsAdded = true
 		}
 		if allConnectors {
 			a.McpAll = true
+			a.McpConnectors = nil
+		} else {
+			a.McpConnectors = dedupe(append(a.McpConnectors, addedConnectors...))
 		}
 		cm, ce, cd := target(a)
 		rv, err := requestReopen(tx, a, cm, ce, cd, toolsAddedWhy, strings.Join(every, ", "))
