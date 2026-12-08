@@ -254,10 +254,10 @@ containers() {
 # never_read PATH: a file whose content is a key, a password hash or a credential, by its full path.
 never_read() {
 	case "$1" in
-		/proc/*|/sys/*|/dev/*|*/.ssh/*|/root/.*|/home/*/.*) return 0 ;;
+		/proc/*|/sys/*|/dev/*|*/secrets/*|*/.ssh/*|/root/.*|/home/*/.*) return 0 ;;
 	esac
 	case "${1##*/}" in
-		.env*|*.env|*.pem|*.key|id_*|ssh_host_*_key|shadow*|gshadow*|opasswd*|.pgpass|.netrc|*htpasswd*|*credentials*|*secret*) return 0 ;;
+		.env*|*.env|*.pem|*.key|id_*|ssh_host_*_key|shadow*|gshadow*|opasswd*|.pgpass|.netrc|*htpasswd*|*credentials*|*secret*|*password*|*passwd*|*token*|*apikey*|*api_key*|*api-key*|*.p12|*.pfx|*.jks|*.keystore) return 0 ;;
 	esac
 	return 1
 }
