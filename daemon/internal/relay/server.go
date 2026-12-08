@@ -824,7 +824,9 @@ func verifyRegisterProof(reg *relayv1.Register, nonce []byte) error {
 // daemon"):
 //   - a host id bound to a key (a proven session, live or ended within PinGrace) is registered only with that key;
 //   - a session already registered for the id is replaced only when it doesn't answer a ping within
-//     ReplacePingTimeout: a daemon reconnecting finds its old session dead, a second claimant finds it alive.
+//     ReplacePingTimeout (a daemon reconnecting finds its old session dead, a second claimant finds it alive), or
+//     when the newcomer proves a key and the session proved none: an unproven session can't show the id is its
+//     own, so a secret holder registering without a proof can't keep a proving daemon out.
 //
 // A proven session binds the id to its key.
 func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
@@ -848,14 +850,19 @@ func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
 		}
 		s.mu.Unlock()
 
-		pctx, cancel := context.WithTimeout(ctx, s.cfg.ReplacePingTimeout)
-		err := old.ws.Ping(pctx)
-		cancel()
-		if ctx.Err() != nil {
-			return "registration canceled"
-		}
-		if err == nil {
-			return "host id is registered by a live session"
+		var err error
+		if sess.proven && !old.proven {
+			err = errors.New("the newcomer proved a key and the session did not")
+		} else {
+			pctx, cancel := context.WithTimeout(ctx, s.cfg.ReplacePingTimeout)
+			err = old.ws.Ping(pctx)
+			cancel()
+			if ctx.Err() != nil {
+				return "registration canceled"
+			}
+			if err == nil {
+				return "host id is registered by a live session"
+			}
 		}
 
 		s.mu.Lock()
@@ -866,7 +873,7 @@ func (s *Server) claimHost(ctx context.Context, sess *hostSession) string {
 		}
 		s.installLocked(sess)
 		s.mu.Unlock()
-		s.log.Info("replacing daemon control connection that did not answer a ping", "host", sess.id, "err", err)
+		s.log.Info("replacing daemon control connection", "host", sess.id, "why", err)
 		_ = old.ws.Close(CloseReplaced, "replaced")
 		old.cancel()
 		return ""
@@ -894,12 +901,21 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 	pt, ok := s.tickets[tk]
 	if ok {
 		delete(s.tickets, tk)
+		// Counted from the claim on, so a stream between its ticket and its splice still counts against the cap.
+		s.streams[pt.hostID]++
 	}
 	s.mu.Unlock()
 	if !ok {
 		http.Error(w, "invalid or already used ticket", http.StatusNotFound)
 		return
 	}
+	defer func() {
+		s.mu.Lock()
+		if s.streams[pt.hostID]--; s.streams[pt.hostID] <= 0 {
+			delete(s.streams, pt.hostID)
+		}
+		s.mu.Unlock()
+	}()
 	if s.now().After(pt.expires) {
 		http.Error(w, "ticket expired", http.StatusGone)
 		return
@@ -918,15 +934,7 @@ func (s *Server) serveDaemonStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pt.ch <- pendingStream{conn: dc, done: done}
-	s.streams[pt.hostID]++
 	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		if s.streams[pt.hostID]--; s.streams[pt.hostID] <= 0 {
-			delete(s.streams, pt.hostID)
-		}
-		s.mu.Unlock()
-	}()
 
 	select {
 	case <-done:

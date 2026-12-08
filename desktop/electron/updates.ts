@@ -50,8 +50,10 @@ export function startUpdates(o: {
   load: () => Promise<Updater>
   log: (m: string) => void
   notify?: (version: string) => void
-  /** Throws unless files (what was downloaded) are this version's signed installer. */
-  verify: (version: string, files: string[]) => Promise<void>
+  /** Throws unless files (what was downloaded) are this version's signed installer; returns its SHA-256 (hex). */
+  verify: (version: string, files: string[]) => Promise<string>
+  /** Whether file still has this SHA-256 (hex), read at quit, synchronously. */
+  unchanged: (file: string, sha256: string) => boolean
   /** Runs fn once as the app quits, with its exit code (Electron's `quit` event). */
   onQuit: (fn: (exitCode: number) => void) => void
   everyMs?: number
@@ -61,7 +63,7 @@ export function startUpdates(o: {
   let checking = false
   let told: string | undefined
   // The file that passed verification, and the updater that downloaded it: what the quit handler may install.
-  let verified: { updater: Updater; file: string } | undefined
+  let verified: { updater: Updater; file: string; sha256: string } | undefined
   let armed = false
   const check = async () => {
     // A slow check or download is not started over by the next tick.
@@ -73,21 +75,21 @@ export function startUpdates(o: {
       updater.autoInstallOnAppQuit = false
       const found = await updater.checkForUpdates()
       if (found?.downloadPromise) {
-        // A new download may replace the verified file: nothing is installed until it is verified in turn.
-        verified = undefined
+        // A verified file stays installable while a later check runs (a failed re-check, offline say, doesn't
+        // undo it): the quit handler installs it only if it is still the downloaded file, with the same bytes.
         const got = await found.downloadPromise
         if (stopped) return
         const files = Array.isArray(got) ? got.filter((f): f is string => typeof f === 'string') : []
         const version = found.updateInfo?.version ?? ''
-        await o.verify(version, files)
+        const sha256 = await o.verify(version, files)
         if (stopped) return
-        verified = { updater, file: files[0]! }
+        verified = { updater, file: files[0]!, sha256 }
         if (!armed) {
           armed = true
           o.onQuit((code) => {
             const v = verified
             // electron-updater's own rule: install on a clean quit only, and only the file that was verified.
-            if (code !== 0 || !v || v.updater.installerPath !== v.file) return
+            if (code !== 0 || !v || v.updater.installerPath !== v.file || !o.unchanged(v.file, v.sha256)) return
             v.updater.install?.(true, false)
           })
         }

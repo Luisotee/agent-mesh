@@ -16,7 +16,7 @@ import { Recorder } from './recorder.js'
 import { systemAudioSupport } from './system-audio.js'
 import { openSocket, type Socket } from './socket.js'
 import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
-import { fetchLimited, verifyRelease } from './releasesig.js'
+import { fetchLimited, sha256FileIs, verifyRelease } from './releasesig.js'
 import { followRelays } from './relay-follow.js'
 import { menuFor, nextZoom, zoomFrom, zoomOf } from './window-input.js'
 import { appendMetrics, metricsLine, validRendererMetrics, type ProcessLine } from './metrics.js'
@@ -351,6 +351,7 @@ if (!app.requestSingleInstanceLock()) {
           pubkey: await readFile(path.join(process.resourcesPath, 'minisign.pub'), 'utf8'),
           fetchBytes: (url, max) => fetchLimited(url, max, net.fetch),
         }),
+      unchanged: sha256FileIs,
       onQuit: (fn) => app.once('quit', (_e, code) => fn(code)),
     })
   })
