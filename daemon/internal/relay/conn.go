@@ -80,6 +80,11 @@ const (
 	// Splice writes 32 KiB chunks, so honest peers stay well below this bound.
 	MaxWSFrameBytes = 4 << 20
 	maxWSWriteChunk = 256 * 1024
+	// A stream reads each message in chunks of at most wsReadChunk and queues at most wsQueueChunks of them, so
+	// what it holds for a reader that is slower than its peer is bounded by bytes (512 KiB), not by messages:
+	// whole 4 MiB messages queued 64 deep let one stream hold about 256 MiB of the relay's memory.
+	wsReadChunk   = 32 * 1024
+	wsQueueChunks = 16
 )
 
 // NewWSConn wraps a binary WebSocket connection as a deadline-safe net.Conn.
@@ -102,7 +107,7 @@ func newWSConn(ws *websocket.Conn, local, remote net.Addr) *wsStreamConn {
 		cancel:   cancel,
 		local:    local,
 		remote:   remote,
-		inCh:     make(chan []byte, 64),
+		inCh:     make(chan []byte, wsQueueChunks),
 		inClosed: make(chan struct{}),
 		readWake: make(chan struct{}, 1),
 	}
@@ -114,15 +119,11 @@ func (c *wsStreamConn) done() <-chan struct{} { return c.inClosed }
 
 func (c *wsStreamConn) readLoop() {
 	defer close(c.inClosed)
+	buf := make([]byte, wsReadChunk)
 	for {
-		typ, data, err := c.ws.Read(c.ctx)
+		typ, r, err := c.ws.Reader(c.ctx)
 		if err != nil {
-			switch websocket.CloseStatus(err) {
-			case websocket.StatusNormalClosure, websocket.StatusGoingAway:
-				c.readErr = io.EOF
-			default:
-				c.readErr = err
-			}
+			c.readErr = streamReadErr(err)
 			return
 		}
 		if typ != websocket.MessageBinary {
@@ -130,16 +131,36 @@ func (c *wsStreamConn) readLoop() {
 			c.readErr = errors.New("unexpected text frame on binary stream")
 			return
 		}
-		if len(data) == 0 {
-			continue
-		}
-		select {
-		case c.inCh <- data:
-		case <-c.ctx.Done():
-			c.readErr = net.ErrClosed
-			return
+		// The message is read a chunk at a time, each chunk queued before the next is read: a full queue stops
+		// the reading, and TCP backpressure reaches the peer.
+		for {
+			n, err := r.Read(buf)
+			if n > 0 {
+				select {
+				case c.inCh <- append([]byte(nil), buf[:n]...):
+				case <-c.ctx.Done():
+					c.readErr = net.ErrClosed
+					return
+				}
+			}
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				c.readErr = streamReadErr(err)
+				return
+			}
 		}
 	}
+}
+
+// streamReadErr is what Read reports once the WebSocket's reading ended with err: a normal close is EOF.
+func streamReadErr(err error) error {
+	switch websocket.CloseStatus(err) {
+	case websocket.StatusNormalClosure, websocket.StatusGoingAway:
+		return io.EOF
+	}
+	return err
 }
 
 func (c *wsStreamConn) Read(p []byte) (int, error) {

@@ -23,8 +23,9 @@ mkdir -p "$root"
 if [ -n "$(git -C "$repo" status --porcelain -- desktop)" ]; then
   echo "note: desktop/ has uncommitted changes, which are not in the build" >&2
 fi
-# shared/ too: the themes are read from ../shared/themes, and a build without them starts as a blank window.
-git -C "$repo" archive --format=tar -o "$root/src.tar" HEAD desktop shared
+# shared/ too: the themes are read from ../shared/themes, and a build without them starts as a blank window. And the
+# release key: electron-builder.json copies release/minisign.pub into the app, which verifies its updates with it.
+git -C "$repo" archive --format=tar -o "$root/src.tar" HEAD desktop shared release/minisign.pub
 
 cat > "$root/build.ps1" <<'PS'
 $ErrorActionPreference = 'Continue'

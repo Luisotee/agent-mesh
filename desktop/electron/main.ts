@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { allowsPermission } from './permissions.js'
-import { BrowserWindow, Menu, app, clipboard, ipcMain, session, shell, type MenuItemConstructorOptions } from 'electron'
+import { BrowserWindow, Menu, app, clipboard, ipcMain, net, session, shell, type MenuItemConstructorOptions } from 'electron'
 import type { BridgeEvent, BridgeRequest, LocalFix, NewHost, RecorderState, RendererMetrics, SocketEvent } from '../shared/api.js'
 import { forward } from './bridge.js'
 import { Hosts } from './hosts.js'
@@ -15,6 +16,7 @@ import { Recorder } from './recorder.js'
 import { systemAudioSupport } from './system-audio.js'
 import { openSocket, type Socket } from './socket.js'
 import { NSIS_UNINSTALLER, startUpdates } from './updates.js'
+import { fetchLimited, verifyRelease } from './releasesig.js'
 import { followRelays } from './relay-follow.js'
 import { menuFor, nextZoom, zoomFrom, zoomOf } from './window-input.js'
 import { appendMetrics, metricsLine, validRendererMetrics, type ProcessLine } from './metrics.js'
@@ -340,6 +342,16 @@ if (!app.requestSingleInstanceLock()) {
       load: async () => (await import('electron-updater')).default.autoUpdater,
       log: (m) => console.warn(m),
       notify: (version) => appShell.notifyUpdate(version),
+      // The release key the app ships (electron-builder.json extraResources: release/minisign.pub): no key, no update.
+      verify: async (version, files) =>
+        verifyRelease({
+          version,
+          files,
+          platform: process.platform,
+          pubkey: await readFile(path.join(process.resourcesPath, 'minisign.pub'), 'utf8'),
+          fetchBytes: (url, max) => fetchLimited(url, max, net.fetch),
+        }),
+      onQuit: (fn) => app.once('quit', (_e, code) => fn(code)),
     })
   })
   // A second launch (another link clicked) reaches this running app; macOS opens links through this event instead.

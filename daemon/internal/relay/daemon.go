@@ -2,6 +2,10 @@ package relay
 
 import (
 	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +26,7 @@ import (
 var (
 	errControlAuthFailed = errors.New("relay rejected daemon token")
 	errControlReplaced   = errors.New("relay control connection replaced by another session")
+	errControlRefused    = errors.New("relay refused the registration: the host id is held by another session or bound to another key")
 )
 
 // ConnectorConfig configures a daemon's outbound connection to a relay Server.
@@ -43,6 +48,10 @@ type ConnectorConfig struct {
 	// retried) or delays that update (read again, 1 s doubling to 30 s): the relay never gets an empty set by
 	// mistake.
 	ClientTokens func() ([]*relayv1.ClientToken, error)
+	// Signer is the private key of the daemon's TLS certificate (whose common name is HostID). When set, the daemon
+	// proves it at registration to a relay that sends a nonce, and the relay binds HostID to it (docs/relay.md,
+	// "Binding a host id to its daemon"). Nil registers without a proof, as an older daemon does.
+	Signer crypto.Signer
 }
 
 // Connector maintains the daemon's outbound control connection to the relay and yields dialed-back
@@ -131,12 +140,15 @@ func (c *Connector) clientTokens() ([]*relayv1.ClientToken, error) {
 // Online reports whether the control connection is registered and healthy.
 func (c *Connector) Online() bool { return c.online.Load() }
 
-// Run keeps the control connection open with exponential backoff until ctx is canceled, authentication
-// permanently fails (HTTP 401/403), or a newer control session replaces this one (close code 4001).
+// Run keeps the control connection open with exponential backoff until ctx is canceled or authentication
+// permanently fails (HTTP 401/403). A session the relay replaced (close code 4001) or a registration it refused
+// (4002: the host id is held by a live session or bound to another key) is retried with the same backoff, so the
+// host comes back once the other session is gone.
 func (c *Connector) Run(ctx context.Context) error {
 	defer c.listener.Close()
 	backoff := 100 * time.Millisecond
 	const maxBackoff = 30 * time.Second
+	refused := false
 
 	for {
 		acked, err := c.connectOnce(ctx)
@@ -148,14 +160,23 @@ func (c *Connector) Run(ctx context.Context) error {
 			c.log.Error("relay authentication failed; stopping reconnect", "err", err)
 			return err
 		}
-		if errors.Is(err, errControlReplaced) {
-			c.log.Info("relay control connection replaced by newer session")
-			return nil
-		}
 		if acked {
 			backoff = 100 * time.Millisecond
+			refused = false
 		}
-		c.log.Warn("relay control disconnected; retrying", "err", err, "backoff", backoff)
+		switch {
+		case errors.Is(err, errControlRefused) || errors.Is(err, errControlReplaced):
+			// Said loudly once (another daemon or process registers this host id with the relay's secret), then
+			// quietly until a registration holds again.
+			if !refused {
+				c.log.Error("relay registration lost to another session for this host id; retrying", "err", err, "backoff", backoff)
+			} else {
+				c.log.Warn("relay registration still refused; retrying", "err", err, "backoff", backoff)
+			}
+			refused = true
+		default:
+			c.log.Warn("relay control disconnected; retrying", "err", err, "backoff", backoff)
+		}
 		select {
 		case <-ctx.Done():
 			return nil
@@ -165,6 +186,32 @@ func (c *Connector) Run(ctx context.Context) error {
 			backoff = min(backoff*2, maxBackoff)
 		}
 	}
+}
+
+// proveKey adds the proof of the daemon's key to reg when the relay's upgrade response carried a nonce and the
+// connector has a Signer. An older relay sends none and gets none.
+func (c *Connector) proveKey(reg *relayv1.Register, resp *http.Response) error {
+	if c.cfg.Signer == nil || resp == nil {
+		return nil
+	}
+	enc := resp.Header.Get(NonceHeader)
+	if enc == "" {
+		return nil
+	}
+	nonce, err := base64.RawURLEncoding.DecodeString(enc)
+	if err != nil || len(nonce) < 16 {
+		return fmt.Errorf("relay sent a malformed registration nonce")
+	}
+	spki, err := x509.MarshalPKIXPublicKey(c.cfg.Signer.Public())
+	if err != nil {
+		return fmt.Errorf("encoding the daemon's public key: %w", err)
+	}
+	sig, err := c.cfg.Signer.Sign(rand.Reader, RegisterProofDigest(c.cfg.HostID, nonce), crypto.SHA256)
+	if err != nil {
+		return fmt.Errorf("signing the registration: %w", err)
+	}
+	reg.DaemonSpki, reg.Proof = spki, sig
+	return nil
 }
 
 // tokenRetryMax caps the wait between reads of the client tokens after a failure.
@@ -244,6 +291,9 @@ func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err e
 		HostName:      c.cfg.HostName,
 		DaemonVersion: c.cfg.DaemonVersion,
 	}
+	if err := c.proveKey(reg, resp); err != nil {
+		return false, err
+	}
 	if c.cfg.ClientTokens != nil {
 		// Drain first: a change after this read rings again and is sent once registered.
 		select {
@@ -267,8 +317,11 @@ func (c *Connector) connectOnce(ctx context.Context) (heartbeatAcked bool, err e
 	ack, err := readControlFrame(hctx, ws)
 	hcancel()
 	if err != nil {
-		if websocket.CloseStatus(err) == CloseReplaced {
+		switch websocket.CloseStatus(err) {
+		case CloseReplaced:
 			return false, errControlReplaced
+		case CloseHostInUse:
+			return false, errControlRefused
 		}
 		return false, err
 	}

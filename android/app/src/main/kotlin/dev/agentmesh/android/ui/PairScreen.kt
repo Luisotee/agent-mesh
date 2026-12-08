@@ -83,6 +83,7 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: (String) -> U
         if (!busy) incoming?.let { text = it; error = null; notice = null; container.pairLink.value = null }
     }
     val parsed = remember(text) { if (text.isBlank()) null else runCatching { PairingLink.parse(text) } }
+    val savedHosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { scanning = true; cameraError = null } else cameraError = "Without the camera permission the app can't scan. Paste the link instead."
     }
@@ -147,17 +148,23 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: (String) -> U
             val failure = parsed?.exceptionOrNull()
             if (failure != null) Text(failure.message.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("link-error"))
             val ok = parsed?.getOrNull()
-            if (ok != null) {
+            // A code for a saved host must name the certificate it is pinned to (PairingFlow.conflict): else it is refused here, before Pair.
+            val conflict = remember(ok, savedHosts) { ok?.let { container.pairing.conflict(it) } }
+            val saved = remember(ok, savedHosts) { ok?.let { container.pairing.existingFor(it) } }
+            if (ok != null && conflict != null) {
+                Text(conflict, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pair-conflict"))
+            } else if (ok != null) {
                 Column(Modifier.fillMaxWidth().testTag("summary"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("This code is for", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (line in pairingSummary(ok)) Text(line)
+                    saved?.let { Text("Already paired as ${it.name}: its routes and token will be updated.", modifier = Modifier.testTag("pair-existing")) }
                 }
                 OutlinedTextField(deviceName, { deviceName = it }, Modifier.fillMaxWidth(), label = { Text("Name of this device") }, singleLine = true, enabled = !busy)
             }
             notice?.let { Text(it, modifier = Modifier.testTag("paired-notice")) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pair-error")) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Button(onClick = { ok?.let(::pair) }, enabled = ok != null && !busy && deviceName.isNotBlank(), modifier = Modifier.testTag("pair")) { Text("Pair") }
+                Button(onClick = { ok?.let(::pair) }, enabled = ok != null && conflict == null && !busy && deviceName.isNotBlank(), modifier = Modifier.testTag("pair")) { Text("Pair") }
                 if (busy) CircularProgressIndicator(Modifier.height(24.dp))
             }
         }

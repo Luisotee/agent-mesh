@@ -19,6 +19,8 @@ public  final class Register extends
     hostName_ = "";
     daemonVersion_ = "";
     clientTokens_ = emptyProtobufList();
+    daemonSpki_ = com.google.protobuf.ByteString.EMPTY;
+    proof_ = com.google.protobuf.ByteString.EMPTY;
   }
   public static final int HOST_ID_FIELD_NUMBER = 1;
   private java.lang.String hostId_;
@@ -294,6 +296,84 @@ public  final class Register extends
   private void removeClientTokens(int index) {
     ensureClientTokensIsMutable();
     clientTokens_.remove(index);
+  }
+
+  public static final int DAEMON_SPKI_FIELD_NUMBER = 6;
+  private com.google.protobuf.ByteString daemonSpki_;
+  /**
+   * <pre>
+   * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+   * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+   * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+   * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1&#92;0" + host_id +
+   * "&#92;0" + nonce), the nonce as the raw bytes the header encodes.
+   * </pre>
+   *
+   * <code>bytes daemon_spki = 6 [json_name = "daemonSpki"];</code>
+   * @return The daemonSpki.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString getDaemonSpki() {
+    return daemonSpki_;
+  }
+  /**
+   * <pre>
+   * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+   * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+   * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+   * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1&#92;0" + host_id +
+   * "&#92;0" + nonce), the nonce as the raw bytes the header encodes.
+   * </pre>
+   *
+   * <code>bytes daemon_spki = 6 [json_name = "daemonSpki"];</code>
+   * @param value The daemonSpki to set.
+   */
+  private void setDaemonSpki(com.google.protobuf.ByteString value) {
+    java.util.Objects.requireNonNull(value);
+  
+    daemonSpki_ = value;
+  }
+  /**
+   * <pre>
+   * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+   * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+   * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+   * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1&#92;0" + host_id +
+   * "&#92;0" + nonce), the nonce as the raw bytes the header encodes.
+   * </pre>
+   *
+   * <code>bytes daemon_spki = 6 [json_name = "daemonSpki"];</code>
+   */
+  private void clearDaemonSpki() {
+
+    daemonSpki_ = getDefaultInstance().getDaemonSpki();
+  }
+
+  public static final int PROOF_FIELD_NUMBER = 7;
+  private com.google.protobuf.ByteString proof_;
+  /**
+   * <code>bytes proof = 7 [json_name = "proof"];</code>
+   * @return The proof.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString getProof() {
+    return proof_;
+  }
+  /**
+   * <code>bytes proof = 7 [json_name = "proof"];</code>
+   * @param value The proof to set.
+   */
+  private void setProof(com.google.protobuf.ByteString value) {
+    java.util.Objects.requireNonNull(value);
+  
+    proof_ = value;
+  }
+  /**
+   * <code>bytes proof = 7 [json_name = "proof"];</code>
+   */
+  private void clearProof() {
+
+    proof_ = getDefaultInstance().getProof();
   }
 
   public static dev.agentmesh.gen.agentmesh.relay.v1.Register parseFrom(
@@ -685,6 +765,86 @@ public  final class Register extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+     * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+     * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+     * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1&#92;0" + host_id +
+     * "&#92;0" + nonce), the nonce as the raw bytes the header encodes.
+     * </pre>
+     *
+     * <code>bytes daemon_spki = 6 [json_name = "daemonSpki"];</code>
+     * @return The daemonSpki.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getDaemonSpki() {
+      return instance.getDaemonSpki();
+    }
+    /**
+     * <pre>
+     * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+     * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+     * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+     * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1&#92;0" + host_id +
+     * "&#92;0" + nonce), the nonce as the raw bytes the header encodes.
+     * </pre>
+     *
+     * <code>bytes daemon_spki = 6 [json_name = "daemonSpki"];</code>
+     * @param value The daemonSpki to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDaemonSpki(com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDaemonSpki(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+     * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+     * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+     * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1&#92;0" + host_id +
+     * "&#92;0" + nonce), the nonce as the raw bytes the header encodes.
+     * </pre>
+     *
+     * <code>bytes daemon_spki = 6 [json_name = "daemonSpki"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDaemonSpki() {
+      copyOnWrite();
+      instance.clearDaemonSpki();
+      return this;
+    }
+
+    /**
+     * <code>bytes proof = 7 [json_name = "proof"];</code>
+     * @return The proof.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getProof() {
+      return instance.getProof();
+    }
+    /**
+     * <code>bytes proof = 7 [json_name = "proof"];</code>
+     * @param value The proof to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProof(com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProof(value);
+      return this;
+    }
+    /**
+     * <code>bytes proof = 7 [json_name = "proof"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProof() {
+      copyOnWrite();
+      instance.clearProof();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.relay.v1.Register)
   }
   @java.lang.Override
@@ -707,10 +867,12 @@ public  final class Register extends
             "deviceTokens_",
             "clientTokens_",
             dev.agentmesh.gen.agentmesh.relay.v1.ClientToken.class,
+            "daemonSpki_",
+            "proof_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0007\u0005\u001b";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0007\u0005\u001b\u0006\n\u0007\n";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
