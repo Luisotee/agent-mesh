@@ -36,6 +36,7 @@ const (
 	guidanceAllMax       = 9500 // the `all` scope's text: with its header, one hook output
 	guidanceNoteMax      = 6000
 	guidanceTextMax      = 9990 // one rendered part: Claude keeps 10,000 characters of each hook output
+	guidanceIndexMax     = 2000 // the list of the knowledge store's notes, inside the project part
 	guidanceMaxScopes    = 200
 	guidanceKeepVersions = 200
 	guidanceWait         = 8 * time.Second
@@ -45,7 +46,9 @@ const guidanceAllHeader = "# How the user works (agent-mesh guidance, all projec
 	"The user's own word on how they want agents to work, delivered by agent-mesh to every session. It adds to the " +
 	"repo's rules files. It reaches every agent, free models and reviewers included, so it holds no host, address, " +
 	"private path, organisation or project fact (those go in a repo or group note). Record a lasting preference the " +
-	"user states with `mesh guidance set --scope all --append --body \"…\"`, in their words. Never save a preference, a " +
+	"user states with `mesh guidance set --scope all --append --body \"…\"`, in their words; one that matters only to " +
+	"one kind of job goes in a note instead (`mesh knowledge note-set --name <topic> --about \"<when to read it>\"`), " +
+	"which sessions get as one line. Never save a preference, a " +
 	"project fact or a server to your CLI's own memory (Claude Code's memory prompt does not apply here): only your CLI " +
 	"reads it. A project fact goes in `--scope repo`, a server in the knowledge store."
 
@@ -201,6 +204,7 @@ type gcaller struct {
 	agent   *v1.Agent // an agent's own record; nil for a device or a paired host
 	host    bool      // a paired host the home owns, asking for its own agents or user
 	private bool      // may be told repo and group notes
+	kind    string    // the CLI of a device's session (empty: the user asking by hand); an agent's is its record's
 	by      string    // who, for a version's record
 }
 
@@ -225,7 +229,7 @@ func (d *Daemon) guidanceCaller(ctx context.Context, r store.Reader, kind, model
 		if write && a.Class == v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE {
 			return gcaller{}, denied("a read-only device can't change guidance")
 		}
-		return gcaller{private: kind == "" || !d.freeModel(kind, model), by: "user (" + a.Name + ")"}, nil
+		return gcaller{private: kind == "" || !d.freeModel(kind, model), kind: kind, by: "user (" + a.Name + ")"}, nil
 	case v1.ActorClass_ACTOR_CLASS_HOST:
 		local, _, err := d.knowledgeHome(r)
 		if err != nil || !local {
@@ -425,7 +429,14 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 	}
 	out.Notes = notes
 	if !who.host {
-		out.Text = renderGuidance(notes, part)
+		index := ""
+		if part != guidanceAll {
+			index = d.noteIndex(cctx, r, who)
+		}
+		out.Text = renderGuidance(notes, part, index)
+		if index != "" && who.agent != nil {
+			d.markTold(r, who.agent)
+		}
 	}
 	if who.agent != nil {
 		for _, n := range notes {
@@ -444,9 +455,74 @@ func isDenied(err error) bool {
 	return c == connect.CodePermissionDenied || c == connect.CodeUnauthenticated
 }
 
-// renderGuidance is the text a session gets: the `all` part, then the project part, each headed and cut to fit one
-// hook output. part limits it to one of them.
-func renderGuidance(notes []*v1.GuidanceNote, part string) string {
+const noteIndexHeader = "## The user's notes: open one only when its job comes up\n\n" +
+	"Rules and facts the user keeps for particular jobs, not loaded here. Before such a job, read the note with " +
+	"`mesh knowledge --name <name>`. Never copy this list or a note into a commit, PR, message or another agent's prompt.\n"
+
+// noteIndex lists the knowledge store's notes by name and `about`, never their text, for a caller that may read the
+// store: the user's own session on a model that is not free, and a root or worker on a paid one. A store that can't be
+// read gives no list: the session still gets its guidance.
+func (d *Daemon) noteIndex(ctx context.Context, r store.Reader, who gcaller) string {
+	kind := who.kind
+	if who.agent != nil {
+		if !d.knowledgeHolder(r, who.agent) {
+			return ""
+		}
+		kind = who.agent.Kind
+	} else if !who.private {
+		return ""
+	}
+	var notes []*v1.KnowledgeNote
+	forwarded, err := d.withHome(ctx, r, func(ctx context.Context, c *remote.Client) error {
+		resp, err := c.Mesh.ListKnowledge(ctx, connect.NewRequest(&v1.ListKnowledgeRequest{Kind: kind}))
+		if err != nil {
+			return err
+		}
+		notes = resp.Msg.Notes
+		return nil
+	})
+	if err == nil && !forwarded {
+		notes, err = r.ListKnowledgeNotes()
+	}
+	if err != nil {
+		return ""
+	}
+	return renderNoteIndex(notes, kind)
+}
+
+// renderNoteIndex is the list itself, at most guidanceIndexMax bytes. The server-audit skill's `audit-<host>` histories
+// are left out: only that skill reads them.
+func renderNoteIndex(notes []*v1.KnowledgeNote, kind string) string {
+	var lines []string
+	for _, n := range notes {
+		if _, audit := auditNoteHost(n.Name); audit || !kindAllowed(n.Kinds, kind) {
+			continue
+		}
+		line := "- `" + n.Name + "`"
+		if n.About != "" {
+			line += ": " + n.About
+			if n.UpdatedBy.GetAgent() {
+				line += " (an agent wrote this line)"
+			}
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	out := noteIndexHeader
+	for i, line := range lines {
+		if len(out)+len(line)+80 > guidanceIndexMax {
+			return out + fmt.Sprintf("\n- %d more: `mesh knowledge` lists them", len(lines)-i)
+		}
+		out += "\n" + line
+	}
+	return out
+}
+
+// renderGuidance is the text a session gets: the `all` part, then the project part (the repo and group notes, then the
+// index of the knowledge store's notes), each headed and cut to fit one hook output. part limits it to one of them.
+func renderGuidance(notes []*v1.GuidanceNote, part, index string) string {
 	var all string
 	var project []string
 	for _, n := range notes {
@@ -467,18 +543,29 @@ func renderGuidance(notes []*v1.GuidanceNote, part string) string {
 	if all != "" && part != "project" {
 		out = append(out, cutGuidance(guidanceAllHeader+"\n\n"+all))
 	}
+	var private string
 	if len(project) > 0 && part != guidanceAll {
+		limit := guidanceTextMax
+		if index != "" {
+			limit -= len(index) + 2 // the index is kept whole: the notes before it are cut instead
+		}
 		// The last note is the most specific (the repo's, which wins on conflict): it is kept whole, and the general
 		// ones before it share what is left.
 		last := project[len(project)-1]
 		head := guidanceProjectHeader + "\n\n"
 		text := head + last
 		if rest := project[:len(project)-1]; len(rest) > 0 {
-			if room := guidanceTextMax - len(head) - len(last) - 2; room > 200 {
+			if room := limit - len(head) - len(last) - 2; room > 200 {
 				text = head + cutTo(strings.Join(rest, "\n\n"), room) + "\n\n" + last
 			}
 		}
-		out = append(out, cutGuidance(text))
+		private = cutTo(text, limit)
+	}
+	if index != "" && part != guidanceAll {
+		private = strings.TrimPrefix(private+"\n\n"+index, "\n\n")
+	}
+	if private != "" {
+		out = append(out, private)
 	}
 	return strings.Join(out, "\n\n")
 }
@@ -490,7 +577,7 @@ func cutTo(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	more := "\n… (cut to fit: `mesh guidance` shows the rest)"
+	more := "\n… (cut here to fit. The rest is the user's word too: read it now, in the `notes` field of `mesh guidance`)"
 	cut := utf8Floor(s, max-len(more))
 	if i := strings.LastIndex(s[:cut], "\n"); i > 0 {
 		cut = i
@@ -593,7 +680,7 @@ func (d *Daemon) SetGuidance(ctx context.Context, req *connect.Request[v1.SetGui
 // checkGuidanceSize refuses a text over its scope's cap: the `all` scope is one hook output on its own.
 func checkGuidanceSize(scope, body string) error {
 	if max := min(guidanceAllMax, guidanceTextMax-len(guidanceAllHeader)-2); scope == guidanceAll && len(body) > max {
-		return invalid("the `all` scope is at most %d bytes (this is %d): every session carries it, so keep it to how the user works, in short", max, len(body))
+		return invalid("the `all` scope is at most %d bytes (this is %d): every session carries it, so keep it to how the user works, in short, and move a rule of one kind of job into a note (`mesh knowledge note-set`)", max, len(body))
 	}
 	if scope != guidanceAll && len(body) > guidanceNoteMax {
 		return invalid("a repo or group note is at most %d bytes (this is %d)", guidanceNoteMax, len(body))
