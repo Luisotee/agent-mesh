@@ -163,7 +163,8 @@ func (d *Daemon) writeAccess(ctx context.Context, dir, repo, login string) (bool
 		if errors.As(err, &exit) {
 			msg += " " + string(exit.Stderr) // gh says "(HTTP 404)" on stderr; the exit error is "exit status 1"
 		}
-		if strings.Contains(msg, "HTTP 404") || strings.Contains(msg, "HTTP 403") {
+		// A 403 is a refusal unless it is GitHub's rate limit, which is a wait: that leaves the cursor too.
+		if strings.Contains(msg, "HTTP 404") || strings.Contains(msg, "HTTP 403") && !strings.Contains(strings.ToLower(msg), "rate limit") {
 			d.log.Info("PR feedback: GitHub gives no permission for the commenter, so the comment is skipped", "repo", repo, "login", login, "err", err)
 			return false, nil
 		}
