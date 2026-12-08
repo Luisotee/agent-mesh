@@ -48,7 +48,7 @@ func IsolatedWorktree(cwd, repo string) bool {
 
 // FencedWorktree reports whether a read-only agent's launch fences the config that runs code of what it reads (a PR
 // head, a registered peer's upstream: neither is the user's): cwd is a folder of its own, never the user's checkout.
-// A peer's checkout is shared by its askers, so the daemon keeps its fence state per peer, not per agent.
+// A peer's checkout is shared by its askers, so the daemon keeps its fence state per checkout, not per agent.
 func FencedWorktree(cwd, repo string) bool {
 	return IsolatedWorktree(cwd, repo)
 }
