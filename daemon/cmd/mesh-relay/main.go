@@ -68,6 +68,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "mesh-relay:", err)
 		os.Exit(2)
 	}
+	if *maxStreams < 1 {
+		fmt.Fprintln(os.Stderr, "mesh-relay: --max-streams-per-host must be at least 1")
+		os.Exit(2)
+	}
 	if (*tlsCert == "") != (*tlsKey == "") {
 		fmt.Fprintln(os.Stderr, "mesh-relay: pass both --tls-cert and --tls-key, or neither")
 		os.Exit(2)
