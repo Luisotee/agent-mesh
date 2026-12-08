@@ -259,6 +259,14 @@ const resolveIn = (w, base, baseKnown) => {
   if (t.startsWith("/")) return norm(t)
   return baseKnown ? norm(base + "/" + t) : ""
 }
+// resolveRaw is resolveIn without the textual `..` collapse: the path a write names, as written, for real() to follow
+// link by link (`link/../x` is `x` beside where the link leads, as the kernel opens it).
+const resolveRaw = (w, base, baseKnown) => {
+  if (w.dyn || !w.text || w.text === "-" || (w.text.startsWith("~") && w.text !== "~" && !w.text.startsWith("~/"))) return ""
+  const t = expand(w.text)
+  if (t.startsWith("/")) return t
+  return baseKnown ? base + "/" + t : ""
+}
 // Every git subcommand that changes the working tree, the index or the branch the checkout is on.
 const GIT_WRITES = new Set([
   "checkout", "switch", "restore", "reset", "clean", "stash", "apply", "am", "merge", "rebase", "cherry-pick",
@@ -297,7 +305,7 @@ const targetDir = (args) => {
 // `dir` follows the `cd`s in order (a subshell's end undoes its own); a path or a directory the guard can't resolve (a
 // variable, `cd -`) is not judged.
 const repoWrite = (command, cwd, repo, allow) => {
-  const resolve = resolveIn
+  const resolve = resolveRaw // inRepo follows the links (real)
   const inRepo = (path) => {
     if (!path) return false
     const r = real(path)
@@ -391,7 +399,7 @@ export const EditGuard = async (ctx) => ({
     // The bash tool's `workdir` is where the command runs (a relative one against the worktree): every path and `cd` is
     // read from there, as the shell does.
     const wd = output.args?.workdir ? String(output.args.workdir) : ""
-    const start = wd ? norm(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd
+    const start = wd ? real(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd // where it leads, a link then `..` included
     const repo = process.env.AGENT_MESH_REPO
     if (repo?.startsWith("/") && norm(repo) !== "/") {
       const hit = repoWrite(command, start, real(norm(repo)), allow)

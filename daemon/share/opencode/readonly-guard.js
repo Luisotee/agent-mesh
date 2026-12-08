@@ -86,32 +86,47 @@ const reads = (command, cwd, workdir, env) => {
   // a `workdir` such as `/opt`, or a link to one, would otherwise make a bare `head passwd` read outside it.
   const wdReal = workdir ? real(workdir) : ""
   if (workdir && !ok(wdReal)) return workdir
+  // judge is a word as a path the command would open: where it leads when that is outside the allowed dirs, else "".
+  const judge = (w) => {
+    if (/^~[^/]/.test(w)) return w // `~user/…`: another user's home
+    // The path as the shell opens it, not normalised (real resolves each link before a `..` after it).
+    let p = ""
+    if (/^(~|\$HOME|\$\{HOME\})(\/|$)/.test(w)) p = home + "/" + w.replace(/^(~|\$HOME|\$\{HOME\})/, "")
+    else if (w.startsWith("/")) p = w
+    else if (w && wdReal && !w.includes("$")) p = wdReal + "/" + w // relative: through a link it may lead out
+    else return ""
+    // A glob is judged by its literal part, the segments before the first that holds a wildcard (so a link the
+    // wildcard would match is not seen: `x*/passwd` with `x -> /etc`).
+    const segs = p.split("/")
+    const g = segs.findIndex((s) => GLOB.test(s))
+    const glob = g >= 0
+    if (glob) p = segs.slice(0, g).join("/") || "/"
+    const r = real(p)
+    if (outside(r, glob)) return r === norm(p) ? r : `${p} (it leads to ${r})`
+    return ""
+  }
   for (const raw of command.split(/[\s;&|()<`]+/)) {
     // The shell's quote and backslash removal (`/"etc"/x`, `\/etc/x`, `"$HOME"/x`), then each part of a brace
     // expansion (`{/etc/x,}`) on its own.
-    for (let w of raw.replace(/["'\\]/g, "").split(/[{},]/)) {
+    // `${HOME}` is HOME's spelling, not a brace expansion: made `$HOME` before the braces are split.
+    for (let w of raw.replace(/["'\\]/g, "").replaceAll("${HOME}", "$HOME").split(/[{},]/)) {
       const eq = w.indexOf("=")
       if (eq > 0 && /^[A-Za-z_-]/.test(w) && !w.startsWith("/")) w = w.slice(eq + 1) // `--dir=/etc`, `VAR=/etc`
       if (w.startsWith("-")) {
-        const at = w.search(/[/~]/) // an option's attached value: `-f/home/u/x`
-        if (at < 0) continue
-        w = w.slice(at)
+        if (w.startsWith("--")) continue // a long option's value comes after `=` (above) or as the next word
+        // A short option's attached value: `-f<path>` (relative ones too), and an absolute or `~` one after a bundle
+        // (`-rf/etc/x`). Each is judged like a word of its own.
+        const vals = [w.slice(2)]
+        const at = w.search(/[/~]/)
+        if (at > 2 && /^-[A-Za-z]+$/.test(w.slice(0, at))) vals.push(w.slice(at))
+        for (const v of vals) {
+          const hit = v && judge(v)
+          if (hit) return hit
+        }
+        continue
       }
-      if (/^~[^/]/.test(w)) return w // `~user/…`: another user's home
-      // The path as the shell opens it, not normalised (real resolves each link before a `..` after it).
-      let p = ""
-      if (/^(~|\$HOME|\$\{HOME\})(\/|$)/.test(w)) p = home + "/" + w.replace(/^(~|\$HOME|\$\{HOME\})/, "")
-      else if (w.startsWith("/")) p = w
-      else if (w && wdReal && !w.includes("$")) p = wdReal + "/" + w // relative: through a link it may lead out
-      else continue
-      // A glob is judged by its literal part, the segments before the first that holds a wildcard (so a link the
-      // wildcard would match is not seen: `x*/passwd` with `x -> /etc`).
-      const segs = p.split("/")
-      const g = segs.findIndex((s) => GLOB.test(s))
-      const glob = g >= 0
-      if (glob) p = segs.slice(0, g).join("/") || "/"
-      const r = real(p)
-      if (outside(r, glob)) return r === norm(p) ? r : `${p} (it leads to ${r})`
+      const hit = judge(w)
+      if (hit) return hit
     }
   }
   return ""

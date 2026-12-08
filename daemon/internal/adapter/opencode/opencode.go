@@ -758,9 +758,11 @@ var readOnlyBash = func() []orderedKV {
 		"find *-delete*", "find *-ok*", "find *-fprint*", "find *-fls*",
 		"awk *system*", "awk *getline*", "awk *|*", "awk *-i *", "awk *-l *",
 		// A program awk reads from a file (a PR head's `x.awk`) or includes runs what the command line doesn't show.
-		"awk -f*", "awk * -f*", "awk --file*", "awk * --file*", "awk -E*", "awk * -E*", "awk --exec*", "awk * --exec*",
-		"awk -i*", "awk * -i*", "awk --include*", "awk * --include*", "awk -l*", "awk * -l*", "awk --load*", "awk * --load*",
-		"awk *@include*", "awk *@load*",
+		// Long options by their shortest unique prefix (gawk takes `--fil=x` for `--file`), and `-W file=x`. Not caught: a
+		// bundle of short options that ends in one of them (`-Pf x.awk`).
+		"awk -f*", "awk * -f*", "awk --fil*", "awk * --fil*", "awk -E*", "awk * -E*", "awk --ex*", "awk * --ex*",
+		"awk -i*", "awk * -i*", "awk --inc*", "awk * --inc*", "awk -l*", "awk * -l*", "awk --lo*", "awk * --lo*",
+		"awk -W*", "awk * -W*", "awk *@include*", "awk *@load*",
 		"sort *-o*", "sort *--compress-program*",
 		"rg *--pre=*", "rg *--pre *", "rg *--hostname-bin*",
 		"git grep*-O*", "git grep*--open-files-in-pager*",
