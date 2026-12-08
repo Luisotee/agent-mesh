@@ -15,6 +15,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
@@ -457,6 +458,78 @@ func (d *Daemon) sendInterruptKey(ctx context.Context, a *v1.Agent) error {
 	}
 	d.noteEsc(a.Id)
 	return nil
+}
+
+// claudePromptSettle is how long a Claude agent must have sat in NEEDS_INPUT before the daemon reads its screen to
+// tell a dismissed prompt from one still up: the PermissionRequest hook comes before the Notification one, so a
+// permission the daemon holds is a race in the first moments.
+const claudePromptSettle = 3 * time.Second
+
+// settleDismissedPrompts ends the turn of a Claude agent whose permission prompt was refused with Esc: Claude fires
+// no Stop, PostToolUseFailure or PermissionDenied hook for that (checked live on 2.1.336), so without this the agent
+// sits in NEEDS_INPUT at an empty box forever. A dialog still up reads no input box; an answered-and-refused one
+// reads the empty prompt. It runs off the spool loop, like settleClaudeDirs: reading a screen waits up to 3 s per
+// agent.
+func (d *Daemon) settleDismissedPrompts(ctx context.Context) {
+	if d.rt == nil || d.rt.term == nil {
+		return
+	}
+	agents, err := d.store.Read(ctx).ListAgents("")
+	if err != nil {
+		return
+	}
+	for _, a := range agents {
+		if ctx.Err() != nil {
+			return
+		}
+		if a.Kind != claude.Kind || a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT || a.TerminalId == "" || a.RemoteId != "" {
+			continue
+		}
+		// A permission the daemon holds is answered by decidePermission, not dismissed.
+		if d.perms.hasFor(a.Id) {
+			continue
+		}
+		if a.LastActivity == nil || d.now().Sub(a.LastActivity.AsTime()) < claudePromptSettle {
+			continue
+		}
+		if !d.atIdleScreen(ctx, a) {
+			continue
+		}
+		done, err := d.recordDismissedPrompt(ctx, a)
+		if err != nil {
+			d.log.Warn("recording a dismissed prompt as a turn end", "agent", a.Name, "err", err)
+			continue
+		}
+		if done {
+			d.deliverSoon(a.Id)
+		}
+	}
+}
+
+// recordDismissedPrompt records the turn end of a prompt the screen shows refused, but only if the agent is still the
+// one settleDismissedPrompts looked at: still NEEDS_INPUT, on the same LastActivity. A new turn (or a new prompt)
+// that started while atIdleScreen ran is left alone, so its permission is not ended and its turn not closed.
+func (d *Daemon) recordDismissedPrompt(ctx context.Context, want *v1.Agent) (bool, error) {
+	done := false
+	err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		a, err := tx.GetAgent(want.Id)
+		if err != nil {
+			return err
+		}
+		if a.State != v1.AgentState_AGENT_STATE_NEEDS_INPUT || !proto.Equal(a.LastActivity, want.LastActivity) {
+			return nil
+		}
+		done = true
+		return d.applyEvents(tx, a, []*adapterv1.AgentEvent{{Time: timestamppb.New(tx.Now()),
+			Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}}})
+	})
+	if err != nil {
+		return false, err
+	}
+	if done {
+		d.perms.endFor(want.Id, "", "", "")
+	}
+	return done, nil
 }
 
 // waitForPrompt watches an agent's screen after its interrupt key: true once its box reads empty and the screen has

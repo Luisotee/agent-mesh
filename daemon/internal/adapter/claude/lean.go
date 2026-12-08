@@ -125,6 +125,15 @@ func leanSettings(env map[string]string, l *adapterv1.LeanLaunch) map[string]any
 	if l.McpConfigPath != "" {
 		out["env"] = map[string]string{"ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
 	}
+	if len(l.DeniedConnectors) > 0 {
+		// A connector has no flag of its own: the CLI loads the account's connectors beside the user's config, and
+		// `deniedMcpServers` is how the rest of them stay out when one is named (checked live on 2.1.336).
+		denied := make([]map[string]string, 0, len(l.DeniedConnectors))
+		for _, n := range l.DeniedConnectors {
+			denied = append(denied, map[string]string{"serverName": n})
+		}
+		out["deniedMcpServers"] = denied
+	}
 	return out
 }
 

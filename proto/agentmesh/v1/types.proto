@@ -242,6 +242,10 @@ message Agent {
   // The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
   // `transcribe.dictation_language` (`SetLanguage`).
   string language = 59;
+  // claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+  // loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+  // sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+  repeated string mcp_connectors = 60;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
