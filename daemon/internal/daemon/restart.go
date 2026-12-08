@@ -11,7 +11,7 @@ package daemon
 // still refused then is told to the parent as the exit alert the agent would have had (`exited`: an ask member
 // settles `lost` and its asker hears).
 //
-// Each resume costs a model turn (the restart info), so a chat nobody has used for `restart.resume_idle` stays stopped
+// Each resume costs a model turn (the restart info), so a finished chat idle for `restart.resume_idle` stays stopped
 // (inactiveAtBoot): `mesh resume` or the apps bring it back when it is wanted.
 
 import (
@@ -46,13 +46,28 @@ type bootResumes struct {
 	idle map[string]bool // lost but left stopped as inactive: no "was lost" notice
 }
 
-// inactiveAtBoot is the agents among these that have been idle longer than `restart.resume_idle`. One with a recently
-// active agent below it is not: a lead waiting on its workers is in use. It is read before any exit is recorded, since
-// recording one moves the agent's last activity.
-func (d *Daemon) inactiveAtBoot(r store.Reader, agents []*v1.Agent) map[string]bool {
+// inactiveAtBoot is the agents of the open runs that `restart.resume_idle` leaves stopped: idle longer than that, with
+// nothing unfinished (inUse), and no agent below them (a remote mirror included) that is in use. It is read before any
+// exit is recorded, since recording one moves the agent's state and last activity.
+func (d *Daemon) inactiveAtBoot(r store.Reader) map[string]bool {
 	limit := d.secondsLeaf(r, "restart.resume_idle")
 	if limit == 0 {
 		return nil
+	}
+	agents, err := r.ListAgents("")
+	if err != nil {
+		d.log.Warn("reading the agents for a restart: none is left stopped as inactive", "err", err)
+		return nil
+	}
+	pending := map[string]bool{} // members of an open ask: leaving one stopped would settle it lost or replace it
+	if asks, err := r.OpenAsks(); err == nil {
+		for _, ask := range asks {
+			for _, m := range ask.Members {
+				if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
+					pending[m.AgentId] = true
+				}
+			}
+		}
 	}
 	since := d.now().Add(-limit)
 	parent := map[string]string{}
@@ -61,7 +76,7 @@ func (d *Daemon) inactiveAtBoot(r store.Reader, agents []*v1.Agent) map[string]b
 	}
 	active := map[string]bool{}
 	for _, a := range agents {
-		if stopped(a) || a.LastActivity.AsTime().Before(since) {
+		if stopped(a) || !pending[a.Id] && !inUse(r, a, since) {
 			continue
 		}
 		for id := a.Id; id != "" && !active[id]; id = parent[id] {
@@ -75,6 +90,24 @@ func (d *Daemon) inactiveAtBoot(r store.Reader, agents []*v1.Agent) map[string]b
 		}
 	}
 	return idle
+}
+
+// inUse reports whether an agent was active since then or had something unfinished: a turn, a prompt it was stopped
+// at, a usage limit it waits out (only a live one is continued at the reset), or a declared wait with no report.
+func inUse(r store.Reader, a *v1.Agent, since time.Time) bool {
+	switch a.State {
+	case v1.AgentState_AGENT_STATE_STARTING, v1.AgentState_AGENT_STATE_WORKING,
+		v1.AgentState_AGENT_STATE_NEEDS_INPUT, v1.AgentState_AGENT_STATE_LIMITED:
+		return true
+	}
+	if !a.LastActivity.AsTime().Before(since) {
+		return true
+	}
+	if declaredWait(r, a).IsZero() {
+		return false
+	}
+	report, err := lastReport(r, a)
+	return err != nil || report == nil
 }
 
 func (d *Daemon) noteBootIdle(id string) {
