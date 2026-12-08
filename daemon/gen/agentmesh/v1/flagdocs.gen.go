@@ -324,6 +324,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.GetGuidanceRequest.model":                 "The session's model (`claude-opus-5-5`, `opencode/...`), for a hook of the user's own session: a free model gets only the `all` scope.",
 	"agentmesh.v1.GetGuidanceRequest.part":                  "`all` (the user's preferences and the list of their topics), `project` (the repo and group notes only), `topic:<name>` (one topic's whole text), or empty for `all` and `project`.",
 	"agentmesh.v1.GetGuidanceRequest.scopes":                "Set by a paired host that asks the home: the scopes it resolved and may be told. Nobody else sets it.",
+	"agentmesh.v1.GetGuidanceRequest.topics":                "Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does not set it, and would show a topic's text as a repo note. Nobody else sets it.",
 	"agentmesh.v1.GetGuidanceResponse.scopes":               "The scopes the folder resolved to, general first.",
 	"agentmesh.v1.GetGuidanceResponse.text":                 "The text a session gets, with its headers: empty when there is nothing for it.",
 	"agentmesh.v1.GetGuidanceResponse.unreachable":          "True when the home host did not answer: the text is the one line saying so.",

@@ -59,6 +59,9 @@ message GetGuidanceRequest {
   repeated string scopes = 5;
   // Every scope of the store (the user only): `mesh guidance --list`.
   bool list = 6;
+  // Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+  // not set it, and would show a topic's text as a repo note. Nobody else sets it.
+  bool topics = 7;
 }
 
 message GetGuidanceResponse {
