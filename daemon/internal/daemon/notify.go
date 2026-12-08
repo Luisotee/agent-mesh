@@ -137,15 +137,16 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			return nil
 		}
 		answered := false
-		if m.ToId == userRecipient {
-			answered = p.takeAnswerDue(from.Id) // it told the user in the app: that is its answer
+		if m.ToId == userRecipient && m.Type != v1.MessageType_MESSAGE_TYPE_NOTIFY {
+			// It told the user in the app: that is its answer. A notify is a push, not an answer to a prompt.
+			answered = p.takeAnswerDue(from.Id)
 		}
 		if m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
 			p.runOf(e.RunId).finished = false
 		}
 		base := notice.Notice{Body: notice.Brief(m.Body), AgentID: from.Id, Tab: notice.TabChat, Tag: from.Id}
 		if m.ToId == userRecipient {
-			// What a lead puts to the user: always for them.
+			// What an agent puts to the user (a lead's question, plan or info, or any agent's notify): always for them.
 			n := base
 			n.ForUser = true
 			switch m.Type {
@@ -153,6 +154,8 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 				n.Kind, n.Title = notice.Question, from.Name+" asks you"
 			case v1.MessageType_MESSAGE_TYPE_PLAN:
 				n.Kind, n.Title = notice.Plan, from.Name+" has a plan for you"
+			case v1.MessageType_MESSAGE_TYPE_NOTIFY:
+				n.Kind, n.Title = notice.Notify, from.Name+" says"
 			default:
 				n.Kind, n.Title = notice.Report, from.Name+" has news for you"
 				if answered {
@@ -426,14 +429,16 @@ func (d *Daemon) getAgentOrNil(id string) *v1.Agent {
 	return a
 }
 
-// sendToUser stores a message of a run's lead to the person (`mesh send user --type question|plan|info`): in the
-// run's messages, never rung to an agent. A question or plan waits (ListWaiting) until the user answers the lead,
-// as for any lead's inbox. Only a lead may: a worker's word to the user goes through its lead.
+// sendToUser stores a message of an agent to the person (`mesh send user --type question|plan|info|notify`): in the
+// run's messages, never rung to an agent. A question or plan waits (ListWaiting) until the user answers the lead, as
+// for any lead's inbox; a notify asks nothing and never waits. Only a lead may put a question, plan or info to the
+// user: a worker may send only a notify, directly.
 func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	switch req.Msg.Type {
-	case v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_INFO:
+	case v1.MessageType_MESSAGE_TYPE_QUESTION, v1.MessageType_MESSAGE_TYPE_PLAN, v1.MessageType_MESSAGE_TYPE_INFO,
+		v1.MessageType_MESSAGE_TYPE_NOTIFY:
 	default:
-		return nil, invalid("a message to the user is a question, a plan or an info")
+		return nil, invalid("a message to the user is a question, a plan, an info or a notify")
 	}
 	if strings.TrimSpace(req.Msg.Body) == "" {
 		return nil, invalid("a message to the user needs a body")
@@ -444,14 +449,14 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 	out := &v1.SendMessageResponse{}
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
 		if !IsAgent(t.Actor.Class) {
-			return invalid("the user is who a device is: only a run's lead sends to `user`")
+			return invalid("the user is who a device is: only an agent sends to `user`")
 		}
 		self, err := d.getAgent(t.Reader, t.Actor.Id)
 		if err != nil {
 			return err
 		}
-		if self.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-			return connect.NewError(connect.CodePermissionDenied, errors.New("only a run's lead sends to the user: send to your parent, and it decides what the user sees"))
+		if self.Role != v1.AgentRole_AGENT_ROLE_ROOT && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_NOTIFY {
+			return connect.NewError(connect.CodePermissionDenied, errors.New("only a run's lead sends a question, plan or info to the user; a worker may send a notify: send to your parent, and it decides what the user sees"))
 		}
 		msg := &v1.Message{Id: ids.New("m", 10), RunId: self.RunId, From: t.Actor, ToId: userRecipient, ToName: userRecipient,
 			Type: req.Msg.Type, Body: req.Msg.Body, CreatedAt: tsOf(t.Now()), DeliveredAt: tsOf(t.Now())}

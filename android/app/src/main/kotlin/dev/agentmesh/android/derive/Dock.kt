@@ -109,6 +109,7 @@ fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<
 fun sentLabel(m: Message): String = when (m.type) {
     MessageType.MESSAGE_TYPE_PLAN -> "sent a plan"
     MessageType.MESSAGE_TYPE_QUESTION -> "asked a question"
+    MessageType.MESSAGE_TYPE_NOTIFY -> "sent a notification"
     MessageType.MESSAGE_TYPE_DONE -> "reported done"
     MessageType.MESSAGE_TYPE_FAILED -> "reported a failure"
     MessageType.MESSAGE_TYPE_TASK -> "sent a task"

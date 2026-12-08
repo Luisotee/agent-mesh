@@ -3916,8 +3916,9 @@ func (x *StopAgentResponse) GetAgent() *Agent {
 type SendMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// An agent id or name, or "parent" for the caller's parent, or "user" for the person (a run's lead only: a
-	// question, plan or info, stored in the run and never delivered to an agent; the user answers the lead).
+	// An agent id or name, or "parent" for the caller's parent, or "user" for the person (a question, plan, info or
+	// notify, stored in the run and never delivered to an agent; a question or plan waits for the user's answer, a
+	// notify asks nothing. A worker may send only a notify to `user`).
 	To   string      `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
 	Type MessageType `protobuf:"varint,3,opt,name=type,proto3,enum=agentmesh.v1.MessageType" json:"type,omitempty"`
 	Body string      `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
