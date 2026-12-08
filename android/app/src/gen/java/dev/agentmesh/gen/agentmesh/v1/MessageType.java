@@ -47,6 +47,16 @@ public enum MessageType
    * <code>MESSAGE_TYPE_WAIT = 8;</code>
    */
   MESSAGE_TYPE_WAIT(8),
+  /**
+   * <pre>
+   * A one-way notification to the person (`mesh send user --type notify`): it toasts at once, asks nothing and
+   * never waits in `mesh waiting`. A worker may send it to the user directly; the other types to `user` are a
+   * run's lead only.
+   * </pre>
+   *
+   * <code>MESSAGE_TYPE_NOTIFY = 9;</code>
+   */
+  MESSAGE_TYPE_NOTIFY(9),
   UNRECOGNIZED(-1),
   ;
 
@@ -86,6 +96,16 @@ public enum MessageType
    * <code>MESSAGE_TYPE_WAIT = 8;</code>
    */
   public static final int MESSAGE_TYPE_WAIT_VALUE = 8;
+  /**
+   * <pre>
+   * A one-way notification to the person (`mesh send user --type notify`): it toasts at once, asks nothing and
+   * never waits in `mesh waiting`. A worker may send it to the user directly; the other types to `user` are a
+   * run's lead only.
+   * </pre>
+   *
+   * <code>MESSAGE_TYPE_NOTIFY = 9;</code>
+   */
+  public static final int MESSAGE_TYPE_NOTIFY_VALUE = 9;
 
 
   @java.lang.Override
@@ -117,6 +137,7 @@ public enum MessageType
       case 6: return MESSAGE_TYPE_FAILED;
       case 7: return MESSAGE_TYPE_INFO;
       case 8: return MESSAGE_TYPE_WAIT;
+      case 9: return MESSAGE_TYPE_NOTIFY;
       default: return null;
     }
   }

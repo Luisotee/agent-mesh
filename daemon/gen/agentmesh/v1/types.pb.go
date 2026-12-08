@@ -346,6 +346,10 @@ const (
 	MessageType_MESSAGE_TYPE_FAILED      MessageType = 6
 	MessageType_MESSAGE_TYPE_INFO        MessageType = 7
 	MessageType_MESSAGE_TYPE_WAIT        MessageType = 8
+	// A one-way notification to the person (`mesh send user --type notify`): it toasts at once, asks nothing and
+	// never waits in `mesh waiting`. A worker may send it to the user directly; the other types to `user` are a
+	// run's lead only.
+	MessageType_MESSAGE_TYPE_NOTIFY MessageType = 9
 )
 
 // Enum value maps for MessageType.
@@ -360,6 +364,7 @@ var (
 		6: "MESSAGE_TYPE_FAILED",
 		7: "MESSAGE_TYPE_INFO",
 		8: "MESSAGE_TYPE_WAIT",
+		9: "MESSAGE_TYPE_NOTIFY",
 	}
 	MessageType_value = map[string]int32{
 		"MESSAGE_TYPE_UNSPECIFIED": 0,
@@ -371,6 +376,7 @@ var (
 		"MESSAGE_TYPE_FAILED":      6,
 		"MESSAGE_TYPE_INFO":        7,
 		"MESSAGE_TYPE_WAIT":        8,
+		"MESSAGE_TYPE_NOTIFY":      9,
 	}
 )
 
@@ -6313,7 +6319,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x12AGENT_STAGE_CHECKS\x10\x04\x12\x19\n" +
 	"\x15AGENT_STAGE_NEEDS_YOU\x10\x05\x12\x14\n" +
 	"\x10AGENT_STAGE_DONE\x10\x06\x12\x16\n" +
-	"\x12AGENT_STAGE_FAILED\x10\a*\xeb\x01\n" +
+	"\x12AGENT_STAGE_FAILED\x10\a*\x84\x02\n" +
 	"\vMessageType\x12\x1c\n" +
 	"\x18MESSAGE_TYPE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11MESSAGE_TYPE_TASK\x10\x01\x12\x15\n" +
@@ -6323,7 +6329,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x11MESSAGE_TYPE_DONE\x10\x05\x12\x17\n" +
 	"\x13MESSAGE_TYPE_FAILED\x10\x06\x12\x15\n" +
 	"\x11MESSAGE_TYPE_INFO\x10\a\x12\x15\n" +
-	"\x11MESSAGE_TYPE_WAIT\x10\bB\xb3\x01\n" +
+	"\x11MESSAGE_TYPE_WAIT\x10\b\x12\x17\n" +
+	"\x13MESSAGE_TYPE_NOTIFY\x10\tB\xb3\x01\n" +
 	"\x10com.agentmesh.v1B\n" +
 	"TypesProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
