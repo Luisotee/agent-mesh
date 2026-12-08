@@ -1197,7 +1197,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	mu.Lock()
 	defer mu.Unlock()
 	// Its trial arms (`mesh trials`) are picked first: the launch carries them.
-	if err := d.pickTrials(d.store.Read(ctx), agent); err != nil {
+	if err := d.pickTrials(d.store.Read(ctx), agent, session); err != nil {
 		os.RemoveAll(d.paths.Agent(agent.Id))
 		return nil, false, err
 	}

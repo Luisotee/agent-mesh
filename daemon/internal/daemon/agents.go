@@ -1479,7 +1479,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		os.RemoveAll(d.paths.Agent(agent.Id))
 	}
 	// Its trial arms (`mesh trials`) are picked first: the launch carries them.
-	if err := d.pickTrials(d.store.Read(ctx), agent); err != nil {
+	if err := d.pickTrials(d.store.Read(ctx), agent, ""); err != nil {
 		cleanup()
 		return nil, err
 	}
