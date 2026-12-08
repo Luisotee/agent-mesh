@@ -293,6 +293,7 @@ func (d *Daemon) adopt(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	idle := d.inactiveAtBoot(d.store.Read(ctx)) // before the loop records any exit (restart.go)
 	var adoptSweeps []*v1.Agent
 	for _, a := range agents {
 		if claimed[a.TerminalId] {
@@ -322,7 +323,11 @@ func (d *Daemon) adopt(ctx context.Context) error {
 		switch {
 		case !ok:
 			if want, rank := d.wantsBootResume(d.store.Read(ctx), a); want {
-				d.noteBootResume(a, rank) // its exit alert waits for the resume (restart.go)
+				if idle[a.Id] {
+					d.noteBootIdle(a.Id)
+				} else {
+					d.noteBootResume(a, rank) // its exit alert waits for the resume (restart.go)
+				}
 			}
 			if err := d.recordExit(ctx, a.TerminalId, "", "", -1, 0, "lost"); err != nil {
 				return err
