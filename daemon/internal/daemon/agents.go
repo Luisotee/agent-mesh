@@ -293,7 +293,7 @@ func (d *Daemon) adopt(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	idle := d.inactiveAtBoot(d.store.Read(ctx), agents) // before the loop records any exit (restart.go)
+	idle := d.inactiveAtBoot(d.store.Read(ctx)) // before the loop records any exit (restart.go)
 	var adoptSweeps []*v1.Agent
 	for _, a := range agents {
 		if claimed[a.TerminalId] {
