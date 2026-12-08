@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -109,6 +110,9 @@ func (d *Daemon) knowledgeHolder(r store.Reader, a *v1.Agent) bool {
 	if (a.Kind == opencode.Kind || goModel(a.Kind, a.Model)) && !d.modelIsPaid(a.Model) {
 		return false
 	}
+	if d.recordingRun(r, a.RunId) {
+		return false
+	}
 	return !d.guestBarred(r, a)
 }
 
@@ -142,6 +146,28 @@ func (d *Daemon) guestBarred(r store.Reader, a *v1.Agent) bool {
 	}
 	owned, err := r.HostOwned(run.CreatedBy.GetId())
 	return err != nil || !owned
+}
+
+// recordingRunKey is the meta key that marks a run the daemon opened on its own to interpret a recording
+// (openRecording). Its agent reads a transcript whose "Them" track anyone may have spoken, with nobody watching, so it
+// is no knowledge holder (no store, secrets, `mesh ssh` or ssh agent) and may not change guidance. Store meta, not a
+// file in the run's folder, which the agent could delete.
+func recordingRunKey(runID string) string { return "recording_run:" + runID }
+
+// recordingRun reports whether the run was opened to interpret a recording. A zero reader (agentEnv's, compaction's)
+// reads through a reader of its own; a read that fails counts as a recording run, so the doubt keeps the rights cut.
+func (d *Daemon) recordingRun(r store.Reader, runID string) bool {
+	if runID == "" || d.store == nil {
+		return false
+	}
+	if r.Zero() {
+		r = d.store.Read(context.Background())
+	}
+	v, err := r.Meta(recordingRunKey(runID))
+	if errors.Is(err, store.ErrNotFound) {
+		return false
+	}
+	return err != nil || v != ""
 }
 
 // modelIsPaid reports whether `opencode models` lists a price for the model (an unknown or default model is not).

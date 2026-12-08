@@ -17,6 +17,12 @@ import (
 // ansiEscape is a terminal colour or cursor sequence, which `opencode run` prints around its answer.
 var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
 
+// headlessDenyAll is the OPENCODE_PERMISSION of a headless turn: every tool denied. OpenCode merges it over the user's
+// own config (which `--pure` still loads), so the tools a user's config may allow are named too, each denied whole.
+const headlessDenyAll = `{"*":"deny","bash":"deny","edit":"deny","read":"deny","glob":"deny","grep":"deny","list":"deny",` +
+	`"webfetch":"deny","websearch":"deny","codesearch":"deny","task":"deny","skill":"deny","todowrite":"deny","lsp":"deny",` +
+	`"external_directory":"deny","doom_loop":"deny"}`
+
 // opencodeHeadlessTurn runs one `opencode run` turn on a model (`opencode/hy4-flash-free`) and returns what it printed:
 // no plugins, an empty folder of the daemon's to work in, and no login (a probe, internal/probe). OpenCode has no flag
 // for a system prompt, so it goes ahead of the text in the one message. `--format json` is not used: it hung on
@@ -36,6 +42,12 @@ func (d *Daemon) opencodeHeadlessTurn(ctx context.Context, model, system, text s
 			delete(env, k)
 		}
 	}
+	// The turn reads untrusted text (a recording's transcript, READMEs) on a model that may be a free third party's, and
+	// answers in text: no tool at all (an `opencode run` with no rule runs bash unasked: checked live on 1.19.6, it wrote
+	// the ssh agent's socket path to a file), no ssh agent, and no provider credentials its model doesn't use.
+	env["OPENCODE_PERMISSION"] = headlessDenyAll
+	delete(env, "SSH_AUTH_SOCK")
+	withholdProviderEnv(env, opencode.Kind, model, nil)
 	out, err := probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"run", "--pure", "-m", model, system + "\n\n" + text},
 		Env: envSlice(env), Cwd: work, Dir: d.paths.Probe(), Timeout: timeout})
 	if errors.Is(err, probe.ErrLoginNeeded) {
