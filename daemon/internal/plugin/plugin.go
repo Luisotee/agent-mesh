@@ -183,6 +183,10 @@ func ClaudeExecutables(dir string) []string {
 		name := e.Name()
 		switch {
 		case name == ".git": // removed by an install; a bundled checkout's is no plugin part
+		case name == ".claude-plugin" && e.Type().IsDir():
+			out = append(out, claudeDirExtras(filepath.Join(dir, name))...)
+		case name == "skills" && e.Type().IsDir():
+			out = append(out, skillHooks(filepath.Join(dir, name))...)
 		case e.Type().IsDir() && slices.Contains(inertDirs, name):
 		case e.Type().IsRegular() && (slices.Contains(inertFiles, name) || hasPrefixFold(name, inertFilePrefix)):
 		case e.IsDir():
@@ -207,6 +211,53 @@ func ClaudeExecutables(dir string) []string {
 	}
 	slices.Sort(bad)
 	return append(out, bad...)
+}
+
+// claudeDirExtras is what `.claude-plugin/` holds besides Claude Code's manifest and a marketplace file.
+func claudeDirExtras(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return []string{".claude-plugin/ (unreadable)"}
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.Type().IsRegular() || e.Name() != "plugin.json" && e.Name() != "marketplace.json" {
+			out = append(out, ".claude-plugin/"+e.Name())
+		}
+	}
+	return out
+}
+
+// skillHooksRE is a top-level `hooks:` key of a SKILL.md's frontmatter: hooks Claude Code runs on its own while the
+// skill is active.
+var skillHooksRE = regexp.MustCompile(`(?m)^hooks\s*:`)
+
+// skillHooks lists the SKILL.md files under dir whose frontmatter declares hooks.
+func skillHooks(dir string) []string {
+	var out []string
+	_ = filepath.WalkDir(dir, func(p string, de os.DirEntry, err error) error {
+		if err != nil || de.IsDir() || de.Name() != "SKILL.md" {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		text := strings.ReplaceAll(string(data), "\r\n", "\n")
+		if !strings.HasPrefix(text, "---\n") {
+			return nil
+		}
+		front := text[4:]
+		if end := strings.Index(front, "\n---"); end >= 0 {
+			front = front[:end]
+		}
+		if skillHooksRE.MatchString(front) {
+			rel, _ := filepath.Rel(filepath.Dir(dir), p)
+			out = append(out, filepath.ToSlash(rel)+" (frontmatter hooks)")
+		}
+		return nil
+	})
+	return out
 }
 
 func hasPrefixFold(name string, prefixes []string) bool {

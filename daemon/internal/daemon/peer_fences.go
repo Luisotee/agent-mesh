@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"sync"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
@@ -55,7 +54,9 @@ func (d *Daemon) fencePeerLaunch(ctx context.Context, a *v1.Agent, fenced, files
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	if err := applyReadOnlyFences(ctx, dir, a.Worktree, a.Kind, fenced); err != nil {
+	// `.opencode/` goes whatever the asker's CLI: an OpenCode asker continued later, or one that starts while the
+	// checkout sits on a newer commit, never finds one (it is a folder, which no adapter's neutral files cover).
+	if err := applyReadOnlyFences(ctx, dir, a.Worktree, opencode.Kind, fenced); err != nil {
 		return fmt.Errorf("fencing %s's checkout: %w", a.Name, err)
 	}
 	return d.writeWorktreeFiles(ctx, a.Worktree, files)
@@ -86,11 +87,7 @@ func (d *Daemon) movePeerCheckout(ctx context.Context, p *v1.Peer, commit string
 	if err != nil || len(st.Files) == 0 && len(st.Dirs) == 0 {
 		why = checkout()
 	} else {
-		kind := ""
-		if slices.Contains(st.Dirs, ".opencode") {
-			kind = opencode.Kind
-		}
-		why = d.refence(ctx, dir, p.Worktree, kind, p.Name, st, checkout)
+		why = d.refence(ctx, dir, p.Worktree, opencode.Kind, p.Name, st, checkout) // `.opencode/` always, as at a launch
 	}
 	if why != "" {
 		return fmt.Errorf("%s", why)
