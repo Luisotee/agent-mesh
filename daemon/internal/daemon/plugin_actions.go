@@ -262,12 +262,21 @@ func resolvePluginRef(ctx context.Context, tree, ref string) (string, error) {
 
 // redactedSource is a plugin's source with any URL credentials stripped: a token in an install URL must not be
 // written to the lock file or handed to every agent that lists the plugins.
+//
+// A password always goes. A bare user name stays where it is the login and nothing more (`ssh://git@host/x`: without
+// it the clone would log in as the local user), but not over http(s), where a token is often given as the user name
+// (`https://<token>@github.com/x`).
 func redactedSource(src string) string {
 	u, err := url.Parse(src)
 	if err != nil || u.User == nil {
 		return src
 	}
-	u.User = nil
+	_, hasPassword := u.User.Password()
+	if name := u.User.Username(); !hasPassword && name != "" && u.Scheme != "http" && u.Scheme != "https" {
+		u.User = url.User(name)
+	} else {
+		u.User = nil
+	}
 	return u.String()
 }
 

@@ -55,6 +55,10 @@ func secretRead(raw []byte, stateDir string) (bool, string) {
 	if found == "" {
 		return false, ""
 	}
+	if strings.Contains(found, "token") || strings.Contains(found, "adopted") {
+		return true, found + " holds a token or an identity of the daemon's, which agents never read: an agent acts as " +
+			"itself (`mesh whoami`), and an adopted session's root as its own (`mesh brief`; `mesh adopt` makes one)"
+	}
 	return true, found + " holds the user's secrets, which agents use through `mesh secret run` and `mesh ssh` and never read"
 }
 
