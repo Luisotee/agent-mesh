@@ -351,6 +351,10 @@ enum MessageType {
   MESSAGE_TYPE_FAILED = 6;
   MESSAGE_TYPE_INFO = 7;
   MESSAGE_TYPE_WAIT = 8;
+  // A one-way notification to the person (`mesh send user --type notify`): it toasts at once, asks nothing and
+  // never waits in `mesh waiting`. A worker may send it to the user directly; the other types to `user` are a
+  // run's lead only.
+  MESSAGE_TYPE_NOTIFY = 9;
 }
 
 message Message {

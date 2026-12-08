@@ -921,12 +921,14 @@ func DefaultLeaves() []Leaf {
 
 // NotifyEvents are the classes of notice that may notify (app.notify.events); notice.Class maps a notice's kind to one.
 // `stuck` is a prompt, plan or question only the user can answer, or a lead or plain agent in error or gone; `answered` is
-// an agent's turn that ended after the user's own prompt from an app. The rest are Activity-only until chosen.
-var NotifyEvents = []string{"stuck", "answered", "report", "exited", "limited", "finished", "ready", "guidance"}
+// an agent's turn that ended after the user's own prompt from an app; `notify` is a one-way notification an agent sent the
+// user (`mesh send user --type notify`). The rest are Activity-only until chosen.
+var NotifyEvents = []string{"stuck", "answered", "notify", "report", "exited", "limited", "finished", "ready", "guidance"}
 
 // DefaultNotifyEvents are the ones that notify until the user chooses (docs/apps.md, "Notifications"): the two the user
-// asked for, 2026-12-02. Every client follows the host's `notify` mark on a notice (UserNotice.notify), so no app keeps a copy.
-var DefaultNotifyEvents = []string{"stuck", "answered"}
+// asked for, 2026-12-02, and `notify`, a push an agent asks for on purpose (2026-12-07). Every client follows the host's
+// `notify` mark on a notice (UserNotice.notify), so no app keeps a copy.
+var DefaultNotifyEvents = []string{"stuck", "answered", "notify"}
 
 // shortcutModifiers are the modifiers a chord may hold; Mod is Ctrl on Linux and Windows and Cmd on macOS.
 var shortcutModifiers = []string{"Mod", "Ctrl", "Alt", "Shift", "Meta"}
@@ -1013,7 +1015,7 @@ func AppLeaves() []Leaf {
 		{Key: "app.notify.sound", Label: "Notification sound", Group: GroupNotifications, Type: Bool, Default: true,
 			Summary: "play the system sound with a desktop notification"},
 		{Key: "app.notify.events", Label: "Notify me about", Group: GroupNotifications, Type: Kinds, Default: events, Choices: NotifyEvents,
-			Summary: "Which kinds of notice notify, on the desktop and on paired phones: stuck (an agent at a prompt, a plan or question that only you can answer, a lead in error or gone, a worker its lead has not cleared in notify.stuck_after), answered (an agent's turn ended after your prompt from an app), or, not by default, a report or news from a lead, a clean exit, a usage limit, a finished run or agent, a pull request ready to merge where you merge, a change to your guidance. Everything else is only in Activity."},
+			Summary: "Which kinds of notice notify, on the desktop and on paired phones: stuck (an agent at a prompt, a plan or question that only you can answer, a lead in error or gone, a worker its lead has not cleared in notify.stuck_after), answered (an agent's turn ended after your prompt from an app), notify (an agent pushed you a one-way notification: `mesh send user --type notify`), or, not by default, a report or news from a lead, a clean exit, a usage limit, a finished run or agent, a pull request ready to merge where you merge, a change to your guidance. Everything else is only in Activity."},
 		{Key: "app.theme", Label: "Theme", Group: GroupAppearance, Type: String, Default: "Dracula",
 			Summary: "The colours the apps draw with. An app without that theme uses Dracula, and the Android app's own choice overrides it on that phone."},
 		{Key: "app.dock.new_agents", Label: "New agents in the live dock", Group: GroupAppearance, Type: String, Default: "dock", Choices: DockNewAgents,
