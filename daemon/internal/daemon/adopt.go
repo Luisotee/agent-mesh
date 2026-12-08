@@ -414,12 +414,8 @@ func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, me
 	if err != nil {
 		return nil, failedPrecondition("%s has no session that takes a prompt", a.Name)
 	}
-	cwd := a.Repo
-	if sess, ok := claude.ReadSession(env, int(a.AdoptedPid), a.AdoptedPidStart); ok && sess.Cwd != "" {
-		cwd = sess.Cwd
-	}
 	res, err := ad.DeliverNative(ctx, connect.NewRequest(&adapterv1.DeliverNativeRequest{AgentId: a.Id, Pid: int64(a.AdoptedPid),
-		PidStartTicks: a.AdoptedPidStart, Cwd: cwd, Env: env, Text: text}))
+		PidStartTicks: a.AdoptedPidStart, Cwd: d.agentCwd(a), Env: env, Text: text}))
 	if err != nil {
 		return nil, err
 	}
