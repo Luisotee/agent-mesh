@@ -135,6 +135,9 @@ func (d *Daemon) ListPeers(ctx context.Context, req *connect.Request[v1.ListPeer
 			}
 		}
 	}
+	for i, p := range peers {
+		peers[i] = redactedPeer(p)
+	}
 	out := &v1.ListPeersResponse{Peers: peers}
 	for _, g := range groups {
 		if req.Msg.Group == "" || g.Name == req.Msg.Group {
@@ -142,6 +145,21 @@ func (d *Daemon) ListPeers(ctx context.Context, req *connect.Request[v1.ListPeer
 		}
 	}
 	return connect.NewResponse(out), nil
+}
+
+// redactedPeer is a peer as the API shows it: its clone and upstream URLs without credentials (redactedSource). The
+// stored peer keeps them, since a clone made again needs them; every class that may list peers, a read-only device
+// and an asker included, gets the redacted copy.
+func redactedPeer(p *v1.Peer) *v1.Peer {
+	if p == nil {
+		return nil
+	}
+	out := proto.Clone(p).(*v1.Peer)
+	out.CloneUrl = redactedSource(out.CloneUrl)
+	if out.Upstream != nil {
+		out.Upstream.Url = redactedSource(out.Upstream.Url)
+	}
+	return out
 }
 
 // peerUpstream reads a clone's upstream: its remote, branch and URL (empty for a clone with no remote).
@@ -272,7 +290,7 @@ func (d *Daemon) AddPeer(ctx context.Context, req *connect.Request[v1.AddPeerReq
 		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	out := &v1.AddPeerResponse{Peer: p}
+	out := &v1.AddPeerResponse{Peer: redactedPeer(p)}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAddPeerProcedure, out, func(tx *store.Tx) error {
 		if _, err := tx.GetPeerGroup(group); errors.Is(err, store.ErrNotFound) {
 			if err := tx.PutPeerGroup(&v1.PeerGroup{Name: group}); err != nil {
@@ -311,7 +329,7 @@ func (d *Daemon) EditPeer(ctx context.Context, req *connect.Request[v1.EditPeerR
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceEditPeerProcedure, out, func(tx *store.Tx) error {
 		if p, err := tx.GetPeer(m.Target); err == nil {
 			p.About = m.About
-			out.Peer = p
+			out.Peer = redactedPeer(p)
 			return tx.PutPeer(p)
 		} else if !errors.Is(err, store.ErrNotFound) {
 			return err

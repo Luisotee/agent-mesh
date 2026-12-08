@@ -15,7 +15,7 @@ import (
 // Claude's and agy's tools alike. It fails open (a payload it can't read passes) and guards against a careless read,
 // not a determined one: a path built in a variable, a `cd` and a relative name, or a script get past it.
 func secretRead(raw []byte, stateDir string) (bool, string) {
-	paths := withStateForms(withHomeForms(adapter.SecretPathsOf(stateDir)), stateDir)
+	paths := withStateForms(withHomeForms(append(adapter.SecretPathsOf(stateDir), adapter.SecretGlobsOf(stateDir)...)), stateDir)
 	if len(paths) == 0 {
 		return false, ""
 	}
@@ -61,6 +61,12 @@ func secretRead(raw []byte, stateDir string) (bool, string) {
 // namesPath returns the denied path s spells, with a boundary after it (`<state>/hosts` but not `<state>/hostsfile`).
 func namesPath(s string, paths []string) string {
 	for _, p := range paths {
+		if strings.Contains(p, "*") {
+			if namesGlob(s, p) {
+				return p
+			}
+			continue
+		}
 		for i := 0; ; {
 			j := strings.Index(s[i:], p)
 			if j < 0 {
@@ -74,6 +80,34 @@ func namesPath(s string, paths []string) string {
 		}
 	}
 	return ""
+}
+
+// namesGlob is namesPath for a pattern (adapter.SecretGlobs): each `*` is one path element of name bytes (or a
+// shell's own pattern: `agents/*/token`).
+func namesGlob(s, glob string) bool {
+	parts := strings.Split(glob, "*")
+	for i := 0; ; {
+		j := strings.Index(s[i:], parts[0])
+		if j < 0 {
+			return false
+		}
+		end, ok := i+j+len(parts[0]), true
+		for _, part := range parts[1:] {
+			k := end
+			for k < len(s) && (isNameByte(s[k]) || strings.IndexByte("*?[]", s[k]) >= 0) { // a shell's own glob too
+				k++
+			}
+			if k == end || !strings.HasPrefix(s[k:], part) {
+				ok = false
+				break
+			}
+			end = k + len(part)
+		}
+		if ok && (end == len(s) || !isNameByte(s[end])) {
+			return true
+		}
+		i += j + 1
+	}
 }
 
 func isNameByte(b byte) bool {
@@ -95,17 +129,32 @@ func withHomeForms(paths []string) []string {
 	return out
 }
 
-// withStateForms adds `$AGENT_MESH_STATE/<name>` and `${AGENT_MESH_STATE}/<name>` for the paths directly in the state
-// dir: every agent has the variable, so it is how one spells them.
+// withStateForms adds `$AGENT_MESH_STATE/<path>` and `${AGENT_MESH_STATE}/<path>` for the paths under the state dir:
+// every agent has the variable, so it is how one spells them.
 func withStateForms(paths []string, stateDir string) []string {
 	real, _ := filepath.EvalSymlinks(stateDir)
 	out := slices.Clone(paths)
 	for _, p := range paths {
-		if d := filepath.Dir(p); d == stateDir || d == real {
-			b := filepath.Base(p)
+		b, ok := underDir(p, stateDir)
+		if !ok && real != "" {
+			b, ok = underDir(p, real)
+		}
+		if ok {
 			out = append(out, "$AGENT_MESH_STATE/"+b, "${AGENT_MESH_STATE}/"+b, `$AGENT_MESH_STATE"/`+b, `"$AGENT_MESH_STATE"/`+b,
 				`${AGENT_MESH_STATE}"/`+b, `"${AGENT_MESH_STATE}"/`+b)
 		}
 	}
 	return out
+}
+
+// underDir is p relative to dir when p is under it.
+func underDir(p, dir string) (string, bool) {
+	if dir == "" {
+		return "", false
+	}
+	rel, err := filepath.Rel(dir, p)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
+		return "", false
+	}
+	return rel, true
 }

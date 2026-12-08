@@ -39,6 +39,10 @@ func (d *Daemon) holdTime(r store.Reader) time.Duration {
 	return time.Duration(v.(float64) * float64(time.Second))
 }
 
+// limitHoldMax is the longest hold a reported limit writes: past the longest real window (Claude's week), so an
+// agent's report, which it can forge, can't hold a model for every run for good.
+const limitHoldMax = 8 * 24 * time.Hour
+
 // limitUntil is when a reported limit ends: the reset time it named (Claude), else its relative reset (agy's
 // "Resets in 1h2m3s"), else `hold` after it was reported.
 func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) time.Time {
@@ -55,8 +59,14 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 
 // noteLimit records the limit an agent's CLI reported: its model is held until the reset the CLI named, else for
 // `limits.hold`; an account-wide limit holds every model of the kind.
+//
+// The report is the agent's to send (ReportHook), so what it says is bounded: the hold ends at most limitHoldMax from
+// now. A longer real limit is held again when the CLI meets it again.
 func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, at time.Time) error {
 	until := limitUntil(rl, at, d.holdTime(tx.Reader))
+	if most := d.now().Add(limitHoldMax); until.After(most) {
+		until = most
+	}
 	if goModel(a.Kind, a.Model) {
 		return d.noteGoLimit(tx, a, rl, until)
 	}

@@ -176,9 +176,29 @@ func ReadInputBox(req *adapterv1.ReadInputBoxRequest, p inputbox.Profile) *adapt
 	return out
 }
 
+// SecretGlobs are SecretPaths spelled as a pattern, where a folder holds a secret beside files an agent may read:
+// every agent's token (agents/<id>/token; the folder also holds OpenCode's config for that agent). `*` stands for one
+// path element. A CLI whose rules take a pattern adds them; the hook's shell check reads them (`hook.secretRead`).
+func SecretGlobs(env map[string]string) []string {
+	return SecretGlobsOf(env["AGENT_MESH_STATE"])
+}
+
+// SecretGlobsOf is SecretGlobs for a state dir (nil unless it is an absolute path).
+func SecretGlobsOf(dir string) []string {
+	if !filepath.IsAbs(dir) {
+		return nil
+	}
+	p := statedir.Paths{Dir: dir}
+	out := []string{p.AgentToken("*")}
+	if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
+		out = append(out, statedir.Paths{Dir: real}.AgentToken("*"))
+	}
+	return out
+}
+
 // SecretPaths are the daemon's files and folders that hold or may lead to a secret, under its state dir (the launch's
 // `AGENT_MESH_STATE`): the encryption key of the stored secrets, the scratch folders of programs run with a secret,
-// and the links to other hosts (their tokens). Every CLI is told to keep its file tools off them (a layer that stops
+// the links to other hosts (their tokens) and the daemon's bearer tokens. Every CLI is told to keep its file tools off them (a layer that stops
 // a careless read, not a determined agent: README.md, "Knowledge and secrets"). Nil with no state dir.
 func SecretPaths(env map[string]string) []string {
 	return SecretPathsOf(env["AGENT_MESH_STATE"])
@@ -191,7 +211,10 @@ func SecretPathsOf(dir string) []string {
 	}
 	p := statedir.Paths{Dir: dir}
 	var out []string
-	for _, s := range []string{p.SecretsKey(), p.SecretsRun(), p.Hosts(), p.RedeemKey(), p.BreakGlass()} {
+	// The bearer tokens too: the host's device token (the user's own class), adopted sessions' identities and the
+	// terminal host's token. Each agent's own token is under agents/, beside its CLI's files: SecretGlobsOf.
+	for _, s := range []string{p.SecretsKey(), p.SecretsRun(), p.Hosts(), p.RedeemKey(), p.BreakGlass(), p.DeviceToken(),
+		filepath.Dir(p.Adopted(0)), filepath.Join(p.Term(), "term.token")} {
 		out = append(out, s)
 		// The real path too: a state dir reached through a link.
 		if real, err := filepath.EvalSymlinks(filepath.Dir(s)); err == nil {
