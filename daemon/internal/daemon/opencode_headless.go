@@ -32,6 +32,11 @@ func (d *Daemon) opencodeHeadlessTurn(ctx context.Context, model, system, text s
 	if !ok {
 		return "", errors.New("opencode is not installed on this host")
 	}
+	// OpenCode 2's `run` has no `--pure` (2.4.4 refuses the flag) and no OPENCODE_PERMISSION, so the deny-all below would
+	// not hold there: the turn is refused by name, and the chain moves on.
+	if (*opencode.Adapter)(nil).LineOf(ctx, bin, d.cliBaseEnv()) == opencode.LineV2 {
+		return "", errors.New("OpenCode 2 has no headless turn here (its `run` takes no --pure and no OPENCODE_PERMISSION)")
+	}
 	work := filepath.Join(d.cfg.StateDir, "titles", "opencode")
 	if err := os.MkdirAll(work, 0o700); err != nil {
 		return "", err

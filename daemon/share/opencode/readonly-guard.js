@@ -13,13 +13,14 @@
 //    `~`, `$HOME`, or `..` out of the worktree) is refused, unless it is under the worktree, the run's folder, the
 //    share, the repo's checkout (a planner's `AGENT_MESH_READ_DIRS`) or the toolchain and scratch dirs the `external_directory` rule allows (`toolchainDirs`, adapter/opencode).
 //    A word is read as the shell reads it, quotes and backslashes removed and each part of a brace expansion apart,
-//    an option's attached value (`-f/x`) included, a glob judged by its literal part (`/e?c/x` as `/`), `~user` refused,
-//    and every path, relative ones and the `workdir` too, judged where its links lead (a link a PR head committed).
+//    an option's attached value (`-f/x`) included, a glob judged by its literal part (`/e?c/x` as `/`, so a link a
+//    wildcard would match is not seen), `~user` refused, and every path, relative ones and the `workdir` too, judged
+//    where its links lead (a link a PR head committed, a `..` after it included).
 //    What it can't see: a path a variable (other than HOME) or a substitution spells, a command that builds one
 //    (`bash -c`, an interpreter, a program file), and a command that follows links on its own while it walks a folder
 //    (`grep -R`, `find -L`, `rg -L`): a guard against a mistake and against a hostile PR's plain instructions, not a
 //    determined agent (SECURITY.md, "What the guards promise").
-import { realpathSync } from "node:fs"
+import { lstatSync, readlinkSync } from "node:fs"
 const norm = (p) => {
   const out = []
   for (const seg of p.split("/")) {
@@ -35,26 +36,41 @@ const under = (p, dir) => {
   return d === "/" ? true : p === d || p.startsWith(d + "/")
 }
 const SENSITIVE = ["/etc", "/root", "/home", "/var", "/proc", "/sys", "/mnt", "/srv", "/boot"]
-// real is a path with its links resolved, as the shell's command will open it: the longest part that exists resolved
-// (realpath), the rest kept as text. A worktree's committed link (`docs/cfg -> /home`) is judged where it leads.
-const real = (p) => {
-  let head = p
-  let tail = ""
-  for (;;) {
-    try {
-      return norm(realpathSync(head) + tail)
-    } catch {
-      const i = head.lastIndexOf("/")
-      if (i <= 0) return p
-      tail = head.slice(i) + tail
-      head = head.slice(0, i)
+// real is a path with its links resolved, as the shell's command will open it: the part that exists resolved link by
+// link, the rest kept as text. A worktree's committed link (`docs/cfg -> /home`) is judged where it leads. It takes
+// the path as written, never normalised first: `link/../x` is `x` beside where the link leads, not beside the link.
+const real = (p, depth = 0) => {
+  // Part by part, as the kernel walks it: node's and Bun's `realpathSync` (`.native` too) collapse a `..` as text first.
+  const segs = p.split("/")
+  let cur = "/"
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i]
+    if (!s || s === ".") continue
+    if (s === "..") {
+      cur = cur.slice(0, cur.lastIndexOf("/")) || "/"
+      continue
     }
+    const next = cur === "/" ? "/" + s : cur + "/" + s
+    let st
+    try {
+      st = lstatSync(next)
+    } catch {
+      return norm(next + "/" + segs.slice(i + 1).join("/")) // the rest doesn't exist: kept as text
+    }
+    if (st.isSymbolicLink() && depth < 40) {
+      const t = readlinkSync(next)
+      cur = real(t.startsWith("/") ? t : cur + "/" + t, depth + 1)
+    } else cur = next
   }
+  return cur
 }
 const GLOB = /[*?[]/
 const reads = (command, cwd, workdir, env) => {
   const home = env.HOME || ""
-  const allowed = [cwd, env.AGENT_MESH_RUN_DIR, env.AGENT_MESH_SHARE, env.TMPDIR, ...(env.AGENT_MESH_READ_DIRS || "").split(":"), "/tmp", "/var/tmp", "/usr/local/go", "/usr/lib/go"]
+  // TMPDIR only as edit-guard.js takes it: absolute, not `/` and not HOME, which would allow every path.
+  const tmp = env.TMPDIR || ""
+  const tmpOK = tmp.startsWith("/") && norm(tmp) !== "/" && (!home || norm(tmp) !== norm(home))
+  const allowed = [cwd, env.AGENT_MESH_RUN_DIR, env.AGENT_MESH_SHARE, tmpOK ? tmp : "", ...(env.AGENT_MESH_READ_DIRS || "").split(":"), "/tmp", "/var/tmp", "/usr/local/go", "/usr/lib/go"]
   for (const rel of [".local/go", "go", ".cache/go-build", ".local/opt"]) if (home) allowed.push(home + "/" + rel)
   const allowedReal = allowed.filter(Boolean).map((a) => real(norm(a)))
   const ok = (p) => allowedReal.some((a) => under(p, a))
@@ -68,7 +84,8 @@ const reads = (command, cwd, workdir, env) => {
   }
   // The directory the command runs in must be one of the allowed ones (a relative `workdir` is read against the worktree):
   // a `workdir` such as `/opt`, or a link to one, would otherwise make a bare `head passwd` read outside it.
-  if (workdir && !ok(real(workdir))) return workdir
+  const wdReal = workdir ? real(workdir) : ""
+  if (workdir && !ok(wdReal)) return workdir
   for (const raw of command.split(/[\s;&|()<`]+/)) {
     // The shell's quote and backslash removal (`/"etc"/x`, `\/etc/x`, `"$HOME"/x`), then each part of a brace
     // expansion (`{/etc/x,}`) on its own.
@@ -81,18 +98,20 @@ const reads = (command, cwd, workdir, env) => {
         w = w.slice(at)
       }
       if (/^~[^/]/.test(w)) return w // `~user/…`: another user's home
+      // The path as the shell opens it, not normalised (real resolves each link before a `..` after it).
       let p = ""
-      if (/^(~|\$HOME|\$\{HOME\})(\/|$)/.test(w)) p = norm(home + "/" + w.replace(/^(~|\$HOME|\$\{HOME\})/, ""))
-      else if (w.startsWith("/")) p = norm(w)
-      else if (w && workdir && !w.includes("$")) p = norm(workdir + "/" + w) // relative: through a link it may lead out
+      if (/^(~|\$HOME|\$\{HOME\})(\/|$)/.test(w)) p = home + "/" + w.replace(/^(~|\$HOME|\$\{HOME\})/, "")
+      else if (w.startsWith("/")) p = w
+      else if (w && wdReal && !w.includes("$")) p = wdReal + "/" + w // relative: through a link it may lead out
       else continue
-      // A glob is judged by its literal part, the segments before the first that holds a wildcard.
+      // A glob is judged by its literal part, the segments before the first that holds a wildcard (so a link the
+      // wildcard would match is not seen: `x*/passwd` with `x -> /etc`).
       const segs = p.split("/")
       const g = segs.findIndex((s) => GLOB.test(s))
       const glob = g >= 0
-      if (glob) p = norm(segs.slice(0, g).join("/"))
+      if (glob) p = segs.slice(0, g).join("/") || "/"
       const r = real(p)
-      if (outside(r, glob)) return r === p ? p : `${p} (a link to ${r})`
+      if (outside(r, glob)) return r === norm(p) ? r : `${p} (it leads to ${r})`
     }
   }
   return ""
@@ -106,7 +125,7 @@ export const ReadOnlyGuard = async ({ directory } = {}) => ({
     }
     const cwd = directory ? norm(directory) : ""
     const wd = output.args?.workdir ? String(output.args.workdir) : ""
-    const workdir = wd ? norm(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd
+    const workdir = wd ? (wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd // as written: reads() resolves it
     const outside = reads(command, cwd, workdir, process.env)
     if (outside) {
       throw new Error(`agent-mesh: a read-only agent's bash reads only its worktree, the run's folder, the share and the toolchain: ${outside} is outside them`)
