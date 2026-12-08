@@ -74,7 +74,8 @@ public interface GetGuidanceRequestOrBuilder extends
 
   /**
    * <pre>
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
    * </pre>
    *
    * <code>string part = 4 [json_name = "part"];</code>
@@ -83,7 +84,8 @@ public interface GetGuidanceRequestOrBuilder extends
   java.lang.String getPart();
   /**
    * <pre>
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
    * </pre>
    *
    * <code>string part = 4 [json_name = "part"];</code>
@@ -142,4 +144,15 @@ public interface GetGuidanceRequestOrBuilder extends
    * @return The list.
    */
   boolean getList();
+
+  /**
+   * <pre>
+   * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+   * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+   * </pre>
+   *
+   * <code>bool topics = 7 [json_name = "topics"];</code>
+   * @return The topics.
+   */
+  boolean getTopics();
 }
