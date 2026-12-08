@@ -96,10 +96,35 @@ func (d *Daemon) trialArmsOf(r store.Reader, trial string) []int64 {
 // fewest agents so far; a tie is drawn at random). Called before its launch is planned, so the launch carries the
 // arms; logTrialAssignments then records them in the spawn's write, and AgentSpawned carries them. Two spawns at once
 // may both take the same arm: the balance is close, not exact, which the randomization doesn't need.
-func (d *Daemon) pickTrials(r store.Reader, a *v1.Agent) error {
+//
+// resume is the conversation a new agent takes over (a peer asker resumes its peer's last one): it keeps the arm that
+// conversation already had, so one conversation never mixes arms.
+func (d *Daemon) pickTrials(r store.Reader, a *v1.Agent, resume string) error {
+	inherited := map[string]*v1.TrialArm{}
+	if resume != "" {
+		prev, err := r.TrialEntries(time.Time{})
+		if err != nil {
+			return err
+		}
+		owner := ""
+		for _, e := range prev {
+			if e.GetSessionId() == resume {
+				owner = e.AgentId
+			}
+		}
+		for _, e := range prev {
+			if arm := e.GetAssigned(); arm != nil && owner != "" && e.AgentId == owner {
+				inherited[arm.Trial] = arm
+			}
+		}
+	}
 	for _, trial := range []string{trialWindow, trialIdle, trialOpenCodeFree} {
 		arms := d.trialArmsOf(r, trial)
 		if len(arms) == 0 || !d.trialFor(trial, a) {
+			continue
+		}
+		if arm, ok := inherited[trial]; ok {
+			a.Trials = append(a.Trials, &v1.TrialArm{Trial: arm.Trial, Stratum: arm.Stratum, Value: arm.Value})
 			continue
 		}
 		stratum := a.Kind + "/" + strings.TrimPrefix(strings.ToLower(a.Role.String()), "agent_role_") + "/" + a.Model
