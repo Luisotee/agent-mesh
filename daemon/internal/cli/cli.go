@@ -31,6 +31,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
 	"github.com/Luisotee/agent-mesh/daemon/internal/registry"
 	"github.com/Luisotee/agent-mesh/daemon/internal/repoarg"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
@@ -252,16 +253,55 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 }
 
 // dialAs dials the daemon of a state dir. An agent acts as itself (its token in the environment); anyone else
-// as the host's local device.
+// as the host's local device, except a process under one of this daemon's agents (agentAbove).
 func dialAs(env Env, state string) (*client.Conn, error) {
 	tok := env.Getenv(client.TokenEnv)
 	if tok == "" {
+		if pid, ok := agentAbove(state); ok {
+			return nil, fmt.Errorf("this mesh runs inside a mesh agent's session (process %d has its %s), with that variable "+
+				"emptied: an agent acts as itself, never as the user's device. An agent: run mesh with %s as your "+
+				"session set it. A person in an agent's terminal: run mesh from a terminal of your own", pid, client.TokenEnv, client.TokenEnv)
+		}
 		var err error
 		if tok, err = fsutil.ReadSecret(statedir.Paths{Dir: state}.DeviceToken()); err != nil {
 			return nil, fmt.Errorf("no %s and no device token: %v", client.TokenEnv, err)
 		}
 	}
 	return client.Dial(state, tok, client.Options{})
+}
+
+// agentAbove finds a process above this one that one of this state dir's daemon's agents runs in: it started with an
+// agent token for the same state dir. A `mesh` under it with no token of its own is that agent with its variable
+// emptied, and must not fall back to the device token, which is the user's (DEVICE may do what an agent may not:
+// answer a prompt meant for the user, change a secret's policy, open a shell). The user's own terminals, the app's
+// shells and an adopted session have no such process above them. A check against a careless or one-line escalation:
+// a process that leaves the agent's tree, or reads the token file, still gets round it (daemon/README.md, "Limits").
+func agentAbove(state string) (int, bool) {
+	want := sameDir(state)
+	for _, p := range ancestorsOf() {
+		e, err := environOf(p)
+		if err != nil || e[client.TokenEnv] == "" {
+			continue
+		}
+		if s := e[client.StateEnv]; s != "" && sameDir(s) == want {
+			return p, true
+		}
+	}
+	return 0, false
+}
+
+// environOf is proc.Environ; tests replace it.
+var environOf = proc.Environ
+
+// sameDir is a folder as compared: absolute, links resolved when it exists.
+func sameDir(dir string) string {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	return filepath.Clean(dir)
 }
 
 func find(reg *registry.Registry, name string) *registry.Action {

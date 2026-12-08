@@ -888,9 +888,10 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if err != nil {
 		return nil, err
 	}
+	// When the hook fired is the agent's word: one in the future is now (a limit's hold runs from it, noteLimit).
 	fired := req.FiredAt
-	if fired == nil {
-		fired = timestamppb.New(d.now())
+	if now := d.now(); fired == nil || fired.AsTime().After(now) {
+		fired = timestamppb.New(now)
 	}
 	dec, err := ad.DecodeHook(ctx, connect.NewRequest(&adapterv1.DecodeHookRequest{AgentId: a.Id,
 		SessionId: a.SessionId, EventName: req.EventName, Payload: req.Payload, FiredAt: fired}))
@@ -1060,7 +1061,7 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	// The user's own ssh agent is a way to use their keys without a word of mine: only an agent that may be told of
 	// the user's secrets (a root or worker on a paid model; they reach a host with `mesh ssh`) keeps it, unless the
 	// user turned `secrets.agent_ssh_sock` on. A free-model worker, an asker and a reviewer get none.
-	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.knowledgeHolder(store.Reader{}, a) && !d.keepsSSHAgent() {
+	if _, ok := env["SSH_AUTH_SOCK"]; ok && !d.knowledgeHolder(d.readOrZero(context.Background()), a) && !d.keepsSSHAgent() {
 		delete(env, "SSH_AUTH_SOCK")
 	}
 	if a.Kind == opencode.Kind && !strings.HasPrefix(a.Model, "opencode/") {

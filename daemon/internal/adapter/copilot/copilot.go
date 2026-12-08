@@ -71,7 +71,8 @@ func DenyRules() []string {
 // SecretRules are the `--deny-tool` rules every agent runs under: no `read` or `write` of the daemon's secret paths
 // (adapter.SecretPaths: the key of the stored secrets, the scratch folders of brokered runs, the host links). A rule
 // with a path does not apply to a shell command (`copilot help permissions`), so `cat` is not stopped: this is the
-// file tools' guard, as the other CLIs' are.
+// file tools' guard, as the other CLIs' are. Each agent's token (adapter.SecretGlobs) is not named: whether a
+// Copilot rule takes a pattern is not live-checked.
 func SecretRules(env map[string]string) []string {
 	var rules []string
 	for _, p := range adapter.SecretPaths(env) {

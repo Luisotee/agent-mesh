@@ -248,7 +248,7 @@ func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
 	cmd.Env = peerCloneEnv()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		_ = os.RemoveAll(next)
-		return 0, fmt.Errorf("cloning again: %v: %s", err, strings.TrimSpace(string(out)))
+		return 0, fmt.Errorf("cloning again: %v: %s", err, redactURLsIn(strings.TrimSpace(string(out)), url))
 	}
 	if !peerIsBlobless(ctx, next) {
 		_ = os.RemoveAll(next)

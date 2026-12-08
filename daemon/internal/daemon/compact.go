@@ -561,7 +561,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 	// The session runs on the model compactTarget picked (a pending reopen may change it), so that is the model asked about.
 	onTarget := proto.Clone(a).(*v1.Agent)
 	onTarget.Model = model
-	if !d.knowledgeHolder(store.Reader{}, onTarget) && !d.keepsSSHAgent() {
+	if !d.knowledgeHolder(d.readOrZero(ctx), onTarget) && !d.keepsSSHAgent() {
 		delete(env, "SSH_AUTH_SOCK") // as agentEnv does: a session that may not be told of the user's secrets gets no ssh agent
 	}
 	if a.Kind == claude.Kind && goModel(a.Kind, model) {
