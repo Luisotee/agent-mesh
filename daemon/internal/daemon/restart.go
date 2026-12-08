@@ -10,6 +10,9 @@ package daemon
 // the memory floor, the quota reserve) is tried again for a while, since memory is tight just after a boot; what is
 // still refused then is told to the parent as the exit alert the agent would have had (`exited`: an ask member
 // settles `lost` and its asker hears).
+//
+// Each resume costs a model turn (the restart info), so a chat nobody has used for `restart.resume_idle` stays stopped
+// (inactiveAtBoot): `mesh resume` or the apps bring it back when it is wanted.
 
 import (
 	"context"
@@ -40,6 +43,54 @@ type bootResumes struct {
 	ids  []string
 	rank map[string]int
 	skip map[string]bool // told the parent nothing yet: the exit alert waits for the resume's outcome
+	idle map[string]bool // lost but left stopped as inactive: no "was lost" notice
+}
+
+// inactiveAtBoot is the agents among these that have been idle longer than `restart.resume_idle`. One with a recently
+// active agent below it is not: a lead waiting on its workers is in use. It is read before any exit is recorded, since
+// recording one moves the agent's last activity.
+func (d *Daemon) inactiveAtBoot(r store.Reader, agents []*v1.Agent) map[string]bool {
+	limit := d.secondsLeaf(r, "restart.resume_idle")
+	if limit == 0 {
+		return nil
+	}
+	since := d.now().Add(-limit)
+	parent := map[string]string{}
+	for _, a := range agents {
+		parent[a.Id] = a.ParentId
+	}
+	active := map[string]bool{}
+	for _, a := range agents {
+		if stopped(a) || a.LastActivity.AsTime().Before(since) {
+			continue
+		}
+		for id := a.Id; id != "" && !active[id]; id = parent[id] {
+			active[id] = true
+		}
+	}
+	idle := map[string]bool{}
+	for _, a := range agents {
+		if !active[a.Id] {
+			idle[a.Id] = true
+		}
+	}
+	return idle
+}
+
+func (d *Daemon) noteBootIdle(id string) {
+	d.rt.mu.Lock()
+	defer d.rt.mu.Unlock()
+	if d.rt.boot.idle == nil {
+		d.rt.boot.idle = map[string]bool{}
+	}
+	d.rt.boot.idle[id] = true
+}
+
+// bootIdle reports whether an agent lost at this boot was left stopped as inactive.
+func (d *Daemon) bootIdle(id string) bool {
+	d.rt.mu.Lock()
+	defer d.rt.mu.Unlock()
+	return d.rt.boot.idle[id]
 }
 
 // wantsBootResume reports whether an agent whose terminal is gone at boot should be brought back, and its place in the
