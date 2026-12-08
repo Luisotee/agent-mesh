@@ -16,11 +16,14 @@ const (
 	Input    = "input"
 	Plan     = "plan"
 	Question = "question"
-	Report   = "report"
-	Failed   = "failed"
-	Exited   = "exited"
-	Limited  = "limited"
-	Error    = "error"
+	// Notify: a one-way notification the sender chose to push (`mesh send user --type notify`): it toasts at once,
+	// asks nothing and never waits.
+	Notify  = "notify"
+	Report  = "report"
+	Failed  = "failed"
+	Exited  = "exited"
+	Limited = "limited"
+	Error   = "error"
 	// Finished: an agent with no parent ended a turn, or a run finished (nothing of it is left to do or wait for).
 	Finished = "finished"
 	// Ready: a pull request is ready to merge where the user merges, or is one the user holds.
@@ -56,7 +59,8 @@ type Notice struct {
 }
 
 // Class is the choice of app.notify.events a kind belongs to: a prompt, plan, question, failure or error is `stuck`
-// (something only the user can clear), an `answered` is its own, and the rest are their own.
+// (something only the user can clear), an `answered` is its own, a `notify` is its own (a one-way push the sender
+// asked for), and the rest are their own.
 func Class(kind string) string {
 	switch kind {
 	case Input, Plan, Question, Failed, Error:
