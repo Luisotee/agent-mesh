@@ -52,7 +52,9 @@ func (d *Daemon) trialFor(trial string, a *v1.Agent) bool {
 	case trialOpenCodeFree:
 		// Free models never build (ORCHESTRATE, "Routing"): their reviewers and askers, peers included, carry the
 		// long contexts.
-		return a.Kind == opencode.Kind && d.freeOpenCodeModel(a.Model) &&
+		// Only a model the listing sizes: the adapter sets no compaction point for one it doesn't, and an arm logged
+		// with nothing applied would dilute it.
+		return a.Kind == opencode.Kind && d.freeOpenCodeModel(a.Model) && d.openCodeSized(a.Model) &&
 			(a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || a.Role == v1.AgentRole_AGENT_ROLE_ASKER)
 	}
 	return false
@@ -74,6 +76,13 @@ func (d *Daemon) freeOpenCodeModel(model string) bool {
 		}
 	}
 	return false
+}
+
+// openCodeSized reports whether the OpenCode listing the daemon read gives this model a context size.
+func (d *Daemon) openCodeSized(model string) bool {
+	d.rt.openCode.mu.Lock()
+	defer d.rt.openCode.mu.Unlock()
+	return d.rt.openCode.windows[model] > 0
 }
 
 // trialArmsOf reads a trial's arms (empty: off).
