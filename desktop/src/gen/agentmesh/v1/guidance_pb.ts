@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/guidance.proto.
  */
 export const file_agentmesh_v1_guidance: GenFile = /*@__PURE__*/
-  fileDesc("ChthZ2VudG1lc2gvdjEvZ3VpZGFuY2UucHJvdG8SDGFnZW50bWVzaC52MSKAAQoMR3VpZGFuY2VOb3RlEg0KBXNjb3BlGAEgASgJEgwKBGJvZHkYAiABKAkSLgoKdXBkYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXBkYXRlZF9ieRgEIAEoCRIPCgd2ZXJzaW9uGAUgASgDInwKD0d1aWRhbmNlVmVyc2lvbhIKCgJpZBgBIAEoAxINCgVzY29wZRgCIAEoCRIMCgRib2R5GAMgASgJEgoKAmJ5GAQgASgJEiYKAmF0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRkaWZmGAYgASgJInAKEkdldEd1aWRhbmNlUmVxdWVzdBIRCgNkaXIYASABKAlCBJi1GAESDAoEa2luZBgCIAEoCRINCgVtb2RlbBgDIAEoCRIMCgRwYXJ0GAQgASgJEg4KBnNjb3BlcxgFIAMoCRIMCgRsaXN0GAYgASgIInMKE0dldEd1aWRhbmNlUmVzcG9uc2USDAoEdGV4dBgBIAEoCRIpCgVub3RlcxgCIAMoCzIaLmFnZW50bWVzaC52MS5HdWlkYW5jZU5vdGUSDgoGc2NvcGVzGAMgAygJEhMKC3VucmVhY2hhYmxlGAQgASgIIokBChJTZXRHdWlkYW5jZVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVzY29wZRgCIAEoCRIMCgRib2R5GAMgASgJEg4KBmFwcGVuZBgEIAEoCBIRCgNkaXIYBSABKAlCBJi1GAESCgoCYnkYBiABKAkiYwoTU2V0R3VpZGFuY2VSZXNwb25zZRIoCgRub3RlGAEgASgLMhouYWdlbnRtZXNoLnYxLkd1aWRhbmNlTm90ZRIPCgdjaGFuZ2VkGAIgASgIEhEKCXVuY2hhbmdlZBgDIAEoCCJFChJHdWlkYW5jZUxvZ1JlcXVlc3QSDQoFc2NvcGUYASABKAkSEQoDZGlyGAIgASgJQgSYtRgBEg0KBWxpbWl0GAMgASgFIkYKE0d1aWRhbmNlTG9nUmVzcG9uc2USLwoIdmVyc2lvbnMYASADKAsyHS5hZ2VudG1lc2gudjEuR3VpZGFuY2VWZXJzaW9uIn8KFVJldmVydEd1aWRhbmNlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg8KB3ZlcnNpb24YAiABKAMSCgoCYnkYAyABKAkSDQoFc2NvcGUYBCABKAkSEQoDZGlyGAUgASgJQgSYtRgBImYKFlJldmVydEd1aWRhbmNlUmVzcG9uc2USKAoEbm90ZRgBIAEoCzIaLmFnZW50bWVzaC52MS5HdWlkYW5jZU5vdGUSDwoHY2hhbmdlZBgCIAEoCBIRCgl1bmNoYW5nZWQYAyABKAhiBnByb3RvMw", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChthZ2VudG1lc2gvdjEvZ3VpZGFuY2UucHJvdG8SDGFnZW50bWVzaC52MSKAAQoMR3VpZGFuY2VOb3RlEg0KBXNjb3BlGAEgASgJEgwKBGJvZHkYAiABKAkSLgoKdXBkYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXBkYXRlZF9ieRgEIAEoCRIPCgd2ZXJzaW9uGAUgASgDInwKD0d1aWRhbmNlVmVyc2lvbhIKCgJpZBgBIAEoAxINCgVzY29wZRgCIAEoCRIMCgRib2R5GAMgASgJEgoKAmJ5GAQgASgJEiYKAmF0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRkaWZmGAYgASgJIoABChJHZXRHdWlkYW5jZVJlcXVlc3QSEQoDZGlyGAEgASgJQgSYtRgBEgwKBGtpbmQYAiABKAkSDQoFbW9kZWwYAyABKAkSDAoEcGFydBgEIAEoCRIOCgZzY29wZXMYBSADKAkSDAoEbGlzdBgGIAEoCBIOCgZ0b3BpY3MYByABKAgicwoTR2V0R3VpZGFuY2VSZXNwb25zZRIMCgR0ZXh0GAEgASgJEikKBW5vdGVzGAIgAygLMhouYWdlbnRtZXNoLnYxLkd1aWRhbmNlTm90ZRIOCgZzY29wZXMYAyADKAkSEwoLdW5yZWFjaGFibGUYBCABKAgiiQEKElNldEd1aWRhbmNlUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBXNjb3BlGAIgASgJEgwKBGJvZHkYAyABKAkSDgoGYXBwZW5kGAQgASgIEhEKA2RpchgFIAEoCUIEmLUYARIKCgJieRgGIAEoCSJjChNTZXRHdWlkYW5jZVJlc3BvbnNlEigKBG5vdGUYASABKAsyGi5hZ2VudG1lc2gudjEuR3VpZGFuY2VOb3RlEg8KB2NoYW5nZWQYAiABKAgSEQoJdW5jaGFuZ2VkGAMgASgIIkUKEkd1aWRhbmNlTG9nUmVxdWVzdBINCgVzY29wZRgBIAEoCRIRCgNkaXIYAiABKAlCBJi1GAESDQoFbGltaXQYAyABKAUiRgoTR3VpZGFuY2VMb2dSZXNwb25zZRIvCgh2ZXJzaW9ucxgBIAMoCzIdLmFnZW50bWVzaC52MS5HdWlkYW5jZVZlcnNpb24ifwoVUmV2ZXJ0R3VpZGFuY2VSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDwoHdmVyc2lvbhgCIAEoAxIKCgJieRgDIAEoCRINCgVzY29wZRgEIAEoCRIRCgNkaXIYBSABKAlCBJi1GAEiZgoWUmV2ZXJ0R3VpZGFuY2VSZXNwb25zZRIoCgRub3RlGAEgASgLMhouYWdlbnRtZXNoLnYxLkd1aWRhbmNlTm90ZRIPCgdjaGFuZ2VkGAIgASgIEhEKCXVuY2hhbmdlZBgDIAEoCGIGcHJvdG8z", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * The guidance of one scope.
@@ -24,7 +24,7 @@ export const file_agentmesh_v1_guidance: GenFile = /*@__PURE__*/
  */
 export type GuidanceNote = Message<"agentmesh.v1.GuidanceNote"> & {
   /**
-   * `all`, `group:<name>` or `repo:<key>`.
+   * `all`, `topic:<name>`, `group:<name>` or `repo:<key>`.
    *
    * @generated from field: string scope = 1;
    */
@@ -142,7 +142,8 @@ export type GetGuidanceRequest = Message<"agentmesh.v1.GetGuidanceRequest"> & {
   model: string;
 
   /**
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:<name>` (one topic's whole text), or empty for `all` and `project`.
    *
    * @generated from field: string part = 4;
    */
@@ -161,6 +162,14 @@ export type GetGuidanceRequest = Message<"agentmesh.v1.GetGuidanceRequest"> & {
    * @generated from field: bool list = 6;
    */
   list: boolean;
+
+  /**
+   * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+   * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+   *
+   * @generated from field: bool topics = 7;
+   */
+  topics: boolean;
 };
 
 /**

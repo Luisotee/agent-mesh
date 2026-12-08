@@ -25,7 +25,7 @@ const (
 // The guidance of one scope.
 type GuidanceNote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// `all`, `group:<name>` or `repo:<key>`.
+	// `all`, `topic:<name>`, `group:<name>` or `repo:<key>`.
 	Scope string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
 	// Markdown.
 	Body      string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
@@ -201,12 +201,16 @@ type GetGuidanceRequest struct {
 	// The session's model (`claude-opus-5-5`, `opencode/...`), for a hook of the user's own session: a free model gets
 	// only the `all` scope.
 	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	// `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+	// `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+	// `topic:<name>` (one topic's whole text), or empty for `all` and `project`.
 	Part string `protobuf:"bytes,4,opt,name=part,proto3" json:"part,omitempty"`
 	// Set by a paired host that asks the home: the scopes it resolved and may be told. Nobody else sets it.
 	Scopes []string `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	// Every scope of the store (the user only): `mesh guidance --list`.
-	List          bool `protobuf:"varint,6,opt,name=list,proto3" json:"list,omitempty"`
+	List bool `protobuf:"varint,6,opt,name=list,proto3" json:"list,omitempty"`
+	// Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+	// not set it, and would show a topic's text as a repo note. Nobody else sets it.
+	Topics        bool `protobuf:"varint,7,opt,name=topics,proto3" json:"topics,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -279,6 +283,13 @@ func (x *GetGuidanceRequest) GetScopes() []string {
 func (x *GetGuidanceRequest) GetList() bool {
 	if x != nil {
 		return x.List
+	}
+	return false
+}
+
+func (x *GetGuidanceRequest) GetTopics() bool {
+	if x != nil {
+		return x.Topics
 	}
 	return false
 }
@@ -778,14 +789,15 @@ const file_agentmesh_v1_guidance_proto_rawDesc = "" +
 	"\x04body\x18\x03 \x01(\tR\x04body\x12\x0e\n" +
 	"\x02by\x18\x04 \x01(\tR\x02by\x12*\n" +
 	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
-	"\x04diff\x18\x06 \x01(\tR\x04diff\"\x96\x01\n" +
+	"\x04diff\x18\x06 \x01(\tR\x04diff\"\xae\x01\n" +
 	"\x12GetGuidanceRequest\x12\x16\n" +
 	"\x03dir\x18\x01 \x01(\tB\x04\x98\xb5\x18\x01R\x03dir\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x12\n" +
 	"\x04part\x18\x04 \x01(\tR\x04part\x12\x16\n" +
 	"\x06scopes\x18\x05 \x03(\tR\x06scopes\x12\x12\n" +
-	"\x04list\x18\x06 \x01(\bR\x04list\"\x95\x01\n" +
+	"\x04list\x18\x06 \x01(\bR\x04list\x12\x16\n" +
+	"\x06topics\x18\a \x01(\bR\x06topics\"\x95\x01\n" +
 	"\x13GetGuidanceResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x120\n" +
 	"\x05notes\x18\x02 \x03(\v2\x1a.agentmesh.v1.GuidanceNoteR\x05notes\x12\x16\n" +
