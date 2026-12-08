@@ -179,7 +179,7 @@ func runChild(env Env, argv, environ []string) int {
 		}
 		return ExitError
 	default:
-		fmt.Fprintln(env.Stderr, "mesh:", err)
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh:", err)
 		return ExitError
 	}
 }
@@ -303,12 +303,12 @@ func SSH(env Env, args []string) int {
 	}
 	a, info, err := hostConn(env, state, host, breakGlass)
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "mesh ssh:", err)
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh ssh:", err)
 		return ExitError
 	}
 	sock, stop, err := serveHostAgent(a)
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "mesh ssh:", err)
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh ssh:", err)
 		return ExitError
 	}
 	defer stop()
@@ -317,7 +317,7 @@ func SSH(env Env, args []string) int {
 		// The break-glass key's host key, as the home checked it when the key was made: nothing else is trusted.
 		known := filepath.Join(filepath.Dir(sock), "known_hosts")
 		if err := os.WriteFile(known, []byte(info.KnownHost+"\n"), 0o600); err != nil {
-			fmt.Fprintln(env.Stderr, "mesh ssh:", err)
+			fmt.Fprintln(termSafe{env.Stderr}, "mesh ssh:", err)
 			return ExitError
 		}
 		argv = append(argv, "-o", "UserKnownHostsFile="+known, "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=yes")
@@ -345,12 +345,12 @@ func WithHost(env Env, args []string) int {
 	}
 	a, _, err := hostConn(env, state, host, breakGlass)
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "mesh with-host:", err)
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh with-host:", err)
 		return ExitError
 	}
 	sock, stop, err := serveHostAgent(a)
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "mesh with-host:", err)
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh with-host:", err)
 		return ExitError
 	}
 	defer stop()
@@ -379,12 +379,12 @@ func runSudo(env Env, name, state, host string, rest []string) int {
 	}
 	conn, err := dialAs(env, state)
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "mesh:", err)
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh:", err)
 		return ExitError
 	}
 	stream, err := conn.Mesh.SSHSudo(context.Background(), connect.NewRequest(&v1.SSHSudoRequest{Host: host, Command: command}))
 	if err != nil {
-		fmt.Fprintf(env.Stderr, "mesh %s: %v\n", name, err)
+		fmt.Fprintf(termSafe{env.Stderr}, "mesh %s: %v\n", name, err)
 		return ExitError
 	}
 	defer stream.Close()
@@ -401,7 +401,7 @@ func runSudo(env Env, name, state, host string, rest []string) int {
 		if m.Done {
 			finished = true
 			if m.Error != "" {
-				fmt.Fprintf(env.Stderr, "mesh %s: %s\n", name, m.Error)
+				fmt.Fprintf(termSafe{env.Stderr}, "mesh %s: %s\n", name, m.Error)
 			}
 			if m.ExitCode >= 0 && m.ExitCode < 256 {
 				code = int(m.ExitCode)
@@ -409,7 +409,7 @@ func runSudo(env Env, name, state, host string, rest []string) int {
 		}
 	}
 	if err := stream.Err(); err != nil && !errors.Is(err, io.EOF) {
-		fmt.Fprintf(env.Stderr, "mesh %s: %v\n", name, err)
+		fmt.Fprintf(termSafe{env.Stderr}, "mesh %s: %v\n", name, err)
 		return ExitError
 	}
 	if !finished {
