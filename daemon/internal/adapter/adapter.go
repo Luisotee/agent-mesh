@@ -46,15 +46,11 @@ func IsolatedWorktree(cwd, repo string) bool {
 	return cwd != "" && (repo == "" || filepath.Clean(cwd) != filepath.Clean(repo))
 }
 
-// TrustedCheckoutEnv marks a launch in a registered peer's checkout: a project the user chose to read, one worktree
-// shared by all its askers, so nothing in it is set aside or replaced (that state is per agent). A PR head's own
-// worktree (a reviewer's) is the untrusted one.
-const TrustedCheckoutEnv = "AGENT_MESH_TRUSTED_CHECKOUT"
-
-// FencedWorktree reports whether a read-only agent's launch fences the PR head's config that runs code: cwd is a
-// folder of its own and no peer's shared checkout.
-func FencedWorktree(cwd, repo string, env map[string]string) bool {
-	return IsolatedWorktree(cwd, repo) && env[TrustedCheckoutEnv] == ""
+// FencedWorktree reports whether a read-only agent's launch fences the config that runs code of what it reads (a PR
+// head, a registered peer's upstream: neither is the user's): cwd is a folder of its own, never the user's checkout.
+// A peer's checkout is shared by its askers, so the daemon keeps its fence state per checkout, not per agent.
+func FencedWorktree(cwd, repo string) bool {
+	return IsolatedWorktree(cwd, repo)
 }
 
 // NeutralFile is a worktree file that replaces a file of an untrusted PR head with content that runs nothing, only

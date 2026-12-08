@@ -358,10 +358,12 @@ func remoteDefault(ctx context.Context, repo, remote string) string {
 }
 
 type ghPR struct {
-	Number     int    `json:"number"`
-	URL        string `json:"url"`
-	State      string `json:"state"`
-	HeadRefOid string `json:"headRefOid"`
+	Number     int         `json:"number"`
+	URL        string      `json:"url"`
+	State      string      `json:"state"`
+	HeadRefOid string      `json:"headRefOid"`
+	HeadRepo   ghHeadRepo  `json:"headRepository"`
+	HeadOwner  ghHeadOwner `json:"headRepositoryOwner"`
 }
 
 func gitIsAncestor(ctx context.Context, dir, ancestor, descendant string) bool {
@@ -390,7 +392,7 @@ func (d *Daemon) finishedPR(ctx context.Context, worktree, branch, baseCommit, r
 	if repoSlug != "" {
 		args = append(args, "--repo", repoSlug)
 	}
-	args = append(args, "--head", branch, "--state", "all", "--json", "number,url,state,headRefOid", "--limit", "20")
+	args = append(args, "--head", branch, "--state", "all", "--json", "number,url,state,headRefOid,headRepository,headRepositoryOwner", "--limit", "20")
 	out, err := d.runGH(ctx, worktree, args...)
 	if err != nil || len(out) == 0 {
 		return "", 0, "", ""
@@ -399,8 +401,12 @@ func (d *Daemon) finishedPR(ctx context.Context, worktree, branch, baseCommit, r
 	if json.Unmarshal(out, &prs) != nil || len(prs) == 0 {
 		return "", 0, "", ""
 	}
+	remotes := githubRepos(ctx, worktree)
 	var relevant []ghPR
 	for _, pr := range prs {
+		if !headInRemotes(pr.HeadOwner, pr.HeadRepo, remotes) {
+			continue // a branch of the same name in someone else's fork
+		}
 		st := strings.ToUpper(strings.TrimSpace(pr.State))
 		if st == "OPEN" {
 			return "", 0, "", ""

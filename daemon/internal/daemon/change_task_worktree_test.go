@@ -92,7 +92,8 @@ func TestAStoppedReviewerGivenAChangeTaskLeavesAMergedPRBranch(t *testing.T) {
 	runGit(t, rev.Worktree, "add", "f.txt")
 	runGit(t, rev.Worktree, "commit", "-m", "the PR")
 	prHead := runGit(t, rev.Worktree, "rev-parse", "HEAD")
-	b, _ := json.Marshal([]map[string]any{{"number": 12, "url": "https://github.com/acme/demo/pull/12", "state": "MERGED", "headRefOid": prHead}})
+	b, _ := json.Marshal([]map[string]any{{"number": 12, "url": "https://github.com/acme/demo/pull/12", "state": "MERGED", "headRefOid": prHead,
+		"headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}}})
 	ghResp.Store(string(b))
 	retireStoppedWorker(t, w, rev)
 

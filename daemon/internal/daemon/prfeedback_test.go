@@ -28,6 +28,7 @@ type fbWorld struct {
 func startFB(t *testing.T) *fbWorld {
 	t.Helper()
 	w := &fbWorld{prWorld: startPR(t)}
+	w.perms = map[string]string{"bob": "write", "carol": "write"} // a member's or collaborator's comment is heard with write access
 	w.head = w.branchTip
 	w.rollup = []any{run("COMPLETED", "SUCCESS")}
 	w.publish()
@@ -39,7 +40,8 @@ func startFB(t *testing.T) *fbWorld {
 func (w *fbWorld) publish() {
 	w.setList(ghPR(12, "OPEN", w.branchTip, false))
 	w.mu.Lock()
-	w.views[fbURL] = map[string]any{"headRefOid": w.head, "statusCheckRollup": w.rollup, "reviews": w.reviews, "comments": w.comments}
+	w.views[fbURL] = map[string]any{"headRefOid": w.head, "statusCheckRollup": w.rollup, "reviews": w.reviews, "comments": w.comments,
+		"headRefName": "feature-12", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}}
 	w.mu.Unlock()
 }
 
@@ -311,10 +313,10 @@ func TestResumeReopensARetiredWorkerWithTheFeedbackAsADirectTask(t *testing.T) {
 				case args[0] == "api":
 					return []byte("[]"), nil
 				case args[1] == "view":
-					return []byte(`{"headRefOid":"` + tip.Load().(string) + `","statusCheckRollup":[],"reviews":[],"comments":` + comments.Load().(string) + `}`), nil
+					return []byte(`{"headRefOid":"` + tip.Load().(string) + `","headRefName":"x","headRepository":{"name":"demo"},"headRepositoryOwner":{"login":"acme"},"statusCheckRollup":[],"reviews":[],"comments":` + comments.Load().(string) + `}`), nil
 				}
 				return []byte(`[{"number":12,"url":"` + fbURL + `","state":"OPEN","isDraft":false,"headRefOid":"` + tip.Load().(string) +
-					`","headRefName":"x","statusCheckRollup":[]}]`), nil
+					`","headRefName":"x","headRepository":{"name":"demo"},"headRepositoryOwner":{"login":"acme"},"statusCheckRollup":[]}]`), nil
 			}}
 	})
 	ctx := context.Background()

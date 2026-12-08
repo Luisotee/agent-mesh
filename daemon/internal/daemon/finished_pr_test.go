@@ -111,7 +111,7 @@ func TestResumeMovesOffMergedPROntoFetchedDefaultBranch(t *testing.T) {
 	a = retireStoppedWorker(t, w, a)
 
 	b, _ := json.Marshal([]map[string]any{{
-		"number": 12, "url": "https://github.com/acme/demo/pull/12", "state": "MERGED", "headRefOid": prHead,
+		"number": 12, "url": "https://github.com/acme/demo/pull/12", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "MERGED", "headRefOid": prHead,
 	}})
 	ghResp.Store(string(b))
 
@@ -177,7 +177,7 @@ func TestResumeClosedPROpenPRDirtyMergeAndSkippedCases(t *testing.T) {
 
 	// Open PR: stays on existing branch.
 	openJSON, _ := json.Marshal([]map[string]any{{
-		"number": 20, "url": "https://github.com/acme/demo/pull/20", "state": "OPEN", "headRefOid": prHead,
+		"number": 20, "url": "https://github.com/acme/demo/pull/20", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "OPEN", "headRefOid": prHead,
 	}})
 	ghResp.Store(string(openJSON))
 	a = retireStoppedWorker(t, w, a)
@@ -193,7 +193,7 @@ func TestResumeClosedPROpenPRDirtyMergeAndSkippedCases(t *testing.T) {
 
 	// Closed PR: moves to -2 branch from closed PR head.
 	closedJSON, _ := json.Marshal([]map[string]any{{
-		"number": 20, "url": "https://github.com/acme/demo/pull/20", "state": "CLOSED", "headRefOid": prHead,
+		"number": 20, "url": "https://github.com/acme/demo/pull/20", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "CLOSED", "headRefOid": prHead,
 	}})
 	ghResp.Store(string(closedJSON))
 	a = retireStoppedWorker(t, w, a)
@@ -218,7 +218,7 @@ func TestResumeClosedPROpenPRDirtyMergeAndSkippedCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	mergedJSON, _ := json.Marshal([]map[string]any{{
-		"number": 21, "url": "https://github.com/acme/demo/pull/21", "state": "MERGED", "headRefOid": prHead2,
+		"number": 21, "url": "https://github.com/acme/demo/pull/21", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "MERGED", "headRefOid": prHead2,
 	}})
 	ghResp.Store(string(mergedJSON))
 	a = retireStoppedWorker(t, w, a)
@@ -352,8 +352,8 @@ func TestFinishedPRMissingRemoteHeadCommitAndOpenPRPrecedence(t *testing.T) {
 	// Open PR with a non-local headRefOid must NOT be filtered out, and must prevent leaving the branch even
 	// if an older MERGED PR exists on the same branch.
 	openAndOldMerged, _ := json.Marshal([]map[string]any{
-		{"number": 30, "url": "https://github.com/acme/demo/pull/30", "state": "MERGED", "headRefOid": localHead},
-		{"number": 31, "url": "https://github.com/acme/demo/pull/31", "state": "OPEN", "headRefOid": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"},
+		{"number": 30, "url": "https://github.com/acme/demo/pull/30", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "MERGED", "headRefOid": localHead},
+		{"number": 31, "url": "https://github.com/acme/demo/pull/31", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "OPEN", "headRefOid": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"},
 	})
 	ghResp.Store(string(openAndOldMerged))
 	a = retireStoppedWorker(t, w, a)
@@ -369,7 +369,7 @@ func TestFinishedPRMissingRemoteHeadCommitAndOpenPRPrecedence(t *testing.T) {
 
 	// Merged PR whose headRefOid is missing locally (e.g. squash-merged / updated via GitHub UI) STILL counts.
 	mergedRemoteOnly, _ := json.Marshal([]map[string]any{{
-		"number": 32, "url": "https://github.com/acme/demo/pull/32", "state": "MERGED",
+		"number": 32, "url": "https://github.com/acme/demo/pull/32", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "MERGED",
 		"headRefOid": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
 	}})
 	ghResp.Store(string(mergedRemoteOnly))
@@ -464,7 +464,7 @@ func TestSendMessageWorktreePrepErrorsAndFailedReviveBranchNote(t *testing.T) {
 	prHead := runGit(t, a.Worktree, "rev-parse", "HEAD")
 
 	b, _ := json.Marshal([]map[string]any{{
-		"number": 44, "url": "https://github.com/acme/demo/pull/44", "state": "MERGED", "headRefOid": prHead,
+		"number": 44, "url": "https://github.com/acme/demo/pull/44", "headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}, "state": "MERGED", "headRefOid": prHead,
 	}})
 	ghResp.Store(string(b))
 	a = retireStoppedWorker(t, w, a)

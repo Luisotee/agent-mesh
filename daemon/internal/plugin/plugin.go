@@ -4,7 +4,9 @@
 //
 // A plugin is content, never code in v1: an install copies the folder, and nothing in it runs. Skills are
 // loaded by Claude Code from the plugin folder (`--plugin-dir`), so a plugin that ships them also carries
-// `.claude-plugin/plugin.json`; profiles are read by the daemon.
+// `.claude-plugin/plugin.json`; profiles are read by the daemon. Claude Code also runs what a plugin folder
+// holds besides skills (hooks, MCP and LSP servers, monitors, `bin/` on the shell's PATH): ClaudeExecutables
+// finds it, and such a plugin fails to load (only the share, the daemon's own, carries hooks).
 package plugin
 
 import (
@@ -17,6 +19,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v4"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 )
@@ -153,6 +157,154 @@ func Unloaded(m Manifest) []string {
 	return out
 }
 
+// Inert parts of a plugin folder, beside its content: what Claude Code never runs. Anything else at the top is
+// refused (an allowlist, so a folder Claude Code starts running in a later version is refused too), and so is a
+// Claude manifest key that is not plain metadata (`hooks`, `mcpServers`, `lspServers`, `commands` and `agents`, whose
+// frontmatter may carry hooks and MCP servers, `dependencies`, `userConfig`, and `skills`, which could point the
+// skill loader at a folder whose SKILL.md files are not checked here: Claude Code finds `skills/` by itself).
+var (
+	inertDirs       = []string{"skills", "profiles", ".claude-plugin", "docs", "assets", "images", "examples", ".github"}
+	inertFiles      = []string{ManifestFile, LockFile, ".gitignore", ".gitattributes"}
+	inertFilePrefix = []string{"readme", "license", "licence", "changelog"}
+	claudeInertKeys = []string{"$schema", "name", "displayName", "version", "description", "author", "homepage", "repository", "license", "keywords", "metadata", "icon", "documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "defaultEnabled", "engines", "network"}
+)
+
+// ClaudeExecutables lists what in a plugin folder with a Claude manifest Claude Code may run or load beyond
+// skills (`hooks/`, `.mcp.json`, `.lsp.json`, `bin/`, `settings.json`, a manifest's `hooks` or `mcpServers`, …),
+// or anything not known to be inert; empty when the folder is skills and inert files only. A folder without a
+// Claude manifest is not a Claude plugin: nil.
+func ClaudeExecutables(dir string) []string {
+	if !HasClaudeManifest(dir) {
+		return nil
+	}
+	var out []string
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	for _, e := range entries {
+		name := e.Name()
+		switch {
+		case name == ".git": // removed by an install; a bundled checkout's is no plugin part
+		case name == ".claude-plugin" && e.Type().IsDir():
+			out = append(out, claudeDirExtras(filepath.Join(dir, name))...)
+		case name == "skills" && e.Type().IsDir():
+			out = append(out, skillHooks(filepath.Join(dir, name))...)
+		case e.Type().IsDir() && slices.Contains(inertDirs, name):
+		case e.Type().IsRegular() && (slices.Contains(inertFiles, name) || hasPrefixFold(name, inertFilePrefix)):
+		case e.IsDir():
+			out = append(out, name+"/")
+		default:
+			out = append(out, name)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(ClaudeManifest)))
+	var keys map[string]json.RawMessage
+	if err == nil {
+		err = json.Unmarshal(data, &keys)
+	}
+	if err != nil {
+		return append(out, ClaudeManifest+" (unreadable)")
+	}
+	var bad []string
+	for k := range keys {
+		if !slices.Contains(claudeInertKeys, k) {
+			bad = append(bad, fmt.Sprintf("%s key %q", ClaudeManifest, k))
+		}
+	}
+	slices.Sort(bad)
+	return append(out, bad...)
+}
+
+// claudeDirExtras is what `.claude-plugin/` holds besides Claude Code's manifest and a marketplace file.
+func claudeDirExtras(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return []string{".claude-plugin/ (unreadable)"}
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.Type().IsRegular() || e.Name() != "plugin.json" && e.Name() != "marketplace.json" {
+			out = append(out, ".claude-plugin/"+e.Name())
+		}
+	}
+	return out
+}
+
+// skillHooksRE is a top-level `hooks:` key of a SKILL.md's frontmatter (quoted or not): hooks Claude Code runs on its
+// own while the skill is active. The frontmatter must parse as YAML (one that does not is refused: an escaped key
+// would pass a line match); the line match is a second net over the parsed keys.
+var skillHooksRE = regexp.MustCompile(`(?m)^["']?hooks["']?\s*:`)
+
+// skillFenceRE is a frontmatter fence line (`---`, trailing blanks allowed).
+var skillFenceRE = regexp.MustCompile(`(?m)^---[ \t]*(\n|$)`)
+
+// skillShellRE is a command Claude Code runs while it loads a skill, before the model reads it: an inline `!` then a
+// backtick at a line's start or after a blank, or a fence opened with three backticks and `!`.
+var skillShellRE = regexp.MustCompile("(?m)(^|[ \t])!`|^[ \t]*```!")
+
+// skillHooks lists what under dir Claude Code would run on its own: a SKILL.md whose frontmatter declares hooks or
+// does not parse, a Markdown file holding a shell command Claude Code runs as it loads the skill (the daemon's agents
+// also run with `disableSkillShellExecution`; this keeps such a plugin out of the user's own sessions' reach too), and
+// any link (a walk does not follow one, and Claude Code may: an install refuses links, so one is an edit made since).
+func skillHooks(dir string) []string {
+	var out []string
+	_ = filepath.WalkDir(dir, func(p string, de os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(filepath.Dir(dir), p)
+		rel = filepath.ToSlash(rel)
+		if de.Type()&os.ModeSymlink != 0 {
+			out = append(out, rel+" (a link)")
+			return nil
+		}
+		if de.IsDir() || !strings.EqualFold(filepath.Ext(de.Name()), ".md") {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		text := strings.TrimPrefix(string(data), "\ufeff")
+		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+		if skillShellRE.MatchString(text) {
+			out = append(out, rel+" (a shell command run as the skill loads)")
+		}
+		if de.Name() != "SKILL.md" {
+			return nil
+		}
+		open := skillFenceRE.FindStringIndex(text)
+		if open == nil || open[0] != 0 {
+			return nil
+		}
+		front := text[open[1]:]
+		if end := skillFenceRE.FindStringIndex(front); end != nil {
+			front = front[:end[0]]
+		}
+		var keys map[string]any
+		if err := yaml.Unmarshal([]byte(front), &keys); err != nil {
+			out = append(out, rel+" (frontmatter that does not parse as YAML)")
+			return nil
+		}
+		if _, ok := keys["hooks"]; ok || skillHooksRE.MatchString(front) {
+			out = append(out, rel+" (frontmatter hooks)")
+		}
+		return nil
+	})
+	return out
+}
+
+func hasPrefixFold(name string, prefixes []string) bool {
+	lower := strings.ToLower(name)
+	for _, p := range prefixes {
+		if strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+	return false
+}
+
 // HasClaudeManifest reports whether dir can load as a Claude Code plugin (and so ship skills).
 func HasClaudeManifest(dir string) bool {
 	st, err := os.Stat(filepath.Join(dir, filepath.FromSlash(ClaudeManifest)))
@@ -194,6 +346,15 @@ func Load(dir string, builtin bool) *Plugin {
 	}
 	if slices.Contains(m.Content, "skills") && !HasClaudeManifest(dir) {
 		p.Warnings = append(p.Warnings, "content \"skills\" without "+ClaudeManifest+": Claude Code will not load them")
+	}
+	// Checked at every load, not only at install: a folder edited since, or installed by an older daemon, is not
+	// passed to Claude Code either (the daemon leaves a plugin with an error out of `--plugin-dir`).
+	if !(builtin && p.Name == BuiltinName) {
+		if ex := ClaudeExecutables(dir); len(ex) > 0 {
+			p.Err = "it ships what Claude Code would run, not declarative content: " + strings.Join(ex, ", ") +
+				" (a plugin carries skills, profiles and inert files such as docs/, assets/, README, LICENSE)"
+			return p
+		}
 	}
 	if l, err := ReadLock(dir); err != nil {
 		p.Warnings = append(p.Warnings, "lock file: "+err.Error())

@@ -148,7 +148,9 @@ func settingsWith(hookArgv []string, denyPublish bool, extra map[string]any) (st
 	}
 	// Every launch takes cross-session messages unprompted (the daemon writes its doorbells into the inbox socket),
 	// which beats the user's own value; only managed policy or a tightening repo overrides it (inboundSetting).
-	doc := map[string]any{"hooks": hooks, "crossSessionInbound": InboundAccept}
+	// No skill or command runs its inline shell (`!` and a backtick, a fence opened with `!`) as it loads: that runs
+	// before the model reads it, outside every permission check, and a plugin or a repo's skill may be someone else's.
+	doc := map[string]any{"hooks": hooks, "crossSessionInbound": InboundAccept, "disableSkillShellExecution": true}
 	for k, v := range extra {
 		doc[k] = v
 	}
@@ -336,7 +338,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 			extra["enabledPlugins"] = merged
 		}
 	}
-	if ReadOnly(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo, m.Env) { // never the user's own checkout: its rules are trusted
+	if ReadOnly(m.Role) && adapter.FencedWorktree(m.Cwd, m.Repo) { // never the user's own checkout: its rules are trusted
 		if ex := claudeMdExcludes(m.Cwd, m.Repo); len(ex) > 0 {
 			extra["claudeMdExcludes"] = ex
 		}
