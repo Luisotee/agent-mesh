@@ -183,6 +183,8 @@ export function sentLabel(m: Message): string {
       return 'sent a plan'
     case MessageType.QUESTION:
       return 'asked a question'
+    case MessageType.NOTIFY:
+      return 'sent a notification'
     case MessageType.DONE:
       return 'reported done'
     case MessageType.FAILED:
