@@ -416,13 +416,19 @@ func (d *Daemon) CertFingerprint() string { return d.certFP }
 // RelayOnline reports whether the daemon's relay control connection is registered and healthy.
 func (d *Daemon) RelayOnline() bool { return d.relay != nil && d.relay.Online() }
 
+// apiReadMax is the largest request message the API reads, after decompression: room above the largest one a client
+// sends (a 10 MiB attachment or audio segment, maxAttachment and maxVoiceAudio).
+const apiReadMax = 32 << 20
+
 // Handler is the daemon's HTTP handler: the API, browsers refused.
 func (d *Daemon) Handler() http.Handler {
 	d.handlerOnce.Do(func() {
-		path, h := agentmeshv1connect.NewMeshServiceHandler(d,
+		// A message is read (and gunzipped) whole before the interceptor checks its token: the read stops at
+		// apiReadMax, so a call with no token can't make meshd hold an unbounded body.
+		path, h := agentmeshv1connect.NewMeshServiceHandler(d, connect.WithReadMaxBytes(apiReadMax),
 			connect.WithInterceptors(auth.NewInterceptor(d.reg, d), d.hintInterceptor()))
 		d.mux.Handle(path, h)
-		ppath, ph := agentmeshv1connect.NewPairingServiceHandler(d)
+		ppath, ph := agentmeshv1connect.NewPairingServiceHandler(d, connect.WithReadMaxBytes(apiReadMax))
 		d.mux.Handle(ppath, ph)
 	})
 	return auth.RefuseBrowsers(d.mux)

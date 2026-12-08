@@ -76,6 +76,22 @@ func (d *Daemon) StreamLog(ctx context.Context, req *connect.Request[v1.StreamLo
 	var ch <-chan *v1.Event
 	var unsub func()
 	if m.Follow && run.Status != v1.RunStatus_RUN_STATUS_CLOSED {
+		// A follow is a live stream: revoking the caller's token (a device, a host's bridge root) or retiring the
+		// agent ends it, as SubscribeEvents does (disconnectActor).
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		if actor != nil {
+			defer d.trackStream(actor.Id, cancel)()
+			// Re-check after trackStream so a revocation racing between auth and registration is not missed.
+			active, err := d.store.Read(ctx).HasActiveToken(actor.Id)
+			if err != nil {
+				return err
+			}
+			if !active {
+				return connect.NewError(connect.CodeUnauthenticated, auth.ErrUnknownToken)
+			}
+		}
 		ch, unsub = d.bus.SubscribeRun(runID, false)
 		defer unsub()
 	}

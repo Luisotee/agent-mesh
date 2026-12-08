@@ -569,7 +569,10 @@ func (d *Daemon) ensurePeerClone(ctx context.Context, p *v1.Peer) (bool, error) 
 	cmd.Env = peerCloneEnv()
 	if out, err := cmd.CombinedOutput(); err != nil {
 		_ = os.RemoveAll(tmp)
-		return false, fmt.Errorf("cloning %s again: %v: %s", p.CloneUrl, err, strings.TrimSpace(string(out)))
+		// The error reaches an ask's member line (ListAsks): the URL's credentials stay out of it, git's output too.
+		safe := redactedSource(p.CloneUrl)
+		text := strings.ReplaceAll(strings.TrimSpace(string(out)), p.CloneUrl, safe)
+		return false, fmt.Errorf("cloning %s again: %v: %s", safe, err, text)
 	}
 	if pathExists(p.Repo) {
 		_ = os.RemoveAll(tmp) // another call made it first

@@ -168,7 +168,8 @@ func matters(ev *v1.Event) bool {
 
 // GetRunOverview builds the overview of one run (see the constants above for what it reads).
 func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.GetRunOverviewRequest]) (*connect.Response[v1.GetRunOverviewResponse], error) {
-	runID, err := scopedRun(auth.ActorFrom(ctx), req.Msg.RunId)
+	actor := auth.ActorFrom(ctx)
+	runID, err := scopedRun(actor, req.Msg.RunId)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +328,33 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 			return nil, err
 		}
 	}
+	if viewer := restrictedViewer(actor); viewer != "" {
+		withholdFromViewer(out, viewer)
+	}
 	return connect.NewResponse(&v1.GetRunOverviewResponse{Overview: out}), nil
+}
+
+// withholdFromViewer cuts an overview to what an asker or a reviewer may read (restrictedViewer): the run's shape
+// (agents, states, stages, pull requests) and its own text, never another agent's plan, question, report or wait,
+// the headline written from them, a held task, the backlog or the lead's decisions (ListWaiting, ListHeldTasks,
+// ListBacklog and ListMessages are the root's and the user's devices', not theirs).
+func withholdFromViewer(out *v1.RunOverview, viewer string) {
+	var waits []*v1.Waiting
+	for _, w := range out.NeedsYou {
+		if w.AgentId == viewer {
+			waits = append(waits, w)
+		}
+	}
+	out.NeedsYou = waits
+	out.Backlog, out.Held, out.Decisions = nil, nil, nil
+	out.Headline = "" // written from the run's messages
+	for _, rows := range [][]*v1.OverviewAgent{out.Working, out.Idle, out.Trouble, out.DoneReports} {
+		for _, row := range rows {
+			if row.AgentId != viewer {
+				row.Report, row.Now, row.StageDetail = "", "", ""
+			}
+		}
+	}
 }
 
 // eachEventAfter calls fn for every event of the run after seq, a page at a time: a busy run holds more events than
