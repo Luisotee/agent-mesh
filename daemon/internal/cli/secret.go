@@ -139,17 +139,18 @@ func SecretSet(env Env, state string, args []string) int {
 	}
 	resp, err := conn.Mesh.SetSecret(context.Background(), connect.NewRequest(req))
 	if err != nil {
-		fmt.Fprintf(env.Stderr, "mesh secret set: %v\n", err)
+		fmt.Fprintf(termSafe{env.Stderr}, "mesh secret set: %v\n", err)
 		return ExitError
 	}
 	s := resp.Msg.Secret
-	fmt.Fprintf(env.Stdout, "stored %s (%s)", s.GetName(), s.GetKind())
+	out := termSafe{env.Stdout}
+	fmt.Fprintf(out, "stored %s (%s)", s.GetName(), s.GetKind())
 	if s.GetFingerprint() != "" {
-		fmt.Fprintf(env.Stdout, ", key %s", s.GetFingerprint())
+		fmt.Fprintf(out, ", key %s", s.GetFingerprint())
 	}
-	fmt.Fprintln(env.Stdout)
+	fmt.Fprintln(out)
 	if resp.Msg.Note != "" {
-		fmt.Fprintln(env.Stdout, resp.Msg.Note)
+		fmt.Fprintln(out, resp.Msg.Note)
 	}
 	return ExitOK
 }
@@ -198,7 +199,7 @@ func SecretRun(env Env, state string, args []string) int {
 	}
 	stream, err := conn.Mesh.RunWithSecret(context.Background(), connect.NewRequest(&v1.RunWithSecretRequest{Name: *name, Argv: prog}))
 	if err != nil {
-		fmt.Fprintf(env.Stderr, "mesh secret run: %v\n", err)
+		fmt.Fprintf(termSafe{env.Stderr}, "mesh secret run: %v\n", err)
 		return ExitError
 	}
 	defer stream.Close()
@@ -215,7 +216,7 @@ func SecretRun(env Env, state string, args []string) int {
 		if m.Done {
 			finished = true
 			if m.Error != "" {
-				fmt.Fprintf(env.Stderr, "mesh secret run: %s\n", m.Error)
+				fmt.Fprintf(termSafe{env.Stderr}, "mesh secret run: %s\n", m.Error)
 			}
 			if m.ExitCode >= 0 && m.ExitCode < 256 {
 				code = int(m.ExitCode)
@@ -223,7 +224,7 @@ func SecretRun(env Env, state string, args []string) int {
 		}
 	}
 	if err := stream.Err(); err != nil && !errors.Is(err, io.EOF) {
-		fmt.Fprintf(env.Stderr, "mesh secret run: %v\n", err)
+		fmt.Fprintf(termSafe{env.Stderr}, "mesh secret run: %v\n", err)
 		return ExitError
 	}
 	if !finished {

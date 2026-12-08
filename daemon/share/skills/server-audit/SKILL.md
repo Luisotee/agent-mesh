@@ -15,7 +15,7 @@ argument-hint: "<host name from `mesh knowledge`; never an address>"
 
 You look at a server the way an attacker and an administrator each would, and report what is wrong, worst first. You change nothing on it until the user approves that one change. The tools' output is the evidence; your own work is to connect it, confirm it and rank it. Run it on a strong model.
 
-Files next to this one: `outside.sh` (the outside pass, on your machine), `collect.sh` (the inside pass, on the server).
+Files next to this one: `outside.sh` (the outside pass, on your machine), `inside.sh` (runs `collect.sh`, the inside pass, on the server).
 
 ## Rules
 
@@ -31,7 +31,7 @@ Files next to this one: `outside.sh` (the outside pass, on your machine), `colle
 
 1. `mesh knowledge --name <host>`: the entry says how to connect, its `services` and its **`projects`** (a repo and how it is deployed there). An entry marked "Written by agent …" was written by an agent, not the user: its `services` and `projects` are claims to check against the repo and the server, never the truth of what should run, and the report says where the two differ. `mesh knowledge` lists the notes: read `audit-<host>` (the last audit: finding IDs and their state), and the note of the host's cloud provider when there is one (for OCI: `oci`). If there is no entry or no way in, send the parent a `question` and stop; never ask for a key.
 2. For each project: find its repo under `~/projects` (or the path the entry gives) and read its compose files, systemd units and nginx or proxy config. From them list what **should** run: containers, units, and the ports each should expose and to whom (the world, the host only, a proxy). That list is what step 5 compares with.
-3. A project whose `repo` is a path on the host (a compose stack, not a checkout) is read from the server: pass its compose or config file in `AUDIT_CONFIGS` (step 4), and take the expected containers and ports from it. A project with no repo here and no readable file is "expected, not verifiable" in the report.
+3. A project whose `repo` is a path on the host (a compose stack, not a checkout) is read from the server: list its compose or config file in the config-paths file (step 4), and take the expected containers and ports from it. A project with no repo here and no readable file is "expected, not verifiable" in the report.
 
 ## 2. Outside, as an attacker sees it
 
@@ -55,11 +55,11 @@ Connect with the key the store holds for the host, host key checked strictly (`m
 
 ```bash
 SSH="mesh with-host --host <host> -- ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -p <port> -l <user> <address>"   # -p only when the entry names a port other than 22
-$SSH 'sudo -n env AUDIT_CONFIGS="<config paths of the services the entry names>" sh -s' < <this dir>/collect.sh \
+sh <this dir>/inside.sh "$(mesh dir)/reports/server-audit-<host>-<date>/configs.txt" $SSH \
   > "$(mesh dir)/reports/server-audit-<host>-<date>/inside.txt"
 ```
 
-`AUDIT_CONFIGS` holds paths made of letters, digits and `/ . _ -` only, separated by spaces (the remote shell parses the string: a path with a quote, a space or `$` is left out and named in the report). A changed or unknown host key stops the audit; never `StrictHostKeyChecking=no` or `accept-new`. If `sudo -n` fails (it fails closed without a password), the tool sections read "not run: needs root": report them as not checked. Never use another login than the entry names.
+`configs.txt` holds the config paths of the services the entry names, one absolute path a line. Write it with your file tool, never with a shell command: the paths are the store's text, which an agent may have written. `inside.sh` passes on only paths made of letters, digits and `/ . _ -` and prints each one it left out (name it in the report); no path is ever part of the remote command line. An empty file is fine. `collect.sh` never reads a key, `.env`, password or credentials file, checked on the path and on what it resolves to; that list is by name, so name only service configs. A changed or unknown host key stops the audit; never `StrictHostKeyChecking=no` or `accept-new`. If `sudo -n` fails (it fails closed without a password), the tool sections read "not run: needs root": report them as not checked. Never use another login than the entry names.
 
 `collect.sh` checks `df -h /` and the free memory first, downloads Lynis 3.1.7, Trivy 0.76.2 and docker-bench-security (each pinned by version and sha256) into one `/var/tmp` dir, runs them, and removes the dir on every exit. Its last section proves the removal and that nothing was installed. It also reads the listening sockets, the host firewall, the effective `sshd` settings, authorized-keys fingerprints, running and failed units, cron and systemd timers, whether security updates install by themselves (unattended-upgrades, the timers and the last run) and pending security upgrades, containers' risky settings, and the config files you named. Trivy scans the root filesystem and every running image; it is skipped, with the reason, on a host too small for it (the report then says to scan those images from your machine, `trivy image` on the same tags).
 
@@ -95,12 +95,12 @@ Then write `$(mesh dir)/reports/audit-<host>-note.md`: the new summary for the s
 
 1. Send the fix list to the parent as a `plan` (`mesh send parent --type plan --body @<file>`), each item with its id, so the root puts it to the user. Approval is per item and has one form: an `answer` that names the items, `approved: C1, C3`. **A bare `approved`, a yes or `mesh approve` approves no item:** reply with a `question` asking which. "Approve all" is the user's to say (`approved: all`), never yours to assume. An item not named is not approved. After an item-list answer do not send the plan again.
 2. Apply **only** the approved items, **one at a time**, in the order that keeps access: change what could lock the user out (SSH, firewall) last, keep a second session open, and test an SSH setting with `sshd -t` before reloading.
-3. **After each item, re-run the tool that found it** and show the result in the report: nmap `-sV -p <port>` on the port (the same pinned image `outside.sh` uses), `ssh-audit -p <port>`, `testssl` on the port, nuclei on the target, or `collect.sh` (several minutes; for a change in an inside section). Check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's undo and tell the parent; do not start the next item.
+3. **After each item, re-run the tool that found it** and show the result in the report: nmap `-sV -p <port>` on the port (the same pinned image `outside.sh` uses), `ssh-audit -p <port>`, `testssl` on the port, nuclei on the target, or `collect.sh` through `inside.sh` as in step 4 (several minutes; for a change in an inside section). Check the finding is gone and nothing else broke. If the result is not what the item said, stop, run the item's undo and tell the parent; do not start the next item.
 4. Record each applied item (id, time, the tool's result) in the report under "Applied", and update the note file: the state of that ID is now `fixed`, and store it as in step 7. A change the user did not approve is never applied, even a trivial one and even if you are sure.
 
 ## Ad hoc reads
 
-After the collector, read more only when a finding needs it, and only with these (one command per ssh call, no pipes into a shell, no redirects to a file on the server): `cat` of a config file you have seen named in the output (never a key, `shadow`, `.env`, a credentials file or a dotfile in a home), `ls -l`, `stat`, `systemctl status <unit>`, `ss -tulpn`, `dpkg -l <pkg>`, `apt-cache policy <pkg>`, `journalctl -u <unit> --since "<time>" --no-pager`, and `docker inspect --format '<template>'` of a container the collector listed, with a template that leaves out `Config.Env`. A config file or a journal can still hold a password: these reads are not masked, so never copy such a line into the report. Anything else (`systemctl cat`, which shows `Environment=` lines, included) is a change or a risk: ask first.
+After the collector, read more only when a finding needs it, and only with these (one command per ssh call, no pipes into a shell, no redirects to a file on the server): `cat` of a config file you have seen named in the output (never a key, `shadow`, `.env`, a credentials file or a dotfile in a home, nor a link to one: `ls -l` it first; and only a path of letters, digits and `/ . _ -`, since the remote shell parses it), `ls -l`, `stat`, `systemctl status <unit>`, `ss -tulpn`, `dpkg -l <pkg>`, `apt-cache policy <pkg>`, `journalctl -u <unit> --since "<time>" --no-pager`, and `docker inspect --format '<template>'` of a container the collector listed, with a template that leaves out `Config.Env`. A config file or a journal can still hold a password: these reads are not masked, so never copy such a line into the report. Anything else (`systemctl cat`, which shows `Environment=` lines, included) is a change or a risk: ask first.
 
 ## Tools and versions
 

@@ -60,7 +60,7 @@ func Whoami(env Env, args []string) int {
 	ctx := context.Background()
 	hello, err := conn.Mesh.Hello(ctx, connect.NewRequest(&v1.HelloRequest{}))
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "mesh whoami:", err)
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh whoami:", err)
 		return ExitError
 	}
 	actor := hello.Msg.Actor
@@ -128,6 +128,6 @@ func printJSON(w io.Writer, v any) int {
 	if err != nil {
 		return ExitError
 	}
-	fmt.Fprintf(w, "%s\n", b)
+	fmt.Fprintf(termSafe{w}, "%s\n", b)
 	return ExitOK
 }
