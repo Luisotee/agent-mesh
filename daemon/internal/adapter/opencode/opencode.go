@@ -695,8 +695,11 @@ func denySecretPaths(perm map[string]any, cwd string, env map[string]string) {
 	// Every agent's token (agents/<id>/token): OpenCode's `*` matches it, and the folder's other files (this agent's
 	// own OpenCode config among them) stay readable.
 	for _, g := range adapter.SecretGlobs(env) {
-		denyReadPaths(perm, "", g)
+		denyReadPaths(perm, cwd, g)
 		edit[g] = "deny"
+		if rel, ok := relFrom(cwd, g); ok {
+			edit[rel] = "deny"
+		}
 	}
 	perm["edit"] = edit
 }
