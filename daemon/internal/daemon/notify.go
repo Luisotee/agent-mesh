@@ -201,7 +201,7 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		case x.Reason == "lost":
 			// A machine restart loses the agents; the daemon resumes the lead and the workers (restart.go). It is news
 			// only if the resume fails (`lostAfterRestart`).
-			if d.bootHeld(a.Id) || !stopped(a) {
+			if d.bootHeld(a.Id) || d.bootIdle(a.Id) || !stopped(a) {
 				return nil
 			}
 			n.Kind, n.Title = notice.Failed, a.Name+" was lost"
