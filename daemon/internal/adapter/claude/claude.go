@@ -262,8 +262,9 @@ func ProcedureReadRules(share string) []string {
 
 // SecretReadRules are the deny rules that keep every Claude agent's file tools (Read, Edit, Write, Glob, Grep) off the
 // daemon's secret paths (adapter.SecretPaths, SecretGlobs): the key of the stored secrets, the scratch folders of
-// brokered runs, the host links and the bearer tokens. A path as given and its symlink-resolved form, the file and what is under it. They stop the
-// file tools only: the `PreToolUse` hook (`hook.secretRead`) also refuses a shell command that names one.
+// brokered runs, the host links and the bearer tokens. A path as given and its symlink-resolved form, the file and
+// what is under it. They stop the file tools only: the `PreToolUse` hook (`hook.secretRead`) also refuses a shell
+// command that names one.
 func SecretReadRules(env map[string]string) []string {
 	var rules []string
 	for _, p := range adapter.SecretPaths(env) {
