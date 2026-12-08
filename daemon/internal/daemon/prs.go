@@ -35,7 +35,7 @@ const (
 	prTTL       = 120 * time.Second // how long a read of GitHub is reused
 	prRetryTTL  = 60 * time.Second  // before a failed read is tried again
 	prFetchers  = 8                 // GitHub reads at once
-	prJSON      = "number,url,state,isDraft,headRefOid,headRefName,statusCheckRollup"
+	prJSON      = "number,url,state,isDraft,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup"
 	prListLimit = "20"
 )
 
@@ -174,6 +174,33 @@ type ghPRState struct {
 	HeadRefOid string           `json:"headRefOid"`
 	HeadRef    string           `json:"headRefName"`
 	Rollup     []map[string]any `json:"statusCheckRollup"`
+	HeadRepo   ghHeadRepo       `json:"headRepository"`
+	HeadOwner  ghHeadOwner      `json:"headRepositoryOwner"`
+}
+
+// ghHeadRepo and ghHeadOwner are the repo a PR's head branch is in (`headRepository`, `headRepositoryOwner`).
+type ghHeadRepo struct {
+	Name string `json:"name"`
+}
+
+type ghHeadOwner struct {
+	Login string `json:"login"`
+}
+
+// headInRemotes reports whether a PR's head branch is in one of a repo's GitHub remotes (its own repo or the user's
+// fork). `gh pr list --head <branch>` also lists a PR from a branch of that name in anyone's fork, and a head commit
+// that is not in the local repo passes prOnBranch, so the name alone never makes a PR the agent's.
+func headInRemotes(owner ghHeadOwner, repo ghHeadRepo, remotes map[string]string) bool {
+	if owner.Login == "" || repo.Name == "" {
+		return false
+	}
+	head := owner.Login + "/" + repo.Name
+	for _, r := range remotes {
+		if strings.EqualFold(r, head) {
+			return true
+		}
+	}
+	return false
 }
 
 // failedOutcomes are the conclusions and states of a check that count as failing.
@@ -394,7 +421,8 @@ func (d *Daemon) branchPRs(ctx context.Context, a *v1.Agent) ([]ghPRState, error
 			return nil, answers[i].err
 		}
 		for _, p := range answers[i].prs {
-			if key := prSeenKey(p); !seen[key] && prOnBranch(ctx, dir, p.HeadRefOid, branch, a.BaseCommit, atHead) {
+			if key := prSeenKey(p); !seen[key] && headInRemotes(p.HeadOwner, p.HeadRepo, remotes) &&
+				prOnBranch(ctx, dir, p.HeadRefOid, branch, a.BaseCommit, atHead) {
 				seen[key] = true
 				own = append(own, p)
 			}

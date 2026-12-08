@@ -64,6 +64,8 @@ type prWorld struct {
 	views     map[string]map[string]any
 	inline    []map[string]any // `gh api repos/…/pulls/N/comments`
 	checkRuns []map[string]any // `gh api repos/…/commits/<head>/check-runs`
+	perms     map[string]string
+	permAsked []string
 	fail      error
 	gate      chan struct{} // while set, a gh call waits for it to close
 	meet      *meeting      // while set, a `gh pr list` waits for the others of its read to be under way too
@@ -103,6 +105,14 @@ func startPR(t *testing.T) *prWorld {
 					return nil, w.fail
 				}
 				if len(args) > 1 && args[0] == "api" {
+					if strings.Contains(args[1], "/collaborators/") {
+						login := strings.TrimSuffix(args[1][strings.Index(args[1], "/collaborators/")+len("/collaborators/"):], "/permission")
+						w.permAsked = append(w.permAsked, login)
+						if p, ok := w.perms[login]; ok {
+							return []byte(p + "\n"), nil
+						}
+						return nil, errors.New("HTTP 404")
+					}
 					if strings.Contains(args[1], "/check-runs") {
 						return json.Marshal(map[string]any{"check_runs": w.checkRuns})
 					}
@@ -208,7 +218,8 @@ func (w *prWorld) changes() []*v1.PullRequestChanged {
 
 func ghPR(number int, state, oid string, draft bool, rollup ...map[string]any) map[string]any {
 	return map[string]any{"number": number, "url": "https://github.com/acme/demo/pull/" + itoa(number), "state": state,
-		"isDraft": draft, "headRefOid": oid, "headRefName": "feature-" + itoa(number), "statusCheckRollup": rollup}
+		"isDraft": draft, "headRefOid": oid, "headRefName": "feature-" + itoa(number), "statusCheckRollup": rollup,
+		"headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}}
 }
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }

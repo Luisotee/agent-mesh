@@ -63,8 +63,12 @@ func (p Paths) RunDir(run string) string { return filepath.Join(p.Dir, "runs", r
 var RunFolders = []string{"plans", "reports", "tasks"}
 
 // Agent is an agent's own dir: its token for the hook command.
-func (p Paths) Agent(id string) string      { return filepath.Join(p.Dir, "agents", id) }
-func (p Paths) AgentToken(id string) string { return filepath.Join(p.Agent(id), "token") }
+func (p Paths) Agent(id string) string { return filepath.Join(p.Dir, "agents", id) }
+
+// PeerFences is where a registered peer's checkout keeps what its read-only fences set aside (`ro-fences.json` and
+// `quarantine/`): one record per checkout (key names it), as a checkout is shared by all its askers.
+func (p Paths) PeerFences(key string) string { return filepath.Join(p.Dir, "peer-fences", key) }
+func (p Paths) AgentToken(id string) string  { return filepath.Join(p.Agent(id), "token") }
 
 // SecretsKey is the 32-byte key the home host's secrets are encrypted under (0600); SecretsRun holds the 0700
 // scratch dirs of a program run with a secret. Every agent's deny rules name both.

@@ -98,6 +98,7 @@ func (d *Daemon) ensurePeerWorktree(ctx context.Context, p *v1.Peer) error {
 		emptied = fi.Mode().Perm() | 0o700
 	}
 	git(ctx, p.Repo, "worktree", "prune")
+	d.dropPeerFences(ctx, p.Worktree, false) // a record of a checkout that is gone: its quarantine is of no use
 	at := p.Seen
 	if at == "" {
 		at = "HEAD"
@@ -421,10 +422,12 @@ func (d *Daemon) RemovePeer(ctx context.Context, req *connect.Request[v1.RemoveP
 	switch {
 	case p.InClone:
 	case shared:
-		out.Worktree = "" // left where it is
+		out.Worktree = "" // left where it is, fenced for the other peer's askers
 	case !own:
-		out.Worktree = "" // bin/mesh's, or the user's: left where it is
+		out.Worktree = ""                       // bin/mesh's, or the user's: left where it is,
+		d.dropPeerFences(ctx, p.Worktree, true) // as it was before the daemon fenced it
 	default:
+		defer d.dropPeerFences(ctx, p.Worktree, false)
 		if _, err := git(ctx, p.Repo, "worktree", "remove", "--force", p.Worktree); err != nil {
 			os.RemoveAll(p.Worktree)
 			git(ctx, p.Repo, "worktree", "prune")
@@ -691,7 +694,7 @@ func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held
 				}
 				b.WriteString(" " + stayNote(head))
 			} else if st, err := git(ctx, p.Worktree, "status", "--porcelain"); err == nil && st == "" {
-				if _, err := git(ctx, p.Worktree, "checkout", "--quiet", "--detach", head); err == nil {
+				if err := d.movePeerCheckout(ctx, p, head); err == nil {
 					at, p.Seen = head, head
 				}
 			}
@@ -717,7 +720,7 @@ func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held
 				}
 				b.WriteString("\n" + stayNote(head))
 			} else if st, err := git(ctx, p.Worktree, "status", "--porcelain"); err == nil && st == "" {
-				if _, err := git(ctx, p.Worktree, "checkout", "--quiet", "--detach", head); err == nil {
+				if err := d.movePeerCheckout(ctx, p, head); err == nil {
 					at = head
 					p.Seen = head
 				} else {
@@ -732,6 +735,10 @@ func (d *Daemon) preparePeer(ctx context.Context, p *v1.Peer, refresh bool, held
 		}
 	}
 	fmt.Fprintf(&b, "\nYour checkout is at %s.", short(at))
+	if !p.InClone {
+		// Its fences (peer_fences.go): the asker may be asked about exactly those files.
+		b.WriteString("\nThe project's config that would run code in your CLI (such as opencode.json, .opencode/, .mcp.json, hook files) may be blanked or set aside in your checkout: read what the project committed with `git show HEAD:<path>`.")
+	}
 	return b.String(), newCommits, at
 }
 
@@ -1058,7 +1065,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 			return
 		}
 		if now, err := git(ctx, p.Worktree, "rev-parse", "HEAD"); err == nil && now == at { // not moved again meanwhile
-			git(ctx, p.Worktree, "checkout", "--quiet", "--detach", before)
+			_ = d.movePeerCheckout(ctx, p, before)
 		}
 	}
 	task := askPrefix + "\n\n" + note + "\n\n" + body

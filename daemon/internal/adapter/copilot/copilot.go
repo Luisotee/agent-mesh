@@ -193,7 +193,7 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	var files []*adapterv1.WorktreeFile
 	if adapter.ReadOnly(m.Role) {
-		files = readOnlyFiles(m.Cwd, m.Repo, m.Env)
+		files = readOnlyFiles(m.Cwd, m.Repo)
 	}
 	return connect.NewResponse(&adapterv1.PlanLaunchResponse{Argv: argv, Env: env, SessionId: sid, WorktreeFiles: files}), nil
 }
@@ -204,8 +204,8 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 // `.claude/settings.local.json`) even when a repo file says otherwise; the rest are blanked when the head has them
 // (`enabledPlugins` and `extraKnownMarketplaces` auto-install plugins on folder trust, `.mcp.json` and
 // `.github/mcp.json` start MCP servers, `.github/lsp.json` language servers).
-func readOnlyFiles(cwd, repo string, env map[string]string) []*adapterv1.WorktreeFile {
-	if !adapter.FencedWorktree(cwd, repo, env) {
+func readOnlyFiles(cwd, repo string) []*adapterv1.WorktreeFile {
+	if !adapter.FencedWorktree(cwd, repo) {
 		return nil
 	}
 	files := []*adapterv1.WorktreeFile{{
