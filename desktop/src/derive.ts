@@ -272,6 +272,7 @@ export const MESSAGE_LABEL: Record<MessageType, string> = {
   [MessageType.TASK]: 'Task',
   [MessageType.PLAN]: 'Plan',
   [MessageType.QUESTION]: 'Question',
+  [MessageType.NOTIFY]: 'Notification',
   [MessageType.ANSWER]: 'Answer',
   [MessageType.DONE]: 'Report',
   [MessageType.FAILED]: 'Failed',
