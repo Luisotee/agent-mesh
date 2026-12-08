@@ -39,6 +39,7 @@ import java.util.Date
 /** A scope's name as the screen says it: `all` is every project. */
 fun guidanceTitle(scope: String): String = when {
     scope == "all" -> "All projects"
+    scope.startsWith("topic:") -> "Job: ${scope.removePrefix("topic:")}"
     scope.startsWith("group:") -> "Super project ${scope.removePrefix("group:")}"
     scope.startsWith("repo:") -> "Repo ${scope.removePrefix("repo:").removePrefix("path:").substringAfterLast('/')}"
     else -> scope

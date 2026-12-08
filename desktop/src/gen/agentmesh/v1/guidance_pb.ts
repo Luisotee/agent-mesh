@@ -24,7 +24,7 @@ export const file_agentmesh_v1_guidance: GenFile = /*@__PURE__*/
  */
 export type GuidanceNote = Message<"agentmesh.v1.GuidanceNote"> & {
   /**
-   * `all`, `group:<name>` or `repo:<key>`.
+   * `all`, `topic:<name>`, `group:<name>` or `repo:<key>`.
    *
    * @generated from field: string scope = 1;
    */
@@ -142,7 +142,8 @@ export type GetGuidanceRequest = Message<"agentmesh.v1.GetGuidanceRequest"> & {
   model: string;
 
   /**
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:<name>` (one topic's whole text), or empty for `all` and `project`.
    *
    * @generated from field: string part = 4;
    */

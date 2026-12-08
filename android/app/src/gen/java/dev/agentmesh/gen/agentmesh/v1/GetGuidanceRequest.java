@@ -236,7 +236,8 @@ public  final class GetGuidanceRequest extends
   private java.lang.String part_;
   /**
    * <pre>
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
    * </pre>
    *
    * <code>string part = 4 [json_name = "part"];</code>
@@ -248,7 +249,8 @@ public  final class GetGuidanceRequest extends
   }
   /**
    * <pre>
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
    * </pre>
    *
    * <code>string part = 4 [json_name = "part"];</code>
@@ -261,7 +263,8 @@ public  final class GetGuidanceRequest extends
   }
   /**
    * <pre>
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
    * </pre>
    *
    * <code>string part = 4 [json_name = "part"];</code>
@@ -275,7 +278,8 @@ public  final class GetGuidanceRequest extends
   }
   /**
    * <pre>
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
    * </pre>
    *
    * <code>string part = 4 [json_name = "part"];</code>
@@ -286,7 +290,8 @@ public  final class GetGuidanceRequest extends
   }
   /**
    * <pre>
-   * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+   * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+   * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
    * </pre>
    *
    * <code>string part = 4 [json_name = "part"];</code>
@@ -782,7 +787,8 @@ public  final class GetGuidanceRequest extends
 
     /**
      * <pre>
-     * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+     * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+     * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
      * </pre>
      *
      * <code>string part = 4 [json_name = "part"];</code>
@@ -794,7 +800,8 @@ public  final class GetGuidanceRequest extends
     }
     /**
      * <pre>
-     * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+     * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+     * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
      * </pre>
      *
      * <code>string part = 4 [json_name = "part"];</code>
@@ -807,7 +814,8 @@ public  final class GetGuidanceRequest extends
     }
     /**
      * <pre>
-     * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+     * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+     * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
      * </pre>
      *
      * <code>string part = 4 [json_name = "part"];</code>
@@ -822,7 +830,8 @@ public  final class GetGuidanceRequest extends
     }
     /**
      * <pre>
-     * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+     * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+     * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
      * </pre>
      *
      * <code>string part = 4 [json_name = "part"];</code>
@@ -835,7 +844,8 @@ public  final class GetGuidanceRequest extends
     }
     /**
      * <pre>
-     * `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+     * `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+     * `topic:&lt;name&gt;` (one topic's whole text), or empty for `all` and `project`.
      * </pre>
      *
      * <code>string part = 4 [json_name = "part"];</code>

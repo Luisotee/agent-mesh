@@ -25,7 +25,7 @@ const (
 // The guidance of one scope.
 type GuidanceNote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// `all`, `group:<name>` or `repo:<key>`.
+	// `all`, `topic:<name>`, `group:<name>` or `repo:<key>`.
 	Scope string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
 	// Markdown.
 	Body      string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
@@ -201,7 +201,8 @@ type GetGuidanceRequest struct {
 	// The session's model (`claude-opus-5-5`, `opencode/...`), for a hook of the user's own session: a free model gets
 	// only the `all` scope.
 	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	// `all` (the user's preferences only), `project` (the repo and group notes only), or empty for both.
+	// `all` (the user's preferences and the list of their topics), `project` (the repo and group notes only),
+	// `topic:<name>` (one topic's whole text), or empty for `all` and `project`.
 	Part string `protobuf:"bytes,4,opt,name=part,proto3" json:"part,omitempty"`
 	// Set by a paired host that asks the home: the scopes it resolved and may be told. Nobody else sets it.
 	Scopes []string `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
