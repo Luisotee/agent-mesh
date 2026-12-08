@@ -557,7 +557,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, archivingReaders, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, sampling, watchingPRs, retitling atomic.Bool
+		var retiring, archivingReaders, limiting, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, retitling atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -584,6 +584,12 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					defer settlingDirs.Store(false)
 					d.settleClaudeDirs(ctx)
+				})
+			}
+			if dismissing.CompareAndSwap(false, true) {
+				d.goBG(func() {
+					defer dismissing.Store(false)
+					d.settleDismissedPrompts(ctx)
 				})
 			}
 			d.retryDoorbells(ctx)
@@ -1350,8 +1356,8 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if err := d.checkMCP(ctx, kind, top, mcpNames); err != nil {
 		return nil, err
 	}
-	mcpServers, mcpAll := d.splitMCP(top, mcpNames)
-	leaseServers, err := d.leaseNames(r, mcpServers, mcpAll)
+	mcpServers, mcpConnectors, mcpAll := d.splitMCP(top, mcpNames)
+	leaseServers, err := d.leaseNames(r, mcpServers, everyServer(mcpAll, mcpConnectors))
 	if err != nil {
 		return nil, err
 	}
@@ -1421,7 +1427,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		Profile: profileField, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
-		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, LaunchArgs: launchArgs, ReviewBy: m.Reviews, Security: m.Security,
+		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, Security: m.Security,
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain}
 	if m.Plan {
@@ -1461,7 +1467,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err := d.mayLaunch(tx.Reader, "agent "+name, agent.Id, capShared(ctx)...); err != nil {
 			return err
 		}
-		leaseServers, err := d.leaseNames(tx.Reader, agent.Mcp, agent.McpAll)
+		leaseServers, err := d.leaseNames(tx.Reader, agent.Mcp, everyServer(agent.McpAll, agent.McpConnectors))
 		if err != nil {
 			return err
 		}

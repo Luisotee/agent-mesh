@@ -1141,8 +1141,8 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err := d.checkMCP(ctx, a0.Kind, a0.Repo, reqMCP); err != nil {
 				return nil, err
 			}
-			servers, all := d.splitMCP(a0.Repo, reqMCP)
-			leaseServers, err := d.leaseNames(r0, servers, all)
+			servers, connectors, all := d.splitMCP(a0.Repo, reqMCP)
+			leaseServers, err := d.leaseNames(r0, servers, everyServer(all, connectors))
 			if err != nil {
 				return nil, err
 			}
@@ -1283,10 +1283,10 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				}
 				if hasMCPFlag {
 					if clearMCP {
-						a.Mcp, a.McpAll = nil, false
+						a.Mcp, a.McpAll, a.McpConnectors = nil, false, nil
 					} else {
-						servers, all := d.splitMCP(a.Repo, reqMCP)
-						leaseServers, err := d.leaseNames(tx.Reader, servers, all)
+						servers, connectors, all := d.splitMCP(a.Repo, reqMCP)
+						leaseServers, err := d.leaseNames(tx.Reader, servers, everyServer(all, connectors))
 						if err != nil {
 							return err
 						}
@@ -1294,8 +1294,11 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 							return err
 						}
 						a.Mcp, a.McpAll = servers, all
+						a.McpConnectors = connectors
 						if all {
 							out.Notes = append(out.Notes, connectorsNote)
+						} else if len(connectors) > 0 {
+							out.Notes = append(out.Notes, connectorNote)
 						}
 					}
 				} else if dropNote, dropped, err := d.dropHeldExclusiveMCP(tx.Reader, a); err != nil {
@@ -1356,6 +1359,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				AboutSource:        a.AboutSource,
 				Title:              a.Title,
 				Mcp:                slices.Clone(a.Mcp), // the servers its spawn named: the new launch loads them too
+				McpConnectors:      slices.Clone(a.McpConnectors),
 				LaunchArgs:         slices.Clone(a.LaunchArgs),
 				AddedTools:         slices.Clone(a.AddedTools),
 				ToolsAdded:         a.ToolsAdded,
@@ -1382,10 +1386,10 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			}
 			if hasMCPFlag {
 				if clearMCP {
-					created.Mcp, created.McpAll = nil, false
+					created.Mcp, created.McpAll, created.McpConnectors = nil, false, nil
 				} else {
-					servers, all := d.splitMCP(created.Repo, reqMCP)
-					leaseServers, err := d.leaseNames(tx.Reader, servers, all)
+					servers, connectors, all := d.splitMCP(created.Repo, reqMCP)
+					leaseServers, err := d.leaseNames(tx.Reader, servers, everyServer(all, connectors))
 					if err != nil {
 						return err
 					}
@@ -1393,8 +1397,11 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 						return err
 					}
 					created.Mcp, created.McpAll = servers, all
+					created.McpConnectors = connectors
 					if all {
 						out.Notes = append(out.Notes, connectorsNote)
+					} else if len(connectors) > 0 {
+						out.Notes = append(out.Notes, connectorNote)
 					}
 				}
 			} else if dropNote, dropped, err := d.dropHeldExclusiveMCP(tx.Reader, created); err != nil {

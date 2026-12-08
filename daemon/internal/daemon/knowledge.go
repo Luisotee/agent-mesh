@@ -239,7 +239,7 @@ func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
 		if len(short) > toolsPointerMax {
 			short, more = short[:toolsPointerMax], ", and more"
 		}
-		parts = append(parts, "claude.ai connectors cut (naming one adds them all): "+strings.Join(short, ", ")+more+".")
+		parts = append(parts, "claude.ai connectors cut (a name turns one on alone, with the user's whole MCP config): "+strings.Join(short, ", ")+more+".")
 	}
 	if len(parts) == 0 {
 		return ""
@@ -277,7 +277,7 @@ func (d *Daemon) workersCutLine(r store.Reader, root *v1.Agent) string {
 		short = append(short, claude.ConnectorShort(c.Name))
 	}
 	out := " TOOLS: you start with every tool, skill, plugin, MCP server and claude.ai connector; your workers, askers and reviewers start without some, to save cost, not for security (for a worker in this repo)." +
-		list("MCP servers a worker lacks", cut.McpCut, toolsPointerMax) + list("claude.ai connectors a worker lacks (naming one adds them all)", short, toolsPointerMax) +
+		list("MCP servers a worker lacks", cut.McpCut, toolsPointerMax) + list("claude.ai connectors a worker lacks (a name turns one on alone, with the user's whole MCP config)", short, toolsPointerMax) +
 		list("tools a worker lacks", cut.Tools, 6) + list("skills a worker lacks", cut.Skills, 4) + list("plugins a worker lacks", cut.Plugins, 4)
 	return out + " Give a worker what its task needs at spawn (`mesh spawn --mcp <server or connector>`) or later (`mesh tools add <name> --agent <worker>`); a worker may also add its own without asking (`mesh tools --agent <worker>` lists everything it lacks)."
 }

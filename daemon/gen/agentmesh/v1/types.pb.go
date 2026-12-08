@@ -896,7 +896,11 @@ type Agent struct {
 	Title string `protobuf:"bytes,58,opt,name=title,proto3" json:"title,omitempty"`
 	// The language the user dictates to this agent in (as `Run.language`); empty follows its run's, then the host's
 	// `transcribe.dictation_language` (`SetLanguage`).
-	Language      string `protobuf:"bytes,59,opt,name=language,proto3" json:"language,omitempty"`
+	Language string `protobuf:"bytes,59,opt,name=language,proto3" json:"language,omitempty"`
+	// claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+	// loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+	// sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+	McpConnectors []string `protobuf:"bytes,60,rep,name=mcp_connectors,json=mcpConnectors,proto3" json:"mcp_connectors,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1342,6 +1346,13 @@ func (x *Agent) GetLanguage() string {
 		return x.Language
 	}
 	return ""
+}
+
+func (x *Agent) GetMcpConnectors() []string {
+	if x != nil {
+		return x.McpConnectors
+	}
+	return nil
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -5838,7 +5849,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xf3\x0f\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\x9a\x10\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -5912,7 +5923,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x0eobserved_model\x188 \x01(\tR\robservedModel\x12'\n" +
 	"\x0fobserved_effort\x189 \x01(\tR\x0eobservedEffort\x12\x14\n" +
 	"\x05title\x18: \x01(\tR\x05title\x12\x1a\n" +
-	"\blanguage\x18; \x01(\tR\blanguage\"\xa8\x03\n" +
+	"\blanguage\x18; \x01(\tR\blanguage\x12%\n" +
+	"\x0emcp_connectors\x18< \x03(\tR\rmcpConnectors\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +

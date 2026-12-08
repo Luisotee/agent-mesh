@@ -1018,4 +1018,53 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLanguageBytes();
+
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @return A list containing the mcpConnectors.
+   */
+  java.util.List<java.lang.String>
+      getMcpConnectorsList();
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @return The count of mcpConnectors.
+   */
+  int getMcpConnectorsCount();
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param index The index of the element to return.
+   * @return The mcpConnectors at the given index.
+   */
+  java.lang.String getMcpConnectors(int index);
+  /**
+   * <pre>
+   * claude.ai connectors the agent named (`mesh spawn --mcp Gmail`), full names (`claude.ai Gmail`): each one
+   * loads, with every other known connector denied (Claude Code has no per-connector flag). Naming `claude.ai`
+   * sets `mcp_all` instead. A launch that names one loads the user's whole MCP config, as `mcp_all` does.
+   * </pre>
+   *
+   * <code>repeated string mcp_connectors = 60 [json_name = "mcpConnectors"];</code>
+   * @param index The index of the element to return.
+   * @return The mcpConnectors at the given index.
+   */
+  com.google.protobuf.ByteString
+      getMcpConnectorsBytes(int index);
 }

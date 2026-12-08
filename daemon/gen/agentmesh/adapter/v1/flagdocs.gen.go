@@ -12,6 +12,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.adapter.v1.DescribeModelResponse.effort":        "The effort the model's name fixes (an agy id such as `gemini-4-neon-low`), or empty.",
 	"agentmesh.adapter.v1.DescribeResponse.kind":               "The kind agents name it by, such as \"claude\".",
 	"agentmesh.adapter.v1.DescribeResponse.verified_versions":  "CLI versions its decoding was verified against; others get a warning.",
+	"agentmesh.adapter.v1.LeanLaunch.denied_connectors":        "claude.ai connectors this launch denies (`--settings` `deniedMcpServers`), full names (`claude.ai Gmail`): every other known connector, when the launch named one. Only read when `mcp_config_path` is empty (a strict launch turns every connector off already).",
 	"agentmesh.adapter.v1.LeanLaunch.deny_tools":               "Tools denied by name (a bare name drops the tool's schema from every request), merged with the read-only deny list.",
 	"agentmesh.adapter.v1.LeanLaunch.disable_prompt_snapshot":  "Pass `--system-prompt-snapshot off` on resume so tools added after the initial lean turn appear in requests.",
 	"agentmesh.adapter.v1.LeanLaunch.hidden_skills":            "Skills hidden from the model's listing (the user can still type them).",

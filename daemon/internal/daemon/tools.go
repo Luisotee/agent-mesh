@@ -113,15 +113,26 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 
 	connectors := ""
 	var connectorInfo []*v1.ConnectorInfo
-	if mode != claude.MCPInherit {
-		connectors = claude.ClaudeAIConnectors
+	// A connector is addable unless every one of them already loads: under `claude.mcp` `inherit` or `mcp_all`.
+	// A launch that named one loads it and denies the rest, so the others are still offered.
+	if mode != claude.MCPInherit || len(a.McpConnectors) > 0 {
+		on := map[string]bool{}
+		for _, c := range a.McpConnectors {
+			on[strings.ToLower(claude.ConnectorShort(c))] = true
+		}
 		aboutV, err := d.Setting(r, "claude.mcp_about")
 		if err != nil {
 			return nil, err
 		}
 		custom, _ := aboutV.(map[string]any)
 		for _, n := range claude.ConnectorNames(env) {
+			if on[strings.ToLower(claude.ConnectorShort(n))] {
+				continue // it is already on
+			}
 			connectorInfo = append(connectorInfo, &v1.ConnectorInfo{Name: n, About: claude.ConnectorAbout(n, custom)})
+		}
+		if len(connectorInfo) > 0 {
+			connectors = claude.ClaudeAIConnectors
 		}
 	}
 
@@ -130,6 +141,7 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 	if a.McpAll {
 		added = append(added, claude.ClaudeAIConnectors)
 	}
+	added = append(added, connectorShorts(a.McpConnectors)...)
 	added = dedupe(added)
 	slices.Sort(added)
 
@@ -148,14 +160,14 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 	}, nil
 }
 
-// mcpLoad is the MCP side of a lean launch: the mode it runs in (`inherit` with `mcp_all`, else `repo` or `none`)
-// and which of the user's servers it loads and cuts, sorted.
+// mcpLoad is the MCP side of a lean launch: the mode it runs in (`inherit` with `mcp_all` or a named connector,
+// else `repo` or `none`) and which of the user's servers it loads and cuts, sorted.
 func (d *Daemon) mcpLoad(r store.Reader, a *v1.Agent, env map[string]string, cache map[string]map[string]any) (mode string, loaded, cut []string, err error) {
 	mode, err = d.settingString(r, "claude.mcp")
 	if err != nil {
 		return "", nil, nil, err
 	}
-	if a.McpAll {
+	if everyServer(a.McpAll, a.McpConnectors) {
 		mode = claude.MCPInherit
 	} else if mode != claude.MCPNone && mode != claude.MCPInherit {
 		mode = claude.MCPRepo
@@ -216,8 +228,13 @@ func connectorList(cut *v1.ListToolsResponse) string {
 	return strings.Join(xs, ", ")
 }
 
-// connectorsNote is what an add of connectors says plainly: Claude Code loads them together here.
+// connectorsNote is what adding `claude.ai` says plainly: Claude Code loads them together, with the user's whole
+// MCP config.
 const connectorsNote = "claude.ai connectors load together (Claude Code has no per-connector switch here): all of them and all of the user's MCP servers are on now, which costs context"
+
+// connectorNote is what adding one connector says: it loads alone (the others are denied), but Claude Code has no
+// per-connector flag, so the user's whole MCP config loads beside it.
+const connectorNote = "a claude.ai connector has no flag of its own: the user's whole MCP config loads beside it, and every other connector is denied, which costs context"
 
 // toolsAddedWhy is the `Why` of the reopen `mesh tools add` requests.
 const toolsAddedWhy = "tools added"
@@ -239,12 +256,15 @@ func resolveAddition(cut *v1.ListToolsResponse, name string) (kind string, canon
 		return "mcp", name, nil
 	}
 	if cut.ClaudeaiConnectors != "" {
-		// Claude Code loads the account's connectors together here, so one connector's name adds them all.
-		if claudeAIConnectorRE.MatchString(name) {
+		// `claude.ai` names the group; one connector's name enables only it.
+		if claude.IsConnectorGroup(name) {
 			return "connectors", cut.ClaudeaiConnectors, nil
 		}
-		if _, ok := claude.MatchConnector(connectorNames(cut), name); ok {
-			return "connectors", cut.ClaudeaiConnectors, nil
+		if full, ok := claude.MatchConnector(connectorNames(cut), name); ok {
+			return "connector", full, nil
+		}
+		if claudeAIConnectorRE.MatchString(name) {
+			return "connector", name, nil
 		}
 	}
 	var sections []string
@@ -262,7 +282,7 @@ func resolveAddition(cut *v1.ListToolsResponse, name string) (kind string, canon
 		summary = "nothing is cut"
 	}
 	if cut.ClaudeaiConnectors != "" {
-		summary += "; claude.ai connectors: " + connectorList(cut) + " (any of them adds all)"
+		summary += "; claude.ai connectors: " + connectorList(cut) + " (name one, or `claude.ai` for all)"
 	}
 	if cut.ClaudeaiSkills != "" {
 		summary += "; " + cut.ClaudeaiSkills
@@ -368,31 +388,38 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 		if err != nil {
 			return err
 		}
-		var addedTools, addedMCP, every []string
-		toolsAdded, connectors := false, false
+		var addedTools, addedMCP, addedConnectors, every []string
+		toolsAdded, allConnectors, oneConnector := false, false, false
 		for _, n := range names {
 			kind, canon, rerr := resolveAddition(cut, n)
 			if rerr != nil {
 				return rerr
 			}
-			every = append(every, canon)
 			switch kind {
 			case "tool":
 				toolsAdded = true
 				addedTools = append(addedTools, canon)
+				every = append(every, canon)
 			case "mcp":
 				addedMCP = append(addedMCP, canon)
+				every = append(every, canon)
 			case "connectors":
-				connectors = true
+				allConnectors = true
+				every = append(every, canon)
+			case "connector":
+				oneConnector = true
+				addedConnectors = append(addedConnectors, canon)
+				every = append(every, claude.ConnectorShort(canon))
 			default:
 				addedTools = append(addedTools, canon)
+				every = append(every, canon)
 			}
 		}
 		every = dedupe(every)
 		slices.Sort(every)
 
 		// Exclusive MCP lease check (connectors enable the user's whole MCP config, including exclusive servers).
-		leaseCheck, err := d.leaseNames(tx.Reader, addedMCP, connectors)
+		leaseCheck, err := d.leaseNames(tx.Reader, addedMCP, allConnectors || len(addedConnectors) > 0)
 		if err != nil {
 			return err
 		}
@@ -402,10 +429,11 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 
 		a.AddedTools = dedupe(append(a.AddedTools, addedTools...))
 		a.Mcp = dedupe(append(a.Mcp, addedMCP...))
+		a.McpConnectors = dedupe(append(a.McpConnectors, addedConnectors...))
 		if toolsAdded {
 			a.ToolsAdded = true
 		}
-		if connectors {
+		if allConnectors {
 			a.McpAll = true
 		}
 		cm, ce, cd := target(a)
@@ -418,9 +446,12 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			carry = nxt
 		}
 		body := fmt.Sprintf("mesh reopened this conversation with %s (`mesh tools add`). Carry on: %s.", strings.Join(every, ", "), carry)
-		if connectors {
+		if allConnectors {
 			body += " Note: " + connectorsNote + "."
 			out.Notes = append(out.Notes, connectorsNote)
+		} else if oneConnector {
+			body += " Note: " + connectorNote + "."
+			out.Notes = append(out.Notes, connectorNote)
 		}
 		if _, err := tellTx(tx, a, body); err != nil {
 			return err

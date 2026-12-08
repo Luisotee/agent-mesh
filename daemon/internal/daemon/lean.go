@@ -187,6 +187,11 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		return nil, err
 	}
 	lean.McpConfigPath = path
+	// A named connector keeps the CLI's own config loading (there is no per-connector flag): the known connectors
+	// it did not name are denied, and one the account added since is unknown here and loads too.
+	if len(a.McpConnectors) > 0 {
+		lean.DeniedConnectors = claude.ConnectorDenials(a.McpConnectors, claude.ConnectorNames(env))
+	}
 	return lean, nil
 }
 
@@ -198,7 +203,7 @@ func (d *Daemon) writeMCPFile(r store.Reader, a *v1.Agent, env map[string]string
 	if err != nil {
 		return "", err
 	}
-	if mode == claude.MCPInherit || a.McpAll {
+	if mode == claude.MCPInherit || everyServer(a.McpAll, a.McpConnectors) {
 		return "", nil
 	}
 	keep, err := d.settingStrings(r, "claude.mcp_keep")
@@ -264,32 +269,50 @@ func isConnectorName(known map[string]claude.MCPServer, connectors []string, nam
 	if _, ok := known[name]; ok {
 		return false
 	}
-	if claudeAIConnectorRE.MatchString(name) {
+	if claude.IsConnectorGroup(name) || claudeAIConnectorRE.MatchString(name) {
 		return true
 	}
 	_, ok := claude.MatchConnector(connectors, name)
 	return ok
 }
 
-// splitMCP separates the servers of an `mcp` list from the connector names in it. Claude Code loads the account's
-// connectors together here, so any connector name means `McpAll` (every server and every connector), as
-// `mesh tools add claude.ai` does.
-func (d *Daemon) splitMCP(repo string, names []string) (servers []string, all bool) {
+// splitMCP separates the servers of an `mcp` list from the connector names in it. `claude.ai` means every
+// connector (`all`); one connector's name goes to connectors and loads only that one (every other known connector
+// is denied, and the user's whole MCP config loads beside it, as Claude Code has no per-connector switch).
+func (d *Daemon) splitMCP(repo string, names []string) (servers, connectors []string, all bool) {
 	env := d.agentEnv(&v1.Agent{}, "")
 	known := claude.KnownMCPServers(env, repo)
-	connectors := claude.ConnectorNames(env)
+	connectorsKnown := claude.ConnectorNames(env)
 	for _, n := range names {
-		if isConnectorName(known, connectors, n) {
-			all = true
-		} else {
+		if _, ok := known[n]; ok {
 			servers = append(servers, n)
+			continue
+		}
+		switch {
+		case claude.IsConnectorGroup(n):
+			all = true
+		default:
+			if full, ok := claude.MatchConnector(connectorsKnown, n); ok {
+				connectors = append(connectors, full)
+			} else if claudeAIConnectorRE.MatchString(n) {
+				connectors = append(connectors, n) // a full name the machine hasn't connected: keep it as typed
+			} else {
+				servers = append(servers, n)
+			}
 		}
 	}
-	return servers, all
+	return servers, dedupe(connectors), all
 }
 
-// leaseNames are the servers whose exclusive lease a launch takes: the named ones, and with connectors the whole
-// exclusive set (they enable the user's whole MCP config).
+// everyServer reports whether a launch loads the user's whole MCP config: it named `claude.ai`, or a connector
+// (whose only way in is the CLI's own config loading).
+func everyServer(all bool, connectors []string) bool {
+	return all || len(connectors) > 0
+}
+
+// leaseNames are the servers whose exclusive lease a launch takes: the named ones, and with the user's whole MCP
+// config loaded (connectors, `mcp_all`) the whole exclusive set. Connectors themselves are not servers, so they
+// add no name.
 func (d *Daemon) leaseNames(r store.Reader, servers []string, all bool) ([]string, error) {
 	out := slices.Clone(servers)
 	if all {
@@ -356,7 +379,7 @@ func (d *Daemon) checkMCP(ctx context.Context, kind, repo string, names []string
 			if len(short) > 0 {
 				msg += ", " + strings.Join(short, ", ")
 			}
-			msg += " (any of them loads all)"
+			msg += " (name one, or `claude.ai` for all)"
 		}
 		return connect.NewError(connect.CodeInvalidArgument, errors.New(msg))
 	}
@@ -410,7 +433,7 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 		if other.Id == skipID || !hasProcess(other) {
 			continue
 		}
-		if other.McpAll {
+		if other.McpAll || len(other.McpConnectors) > 0 {
 			for n := range exclSet {
 				hold(n, other)
 			}
@@ -634,7 +657,7 @@ func (d *Daemon) dropHeldExclusiveMCP(r store.Reader, a *v1.Agent) (string, bool
 	if len(left) > 0 {
 		leftNote = "left this repo's exclusive MCP server(s) out of its MCP file: " + strings.Join(left, ", ") + " (" + bringBackNote(a, "<name>") + ")"
 	}
-	if len(a.Mcp) == 0 && !a.McpAll {
+	if len(a.Mcp) == 0 && !everyServer(a.McpAll, a.McpConnectors) {
 		return leftNote, leftNote != "", nil
 	}
 	var kept []string
@@ -646,10 +669,14 @@ func (d *Daemon) dropHeldExclusiveMCP(r store.Reader, a *v1.Agent) (string, bool
 		}
 		kept = append(kept, n)
 	}
-	droppedAll := false
-	if a.McpAll {
+	droppedAll := everyServer(a.McpAll, a.McpConnectors)
+	back := "claude.ai"
+	if len(a.McpConnectors) > 0 && !a.McpAll {
+		back = strings.Join(connectorShorts(a.McpConnectors), ", ")
+	}
+	if droppedAll {
 		a.McpAll = false
-		droppedAll = true
+		a.McpConnectors = nil
 	}
 	if len(dropped) == 0 && !droppedAll {
 		return leftNote, leftNote != "", nil
@@ -661,13 +688,22 @@ func (d *Daemon) dropHeldExclusiveMCP(r store.Reader, a *v1.Agent) (string, bool
 	}
 	slices.Sort(held)
 	if len(dropped) == 0 {
-		return withNote(fmt.Sprintf("dropped claude.ai full MCP connectors on resume (exclusive servers held: %s; get them back with `mesh tools add claude.ai` once the holder is done)", strings.Join(held, ", ")), leftNote), true, nil
+		return withNote(fmt.Sprintf("dropped the claude.ai connector launch on resume (exclusive servers held: %s; get it back with `mesh tools add %s` once the holder is done)", strings.Join(held, ", "), back), leftNote), true, nil
 	}
 	note := "dropped exclusive MCP server(s) on resume: " + strings.Join(dropped, ", ")
 	if droppedAll {
-		note += "; and claude.ai full MCP connectors (exclusive servers held: " + strings.Join(held, ", ") + "; get them back with `mesh tools add claude.ai` once the holder is done)"
+		note += fmt.Sprintf("; and the claude.ai connector launch (exclusive servers held: %s; get it back with `mesh tools add %s` once the holder is done)", strings.Join(held, ", "), back)
 	}
 	return withNote(note, leftNote), true, nil
+}
+
+// connectorShorts are connector full names by their short names (`Gmail`).
+func connectorShorts(full []string) []string {
+	out := make([]string, 0, len(full))
+	for _, n := range full {
+		out = append(out, claude.ConnectorShort(n))
+	}
+	return out
 }
 
 func withNote(note, more string) string {
