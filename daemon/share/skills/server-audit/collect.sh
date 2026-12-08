@@ -58,7 +58,7 @@ redact() {
 		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*[[:space:]]*=[[:space:]]*)[^[:space:]]+#\1\3[redacted]#g' \
 		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*:[[:space:]]+)[^[:space:]]+#\1\3[redacted]#g' \
 		-e 's#([Pp][Aa][Ss][Ss]([Ww][Oo][Rr][Dd]|[Ww][Dd])?|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_-]?[Kk][Ee][Yy])([A-Za-z0-9_-]*:)[^/[:space:]][^[:space:]]*#\1\3[redacted]#g' \
-		-e 's#\$(1|2[abxy]?|5|6|7|y|gy|apr1|argon2id|argon2i|argon2d)\$[A-Za-z0-9./=$,]{16,}#[redacted hash]#g' \
+		-e 's#\$(1|2[abxy]?|5|6|7|y|gy|apr1|argon2id|argon2i|argon2d)\$[A-Za-z0-9./+=$,]{16,}#[redacted hash]#g' \
 		-e 's#NOPAS%SWD#NOPASSWD#g' | awk '
 		/-----BEGIN [A-Z ]*PRIVATE KEY-----/ { print "[pem block redacted]"; if ($0 !~ /-----END/) pem = 1; next }
 		pem { if ($0 ~ /-----END [A-Z ]*PRIVATE KEY-----/) pem = 0; next }
