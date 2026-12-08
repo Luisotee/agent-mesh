@@ -210,6 +210,7 @@ type gcaller struct {
 	agent   *v1.Agent // an agent's own record; nil for a device or a paired host
 	host    bool      // a paired host the home owns, asking for its own agents or user
 	private bool      // may be told repo and group notes
+	topics  bool      // a paired host that knows `topic:` scopes
 	kind    string    // the CLI of a device's session (empty: the user asking by hand); an agent's is its record's
 	by      string    // who, for a version's record
 }
@@ -361,6 +362,7 @@ func (d *Daemon) GetGuidance(ctx context.Context, req *connect.Request[v1.GetGui
 	if len(m.Scopes) > 0 && !who.host {
 		return nil, invalid("scopes is set only by a paired host asking the home")
 	}
+	who.topics = m.Topics
 	out, err := d.guidanceFor(ctx, r, who, m.Dir, part, m.List, m.Scopes)
 	if err != nil {
 		return nil, err
@@ -397,7 +399,7 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 	defer cancel()
 	var notes []*v1.GuidanceNote
 	forwarded, unreachable, err := d.guidanceHome(cctx, r, func(ctx context.Context, c *remote.Client) error {
-		resp, err := c.Mesh.GetGuidance(ctx, connect.NewRequest(&v1.GetGuidanceRequest{Scopes: scopes, List: list, Part: part}))
+		resp, err := c.Mesh.GetGuidance(ctx, connect.NewRequest(&v1.GetGuidanceRequest{Scopes: scopes, List: list, Part: part, Topics: true}))
 		if err != nil {
 			return err
 		}
@@ -437,7 +439,7 @@ func (d *Daemon) guidanceFor(ctx context.Context, r store.Reader, who gcaller, d
 				}
 				notes = append(notes, n)
 			}
-			if slices.Contains(scopes, guidanceAll) { // the topics travel with `all`, to be listed
+			if slices.Contains(scopes, guidanceAll) && (!who.host || who.topics) { // the topics travel with `all`, to be listed
 				every, err := r.ListGuidance()
 				if err != nil {
 					return nil, err

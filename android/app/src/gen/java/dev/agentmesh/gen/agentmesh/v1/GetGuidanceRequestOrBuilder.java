@@ -144,4 +144,15 @@ public interface GetGuidanceRequestOrBuilder extends
    * @return The list.
    */
   boolean getList();
+
+  /**
+   * <pre>
+   * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+   * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+   * </pre>
+   *
+   * <code>bool topics = 7 [json_name = "topics"];</code>
+   * @return The topics.
+   */
+  boolean getTopics();
 }

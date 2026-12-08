@@ -471,6 +471,47 @@ public  final class GetGuidanceRequest extends
     list_ = false;
   }
 
+  public static final int TOPICS_FIELD_NUMBER = 7;
+  private boolean topics_;
+  /**
+   * <pre>
+   * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+   * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+   * </pre>
+   *
+   * <code>bool topics = 7 [json_name = "topics"];</code>
+   * @return The topics.
+   */
+  @java.lang.Override
+  public boolean getTopics() {
+    return topics_;
+  }
+  /**
+   * <pre>
+   * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+   * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+   * </pre>
+   *
+   * <code>bool topics = 7 [json_name = "topics"];</code>
+   * @param value The topics to set.
+   */
+  private void setTopics(boolean value) {
+    
+    topics_ = value;
+  }
+  /**
+   * <pre>
+   * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+   * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+   * </pre>
+   *
+   * <code>bool topics = 7 [json_name = "topics"];</code>
+   */
+  private void clearTopics() {
+
+    topics_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.GetGuidanceRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1027,6 +1068,49 @@ public  final class GetGuidanceRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+     * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+     * </pre>
+     *
+     * <code>bool topics = 7 [json_name = "topics"];</code>
+     * @return The topics.
+     */
+    @java.lang.Override
+    public boolean getTopics() {
+      return instance.getTopics();
+    }
+    /**
+     * <pre>
+     * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+     * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+     * </pre>
+     *
+     * <code>bool topics = 7 [json_name = "topics"];</code>
+     * @param value The topics to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTopics(boolean value) {
+      copyOnWrite();
+      instance.setTopics(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set by a paired host that asks the home for `all`: it knows `topic:` scopes, so send them too. An older host does
+     * not set it, and would show a topic's text as a repo note. Nobody else sets it.
+     * </pre>
+     *
+     * <code>bool topics = 7 [json_name = "topics"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTopics() {
+      copyOnWrite();
+      instance.clearTopics();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetGuidanceRequest)
   }
   @java.lang.Override
@@ -1049,10 +1133,11 @@ public  final class GetGuidanceRequest extends
             "part_",
             "scopes_",
             "list_",
+            "topics_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u021a\u0006\u0007";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u021a\u0006\u0007\u0007\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
