@@ -218,7 +218,8 @@ func (w *prWorld) changes() []*v1.PullRequestChanged {
 
 func ghPR(number int, state, oid string, draft bool, rollup ...map[string]any) map[string]any {
 	return map[string]any{"number": number, "url": "https://github.com/acme/demo/pull/" + itoa(number), "state": state,
-		"isDraft": draft, "headRefOid": oid, "headRefName": "feature-" + itoa(number), "statusCheckRollup": rollup}
+		"isDraft": draft, "headRefOid": oid, "headRefName": "feature-" + itoa(number), "statusCheckRollup": rollup,
+		"headRepository": map[string]any{"name": "demo"}, "headRepositoryOwner": map[string]any{"login": "acme"}}
 }
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }

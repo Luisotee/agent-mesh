@@ -52,17 +52,13 @@ type feedbackItem struct {
 
 // ghFeedback is what `gh pr view --json createdAt,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup,reviews,comments` says.
 type ghFeedback struct {
-	CreatedAt      time.Time `json:"createdAt"`
-	HeadRefOid     string    `json:"headRefOid"`
-	HeadRefName    string    `json:"headRefName"`
-	HeadRepository struct {
-		Name string `json:"name"`
-	} `json:"headRepository"`
-	HeadRepositoryOwner struct {
-		Login string `json:"login"`
-	} `json:"headRepositoryOwner"`
-	Rollup  []map[string]any `json:"statusCheckRollup"`
-	Reviews []struct {
+	CreatedAt   time.Time        `json:"createdAt"`
+	HeadRefOid  string           `json:"headRefOid"`
+	HeadRefName string           `json:"headRefName"`
+	HeadRepo    ghHeadRepo       `json:"headRepository"`
+	HeadOwner   ghHeadOwner      `json:"headRepositoryOwner"`
+	Rollup      []map[string]any `json:"statusCheckRollup"`
+	Reviews     []struct {
 		Author      ghAuthor  `json:"author"`
 		Assoc       string    `json:"authorAssociation"`
 		Body        string    `json:"body"`
@@ -151,36 +147,37 @@ func trusted(assoc string) bool {
 var ghLoginRE = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`)
 
 // writeAccess tells whether login may push to repo ("owner/name"): GitHub's permission on it is admin or write
-// (maintain counts as write, triage as read). A lookup that fails is no: the comment is skipped, not trusted.
-func (d *Daemon) writeAccess(ctx context.Context, dir, repo, login string) bool {
+// (maintain counts as write, triage as read). GitHub's refusal (403, 404: not a collaborator, or a repo whose
+// collaborators the user can't read) is a no, so the comment is skipped; any other failure is an error, and the
+// caller looks again at the next pass instead of moving past the comment.
+func (d *Daemon) writeAccess(ctx context.Context, dir, repo, login string) (bool, error) {
 	if !ghLoginRE.MatchString(login) {
-		return false
+		return false, nil
 	}
 	out, err := d.runGH(ctx, dir, "api", "repos/"+repo+"/collaborators/"+login+"/permission", "--jq", ".permission")
 	if err != nil {
-		d.log.Warn("PR feedback: the commenter's permission could not be read, so the comment is skipped", "repo", repo, "login", login, "err", err)
-		return false
+		if msg := err.Error(); strings.Contains(msg, "HTTP 404") || strings.Contains(msg, "HTTP 403") {
+			d.log.Info("PR feedback: GitHub gives no permission for the commenter, so the comment is skipped", "repo", repo, "login", login, "err", err)
+			return false, nil
+		}
+		return false, err
 	}
 	switch strings.TrimSpace(string(out)) {
 	case "admin", "write":
-		return true
+		return true, nil
 	}
-	return false
+	return false, nil
 }
 
-// ownHead tells whether the PR's head is the worker's branch in one of its repo's GitHub remotes (the user's own
-// repo or fork): a PR its `done` names from a branch of the same name in someone else's repo is not its own.
-func ownHead(ctx context.Context, a *v1.Agent, v ghFeedback) bool {
-	if v.HeadRefName == "" || v.HeadRefName != a.Branch || v.HeadRepository.Name == "" || v.HeadRepositoryOwner.Login == "" {
-		return false
+// ownHead tells whether the PR's head is the worker's branch (for a PR found from a branch, that branch) in one of its
+// repo's GitHub remotes (its own repo or the user's fork): a PR from a branch of the same name in someone else's repo or
+// fork is not its own, whoever owns that repo.
+func ownHead(ctx context.Context, a *v1.Agent, p *v1.PullRequest, v ghFeedback) bool {
+	want := a.Branch
+	if p.Source == "branch" && p.HeadRef != "" {
+		want = p.HeadRef // a stacked `-2`, `-3` branch
 	}
-	head := v.HeadRepositoryOwner.Login + "/" + v.HeadRepository.Name
-	for _, r := range githubRepos(ctx, a.Repo) {
-		if strings.EqualFold(r, head) {
-			return true
-		}
-	}
-	return false
+	return v.HeadRefName != "" && v.HeadRefName == want && headInRemotes(v.HeadOwner, v.HeadRepo, githubRepos(ctx, a.Repo))
 }
 
 // clip cuts text to n characters, on a rune.
@@ -408,9 +405,9 @@ func (d *Daemon) watchPR(ctx context.Context, a *v1.Agent, p *v1.PullRequest, mo
 	if json.Unmarshal(out, &v) != nil {
 		return
 	}
-	// A PR found from the branch is the worker's; one its `done` names is only when its head is the worker's branch in
-	// the worker's own repo or fork, never a same-named branch of another repo (whose owner would pass trusted).
-	if p.Source != "branch" && !ownHead(ctx, a, v) {
+	// Only when its head is the worker's branch in the worker's own repo or fork, never a same-named branch of another
+	// repo or fork (whose owner would pass trusted), whether the branch lookup or a `done` found it.
+	if !ownHead(ctx, a, p, v) {
 		return
 	}
 	ran := d.checkRunsRan(ctx, ghDir(a), m[1], v.HeadRefOid, v.Rollup)
@@ -443,18 +440,26 @@ func (d *Daemon) watchPR(ctx context.Context, a *v1.Agent, p *v1.PullRequest, mo
 		cursor = p.FeedbackCursor.AsTime()
 	}
 	perms := map[string]bool{} // asked once per author per look
+	var lookupErr error
 	canWrite := func(login, assoc string) bool {
 		if strings.EqualFold(assoc, "OWNER") {
 			return true
 		}
 		ok, seen := perms[login]
 		if !seen {
-			ok = d.writeAccess(ctx, ghDir(a), m[1], login)
+			var err error
+			if ok, err = d.writeAccess(ctx, ghDir(a), m[1], login); err != nil {
+				lookupErr = err
+				return false
+			}
 			perms[login] = ok
 		}
 		return ok
 	}
 	items, newest := feedbackSince(v, inline, cursor, canWrite)
+	if lookupErr != nil {
+		return // a permission GitHub did not answer: the cursor stays, so the comment is not lost
+	}
 	var checks []string
 	if failing && v.HeadRefOid != "" && v.HeadRefOid != p.FailingHead {
 		checks = failingChecksWith(v.Rollup, ran)
