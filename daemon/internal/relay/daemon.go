@@ -3,6 +3,7 @@ package relay
 import (
 	"context"
 	"crypto"
+	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/base64"
@@ -191,7 +192,9 @@ func (c *Connector) Run(ctx context.Context) error {
 // proveKey adds the proof of the daemon's key to reg when the relay's upgrade response carried a nonce and the
 // connector has a Signer. An older relay sends none and gets none.
 func (c *Connector) proveKey(reg *relayv1.Register, resp *http.Response) error {
-	if c.cfg.Signer == nil || resp == nil {
+	// The relay verifies ECDSA only (meshd's own certificate key, tlsutil): any other key registers without a proof,
+	// as an older daemon does, rather than failing every registration.
+	if _, ok := c.cfg.Signer.(*ecdsa.PrivateKey); !ok || resp == nil {
 		return nil
 	}
 	enc := resp.Header.Get(NonceHeader)

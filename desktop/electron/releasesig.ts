@@ -6,7 +6,7 @@
  * same GitHub release as the file, so it proves nothing about who made it; this does.
  */
 import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto'
-import { createReadStream } from 'node:fs'
+import { createReadStream, readFileSync } from 'node:fs'
 import { blake2b } from '@noble/hashes/blake2.js'
 
 /** Where the release files are, by tag (`v<version>`): electron-builder.json's github publish target. */
@@ -71,6 +71,15 @@ export function sumFor(sums: string, name: string): string | undefined {
   return undefined
 }
 
+/** Whether the file at path has this SHA-256 (hex): read whole, synchronously (the app's quit handler can't wait). */
+export function sha256FileIs(path: string, sha256: string): boolean {
+  try {
+    return createHash('sha256').update(readFileSync(path)).digest('hex') === sha256
+  } catch {
+    return false
+  }
+}
+
 export function sha256File(path: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const h = createHash('sha256')
@@ -92,7 +101,7 @@ export async function verifyRelease(o: {
   platform: string
   pubkey: string
   fetchBytes: (url: string, maxBytes: number) => Promise<Uint8Array>
-}): Promise<void> {
+}): Promise<string> {
   if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(o.version)) throw new Error(`unexpected version ${JSON.stringify(o.version)}`)
   const name = artifactName(o.platform, o.version)
   if (!name) throw new Error(`no signed installer for ${o.platform}`)
@@ -108,6 +117,7 @@ export async function verifyRelease(o: {
   if (!want) throw new Error(`SHA256SUMS of v${o.version} does not list ${name}`)
   const got = await sha256File(o.files[0]!)
   if (got !== want) throw new Error(`the downloaded ${name} is not the signed one`)
+  return got
 }
 
 /** Reads url (redirects followed) into memory, refusing a body over maxBytes. f is Electron's `net.fetch` in the app. */
