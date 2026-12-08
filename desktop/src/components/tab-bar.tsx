@@ -136,7 +136,7 @@ export function TabBar() {
             },
           ] as MenuEntry[])
         : []),
-      ...(agent ? (['separator', { label: 'Shut down…', onSelect: () => setStopping({ hostId: t.hostId, agent }), disabled: !live(agent), destructive: true }] as MenuEntry[]) : []),
+      ...(agent ? (['separator', { label: 'Shut down…', onSelect: () => setStopping({ hostId: t.hostId, agent }), disabled: !live(agent) || agent.adoptedPid > 0, destructive: true }] as MenuEntry[]) : []),
     ]
   }
 

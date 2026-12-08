@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/repoarg"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -180,6 +183,27 @@ func (d *Daemon) keepFree(chain []string) []string {
 	return out
 }
 
+// modeRepoTop is the folder a mode for `repo` belongs to: a repo's top, or a plain folder that exists. An adopted
+// session can run in a folder that is not a git repo (`mesh adopt` takes its cwd as the row's repo), and its mode is
+// still a mode for that folder; a bare name is still looked up only among repos.
+func (d *Daemon) modeRepoTop(ctx context.Context, repo string) (string, error) {
+	top, err := d.repoTop(ctx, repo)
+	if err == nil {
+		return top, nil
+	}
+	if repoarg.IsBareName(repo) {
+		return "", err
+	}
+	abs, aerr := filepath.Abs(repo)
+	if aerr != nil {
+		return "", err
+	}
+	if st, serr := os.Stat(abs); serr != nil || !st.IsDir() {
+		return "", err
+	}
+	return abs, nil
+}
+
 // SetMode reads or sets the mode of a run, or of a repo with `repo`.
 func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {
 	m := req.Msg
@@ -200,7 +224,7 @@ func (d *Daemon) SetMode(ctx context.Context, req *connect.Request[v1.SetModeReq
 	}
 	repo := ""
 	if strings.TrimSpace(m.Repo) != "" {
-		top, err := d.repoTop(ctx, m.Repo)
+		top, err := d.modeRepoTop(ctx, m.Repo)
 		if err != nil {
 			return nil, err
 		}

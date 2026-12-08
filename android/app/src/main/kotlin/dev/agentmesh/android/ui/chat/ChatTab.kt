@@ -201,7 +201,7 @@ fun isReadOnlyDevice(s: HostState): Boolean = s.daemon?.actor?.class_ == ActorCl
 /** Why the composer is off, or empty when it is on. */
 fun promptRefusal(agent: Agent, readOnly: Boolean): String = when {
     readOnly -> "This device is read-only: it can read the conversation, not type into the agent."
-    agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || agent.terminalId.isEmpty() ->
+    agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || (agent.terminalId.isEmpty() && agent.adoptedPid == 0) ->
         "The agent has stopped, so there is no terminal to type into. Send it a message from its details (⋯) to bring it back."
     else -> ""
 }
@@ -575,7 +575,7 @@ private fun PromptComposer(
     // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. Only Claude Code's
     // interrupt key is known to the host (the desktop's Stop shows for it alone as well).
     val working = agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || atPrompt
-    val canStop = agent.kind == "claude"
+    val canStop = agent.kind == "claude" && agent.adoptedPid == 0
     // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached. The
     // screen holds them beside the draft, so the chat↔terminal toggle doesn't lose them.
     val attachments = attachmentsState.value
@@ -588,7 +588,7 @@ private fun PromptComposer(
     LaunchedEffect(sends) { if (sends > 0) { justSent = true; delay(1_000); justSent = false } }
     // Send now: ahead of a running turn, for the CLIs the host can do it for (all but Copilot), never at a prompt the agent waits at.
     // The host queues it itself where it can't (a draft, a start).
-    val canSendNow = working && !atPrompt && agent.kind != "copilot" && connected && why.isEmpty() && !blank
+    val canSendNow = working && !atPrompt && agent.kind != "copilot" && agent.adoptedPid == 0 && connected && why.isEmpty() && !blank
     // For the CLIs the host lists (`app.send_now`) the send button sends now and "Later" queues; for the others "Now" sends now and the send button queues.
     val listed by remember(runtime, agent.kind) { runtime.state.map { sendsNow(it, agent.kind) }.distinctUntilChanged() }
         .collectAsStateWithLifecycleCompat(sendsNow(runtime.state.value, agent.kind))
@@ -770,7 +770,7 @@ private fun PromptComposer(
         if (atPrompt && why.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("It is waiting at a prompt in its terminal: answer it there. What you send now waits until then.", Modifier.weight(1f).testTag("prompt-at-prompt"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                OutlinedButton(onClick = openTerminal) { Text("Open the terminal") }
+                if (agent.adoptedPid == 0) OutlinedButton(onClick = openTerminal) { Text("Open the terminal") }
             }
         }
         // The composer's bar: attach, the model it runs on, and how full its context is.
@@ -778,7 +778,7 @@ private fun PromptComposer(
             IconButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = why.isEmpty() && !attaching && attachmentsUnsupported(agent.kind).isEmpty(), modifier = Modifier.testTag("attach")) {
                 Icon(Icons.Default.Add, "Attach a file")
             }
-            ModelChip(runtime, agent, canChange = why.isEmpty(), modifier = Modifier.widthIn(max = 190.dp))
+            ModelChip(runtime, agent, canChange = why.isEmpty() && agent.adoptedPid == 0, modifier = Modifier.widthIn(max = 190.dp))
             DictationLanguage(runtime, agent, enabled = why.isEmpty() && connected)
             Box(Modifier.weight(1f))
             ContextMeterBar(runtime, agent)
@@ -828,7 +828,7 @@ private fun PromptComposer(
         if (commandNote.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(commandNote, Modifier.weight(1f).testTag("command-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = openTerminal) { Text("Open the terminal") }
+                if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text("Open the terminal") }
             }
         }
         // Offline a prompt is still sent: it is a bubble that waits, and goes when the connection is back.

@@ -47,7 +47,7 @@ func (d *Daemon) ReadTranscript(ctx context.Context, req *connect.Request[v1.Rea
 		return connect.NewResponse(out), nil
 	}
 	res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
-		SessionId: a.SessionId, Cwd: a.Worktree, Env: d.agentEnv(a, ""), Offset: req.Msg.Offset, Backward: req.Msg.Backward, MaxBytes: req.Msg.MaxBytes}))
+		SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: req.Msg.Offset, Backward: req.Msg.Backward, MaxBytes: req.Msg.MaxBytes}))
 	if connect.CodeOf(err) == connect.CodeUnimplemented {
 		return connect.NewResponse(&v1.ReadTranscriptResponse{}), nil
 	}
@@ -133,11 +133,17 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if err != nil {
 		return nil, err
 	}
-	if a.TerminalId == "" || d.rt.term == nil {
+	if !isAdopted(a) && (a.TerminalId == "" || d.rt.term == nil) {
 		return nil, precondition("%s has no terminal", a.Name)
 	}
 	if stopped(a) {
+		if isAdopted(a) {
+			return nil, precondition("%s has ended: its Claude Code session is gone, and the daemon never restarts one", a.Name)
+		}
 		return nil, precondition("%s is %s: its terminal is gone (a message or ResumeAgent brings it back)", a.Name, strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
+	}
+	if isAdopted(a) {
+		return d.promptAdopted(ctx, a, text, req.Msg.Meta)
 	}
 	// Typed now only when nothing waits before it and the agent can take it; otherwise it joins the queue.
 	queued, err := d.store.Read(ctx).QueuedPrompts(a.Id)
