@@ -214,8 +214,14 @@ func SecretPathsOf(dir string) []string {
 	var out []string
 	// The bearer tokens too: the host's device token (the user's own class), adopted sessions' identities and the
 	// terminal host's token. Each agent's own token is under agents/, beside its CLI's files: SecretGlobsOf.
-	for _, s := range []string{p.SecretsKey(), p.SecretsRun(), p.Hosts(), p.RedeemKey(), p.BreakGlass(), p.DeviceToken(),
-		filepath.Dir(p.Adopted(0)), filepath.Join(p.Term(), "term.token")} {
+	secrets := []string{p.SecretsKey(), p.SecretsRun(), p.Hosts(), p.RedeemKey(), p.BreakGlass(), p.DeviceToken(),
+		filepath.Dir(p.Adopted(0)), filepath.Join(p.Term(), "term.token")}
+	// The relay's folder (docs/relay.md: the relay secret, which reaches every host of the relay, and the Tailscale key
+	// live in ~/.config/agent-mesh-relay/ beside meshd's --relay-token-file), outside the state dir.
+	if home, err := os.UserHomeDir(); err == nil && filepath.IsAbs(home) {
+		secrets = append(secrets, filepath.Join(home, ".config", "agent-mesh-relay"))
+	}
+	for _, s := range secrets {
 		out = append(out, s)
 		// The real path too: a state dir reached through a link.
 		if real, err := filepath.EvalSymlinks(filepath.Dir(s)); err == nil {
