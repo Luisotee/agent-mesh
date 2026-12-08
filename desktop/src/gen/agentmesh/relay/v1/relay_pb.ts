@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/relay/v1/relay.proto.
  */
 export const file_agentmesh_relay_v1_relay: GenFile = /*@__PURE__*/
-  fileDesc("Ch5hZ2VudG1lc2gvcmVsYXkvdjEvcmVsYXkucHJvdG8SEmFnZW50bWVzaC5yZWxheS52MSLBAgoMQ29udHJvbEZyYW1lEjAKCHJlZ2lzdGVyGAEgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVySAASMQoJZGlhbF9iYWNrGAIgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLkRpYWxCYWNrSAASKAoEcGluZxgDIAEoCzIYLmFnZW50bWVzaC5yZWxheS52MS5QaW5nSAASOQoNY2xpZW50X3Rva2VucxgEIAEoCzIgLmFnZW50bWVzaC5yZWxheS52MS5DbGllbnRUb2tlbnNIABI0CgpyZWdpc3RlcmVkGAogASgLMh4uYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVyZWRIABIoCgRwb25nGAsgASgLMhguYWdlbnRtZXNoLnJlbGF5LnYxLlBvbmdIAEIHCgVmcmFtZSKVAQoIUmVnaXN0ZXISDwoHaG9zdF9pZBgBIAEoCRIRCglob3N0X25hbWUYAiABKAkSFgoOZGFlbW9uX3ZlcnNpb24YAyABKAkSFQoNZGV2aWNlX3Rva2VucxgEIAEoCBI2Cg1jbGllbnRfdG9rZW5zGAUgAygLMh8uYWdlbnRtZXNoLnJlbGF5LnYxLkNsaWVudFRva2VuIj8KDENsaWVudFRva2VucxIvCgZ0b2tlbnMYASADKAsyHy5hZ2VudG1lc2gucmVsYXkudjEuQ2xpZW50VG9rZW4iMgoLQ2xpZW50VG9rZW4SDgoGc2hhMjU2GAEgASgMEhMKC3R0bF9zZWNvbmRzGAIgASgDIh0KClJlZ2lzdGVyZWQSDwoHaG9zdF9pZBgBIAEoCSItCghEaWFsQmFjaxIOCgZ0aWNrZXQYASABKAkSEQoJc3RyZWFtX2lkGAIgASgJIhMKBFBpbmcSCwoDc2VxGAEgASgDIhMKBFBvbmcSCwoDc2VxGAEgASgDYgZwcm90bzM");
+  fileDesc("Ch5hZ2VudG1lc2gvcmVsYXkvdjEvcmVsYXkucHJvdG8SEmFnZW50bWVzaC5yZWxheS52MSLBAgoMQ29udHJvbEZyYW1lEjAKCHJlZ2lzdGVyGAEgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVySAASMQoJZGlhbF9iYWNrGAIgASgLMhwuYWdlbnRtZXNoLnJlbGF5LnYxLkRpYWxCYWNrSAASKAoEcGluZxgDIAEoCzIYLmFnZW50bWVzaC5yZWxheS52MS5QaW5nSAASOQoNY2xpZW50X3Rva2VucxgEIAEoCzIgLmFnZW50bWVzaC5yZWxheS52MS5DbGllbnRUb2tlbnNIABI0CgpyZWdpc3RlcmVkGAogASgLMh4uYWdlbnRtZXNoLnJlbGF5LnYxLlJlZ2lzdGVyZWRIABIoCgRwb25nGAsgASgLMhguYWdlbnRtZXNoLnJlbGF5LnYxLlBvbmdIAEIHCgVmcmFtZSK5AQoIUmVnaXN0ZXISDwoHaG9zdF9pZBgBIAEoCRIRCglob3N0X25hbWUYAiABKAkSFgoOZGFlbW9uX3ZlcnNpb24YAyABKAkSFQoNZGV2aWNlX3Rva2VucxgEIAEoCBI2Cg1jbGllbnRfdG9rZW5zGAUgAygLMh8uYWdlbnRtZXNoLnJlbGF5LnYxLkNsaWVudFRva2VuEhMKC2RhZW1vbl9zcGtpGAYgASgMEg0KBXByb29mGAcgASgMIj8KDENsaWVudFRva2VucxIvCgZ0b2tlbnMYASADKAsyHy5hZ2VudG1lc2gucmVsYXkudjEuQ2xpZW50VG9rZW4iMgoLQ2xpZW50VG9rZW4SDgoGc2hhMjU2GAEgASgMEhMKC3R0bF9zZWNvbmRzGAIgASgDIh0KClJlZ2lzdGVyZWQSDwoHaG9zdF9pZBgBIAEoCSItCghEaWFsQmFjaxIOCgZ0aWNrZXQYASABKAkSEQoJc3RyZWFtX2lkGAIgASgJIhMKBFBpbmcSCwoDc2VxGAEgASgDIhMKBFBvbmcSCwoDc2VxGAEgASgDYgZwcm90bzM");
 
 /**
  * ControlFrame is one binary WebSocket message on the daemon-to-relay control connection
@@ -104,6 +104,22 @@ export type Register = Message<"agentmesh.relay.v1.Register"> & {
    * @generated from field: repeated agentmesh.relay.v1.ClientToken client_tokens = 5;
    */
   clientTokens: ClientToken[];
+
+  /**
+   * Proof that the daemon holds the private key of its TLS certificate (whose common name is host_id), so the
+   * relay can bind host_id to that key (docs/relay.md, "Binding a host id to its daemon"). Sent only when the
+   * relay's upgrade response carried a nonce (the X-Agentmesh-Nonce header). daemon_spki is the PKIX DER of the
+   * public key; proof is its ASN.1 ECDSA signature over SHA-256("agentmesh-relay-register-v1\0" + host_id +
+   * "\0" + nonce), the nonce as the raw bytes the header encodes.
+   *
+   * @generated from field: bytes daemon_spki = 6;
+   */
+  daemonSpki: Uint8Array;
+
+  /**
+   * @generated from field: bytes proof = 7;
+   */
+  proof: Uint8Array;
 };
 
 /**

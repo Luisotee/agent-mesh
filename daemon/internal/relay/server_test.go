@@ -256,35 +256,32 @@ func TestRelayTicketIsSingleUseAndHostBound(t *testing.T) {
 	}
 }
 
-func TestRelayReconnectReplacesOldControlConnection(t *testing.T) {
+func TestRelayKeepsALiveControlConnectionAndTheOtherRetries(t *testing.T) {
 	secret := NewSecret()
 	srv, hs, tcpAddr := startTestRelay(t, secret)
 	conn1, fp1 := startDaemonEchoTLS(t, hs.URL, secret, "h-dup")
 	waitOnline(t, srv, "h-dup")
 
-	// Start a second Connector for the same host_id: the first gets CloseReplaced and stops cleanly.
-	conn2, fp2 := startDaemonEchoTLS(t, hs.URL, secret, "h-dup")
-	deadline := time.Now().Add(5 * time.Second)
-	for conn1.Online() || !conn2.Online() {
-		if time.Now().After(deadline) {
-			t.Fatalf("expected conn1 offline (%v) and conn2 online (%v)", conn1.Online(), conn2.Online())
-		}
-		time.Sleep(10 * time.Millisecond)
+	// A second Connector for the same host_id is refused while the first answers pings (docs/relay.md, "Binding a
+	// host id to its daemon"), and keeps retrying instead of stopping.
+	conn2, _ := startDaemonEchoTLS(t, hs.URL, secret, "h-dup")
+	time.Sleep(time.Second)
+	if !conn1.Online() || conn2.Online() {
+		t.Fatalf("expected conn1 online (%v) and conn2 refused (%v)", conn1.Online(), conn2.Online())
 	}
-	_ = fp1
 
-	// Traffic now routes to conn2 (verified by conn2's cert fingerprint).
-	hc, err := NewTCPHTTPClient(tcpAddr, "h-dup", ClientToken(secret, "h-dup"), fp2, false)
+	// Traffic still routes to conn1 (verified by conn1's cert fingerprint).
+	hc, err := NewTCPHTTPClient(tcpAddr, "h-dup", ClientToken(secret, "h-dup"), fp1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := hc.Get("https://daemon.invalid/after-replace")
+	res, err := hc.Get("https://daemon.invalid/after-refusal")
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := io.ReadAll(res.Body)
 	res.Body.Close()
-	if !strings.HasPrefix(string(b), "hello /after-replace") {
+	if !strings.HasPrefix(string(b), "hello /after-refusal") {
 		t.Fatalf("got %q", b)
 	}
 }
