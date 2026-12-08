@@ -161,7 +161,9 @@ func (c *Connector) Run(ctx context.Context) error {
 			c.log.Error("relay authentication failed; stopping reconnect", "err", err)
 			return err
 		}
-		if acked {
+		// A healthy session resets the backoff, unless another session replaced it: two daemons with one host id on
+		// an older relay (which evicts on every registration) would otherwise take turns every 100 ms, forever.
+		if acked && !errors.Is(err, errControlReplaced) {
 			backoff = 100 * time.Millisecond
 			refused = false
 		}
@@ -183,7 +185,7 @@ func (c *Connector) Run(ctx context.Context) error {
 			return nil
 		case <-time.After(backoff):
 		}
-		if !acked {
+		if !acked || errors.Is(err, errControlReplaced) {
 			backoff = min(backoff*2, maxBackoff)
 		}
 	}
