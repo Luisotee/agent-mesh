@@ -160,7 +160,7 @@ func Unloaded(m Manifest) []string {
 // Claude manifest key that is not plain metadata or `skills` (`hooks`, `mcpServers`, `lspServers`, `commands`
 // and `agents`, whose frontmatter may carry hooks and MCP servers, `dependencies`, `userConfig`, …).
 var (
-	inertDirs       = []string{"skills", "profiles", ".claude-plugin", "docs", "assets", "images", "examples"}
+	inertDirs       = []string{"skills", "profiles", ".claude-plugin", "docs", "assets", "images", "examples", ".github"}
 	inertFiles      = []string{ManifestFile, LockFile, ".gitignore", ".gitattributes"}
 	inertFilePrefix = []string{"readme", "license", "licence", "changelog"}
 	claudeInertKeys = []string{"$schema", "name", "displayName", "version", "description", "author", "homepage", "repository", "license", "keywords", "metadata", "icon", "documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "defaultEnabled", "engines", "network", "skills"}
