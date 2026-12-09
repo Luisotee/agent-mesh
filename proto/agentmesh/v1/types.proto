@@ -250,6 +250,9 @@ message Agent {
   // auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
   // resumes and reopens included (docs/cost-research/compaction.md).
   repeated TrialArm trials = 61;
+  // The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+  int32 items = 62;
+  string tier_why = 63;
 }
 
 // One arm of a measurement an agent is in.

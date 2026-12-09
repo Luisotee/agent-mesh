@@ -2477,6 +2477,10 @@ message SpawnAgentRequest {
   // A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
   // characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
   string title = 24;
+  // How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+  // characters): recorded on the agent, for `mesh cost` and the task-size study.
+  int32 items = 25;
+  string tier_why = 26;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -2724,6 +2728,9 @@ message SendMessageRequest {
   bool plan = 9;
   string tier = 10;
   string effort = 11;
+  // Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+  // the body, so it is recorded as the sender's PR and gets its review outcome line.
+  repeated int32 pr = 12;
 }
 
 message SendMessageResponse {

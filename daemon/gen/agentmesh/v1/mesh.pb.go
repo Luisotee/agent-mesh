@@ -2141,7 +2141,11 @@ type SpawnAgentRequest struct {
 	Security bool `protobuf:"varint,23,opt,name=security,proto3" json:"security,omitempty"`
 	// A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
 	// characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
-	Title         string `protobuf:"bytes,24,opt,name=title,proto3" json:"title,omitempty"`
+	Title string `protobuf:"bytes,24,opt,name=title,proto3" json:"title,omitempty"`
+	// How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+	// characters): recorded on the agent, for `mesh cost` and the task-size study.
+	Items         int32  `protobuf:"varint,25,opt,name=items,proto3" json:"items,omitempty"`
+	TierWhy       string `protobuf:"bytes,26,opt,name=tier_why,json=tierWhy,proto3" json:"tier_why,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2340,6 +2344,20 @@ func (x *SpawnAgentRequest) GetSecurity() bool {
 func (x *SpawnAgentRequest) GetTitle() string {
 	if x != nil {
 		return x.Title
+	}
+	return ""
+}
+
+func (x *SpawnAgentRequest) GetItems() int32 {
+	if x != nil {
+		return x.Items
+	}
+	return 0
+}
+
+func (x *SpawnAgentRequest) GetTierWhy() string {
+	if x != nil {
+		return x.TierWhy
 	}
 	return ""
 }
@@ -3945,9 +3963,12 @@ type SendMessageRequest struct {
 	// Only for a task from the worker's parent or a device, to a worker (not a root): put it back into planning in the
 	// same conversation. It plans under the deny list, on the tier it names (`tier` is required) at its effort or
 	// `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
-	Plan          bool   `protobuf:"varint,9,opt,name=plan,proto3" json:"plan,omitempty"`
-	Tier          string `protobuf:"bytes,10,opt,name=tier,proto3" json:"tier,omitempty"`
-	Effort        string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
+	Plan   bool   `protobuf:"varint,9,opt,name=plan,proto3" json:"plan,omitempty"`
+	Tier   string `protobuf:"bytes,10,opt,name=tier,proto3" json:"tier,omitempty"`
+	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
+	// Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+	// the body, so it is recorded as the sender's PR and gets its review outcome line.
+	Pr            []int32 `protobuf:"varint,12,rep,packed,name=pr,proto3" json:"pr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4057,6 +4078,13 @@ func (x *SendMessageRequest) GetEffort() string {
 		return x.Effort
 	}
 	return ""
+}
+
+func (x *SendMessageRequest) GetPr() []int32 {
+	if x != nil {
+		return x.Pr
+	}
+	return nil
 }
 
 type SendMessageResponse struct {
@@ -13372,7 +13400,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\x8a\x05\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xbb\x05\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -13398,7 +13426,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06launch\x18\x15 \x01(\v2\x18.agentmesh.v1.LaunchArgsR\x06launch\x12\x14\n" +
 	"\x05group\x18\x16 \x01(\tR\x05group\x12\x1a\n" +
 	"\bsecurity\x18\x17 \x01(\bR\bsecurity\x12\x14\n" +
-	"\x05title\x18\x18 \x01(\tR\x05title\" \n" +
+	"\x05title\x18\x18 \x01(\tR\x05title\x12\x14\n" +
+	"\x05items\x18\x19 \x01(\x05R\x05items\x12\x19\n" +
+	"\btier_why\x18\x1a \x01(\tR\atierWhy\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
 	"\x04args\x18\x01 \x03(\tR\x04args\"[\n" +
@@ -13497,7 +13527,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\">\n" +
 	"\x11StopAgentResponse\x12)\n" +
-	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\"\xa8\x02\n" +
+	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\"\xb8\x02\n" +
 	"\x12SendMessageRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12-\n" +
@@ -13510,7 +13540,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04plan\x18\t \x01(\bR\x04plan\x12\x12\n" +
 	"\x04tier\x18\n" +
 	" \x01(\tR\x04tier\x12\x16\n" +
-	"\x06effort\x18\v \x01(\tR\x06effort\"\xcc\x01\n" +
+	"\x06effort\x18\v \x01(\tR\x06effort\x12\x0e\n" +
+	"\x02pr\x18\f \x03(\x05R\x02pr\"\xcc\x01\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +

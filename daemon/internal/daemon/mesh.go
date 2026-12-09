@@ -454,6 +454,13 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_UNSPECIFIED {
 		return nil, invalid("no message type given")
 	}
+	if len(req.Msg.Pr) > 0 {
+		m, err := d.linkPRs(ctx, auth.ActorFrom(ctx), req.Msg)
+		if err != nil {
+			return nil, err
+		}
+		req.Msg = m
+	}
 	if req.Msg.To == userRecipient {
 		if req.Msg.Plan || req.Msg.Tier != "" || req.Msg.Effort != "" {
 			return nil, invalid("--plan, --tier and --effort send a worker back to planning: they are not for the user")

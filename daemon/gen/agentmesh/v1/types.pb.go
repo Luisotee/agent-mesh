@@ -910,7 +910,10 @@ type Agent struct {
 	// The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
 	// auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
 	// resumes and reopens included (docs/cost-research/compaction.md).
-	Trials        []*TrialArm `protobuf:"bytes,61,rep,name=trials,proto3" json:"trials,omitempty"`
+	Trials []*TrialArm `protobuf:"bytes,61,rep,name=trials,proto3" json:"trials,omitempty"`
+	// The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+	Items         int32  `protobuf:"varint,62,opt,name=items,proto3" json:"items,omitempty"`
+	TierWhy       string `protobuf:"bytes,63,opt,name=tier_why,json=tierWhy,proto3" json:"tier_why,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1370,6 +1373,20 @@ func (x *Agent) GetTrials() []*TrialArm {
 		return x.Trials
 	}
 	return nil
+}
+
+func (x *Agent) GetItems() int32 {
+	if x != nil {
+		return x.Items
+	}
+	return 0
+}
+
+func (x *Agent) GetTierWhy() string {
+	if x != nil {
+		return x.TierWhy
+	}
+	return ""
 }
 
 // One arm of a measurement an agent is in.
@@ -5930,7 +5947,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xca\x10\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xfb\x10\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -6006,7 +6023,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x05title\x18: \x01(\tR\x05title\x12\x1a\n" +
 	"\blanguage\x18; \x01(\tR\blanguage\x12%\n" +
 	"\x0emcp_connectors\x18< \x03(\tR\rmcpConnectors\x12.\n" +
-	"\x06trials\x18= \x03(\v2\x16.agentmesh.v1.TrialArmR\x06trials\"P\n" +
+	"\x06trials\x18= \x03(\v2\x16.agentmesh.v1.TrialArmR\x06trials\x12\x14\n" +
+	"\x05items\x18> \x01(\x05R\x05items\x12\x19\n" +
+	"\btier_why\x18? \x01(\tR\atierWhy\"P\n" +
 	"\bTrialArm\x12\x14\n" +
 	"\x05trial\x18\x01 \x01(\tR\x05trial\x12\x18\n" +
 	"\astratum\x18\x02 \x01(\tR\astratum\x12\x14\n" +
