@@ -238,16 +238,14 @@ func (d *Daemon) settingInt(r store.Reader, key string) (int, error) {
 	return int(f), err
 }
 
-// installed reports whether a kind has an adapter here (and for OpenCode, a runnable binary).
+// installed reports whether a kind has an adapter here and a runnable binary (the configured one, else the agents'
+// PATH, else the daemon's): a CLI this host lacks is skipped with a notice, never picked and then failed at its launch.
 func (d *Daemon) installed(kind string) bool {
 	if _, err := d.rt.adapters.Get(kind); err != nil {
 		return false
 	}
-	if kind == opencode.Kind || kind == copilot.Kind {
-		_, ok := d.cliBinary(kind)
-		return ok
-	}
-	return true
+	_, ok := d.cliBinary(kind)
+	return ok
 }
 
 // kindAvailable is whether a kind with limits of its own can take a review slot now: OpenCode by its tier's models,
