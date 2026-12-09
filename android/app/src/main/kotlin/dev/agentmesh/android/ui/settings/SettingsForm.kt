@@ -86,8 +86,5 @@ fun fromText(type: String, c: Control, text: String): Parsed = when (c) {
     else -> Parsed.Ok(JsonPrimitive(text))
 }
 
-/** The group a key is shown under: its first segment (`tiers`, `review`, `app`), or "general" for a lone word. */
-fun groupOf(key: String): String = key.indexOf('.').let { if (it < 0) "general" else key.substring(0, it) }
-
 fun JsonElement.asBool(): Boolean = (this as? JsonPrimitive)?.booleanOrNull ?: false
 fun JsonElement.asStrings(): List<String> = (this as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
