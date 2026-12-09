@@ -74,7 +74,9 @@ export interface StageFacts {
 }
 
 export function stageOf(a: Agent, f: StageFacts): Stage | undefined {
-  if (f.ask || (a.state === AgentState.NEEDS_INPUT && a.needsInput > 0)) return 'needs'
+  // A dialog only the terminal answers is the user's too (the wait may be a read behind a state that moved on).
+  const dialog = f.wait?.kind === AgentWaitKind.DIALOG && (a.state === AgentState.IDLE || a.state === AgentState.STARTING)
+  if (f.ask || dialog || (a.state === AgentState.NEEDS_INPUT && a.needsInput > 0)) return 'needs'
   if (a.state === AgentState.ERROR || f.report?.type === MessageType.FAILED) return 'failed'
   const busy = a.state === AgentState.WORKING || a.state === AgentState.STARTING
   if (f.report?.type === MessageType.DONE && !busy) return 'done'
@@ -91,6 +93,7 @@ export function stageOf(a: Agent, f: StageFacts): Stage | undefined {
 export function stageNote(stage: Stage | undefined, a: Agent, f: StageFacts): string {
   switch (stage) {
     case 'needs':
+      if (!f.ask && f.wait?.kind === AgentWaitKind.DIALOG) return 'at a dialog in its terminal'
       if (f.ask?.kind === WaitingKind.INPUT && a.state !== AgentState.NEEDS_INPUT) return firstLine(f.ask.detail) // a request the host holds for the user
       return f.ask?.kind === WaitingKind.PLAN ? 'plan waiting for approval' : f.ask?.kind === WaitingKind.QUESTION ? 'question waiting' : a.stateDetail || 'stopped at a prompt'
     case 'failed':

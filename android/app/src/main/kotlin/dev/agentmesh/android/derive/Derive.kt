@@ -99,8 +99,8 @@ fun exitKind(a: Agent): ExitKind = when {
 
 /**
  * What an idle agent waits on, in words (`GetAgentProgress`'s wait, or `ListAgentWaits` for the tree): its background job,
- * a wait it declared (with when it ends), the answer to its question or plan, nothing after a report, or a message, from
- * whom when the host says. The desktop's `waitSentence`.
+ * a wait it declared (with when it ends), a dialog on its screen, the answer to its question or plan, nothing after a
+ * report, or a message, from whom when the host says. The desktop's `waitSentence`.
  */
 fun waitSentence(w: AgentWait): String {
     fun cut(s: String) = if (s.length > 60) s.take(59) + "…" else s
@@ -121,6 +121,7 @@ fun waitSentence(w: AgentWait): String {
         }
         AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> "Asked ${w.from.ifEmpty { "its parent" }}, waiting for the answer"
         AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Reported to ${w.from.ifEmpty { "its parent" }}, nothing owed"
+        AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Stopped at a dialog in its terminal"
         else -> if (w.from.isEmpty() || w.from == "user") "Idle, waiting for you" else "Idle, waiting for a task from ${w.from}"
     }
 }
@@ -158,8 +159,8 @@ fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boole
 
 /** A plain sentence for what an agent is doing, for the tree row (the desktop's `statusSentence`); an idle one says what it waits on when known. */
 fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String = when (a.state) {
-    AgentState.AGENT_STATE_STARTING -> "Starting up"
-    AgentState.AGENT_STATE_IDLE -> if (workers > 0) "Waiting on $workers ${if (workers == 1) "worker" else "workers"}" else wait?.let(::waitSentence) ?: "Idle, waiting for a message"
+    AgentState.AGENT_STATE_STARTING -> if (wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG) waitSentence(wait) else "Starting up"
+    AgentState.AGENT_STATE_IDLE -> if (workers > 0 && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_DIALOG) "Waiting on $workers ${if (workers == 1) "worker" else "workers"}" else wait?.let(::waitSentence) ?: "Idle, waiting for a message"
     AgentState.AGENT_STATE_WORKING -> "Working"
     AgentState.AGENT_STATE_NEEDS_INPUT -> {
         val why = if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""

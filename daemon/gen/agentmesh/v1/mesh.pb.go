@@ -23,8 +23,8 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// What an idle agent waits on, first match wins: a background command it started, a wait it declared, an answer to its
-// question or plan, nothing (it reported), or a message.
+// What an idle agent waits on, first match wins: a background command it started, a dialog on its screen, a wait it
+// declared, an answer to its question or plan, nothing (it reported), or a message.
 type AgentWaitKind int32
 
 const (
@@ -39,6 +39,9 @@ const (
 	AgentWaitKind_AGENT_WAIT_KIND_REPORTED AgentWaitKind = 4
 	// Idle with nothing owed: it waits for a message. `from` is who would send one: its parent, or `user` for a root.
 	AgentWaitKind_AGENT_WAIT_KIND_MESSAGE AgentWaitKind = 5
+	// Its terminal shows no input box: a dialog, a picker or a login the chat can't answer (Claude only). Also reported for
+	// an agent still starting.
+	AgentWaitKind_AGENT_WAIT_KIND_DIALOG AgentWaitKind = 6
 )
 
 // Enum value maps for AgentWaitKind.
@@ -50,6 +53,7 @@ var (
 		3: "AGENT_WAIT_KIND_ANSWER",
 		4: "AGENT_WAIT_KIND_REPORTED",
 		5: "AGENT_WAIT_KIND_MESSAGE",
+		6: "AGENT_WAIT_KIND_DIALOG",
 	}
 	AgentWaitKind_value = map[string]int32{
 		"AGENT_WAIT_KIND_UNSPECIFIED": 0,
@@ -58,6 +62,7 @@ var (
 		"AGENT_WAIT_KIND_ANSWER":      3,
 		"AGENT_WAIT_KIND_REPORTED":    4,
 		"AGENT_WAIT_KIND_MESSAGE":     5,
+		"AGENT_WAIT_KIND_DIALOG":      6,
 	}
 )
 
@@ -12589,7 +12594,7 @@ type ProjectPullRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Number int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	Title  string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+	// The PR's head as `base` of SpawnAgent takes it: `origin/<branch>` of the repo's remote, or for a PR from a fork
 	// (`cross_repository`) `refs/pull/<n>/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
 	// whose head could not be fetched.
 	HeadRef string `protobuf:"bytes,3,opt,name=head_ref,json=headRef,proto3" json:"head_ref,omitempty"`
@@ -14456,14 +14461,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\"<\n" +
 	"\x15CloseGuestRunResponse\x12#\n" +
-	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run*\xc5\x01\n" +
+	"\x03run\x18\x01 \x01(\v2\x11.agentmesh.v1.RunR\x03run*\xe1\x01\n" +
 	"\rAgentWaitKind\x12\x1f\n" +
 	"\x1bAGENT_WAIT_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aAGENT_WAIT_KIND_BACKGROUND\x10\x01\x12\x1c\n" +
 	"\x18AGENT_WAIT_KIND_DECLARED\x10\x02\x12\x1a\n" +
 	"\x16AGENT_WAIT_KIND_ANSWER\x10\x03\x12\x1c\n" +
 	"\x18AGENT_WAIT_KIND_REPORTED\x10\x04\x12\x1b\n" +
-	"\x17AGENT_WAIT_KIND_MESSAGE\x10\x05*\x8a\x01\n" +
+	"\x17AGENT_WAIT_KIND_MESSAGE\x10\x05\x12\x1a\n" +
+	"\x16AGENT_WAIT_KIND_DIALOG\x10\x06*\x8a\x01\n" +
 	"\vWaitingKind\x12\x1c\n" +
 	"\x18WAITING_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11WAITING_KIND_PLAN\x10\x01\x12\x19\n" +

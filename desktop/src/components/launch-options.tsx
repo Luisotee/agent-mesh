@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { Tip } from '@/components/ui/tooltip'
 import { LAUNCH_FLAGS, joinArgs, splitArgs } from '@/launch-flags'
+import type { HostRuntime } from '@/model'
+import { StartFrom } from './start-from'
 
 /**
  * An agent's launch options: extra arguments for its CLI, as toggles for the common flags and a field for the rest. The host
@@ -22,8 +24,8 @@ export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember
   note?: string
   /** A draft in a project: whether to keep the list for that project's next agents. */
   remember?: { on: boolean; set(on: boolean): void }
-  /** A draft in a repo: the branch its worktree starts from (a branch, or a pull request's `origin/<branch>`); empty is the default branch. */
-  base?: { value: string; set(v: string): void }
+  /** A draft in a repo: the ref its worktree starts from (a branch, or a pull request's head); empty is the default branch. */
+  base?: { host: HostRuntime; repo: string; value: string; set(v: string): void }
   disabled?: boolean
   onApply(args: string[]): Promise<void> | void
 }) {
@@ -89,8 +91,8 @@ export function LaunchOptions({ kind, value, applyLabel = 'Done', note, remember
               <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="--add-dir /path/to/repo" spellCheck={false} />
             </Field>
             {base && (
-              <Field label="Start from" hint="A branch, or a pull request's branch as origin/<branch>. Empty: the repo's default branch.">
-                <Input value={base.value} onChange={(e) => base.set(e.target.value)} placeholder="origin/feature-x" spellCheck={false} />
+              <Field label="Start from" hint="A branch or ref, or pick a pull request. Empty: the repo's default branch.">
+                <StartFrom host={base.host} repo={base.repo} value={base.value} set={base.set} />
               </Field>
             )}
             {remember && (

@@ -209,7 +209,7 @@ func (d *Daemon) projectPullRequests(ctx context.Context, dir string) []*v1.Proj
 	prs := make([]*v1.ProjectPullRequest, 0, len(rows))
 	var forks []int32
 	for _, p := range rows {
-		prs = append(prs, &v1.ProjectPullRequest{Number: p.Number, Title: p.Title, HeadRef: p.HeadRefName, Url: p.URL, Draft: p.IsDraft, CrossRepository: p.CrossRepo})
+		prs = append(prs, &v1.ProjectPullRequest{Number: p.Number, Title: p.Title, HeadRef: "origin/" + p.HeadRefName, Url: p.URL, Draft: p.IsDraft, CrossRepository: p.CrossRepo})
 		if p.CrossRepo {
 			forks = append(forks, p.Number)
 		}

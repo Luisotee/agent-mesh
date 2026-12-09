@@ -7,8 +7,8 @@ package dev.agentmesh.gen.agentmesh.v1;
 
 /**
  * <pre>
- * What an idle agent waits on, first match wins: a background command it started, a wait it declared, an answer to its
- * question or plan, nothing (it reported), or a message.
+ * What an idle agent waits on, first match wins: a background command it started, a dialog on its screen, a wait it
+ * declared, an answer to its question or plan, nothing (it reported), or a message.
  * </pre>
  *
  * Protobuf enum {@code agentmesh.v1.AgentWaitKind}
@@ -60,6 +60,15 @@ public enum AgentWaitKind
    * <code>AGENT_WAIT_KIND_MESSAGE = 5;</code>
    */
   AGENT_WAIT_KIND_MESSAGE(5),
+  /**
+   * <pre>
+   * Its terminal shows no input box: a dialog, a picker or a login the chat can't answer (Claude only). Also reported for
+   * an agent still starting.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_DIALOG = 6;</code>
+   */
+  AGENT_WAIT_KIND_DIALOG(6),
   UNRECOGNIZED(-1),
   ;
 
@@ -107,6 +116,15 @@ public enum AgentWaitKind
    * <code>AGENT_WAIT_KIND_MESSAGE = 5;</code>
    */
   public static final int AGENT_WAIT_KIND_MESSAGE_VALUE = 5;
+  /**
+   * <pre>
+   * Its terminal shows no input box: a dialog, a picker or a login the chat can't answer (Claude only). Also reported for
+   * an agent still starting.
+   * </pre>
+   *
+   * <code>AGENT_WAIT_KIND_DIALOG = 6;</code>
+   */
+  public static final int AGENT_WAIT_KIND_DIALOG_VALUE = 6;
 
 
   @java.lang.Override
@@ -135,6 +153,7 @@ public enum AgentWaitKind
       case 3: return AGENT_WAIT_KIND_ANSWER;
       case 4: return AGENT_WAIT_KIND_REPORTED;
       case 5: return AGENT_WAIT_KIND_MESSAGE;
+      case 6: return AGENT_WAIT_KIND_DIALOG;
       default: return null;
     }
   }

@@ -200,18 +200,19 @@ type runtime struct {
 	lastOutput    map[string]time.Time // terminal id → newest output mark
 	firstOutput   map[string]time.Time // terminal id → first output time (for adapters without startup-hook)
 	tickets       map[string]ticket
-	delivering    map[string]*sync.Mutex // agent id → its lock; one mutex per agent for the daemon's lifetime (never deleted: a holder may be waited on)
-	worktrees     map[string]*sync.Mutex // worktree path → its git lock (independent of agentLock so ResumeAgent never deadlocks with reopen)
-	launching     map[string]bool        // reopen id → its new process died while a newer reopen replaced it
-	introduced    map[string]bool        // terminal id → its first doorbell has named the protocol
-	rings         map[string]*ring       // agent id → its doorbell in flight (delivery.go)
-	held          map[string]*held       // agent id → its doorbell kept back by a human's draft
-	givenUp       map[string]givenUpInfo // agent id → its doorbell given up on, for the overview (a copy: the ring itself is the agent lock's)
-	nativeOff     map[string]time.Time   // terminal id → a frame written to its inbox socket wasn't taken: type until then
-	deliverQueued map[string]bool        // agent id → a delivery is queued for it (deliverSoon)
-	promptHeld    map[string]string      // agent id → why its next queued prompt wasn't typed at the last try (prompts.go)
-	promptTyped   map[string]time.Time   // agent id → when a queued prompt was typed and no activity has followed yet (prompts.go)
-	lastEsc       map[string]time.Time   // agent id → when InterruptAgent last sent it Esc (prompts.go)
+	delivering    map[string]*sync.Mutex   // agent id → its lock; one mutex per agent for the daemon's lifetime (never deleted: a holder may be waited on)
+	worktrees     map[string]*sync.Mutex   // worktree path → its git lock (independent of agentLock so ResumeAgent never deadlocks with reopen)
+	launching     map[string]bool          // reopen id → its new process died while a newer reopen replaced it
+	introduced    map[string]bool          // terminal id → its first doorbell has named the protocol
+	rings         map[string]*ring         // agent id → its doorbell in flight (delivery.go)
+	held          map[string]*held         // agent id → its doorbell kept back by a human's draft
+	givenUp       map[string]givenUpInfo   // agent id → its doorbell given up on, for the overview (a copy: the ring itself is the agent lock's)
+	nativeOff     map[string]time.Time     // terminal id → a frame written to its inbox socket wasn't taken: type until then
+	boxless       map[string]boxlessScreen // terminal id → what its input box read last, for the dialog wait (dialog.go)
+	deliverQueued map[string]bool          // agent id → a delivery is queued for it (deliverSoon)
+	promptHeld    map[string]string        // agent id → why its next queued prompt wasn't typed at the last try (prompts.go)
+	promptTyped   map[string]time.Time     // agent id → when a queued prompt was typed and no activity has followed yet (prompts.go)
+	lastEsc       map[string]time.Time     // agent id → when InterruptAgent last sent it Esc (prompts.go)
 	guard         guard
 	sampler       capSampler // what the agents measured (capacity.go)
 	cpus          cpuTracker
@@ -249,7 +250,7 @@ func newRuntime(cfg AgentConfig) (*runtime, error) {
 	}
 	return &runtime{cfg: cfg, adapters: reg, sys: resolveSystemOps(cfg.Sys), lastOutput: map[string]time.Time{}, firstOutput: map[string]time.Time{},
 		tickets: map[string]ticket{}, delivering: map[string]*sync.Mutex{}, launching: map[string]bool{}, introduced: map[string]bool{},
-		rings: map[string]*ring{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, nativeOff: map[string]time.Time{}, deliverQueued: map[string]bool{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
+		rings: map[string]*ring{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
 }
 
 // view is an agent as shown: a working agent long silent reads as unknown.
@@ -544,6 +545,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	delete(d.rt.introduced, terminalID)
 	delete(d.rt.nativeOff, terminalID)
 	delete(d.rt.firstOutput, terminalID)
+	delete(d.rt.boxless, terminalID)
 	delete(d.rt.held, owner) // a draft held for the old process says nothing of the next one's
 	d.rt.mu.Unlock()
 	d.clearOpenCodeTerminal(terminalID)

@@ -183,33 +183,38 @@ enum class QuotaTone { Ok, Warn, Over }
 val QuotaLine.tone: QuotaTone
     get() = if (used >= 100 || atReserve || reviewsOnly || (reserve < 100 && used >= reserve - 5)) QuotaTone.Over else if (pace.isNotEmpty()) QuotaTone.Warn else QuotaTone.Ok
 
-/** One thin bar of a provider's footer row: "5h", "wk" or the window's own label, and its line (the desktop's `FooterBar`). */
+/** One thin bar of a provider's footer row: its column's label ("5h", "wk", "mo", else the window's own) and its line (the desktop's `FooterBar`). */
 class FooterBar(val label: String, val line: QuotaLine)
+
+/** The footer's columns, one per window length. */
+val quotaColumns = listOf("5h", "wk", "mo")
 
 private val shortWindow = Regex("five|\\b5\\s?h|hour", RegexOption.IGNORE_CASE)
 private val weekWindow = Regex("week|\\b7\\s?d|\\bwk\\b", RegexOption.IGNORE_CASE)
+private val monthWindow = Regex("month", RegexOption.IGNORE_CASE)
 private val modelWindow = Regex("\\b(opus|sonnet)\\b", RegexOption.IGNORE_CASE)
 
 /**
- * The bars of a provider's footer row (the desktop's `quotaBars`): its five-hour window and its weekly window, each its own
- * (a provider with one shows one). A minor line is left to the description, and so is any other window (OpenCode Go's month)
- * until it is near its stop; a provider with neither window draws its fullest other one.
+ * The bars of a provider's footer row (the desktop's `quotaBars`): one per column of [quotaColumns] (null where it has no
+ * such window), the worst of the windows of that length (minor ones are left to the description), then any window of
+ * another length that is near its stop, or the fullest one when it has no column at all.
  */
-fun quotaBars(lines: List<QuotaLine>): List<FooterBar> {
-    val main = lines.filter { !it.minor }
-    fun text(l: QuotaLine) = "${l.label} ${l.title}"
-    val short = main.firstOrNull { shortWindow.containsMatchIn(text(it)) && !modelWindow.containsMatchIn(it.label) }
-    // A plain weekly window wins over a model's (7d Opus), which only shows once it is at its line.
-    fun isWeekly(l: QuotaLine) = l !== short && weekWindow.containsMatchIn(text(l))
-    val weekly = main.firstOrNull { isWeekly(it) && !modelWindow.containsMatchIn(it.label) } ?: main.firstOrNull { isWeekly(it) }
-    val others = main.filter { it !== short && it !== weekly }
-    val out = ArrayList<FooterBar>()
-    if (short != null) out.add(FooterBar("5h", short))
-    if (weekly != null) out.add(FooterBar("wk", weekly))
-    if (out.isEmpty() && others.isNotEmpty()) quotaWorst(others)?.let { out.add(FooterBar(it.label, it)) }
-    else others.filter { it.tone == QuotaTone.Over }.forEach { out.add(FooterBar(it.label, it)) }
-    if (out.isEmpty()) quotaWorst(lines)?.let { out.add(FooterBar(it.label, it)) }
-    return out
+fun quotaBars(lines: List<QuotaLine>): List<FooterBar?> {
+    val shown = lines.filter { !it.minor }.ifEmpty { lines }
+    fun column(l: QuotaLine): Int {
+        // A label that says both ("5h and weekly") counts as the short one; a model's window is never the five-hour one.
+        val text = "${l.label} ${l.title}"
+        return when {
+            shortWindow.containsMatchIn(text) && !modelWindow.containsMatchIn(l.label) -> 0
+            weekWindow.containsMatchIn(text) -> 1
+            monthWindow.containsMatchIn(text) -> 2
+            else -> -1
+        }
+    }
+    val cells = quotaColumns.mapIndexed { i, label -> quotaWorst(shown.filter { column(it) == i })?.let { FooterBar(label, it) } }
+    val others = shown.filter { column(it) < 0 }
+    val extra = if (cells.any { it != null }) others.filter { it.tone == QuotaTone.Over } else listOfNotNull(quotaWorst(others))
+    return cells + extra.map { FooterBar(it.label, it) }
 }
 
 /** "five_hour" and "seven-day window" read "5h" and "7d"; the model windows keep their model ("7d Opus"). */
@@ -249,10 +254,11 @@ fun quotaWorst(lines: List<QuotaLine>): QuotaLine? =
     lines.filter { !it.minor }.ifEmpty { lines }.maxWithOrNull(compareBy<QuotaLine>({ if (it.used >= 100) 2 else if (it.atReserve || it.reviewsOnly) 1 else 0 }, { it.used }))
 
 /**
- * What the drawer's footer shows of the quota, a section per provider (the desktop's `quotaSections`): Claude's short
- * windows ("5h", "7d"; its Opus and Sonnet windows wait until one is at the reserve or reviews-only) and the agy rows a
- * tier of the chain starts on (else the fullest row); agy's bar is drawn from its Gemini pool, its other pools being minor
- * lines. With no reading, no sections.
+ * What the drawer's footer shows of the quota, a section per provider (the desktop's `quotaSections`): Claude's windows
+ * (its Opus and Sonnet windows wait until one is at the reserve or reviews-only), agy's pools and OpenCode Go's windows.
+ * Every window of an agy pool in use is shown, not only the row the host matched to a tier (the one that gates it now,
+ * which moves between the five-hour and the weekly): a pool a tier starts on, else the pool of the fullest row. With a
+ * Gemini pool the bars are drawn from it, the other pools being minor lines. With no reading, no sections.
  */
 fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val v = usageView(u)
@@ -261,16 +267,12 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
         .filter { !minorWindow(it.key, it.label) || it.atReserve || it.reviewsOnly }
         .map { QuotaLine(windowLabel(it.key, it.label), "Claude ${it.label}", it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace) }
     if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude", claude))
-    // With no tier to say what is used, the fullest row stands for agy; with tiers, the rows they start on.
-    val named = if (v.tiers.any { it.model.isNotEmpty() }) v.agy.filter { it.atReserve || it.reviewsOnly || rowIsUsed(it, v.tiers) } else emptyList()
-    val used = if (named.isNotEmpty()) named else v.agy.sortedBy { it.left }.take(1)
-    val byLeft = used.sortedBy { it.left }
+    val byLeft = v.agy.sortedBy { it.left }
+    val inUse = if (v.tiers.any { it.model.isNotEmpty() }) v.agy.filter { rowIsUsed(it, v.tiers) }.map { it.group }.toSet() else emptySet()
     val gemini = v.agy.any { it.isGemini() }
-    // With a Gemini pool, its rows come first (the fullest one when no tier uses it), the other pools after as minor lines.
-    val chosen = if (gemini) {
-        val main = byLeft.filter { it.isGemini() }.ifEmpty { v.agy.filter { it.isGemini() }.sortedBy { it.left }.take(1) }
-        (main + byLeft.filter { !it.isGemini() }).take(3)
-    } else byLeft.take(3)
+    val own = if (gemini) byLeft.filter { it.isGemini() } else byLeft
+    val main = own.filter { it.group in inUse }.ifEmpty { if (gemini) own else own.filter { it.group == own.firstOrNull()?.group } }
+    val chosen = main + byLeft.filter { it !in main && (it.atReserve || it.reviewsOnly || it.group in inUse) }
     // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
     fun clash(r: AgyRow) = chosen.count { (it.label.ifEmpty { it.group }) == (r.label.ifEmpty { r.group }) } > 1
     val agy = chosen.map {
@@ -308,7 +310,7 @@ fun quotaTip(l: QuotaLine, nowMs: Long, dayAndTime: (Long) -> String): String {
         "${l.title}: ${Math.round(l.used)}% used",
         reset.ifEmpty { null },
         if (l.reviewsOnly) "only PR reviews start on it now" else null,
-        if (l.reserve < 100) "the host starts nothing new from ${l.reserve}%" else null,
+        if (l.reserve < 100) "the host starts nothing new from ${l.reserve}%" else "no reserve set",
     ).joinToString(", ")
 }
 

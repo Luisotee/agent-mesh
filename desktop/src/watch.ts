@@ -28,3 +28,19 @@ export function tailLines(entries: TranscriptEntry[], n = 5, width = 140): TailL
   }
   return lines.filter((l) => l.text).slice(-n)
 }
+
+export const TAIL_EVERY_MS = 8_000
+const listening = new Set<() => void>()
+let clock: ReturnType<typeof setInterval> | undefined
+
+/** One clock for every tile that follows a conversation: a single interval while any tile listens. Returns the unsubscribe. */
+export function onTailTick(f: () => void): () => void {
+  listening.add(f)
+  clock ??= setInterval(() => listening.forEach((g) => g()), TAIL_EVERY_MS)
+  return () => {
+    listening.delete(f)
+    if (listening.size > 0) return
+    clearInterval(clock)
+    clock = undefined
+  }
+}

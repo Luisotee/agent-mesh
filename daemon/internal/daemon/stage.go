@@ -28,6 +28,8 @@ func stageOf(a *v1.Agent, f stageFacts) (v1.AgentStage, string) {
 			return v1.AgentStage_AGENT_STAGE_NEEDS_YOU, "question waiting for you"
 		}
 		return v1.AgentStage_AGENT_STAGE_NEEDS_YOU, orDefault(f.user.Detail, "stopped at a prompt")
+	case f.wait.GetKind() == v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG:
+		return v1.AgentStage_AGENT_STAGE_NEEDS_YOU, "at a dialog in its terminal"
 	case a.State == v1.AgentState_AGENT_STATE_ERROR, f.report != nil && f.report.Type == v1.MessageType_MESSAGE_TYPE_FAILED:
 		if f.report != nil && f.report.Type == v1.MessageType_MESSAGE_TYPE_FAILED {
 			return v1.AgentStage_AGENT_STAGE_FAILED, firstLineOf(f.report.Body, 80)
