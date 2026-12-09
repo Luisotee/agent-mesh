@@ -532,9 +532,12 @@ func renderCost(m proto.Message, w io.Writer) {
 			if v.HasAgreedPct {
 				agreed = fmt.Sprintf("%d%%", v.AgreedPct)
 			}
-			rows = append(rows, []string{v.Kind, v.Model, v.Tier, dash(v.Effort), fmt.Sprint(v.Reviews), fmt.Sprint(v.ByAuthor), fmt.Sprint(v.Findings), agreed, fmt.Sprint(v.Blocking)})
+			rows = append(rows, []string{v.Kind, v.Model, v.Tier, dash(v.Effort), fmt.Sprint(v.Reviews), fmt.Sprint(v.ByAuthor), fmt.Sprint(v.Findings), agreed, fmt.Sprint(v.Blocking), fmt.Sprint(v.Declined), fmt.Sprint(v.Overruled)})
 		}
-		printTable(w, []string{"kind", "model", "tier", "effort", "reviews", "by author", "findings", "agreed", "blocking"}, rows)
+		printTable(w, []string{"kind", "model", "tier", "effort", "reviews", "by author", "findings", "agreed", "blocking", "declined", "overruled"}, rows)
+	}
+	if o := r.ReviewOutcomes; o != nil {
+		fmt.Fprintf(w, "\nreview outcomes of the workers' PRs: %d SETTLED, %d NEEDS YOU (%d with a blocking finding declined, %d with no round)\n", o.Settled, o.NeedsYou, o.DeclinedBlocking, o.NoRound)
 	}
 	if len(r.AskerVerdicts) > 0 {
 		fmt.Fprintln(w, "\nanswers of askers to plain questions, by the judge's verdict (`mesh verdict --ask`; claims, not review findings):")

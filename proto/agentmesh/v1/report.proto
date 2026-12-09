@@ -149,6 +149,21 @@ message VerdictCostSummary {
   int64 by_author = 12;
   // The effort the reviewers ran at; rows are per kind, model, tier and effort.
   string effort = 13;
+  // The blocking findings the PR's author declined, whether or not the root judged them after.
+  int64 declined = 14;
+  // Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+  // declined blocking findings than the author's.
+  int64 overruled = 15;
+}
+
+// What the outcome lines of the workers' `done` reports said about their PRs' reviews (the newest per worker and PR).
+message ReviewOutcomeSummary {
+  int64 settled = 1;
+  int64 needs_you = 2;
+  // Of `needs_you`: a blocking finding the author declined, or a PR with no round of the worker's own. A line may
+  // count in both.
+  int64 declined_blocking = 3;
+  int64 no_round = 4;
 }
 
 // One CLI's tokens in the measured span, and how far to trust them.
@@ -205,6 +220,7 @@ message GetCostResponse {
   // measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
   // `total_tokens` or any other row above: those read what the host still holds.
   repeated DeletedRunCost deleted_runs = 19;
+  ReviewOutcomeSummary review_outcomes = 20;
 }
 
 // What a deleted run cost, measured just before it was deleted.

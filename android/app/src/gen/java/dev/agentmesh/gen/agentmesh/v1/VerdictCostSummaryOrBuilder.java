@@ -123,4 +123,25 @@ public interface VerdictCostSummaryOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEffortBytes();
+
+  /**
+   * <pre>
+   * The blocking findings the PR's author declined, whether or not the root judged them after.
+   * </pre>
+   *
+   * <code>int64 declined = 14 [json_name = "declined"];</code>
+   * @return The declined.
+   */
+  long getDeclined();
+
+  /**
+   * <pre>
+   * Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+   * declined blocking findings than the author's.
+   * </pre>
+   *
+   * <code>int64 overruled = 15 [json_name = "overruled"];</code>
+   * @return The overruled.
+   */
+  long getOverruled();
 }

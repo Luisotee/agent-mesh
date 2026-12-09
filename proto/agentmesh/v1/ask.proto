@@ -92,6 +92,9 @@ message Verdict {
   string effort = 12;
   // The profile the reviewer's agent ran on (its own names, or `<kind>-<tier>` for a built-in), if any.
   string profile = 13;
+  // The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+  // decline is overruled (`mesh cost`).
+  int32 author_declined_blocking = 14;
 }
 
 // Ask is the record of one `mesh ask` that started or reached agents.

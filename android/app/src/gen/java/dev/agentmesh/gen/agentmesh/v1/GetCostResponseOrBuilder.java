@@ -329,4 +329,15 @@ public interface GetCostResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
    */
   int getDeletedRunsCount();
+
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   * @return Whether the reviewOutcomes field is set.
+   */
+  boolean hasReviewOutcomes();
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   * @return The reviewOutcomes.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary getReviewOutcomes();
 }
