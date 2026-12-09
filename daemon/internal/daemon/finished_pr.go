@@ -313,8 +313,9 @@ func (d *Daemon) restoreBranchFromPR(ctx context.Context, a *v1.Agent) {
 	}
 	var best *v1.PullRequest
 	for _, p := range prs {
-		st := strings.ToLower(p.State)
-		if p.HeadRef != a.Branch || p.Head == "" || (st != "merged" && st != "closed") {
+		// Any state: the record may be older than GitHub's word (the deletion read GitHub itself), and at the head of its PR
+		// is where the branch was.
+		if p.HeadRef != a.Branch || p.Head == "" {
 			continue
 		}
 		if best == nil || p.Number > best.Number {

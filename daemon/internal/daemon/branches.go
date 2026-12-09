@@ -124,17 +124,8 @@ func (d *Daemon) branchRepos(ctx context.Context, agents []*v1.Agent) []string {
 	seen := map[string]bool{}
 	var out []string
 	add := func(p string) {
-		p = filepath.Clean(p)
-		if p == "" || p == "." {
-			return
-		}
-		// A linked worktree (`.git` is a file) is its repo's: look in the repo once.
-		if fi, err := os.Stat(filepath.Join(p, ".git")); err == nil && !fi.IsDir() {
-			if p = repoOfWorktree(ctx, p); p == "" {
-				return
-			}
-		}
-		if seen[p] || !pathExists(filepath.Join(p, ".git")) {
+		p = normRepo(ctx, p)
+		if p == "" || seen[p] || !pathExists(filepath.Join(p, ".git")) {
 			return
 		}
 		seen[p] = true
@@ -170,6 +161,19 @@ func (d *Daemon) branchRepos(ctx context.Context, agents []*v1.Agent) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// normRepo is the folder of the repo a path is: a linked worktree (`.git` is a file) is its repo's, so the repo is looked in
+// once and an agent recorded on a worktree still counts for it. "" when it can't be told.
+func normRepo(ctx context.Context, p string) string {
+	p = filepath.Clean(p)
+	if p == "" || p == "." {
+		return ""
+	}
+	if fi, err := os.Stat(filepath.Join(p, ".git")); err == nil && !fi.IsDir() {
+		return repoOfWorktree(ctx, p)
+	}
+	return p
 }
 
 // stackBase is a branch with its trailing `-<n>` taken off, as many times as it has them (`fix-2-3` is of the stack `fix`).
@@ -265,8 +269,24 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 
 	// The PRs of each remote (one read each): a branch with a PR open or held stays, one with a merged or closed PR goes by it.
 	for _, rn := range remoteNames {
-		prs, read, complete := d.readBranchPRs(ctx, repo, rn, br.remotes[rn])
-		br.prs[rn], br.read[rn], br.complete[rn] = prs, read, complete
+		list, read, complete := d.readBranchPRs(ctx, repo, br.remotes[rn], br.remotes)
+		br.read[rn], br.complete[rn] = read, complete
+		// A PR is filed under the remote its head branch is in, which is not always the repo it was opened on (a fork
+		// workflow: `origin` is the user's fork, `upstream` the project).
+		for _, p := range list {
+			for hn, hslug := range br.remotes {
+				if strings.EqualFold(hslug, p.HeadOwner.Login+"/"+p.HeadRepo.Name) {
+					if br.prs[hn] == nil {
+						br.prs[hn] = map[string][]ghBranchPR{}
+					}
+					br.prs[hn][p.HeadRef] = append(br.prs[hn][p.HeadRef], p)
+				}
+			}
+		}
+	}
+	allRead := true
+	for _, rn := range remoteNames {
+		allRead = allRead && br.read[rn]
 	}
 
 	// Where each branch is checked out, and which agents are not done with theirs.
@@ -286,7 +306,7 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 	}
 	alive := map[string]string{} // stack base -> the agent that holds it
 	for _, a := range agents {
-		if a.Branch == "" || filepath.Clean(a.Repo) != repo {
+		if a.Branch == "" || a.Repo == "" || normRepo(ctx, a.Repo) != repo {
 			continue
 		}
 		if a.State != v1.AgentState_AGENT_STATE_RETIRED || a.PendingReopen != nil {
@@ -370,8 +390,8 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 			switch {
 			case !remoteOn:
 				keep(name, "`housekeeping.remote_branches` is off")
-			case !br.read[rn]:
-				keep(name, "GitHub's PRs of "+br.remotes[rn]+" could not be read, so nothing is deleted on it")
+			case !allRead:
+				keep(name, "GitHub's PRs of one of the repo's remotes could not be read, so nothing is deleted on GitHub")
 			default:
 				if del, why := d.judgeTip(ctx, repo, tip, br.prs[rn][b], days, br.complete[rn], false); del {
 					drop(name, why)
@@ -385,6 +405,7 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 
 	// Remote-tracking refs of branches the remote no longer has (a merge on GitHub deleted them): what `git fetch --prune`
 	// would drop, and what the old "pushed" test of a stopped run's branch reads as a push.
+	staleFailed := map[string]string{}
 	for _, ref := range trackingRefs {
 		rest := strings.TrimPrefix(ref, "refs/remotes/")
 		rn, b, _ := strings.Cut(rest, "/")
@@ -395,16 +416,19 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 		if _, there := tips[b]; there {
 			continue
 		}
-		drop(rest+" (a remote-tracking ref of a branch the remote no longer has)", "the remote answered and has no such branch")
+		name := rest + " (a remote-tracking ref of a branch the remote no longer has)"
+		drop(name, "the remote answered and has no such branch")
 		if apply {
-			_, _ = git(ctx, repo, "update-ref", "-d", ref)
+			if _, err := git(ctx, repo, "update-ref", "-d", ref); err != nil {
+				staleFailed[where(name)] = "couldn't drop it: " + firstLine(err.Error())
+			}
 		}
 	}
 
 	if !apply {
 		return items
 	}
-	failed := map[string]string{} // item path -> why
+	failed := staleFailed // item path -> why
 	for _, rn := range remoteNames {
 		list := rmRemote[rn]
 		for i := 0; i < len(list); i += branchPushBatch {
@@ -463,9 +487,9 @@ func (d *Daemon) pushDelete(ctx context.Context, repo, remote string, list []bra
 	return failed
 }
 
-// readBranchPRs reads a remote repo's PRs (`gh pr list --state all`), the ones whose head branch is in that repo and is a
-// mesh branch, by branch. read says the list came back; complete that it was not cut by branchPRLimit.
-func (d *Daemon) readBranchPRs(ctx context.Context, repo, remote, slug string) (map[string][]ghBranchPR, bool, bool) {
+// readBranchPRs reads a remote repo's PRs (`gh pr list --state all`), the ones whose head is a mesh branch in one of the repo's
+// remotes. read says the list came back; complete that it was not cut by branchPRLimit.
+func (d *Daemon) readBranchPRs(ctx context.Context, repo, slug string, remotes map[string]string) ([]ghBranchPR, bool, bool) {
 	out, err := d.runGHWithin(ctx, 90*time.Second, repo, "pr", "list", "--repo", slug, "--state", "all", "--limit", fmt.Sprint(branchPRLimit),
 		"--json", "number,url,state,headRefName,headRefOid,closedAt,headRepository,headRepositoryOwner")
 	if err != nil || len(out) == 0 {
@@ -475,12 +499,11 @@ func (d *Daemon) readBranchPRs(ctx context.Context, repo, remote, slug string) (
 	if json.Unmarshal(out, &all) != nil {
 		return nil, false, false
 	}
-	by := map[string][]ghBranchPR{}
+	var by []ghBranchPR
 	for _, p := range all {
-		if !meshBranchRE.MatchString(p.HeadRef) || !headInRemotes(p.HeadOwner, p.HeadRepo, map[string]string{remote: slug}) {
-			continue
+		if meshBranchRE.MatchString(p.HeadRef) && headInRemotes(p.HeadOwner, p.HeadRepo, remotes) {
+			by = append(by, p)
 		}
-		by[p.HeadRef] = append(by[p.HeadRef], p)
 	}
 	return by, true, len(all) < branchPRLimit
 }
