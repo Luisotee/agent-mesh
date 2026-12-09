@@ -284,9 +284,10 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 			}
 		}
 	}
-	allRead := true
+	allRead, allComplete := true, true
 	for _, rn := range remoteNames {
 		allRead = allRead && br.read[rn]
+		allComplete = allComplete && br.complete[rn]
 	}
 
 	// Where each branch is checked out, and which agents are not done with theirs.
@@ -393,7 +394,7 @@ func (d *Daemon) branchesOfRepo(ctx context.Context, repo string, agents []*v1.A
 			case !allRead:
 				keep(name, "GitHub's PRs of one of the repo's remotes could not be read, so nothing is deleted on GitHub")
 			default:
-				if del, why := d.judgeTip(ctx, repo, tip, br.prs[rn][b], days, br.complete[rn], false); del {
+				if del, why := d.judgeTip(ctx, repo, tip, br.prs[rn][b], days, allComplete, false); del {
 					drop(name, why)
 					rmRemote[rn] = append(rmRemote[rn], branchGone{b, tip})
 				} else {
