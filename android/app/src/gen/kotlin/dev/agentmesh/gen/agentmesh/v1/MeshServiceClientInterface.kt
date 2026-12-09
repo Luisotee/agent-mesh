@@ -506,6 +506,12 @@ public interface MeshServiceClientInterface {
   public suspend fun setReserve(request: SetReserveRequest, headers: Headers = emptyMap()): ResponseMessage<SetReserveResponse>
 
   /**
+   *  Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
+   *  its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
+   */
+  public suspend fun clearModelHold(request: ClearModelHoldRequest, headers: Headers = emptyMap()): ResponseMessage<ClearModelHoldResponse>
+
+  /**
    *  Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
    */
   public suspend fun setMode(request: SetModeRequest, headers: Headers = emptyMap()): ResponseMessage<SetModeResponse>

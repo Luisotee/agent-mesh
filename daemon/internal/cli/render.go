@@ -300,6 +300,26 @@ func renderUsage(m proto.Message, w io.Writer) {
 			fmt.Fprintln(w, "held at a limit: "+h)
 		}
 	}
+	if len(u.Holds) > 0 {
+		held := make(map[string]bool, len(u.Held))
+		for _, h := range u.Held {
+			held[h] = true
+		}
+		// `held` lists opencode's holds and Claude's canary ones only; a device can lift any of them, so the rest
+		// are named here rather than left without a line of their own.
+		extra := false
+		for _, h := range u.Holds {
+			if h.About == "" || held[h.About] {
+				continue
+			}
+			if !extra {
+				fmt.Fprintln(w)
+				extra = true
+			}
+			fmt.Fprintln(w, "held at a limit: "+h.About)
+		}
+		fmt.Fprintln(w, "\nlift a hold before its reset with: mesh clear-hold --kind <kind> --model <model> (a device; an agent cannot)")
+	}
 	if u.Unit != "" {
 		fmt.Fprintf(w, "\nsizes are in %s: tokens a percent of each window is worth, measured from the readings the daemon keeps and the tokens the mesh counted between them, so a lower bound when the plan is also used outside the mesh (a pool says \"not measured yet\" until two readings of one window, at most 12 hours apart, moved at least 5 points)\n", u.Unit)
 	}
