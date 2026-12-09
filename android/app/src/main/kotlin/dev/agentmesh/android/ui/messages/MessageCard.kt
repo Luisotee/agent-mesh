@@ -2,6 +2,16 @@ package dev.agentmesh.android.ui.messages
 
 import dev.agentmesh.android.ui.motionSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.collectAsState
+import dev.agentmesh.android.derive.ApproveChoice
+import dev.agentmesh.android.derive.approveChoice
+import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.android.derive.hostClis
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,18 +119,54 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
             busy = false
         }
     }
+    val choice by remember(runtime, author) {
+        runtime.state.map { approveChoice(it.agents[author], it.settings.keys, hostClis(it.daemon)) }.distinctUntilChanged()
+    }.collectAsState(initial = runtime.state.value.let { approveChoice(it.agents[author], it.settings.keys, hostClis(it.daemon)) })
+    // The CLI and tier picked for the approval; "" for the planner's own CLI and its preset tier.
+    var cli by rememberSaveable(m.id) { mutableStateOf("") }
+    var tier by rememberSaveable(m.id) { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) "What should change?" else "Your answer", minLines = 2, shape = RoundedCornerShape(12.dp))
         if (isPlan) Text("To approve, leave this empty.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (isPlan) {
                 // Typed changes are not an approval: they go with Request changes.
-                Button(enabled = !busy && text.isBlank(), onClick = { run { runtime.approve(author, m.id) } }) { Text("Approve") }
+                Button(enabled = !busy && text.isBlank(), onClick = {
+                    val c = choice
+                    // Only what is still offered is sent: the planner may have moved on since the pick.
+                    val to = cli.takeIf { c != null && it in c.kinds && it != c.kind }.orEmpty()
+                    val at = tier.takeIf { c != null && it in c.tiers[to.ifEmpty { c.kind }].orEmpty() }.orEmpty()
+                    run { runtime.approve(author, m.id, at, to) }
+                }) { Text("Approve") }
                 OutlinedButton(enabled = !busy && text.isNotBlank(), onClick = { run { runtime.requestChanges(author, text, m.id) } }) { Text("Request changes") }
             } else {
                 Button(enabled = !busy && text.isNotBlank(), onClick = { run { runtime.answer(author, text, m.id) } }) { Text("Send answer") }
             }
         }
+        if (isPlan) choice?.let { c -> RunsOn(c, cli.ifEmpty { c.kind }, tier, onCli = { cli = it; tier = c.startTier(it) }, onTier = { tier = it }) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** What the approved plan runs on: its execution tier and CLI. Left as it is, Approve takes what was preset. */
+@Composable
+private fun RunsOn(c: ApproveChoice, cli: String, tier: String, onCli: (String) -> Unit, onTier: (String) -> Unit) {
+    fun tierName(t: String) = t.ifEmpty { if (c.execTier.isEmpty()) "as set" else "as set (${c.execTier})" }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Runs on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val tiers = c.tiers[cli].orEmpty()
+        Picker(tierName(tier), (if (cli == c.kind) listOf("") else emptyList()) + tiers, ::tierName, "approve-tier", onTier)
+        Picker(cliName(cli), c.kinds, ::cliName, "approve-cli", onCli)
+    }
+}
+
+@Composable
+private fun Picker(shown: String, options: List<String>, name: (String) -> String, tag: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.testTag(tag)) { Text("$shown ▾") }
+        DropdownMenu(open, { open = false }) {
+            options.forEach { o -> DropdownMenuItem(text = { Text(name(o)) }, onClick = { open = false; onPick(o) }) }
+        }
     }
 }

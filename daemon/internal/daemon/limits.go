@@ -19,8 +19,12 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -29,6 +33,47 @@ import (
 
 // holdAll is the model key of a hold on every model of a kind: an account-wide limit.
 const holdAll = "*"
+
+// holdGroup is the provider group a model belongs to ("opencode-go/*"): a hold on the group holds every model of that
+// provider (its allowance is shared). "" when the model names no provider.
+func holdGroup(model string) string {
+	if i := strings.IndexByte(model, '/'); i > 0 {
+		return model[:i] + "/*"
+	}
+	return ""
+}
+
+// modelHoldLine is the line `mesh usage` shows for an active hold.
+func modelHoldLine(l store.ModelLimit) string {
+	until := l.Until.UTC().Format(time.RFC3339)
+	switch {
+	case l.Kind == opencode.Kind && l.Model == goGroup:
+		return fmt.Sprintf("every OpenCode Go model until %s", until)
+	case l.Kind == claude.Kind && strings.HasPrefix(l.Model, opencodeGoPrefix):
+		return fmt.Sprintf("Claude Code on %s failed the canary until %s", bareGoModel(l.Model), until)
+	case l.Model == holdAll:
+		return fmt.Sprintf("%s every model until %s", l.Kind, until)
+	case l.Kind == opencode.Kind:
+		return fmt.Sprintf("opencode %s until %s", l.Model, until)
+	default:
+		return fmt.Sprintf("%s %s until %s", l.Kind, l.Model, until)
+	}
+}
+
+// activeModelHolds lists every model held at a limit now, of any kind, each with its `mesh usage` line.
+func activeModelHolds(r store.Reader, now time.Time) ([]*v1.ModelHold, error) {
+	limits, err := r.ModelLimits("")
+	if err != nil {
+		return nil, err
+	}
+	var out []*v1.ModelHold
+	for _, l := range limits {
+		if l.Until.After(now) {
+			out = append(out, &v1.ModelHold{Kind: l.Kind, Model: l.Model, Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
+		}
+	}
+	return out, nil
+}
 
 // holdTime is how long a limit that named no reset holds its model.
 func (d *Daemon) holdTime(r store.Reader) time.Duration {
@@ -46,8 +91,13 @@ const limitHoldMax = 8 * 24 * time.Hour
 // limitUntil is when a reported limit ends: the reset time it named (Claude), else its relative reset (agy's
 // "Resets in 1h2m3s"), else `hold` after it was reported.
 func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) time.Time {
+	// A reset time already past belongs to an earlier window (the CLI repeated an old line, or the report arrived
+	// after its reset): it is no reset for this report, so fall through to the relative reset or the hold instead of
+	// writing a hold that is already over (settle would wake "limit reset" at once, #442).
 	if rl.ResetAt != nil {
-		return rl.ResetAt.AsTime()
+		if t := rl.ResetAt.AsTime(); t.After(at) {
+			return t
+		}
 	}
 	if rl.ResetIn != "" {
 		if d, err := time.ParseDuration(rl.ResetIn); err == nil && d > 0 {
@@ -64,7 +114,11 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 // now. A longer real limit is held again when the CLI meets it again.
 func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, at time.Time) error {
 	until := limitUntil(rl, at, d.holdTime(tx.Reader))
-	if most := d.now().Add(limitHoldMax); until.After(most) {
+	now := d.now()
+	if !until.After(now) {
+		return nil // nothing to hold: the reset it named is already past
+	}
+	if most := now.Add(limitHoldMax); until.After(most) {
 		until = most
 	}
 	if goModel(a.Kind, a.Model) {
@@ -158,6 +212,55 @@ func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimite
 		d.goBG(func() { d.goUsage(context.Background(), true, true) })
 	}
 	return nil
+}
+
+// ClearModelHold lifts a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: the
+// named model and its provider group, or every hold of the kind when the model is empty. A device's call: an agent
+// must not lift its own limit.
+func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error) {
+	m := req.Msg
+	kind := strings.ToLower(strings.TrimSpace(m.Kind))
+	if kind == "" {
+		return nil, invalid("kind is required")
+	}
+	model := strings.TrimSpace(m.Model)
+	out := &v1.ClearModelHoldResponse{}
+	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceClearModelHoldProcedure, out, func(tx *store.Tx) error {
+		now := d.nowTime()
+		out.Released, out.Holds = nil, nil
+		limits, err := tx.ModelLimits(kind)
+		if err != nil {
+			return err
+		}
+		targets := map[string]bool{}
+		if model == "" {
+			for _, l := range limits {
+				targets[l.Model] = true
+			}
+		} else {
+			targets[model] = true
+			if g := holdGroup(model); g != "" {
+				targets[g] = true
+			}
+		}
+		for _, l := range limits {
+			if !targets[l.Model] {
+				continue
+			}
+			if err := tx.DeleteModelLimit(l.Kind, l.Model); err != nil {
+				return err
+			}
+			if l.Until.After(now) {
+				out.Released = append(out.Released, &v1.ModelHold{Kind: l.Kind, Model: l.Model, Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
+			}
+		}
+		out.Holds, err = activeModelHolds(tx.Reader, now)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
 }
 
 // firstFree is the first model of a chain with quota left (not held in SQLite and not under agy's reserve); with
@@ -574,7 +677,41 @@ func limitDetail(a *v1.Agent) string {
 func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, error) {
 	tier := phaseRoute(a)
 	if tier == "" {
-		return "", nil
+		// A role-path asker (no tier: `roles.asker.*` or `roles.understand.*`) walks its role's chain, so a free
+		// model that is spent falls to the next of the same CLI (its Go DeepSeek), then agy, then Claude on a fresh
+		// ask. A reviewer and a worker always have a tier; a named-model asker has no chain.
+		if a.Role != v1.AgentRole_AGENT_ROLE_ASKER {
+			return "", nil
+		}
+		role := a.AskerRole
+		if role == "" {
+			role = "asker"
+		}
+		chain, serr := d.settingStrings(r, "roles."+role+"."+a.Kind+".model")
+		if serr != nil || len(chain) == 0 {
+			return "", nil
+		}
+		chain = d.expandChain(a.Kind, chain)
+		if off := d.freeOffAgent(r, a); off != "" {
+			kept, derr := d.dropFree(a.Repo, off, chain)
+			if derr != nil {
+				return "", nil
+			}
+			chain = kept
+		}
+		if len(chain) == 0 {
+			return "", nil
+		}
+		if effort == "" {
+			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
+		}
+		i := index(chain, model)
+		if i < 0 {
+			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
+			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
+			return "", nil
+		}
+		return d.nextFree(r, a.Kind, effort, chain, i, false), nil
 	}
 	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
 	if err != nil {

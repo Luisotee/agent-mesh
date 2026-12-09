@@ -1138,6 +1138,17 @@ service MeshService {
     };
   }
 
+  // Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
+  // its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
+  rpc ClearModelHold(ClearModelHoldRequest) returns (ClearModelHoldResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "clear-hold"
+      summary: "Lift a usage-limit hold now instead of at its reset"
+    };
+  }
+
   // Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
   rpc SetMode(SetModeRequest) returns (SetModeResponse) {
     option (action) = {
@@ -1922,6 +1933,24 @@ service MeshService {
     };
   }
 
+  // What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+  // resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
+  // before choosing by merit (`mesh route`).
+  rpc RouteModel(RouteModelRequest) returns (RouteModelResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_ASKER,
+        ACTOR_CLASS_REVIEWER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "route"
+      summary: "Show what the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend)"
+    };
+  }
+
   // Find which run branches with commits conflict with their base or each other, and which workers share files.
   rpc CheckConflicts(CheckConflictsRequest) returns (CheckConflictsResponse) {
     option (action) = {
@@ -2478,6 +2507,12 @@ message SpawnAgentRequest {
   // A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
   // characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
   string title = 24;
+  // One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+  // decision. Optional: the daemon never refuses a named pick.
+  string why = 25;
+  // The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+  // reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+  string asker_role = 26;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -2491,6 +2526,12 @@ message SpawnAgentResponse {
   // "7 more agents fit (9 of 16 live, caps.agents auto); 6 of 8 workers working (caps.working auto)". Empty on
   // a retried spawn.
   string capacity = 2;
+  // What the daemon would have picked had the caller named no kind, model or effort, and why (`mesh route`): the
+  // caller sees what its own pick left behind. Empty when the caller named nothing (the pick is the agent's).
+  string default_kind = 3;
+  string default_model = 4;
+  string default_effort = 5;
+  string default_reason = 6;
 }
 
 message ListAgentsRequest {
@@ -3647,6 +3688,9 @@ message GetUsageResponse {
   // When Go's meter was read, and how: "live", "cache" or "none: <why>".
   google.protobuf.Timestamp go_fetched_at = 16;
   string go_source = 17;
+  // Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+  // ClearModelHold.
+  repeated ModelHold holds = 18;
 }
 
 // One of OpenCode Go's meter windows.
@@ -3700,6 +3744,33 @@ message SetReserveResponse {
   bool over_reserve = 2;
   int32 quota_stop = 3;
   string summary = 4;
+}
+
+// One model held at a usage limit now, from what a CLI reported.
+message ModelHold {
+  // The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+  string kind = 1;
+  // The stored model key: a model id, a provider group ("opencode-go/*"), or "*" for every model of the kind.
+  string model = 2;
+  // When it is free again.
+  google.protobuf.Timestamp until = 3;
+  // The line `mesh usage` shows for it.
+  string about = 4;
+}
+
+message ClearModelHoldRequest {
+  RequestMeta meta = 1;
+  // The agent kind: "claude", "agy", "opencode" or "copilot".
+  string kind = 2;
+  // The model to lift (an id, a provider group or "*" for every model of the kind); empty lifts every hold of the kind.
+  string model = 3;
+}
+
+message ClearModelHoldResponse {
+  // The holds this call lifted, each as `mesh usage` showed it.
+  repeated ModelHold released = 1;
+  // The holds still active afterwards.
+  repeated ModelHold holds = 2;
 }
 
 message SetModeRequest {

@@ -7,7 +7,6 @@ import dev.agentmesh.android.ui.settings.Control
 import dev.agentmesh.android.ui.settings.Parsed
 import dev.agentmesh.android.ui.settings.controlFor
 import dev.agentmesh.android.ui.settings.fromText
-import dev.agentmesh.android.ui.settings.groupOf
 import dev.agentmesh.android.ui.settings.toText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -51,11 +50,6 @@ class SettingsFormTest {
         assertTrue(fromText("json", Control.RawJson, "{nope") is Parsed.Bad)
         // -3 is the host's to refuse, with its own message.
         assertTrue(fromText("int", Control.Number(true, 0.0), "-3") is Parsed.Ok)
-    }
-
-    @Test fun `groups are the first key segment`() {
-        assertEquals("tiers", groupOf("tiers.claude.mid.model"))
-        assertEquals("general", groupOf("quota_stop"))
     }
 
     @Test fun `protobuf values and JSON convert both ways`() {

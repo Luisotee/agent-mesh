@@ -34,6 +34,7 @@ var renderers = map[string]struct {
 	"cost":             {func() proto.Message { return &v1.GetCostResponse{} }, renderCost},
 	"models":           {func() proto.Message { return &v1.CheckModelsResponse{} }, renderModels},
 	"model":            {func() proto.Message { return &v1.ResolveModelResponse{} }, renderModel},
+	"route":            {func() proto.Message { return &v1.RouteModelResponse{} }, renderRoute},
 	"import-settings":  {func() proto.Message { return &v1.ImportSettingsResponse{} }, renderImportSettings},
 	"conflicts":        {func() proto.Message { return &v1.CheckConflictsResponse{} }, renderConflicts},
 	"tools":            {func() proto.Message { return &v1.ListToolsResponse{} }, renderTools},
@@ -299,6 +300,26 @@ func renderUsage(m proto.Message, w io.Writer) {
 		for _, h := range u.Held {
 			fmt.Fprintln(w, "held at a limit: "+h)
 		}
+	}
+	if len(u.Holds) > 0 {
+		held := make(map[string]bool, len(u.Held))
+		for _, h := range u.Held {
+			held[h] = true
+		}
+		// `held` lists opencode's holds and Claude's canary ones only; a device can lift any of them, so the rest
+		// are named here rather than left without a line of their own.
+		extra := false
+		for _, h := range u.Holds {
+			if h.About == "" || held[h.About] {
+				continue
+			}
+			if !extra {
+				fmt.Fprintln(w)
+				extra = true
+			}
+			fmt.Fprintln(w, "held at a limit: "+h.About)
+		}
+		fmt.Fprintln(w, "\nlift a hold before its reset with: mesh clear-hold --kind <kind> --model <model> (a device; an agent cannot)")
 	}
 	if u.Unit != "" {
 		fmt.Fprintf(w, "\nsizes are in %s: tokens a percent of each window is worth, measured from the readings the daemon keeps and the tokens the mesh counted between them, so a lower bound when the plan is also used outside the mesh (a pool says \"not measured yet\" until two readings of one window, at most 12 hours apart, moved at least 5 points)\n", u.Unit)
@@ -629,6 +650,21 @@ func renderModel(m proto.Message, w io.Writer) {
 	}
 }
 
+func renderRoute(m proto.Message, w io.Writer) {
+	r := m.(*v1.RouteModelResponse)
+	fmt.Fprintln(w, r.Pick)
+	if r.Reason != "" {
+		fmt.Fprintln(w, "  "+r.Reason)
+	}
+	for _, c := range r.Chain {
+		line := "  " + c.Model
+		if c.Standing != "" {
+			line += "   (" + c.Standing + ")"
+		}
+		fmt.Fprintln(w, line)
+	}
+}
+
 func renderImportSettings(m proto.Message, w io.Writer) {
 	r := m.(*v1.ImportSettingsResponse)
 	verb := "imported"
@@ -909,9 +945,27 @@ func renderAsk(m proto.Message, w io.Writer) {
 	for _, n := range r.Notes {
 		fmt.Fprintln(w, "note: "+n)
 	}
+	if r.DefaultKind != "" {
+		fmt.Fprintln(w, defaultLine(r.DefaultKind, r.DefaultModel, r.DefaultEffort, r.DefaultReason))
+	}
 	if r.Hint != "" {
 		fmt.Fprintln(w, r.Hint)
 	}
+}
+
+// defaultLine is what a spawn or an ask prints when the caller picked another model than the daemon's default.
+func defaultLine(kind, model, effort, reason string) string {
+	line := "default: " + kind
+	if model != "" {
+		line += "/" + model
+	}
+	if effort != "" {
+		line += " (" + effort + ")"
+	}
+	if reason != "" {
+		line += " — " + reason
+	}
+	return line
 }
 
 // renderBacklog prints the work a run holds for later, oldest first: its id, repo and area, the day it was held and

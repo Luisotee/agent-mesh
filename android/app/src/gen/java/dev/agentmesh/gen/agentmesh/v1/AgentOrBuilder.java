@@ -1099,4 +1099,28 @@ public interface AgentOrBuilder extends
    * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
    */
   int getTrialsCount();
+
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  java.lang.String getAskerRole();
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  com.google.protobuf.ByteString
+      getAskerRoleBytes();
 }

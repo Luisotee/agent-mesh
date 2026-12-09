@@ -18,10 +18,18 @@ step() { printf '\n== %s\n' "$*"; }
 
 source "$repo/scripts/gate-scope.sh"
 gate_skip_unless_needed daemon # a change that cannot break this part ends here, at once
+
+# Scratch dirs of the gate's own, removed when it ends (also on a TERM or an INT: bash runs the EXIT trap for those):
+# TMPDIR and GOTMPDIR on disk under the caller's TMPDIR (else /var/tmp), not on the shared /tmp tmpfs, and a short one
+# in /tmp for unix socket paths (shortdir follows MESH_TEST_SHORT_TMP). A killed gate leaves nothing behind.
+scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/mesh-check-daemon.XXXXXX")
+short=$(mktemp -d /tmp/mesh-check-short.XXXXXX)
+export TMPDIR="$scratch/tmp" GOTMPDIR="$scratch/gotmp" MESH_TEST_SHORT_TMP="$short"
+mkdir -p "$TMPDIR" "$GOTMPDIR"
+trap 'rm -rf "$scratch" "$short"' EXIT
+
 source "$repo/scripts/gate-record.sh"
 gate_record_begin daemon # the done marker and, after a pass, the record (scripts/gate-record.sh)
-
-
 
 step "buf lint"
 (cd "$repo/proto" && buf lint)
