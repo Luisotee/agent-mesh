@@ -180,7 +180,7 @@ func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers
 		}
 		return true
 	}
-	if len(tiers) == 0 || hasTiers(kind) {
+	if hasTiers(kind) {
 		return kind
 	}
 	for _, k := range settings.AgentKinds {
