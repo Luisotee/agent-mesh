@@ -165,7 +165,7 @@ class RecordingApi : MeshApi {
         return dev.agentmesh.gen.agentmesh.v1.PendingPermission.newBuilder().setId(id).build()
     }
 
-    override suspend fun approveAgent(agent: String): Message {
+    override suspend fun approveAgent(agent: String, tier: String, kind: String): Message {
         approved += agent
         return message("approved-${approved.size}", from = "me", to = agent, type = MessageType.MESSAGE_TYPE_ANSWER, body = "approved", at = 90_000L + approved.size)
     }

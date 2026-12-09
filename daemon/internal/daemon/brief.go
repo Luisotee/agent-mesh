@@ -435,7 +435,7 @@ func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []
 	}
 	out := []string{"current picks (`mesh route`; empty/held models are skipped):"}
 	for _, x := range rows {
-		m := &v1.RouteModelRequest{Job: x.job, Tier: x.tier, Size: x.size}
+		m := &v1.RouteModelRequest{Job: x.job, Tier: x.tier, Size: x.size, Repo: repo}
 		p, err := d.routePick(ctx, r, m, x.job, runID, repo, lean)
 		if err != nil {
 			out = append(out, "  "+x.label+": none ("+lineOf(err.Error())+")")

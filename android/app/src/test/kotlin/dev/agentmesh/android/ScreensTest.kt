@@ -47,7 +47,7 @@ private object Silent : MeshApi {
     override suspend fun listAgentCommands(agent: String): dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse = error("unused")
     override suspend fun getPromptSuggestion(agent: String): String = error("unused")
     override suspend fun addAttachment(agent: String, name: String, data: ByteArray): String = error("unused")
-    override suspend fun approveAgent(agent: String): dev.agentmesh.gen.agentmesh.v1.Message = error("unused")
+    override suspend fun approveAgent(agent: String, tier: String, kind: String): dev.agentmesh.gen.agentmesh.v1.Message = error("unused")
     override suspend fun openTerminal(agent: String, input: Boolean): String = error("unused")
     override suspend fun openShellTerminal(shell: String, input: Boolean): String = error("unused")
     override suspend fun openShell(repo: String, group: String): dev.agentmesh.gen.agentmesh.v1.Shell = error("unused")
