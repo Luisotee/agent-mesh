@@ -29,6 +29,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import dev.agentmesh.android.derive.settingsSections
+import dev.agentmesh.android.ui.motionItem
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,12 +57,14 @@ fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowl
     // A key chord (`app.keys.*`) is for a keyboard, and the host's own device edits it there: a phone has none to press.
     val shown = remember(state.settings) { state.settings.values.filter { !isShortcut(it) } }
     val hidden = state.settings.size - shown.size
-    val groups = remember(shown) { shown.sortedBy { it.key }.groupBy { groupOf(it.key) }.toSortedMap() }
+    val sections = remember(shown) { settingsSections(shown) }
+    // The groups whose advanced settings are open.
+    var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var editing by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
         TopAppBar(title = { Text("${runtime.host?.name ?: "Host"} settings") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
     }) { pad ->
-        if (groups.isEmpty()) {
+        if (sections.isEmpty()) {
             Text("The host's settings load once it is connected.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(Modifier.inScaffold(pad).fillMaxSize()) {
@@ -75,9 +80,21 @@ fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowl
                         Text("Your servers and notes agents are told of, and the secrets they may use but never read.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                groups.forEach { (group, list) ->
+                sections.forEach { (group, listed, advanced) ->
                     item(key = "g:$group") { SectionHeader(group) }
-                    items(list, key = { it.key }) { s -> SettingRow(s) { editing = s.key } }
+                    items(listed, key = { it.key }) { s -> SettingRow(s, motionItem()) { editing = s.key } }
+                    if (advanced.isNotEmpty()) {
+                        val open = group in unfolded
+                        item(key = "a:$group") {
+                            Text(
+                                "Advanced (${advanced.size}) ${if (open) "▾" else "▸"}",
+                                motionItem().fillMaxWidth().clickable { unfolded = if (open) unfolded - group else unfolded + group }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp).testTag("advanced-$group"),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (open) items(advanced, key = { it.key }) { s -> SettingRow(s, motionItem()) { editing = s.key } }
+                    }
                 }
                 if (hidden > 0) item(key = "hidden-keys") {
                     Text(
@@ -104,8 +121,8 @@ private fun valueText(s: Setting): String {
 }
 
 @Composable
-private fun SettingRow(s: Setting, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+private fun SettingRow(s: Setting, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(labelOf(s), style = MaterialTheme.typography.bodyMedium)
         Text(s.schema.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
