@@ -133,6 +133,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Ask.context":                              "What the answers file says before the question: the peers' groups' `about`.",
 	"agentmesh.v1.Ask.deadline":                             "After it, members still pending are settled as not answered.",
 	"agentmesh.v1.Ask.pr":                                   "A review: the pull request's URL and number, its repo (the checkout's top level), the commit under review and, for a re-review, the commit the last review covered.",
+	"agentmesh.v1.Ask.queued_request":                       "A queued round's request (an encoded AskRequest), kept until the round has started.",
 	"agentmesh.v1.Ask.relay_step":                           "A relay for a risky PR (AskRequest.relay): which step this is (1 to 3), and the first step's ask. Relay steps are not counted as rounds.",
 	"agentmesh.v1.Ask.round":                                "Which round of this PR this is (1 for the first), counted across runs.",
 	"agentmesh.v1.Ask.security":                             "A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`. It is no round of the PR's (it uses none of `review.rounds.<size>`), and the PR's outcome line stays NEEDS YOU until its findings are judged.",
