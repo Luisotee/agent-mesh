@@ -535,6 +535,9 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					for _, h := range held {
 						notes = append(notes, fmt.Sprintf("%s: slot %d takes %s", h, i+1, e))
 					}
+					if p.note != "" {
+						notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, p.note))
+					}
 					break
 				}
 			}
@@ -584,10 +587,16 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				if p, ok, _ := entry(e); ok {
 					add(p)
+					if p.note != "" {
+						notes = append(notes, p.note)
+					}
 				}
 			default:
 				if p, ok, _ := entry(e); ok {
 					add(p)
+					if p.note != "" {
+						notes = append(notes, p.note)
+					}
 				}
 			}
 		}
