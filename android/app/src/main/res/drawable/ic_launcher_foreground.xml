@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The desktop mark's three linked nodes (desktop/scripts/make-icons.mjs, a 64-unit drawing: nodes at 20,40 / 44,40 /
-     32,18 of radius 6, links 4 wide), scaled 1.5 about the centre of the 108 dp canvas so all of it sits inside the
-     adaptive icon's safe zone (the middle 66 dp). Also the monochrome layer of the themed icon (only its alpha is used). -->
+     32,18 of radius 6, links 4 wide), scaled 1.5 and moved by 6 so the drawing is centred in the 108 dp canvas and all of it sits
+     inside the adaptive icon's safe zone (the middle 66 dp). Also the monochrome layer of the themed icon (only its alpha is used). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
