@@ -12594,7 +12594,7 @@ type ProjectPullRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Number int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
 	Title  string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+	// The PR's head as `base` of SpawnAgent takes it: `origin/<branch>` of the repo's remote, or for a PR from a fork
 	// (`cross_repository`) `refs/pull/<n>/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
 	// whose head could not be fetched.
 	HeadRef string `protobuf:"bytes,3,opt,name=head_ref,json=headRef,proto3" json:"head_ref,omitempty"`

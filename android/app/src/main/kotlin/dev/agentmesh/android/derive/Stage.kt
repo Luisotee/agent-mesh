@@ -44,7 +44,9 @@ class StageFacts(
 )
 
 fun stageOf(a: Agent, f: StageFacts): Stage? {
-    if (f.ask != null || (a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.needsInput > 0)) return Stage.Needs
+    // A dialog only the terminal answers is the user's too (the wait may be a read behind a state that moved on).
+    val dialog = f.wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG && (a.state == AgentState.AGENT_STATE_IDLE || a.state == AgentState.AGENT_STATE_STARTING)
+    if (f.ask != null || dialog || (a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.needsInput > 0)) return Stage.Needs
     if (a.state == AgentState.AGENT_STATE_ERROR || f.report?.type == MessageType.MESSAGE_TYPE_FAILED) return Stage.Failed
     val busy = a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING
     if (f.report?.type == MessageType.MESSAGE_TYPE_DONE && !busy) return Stage.Done
@@ -62,7 +64,7 @@ private fun firstLine(s: String) = s.lineSequence().firstOrNull { it.isNotBlank(
 
 /** A few words on what the stage means for this agent, shown after the word: the tool in hand, what the user owes, what runs. */
 fun stageNote(stage: Stage?, a: Agent, f: StageFacts): String = when (stage) {
-    Stage.Needs -> when (f.ask?.kind) {
+    Stage.Needs -> if (f.ask == null && f.wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG) "at a dialog in its terminal" else when (f.ask?.kind) {
         WaitingKind.Plan -> "plan waiting for approval"
         WaitingKind.Question -> "question waiting"
         else -> if (f.ask != null && !f.ask.atCliPrompt()) firstLine(f.ask.detail) else a.stateDetail.ifEmpty { "stopped at a prompt" }
