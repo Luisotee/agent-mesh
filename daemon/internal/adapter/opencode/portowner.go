@@ -24,11 +24,14 @@ func waitPortOwned(ctx context.Context, port, pgid int) error {
 	tick := time.NewTicker(25 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		inode, err := listenInode(port)
+		inode, uid, err := listenInode(port)
 		if err != nil {
 			return nil // /proc was readable a moment ago: trust the port rather than fail a listing on it
 		}
 		if inode != "" {
+			if uid != os.Getuid() { // /proc may hide another user's descriptors: the socket's own uid can't be hidden
+				return errPortForeign
+			}
 			found, mine, err := inodeHolder(inode, pgid)
 			if err != nil {
 				return nil
@@ -48,11 +51,11 @@ func waitPortOwned(ctx context.Context, port, pgid int) error {
 	}
 }
 
-// listenInode is the inode of the LISTEN socket on 127.0.0.1:port, "" when none is listening yet.
-func listenInode(port int) (string, error) {
+// listenInode is the inode and owner uid of the LISTEN socket on 127.0.0.1:port, "" when none is listening yet.
+func listenInode(port int) (string, int, error) {
 	b, err := os.ReadFile("/proc/net/tcp")
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	want := fmt.Sprintf("0100007F:%04X", port)
 	for _, line := range strings.Split(string(b), "\n")[1:] {
@@ -60,9 +63,13 @@ func listenInode(port int) (string, error) {
 		if len(f) < 10 || f[1] != want || f[3] != "0A" {
 			continue
 		}
-		return f[9], nil
+		uid, err := strconv.Atoi(f[7])
+		if err != nil {
+			return "", 0, err
+		}
+		return f[9], uid, nil
 	}
-	return "", nil
+	return "", 0, nil
 }
 
 // inodeHolder finds the processes with a descriptor on the socket inode: whether one has it at all, and whether one
