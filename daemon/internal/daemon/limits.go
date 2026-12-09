@@ -91,8 +91,13 @@ const limitHoldMax = 8 * 24 * time.Hour
 // limitUntil is when a reported limit ends: the reset time it named (Claude), else its relative reset (agy's
 // "Resets in 1h2m3s"), else `hold` after it was reported.
 func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) time.Time {
+	// A reset time already past belongs to an earlier window (the CLI repeated an old line, or the report arrived
+	// after its reset): it is no reset for this report, so fall through to the relative reset or the hold instead of
+	// writing a hold that is already over (settle would wake "limit reset" at once, #442).
 	if rl.ResetAt != nil {
-		return rl.ResetAt.AsTime()
+		if t := rl.ResetAt.AsTime(); t.After(at) {
+			return t
+		}
 	}
 	if rl.ResetIn != "" {
 		if d, err := time.ParseDuration(rl.ResetIn); err == nil && d > 0 {
@@ -109,7 +114,11 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 // now. A longer real limit is held again when the CLI meets it again.
 func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited, at time.Time) error {
 	until := limitUntil(rl, at, d.holdTime(tx.Reader))
-	if most := d.now().Add(limitHoldMax); until.After(most) {
+	now := d.now()
+	if !until.After(now) {
+		return nil // nothing to hold: the reset it named is already past
+	}
+	if most := now.Add(limitHoldMax); until.After(most) {
 		until = most
 	}
 	if goModel(a.Kind, a.Model) {
@@ -668,7 +677,41 @@ func limitDetail(a *v1.Agent) string {
 func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) (string, error) {
 	tier := phaseRoute(a)
 	if tier == "" {
-		return "", nil
+		// A role-path asker (no tier: `roles.asker.*` or `roles.understand.*`) walks its role's chain, so a free
+		// model that is spent falls to the next of the same CLI (its Go DeepSeek), then agy, then Claude on a fresh
+		// ask. A reviewer and a worker always have a tier; a named-model asker has no chain.
+		if a.Role != v1.AgentRole_AGENT_ROLE_ASKER {
+			return "", nil
+		}
+		role := a.AskerRole
+		if role == "" {
+			role = "asker"
+		}
+		chain, serr := d.settingStrings(r, "roles."+role+"."+a.Kind+".model")
+		if serr != nil || len(chain) == 0 {
+			return "", nil
+		}
+		chain = d.expandChain(a.Kind, chain)
+		if off := d.freeOffAgent(r, a); off != "" {
+			kept, derr := d.dropFree(a.Repo, off, chain)
+			if derr != nil {
+				return "", nil
+			}
+			chain = kept
+		}
+		if len(chain) == 0 {
+			return "", nil
+		}
+		if effort == "" {
+			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
+		}
+		i := index(chain, model)
+		if i < 0 {
+			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
+			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
+			return "", nil
+		}
+		return d.nextFree(r, a.Kind, effort, chain, i, false), nil
 	}
 	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
 	if err != nil {

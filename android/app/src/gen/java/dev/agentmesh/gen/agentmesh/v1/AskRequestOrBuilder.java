@@ -405,7 +405,8 @@ public interface AskRequestOrBuilder extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+   * Hydrogen, then Claude, `roles.understand`).
    * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
    * </pre>
    *
@@ -416,7 +417,8 @@ public interface AskRequestOrBuilder extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+   * Hydrogen, then Claude, `roles.understand`).
    * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
    * </pre>
    *
@@ -447,4 +449,26 @@ public interface AskRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunBytes();
+
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @return The why.
+   */
+  java.lang.String getWhy();
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  com.google.protobuf.ByteString
+      getWhyBytes();
 }

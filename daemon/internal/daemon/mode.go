@@ -135,12 +135,14 @@ func modeSlot(mode string, chain []string) []string {
 
 // modeGuidance is what each mode means for the root's own tier and effort picks (ORCHESTRATE, "Tiers"), told in its brief.
 var modeGuidance = map[string]string{
-	modeBudget: "keep the cheap models first: well-scoped plans and execution on DeepSeek on Go, Sonnet `high` for open design, Opus only " +
-		"with a reason, and on a close call take the cheaper tier and raise it (`mesh switch --effort`, then `--tier`) when the work shows it needs " +
-		"more; planning, risky work and a bug of unknown cause stay on `strong`. The daemon already puts free models first for lookups, " +
-		"caps reviews at mid and puts Claude last in the reviewer slots.",
+	modeBudget: "build on the cheapest paid model the host has (DeepSeek on Go here): well-scoped plans and execution go there, and free " +
+		"models never build. Sonnet `high` for open design, Opus only with a reason; on a close call take the cheaper tier and raise it " +
+		"(`mesh switch --effort`, then `--tier`) when the work shows it needs more. Planning, risky work and a bug of unknown cause stay on " +
+		"`strong`. agy's small quota is for research, reviews and askers. The daemon already puts free models first for lookups, then Go's " +
+		"DeepSeek, caps reviews at mid and puts Claude last in the reviewer slots.",
 	modeBalanced: "no lean either way: for each task, judge whether it needs a big model or a small one will do, and pick the tier and " +
-		"effort to fit.",
+		"effort to fit. The lead picks by merit: frontend and web work on Claude/Sonnet, backend and mechanical work on DeepSeek; the daemon's " +
+		"pick is a default, not a ceiling.",
 	modeQuality: "when a task could go either way, take the stronger tier or the higher effort: a redo costs more than the difference. " +
 		"Small tasks still don't run on `strong`. The daemon already takes reviews one tier up and puts Claude first in the reviewer slots.",
 }
@@ -321,14 +323,20 @@ func (d *Daemon) writeProjectMode(tx *store.Tx, repo, mode string) error {
 // leanOf is the mode of a (mode, source) pair.
 func leanOf(mode, _ string) string { return mode }
 
-// budgetKinds is the role's CLIs in budget mode: a lookup asker runs on OpenCode (free models) only, so Claude and
-// Go-model quota are never spent on a question; an understanding asker tries agy first.
+// budgetKinds is the role's CLIs in budget mode: a lookup asker tries OpenCode first (its free models, then Go's
+// DeepSeek), then the rest; an understanding asker tries agy first, then Claude. The rest stay in the chain so an
+// ask falls back rather than fails once the cheaper CLIs are out.
 func budgetKinds(role string, kinds []string) []string {
 	switch role {
 	case "asker":
 		var out []string
 		for _, k := range kinds {
 			if k == opencode.Kind {
+				out = append(out, k)
+			}
+		}
+		for _, k := range kinds {
+			if k != opencode.Kind {
 				out = append(out, k)
 			}
 		}
