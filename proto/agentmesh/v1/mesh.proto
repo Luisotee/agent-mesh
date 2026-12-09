@@ -3562,7 +3562,7 @@ message DiskRun {
 
 // One thing a housekeeping rule removes (or would) or keeps, with its size.
 message HousekeepingItem {
-  // The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+  // The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
   string rule = 1;
   string path = 2;
   int64 bytes = 3;

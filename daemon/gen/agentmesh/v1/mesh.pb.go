@@ -10189,7 +10189,7 @@ func (x *DiskRun) GetBytes() int64 {
 // One thing a housekeeping rule removes (or would) or keeps, with its size.
 type HousekeepingItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+	// The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
 	Rule  string `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
 	Path  string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Bytes int64  `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`

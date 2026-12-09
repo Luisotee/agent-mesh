@@ -5090,7 +5090,7 @@ export const DiskRunSchema: GenMessage<DiskRun> = /*@__PURE__*/
  */
 export type HousekeepingItem = Message<"agentmesh.v1.HousekeepingItem"> & {
   /**
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    *
    * @generated from field: string rule = 1;
    */

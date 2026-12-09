@@ -39,6 +39,7 @@ func (d *Daemon) housekeepingRules() []hkRule {
 	return []hkRule{
 		{"worktrees", d.hkWorktrees},
 		{"orphan_worktrees", d.hkOrphanWorktrees},
+		{"branches", d.hkBranches},
 		{"deps", d.hkDeps},
 		{"agent_dirs", d.hkAgentDirs},
 		{"run_files", d.hkRunFiles},

@@ -393,7 +393,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Host.unreachable":                         "The last ping failed: the host did not answer.",
 	"agentmesh.v1.Host.version":                             "The other daemon's version at the last ping, empty before one.",
 	"agentmesh.v1.HousekeepingItem.action":                  "\"remove\" (applied, or planned in a plan), \"convert\" (a peer's clone made blobless), \"run\" (a tool's own cleanup is run: `pnpm store prune`, a database vacuum), \"keep\" (not removed, with the reason).",
-	"agentmesh.v1.HousekeepingItem.rule":                    "The rule: \"worktrees\", \"orphan_worktrees\", \"deps\", \"agent_dirs\", \"run_files\", \"db_backups\", \"database\", \"peers\", \"peer_clones\", \"go_cache\", \"audit_cache\", \"pnpm\", \"gradle\", \"journal\", \"legacy\".",
+	"agentmesh.v1.HousekeepingItem.rule":                    "The rule: \"worktrees\", \"orphan_worktrees\", \"branches\", \"deps\", \"agent_dirs\", \"run_files\", \"db_backups\", \"database\", \"peers\", \"peer_clones\", \"go_cache\", \"audit_cache\", \"pnpm\", \"gradle\", \"journal\", \"legacy\".",
 	"agentmesh.v1.IgnoredEntry.bytes":                       "Bytes in it (files only), counted up to a limit.",
 	"agentmesh.v1.IgnoredEntry.partial":                     "The count stopped at the limit: there is more.",
 	"agentmesh.v1.ImportPeersRequest.from":                  "bin/mesh's peers.json; default `~/.local/state/agent-mesh/peers.json`. It is only read.",
