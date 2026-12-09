@@ -837,7 +837,8 @@ type AskRequest struct {
 	// the tier class, as a named tier does. A round (`reviewers`) is refused one: it picks its own kinds.
 	Profile string `protobuf:"bytes,20,opt,name=profile,proto3" json:"profile,omitempty"`
 	// The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-	// models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+	// models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+	// Hydrogen, then Claude, `roles.understand`).
 	// Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
 	Question string `protobuf:"bytes,21,opt,name=question,proto3" json:"question,omitempty"`
 	// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes

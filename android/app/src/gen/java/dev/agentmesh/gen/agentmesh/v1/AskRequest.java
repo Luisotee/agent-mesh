@@ -1375,7 +1375,8 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+   * Hydrogen, then Claude, `roles.understand`).
    * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
    * </pre>
    *
@@ -1389,7 +1390,8 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+   * Hydrogen, then Claude, `roles.understand`).
    * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
    * </pre>
    *
@@ -1404,7 +1406,8 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+   * Hydrogen, then Claude, `roles.understand`).
    * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
    * </pre>
    *
@@ -1420,7 +1423,8 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+   * Hydrogen, then Claude, `roles.understand`).
    * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
    * </pre>
    *
@@ -1433,7 +1437,8 @@ public  final class AskRequest extends
   /**
    * <pre>
    * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-   * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+   * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+   * Hydrogen, then Claude, `roles.understand`).
    * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
    * </pre>
    *
@@ -3063,7 +3068,8 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+     * Hydrogen, then Claude, `roles.understand`).
      * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
      * </pre>
      *
@@ -3077,7 +3083,8 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+     * Hydrogen, then Claude, `roles.understand`).
      * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
      * </pre>
      *
@@ -3092,7 +3099,8 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+     * Hydrogen, then Claude, `roles.understand`).
      * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
      * </pre>
      *
@@ -3109,7 +3117,8 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+     * Hydrogen, then Claude, `roles.understand`).
      * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
      * </pre>
      *
@@ -3124,7 +3133,8 @@ public  final class AskRequest extends
     /**
      * <pre>
      * The kind of question a fresh asker answers: `lookup` (the default: where something is, what it does; the free
-     * models first, `roles.asker`) or `understand` (how or why code works: Claude, then agy, `roles.understand`).
+     * models first, then Go's DeepSeek, agy and Claude, `roles.asker`) or `understand` (how or why code works: agy's
+     * Hydrogen, then Claude, `roles.understand`).
      * Only for a plain question or `peers` that names no tier, model or profile; refused on a review.
      * </pre>
      *
