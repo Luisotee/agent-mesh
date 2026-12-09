@@ -2089,7 +2089,8 @@ service MeshService {
 
   // What every idle agent waits on, in one call (`GetAgentProgress.wait` for each, sharing the reads): the apps' sidebar,
   // dock and tree word an idle agent by it, and count one on its own background job or declared wait as live. Only
-  // agents that are idle now (not archived); a root reads its own run's unless it names another.
+  // agents that are idle now (not archived), and a starting one stopped at a dialog; a root reads its own run's unless it
+  // names another.
   rpc ListAgentWaits(ListAgentWaitsRequest) returns (ListAgentWaitsResponse) {
     option (action) = {
       actors: [
@@ -2602,8 +2603,8 @@ message AgentWaitRow {
   AgentWait wait = 2;
 }
 
-// What an idle agent waits on, first match wins: a background command it started, a wait it declared, an answer to its
-// question or plan, nothing (it reported), or a message.
+// What an idle agent waits on, first match wins: a background command it started, a dialog on its screen, a wait it
+// declared, an answer to its question or plan, nothing (it reported), or a message.
 enum AgentWaitKind {
   AGENT_WAIT_KIND_UNSPECIFIED = 0;
   // A Claude background command is running; `detail` is its command line.
@@ -2616,6 +2617,9 @@ enum AgentWaitKind {
   AGENT_WAIT_KIND_REPORTED = 4;
   // Idle with nothing owed: it waits for a message. `from` is who would send one: its parent, or `user` for a root.
   AGENT_WAIT_KIND_MESSAGE = 5;
+  // Its terminal shows no input box: a dialog, a picker or a login the chat can't answer (Claude only). Also reported for
+  // an agent still starting.
+  AGENT_WAIT_KIND_DIALOG = 6;
 }
 
 message AgentWait {
