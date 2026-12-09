@@ -112,7 +112,7 @@ export function DraftView({ host, draftId }: { host: HostRuntime; draftId: strin
               value={inForce}
               disabled={busy}
               remember={draft.repo ? { on: remember, set: setRemember } : undefined}
-              base={draft.repo && !draft.group ? { value: base, set: setBase } : undefined}
+              base={draft.repo && !draft.group ? { host, repo: draft.repo, value: base, set: setBase } : undefined}
               note="They apply to this agent when it starts."
               onApply={(args) => setLaunch(args)}
             />
