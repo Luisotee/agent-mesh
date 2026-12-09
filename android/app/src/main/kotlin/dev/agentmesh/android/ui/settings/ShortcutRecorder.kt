@@ -63,7 +63,10 @@ fun ShortcutRecorder(value: String, bare: Boolean, taken: (String) -> String?, o
                 .focusRequester(focus).onFocusChanged { focused = it.isFocused }
                 .onPreviewKeyEvent { e ->
                     // A key no chord names (Back, a volume key, a modifier on its own) is left to do what it does.
-                    val key = chordKey(e.key.nativeKeyCode) ?: return@onPreviewKeyEvent false
+                    val named = chordKey(e.key.nativeKeyCode) ?: return@onPreviewKeyEvent false
+                    // A key that types "+" (Shift+= on a US layout) is "Plus", as the desktop writes it.
+                    val typed = e.nativeKeyEvent.getUnicodeChar(if (e.isShiftPressed) android.view.KeyEvent.META_SHIFT_ON else 0)
+                    val key = if (typed == '+'.code) "Plus" else named
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true
                     val plain = !e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed && !e.isMetaPressed
                     val chord = chordText(key, e.isCtrlPressed, e.isAltPressed, e.isShiftPressed, e.isMetaPressed)
