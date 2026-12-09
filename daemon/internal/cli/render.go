@@ -301,6 +301,23 @@ func renderUsage(m proto.Message, w io.Writer) {
 		}
 	}
 	if len(u.Holds) > 0 {
+		held := make(map[string]bool, len(u.Held))
+		for _, h := range u.Held {
+			held[h] = true
+		}
+		// `held` lists opencode's holds and Claude's canary ones only; a device can lift any of them, so the rest
+		// are named here rather than left without a line of their own.
+		extra := false
+		for _, h := range u.Holds {
+			if h.About == "" || held[h.About] {
+				continue
+			}
+			if !extra {
+				fmt.Fprintln(w)
+				extra = true
+			}
+			fmt.Fprintln(w, "held at a limit: "+h.About)
+		}
 		fmt.Fprintln(w, "\nlift a hold before its reset with: mesh clear-hold --kind <kind> --model <model> (a device; an agent cannot)")
 	}
 	if u.Unit != "" {
