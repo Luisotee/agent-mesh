@@ -1340,6 +1340,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
+   *  its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
+   */
+  override suspend fun clearModelHold(request: ClearModelHoldRequest, headers: Headers): ResponseMessage<ClearModelHoldResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ClearModelHold",
+      dev.agentmesh.gen.agentmesh.v1.ClearModelHoldRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ClearModelHoldResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
    */
   override suspend fun setMode(request: SetModeRequest, headers: Headers): ResponseMessage<SetModeResponse> = client.unary(
