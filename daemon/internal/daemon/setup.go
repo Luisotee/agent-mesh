@@ -81,11 +81,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	kind := req.Msg.Kind
 	if kind == "" {
 		for _, k := range setupKinds {
-			// A binary that runs, not just an adapter: installed() trusts claude and agy without looking.
-			if _, err := d.rt.adapters.Get(k); err != nil {
-				continue
-			}
-			if _, ok := d.cliBinary(k); ok {
+			if d.installed(k) {
 				kind = k
 				break
 			}
