@@ -14,6 +14,7 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { messageTime, messagesOf, statusSentence } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { TranscriptEntry } from '@/gen/agentmesh/v1/chat_pb'
+import { AgentWaitKind } from '@/gen/agentmesh/v1/mesh_pb'
 import type { QueuedPrompt } from '@/gen/agentmesh/v1/types_pb'
 import { isMac, matches, parseChord } from '@/keys'
 import { chatKeys, sendNowEffect, sendNowKinds } from '@/prefs'
@@ -376,6 +377,14 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
       {dragging && dropper.current?.allowed && (
         <div role="status" aria-label="Drop files" className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-md border-2 border-dashed border-identity bg-surface/80 text-sm font-medium">
           Drop files to attach
+        </div>
+      )}
+      {wait?.kind === AgentWaitKind.DIALOG && (
+        <div role="status" className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs">
+          <span className="min-w-0 flex-1">{agent.name} is stopped at a dialog in its terminal that the chat can't answer.</span>
+          <Button size="sm" onClick={() => (onTerminal ? onTerminal() : app.selectAgent(host.info.id, agentId, 'terminal'))}>
+            Open the terminal
+          </Button>
         </div>
       )}
       <div className="relative flex min-h-0 flex-1 flex-col">

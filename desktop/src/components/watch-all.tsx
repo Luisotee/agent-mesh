@@ -8,6 +8,7 @@ import { bucketOf, waitingIds } from '@/buckets'
 import { useApp, useAppState, useHostState } from '@/context'
 import { dockTiles, sameTile, type Tile } from '@/dock'
 import { joinWaiting } from '@/derive'
+import { AgentWaitKind } from '@/gen/agentmesh/v1/mesh_pb'
 import { AgentState } from '@/gen/agentmesh/v1/types_pb'
 import { useHostViews, useNow, useWorkersBusy } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -135,7 +136,7 @@ const GridTile = memo(function GridTile({ tile, host, many }: { tile: Tile; host
         <button
           type="button"
           aria-label={`Open ${a.name}`}
-          onClick={() => app.selectAgent(tile.hostId, a.id, a.state === AgentState.NEEDS_INPUT && a.needsInput > 0 && !waiting.has(a.id) ? 'terminal' : bucket === 'needs' && waiting.has(a.id) ? 'chat' : undefined)}
+          onClick={() => app.selectAgent(tile.hostId, a.id, tile.wait?.kind === AgentWaitKind.DIALOG || (a.state === AgentState.NEEDS_INPUT && a.needsInput > 0 && !waiting.has(a.id)) ? 'terminal' : bucket === 'needs' && waiting.has(a.id) ? 'chat' : undefined)}
           className="absolute inset-0 outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
         />
         <div className="pointer-events-none flex min-h-0 flex-1 flex-col gap-1 p-3 [&_button]:pointer-events-auto">
