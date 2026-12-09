@@ -247,4 +247,21 @@ public interface PullRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getHeadBytes();
+
+  /**
+   * <pre>
+   * The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+   * lines added plus removed, as of `head`. Both 0 while it has not been measured.
+   * </pre>
+   *
+   * <code>int32 hand_files = 16 [json_name = "handFiles"];</code>
+   * @return The handFiles.
+   */
+  int getHandFiles();
+
+  /**
+   * <code>int32 hand_lines = 17 [json_name = "handLines"];</code>
+   * @return The handLines.
+   */
+  int getHandLines();
 }

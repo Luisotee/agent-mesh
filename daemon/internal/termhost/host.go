@@ -226,7 +226,8 @@ func (h *Host) interceptor() connect.Interceptor {
 	})
 }
 
-// hangUpAll ends every terminal when the host stops: SIGHUP to each process group, then the PTYs close.
+// hangUpAll ends every terminal when the host stops: SIGHUP to each process group and to the rest of its session (also
+// what an exited terminal left behind), then the PTYs close.
 func (h *Host) hangUpAll() {
 	h.mu.Lock()
 	terms := make([]*Terminal, 0, len(h.terms))
@@ -239,8 +240,19 @@ func (h *Host) hangUpAll() {
 		if !t.isExited() {
 			proc.SignalSession(t.pid, t.tty, syscall.SIGHUP)
 			proc.SignalGroup(t.pid, t.startTicks, t.tty, syscall.SIGHUP)
+		} else {
+			proc.SignalSessionMembers(t.pid, t.startTicks, syscall.SIGHUP)
 		}
 	}
+	var again sync.WaitGroup
+	for _, t := range terms {
+		again.Add(1)
+		go func() {
+			defer again.Done()
+			t.resignalSession(syscall.SIGHUP)
+		}()
+	}
+	again.Wait()
 	for _, t := range terms {
 		select {
 		case <-t.done:
@@ -363,6 +375,11 @@ func (h *Host) KillTerminal(_ context.Context, req *connect.Request[termv1.KillT
 			sig = syscall.SIGKILL
 		}
 		proc.SignalGroup(t.pid, t.startTicks, t.tty, sig)
+		// A session with no leader has no terminal, so the background jobs are told by the session id alone.
+		proc.SignalSessionMembers(t.pid, t.startTicks, sig)
+		if sig == syscall.SIGHUP {
+			go t.resignalSession(sig)
+		}
 		return connect.NewResponse(&termv1.KillTerminalResponse{}), nil
 	}
 	if sig == 0 {

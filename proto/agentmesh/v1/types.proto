@@ -254,6 +254,8 @@ message Agent {
   // `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
   // reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
   string asker_role = 62;
+  // The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
+  int32 items = 63;
 }
 
 // One arm of a measurement an agent is in.

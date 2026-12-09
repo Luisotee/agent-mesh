@@ -54,7 +54,11 @@ type PullRequest struct {
 	FeedbackResumes int32 `protobuf:"varint,14,opt,name=feedback_resumes,json=feedbackResumes,proto3" json:"feedback_resumes,omitempty"`
 	// The PR's head commit as GitHub last said (headRefOid); empty until a read gave it. A worker's `done` compares it
 	// with the head its last review round covered (the "commits after the last reviewed head" of its outcome line).
-	Head          string `protobuf:"bytes,15,opt,name=head,proto3" json:"head,omitempty"`
+	Head string `protobuf:"bytes,15,opt,name=head,proto3" json:"head,omitempty"`
+	// The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+	// lines added plus removed, as of `head`. Both 0 while it has not been measured.
+	HandFiles     int32 `protobuf:"varint,16,opt,name=hand_files,json=handFiles,proto3" json:"hand_files,omitempty"`
+	HandLines     int32 `protobuf:"varint,17,opt,name=hand_lines,json=handLines,proto3" json:"hand_lines,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -192,6 +196,20 @@ func (x *PullRequest) GetHead() string {
 		return x.Head
 	}
 	return ""
+}
+
+func (x *PullRequest) GetHandFiles() int32 {
+	if x != nil {
+		return x.HandFiles
+	}
+	return 0
+}
+
+func (x *PullRequest) GetHandLines() int32 {
+	if x != nil {
+		return x.HandLines
+	}
+	return 0
 }
 
 // WorkEvidence is what a worker's branch and worktree show of its work, for a worker with no PR.
@@ -563,7 +581,7 @@ var File_agentmesh_v1_pr_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_pr_proto_rawDesc = "" +
 	"\n" +
-	"\x15agentmesh/v1/pr.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd5\x03\n" +
+	"\x15agentmesh/v1/pr.proto\x12\fagentmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x93\x04\n" +
 	"\vPullRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x16\n" +
@@ -581,7 +599,11 @@ const file_agentmesh_v1_pr_proto_rawDesc = "" +
 	"\x0ffeedback_cursor\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x0efeedbackCursor\x12!\n" +
 	"\ffailing_head\x18\r \x01(\tR\vfailingHead\x12)\n" +
 	"\x10feedback_resumes\x18\x0e \x01(\x05R\x0ffeedbackResumes\x12\x12\n" +
-	"\x04head\x18\x0f \x01(\tR\x04head\"\xb3\x01\n" +
+	"\x04head\x18\x0f \x01(\tR\x04head\x12\x1d\n" +
+	"\n" +
+	"hand_files\x18\x10 \x01(\x05R\thandFiles\x12\x1d\n" +
+	"\n" +
+	"hand_lines\x18\x11 \x01(\x05R\thandLines\"\xb3\x01\n" +
 	"\fWorkEvidence\x12\x18\n" +
 	"\acommits\x18\x01 \x01(\x05R\acommits\x12\x1f\n" +
 	"\vhas_commits\x18\x02 \x01(\bR\n" +

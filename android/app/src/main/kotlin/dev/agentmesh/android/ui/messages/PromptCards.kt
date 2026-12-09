@@ -216,6 +216,7 @@ private fun PlanCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
                     FilterChip(mode == "", { mode = "" }, label = { Text("keep the mode") }, enabled = !off)
                     FilterChip(mode == "default", { mode = "default" }, label = { Text("then ask before each edit") }, enabled = !off)
                     FilterChip(mode == "acceptEdits", { mode = "acceptEdits" }, label = { Text("then accept edits") }, enabled = !off, modifier = Modifier.testTag("plan-mode-accept"))
+                    FilterChip(mode == "auto", { mode = "auto" }, label = { Text("then use auto mode") }, enabled = !off)
                     OutlinedButton(onClick = { changing = true }, enabled = !off, modifier = Modifier.testTag("plan-changes")) { Text("Ask for changes…") }
                 }
             }

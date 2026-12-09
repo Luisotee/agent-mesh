@@ -618,7 +618,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "review.tier.large", Label: "Reviewer tier, large PR", Group: GroupReviews, Type: String, Default: "mid", Choices: []string{"light", "mid", "strong"},
 			Summary: "the tier the reviewers of a large PR run on when the round names none (a worker's own round): risk, not size, buys `strong` (a risky PR's relay)"},
 		Leaf{Key: "review.wait_room", Label: "Wait for room to review", Group: GroupReviews, Advanced: true, Type: Seconds, Default: 300.0,
-			Summary: "seconds a review round waits, its `mesh ask` staying open, for room to start its first reviewer (the agent cap `caps.agents` or the memory floor) before it is refused as before; a quota is not waited for; 0 refuses at once"},
+			Summary: "seconds a review round waits for room to start its first reviewer (the agent cap `caps.agents` or the memory floor): an agent's round is queued and started when room frees, or after this anyway; a relay step and a device's round wait inside the request; a quota is not waited for; 0 never waits"},
 		Leaf{Key: "review.rounds.small", Label: "Review rounds, small PR", Group: GroupReviews, Type: Int, Default: 1.0,
 			Summary: "review rounds a small PR gets at most (a ceiling, not a quota)"},
 		Leaf{Key: "review.rounds.large", Label: "Review rounds, large PR", Group: GroupReviews, Type: Int, Default: 1.0,

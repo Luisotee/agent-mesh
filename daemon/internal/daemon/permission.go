@@ -98,6 +98,30 @@ func (t *permTable) hasFor(agentID string) bool {
 	return false
 }
 
+// asks is what an agent's newest held card asks, for a notification's body: a tool and its command or path (never a
+// file's text), a question's own words, or a plan. Empty with no card held.
+func (t *permTable) asks(agentID string) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var p *pendingPermission
+	for _, c := range t.pending {
+		if c.AgentId == agentID && !c.daemonHeld && (p == nil || c.Since.AsTime().After(p.Since.AsTime())) {
+			p = c
+		}
+	}
+	switch {
+	case p == nil:
+		return ""
+	case p.Kind == v1.PermissionKind_PERMISSION_KIND_PLAN:
+		return "It has a plan to approve."
+	case p.Kind == v1.PermissionKind_PERMISSION_KIND_QUESTION && len(p.Questions) > 0:
+		return notice.Brief(p.Questions[0].Question)
+	case p.Summary != "":
+		return notice.Line(p.Tool + ": " + p.Summary)
+	}
+	return notice.Brief("It asks to use " + p.Tool + ".")
+}
+
 // heldForParent reports whether an agent has a prompt held for its parent: the parent's to answer, not yet the user's.
 func (t *permTable) heldForParent(agentID string) bool {
 	t.mu.Lock()

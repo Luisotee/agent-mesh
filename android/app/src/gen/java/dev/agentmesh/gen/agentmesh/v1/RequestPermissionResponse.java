@@ -279,7 +279,7 @@ java.lang.String defaultValue) {
   private java.lang.String mode_;
   /**
    * <pre>
-   * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+   * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
    * </pre>
    *
    * <code>string mode = 4 [json_name = "mode"];</code>
@@ -291,7 +291,7 @@ java.lang.String defaultValue) {
   }
   /**
    * <pre>
-   * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+   * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
    * </pre>
    *
    * <code>string mode = 4 [json_name = "mode"];</code>
@@ -304,7 +304,7 @@ java.lang.String defaultValue) {
   }
   /**
    * <pre>
-   * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+   * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
    * </pre>
    *
    * <code>string mode = 4 [json_name = "mode"];</code>
@@ -318,7 +318,7 @@ java.lang.String defaultValue) {
   }
   /**
    * <pre>
-   * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+   * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
    * </pre>
    *
    * <code>string mode = 4 [json_name = "mode"];</code>
@@ -329,7 +329,7 @@ java.lang.String defaultValue) {
   }
   /**
    * <pre>
-   * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+   * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
    * </pre>
    *
    * <code>string mode = 4 [json_name = "mode"];</code>
@@ -714,7 +714,7 @@ java.lang.String defaultValue) {
 
     /**
      * <pre>
-     * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+     * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
      * </pre>
      *
      * <code>string mode = 4 [json_name = "mode"];</code>
@@ -726,7 +726,7 @@ java.lang.String defaultValue) {
     }
     /**
      * <pre>
-     * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+     * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
      * </pre>
      *
      * <code>string mode = 4 [json_name = "mode"];</code>
@@ -739,7 +739,7 @@ java.lang.String defaultValue) {
     }
     /**
      * <pre>
-     * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+     * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
      * </pre>
      *
      * <code>string mode = 4 [json_name = "mode"];</code>
@@ -754,7 +754,7 @@ java.lang.String defaultValue) {
     }
     /**
      * <pre>
-     * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+     * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
      * </pre>
      *
      * <code>string mode = 4 [json_name = "mode"];</code>
@@ -767,7 +767,7 @@ java.lang.String defaultValue) {
     }
     /**
      * <pre>
-     * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+     * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
      * </pre>
      *
      * <code>string mode = 4 [json_name = "mode"];</code>

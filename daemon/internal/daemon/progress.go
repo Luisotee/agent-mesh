@@ -38,7 +38,7 @@ func (d *Daemon) GetAgentProgress(ctx context.Context, req *connect.Request[v1.G
 	if path == "" {
 		return connect.NewResponse(out), nil
 	}
-	p, err := claude.ReadProgress(path)
+	p, err := d.progress.Read(path)
 	if err != nil {
 		return connect.NewResponse(out), nil // no record yet: nothing to show
 	}
