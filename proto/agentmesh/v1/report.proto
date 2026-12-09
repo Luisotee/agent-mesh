@@ -149,6 +149,42 @@ message VerdictCostSummary {
   int64 by_author = 12;
   // The effort the reviewers ran at; rows are per kind, model, tier and effort.
   string effort = 13;
+  // The blocking findings the PR's author declined, whether or not the root judged them after.
+  int64 declined = 14;
+  // Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+  // declined blocking findings than the author's.
+  int64 overruled = 15;
+}
+
+// What the outcome lines of the workers' `done` reports said about their PRs' reviews (the newest per worker and PR).
+// One class of task: "first" (a worker's first), "direct" (a `Direct task`), "re-planned" (the agent sent a plan for
+// it) or "follow-up".
+message TaskCostSummary {
+  string class = 1;
+  int64 tasks = 2;
+  // Input, cache writes and output, as `total_tokens` counts them; the API-equivalent of the priced calls.
+  int64 tokens = 3;
+  int64 tokens_per_task = 4;
+  double usd = 5;
+}
+
+// A root's calls from one doorbell to the next, the user's own typing in between included, by the doorbell's sender:
+// an agent's name in a one-run report, its role over a window, "user", "mesh", or "before any doorbell".
+message WakeCostSummary {
+  string sender = 1;
+  int64 wakes = 2;
+  int64 tokens = 3;
+  int64 tokens_per_wake = 4;
+  double usd = 5;
+}
+
+message ReviewOutcomeSummary {
+  int64 settled = 1;
+  int64 needs_you = 2;
+  // Of `needs_you`: a blocking finding the author declined, or a PR with no round of the worker's own. A line may
+  // count in both.
+  int64 declined_blocking = 3;
+  int64 no_round = 4;
 }
 
 // One CLI's tokens in the measured span, and how far to trust them.
@@ -205,6 +241,10 @@ message GetCostResponse {
   // measured one (or the run asked for): one total row each, kept when the run's own lines went. They are not part of
   // `total_tokens` or any other row above: those read what the host still holds.
   repeated DeletedRunCost deleted_runs = 19;
+  ReviewOutcomeSummary review_outcomes = 20;
+  // The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+  repeated TaskCostSummary tasks = 21;
+  repeated WakeCostSummary wakes = 22;
 }
 
 // What a deleted run cost, measured just before it was deleted.

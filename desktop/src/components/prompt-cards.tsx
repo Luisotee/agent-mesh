@@ -196,6 +196,7 @@ function PlanCard({ host, prompt: p, readOnly }: { host: HostRuntime; prompt: Pe
             <option value="">then keep the current mode</option>
             <option value="default">then ask before each edit</option>
             <option value="acceptEdits">then accept edits</option>
+            <option value="auto">then use auto mode</option>
           </Select>
           <Button size="sm" variant="outline" disabled={off} onClick={() => setChanging(true)}>Ask for changes…</Button>
           {readOnly && <span className="text-xs text-muted-foreground">{READ_ONLY}</span>}

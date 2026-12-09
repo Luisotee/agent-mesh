@@ -329,4 +329,55 @@ public interface GetCostResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.DeletedRunCost deleted_runs = 19 [json_name = "deletedRuns"];</code>
    */
   int getDeletedRunsCount();
+
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   * @return Whether the reviewOutcomes field is set.
+   */
+  boolean hasReviewOutcomes();
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   * @return The reviewOutcomes.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary getReviewOutcomes();
+
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.TaskCostSummary> 
+      getTasksList();
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.TaskCostSummary getTasks(int index);
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  int getTasksCount();
+
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.WakeCostSummary> 
+      getWakesList();
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.WakeCostSummary getWakes(int index);
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  int getWakesCount();
 }

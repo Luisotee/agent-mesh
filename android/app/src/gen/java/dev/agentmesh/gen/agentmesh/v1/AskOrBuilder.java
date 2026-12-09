@@ -378,4 +378,14 @@ public interface AskOrBuilder extends
    * @return The security.
    */
   boolean getSecurity();
+
+  /**
+   * <pre>
+   * A queued round's request (an encoded AskRequest), kept until the round has started.
+   * </pre>
+   *
+   * <code>bytes queued_request = 28 [json_name = "queuedRequest"];</code>
+   * @return The queuedRequest.
+   */
+  com.google.protobuf.ByteString getQueuedRequest();
 }

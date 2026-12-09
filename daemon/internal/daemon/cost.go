@@ -472,6 +472,58 @@ type runWindow struct {
 	authored []authorRound
 	// askerVerdicts are the verdicts on askers' answers to plain questions (kind question asks), kept apart from a review's.
 	askerVerdicts []verdictRecord
+	// outcomes are the review outcome lines of the workers' `done` reports (reviewFooter).
+	outcomes []outcomeRecord
+}
+
+// outcomeRecord is one PR's outcome line in a worker's `done`.
+type outcomeRecord struct {
+	at   time.Time
+	key  string // the worker and the PR: the newest of a key counts
+	line string
+}
+
+// outcomeLines reads the outcome lines reviewFooter added to a `done` body.
+func outcomeLines(m *v1.Message, at time.Time) (out []outcomeRecord) {
+	for _, ln := range strings.Split(m.Body, "\n") {
+		rest, ok := strings.CutPrefix(ln, "[mesh reviews] PR #")
+		if !ok {
+			continue
+		}
+		pr, said, ok := strings.Cut(rest, ": ")
+		if ok && (strings.HasPrefix(said, "SETTLED") || strings.HasPrefix(said, "NEEDS YOU")) {
+			out = append(out, outcomeRecord{at: at, key: m.From.GetId() + " " + pr, line: said})
+		}
+	}
+	return out
+}
+
+// outcomeSummary counts the newest outcome line of each worker and PR; nil with none.
+func outcomeSummary(records []outcomeRecord) *v1.ReviewOutcomeSummary {
+	newest := map[string]outcomeRecord{}
+	for _, rec := range records {
+		if had, ok := newest[rec.key]; !ok || rec.at.After(had.at) {
+			newest[rec.key] = rec
+		}
+	}
+	if len(newest) == 0 {
+		return nil
+	}
+	out := &v1.ReviewOutcomeSummary{}
+	for _, rec := range newest {
+		if strings.HasPrefix(rec.line, "SETTLED") {
+			out.Settled++
+			continue
+		}
+		out.NeedsYou++
+		if strings.Contains(rec.line, "declined by the author") {
+			out.DeclinedBlocking++
+		}
+		if strings.Contains(rec.line, noRoundWord) {
+			out.NoRound++
+		}
+	}
+	return out
 }
 
 func phaseLabel(p v1.AgentPhase) string {
@@ -750,6 +802,13 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			}
 		}
 
+		var outcomes []outcomeRecord
+		for _, ev := range runEvents {
+			if m := ev.GetMessageSent().GetMessage(); m.GetType() == v1.MessageType_MESSAGE_TYPE_DONE {
+				outcomes = append(outcomes, outcomeLines(m, ev.Time.AsTime())...)
+			}
+		}
+
 		for _, ev := range runEvents {
 			ms := ev.GetMessageSent()
 			if ms == nil || ms.Message == nil || ms.Message.Type != v1.MessageType_MESSAGE_TYPE_TASK {
@@ -784,6 +843,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			verdicts:      verdicts,
 			authored:      authored,
 			askerVerdicts: askerVerdicts,
+			outcomes:      outcomes,
 		}
 		windows[run.Id] = w
 
@@ -1062,6 +1122,7 @@ type costTally struct {
 	clis          map[string]*tallyBucket
 	plans         map[planRoleKey]int64 // tokens by subscription and role (cost_plans.go)
 	priced        bool
+	work          *workTally                         // tasks and a root's wakes (cost_work.go), shared by the two tallies
 	goBare        map[string]bool                    // bare ids of the Go models a run ran: their calls are provider-priced
 	goPrice       func(model string) (goPrice, bool) // the OpenCode listing's price for a Go model
 }
@@ -1095,7 +1156,7 @@ func (ct *costTally) learnGo(segments map[string][]*costSegment) {
 	}
 }
 
-func (ct *costTally) add(session string, call costCall, kind string, ag agentKey, phase string, sub, cold, first bool, overrideModel, effort, profile, execProfile string) {
+func (ct *costTally) add(session string, call costCall, kind string, ag agentKey, phase string, sub, cold, first bool, overrideModel, effort, profile, execProfile string) (apiUSD float64) {
 	modelName := overrideModel
 	if modelName == "" {
 		modelName = call.model
@@ -1216,6 +1277,10 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 			b.firsts = append(b.firsts, ctx)
 		}
 	}
+	if ct.priced {
+		return usd // the API-equivalent; the other tally's dollars are what a provider billed
+	}
+	return 0
 }
 
 type placedCall struct {
@@ -1226,6 +1291,7 @@ type placedCall struct {
 	effort      string
 	profile     string
 	execProfile string
+	seg         *costSegment // nil outside any run
 }
 
 func tallySession(ct *costTally, session string, calls []costCall, sub bool, place func(costCall) *placedCall, since, until time.Time, seen map[string]bool) {
@@ -1255,7 +1321,10 @@ func tallySession(ct *costTally, session string, calls []costCall, sub bool, pla
 			continue
 		}
 		if p := place(call); p != nil {
-			ct.add(session, call, p.kind, p.agent, p.phase, sub, cold, i == 0 && !sub, p.model, p.effort, p.profile, p.execProfile)
+			usd := ct.add(session, call, p.kind, p.agent, p.phase, sub, cold, i == 0 && !sub, p.model, p.effort, p.profile, p.execProfile)
+			if ct.work != nil && p.seg != nil {
+				ct.work.add(p.seg, call.t, tokenTotal(call.input, call.w1, call.w5, call.output), usd)
+			}
 		}
 	}
 }
@@ -1510,6 +1579,8 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	tally := newCostTally(true)
 	tokenTally := newCostTally(false)
 	tally.goPrice, tokenTally.goPrice = d.openCodePrice, d.openCodePrice
+	work := newWorkTally(r, segments, runID, since)
+	tally.work, tokenTally.work = work, work
 	tally.learnGo(segments)
 	tokenTally.learnGo(segments)
 	reviewed := map[string]map[string]bool{}
@@ -1546,6 +1617,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 					effort = ""
 				}
 				return &placedCall{
+					seg:         seg,
 					kind:        seg.kind,
 					agent:       agentKey{run: seg.run, name: seg.name},
 					phase:       phaseAt(seg.marks, c.t),
@@ -1599,6 +1671,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
+						seg:         seg,
 						kind:        seg.kind,
 						agent:       agentKey{run: seg.run, name: seg.name},
 						phase:       phaseAt(seg.marks, c.t),
@@ -1659,6 +1732,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
+						seg:         seg,
 						kind:        seg.kind,
 						agent:       agentKey{run: seg.run, name: seg.name},
 						phase:       phaseAt(seg.marks, c.t),
@@ -1707,6 +1781,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
+						seg:         seg,
 						kind:        seg.kind,
 						agent:       agentKey{run: seg.run, name: seg.name},
 						phase:       phaseAt(seg.marks, c.t),
@@ -1728,6 +1803,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	var resets int32
 	reviewers := map[string]map[string]string{} // pr -> who -> kind
 	var verdicts, askerVerdicts []*v1.Verdict
+	var outcomes []outcomeRecord
 	var authored []authorRound // the rounds and verdicts of the window, each verdict as it is within it
 
 	for rid, w := range windows {
@@ -1750,6 +1826,11 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 		for _, vr := range w.verdicts {
 			if withinWindow(vr.at, since, until) {
 				verdicts = append(verdicts, vr.verdict)
+			}
+		}
+		for _, o := range w.outcomes {
+			if withinWindow(o.at, since, until) {
+				outcomes = append(outcomes, o)
 			}
 		}
 		for _, vr := range w.askerVerdicts {
@@ -1786,6 +1867,8 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	resp := buildCostReport(scope, tally, tokenTally, reviewed, resets, reviewers, verdicts)
 	resp.Authors = authorRows(authored)
+	resp.ReviewOutcomes = outcomeSummary(outcomes)
+	resp.Tasks, resp.Wakes = work.taskRows(), work.wakeRows()
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
 	if !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != "" {
 		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)
@@ -2212,6 +2295,14 @@ func verdictRows(verdicts []*v1.Verdict) []*v1.VerdictCostSummary {
 		row.Other += int64(v.Other)
 		row.Disagree += int64(v.Disagree)
 		row.Blocking += int64(v.Blocking)
+		if v.Judge == judgeAuthor {
+			row.Declined += int64(v.DeclinedBlocking)
+		} else if v.AuthorDeclinedBlocking > 0 {
+			row.Declined += int64(v.AuthorDeclinedBlocking)
+			if v.DeclinedBlocking < v.AuthorDeclinedBlocking {
+				row.Overruled++
+			}
+		}
 	}
 	out := make([]*v1.VerdictCostSummary, 0, len(rows))
 	for _, row := range rows {

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
@@ -35,7 +37,7 @@ const (
 	prTTL       = 120 * time.Second // how long a read of GitHub is reused
 	prRetryTTL  = 60 * time.Second  // before a failed read is tried again
 	prFetchers  = 8                 // GitHub reads at once
-	prJSON      = "number,url,state,isDraft,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup"
+	prJSON      = "number,url,state,isDraft,baseRefName,headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup"
 	prListLimit = "20"
 )
 
@@ -173,6 +175,7 @@ type ghPRState struct {
 	IsDraft    bool             `json:"isDraft"`
 	HeadRefOid string           `json:"headRefOid"`
 	HeadRef    string           `json:"headRefName"`
+	BaseRef    string           `json:"baseRefName"`
 	Rollup     []map[string]any `json:"statusCheckRollup"`
 	HeadRepo   ghHeadRepo       `json:"headRepository"`
 	HeadOwner  ghHeadOwner      `json:"headRepositoryOwner"`
@@ -454,6 +457,46 @@ func (d *Daemon) viewPR(ctx context.Context, a *v1.Agent, url string) (ghPRState
 	return p, nil
 }
 
+// linkPRs turns a done's PR numbers (`mesh send --pr`) into links in its body, which is where the PR records and the
+// review outcome lines read them: the sender's recorded row of that number, else what `gh` says from its worktree.
+func (d *Daemon) linkPRs(ctx context.Context, actor *v1.Actor, m *v1.SendMessageRequest) (*v1.SendMessageRequest, error) {
+	if m.Type != v1.MessageType_MESSAGE_TYPE_DONE || !IsAgent(actor.Class) {
+		return nil, invalid("--pr names the PRs of your own `done`")
+	}
+	r := d.store.Read(ctx)
+	self, err := r.GetAgent(actor.Id)
+	if err != nil {
+		return nil, err
+	}
+	recorded, err := r.AgentPRs(self.Id)
+	if err != nil {
+		return nil, err
+	}
+	body := m.Body
+	for _, n := range m.Pr {
+		url := ""
+		for _, p := range recorded {
+			if p.Number == n && p.Url != "" {
+				url = p.Url
+			}
+		}
+		if url == "" && n > 0 {
+			if p, err := d.viewPR(ctx, self, strconv.Itoa(int(n))); err == nil && prURLRE.MatchString(p.URL) {
+				url = p.URL
+			}
+		}
+		if url == "" {
+			return nil, invalid("PR %d could not be read from GitHub: put its link in the body instead of --pr", n)
+		}
+		if !slices.Contains(prURLRE.FindAllString(body, -1), url) {
+			body += "\n\nPR: " + url
+		}
+	}
+	m = proto.Clone(m).(*v1.SendMessageRequest)
+	m.Body, m.Pr = body, nil
+	return m, nil
+}
+
 // reportPRs are the PRs of an agent's newest `done` that names any since its last task: a fix round's report may
 // not repeat the link, but a new task starts over.
 func reportPRs(msgs []*v1.Message, a *v1.Agent) []string {
@@ -480,6 +523,31 @@ func reportPRs(msgs []*v1.Message, a *v1.Agent) []string {
 	return nil
 }
 
+// handSize measures an open PR's diff without what reviewers skip (reviewExcludes): files, and lines added plus
+// removed. Zeros when the commits are not in the repo at hand.
+func handSize(ctx context.Context, dir string, p ghPRState) (files, changed int32) {
+	if p.BaseRef == "" || p.HeadRefOid == "" || !strings.EqualFold(p.State, "open") {
+		return 0, 0
+	}
+	for _, base := range []string{"origin/" + p.BaseRef, p.BaseRef} {
+		out, err := git(ctx, dir, reviewDiffArgs(base+"..."+p.HeadRefOid, "--numstat")...)
+		if err != nil {
+			continue
+		}
+		for _, l := range lines(out) {
+			f := strings.SplitN(l, "\t", 3)
+			if len(f) != 3 {
+				continue
+			}
+			add, _ := strconv.Atoi(f[0]) // "-" for a binary file: it counts as a file with no lines
+			del, _ := strconv.Atoi(f[1])
+			files, changed = files+1, changed+int32(add+del)
+		}
+		return files, changed
+	}
+	return 0, 0
+}
+
 // refreshPRs reads an agent's PRs from GitHub (calls on ghCtx, which may be cut short; the database on ctx) when they
 // are due (or `force`) and records what changed. It never fails the caller: a read that fails keeps the last state, marks it stale and is tried again after prRetryTTL.
 func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool) {
@@ -501,6 +569,7 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 		return
 	}
 	var found []*v1.PullRequest
+	read := map[string]ghPRState{} // by PR key, what GitHub said
 	seen := map[string]bool{}
 	var ferr error
 	branch, err := d.branchPRs(ghCtx, a)
@@ -511,6 +580,7 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 		seen[prKey(p.URL)] = true
 		ran := d.checkRunsRan(ghCtx, ghDir(a), prRepo(p.URL), p.HeadRefOid, p.Rollup)
 		found = append(found, p.record(a.Id, "branch", now, ran))
+		read[prKey(p.URL)] = p
 	}
 	for _, u := range reportPRs(msgs, a) {
 		if seen[prKey(u)] {
@@ -524,6 +594,24 @@ func (d *Daemon) refreshPRs(ctx, ghCtx context.Context, a *v1.Agent, force bool)
 		seen[prKey(p.URL)] = true
 		ran := d.checkRunsRan(ghCtx, ghDir(a), prRepo(p.URL), p.HeadRefOid, p.Rollup)
 		found = append(found, p.record(a.Id, "report", now, ran))
+		read[prKey(p.URL)] = p
+	}
+	measured := map[string]*v1.PullRequest{}
+	if old, err := r.AgentPRs(a.Id); err == nil {
+		for _, o := range old {
+			measured[prKey(o.Url)] = o
+		}
+	}
+	for _, p := range found {
+		o := measured[prKey(p.Url)]
+		if o != nil && o.Head == p.Head && o.HandFiles > 0 {
+			p.HandFiles, p.HandLines = o.HandFiles, o.HandLines
+			continue
+		}
+		p.HandFiles, p.HandLines = handSize(ghCtx, ghDir(a), read[prKey(p.Url)])
+		if p.HandFiles == 0 && o != nil { // over, or unmeasurable now: the last measure
+			p.HandFiles, p.HandLines = o.HandFiles, o.HandLines
+		}
 	}
 	if ctx.Err() != nil {
 		return

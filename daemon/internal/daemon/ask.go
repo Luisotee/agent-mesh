@@ -582,6 +582,17 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false); err != nil {
 		return nil, err
 	}
+	if relay == nil {
+		// A retry of the queued request itself gets its queued ask back; any other round of the PR waits for it.
+		if q, err := queuedRoundOf(r, pr.URL, ""); err != nil {
+			return nil, err
+		} else if q != nil && !queuedRun(ctx) {
+			if m.Meta.GetMutationId() != "" && q.Id == askIDFor(actor, m.Meta) {
+				return connect.NewResponse(&v1.AskResponse{Ask: q, Notes: []string{queuedNote}}), nil
+			}
+			return nil, alreadyQueued(q)
+		}
+	}
 	prior, err := roundsOf(r, pr.URL)
 	if err != nil {
 		return nil, err
@@ -649,13 +660,22 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	// A host with no room for the first reviewer: wait for a place (review.wait_room) instead of refusing the round,
 	// before the ask is built (its deadline and answers file count from after the wait), and not for a retry of a
 	// round already stored (it replays, whatever room there is). The reviewers that run are looked at again after it.
+	// A round (not a relay's step, whose caller expects a started one) is queued instead.
 	var waitNote string
+	queue := false
 	if _, err := d.store.Read(ctx).GetAsk(askIDFor(actor, m.Meta)); errors.Is(err, store.ErrNotFound) {
-		if waitNote, err = d.waitForRoom(ctx, running, "a review round"); err != nil {
-			return nil, err
+		if relay == nil {
+			if queue, err = d.queueable(ctx, actor, running); err != nil {
+				return nil, err
+			}
 		}
-		if waitNote != "" {
-			running = runningNow()
+		if !queue {
+			if waitNote, err = d.waitForRoom(ctx, running, "a review round"); err != nil {
+				return nil, err
+			}
+			if waitNote != "" {
+				running = runningNow()
+			}
 		}
 	}
 	now := d.now()
@@ -669,6 +689,11 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		if ask.RelayOf == "" {
 			ask.RelayOf = ask.Id
 		}
+	}
+	if queue {
+		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
+			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, false)
+		})
 	}
 	out := &v1.AskResponse{Ask: ask, Notes: notes}
 	if waitNote != "" {
@@ -721,7 +746,11 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	start func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string), hint func(store.Reader, *v1.Ask) string,
 	admit func(store.Reader) error) (*connect.Response[v1.AskResponse], error) {
 	have := map[string]*v1.AskMember{}
-	if prev, err := d.store.Read(ctx).GetAsk(ask.Id); err == nil {
+	prev, err := d.store.Read(ctx).GetAsk(ask.Id)
+	if err == nil && prev.Status == v1.AskStatus_ASK_STATUS_QUEUED && queuedRun(ctx) {
+		ask.QueuedRequest, err = prev.QueuedRequest, store.ErrNotFound // it starts now: the queued row is replaced
+	}
+	if err == nil {
 		if prev.Status != v1.AskStatus_ASK_STATUS_OPEN || !prev.Starting {
 			return nil, d.noReviewer(prev)
 		}
@@ -805,7 +834,7 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		if err != nil {
 			return nil, err
 		}
-		cur.Starting, cur.Status, cur.FinishedAt = false, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(d.now())
+		cur.Starting, cur.Status, cur.FinishedAt, cur.QueuedRequest = false, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(d.now()), nil
 		if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error { return tx.PutAsk(cur) }); err != nil {
 			return nil, err
 		}
@@ -817,7 +846,7 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		if err != nil {
 			return err
 		}
-		cur.Starting = false
+		cur.Starting, cur.QueuedRequest = false, nil
 		out.Ask = cur
 		// Members that answered or settled while the others started finish it now.
 		ring, err = d.finishIfDone(tx, cur)
@@ -864,22 +893,28 @@ func (j reviewJob) pinnedModel() string {
 	return ""
 }
 
-// reusableReviewer is the earlier round's own reviewer of a kind (and of a family, when one is given) that a re-review asks again: the agent, the head
+// reusableReviewer is the earlier round's own reviewer of a kind (and of a family, when one is given) that a re-review asks again: the agent (the
+// caller's own in this run, or a stopped one of an earlier run, which resumeReviewer brings over), the head
 // it reviewed, and whether a reviewer of the kind was in that round without answering it (it has not seen the
 // earlier commits, so a fresh one reviews the whole PR).
 func reusableReviewer(r store.Reader, actor *v1.Actor, last *v1.Ask, kind, family string) (reuse *v1.Agent, reviewedAt string, unanswered bool) {
-	if last == nil || last.RunId != actor.RunId {
+	if last == nil {
 		return nil, "", false
 	}
+	sameRun := last.RunId == actor.RunId
 	for _, mem := range last.Members {
 		if mem.Kind != kind || (family != "" && modelFamily(mem.Kind, mem.Model) != family) || mem.AgentId == "" || mem.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
 			continue
 		}
 		if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
-			unanswered = true
+			unanswered = sameRun // an earlier run's silent reviewer: a new one reviews the fix commits, as before
 			continue
 		}
-		if a, err := r.GetAgent(mem.AgentId); err == nil && a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER && a.ParentId == actor.Id {
+		a, err := r.GetAgent(mem.AgentId)
+		if err != nil || a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER {
+			continue
+		}
+		if sameRun && a.ParentId == actor.Id || !sameRun && stopped(a) && a.SessionId != "" {
 			return a, mem.Head, false
 		}
 	}
@@ -946,6 +981,22 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 			note = fmt.Sprintf("%s's worktree stays at %s: %s", reuse.Name, short(spec.stayAt), why)
 		}
 		mu.Unlock()
+		if reuse.RunId != actor.RunId {
+			cur, err := d.resumeReviewer(ctx, actor, j, reuse, reviewTask(spec), reviewAbout(j.pr, reviewedAt))
+			if err == nil {
+				member.AgentId, member.Name, member.How = cur.Id, cur.Name, "resumed"
+				member.Model, member.Effort, member.Tier = orDefault(model, reuse.Model), orDefault(effort, reuse.Effort), reuse.Tier
+				return member, cur, note
+			}
+			// Its run is still open, its conversation is in use, or the host refused it: a new one, saying why.
+			why := err.Error()
+			var ce *connect.Error
+			if errors.As(err, &ce) {
+				why = ce.Message()
+			}
+			return d.freshReviewer(ctx, actor, j, member, fail, false, nil,
+				fmt.Sprintf("%s of run %s could not be resumed (%s): a new %s reviewer instead", reuse.Name, reuse.RunId, firstLine(why), j.kind))
+		}
 		res, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: subMeta(j.meta, "send-"+j.tag), To: reuse.Id,
 			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: reviewTask(spec)}))
 		if err != nil {
@@ -971,7 +1022,25 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		}
 		return member, d.view(cur), note
 	}
-	// A fresh one, at the effort its CLI and tier call for unless the caller named one.
+	return d.freshReviewer(ctx, actor, j, member, fail, unanswered, notReused, freshNote)
+}
+
+// resumeReviewer brings an earlier run's reviewer into the caller's run for this round's task: a new agent row in this
+// run on the same conversation and worktree (ResumeAgent's cross-run follow-up).
+func (d *Daemon) resumeReviewer(ctx context.Context, actor *v1.Actor, j reviewJob, old *v1.Agent, task, about string) (*v1.Agent, error) {
+	res, err := d.resumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: subMeta(j.meta, "resume-"+j.tag), Agent: old.Id,
+		RunId: actor.RunId, Task: task, About: about}), true)
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.Agent, nil
+}
+
+// freshReviewer starts a new reviewer for a round's slot: at the effort its CLI and tier call for unless the caller
+// named one. notReused, when set, is retired once the new one has started; freshNote says why a new one was wanted.
+func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob, member *v1.AskMember,
+	fail func(string, string) (*v1.AskMember, *v1.Agent, string), unanswered bool, notReused *v1.Agent, freshNote string) (*v1.AskMember, *v1.Agent, string) {
+	r := d.store.Read(ctx)
 	effort := j.effort
 	if effort == "" {
 		var err error
@@ -1164,6 +1233,11 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 				for _, old := range ask.Verdicts {
 					if old.Reviewer != mem.Name {
 						kept = append(kept, old)
+					} else if judge != judgeAuthor { // what the author declined outlives its verdict
+						v.AuthorDeclinedBlocking = old.AuthorDeclinedBlocking
+						if old.Judge == judgeAuthor {
+							v.AuthorDeclinedBlocking = old.DeclinedBlocking
+						}
 					}
 				}
 				ask.Verdicts = append(kept, v)
@@ -1209,7 +1283,7 @@ func (d *Daemon) ListAsks(ctx context.Context, req *connect.Request[v1.ListAsksR
 	}
 	out := &v1.ListAsksResponse{}
 	for _, a := range asks {
-		if runID != "" && a.RunId != runID || req.Msg.OpenOnly && a.Status != v1.AskStatus_ASK_STATUS_OPEN {
+		if runID != "" && a.RunId != runID || req.Msg.OpenOnly && a.Status == v1.AskStatus_ASK_STATUS_FINISHED {
 			continue
 		}
 		out.Asks = append(out.Asks, a)
@@ -1222,7 +1296,8 @@ var roomPoll = 2 * time.Second
 
 // waitForRoom holds a review round while the host has no room for its first reviewer (the agent cap or the memory
 // floor, not the quota: a quota doesn't free in minutes), for at most `review.wait_room`, looking every roomPoll;
-// the caller's request stays open meanwhile, so nothing is stored and nothing survives a restart. A round whose
+// the caller's request stays open meanwhile (a relay step, a device's round; an agent's round is queued instead,
+// review_queue.go). A round whose
 // every slot has a running reviewer to reuse needs no new process and never waits. It returns a note for the
 // caller when it did wait; when the time is up the round goes on to refuse as it always did (the members that can't
 // start say why); a caller that gave up (Canceled) or a daemon that is stopping (Unavailable) ends it. The check
@@ -1246,22 +1321,8 @@ func (d *Daemon) waitForRoom(ctx context.Context, running []string, what string)
 		return "", err
 	}
 	start := d.now()
-	hasRoom := func() (bool, error) {
-		r := d.store.Read(ctx)
-		err := d.capGuard(r, what, "", shared...)
-		if err == nil {
-			err = d.checkMemoryGuard(r, what)
-		}
-		var ce *connect.Error
-		if errors.As(err, &ce) && ce.Code() == connect.CodeResourceExhausted {
-			return false, nil
-		}
-		return true, nil // room, or a failure that isn't room (the start reports it)
-	}
 	for {
-		if ok, err := hasRoom(); err != nil {
-			return "", err
-		} else if ok {
+		if d.roomFor(d.store.Read(ctx), what, shared) {
 			if waited := d.now().Sub(start); waited >= roomPoll/2 {
 				return fmt.Sprintf("waited %s for room for a reviewer (caps.agents or the memory floor; review.wait_room is %s)",
 					waited.Round(time.Second), maxWait), nil

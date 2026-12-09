@@ -29,6 +29,8 @@ mesh send parent --type question --body "…"
 mesh send parent --type done     --body @"$(mesh dir)/reports/<your-name>.md"
 ```
 
+A `done` with a PR holds its link, or names it with `--pr <number>` (repeatable; the daemon adds the link).
+
 Name the task you report on: `--re <id>`, the id in your task's header line in `mesh inbox` (`── task from … (m3r6…) ──`). The daemon stamps every report with your current task either way; with `--re` it refuses a report for an older task, any report after a `done` for the task, or a second `failed`, so a late or repeated report can't stand for the wrong task.
 
 `@file` reads the text from a file (`@-` from stdin, `@@` for a literal `@`). Types: `task`, `plan`, `question`, `answer`, `done`, `failed`, `info`, `wait`, `notify`. A `notify` is the one type an agent sends the user (`mesh send user --type notify`), a worker included: a one-way notice that toasts at once, asks nothing and never waits, so a worker can tell the user something without going through its lead (issue #432). A worker's question, plan or info to the user is still its lead's to pass on. A `plan` asks your parent to review it; the reply is an `answer`. While you plan, only a plan sent since your last task or answer can be approved, so after any answer that isn't `approved`, send the plan again, even unchanged. A message longer than a few lines goes through a file under `$(mesh dir)/reports/` (or `plans/`). **Never write mesh files inside the repo.**

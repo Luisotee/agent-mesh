@@ -641,6 +641,47 @@ public  final class Verdict extends
 
   }
 
+  public static final int AUTHOR_DECLINED_BLOCKING_FIELD_NUMBER = 14;
+  private int authorDeclinedBlocking_;
+  /**
+   * <pre>
+   * The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+   * decline is overruled (`mesh cost`).
+   * </pre>
+   *
+   * <code>int32 author_declined_blocking = 14 [json_name = "authorDeclinedBlocking"];</code>
+   * @return The authorDeclinedBlocking.
+   */
+  @java.lang.Override
+  public int getAuthorDeclinedBlocking() {
+    return authorDeclinedBlocking_;
+  }
+  /**
+   * <pre>
+   * The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+   * decline is overruled (`mesh cost`).
+   * </pre>
+   *
+   * <code>int32 author_declined_blocking = 14 [json_name = "authorDeclinedBlocking"];</code>
+   * @param value The authorDeclinedBlocking to set.
+   */
+  private void setAuthorDeclinedBlocking(int value) {
+    
+    authorDeclinedBlocking_ = value;
+  }
+  /**
+   * <pre>
+   * The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+   * decline is overruled (`mesh cost`).
+   * </pre>
+   *
+   * <code>int32 author_declined_blocking = 14 [json_name = "authorDeclinedBlocking"];</code>
+   */
+  private void clearAuthorDeclinedBlocking() {
+
+    authorDeclinedBlocking_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Verdict parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1379,6 +1420,49 @@ public  final class Verdict extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+     * decline is overruled (`mesh cost`).
+     * </pre>
+     *
+     * <code>int32 author_declined_blocking = 14 [json_name = "authorDeclinedBlocking"];</code>
+     * @return The authorDeclinedBlocking.
+     */
+    @java.lang.Override
+    public int getAuthorDeclinedBlocking() {
+      return instance.getAuthorDeclinedBlocking();
+    }
+    /**
+     * <pre>
+     * The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+     * decline is overruled (`mesh cost`).
+     * </pre>
+     *
+     * <code>int32 author_declined_blocking = 14 [json_name = "authorDeclinedBlocking"];</code>
+     * @param value The authorDeclinedBlocking to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAuthorDeclinedBlocking(int value) {
+      copyOnWrite();
+      instance.setAuthorDeclinedBlocking(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+     * decline is overruled (`mesh cost`).
+     * </pre>
+     *
+     * <code>int32 author_declined_blocking = 14 [json_name = "authorDeclinedBlocking"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAuthorDeclinedBlocking() {
+      copyOnWrite();
+      instance.clearAuthorDeclinedBlocking();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Verdict)
   }
   @java.lang.Override
@@ -1409,11 +1493,12 @@ public  final class Verdict extends
             "declinedBlocking_",
             "effort_",
             "profile_",
+            "authorDeclinedBlocking_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0208\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004\t\u1009\u0000\n\u0208\u000b" +
-              "\u0004\f\u0208\r\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004\t\u1009\u0000" +
+              "\n\u0208\u000b\u0004\f\u0208\r\u0208\u000e\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

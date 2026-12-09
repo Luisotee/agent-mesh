@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -209,7 +210,7 @@ func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, devi
 				if !inScope(req.RunId, deviceEvents, ev) || !VisibleTo(viewer, ev) {
 					continue
 				}
-				if err := send(eventFrame(ev)); err != nil {
+				if err := send(eventFrame(Redact(viewer, ev))); err != nil {
 					return err
 				}
 			}
@@ -222,7 +223,7 @@ func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, devi
 			sent = last
 		}
 	} else {
-		snap, err := b.snapshot(ctx, req.RunId)
+		snap, err := b.snapshot(ctx, req.RunId, viewer)
 		if err != nil {
 			return err
 		}
@@ -283,7 +284,7 @@ func (b *Bus) ServeFor(ctx context.Context, req *v1.SubscribeEventsRequest, devi
 			if !VisibleTo(viewer, ev) {
 				continue
 			}
-			if err := send(eventFrame(ev)); err != nil {
+			if err := send(eventFrame(Redact(viewer, ev))); err != nil {
 				return err
 			}
 		}
@@ -306,7 +307,7 @@ func IsDeviceEvent(ev *v1.Event) bool {
 // someone wrote to someone else (a message, a prompt the user typed, a draft held in the user's input box) are
 // the viewer's only when they are its own; every other event (a state, a spawn, a PR) is run-wide metadata. A run is
 // otherwise one trust domain: the host restricts only the agents that are read-only and short-lived, an asker or a
-// reviewer, which may run on a third-party model (`restrictedViewer` in the daemon).
+// reviewer, which may run on a third-party model, and a worker on a free model (`restrictedViewer` in the daemon).
 func VisibleTo(viewer string, ev *v1.Event) bool {
 	if viewer == "" || ev == nil {
 		return true
@@ -326,6 +327,29 @@ func VisibleTo(viewer string, ev *v1.Event) bool {
 	return true
 }
 
+// RedactAgent is the row of an agent as a restricted viewer reads it: another agent's reset notes and approve or
+// resume reason are free text between it and its parent. Its own row, and every row for no viewer, are whole.
+func RedactAgent(viewer string, a *v1.Agent) *v1.Agent {
+	if viewer == "" || a.GetId() == viewer || (a.GetPendingReset() == nil && a.GetLastReset() == nil && a.GetPendingReopen() == nil) {
+		return a
+	}
+	c := proto.Clone(a).(*v1.Agent)
+	c.PendingReset, c.LastReset, c.PendingReopen = nil, nil, nil
+	return c
+}
+
+// Redact is a visible event as a restricted viewer reads it: the one event that carries an agent's row is redacted.
+func Redact(viewer string, ev *v1.Event) *v1.Event {
+	a := ev.GetAgentSpawned().GetAgent()
+	r := RedactAgent(viewer, a)
+	if r == a {
+		return ev
+	}
+	c := proto.Clone(ev).(*v1.Event)
+	c.GetAgentSpawned().Agent = r
+	return c
+}
+
 // inScope reports whether a subscriber of runID (empty: every run) gets ev. Device-management events are
 // delivered only when deviceEvents is true; other run-less events (a setting changed) reach every subscriber.
 func inScope(runID string, deviceEvents bool, ev *v1.Event) bool {
@@ -339,7 +363,7 @@ func eventFrame(ev *v1.Event) *v1.SubscribeEventsResponse {
 	return &v1.SubscribeEventsResponse{Frame: &v1.SubscribeEventsResponse_Event{Event: ev}}
 }
 
-func (b *Bus) snapshot(ctx context.Context, runID string) (*v1.Snapshot, error) {
+func (b *Bus) snapshot(ctx context.Context, runID, viewer string) (*v1.Snapshot, error) {
 	snap := &v1.Snapshot{}
 	err := b.store.Snapshot(ctx, func(r store.Reader) error {
 		seq, err := r.LastSeq()
@@ -364,7 +388,7 @@ func (b *Bus) snapshot(ctx context.Context, runID string) (*v1.Snapshot, error) 
 			if b.AgentView != nil {
 				a = b.AgentView(a)
 			}
-			snap.Agents = append(snap.Agents, a)
+			snap.Agents = append(snap.Agents, RedactAgent(viewer, a))
 		}
 		return nil
 	})

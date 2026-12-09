@@ -1023,11 +1023,20 @@ func uniqueAgentName(r store.Reader, runID, base string) (string, error) {
 	}
 }
 
+// canResume says whether actor may resume a into targetRunID. followUp is a review round bringing back the reviewer
+// of its PR's last round (resumeReviewer): the round's caller may do that whatever its class, from a closed run.
 func canResume(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID string) error {
+	return canResumeAs(r, actor, a, targetRunID, false)
+}
+
+func canResumeAs(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID string, followUp bool) error {
 	if targetRunID == "" || a.RunId == targetRunID {
 		return mayMove(actor, a, "resume")
 	}
-	if IsAgent(actor.Class) && (actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT || actor.RunId == "") {
+	if followUp && a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER {
+		return denied("only a reviewer follows its PR into another run")
+	}
+	if !followUp && IsAgent(actor.Class) && (actor.Class != v1.ActorClass_ACTOR_CLASS_ROOT || actor.RunId == "") {
 		return denied("only a root or device may resume an agent across runs")
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
@@ -1074,6 +1083,10 @@ func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpe
 // the planning deny list when `plan`, else direct); a tier, model or effort moves it without changing phase.
 // A root may resume a stopped non-root worker from an earlier run into its own open run.
 func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.ResumeAgentRequest]) (*connect.Response[v1.ResumeAgentResponse], error) {
+	return d.resumeAgent(ctx, req, false)
+}
+
+func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.ResumeAgentRequest], followUp bool) (*connect.Response[v1.ResumeAgentResponse], error) {
 	m := req.Msg
 	task := strings.TrimSpace(m.Task)
 	if m.Plan && task == "" {
@@ -1115,7 +1128,14 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			return connect.NewResponse(out), nil
 		}
 	}
-	a0, err := d.findAgentCrossRun(r0, actor, m.Agent)
+	// A follow-up names the reviewer by the id its PR's round recorded, so a worker's own lookup (its run only) is not asked.
+	find := func(r store.Reader, actor *v1.Actor, ref string) (*v1.Agent, error) {
+		if followUp {
+			return r.GetAgent(ref)
+		}
+		return d.findAgentCrossRun(r, actor, ref)
+	}
+	a0, err := find(r0, actor, m.Agent)
 	if err != nil {
 		return nil, err
 	}
@@ -1125,7 +1145,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	} else if targetRunID == "" {
 		targetRunID = a0.RunId
 	}
-	if err := canResume(r0, actor, a0, targetRunID); err != nil {
+	if err := canResumeAs(r0, actor, a0, targetRunID, followUp); err != nil {
 		return nil, err
 	}
 	if !stopped(a0) {
@@ -1158,14 +1178,14 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	d.warmOpenCodeModels(ctx, a0.Kind)
 	d.learnSession(ctx, actor, a0.Id, func(a *v1.Agent) bool {
-		return canResume(d.store.Read(ctx), actor, a, targetRunID) == nil && stopped(a)
+		return canResumeAs(d.store.Read(ctx), actor, a, targetRunID, followUp) == nil && stopped(a)
 	})
 	r1 := d.store.Read(ctx)
-	a0, err = d.findAgentCrossRun(r1, actor, a0.Id)
+	a0, err = find(r1, actor, a0.Id)
 	if err != nil {
 		return nil, err
 	}
-	if err := canResume(r1, actor, a0, targetRunID); err != nil {
+	if err := canResumeAs(r1, actor, a0, targetRunID, followUp); err != nil {
 		return nil, err
 	}
 	if !stopped(a0) {
@@ -1197,7 +1217,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		return nil, err
 	}
 	spec := reviveSpec{task: task != "", plan: m.Plan, tier: m.Tier, model: m.Model, effort: m.Effort, why: m.Why,
-		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task}
+		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task, capShared: capShared(ctx)}
 	// An asker or reviewer that this task makes a worker (takeChange, or the cross-run follow-up below) is prepared as
 	// one: its worktree recreated if StopRun removed it, moved off a finished PR's branch.
 	probe := a0
@@ -1218,7 +1238,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			return nil, err
 		}
 	}
-	if err := d.capGuard(r1, "resuming "+a0.Name, a0.Id); err != nil {
+	if err := d.capGuard(r1, "resuming "+a0.Name, a0.Id, capShared(ctx)...); err != nil {
 		return nil, err
 	}
 	if err := d.checkMemoryGuard(r1, "resuming "+a0.Name); err != nil {
@@ -1242,11 +1262,11 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			return failedPrecondition("preparing worktree for %s: %v", a0.Name, perr)
 		}
 		_, werr := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceResumeAgentProcedure, out, func(tx *store.Tx) error {
-			a, err := d.findAgentCrossRun(tx.Reader, tx.Actor, a0.Id)
+			a, err := find(tx.Reader, tx.Actor, a0.Id)
 			if err != nil {
 				return err
 			}
-			if err := canResume(tx.Reader, tx.Actor, a, targetRunID); err != nil {
+			if err := canResumeAs(tx.Reader, tx.Actor, a, targetRunID, followUp); err != nil {
 				return err
 			}
 			if !stopped(a) {
@@ -1410,7 +1430,7 @@ func (d *Daemon) ResumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				out.Notes = append(out.Notes, dropNote)
 			}
 			out.Agent = created
-			if err := d.mayLaunch(tx.Reader, "resuming "+created.Name, created.Id); err != nil {
+			if err := d.mayLaunch(tx.Reader, "resuming "+created.Name, created.Id, capShared(ctx)...); err != nil {
 				return err
 			}
 			crossSpec := spec
