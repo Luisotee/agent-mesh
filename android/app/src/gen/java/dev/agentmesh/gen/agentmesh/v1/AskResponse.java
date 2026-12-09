@@ -18,6 +18,10 @@ public  final class AskResponse extends
     agents_ = emptyProtobufList();
     notes_ = emptyProtobufList();
     hint_ = "";
+    defaultKind_ = "";
+    defaultModel_ = "";
+    defaultEffort_ = "";
+    defaultReason_ = "";
   }
   private int bitField0_;
   public static final int ASK_FIELD_NUMBER = 1;
@@ -486,6 +490,219 @@ public  final class AskResponse extends
   private void clearMessage() {
     message_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int DEFAULT_KIND_FIELD_NUMBER = 6;
+  private java.lang.String defaultKind_;
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+   * Empty when the caller named nothing (the pick is the asker's).
+   * </pre>
+   *
+   * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+   * @return The defaultKind.
+   */
+  @java.lang.Override
+  public java.lang.String getDefaultKind() {
+    return defaultKind_;
+  }
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+   * Empty when the caller named nothing (the pick is the asker's).
+   * </pre>
+   *
+   * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+   * @return The bytes for defaultKind.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultKindBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(defaultKind_);
+  }
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+   * Empty when the caller named nothing (the pick is the asker's).
+   * </pre>
+   *
+   * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+   * @param value The defaultKind to set.
+   */
+  private void setDefaultKind(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    defaultKind_ = value;
+  }
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+   * Empty when the caller named nothing (the pick is the asker's).
+   * </pre>
+   *
+   * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+   */
+  private void clearDefaultKind() {
+
+    defaultKind_ = getDefaultInstance().getDefaultKind();
+  }
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+   * Empty when the caller named nothing (the pick is the asker's).
+   * </pre>
+   *
+   * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+   * @param value The bytes for defaultKind to set.
+   */
+  private void setDefaultKindBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    defaultKind_ = value.toStringUtf8();
+
+  }
+
+  public static final int DEFAULT_MODEL_FIELD_NUMBER = 7;
+  private java.lang.String defaultModel_;
+  /**
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The defaultModel.
+   */
+  @java.lang.Override
+  public java.lang.String getDefaultModel() {
+    return defaultModel_;
+  }
+  /**
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The bytes for defaultModel.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(defaultModel_);
+  }
+  /**
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @param value The defaultModel to set.
+   */
+  private void setDefaultModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    defaultModel_ = value;
+  }
+  /**
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   */
+  private void clearDefaultModel() {
+
+    defaultModel_ = getDefaultInstance().getDefaultModel();
+  }
+  /**
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @param value The bytes for defaultModel to set.
+   */
+  private void setDefaultModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    defaultModel_ = value.toStringUtf8();
+
+  }
+
+  public static final int DEFAULT_EFFORT_FIELD_NUMBER = 8;
+  private java.lang.String defaultEffort_;
+  /**
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The defaultEffort.
+   */
+  @java.lang.Override
+  public java.lang.String getDefaultEffort() {
+    return defaultEffort_;
+  }
+  /**
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The bytes for defaultEffort.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultEffortBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(defaultEffort_);
+  }
+  /**
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @param value The defaultEffort to set.
+   */
+  private void setDefaultEffort(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    defaultEffort_ = value;
+  }
+  /**
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   */
+  private void clearDefaultEffort() {
+
+    defaultEffort_ = getDefaultInstance().getDefaultEffort();
+  }
+  /**
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @param value The bytes for defaultEffort to set.
+   */
+  private void setDefaultEffortBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    defaultEffort_ = value.toStringUtf8();
+
+  }
+
+  public static final int DEFAULT_REASON_FIELD_NUMBER = 9;
+  private java.lang.String defaultReason_;
+  /**
+   * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+   * @return The defaultReason.
+   */
+  @java.lang.Override
+  public java.lang.String getDefaultReason() {
+    return defaultReason_;
+  }
+  /**
+   * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+   * @return The bytes for defaultReason.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultReasonBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(defaultReason_);
+  }
+  /**
+   * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+   * @param value The defaultReason to set.
+   */
+  private void setDefaultReason(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    defaultReason_ = value;
+  }
+  /**
+   * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+   */
+  private void clearDefaultReason() {
+
+    defaultReason_ = getDefaultInstance().getDefaultReason();
+  }
+  /**
+   * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+   * @param value The bytes for defaultReason to set.
+   */
+  private void setDefaultReasonBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    defaultReason_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.AskResponse parseFrom(
@@ -1074,6 +1291,227 @@ public  final class AskResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+     * Empty when the caller named nothing (the pick is the asker's).
+     * </pre>
+     *
+     * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+     * @return The defaultKind.
+     */
+    @java.lang.Override
+    public java.lang.String getDefaultKind() {
+      return instance.getDefaultKind();
+    }
+    /**
+     * <pre>
+     * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+     * Empty when the caller named nothing (the pick is the asker's).
+     * </pre>
+     *
+     * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+     * @return The bytes for defaultKind.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultKindBytes() {
+      return instance.getDefaultKindBytes();
+    }
+    /**
+     * <pre>
+     * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+     * Empty when the caller named nothing (the pick is the asker's).
+     * </pre>
+     *
+     * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+     * @param value The defaultKind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultKind(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefaultKind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+     * Empty when the caller named nothing (the pick is the asker's).
+     * </pre>
+     *
+     * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefaultKind() {
+      copyOnWrite();
+      instance.clearDefaultKind();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+     * Empty when the caller named nothing (the pick is the asker's).
+     * </pre>
+     *
+     * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+     * @param value The bytes for defaultKind to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultKindBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultKindBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @return The defaultModel.
+     */
+    @java.lang.Override
+    public java.lang.String getDefaultModel() {
+      return instance.getDefaultModel();
+    }
+    /**
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @return The bytes for defaultModel.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultModelBytes() {
+      return instance.getDefaultModelBytes();
+    }
+    /**
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @param value The defaultModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefaultModel(value);
+      return this;
+    }
+    /**
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefaultModel() {
+      copyOnWrite();
+      instance.clearDefaultModel();
+      return this;
+    }
+    /**
+     * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+     * @param value The bytes for defaultModel to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultModelBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @return The defaultEffort.
+     */
+    @java.lang.Override
+    public java.lang.String getDefaultEffort() {
+      return instance.getDefaultEffort();
+    }
+    /**
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @return The bytes for defaultEffort.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultEffortBytes() {
+      return instance.getDefaultEffortBytes();
+    }
+    /**
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @param value The defaultEffort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultEffort(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefaultEffort(value);
+      return this;
+    }
+    /**
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefaultEffort() {
+      copyOnWrite();
+      instance.clearDefaultEffort();
+      return this;
+    }
+    /**
+     * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+     * @param value The bytes for defaultEffort to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultEffortBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultEffortBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+     * @return The defaultReason.
+     */
+    @java.lang.Override
+    public java.lang.String getDefaultReason() {
+      return instance.getDefaultReason();
+    }
+    /**
+     * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+     * @return The bytes for defaultReason.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultReasonBytes() {
+      return instance.getDefaultReasonBytes();
+    }
+    /**
+     * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+     * @param value The defaultReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultReason(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefaultReason(value);
+      return this;
+    }
+    /**
+     * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefaultReason() {
+      copyOnWrite();
+      instance.clearDefaultReason();
+      return this;
+    }
+    /**
+     * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+     * @param value The bytes for defaultReason to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultReasonBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultReasonBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskResponse)
   }
   @java.lang.Override
@@ -1097,10 +1535,14 @@ public  final class AskResponse extends
             "notes_",
             "hint_",
             "message_",
+            "defaultKind_",
+            "defaultModel_",
+            "defaultEffort_",
+            "defaultReason_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
-              "\u001b\u0003\u021a\u0004\u0208\u0005\u1009\u0001";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0002\u0000\u0001\u1009\u0000\u0002\u001b\u0003" +
+              "\u021a\u0004\u0208\u0005\u1009\u0001\u0006\u0208\u0007\u0208\b\u0208\t\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

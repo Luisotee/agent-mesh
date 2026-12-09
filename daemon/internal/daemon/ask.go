@@ -222,8 +222,12 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	if kind, err = askKind(kind, model); err != nil {
 		return nil, err
 	}
+	if kind == "" {
+		kind = d.defaultKind(d.store.Read(ctx), actor.RunId, top)
+	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
-	if !d.spawnReplays(ctx, actor, meta) {
+	fresh := !d.spawnReplays(ctx, actor, meta)
+	if fresh {
 		r := d.store.Read(ctx)
 		if m.Tier == "" && m.Model == "" && m.Profile == "" {
 			only := m.Kind
@@ -244,12 +248,19 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: meta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_ASKER, Kind: kind, Model: model, Effort: effort, Tier: m.Tier, Profile: m.Profile,
-		Task: askPrefix + "\n\n" + body, Mcp: mcpNames, About: askAbout(body)}))
+		AskerRole: askerRole(m.Question),
+		Task:      askPrefix + "\n\n" + body, Mcp: mcpNames, About: askAbout(body)}))
 	if err != nil {
 		return nil, err
 	}
 	out := &v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}
 	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh")
+	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
+		out.DefaultKind, out.DefaultModel, out.DefaultEffort, out.DefaultReason = d.defaultFor(ctx, d.store.Read(ctx), askerRole(m.Question), "", "", "", actor.RunId, top)
+	}
+	if m.Why != "" && fresh {
+		d.recordModelWhy(ctx, actor, res.Msg.Agent, m.Why)
+	}
 	return connect.NewResponse(out), nil
 }
 

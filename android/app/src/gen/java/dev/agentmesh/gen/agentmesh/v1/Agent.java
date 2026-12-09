@@ -51,6 +51,7 @@ public  final class Agent extends
     language_ = "";
     mcpConnectors_ = emptyProtobufList();
     trials_ = emptyProtobufList();
+    askerRole_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3862,6 +3863,83 @@ public  final class Agent extends
   private void removeTrials(int index) {
     ensureTrialsIsMutable();
     trials_.remove(index);
+  }
+
+  public static final int ASKER_ROLE_FIELD_NUMBER = 62;
+  private java.lang.String askerRole_;
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  @java.lang.Override
+  public java.lang.String getAskerRole() {
+    return askerRole_;
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAskerRoleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(askerRole_);
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @param value The askerRole to set.
+   */
+  private void setAskerRole(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    askerRole_ = value;
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   */
+  private void clearAskerRole() {
+
+    askerRole_ = getDefaultInstance().getAskerRole();
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @param value The bytes for askerRole to set.
+   */
+  private void setAskerRoleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    askerRole_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -7902,6 +7980,85 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @return The askerRole.
+     */
+    @java.lang.Override
+    public java.lang.String getAskerRole() {
+      return instance.getAskerRole();
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @return The bytes for askerRole.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAskerRoleBytes() {
+      return instance.getAskerRoleBytes();
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @param value The askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRole(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAskerRole(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAskerRole() {
+      copyOnWrite();
+      instance.clearAskerRole();
+      return this;
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @param value The bytes for askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRoleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAskerRoleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -7981,16 +8138,17 @@ public  final class Agent extends
             "mcpConnectors_",
             "trials_",
             dev.agentmesh.gen.agentmesh.v1.TrialArm.class,
+            "askerRole_",
           };
           java.lang.String info =
-              "\u0000=\u0000\u0001\u0001==\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000>\u0000\u0001\u0001>>\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

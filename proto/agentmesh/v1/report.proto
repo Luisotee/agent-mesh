@@ -351,6 +351,41 @@ message ResolveModelResponse {
   string profile = 6;
 }
 
+// RouteModel is the same pick a spawn, an ask or a review makes for a job, shown without starting anything: the
+// lead asks the daemon what it would choose, then picks by merit with the default in view.
+message RouteModelRequest {
+  // The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+  string job = 1;
+  // The tier to resolve a worker or reviewer on; empty takes the mode's default for the job.
+  string tier = 2;
+  // The CLI to constrain the job to, when the caller has one in mind.
+  string kind = 3;
+  string model = 4;
+  string effort = 5;
+  // The repository (a path, or a bare name of a folder of the repos.dir setting): its mode and its free-model
+  // policy apply. Empty uses the caller's run's repo, then the host's mode.
+  string repo = 6;
+  // For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+  string question = 7;
+  // The mode to resolve under instead of the repo's or the host's: budget, balanced or quality.
+  string mode = 8;
+  // For a reviewer job: the review size (trivial, small, large) and the PR author's kind, kept last.
+  string size = 9;
+  string author = 10;
+}
+
+message RouteModelResponse {
+  // The pick: "<kind>/<model>" (or a bare model for a kindless OpenCode model).
+  string pick = 1;
+  // One line on why this pick, in the user's terms.
+  string reason = 2;
+  // The chain behind the pick, first choice first, with each model's standing.
+  repeated ChainModel chain = 3;
+  // What the pick is: "role" (roles.<role>), "review" (review.reviewers.<size>), "tier" (tiers.<kind>.<tier>) or
+  // "named" (the caller named it).
+  string basis = 4;
+}
+
 message CheckConflictsRequest {
   // Run id to check (defaults to the caller's own run; required for a device).
   string run_id = 1;
