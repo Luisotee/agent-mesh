@@ -209,7 +209,7 @@ interface MeshApi {
     suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean = false, tier: String = ""): SendMessageResponse
 
     /** Approves an agent's plan: it moves to its execution model in the same conversation. Returns the stored answer. */
-    suspend fun approveAgent(agent: String): Message
+    suspend fun approveAgent(agent: String, tier: String = "", kind: String = ""): Message
 
     /**
      * A one-time ticket for an agent's terminal stream: the path to open on the host. With [input] it asks for the input right
@@ -536,8 +536,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): SendMessageResponse =
         service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).setPlan(plan).setTier(tier).build()).ok()
 
-    override suspend fun approveAgent(agent: String): Message =
-        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok().message
+    override suspend fun approveAgent(agent: String, tier: String, kind: String): Message =
+        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setKind(kind).build()).ok().message
 
     override suspend fun openTerminal(agent: String, input: Boolean): String =
         service.openTerminal(OpenTerminalRequest.newBuilder().setAgent(agent).setInput(input).build()).ok().path
