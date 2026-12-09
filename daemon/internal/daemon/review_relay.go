@@ -338,6 +338,9 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 		if len(why) > 0 {
 			notes = append(notes, "relay slot: "+strings.Join(why, "; ")+": takes "+e)
 		}
+		if p.note != "" {
+			notes = append(notes, "relay slot: "+p.note)
+		}
 		return p, notes, nil
 	}
 	return reviewerPick{}, nil, why

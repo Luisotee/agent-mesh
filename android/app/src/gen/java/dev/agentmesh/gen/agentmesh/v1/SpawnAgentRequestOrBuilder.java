@@ -512,24 +512,55 @@ public interface SpawnAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
-   * characters): recorded on the agent, for `mesh cost` and the task-size study.
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
    * </pre>
    *
-   * <code>int32 items = 25 [json_name = "items"];</code>
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @return The why.
+   */
+  java.lang.String getWhy();
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  com.google.protobuf.ByteString
+      getWhyBytes();
+
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  java.lang.String getAskerRole();
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  com.google.protobuf.ByteString
+      getAskerRoleBytes();
+
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 27 [json_name = "items"];</code>
    * @return The items.
    */
   int getItems();
-
-  /**
-   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
-   * @return The tierWhy.
-   */
-  java.lang.String getTierWhy();
-  /**
-   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
-   * @return The bytes for tierWhy.
-   */
-  com.google.protobuf.ByteString
-      getTierWhyBytes();
 }

@@ -111,70 +111,87 @@ func randomPassword() (string, error) {
 }
 
 // listModelsV2 runs `opencode serve` on a private port as a probe and reads `GET /api/model` once the catalog is in.
+// The port is asked for and closed before the server is started on it, so a local process can take it in between and
+// be handed the password with the first request: each attempt waits for a listener on the port, checks that its
+// holder is the probe's own process (waitPortOwned), and takes another port and password when it isn't.
 func (a *Adapter) listModelsV2(ctx context.Context, bin string, env map[string]string) (map[string]ModelInfo, error) {
-	port, err := freeLoopbackPort()
-	if err != nil {
-		return nil, err
-	}
-	password, err := randomPassword()
-	if err != nil {
-		return nil, err
-	}
-	pe := map[string]string{}
-	for k, v := range env {
-		pe[k] = v
-	}
-	pe["OPENCODE_PASSWORD"] = password
-	pe["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
 	// The location the catalog is read for: a folder that exists (the user's home, else the root), never a repo.
-	cwd := pe["HOME"]
+	cwd := env["HOME"]
 	if cwd == "" {
 		cwd = a.userHome()
 	}
 	if st, serr := os.Stat(cwd); serr != nil || !st.IsDir() {
 		cwd = "/"
 	}
-	base := "http://127.0.0.1:" + strconv.Itoa(port)
-	var body []byte
-	use := func(ctx context.Context) error {
-		client := &http.Client{Timeout: 5 * time.Second}
-		deadline := time.NewTimer(listingV2Timeout - 5*time.Second)
-		defer deadline.Stop()
-		tick := time.NewTicker(listingV2Poll)
-		defer tick.Stop()
-		q := url.Values{"location[directory]": {cwd}}
-		for {
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/model?"+q.Encode(), nil)
-			if err != nil {
+	var last error
+	for attempt := 0; attempt < portAttempts; attempt++ {
+		port, err := freeLoopbackPort()
+		if err != nil {
+			return nil, err
+		}
+		password, err := randomPassword()
+		if err != nil {
+			return nil, err
+		}
+		pe := map[string]string{}
+		for k, v := range env {
+			pe[k] = v
+		}
+		pe["OPENCODE_PASSWORD"] = password
+		pe["OPENCODE_DISABLE_AUTOUPDATE"] = "1"
+		base := "http://127.0.0.1:" + strconv.Itoa(port)
+		var body []byte
+		use := func(ctx context.Context, pid int) error {
+			if err := waitPortOwned(ctx, port, pid); err != nil {
 				return err
 			}
-			req.SetBasicAuth("opencode", password)
-			if resp, err := client.Do(req); err == nil {
-				b, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
-				resp.Body.Close()
-				if rerr == nil && resp.StatusCode == http.StatusOK {
-					var probeDoc struct {
-						Data []json.RawMessage `json:"data"`
-					}
-					if json.Unmarshal(b, &probeDoc) == nil && len(probeDoc.Data) > 0 {
-						body = b
-						return nil
+			client := &http.Client{Timeout: 5 * time.Second}
+			deadline := time.NewTimer(listingV2Timeout - 5*time.Second)
+			defer deadline.Stop()
+			tick := time.NewTicker(listingV2Poll)
+			defer tick.Stop()
+			q := url.Values{"location[directory]": {cwd}}
+			for {
+				req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/model?"+q.Encode(), nil)
+				if err != nil {
+					return err
+				}
+				req.SetBasicAuth("opencode", password)
+				if resp, err := client.Do(req); err == nil {
+					b, rerr := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+					resp.Body.Close()
+					if rerr == nil && resp.StatusCode == http.StatusOK {
+						var probeDoc struct {
+							Data []json.RawMessage `json:"data"`
+						}
+						if json.Unmarshal(b, &probeDoc) == nil && len(probeDoc.Data) > 0 {
+							body = b
+							return nil
+						}
 					}
 				}
-			}
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-deadline.C:
-				return errors.New("OpenCode 2 listed no model in time")
-			case <-tick.C:
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-deadline.C:
+					return errors.New("OpenCode 2 listed no model in time")
+				case <-tick.C:
+				}
 			}
 		}
+		_, err = probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"serve", "--hostname", "127.0.0.1", "--port", strconv.Itoa(port)},
+			Env: mapToEnv(pe), Dir: a.ProbeDir, Cwd: cwd, Timeout: listingV2Timeout, Use: use})
+		if errors.Is(err, errPortForeign) {
+			last = err
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("listing OpenCode 2 models: %w", err)
+		}
+		return ParseModelsV2(body)
 	}
-	_, err = probe.Run(ctx, probe.Spec{Bin: bin, Args: []string{"serve", "--hostname", "127.0.0.1", "--port", strconv.Itoa(port)},
-		Env: mapToEnv(pe), Dir: a.ProbeDir, Cwd: cwd, Timeout: listingV2Timeout, Use: use})
-	if err != nil {
-		return nil, fmt.Errorf("listing OpenCode 2 models: %w", err)
-	}
-	return ParseModelsV2(body)
+	return nil, fmt.Errorf("listing OpenCode 2 models: %w after %d tries", last, portAttempts)
 }
+
+// portAttempts is how many ports listModelsV2 tries when one is taken by another process.
+const portAttempts = 5

@@ -243,6 +243,9 @@ const (
 	MeshServiceRunHousekeepingProcedure = "/agentmesh.v1.MeshService/RunHousekeeping"
 	// MeshServiceSetReserveProcedure is the fully-qualified name of the MeshService's SetReserve RPC.
 	MeshServiceSetReserveProcedure = "/agentmesh.v1.MeshService/SetReserve"
+	// MeshServiceClearModelHoldProcedure is the fully-qualified name of the MeshService's
+	// ClearModelHold RPC.
+	MeshServiceClearModelHoldProcedure = "/agentmesh.v1.MeshService/ClearModelHold"
 	// MeshServiceSetModeProcedure is the fully-qualified name of the MeshService's SetMode RPC.
 	MeshServiceSetModeProcedure = "/agentmesh.v1.MeshService/SetMode"
 	// MeshServiceAskProcedure is the fully-qualified name of the MeshService's Ask RPC.
@@ -400,6 +403,8 @@ const (
 	// MeshServiceResolveModelProcedure is the fully-qualified name of the MeshService's ResolveModel
 	// RPC.
 	MeshServiceResolveModelProcedure = "/agentmesh.v1.MeshService/ResolveModel"
+	// MeshServiceRouteModelProcedure is the fully-qualified name of the MeshService's RouteModel RPC.
+	MeshServiceRouteModelProcedure = "/agentmesh.v1.MeshService/RouteModel"
 	// MeshServiceCheckConflictsProcedure is the fully-qualified name of the MeshService's
 	// CheckConflicts RPC.
 	MeshServiceCheckConflictsProcedure = "/agentmesh.v1.MeshService/CheckConflicts"
@@ -700,6 +705,9 @@ type MeshServiceClient interface {
 	RunHousekeeping(context.Context, *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error)
 	// Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
 	SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error)
+	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
+	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
+	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
 	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
@@ -866,6 +874,10 @@ type MeshServiceClient interface {
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
 	// standing (held at a limit, at the quota reserve). The same pick a spawn makes; it starts nothing.
 	ResolveModel(context.Context, *connect.Request[v1.ResolveModelRequest]) (*connect.Response[v1.ResolveModelResponse], error)
+	// What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
+	// before choosing by merit (`mesh route`).
+	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)
 	// Find which run branches with commits conflict with their base or each other, and which workers share files.
 	CheckConflicts(context.Context, *connect.Request[v1.CheckConflictsRequest]) (*connect.Response[v1.CheckConflictsResponse], error)
 	// List what a lean Claude session starts without (tools, skills, plugins, MCP servers, connectors) and what it
@@ -1424,6 +1436,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("SetReserve")),
 			connect.WithClientOptions(opts...),
 		),
+		clearModelHold: connect.NewClient[v1.ClearModelHoldRequest, v1.ClearModelHoldResponse](
+			httpClient,
+			baseURL+MeshServiceClearModelHoldProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ClearModelHold")),
+			connect.WithClientOptions(opts...),
+		),
 		setMode: connect.NewClient[v1.SetModeRequest, v1.SetModeResponse](
 			httpClient,
 			baseURL+MeshServiceSetModeProcedure,
@@ -1790,6 +1808,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("ResolveModel")),
 			connect.WithClientOptions(opts...),
 		),
+		routeModel: connect.NewClient[v1.RouteModelRequest, v1.RouteModelResponse](
+			httpClient,
+			baseURL+MeshServiceRouteModelProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RouteModel")),
+			connect.WithClientOptions(opts...),
+		),
 		checkConflicts: connect.NewClient[v1.CheckConflictsRequest, v1.CheckConflictsResponse](
 			httpClient,
 			baseURL+MeshServiceCheckConflictsProcedure,
@@ -1980,6 +2004,7 @@ type meshServiceClient struct {
 	disk                  *connect.Client[v1.DiskRequest, v1.DiskResponse]
 	runHousekeeping       *connect.Client[v1.RunHousekeepingRequest, v1.RunHousekeepingResponse]
 	setReserve            *connect.Client[v1.SetReserveRequest, v1.SetReserveResponse]
+	clearModelHold        *connect.Client[v1.ClearModelHoldRequest, v1.ClearModelHoldResponse]
 	setMode               *connect.Client[v1.SetModeRequest, v1.SetModeResponse]
 	ask                   *connect.Client[v1.AskRequest, v1.AskResponse]
 	recordVerdict         *connect.Client[v1.RecordVerdictRequest, v1.RecordVerdictResponse]
@@ -2041,6 +2066,7 @@ type meshServiceClient struct {
 	getTrials             *connect.Client[v1.GetTrialsRequest, v1.GetTrialsResponse]
 	checkModels           *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel          *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
+	routeModel            *connect.Client[v1.RouteModelRequest, v1.RouteModelResponse]
 	checkConflicts        *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
 	listTools             *connect.Client[v1.ListToolsRequest, v1.ListToolsResponse]
 	addTools              *connect.Client[v1.AddToolsRequest, v1.AddToolsResponse]
@@ -2475,6 +2501,11 @@ func (c *meshServiceClient) SetReserve(ctx context.Context, req *connect.Request
 	return c.setReserve.CallUnary(ctx, req)
 }
 
+// ClearModelHold calls agentmesh.v1.MeshService.ClearModelHold.
+func (c *meshServiceClient) ClearModelHold(ctx context.Context, req *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error) {
+	return c.clearModelHold.CallUnary(ctx, req)
+}
+
 // SetMode calls agentmesh.v1.MeshService.SetMode.
 func (c *meshServiceClient) SetMode(ctx context.Context, req *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {
 	return c.setMode.CallUnary(ctx, req)
@@ -2778,6 +2809,11 @@ func (c *meshServiceClient) CheckModels(ctx context.Context, req *connect.Reques
 // ResolveModel calls agentmesh.v1.MeshService.ResolveModel.
 func (c *meshServiceClient) ResolveModel(ctx context.Context, req *connect.Request[v1.ResolveModelRequest]) (*connect.Response[v1.ResolveModelResponse], error) {
 	return c.resolveModel.CallUnary(ctx, req)
+}
+
+// RouteModel calls agentmesh.v1.MeshService.RouteModel.
+func (c *meshServiceClient) RouteModel(ctx context.Context, req *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error) {
+	return c.routeModel.CallUnary(ctx, req)
 }
 
 // CheckConflicts calls agentmesh.v1.MeshService.CheckConflicts.
@@ -3118,6 +3154,9 @@ type MeshServiceHandler interface {
 	RunHousekeeping(context.Context, *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error)
 	// Let a run go on past the quota reserve (`off`), hold it to it again (`on`), or read its state.
 	SetReserve(context.Context, *connect.Request[v1.SetReserveRequest]) (*connect.Response[v1.SetReserveResponse], error)
+	// Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
+	// its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
+	ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error)
 	// Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
@@ -3284,6 +3323,10 @@ type MeshServiceHandler interface {
 	// What a spawn of a kind and tier would run now: the model and effort, and the tier's chain with each model's
 	// standing (held at a limit, at the quota reserve). The same pick a spawn makes; it starts nothing.
 	ResolveModel(context.Context, *connect.Request[v1.ResolveModelRequest]) (*connect.Response[v1.ResolveModelResponse], error)
+	// What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
+	// before choosing by merit (`mesh route`).
+	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)
 	// Find which run branches with commits conflict with their base or each other, and which workers share files.
 	CheckConflicts(context.Context, *connect.Request[v1.CheckConflictsRequest]) (*connect.Response[v1.CheckConflictsResponse], error)
 	// List what a lean Claude session starts without (tools, skills, plugins, MCP servers, connectors) and what it
@@ -3838,6 +3881,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("SetReserve")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceClearModelHoldHandler := connect.NewUnaryHandler(
+		MeshServiceClearModelHoldProcedure,
+		svc.ClearModelHold,
+		connect.WithSchema(meshServiceMethods.ByName("ClearModelHold")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceSetModeHandler := connect.NewUnaryHandler(
 		MeshServiceSetModeProcedure,
 		svc.SetMode,
@@ -4204,6 +4253,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("ResolveModel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceRouteModelHandler := connect.NewUnaryHandler(
+		MeshServiceRouteModelProcedure,
+		svc.RouteModel,
+		connect.WithSchema(meshServiceMethods.ByName("RouteModel")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceCheckConflictsHandler := connect.NewUnaryHandler(
 		MeshServiceCheckConflictsProcedure,
 		svc.CheckConflicts,
@@ -4474,6 +4529,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRunHousekeepingHandler.ServeHTTP(w, r)
 		case MeshServiceSetReserveProcedure:
 			meshServiceSetReserveHandler.ServeHTTP(w, r)
+		case MeshServiceClearModelHoldProcedure:
+			meshServiceClearModelHoldHandler.ServeHTTP(w, r)
 		case MeshServiceSetModeProcedure:
 			meshServiceSetModeHandler.ServeHTTP(w, r)
 		case MeshServiceAskProcedure:
@@ -4596,6 +4653,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceCheckModelsHandler.ServeHTTP(w, r)
 		case MeshServiceResolveModelProcedure:
 			meshServiceResolveModelHandler.ServeHTTP(w, r)
+		case MeshServiceRouteModelProcedure:
+			meshServiceRouteModelHandler.ServeHTTP(w, r)
 		case MeshServiceCheckConflictsProcedure:
 			meshServiceCheckConflictsHandler.ServeHTTP(w, r)
 		case MeshServiceListToolsProcedure:
@@ -4971,6 +5030,10 @@ func (UnimplementedMeshServiceHandler) SetReserve(context.Context, *connect.Requ
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetReserve is not implemented"))
 }
 
+func (UnimplementedMeshServiceHandler) ClearModelHold(context.Context, *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ClearModelHold is not implemented"))
+}
+
 func (UnimplementedMeshServiceHandler) SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetMode is not implemented"))
 }
@@ -5213,6 +5276,10 @@ func (UnimplementedMeshServiceHandler) CheckModels(context.Context, *connect.Req
 
 func (UnimplementedMeshServiceHandler) ResolveModel(context.Context, *connect.Request[v1.ResolveModelRequest]) (*connect.Response[v1.ResolveModelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ResolveModel is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RouteModel is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) CheckConflicts(context.Context, *connect.Request[v1.CheckConflictsRequest]) (*connect.Response[v1.CheckConflictsResponse], error) {

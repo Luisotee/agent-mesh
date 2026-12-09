@@ -506,6 +506,12 @@ public interface MeshServiceClientInterface {
   public suspend fun setReserve(request: SetReserveRequest, headers: Headers = emptyMap()): ResponseMessage<SetReserveResponse>
 
   /**
+   *  Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
+   *  its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
+   */
+  public suspend fun clearModelHold(request: ClearModelHoldRequest, headers: Headers = emptyMap()): ResponseMessage<ClearModelHoldResponse>
+
+  /**
    *  Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
    */
   public suspend fun setMode(request: SetModeRequest, headers: Headers = emptyMap()): ResponseMessage<SetModeResponse>
@@ -849,6 +855,13 @@ public interface MeshServiceClientInterface {
    *  standing (held at a limit, at the quota reserve). The same pick a spawn makes; it starts nothing.
    */
   public suspend fun resolveModel(request: ResolveModelRequest, headers: Headers = emptyMap()): ResponseMessage<ResolveModelResponse>
+
+  /**
+   *  What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+   *  resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
+   *  before choosing by merit (`mesh route`).
+   */
+  public suspend fun routeModel(request: RouteModelRequest, headers: Headers = emptyMap()): ResponseMessage<RouteModelResponse>
 
   /**
    *  Find which run branches with commits conflict with their base or each other, and which workers share files.

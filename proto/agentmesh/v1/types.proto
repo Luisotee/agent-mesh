@@ -250,9 +250,12 @@ message Agent {
   // auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
   // resumes and reopens included (docs/cost-research/compaction.md).
   repeated TrialArm trials = 61;
-  // The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
-  int32 items = 62;
-  string tier_why = 63;
+  // The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+  // `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+  // reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+  string asker_role = 62;
+  // The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
+  int32 items = 63;
 }
 
 // One arm of a measurement an agent is in.

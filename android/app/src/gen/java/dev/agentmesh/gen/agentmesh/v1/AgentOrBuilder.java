@@ -1102,23 +1102,35 @@ public interface AgentOrBuilder extends
 
   /**
    * <pre>
-   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
    * </pre>
    *
-   * <code>int32 items = 62 [json_name = "items"];</code>
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  java.lang.String getAskerRole();
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  com.google.protobuf.ByteString
+      getAskerRoleBytes();
+
+  /**
+   * <pre>
+   * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
+   * </pre>
+   *
+   * <code>int32 items = 63 [json_name = "items"];</code>
    * @return The items.
    */
   int getItems();
-
-  /**
-   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-   * @return The tierWhy.
-   */
-  java.lang.String getTierWhy();
-  /**
-   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-   * @return The bytes for tierWhy.
-   */
-  com.google.protobuf.ByteString
-      getTierWhyBytes();
 }

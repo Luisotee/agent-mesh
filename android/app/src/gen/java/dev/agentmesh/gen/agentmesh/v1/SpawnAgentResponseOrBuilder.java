@@ -44,4 +44,62 @@ public interface SpawnAgentResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getCapacityBytes();
+
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no kind, model or effort, and why (`mesh route`): the
+   * caller sees what its own pick left behind. Empty when the caller named nothing (the pick is the agent's).
+   * </pre>
+   *
+   * <code>string default_kind = 3 [json_name = "defaultKind"];</code>
+   * @return The defaultKind.
+   */
+  java.lang.String getDefaultKind();
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no kind, model or effort, and why (`mesh route`): the
+   * caller sees what its own pick left behind. Empty when the caller named nothing (the pick is the agent's).
+   * </pre>
+   *
+   * <code>string default_kind = 3 [json_name = "defaultKind"];</code>
+   * @return The bytes for defaultKind.
+   */
+  com.google.protobuf.ByteString
+      getDefaultKindBytes();
+
+  /**
+   * <code>string default_model = 4 [json_name = "defaultModel"];</code>
+   * @return The defaultModel.
+   */
+  java.lang.String getDefaultModel();
+  /**
+   * <code>string default_model = 4 [json_name = "defaultModel"];</code>
+   * @return The bytes for defaultModel.
+   */
+  com.google.protobuf.ByteString
+      getDefaultModelBytes();
+
+  /**
+   * <code>string default_effort = 5 [json_name = "defaultEffort"];</code>
+   * @return The defaultEffort.
+   */
+  java.lang.String getDefaultEffort();
+  /**
+   * <code>string default_effort = 5 [json_name = "defaultEffort"];</code>
+   * @return The bytes for defaultEffort.
+   */
+  com.google.protobuf.ByteString
+      getDefaultEffortBytes();
+
+  /**
+   * <code>string default_reason = 6 [json_name = "defaultReason"];</code>
+   * @return The defaultReason.
+   */
+  java.lang.String getDefaultReason();
+  /**
+   * <code>string default_reason = 6 [json_name = "defaultReason"];</code>
+   * @return The bytes for defaultReason.
+   */
+  com.google.protobuf.ByteString
+      getDefaultReasonBytes();
 }
