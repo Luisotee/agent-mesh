@@ -468,11 +468,12 @@ class HostRuntime(
      * conversation, any other agent just gets the approval; the host takes it only while the agent's newest report is a
      * plan nobody has answered, so a root that answered first wins). With [askId], the plan the user was shown: it must still
      * be the one that waits. With nothing waiting on an answer it throws [AlreadyAnswered] or [NothingToAnswer] and sends
-     * nothing; while the conversation isn't known, [NotLoaded].
+     * nothing; while the conversation isn't known, [NotLoaded]. [tier] is the execution tier ("" for the one preset) and
+     * [kind] another CLI to hand the plan to ("" to approve the planner itself).
      */
-    suspend fun approve(agentId: String, askId: String? = null): Message {
+    suspend fun approve(agentId: String, askId: String? = null, tier: String = "", kind: String = ""): Message {
         unansweredAsk(agentId, askId)
-        return stored(live().approveAgent(agentId))
+        return stored(live().approveAgent(agentId, tier, kind))
     }
 
     /**
