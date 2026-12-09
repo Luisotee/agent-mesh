@@ -153,7 +153,8 @@ export function QuotaRows({ sections, host }: { sections: QuotaSection[]; /** Na
               <VendorIcon vendor={s.vendor} decorative />
               <span className="w-11 shrink-0 truncate text-muted-foreground">{s.name.replace(/^OpenCode (?=Go$)/, '')}</span>
               <div className={grid}>
-                {[...bars.slice(0, columns), ...bars.slice(COLUMNS.length)].map((b, i) => (b ? <QuotaBarCell key={i} name={s.name} bar={b} column={i < columns ? COLUMNS[i] : undefined} /> : <span key={i} aria-hidden />))}
+                {/* A provider with no window of a column's length starts at the first one, not on a line below empty cells. */}
+                {(bars.slice(0, COLUMNS.length).some(Boolean) ? [...bars.slice(0, columns), ...bars.slice(COLUMNS.length)] : bars.slice(COLUMNS.length)).map((b, i) => (b ? <QuotaBarCell key={i} name={s.name} bar={b} column={i < columns ? COLUMNS[i] : undefined} /> : <span key={i} aria-hidden />))}
               </div>
             </li>
           </Tip>

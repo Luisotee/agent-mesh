@@ -773,7 +773,8 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean) {
                             VendorIcon(kind = section.vendor, size = QUOTA_ICON)
                             Text(if (section.name == "OpenCode Go") "Go" else section.name, Modifier.width(QUOTA_NAME).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             // The columns, then any window of another length near its stop, on further lines of the same columns.
-                            val cells = bars.take(columns) + bars.drop(quotaColumns.size)
+                            // A provider with no window of a column's length starts at the first one.
+                            val cells = if (bars.take(quotaColumns.size).any { it != null }) bars.take(columns) + bars.drop(quotaColumns.size) else bars.drop(quotaColumns.size)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 cells.chunked(columns).forEachIndexed { line, part ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
