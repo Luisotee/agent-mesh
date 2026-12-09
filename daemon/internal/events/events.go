@@ -330,11 +330,11 @@ func VisibleTo(viewer string, ev *v1.Event) bool {
 // RedactAgent is the row of an agent as a restricted viewer reads it: another agent's reset notes and approve or
 // resume reason are free text between it and its parent. Its own row, and every row for no viewer, are whole.
 func RedactAgent(viewer string, a *v1.Agent) *v1.Agent {
-	if viewer == "" || a.GetId() == viewer || (a.GetPendingReset() == nil && a.GetLastReset() == nil && a.GetPendingReopen() == nil) {
+	if viewer == "" || a.GetId() == viewer || (a.GetPendingReset() == nil && a.GetLastReset() == nil && a.GetPendingReopen() == nil && a.GetTierWhy() == "") {
 		return a
 	}
 	c := proto.Clone(a).(*v1.Agent)
-	c.PendingReset, c.LastReset, c.PendingReopen = nil, nil, nil
+	c.PendingReset, c.LastReset, c.PendingReopen, c.TierWhy = nil, nil, nil, ""
 	return c
 }
 

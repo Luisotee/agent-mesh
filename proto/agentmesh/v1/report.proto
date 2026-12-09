@@ -157,6 +157,27 @@ message VerdictCostSummary {
 }
 
 // What the outcome lines of the workers' `done` reports said about their PRs' reviews (the newest per worker and PR).
+// One class of task: "first" (a worker's first), "direct" (a `Direct task`), "re-planned" (the agent sent a plan for
+// it) or "follow-up".
+message TaskCostSummary {
+  string class = 1;
+  int64 tasks = 2;
+  // Input, cache writes and output, as `total_tokens` counts them; the API-equivalent of the priced calls.
+  int64 tokens = 3;
+  int64 tokens_per_task = 4;
+  double usd = 5;
+}
+
+// A root's calls from one doorbell to the next, the user's own typing in between included, by the doorbell's sender:
+// an agent's name in a one-run report, its role over a window, "user", "mesh", or "before any doorbell".
+message WakeCostSummary {
+  string sender = 1;
+  int64 wakes = 2;
+  int64 tokens = 3;
+  int64 tokens_per_wake = 4;
+  double usd = 5;
+}
+
 message ReviewOutcomeSummary {
   int64 settled = 1;
   int64 needs_you = 2;
@@ -221,6 +242,9 @@ message GetCostResponse {
   // `total_tokens` or any other row above: those read what the host still holds.
   repeated DeletedRunCost deleted_runs = 19;
   ReviewOutcomeSummary review_outcomes = 20;
+  // The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+  repeated TaskCostSummary tasks = 21;
+  repeated WakeCostSummary wakes = 22;
 }
 
 // What a deleted run cost, measured just before it was deleted.

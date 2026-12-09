@@ -1122,6 +1122,7 @@ type costTally struct {
 	clis          map[string]*tallyBucket
 	plans         map[planRoleKey]int64 // tokens by subscription and role (cost_plans.go)
 	priced        bool
+	work          *workTally                         // tasks and a root's wakes (cost_work.go), shared by the two tallies
 	goBare        map[string]bool                    // bare ids of the Go models a run ran: their calls are provider-priced
 	goPrice       func(model string) (goPrice, bool) // the OpenCode listing's price for a Go model
 }
@@ -1155,7 +1156,7 @@ func (ct *costTally) learnGo(segments map[string][]*costSegment) {
 	}
 }
 
-func (ct *costTally) add(session string, call costCall, kind string, ag agentKey, phase string, sub, cold, first bool, overrideModel, effort, profile, execProfile string) {
+func (ct *costTally) add(session string, call costCall, kind string, ag agentKey, phase string, sub, cold, first bool, overrideModel, effort, profile, execProfile string) (apiUSD float64) {
 	modelName := overrideModel
 	if modelName == "" {
 		modelName = call.model
@@ -1276,6 +1277,10 @@ func (ct *costTally) add(session string, call costCall, kind string, ag agentKey
 			b.firsts = append(b.firsts, ctx)
 		}
 	}
+	if ct.priced {
+		return usd // the API-equivalent; the other tally's dollars are what a provider billed
+	}
+	return 0
 }
 
 type placedCall struct {
@@ -1286,6 +1291,7 @@ type placedCall struct {
 	effort      string
 	profile     string
 	execProfile string
+	seg         *costSegment // nil outside any run
 }
 
 func tallySession(ct *costTally, session string, calls []costCall, sub bool, place func(costCall) *placedCall, since, until time.Time, seen map[string]bool) {
@@ -1315,7 +1321,10 @@ func tallySession(ct *costTally, session string, calls []costCall, sub bool, pla
 			continue
 		}
 		if p := place(call); p != nil {
-			ct.add(session, call, p.kind, p.agent, p.phase, sub, cold, i == 0 && !sub, p.model, p.effort, p.profile, p.execProfile)
+			usd := ct.add(session, call, p.kind, p.agent, p.phase, sub, cold, i == 0 && !sub, p.model, p.effort, p.profile, p.execProfile)
+			if ct.work != nil && p.seg != nil {
+				ct.work.add(p.seg, call.t, tokenTotal(call.input, call.w1, call.w5, call.output), usd)
+			}
 		}
 	}
 }
@@ -1570,6 +1579,8 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	tally := newCostTally(true)
 	tokenTally := newCostTally(false)
 	tally.goPrice, tokenTally.goPrice = d.openCodePrice, d.openCodePrice
+	work := newWorkTally(r, segments, runID, since)
+	tally.work, tokenTally.work = work, work
 	tally.learnGo(segments)
 	tokenTally.learnGo(segments)
 	reviewed := map[string]map[string]bool{}
@@ -1606,6 +1617,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 					effort = ""
 				}
 				return &placedCall{
+					seg:         seg,
 					kind:        seg.kind,
 					agent:       agentKey{run: seg.run, name: seg.name},
 					phase:       phaseAt(seg.marks, c.t),
@@ -1659,6 +1671,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
+						seg:         seg,
 						kind:        seg.kind,
 						agent:       agentKey{run: seg.run, name: seg.name},
 						phase:       phaseAt(seg.marks, c.t),
@@ -1719,6 +1732,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
+						seg:         seg,
 						kind:        seg.kind,
 						agent:       agentKey{run: seg.run, name: seg.name},
 						phase:       phaseAt(seg.marks, c.t),
@@ -1767,6 +1781,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 						effort = "" // the conversation ran another model than the one recorded: its effort is not known
 					}
 					return &placedCall{
+						seg:         seg,
 						kind:        seg.kind,
 						agent:       agentKey{run: seg.run, name: seg.name},
 						phase:       phaseAt(seg.marks, c.t),
@@ -1853,6 +1868,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	resp := buildCostReport(scope, tally, tokenTally, reviewed, resets, reviewers, verdicts)
 	resp.Authors = authorRows(authored)
 	resp.ReviewOutcomes = outcomeSummary(outcomes)
+	resp.Tasks, resp.Wakes = work.taskRows(), work.wakeRows()
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
 	if !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != "" {
 		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)

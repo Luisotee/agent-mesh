@@ -1468,6 +1468,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	agent.About, agent.AboutSource = spawnAbout(m, role, run)
 	agent.Title = capTitle(m.Title)
+	agent.Items, agent.TierWhy = max(m.Items, 0), capLine(m.TierWhy, 200)
 	// Held until its terminal is recorded: a reopen asked for meanwhile would see no terminal, take the agent
 	// for stopped, and start a second process on its conversation.
 	mu := d.agentLock(agent.Id)
