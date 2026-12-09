@@ -88,6 +88,7 @@ import dev.agentmesh.android.derive.quotaSections
 import dev.agentmesh.android.derive.quotaTip
 import dev.agentmesh.android.derive.FooterBar
 import dev.agentmesh.android.derive.quotaBars
+import dev.agentmesh.android.derive.quotaColumns
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -713,10 +714,9 @@ private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
 
 /**
  * One row per provider of each host, read every minute while the host is up: the provider's mark and name, then a thin bar
- * for its five-hour window and one for its weekly window, each with its own percent (a provider with one window shows one;
- * the desktop's footer, `quotaBars`; the weekly bar keeps the second column, a provider with no five-hour window leaves the first
- * empty). A tick on a bar is the reserve line, where the host starts nothing new; a window with no reserve has none. Amber says the
- * host sees the window running ahead of its pace, red that it is near the reserve. Every window, its
+ * and its percent in the column of each window length (five-hour, weekly, and monthly when a provider has one; the desktop's
+ * footer, `quotaBars`). The red end of a bar is the reserve, from where the host starts nothing new; a window with no reserve
+ * has none. Amber says the host sees the window running ahead of its pace, red that it is near the reserve. Every window, its
  * reset and the reserve are in the row's description for a screen reader. A
  * host that is up shows a skeleton row until its first reading, so the list above never jumps when it lands.
  */
@@ -756,25 +756,36 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp).testTag("quota-${h.name}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (model.many) Text(h.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (sections == null) QuotaSkeleton()
-                else sections.forEach { section ->
-                    val bars = quotaBars(section.lines)
-                    if (bars.isEmpty()) return@forEach
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.testTag("quota-section-${section.name}").semantics {
-                            contentDescription = "${section.name}: " + section.lines.joinToString("; ") { quotaTip(it, System.currentTimeMillis()) { ms -> quotaDayAndTime.format(Date(ms)) } }
-                        },
-                    ) {
-                        VendorIcon(kind = section.vendor, size = 14.dp)
-                        Text(section.name.removeSuffix(" Go"), Modifier.width(56.dp).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        // Two slots (three only when an other window is near its stop): a lone bar keeps its slot's width, and a
-                        // weekly bar with no five-hour one before it keeps the weekly slot.
-                        val noShort = bars.first().label == "wk"
-                        val slots = if (bars.size + (if (noShort) 1 else 0) > 2) 3 else 2
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (noShort) Spacer(Modifier.weight(1f))
-                            bars.forEach { QuotaBarCell(it, Modifier.weight(1f)) }
-                            repeat(slots - bars.size - (if (noShort) 1 else 0)) { Spacer(Modifier.weight(1f)) }
+                else {
+                    val rows = sections.map { it to quotaBars(it.lines) }
+                    val columns = if (rows.any { it.second[2] != null }) 3 else 2
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Spacer(Modifier.width(QUOTA_ICON + 6.dp + QUOTA_NAME))
+                        quotaColumns.take(columns).forEach { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    rows.forEach { (section, bars) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.testTag("quota-section-${section.name}").semantics {
+                                contentDescription = "${section.name}: " + section.lines.joinToString("; ") { quotaTip(it, System.currentTimeMillis()) { ms -> quotaDayAndTime.format(Date(ms)) } }
+                            },
+                        ) {
+                            VendorIcon(kind = section.vendor, size = QUOTA_ICON)
+                            Text(if (section.name == "OpenCode Go") "Go" else section.name, Modifier.width(QUOTA_NAME).testTag("quota-line"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // The columns, then any window of another length near its stop, on further lines of the same columns.
+                            // A provider with no window of a column's length starts at the first one.
+                            val cells = if (bars.take(quotaColumns.size).any { it != null }) bars.take(columns) + bars.drop(quotaColumns.size) else bars.drop(quotaColumns.size)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                cells.chunked(columns).forEachIndexed { line, part ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        repeat(columns) { i ->
+                                            val bar = part.getOrNull(i)
+                                            if (bar == null) Spacer(Modifier.weight(1f))
+                                            else QuotaBarCell(bar, if (line == 0) quotaColumns[i] else null, Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -783,23 +794,26 @@ private fun QuotaFooter(model: SidebarModel, active: Boolean) {
     }
 }
 
-/** One window of a provider's row: its label, a thin bar with the reserve tick, and its percent. */
+private val QUOTA_ICON = 14.dp
+private val QUOTA_NAME = 48.dp
+
+/** One window of a provider's row: a thin bar with the reserve zone and its percent, named when its column does not say what it is. */
 @Composable
-private fun QuotaBarCell(bar: FooterBar, modifier: Modifier = Modifier) {
+private fun QuotaBarCell(bar: FooterBar, column: String?, modifier: Modifier = Modifier) {
     val l = bar.line
     val color = when (l.tone) { QuotaTone.Ok -> stateColors.done; QuotaTone.Warn -> stateColors.needs; QuotaTone.Over -> stateColors.failed }
     Row(modifier.testTag("quota-bar-${bar.label}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(bar.label, Modifier.widthIn(max = 32.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BoxWithConstraints(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        if (bar.label != column) Text(bar.label, Modifier.widthIn(max = 32.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BoxWithConstraints(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            // The reserve, from where the host starts nothing new (never the window's elapsed time), under the fill; none for a window it does not stop on.
+            if (l.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (l.reserve / 100f)).width(maxWidth * ((100 - l.reserve) / 100f)).fillMaxHeight().background(stateColors.failed.copy(alpha = 0.55f)))
             Box(Modifier.fillMaxHeight().fillMaxWidth((l.used / 100).coerceIn(0.0, 1.0).toFloat()).background(color))
-            // The reserve line, where the host starts nothing new (never the window's elapsed time); none for a window it does not stop on.
-            if (l.reserve in 1..99) Box(Modifier.offset(x = maxWidth * (l.reserve / 100f) - 1.dp).width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)))
         }
         Text("${Math.round(l.used)}%", Modifier.width(32.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelSmall, color = if (l.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurfaceVariant else color, fontWeight = if (l.tone == QuotaTone.Ok) FontWeight.Normal else FontWeight.SemiBold)
     }
 }
 
-/** The footer's row while the first reading is out: a mark, a name and two bars, as the reading will be. */
+/** The footer's row while the first reading is out: a mark, a name and three bars, as the reading will be. */
 @Composable
 private fun QuotaSkeleton() {
     Row(
@@ -807,8 +821,7 @@ private fun QuotaSkeleton() {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Skeleton(Modifier.width(14.dp), height = 14.dp, radius = 7.dp)
-        Skeleton(Modifier.width(56.dp))
-        Skeleton(Modifier.weight(1f), height = 4.dp, radius = 2.dp)
-        Skeleton(Modifier.weight(1f), height = 4.dp, radius = 2.dp)
+        Skeleton(Modifier.width(QUOTA_NAME))
+        repeat(3) { Skeleton(Modifier.weight(1f), height = 6.dp, radius = 3.dp) }
     }
 }

@@ -115,7 +115,8 @@ export function exitKind(a: Pick<Agent, 'exitCode' | 'stateDetail'>): ExitKind {
 
 /**
  * What an idle agent waits on, in words (`GetAgentProgress`'s wait): its background job, a wait it declared (with when it
- * ends), the answer to its question or plan, nothing after a report, or a message, from whom when the host says.
+ * ends), a dialog on its screen, the answer to its question or plan, nothing after a report, or a message, from whom when the
+ * host says.
  */
 export function waitSentence(w: AgentWait): string {
   const cut = (s: string) => (s.length > 60 ? `${s.slice(0, 59)}…` : s)
@@ -134,6 +135,8 @@ export function waitSentence(w: AgentWait): string {
       return `Asked ${w.from || 'its parent'}, waiting for the answer`
     case AgentWaitKind.REPORTED:
       return `Reported to ${w.from || 'its parent'}, nothing owed`
+    case AgentWaitKind.DIALOG:
+      return 'Stopped at a dialog in its terminal'
     default:
       return !w.from || w.from === 'user' ? 'Idle, waiting for you' : `Idle, waiting for a task from ${w.from}`
   }
@@ -141,6 +144,8 @@ export function waitSentence(w: AgentWait): string {
 
 /** One plain sentence for an agent's state; an idle one says what it waits on when the host's `wait` is known. */
 export function statusSentence(a: Agent, wait?: AgentWait, workers = 0): string {
+  // A dialog says more than "starting up" or whom it waits for: nothing goes on until someone answers it.
+  if (wait?.kind === AgentWaitKind.DIALOG && (a.state === AgentState.IDLE || a.state === AgentState.STARTING)) return waitSentence(wait)
   switch (a.state) {
     case AgentState.STARTING:
       return 'Starting up'

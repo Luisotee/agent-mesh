@@ -1,12 +1,14 @@
 import { CheckCircle2, ChevronDown, ChevronUp, ClipboardList, FileText, MessageCircleQuestion, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { MarkdownField } from '@/components/ui/markdown-field'
-import { answer } from '@/actions'
+import { answer, approveAgent } from '@/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useApp, useAppState } from '@/context'
+import { Select } from '@/components/ui/input'
+import { cliKinds, cliName, hostClis } from '@/cli'
+import { useApp, useAppState, useHostState } from '@/context'
 import { MESSAGE_LABEL } from '@/derive'
-import { MessageType, type Message } from '@/gen/agentmesh/v1/types_pb'
+import { AgentPhase, AgentRole, MessageType, type Message } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { Markdown } from './markdown'
 
@@ -78,19 +80,30 @@ export function MessageCard({ host, message: m, open }: { host: HostRuntime; mes
   )
 }
 
-/** The user's reply: a plan is approved or sent back with changes, a question is answered; both go to the author as an `answer`. */
+/**
+ * The user's reply: a question is answered and a plan sent back with changes as an `answer` to the author. Approving the plan of
+ * a worker in its plan phase is `ApproveAgent` (only that moves it on to building), on its own CLI or another one the host has.
+ */
 export function AnswerForm({ host, message: m }: { host: HostRuntime; message: Message }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const author = m.from?.id ?? ''
   const isPlan = m.type === MessageType.PLAN
-  async function send(body: string) {
+  const agent = useHostState(host, (s) => s.agents[author])
+  const settings = useHostState(host, (s) => s.settings)
+  const installed = useHostState(host, (s) => hostClis(s.daemon))
+  // A lead's plan to the user has no plan phase on the host: it stays a plain answer.
+  const planner = isPlan && agent?.role === AgentRole.WORKER && agent.phase === AgentPhase.PLANNING ? agent : undefined
+  // Another host's agent cannot change CLI (the host refuses it).
+  const others = planner && !planner.remoteId ? cliKinds(settings, installed).filter((k) => k !== planner.kind) : []
+  const [kind, setKind] = useState('')
+  async function send(call: () => Promise<unknown>) {
     if (busy) return
     setBusy(true)
     setError('')
     try {
-      await answer(host.client, author, body)
+      await call()
       setText('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -104,7 +117,7 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
       className="flex flex-col gap-2 border-t pt-3"
       onSubmit={(e) => {
         e.preventDefault()
-        if (text.trim()) void send(text.trim())
+        if (text.trim()) void send(() => answer(host.client, author, text.trim()))
       }}
     >
       <MarkdownField
@@ -117,9 +130,19 @@ export function AnswerForm({ host, message: m }: { host: HostRuntime; message: M
       <div className="flex items-center gap-2">
         {isPlan && (
           // Typed changes are not an approval: send them with Request changes, or clear the box to approve.
-          <Button disabled={busy || !!text.trim()} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send('approved')}>
+          <Button disabled={busy || !!text.trim()} title={text.trim() ? 'Clear the text to approve, or use Request changes' : undefined} onClick={() => void send(() => (planner ? approveAgent(host.client, author, kind) : answer(host.client, author, 'approved')))}>
             Approve
           </Button>
+        )}
+        {planner && others.length > 0 && (
+          <Select aria-label="Runs on" title="The CLI that carries out the plan" className="w-auto" disabled={busy} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">{cliName(planner.kind)} (its own)</option>
+            {others.map((k) => (
+              <option key={k} value={k}>
+                {cliName(k)}
+              </option>
+            ))}
+          </Select>
         )}
         <Button type="submit" variant={isPlan ? 'secondary' : 'default'} disabled={busy || !text.trim()}>
           {isPlan ? 'Request changes' : 'Send answer'}

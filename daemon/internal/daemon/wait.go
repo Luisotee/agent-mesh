@@ -14,12 +14,15 @@ import (
 )
 
 // agentWait is what an agent waits on now, for the apps to word an idle state truthfully: "waiting for a message" is only
-// one of five things. First match wins: a background command it started (Claude only), a wait it declared, an answer to
-// its newest question or plan, a report it sent for its current task, else a message. The apps poll it, so the read of
-// the process table is shared (`shownBackgroundCommand`).
+// one of six things. First match wins: a background command it started, a dialog on its screen (Claude only, `atDialog`),
+// a wait it declared, an answer to its newest question or plan, a report it sent for its current task, else a message.
+// The apps poll it, so the read of the process table is shared (`shownBackgroundCommand`).
 func (d *Daemon) agentWait(ctx context.Context, a *v1.Agent) *v1.AgentWait {
 	if cmd, ok := d.shownBackgroundCommand(ctx, a); ok {
 		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd}
+	}
+	if d.atDialog(ctx, a) {
+		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}
 	}
 	return d.messageWait(ctx, d.store.Read(ctx), a, nil)
 }
@@ -50,7 +53,8 @@ func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, m
 	return waitFrom(a, parent, msgs, d.now(), waitMax, unseen, func(wait time.Time) bool { return d.waits.peek(a, wait) })
 }
 
-// ListAgentWaits says what each idle agent waits on, for the apps to word and count them without asking per agent.
+// ListAgentWaits says what each idle agent waits on, for the apps to word and count them without asking per agent; and
+// which starting agent is stopped at a dialog.
 func (d *Daemon) ListAgentWaits(ctx context.Context, req *connect.Request[v1.ListAgentWaitsRequest]) (*connect.Response[v1.ListAgentWaitsResponse], error) {
 	runID, err := scopedReadRun(auth.ActorFrom(ctx), req.Msg.RunId)
 	if err != nil {
@@ -77,11 +81,25 @@ func (d *Daemon) ListAgentWaits(ctx context.Context, req *connect.Request[v1.Lis
 		}
 		var msgs []*v1.Message
 		for _, a := range agents {
-			if a.Archived || d.agentView(a).State != v1.AgentState_AGENT_STATE_IDLE {
+			if a.Archived {
+				continue
+			}
+			state := d.agentView(a).State
+			if state != v1.AgentState_AGENT_STATE_IDLE && state != v1.AgentState_AGENT_STATE_STARTING {
+				continue
+			}
+			if state == v1.AgentState_AGENT_STATE_STARTING {
+				if d.atDialog(ctx, a) {
+					out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}})
+				}
 				continue
 			}
 			if cmd, bg := d.shownBackgroundCommand(ctx, a); bg {
 				out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd}})
+				continue
+			}
+			if d.atDialog(ctx, a) {
+				out.Waits = append(out.Waits, &v1.AgentWaitRow{AgentId: a.Id, Wait: &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}})
 				continue
 			}
 			if msgs == nil {

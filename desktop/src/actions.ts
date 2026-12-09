@@ -83,8 +83,11 @@ export const deleteRun = (c: MeshClient, runId: string) => c.deleteRun({ meta: m
 /** Rings an agent that has unread messages again (the host says why when it can't). */
 export const ringAgent = (c: MeshClient, agent: string) => c.ringAgent({ meta: meta(), agent })
 
-/** Approves an agent's plan: it goes on at its execution tier, in its own conversation. */
-export const approveAgent = (c: MeshClient, agent: string) => c.approveAgent({ meta: meta(), agent })
+/**
+ * Approves an agent's plan: it goes on at its execution tier, in its own conversation, or, with `kind` (another CLI), the host
+ * hands the work to an executor on that CLI.
+ */
+export const approveAgent = (c: MeshClient, agent: string, kind = '') => c.approveAgent({ meta: meta(), agent, kind })
 
 /**
  * Moves an agent to another tier, model or effort, in its own conversation (the host reopens it: `mesh switch`). The host

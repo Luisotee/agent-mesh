@@ -27,6 +27,9 @@ const (
 func (d *Daemon) overviewAgent(a *v1.Agent, wait *v1.AgentWait, prs []*v1.PullRequest, report *v1.Message, f stageFacts) *v1.OverviewAgent {
 	row := &v1.OverviewAgent{AgentId: a.Id, Name: a.Name, Role: a.Role, Kind: a.Kind, State: a.State, About: a.About, Title: a.Title,
 		Now: nowText(a, wait), PullRequests: prs, LastActivity: a.LastActivity}
+	if d.knownDialog(a) {
+		row.Now, wait = atDialogLine, &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_DIALOG}
+	}
 	if report != nil && (report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 		row.Report, row.ReportType = firstLineOf(report.Body, overviewReportChars), report.Type
 		f.report = report
