@@ -72,7 +72,7 @@ func (d *Daemon) StreamLog(ctx context.Context, req *connect.Request[v1.StreamLo
 		filterID, filterName = m.Agent, m.Agent
 	}
 
-	viewer := restrictedViewer(actor)
+	viewer := d.restrictedViewer(ctx, actor)
 	var ch <-chan *v1.Event
 	var unsub func()
 	if m.Follow && run.Status != v1.RunStatus_RUN_STATUS_CLOSED {
@@ -114,7 +114,7 @@ func (d *Daemon) StreamLog(ctx context.Context, req *connect.Request[v1.StreamLo
 		if !events.VisibleTo(viewer, ev) {
 			continue
 		}
-		if entry, ok := logEntryFromEvent(ev, agentNames, filterID, filterName); ok {
+		if entry, ok := logEntryFromEvent(events.Redact(viewer, ev), agentNames, filterID, filterName); ok {
 			entries = append(entries, entry)
 		}
 	}
@@ -150,7 +150,7 @@ func (d *Daemon) StreamLog(ctx context.Context, req *connect.Request[v1.StreamLo
 			if !events.VisibleTo(viewer, ev) { // (RunStopped is never filtered: the stop below still ends the log)
 				continue
 			}
-			if entry, ok := logEntryFromEvent(ev, agentNames, filterID, filterName); ok {
+			if entry, ok := logEntryFromEvent(events.Redact(viewer, ev), agentNames, filterID, filterName); ok {
 				if err := stream.Send(&v1.StreamLogResponse{Entry: entry}); err != nil {
 					return err
 				}
