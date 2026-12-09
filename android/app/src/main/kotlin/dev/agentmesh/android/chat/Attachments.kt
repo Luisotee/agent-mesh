@@ -3,7 +3,7 @@ package dev.agentmesh.android.chat
 /**
  * Files in a prompt: the composer stores each on the agent's host (`AddAttachment`), and the prompt names the path on a line
  * of its own, `[image: <path>]` for an image and `[file: <path>]` for any other file, which the CLI reads with its file
- * tool. The desktop's `attachments.ts`, without the thumbnails (the host's files are never fetched back).
+ * tool. The desktop's `attachments.ts`; the thumbnails are `ui/chat/Thumbnails.kt`.
  */
 
 /** A file stored on the host for a prompt: its host path (what the prompt names) and the name it was picked by (what the chip says). */
