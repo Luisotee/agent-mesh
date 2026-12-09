@@ -245,11 +245,13 @@ function rowIsUsed(r: AgyRow, tiers: AgyTier[]): boolean {
 const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
 
 /**
- * What the sidebar's footer shows of the quota, a section per provider (one row each, drawn from its fullest window: `quotaWorst`; OpenCode's free models have no percent and stay out of the footer): Claude's windows (the short ones, "5h" and "7d")
- * and the agy rows a tier of the chain starts on (the row the host matched to the tier, else the names compared here; when none matches, the fullest row stands for agy). The minor ones (Claude's Opus and Sonnet windows, an agy pool no tier
- * uses) are left out until one is at the reserve. With no reading, no sections.
- * agy's bar is drawn from its Gemini pool (the group name says "Gemini"): its other pools (Claude and GPT) stay in the tip as
- * minor lines and never drive the bar, even when used up. With no Gemini pool reported, the rows are chosen as above.
+ * What the sidebar's footer shows of the quota, a section per provider (OpenCode's free models have no percent and stay out of the
+ * footer): Claude's windows, agy's pools and OpenCode Go's windows. The minor ones (Claude's Opus and Sonnet windows) are left
+ * out until one is at the reserve. With no reading, no sections.
+ * agy reports each pool's windows (five-hour and weekly) as rows, and every window of a pool in use is shown, not only the row
+ * the host matched to a tier (the one that gates it now, which moves between the two). A pool is in use when a tier of the chain
+ * starts on it; with none to say so, the pool of the fullest row. With a Gemini pool (the group name says "Gemini") the bars are
+ * drawn from it: the other pools (Claude and GPT) are minor lines in the tip, there once in use or at their line.
  */
 export function quotaSections(u: GetUsageResponse): { reserve: number; sections: QuotaSection[] } {
   const v = usageView(u)
@@ -258,14 +260,13 @@ export function quotaSections(u: GetUsageResponse): { reserve: number; sections:
     .filter((w) => !minorWindow(w.key, w.label) || w.atReserve || w.reviewsOnly)
     .map((w) => ({ label: windowLabel(w.key, w.label), title: `Claude ${w.label}`, used: w.used, atReserve: w.atReserve, reserve: w.reserve, reviewsOnly: w.reviewsOnly, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: w.worth }))
   if (claude.length > 0) sections.push({ vendor: 'claude', name: 'Claude', lines: claude })
-  // With no tier to say what is used, the fullest row stands for agy; with tiers, the rows they start on.
-  const named = v.tiers.some((t) => t.model) ? v.agy.filter((r) => r.atReserve || r.reviewsOnly || rowIsUsed(r, v.tiers)) : []
-  const used = named.length > 0 ? named : [...v.agy].sort((x, y) => x.left - y.left).slice(0, 1)
-  const byLeft = [...used].sort((x, y) => x.left - y.left)
+  const byLeft = [...v.agy].sort((x, y) => x.left - y.left)
+  const inUse = new Set(v.tiers.some((t) => t.model) ? v.agy.filter((r) => rowIsUsed(r, v.tiers)).map((r) => r.group) : [])
   const gemini = v.agy.some(isGeminiRow)
-  // With a Gemini pool, its rows come first (the fullest one when no tier uses it), the other pools after as minor lines.
-  const main = gemini ? (byLeft.some(isGeminiRow) ? byLeft.filter(isGeminiRow) : [...v.agy].filter(isGeminiRow).sort((x, y) => x.left - y.left).slice(0, 1)) : byLeft
-  const chosen = (gemini ? [...main, ...byLeft.filter((r) => !isGeminiRow(r))] : main).slice(0, 3)
+  const own = gemini ? byLeft.filter(isGeminiRow) : byLeft
+  const used = own.filter((r) => inUse.has(r.group))
+  const main = used.length > 0 ? used : gemini ? own : own.filter((r) => r.group === own[0]?.group)
+  const chosen = [...main, ...byLeft.filter((r) => !main.includes(r) && (r.atReserve || r.reviewsOnly || inUse.has(r.group)))]
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
   const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets, elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
@@ -291,43 +292,43 @@ export function quotaTone(l: QuotaLine): QuotaTone {
   return l.pace ? 'ahead' : 'ok'
 }
 
-/** One thin bar of a provider's footer row: the short label ("5h", "wk", else the window's own), its line, and its tone (the bar's tick is the line's reserve). */
+/** One thin bar of a provider's footer row: its column's label ("5h", "wk", "mo", else the window's own), its line and its tone. */
 export interface FooterBar {
   label: string
   line: QuotaLine
   tone: QuotaTone
 }
 
+/** The footer's columns, one per window length. */
+export const COLUMNS = ['5h', 'wk', 'mo'] as const
+
 const SHORT_WINDOW = /five|\b5\s?h|hour/i
 const WEEK_WINDOW = /week|\b7\s?d|\bwk\b/i
+const MONTH_WINDOW = /month/i
 const MODEL_WINDOW = /\b(opus|sonnet)\b/i
 
 /**
- * The bars of a provider's footer row: its five-hour window and its weekly window, each its own (a provider with one shows one).
- * A minor line is left to the tip, and so is any other window (OpenCode Go's month) until it is at its line; a provider with
- * neither window draws its fullest other one.
+ * The bars of a provider's footer row: one per column of `COLUMNS` (undefined where it has no such window), the worst of the
+ * windows of that length (minor ones are left to the tip), then any window of another length that is at its line, or the
+ * fullest one when it has no column at all.
  */
-export function quotaBars(lines: QuotaLine[]): FooterBar[] {
+export function quotaBars(lines: QuotaLine[]): (FooterBar | undefined)[] {
   const main = lines.filter((l) => !l.minor)
-  const text = (l: QuotaLine) => `${l.label} ${l.title}`
-  // A label that says both ("5h and weekly") counts as the short one; a window of another length is neither.
-  const short = main.find((l) => SHORT_WINDOW.test(text(l)) && !MODEL_WINDOW.test(l.label))
-  // A plain weekly window wins over a model's (7d Opus), which only shows once it is at its line.
-  const isWeekly = (l: QuotaLine) => l !== short && WEEK_WINDOW.test(text(l))
-  const weekly = main.find((l) => isWeekly(l) && !MODEL_WINDOW.test(l.label)) ?? main.find(isWeekly)
-  const others = main.filter((l) => l !== short && l !== weekly)
-  const bar = (label: string, line: QuotaLine): FooterBar => ({ label, line, tone: quotaTone(line) })
-  const out: FooterBar[] = []
-  if (short) out.push(bar('5h', short))
-  if (weekly) out.push(bar('wk', weekly))
-  if (out.length === 0 && others.length > 0) {
-    const w = quotaWorst(others)
-    out.push(bar(w.label, w))
-  } else {
-    for (const o of others) if (quotaTone(o) === 'stop') out.push(bar(o.label, o))
+  const shown = main.length > 0 ? main : lines
+  const column = (l: QuotaLine) => {
+    // A label that says both ("5h and weekly") counts as the short one; a model's window is never the five-hour one.
+    const text = `${l.label} ${l.title}`
+    if (SHORT_WINDOW.test(text) && !MODEL_WINDOW.test(l.label)) return 0
+    return WEEK_WINDOW.test(text) ? 1 : MONTH_WINDOW.test(text) ? 2 : -1
   }
-  if (out.length === 0 && lines.length > 0) out.push(bar(quotaWorst(lines).label, quotaWorst(lines)))
-  return out
+  const bar = (label: string, line: QuotaLine): FooterBar => ({ label, line, tone: quotaTone(line) })
+  const cells = COLUMNS.map((label, i) => {
+    const of = shown.filter((l) => column(l) === i)
+    return of.length > 0 ? bar(label, quotaWorst(of)) : undefined
+  })
+  const others = shown.filter((l) => column(l) < 0)
+  const extra = cells.some(Boolean) ? others.filter((o) => quotaTone(o) === 'stop') : others.length > 0 ? [quotaWorst(others)] : []
+  return [...cells, ...extra.map((l) => bar(l.label, l))]
 }
 
 /** When a window resets, as a span from `now` ("resets in 2 h 10 min") within a day, else the day and time. */
