@@ -3740,7 +3740,7 @@ message RequestPermissionResponse {
   // The user's answers to an `AskUserQuestion`, by question text: a label, the labels of a multi-select joined with ", ",
   // or the text the user wrote under "Other". Only for a question.
   map<string, string> answers = 3;
-  // The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+  // The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
   string mode = 4;
 }
 
@@ -3754,7 +3754,7 @@ message DecidePermissionRequest {
   string why = 4;
   // The user's answers to a question prompt (`kind` QUESTION), one for each question, which an allow needs.
   repeated PromptAnswer answers = 5;
-  // What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+  // What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
   // Empty leaves the mode to the agent's CLI.
   string mode = 6;
 }

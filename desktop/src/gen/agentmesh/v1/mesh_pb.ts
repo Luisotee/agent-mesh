@@ -5903,7 +5903,7 @@ export type RequestPermissionResponse = Message<"agentmesh.v1.RequestPermissionR
   answers: { [key: string]: string };
 
   /**
-   * The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+   * The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
    *
    * @generated from field: string mode = 4;
    */
@@ -5955,7 +5955,7 @@ export type DecidePermissionRequest = Message<"agentmesh.v1.DecidePermissionRequ
   answers: PromptAnswer[];
 
   /**
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    *
    * @generated from field: string mode = 6;
