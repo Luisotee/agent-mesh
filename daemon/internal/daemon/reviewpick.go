@@ -18,6 +18,7 @@ import (
 type reviewerPick struct {
 	Kind, Model, Family string
 	pinned              bool
+	note                string // why this pick is not the slot's own model ("" when it is)
 }
 
 func newPick(kind, model string, pinned bool) reviewerPick {
@@ -166,7 +167,9 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, goDeepSeekFallback, now); gerr == nil && gu.IsZero() {
 				lim := d.reserveLimits(r, opencode.Kind)
 				if d.goModelAtReserveCached(goDeepSeekFallback, lim, true) == nil {
-					return newPick(opencode.Kind, goDeepSeekFallback, true), ""
+					p := newPick(opencode.Kind, goDeepSeekFallback, true)
+					p.note = model + " is held: this slot runs on Go's DeepSeek"
+					return p, ""
 				}
 			}
 		}
