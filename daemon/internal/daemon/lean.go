@@ -17,6 +17,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -95,6 +96,84 @@ func filterAddedPlugins(xs, added []string) []string {
 	return out
 }
 
+// claudeProjectEntry is an agent's repo's entry in `claude.projects` and whether it has one. A repo matches as one
+// does in `launch.projects`: an absolute path, a path under the daemon's home, a bare name of its folder, or a linked
+// worktree of it (which then takes its main checkout's entry). The first matching key wins.
+func (d *Daemon) claudeProjectEntry(r store.Reader, repo string) (map[string]any, bool, error) {
+	if repo == "" {
+		return nil, false, nil
+	}
+	v, err := d.Setting(r, "claude.projects")
+	if err != nil {
+		return nil, false, err
+	}
+	m, _ := v.(map[string]any)
+	if len(m) == 0 {
+		return nil, false, nil
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	find := func(dir string) (map[string]any, bool) {
+		for _, k := range keys {
+			if !inRepoList([]string{k}, dir) {
+				continue
+			}
+			if entry, ok := m[k].(map[string]any); ok {
+				return entry, true
+			}
+		}
+		return nil, false
+	}
+	if entry, ok := find(repo); ok {
+		return entry, true, nil
+	}
+	if main := mainCheckout(repo); main != "" && main != repo {
+		entry, ok := find(main)
+		return entry, ok, nil
+	}
+	return nil, false, nil
+}
+
+// claudeList is one of a Claude agent's lean lists: the repo's `claude.projects` entry when it names the key (an
+// empty list clears it), else the host's `claude.<key>`.
+func (d *Daemon) claudeList(r store.Reader, repo, key string) ([]string, error) {
+	entry, ok, err := d.claudeProjectEntry(r, repo)
+	if err != nil {
+		return nil, err
+	}
+	if ok {
+		if v, ok := entry[key]; ok {
+			return settings.LaunchArgsOf(v)
+		}
+	}
+	return d.settingStrings(r, "claude."+key)
+}
+
+// leanClaudeLists is the four lists a lean Claude agent's launch cuts, its repo's own where `claude.projects` names
+// one: the deny list of its role, the skills hidden for everyone, the worker-only ones, and the plugins turned off.
+func (d *Daemon) leanClaudeLists(r store.Reader, a *v1.Agent) (deny, skills, workerSkills, plugins []string, err error) {
+	denyKey := "deny_tools"
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		denyKey = "root_deny_tools"
+	}
+	if deny, err = d.claudeList(r, a.Repo, denyKey); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	if skills, err = d.claudeList(r, a.Repo, "skills_hidden"); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	if workerSkills, err = d.claudeList(r, a.Repo, "worker_skills_hidden"); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	if plugins, err = d.claudeList(r, a.Repo, "plugins_off"); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	return deny, skills, workerSkills, plugins, nil
+}
+
 // leanLaunch is the lean policy of a Claude agent's launch (design §11): the deny list of its role, the skills and
 // plugins hidden, `--system-prompt-snapshot off` once a built-in tool was added back, and the file of the MCP
 // servers it loads (`claude.mcp` `repo`, `claude.mcp_keep`, and the agent's `mcp`). nil when the agent isn't
@@ -147,29 +226,13 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 	}
 	r := d.store.Read(ctx)
 	root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
-	denyKey := "claude.deny_tools"
-	if root {
-		denyKey = "claude.root_deny_tools"
-	}
-	deny, err := d.settingStrings(r, denyKey)
-	if err != nil {
-		return nil, err
-	}
-	hidden, err := d.settingStrings(r, "claude.skills_hidden")
+	deny, hidden, workerHidden, plugins, err := d.leanClaudeLists(r, a)
 	if err != nil {
 		return nil, err
 	}
 	skills := append([]string{}, hidden...)
 	if !root {
-		more, err := d.settingStrings(r, "claude.worker_skills_hidden")
-		if err != nil {
-			return nil, err
-		}
-		skills = append(skills, more...)
-	}
-	plugins, err := d.settingStrings(r, "claude.plugins_off")
-	if err != nil {
-		return nil, err
+		skills = append(skills, workerHidden...)
 	}
 	keepSkills, err := d.Setting(r, "claude.claudeai_skills")
 	if err != nil {

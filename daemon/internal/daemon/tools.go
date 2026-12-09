@@ -62,29 +62,13 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 		}, nil
 	}
 	root := a.Role == v1.AgentRole_AGENT_ROLE_ROOT
-	denyKey := "claude.deny_tools"
-	if root {
-		denyKey = "claude.root_deny_tools"
-	}
-	deny, err := d.settingStrings(r, denyKey)
-	if err != nil {
-		return nil, err
-	}
-	hidden, err := d.settingStrings(r, "claude.skills_hidden")
+	deny, hidden, workerHidden, pluginsRaw, err := d.leanClaudeLists(r, a)
 	if err != nil {
 		return nil, err
 	}
 	skills := append([]string{}, hidden...)
 	if !root {
-		more, err := d.settingStrings(r, "claude.worker_skills_hidden")
-		if err != nil {
-			return nil, err
-		}
-		skills = append(skills, more...)
-	}
-	pluginsRaw, err := d.settingStrings(r, "claude.plugins_off")
-	if err != nil {
-		return nil, err
+		skills = append(skills, workerHidden...)
 	}
 	keepSkills, err := d.Setting(r, "claude.claudeai_skills")
 	if err != nil {
