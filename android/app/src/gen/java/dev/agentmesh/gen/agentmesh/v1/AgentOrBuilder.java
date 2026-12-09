@@ -1099,4 +1099,26 @@ public interface AgentOrBuilder extends
    * <code>repeated .agentmesh.v1.TrialArm trials = 61 [json_name = "trials"];</code>
    */
   int getTrialsCount();
+
+  /**
+   * <pre>
+   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * </pre>
+   *
+   * <code>int32 items = 62 [json_name = "items"];</code>
+   * @return The items.
+   */
+  int getItems();
+
+  /**
+   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+   * @return The tierWhy.
+   */
+  java.lang.String getTierWhy();
+  /**
+   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+   * @return The bytes for tierWhy.
+   */
+  com.google.protobuf.ByteString
+      getTierWhyBytes();
 }

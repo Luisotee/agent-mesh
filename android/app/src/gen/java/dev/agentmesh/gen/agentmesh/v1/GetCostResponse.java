@@ -29,6 +29,8 @@ public  final class GetCostResponse extends
     authors_ = emptyProtobufList();
     askerVerdicts_ = emptyProtobufList();
     deletedRuns_ = emptyProtobufList();
+    tasks_ = emptyProtobufList();
+    wakes_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SCOPE_FIELD_NUMBER = 1;
@@ -1784,6 +1786,238 @@ public  final class GetCostResponse extends
   private void clearReviewOutcomes() {
     reviewOutcomes_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int TASKS_FIELD_NUMBER = 21;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TaskCostSummary> tasks_;
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.TaskCostSummary> getTasksList() {
+    return tasks_;
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.TaskCostSummaryOrBuilder> 
+      getTasksOrBuilderList() {
+    return tasks_;
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  @java.lang.Override
+  public int getTasksCount() {
+    return tasks_.size();
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.TaskCostSummary getTasks(int index) {
+    return tasks_.get(index);
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.TaskCostSummaryOrBuilder getTasksOrBuilder(
+      int index) {
+    return tasks_.get(index);
+  }
+  private void ensureTasksIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.TaskCostSummary> tmp = tasks_;
+    if (!tmp.isModifiable()) {
+      tasks_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  private void setTasks(
+      int index, dev.agentmesh.gen.agentmesh.v1.TaskCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTasksIsMutable();
+    tasks_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  private void addTasks(dev.agentmesh.gen.agentmesh.v1.TaskCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTasksIsMutable();
+    tasks_.add(value);
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  private void addTasks(
+      int index, dev.agentmesh.gen.agentmesh.v1.TaskCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureTasksIsMutable();
+    tasks_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  private void addAllTasks(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TaskCostSummary> values) {
+    ensureTasksIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, tasks_);
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  private void clearTasks() {
+    tasks_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+   */
+  private void removeTasks(int index) {
+    ensureTasksIsMutable();
+    tasks_.remove(index);
+  }
+
+  public static final int WAKES_FIELD_NUMBER = 22;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WakeCostSummary> wakes_;
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.WakeCostSummary> getWakesList() {
+    return wakes_;
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.WakeCostSummaryOrBuilder> 
+      getWakesOrBuilderList() {
+    return wakes_;
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  @java.lang.Override
+  public int getWakesCount() {
+    return wakes_.size();
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.WakeCostSummary getWakes(int index) {
+    return wakes_.get(index);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.WakeCostSummaryOrBuilder getWakesOrBuilder(
+      int index) {
+    return wakes_.get(index);
+  }
+  private void ensureWakesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WakeCostSummary> tmp = wakes_;
+    if (!tmp.isModifiable()) {
+      wakes_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  private void setWakes(
+      int index, dev.agentmesh.gen.agentmesh.v1.WakeCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWakesIsMutable();
+    wakes_.set(index, value);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  private void addWakes(dev.agentmesh.gen.agentmesh.v1.WakeCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWakesIsMutable();
+    wakes_.add(value);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  private void addWakes(
+      int index, dev.agentmesh.gen.agentmesh.v1.WakeCostSummary value) {
+    java.util.Objects.requireNonNull(value);
+    ensureWakesIsMutable();
+    wakes_.add(index, value);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  private void addAllWakes(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WakeCostSummary> values) {
+    ensureWakesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, wakes_);
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  private void clearWakes() {
+    wakes_ = emptyProtobufList();
+  }
+  /**
+   * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+   */
+  private void removeWakes(int index) {
+    ensureWakesIsMutable();
+    wakes_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
@@ -3774,6 +4008,258 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.TaskCostSummary> getTasksList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getTasksList());
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    @java.lang.Override
+    public int getTasksCount() {
+      return instance.getTasksCount();
+    }/**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.TaskCostSummary getTasks(int index) {
+      return instance.getTasks(index);
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder setTasks(
+        int index, dev.agentmesh.gen.agentmesh.v1.TaskCostSummary value) {
+      copyOnWrite();
+      instance.setTasks(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder setTasks(
+        int index, dev.agentmesh.gen.agentmesh.v1.TaskCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.setTasks(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder addTasks(dev.agentmesh.gen.agentmesh.v1.TaskCostSummary value) {
+      copyOnWrite();
+      instance.addTasks(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder addTasks(
+        int index, dev.agentmesh.gen.agentmesh.v1.TaskCostSummary value) {
+      copyOnWrite();
+      instance.addTasks(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder addTasks(
+        dev.agentmesh.gen.agentmesh.v1.TaskCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addTasks(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder addTasks(
+        int index, dev.agentmesh.gen.agentmesh.v1.TaskCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addTasks(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder addAllTasks(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.TaskCostSummary> values) {
+      copyOnWrite();
+      instance.addAllTasks(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder clearTasks() {
+      copyOnWrite();
+      instance.clearTasks();
+      return this;
+    }
+    /**
+     * <pre>
+     * The workers' calls by how the task they followed began, and the roots' calls by who woke them.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.TaskCostSummary tasks = 21 [json_name = "tasks"];</code>
+     */
+    public Builder removeTasks(int index) {
+      copyOnWrite();
+      instance.removeTasks(index);
+      return this;
+    }
+
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.WakeCostSummary> getWakesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getWakesList());
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    @java.lang.Override
+    public int getWakesCount() {
+      return instance.getWakesCount();
+    }/**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.WakeCostSummary getWakes(int index) {
+      return instance.getWakes(index);
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder setWakes(
+        int index, dev.agentmesh.gen.agentmesh.v1.WakeCostSummary value) {
+      copyOnWrite();
+      instance.setWakes(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder setWakes(
+        int index, dev.agentmesh.gen.agentmesh.v1.WakeCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.setWakes(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder addWakes(dev.agentmesh.gen.agentmesh.v1.WakeCostSummary value) {
+      copyOnWrite();
+      instance.addWakes(value);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder addWakes(
+        int index, dev.agentmesh.gen.agentmesh.v1.WakeCostSummary value) {
+      copyOnWrite();
+      instance.addWakes(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder addWakes(
+        dev.agentmesh.gen.agentmesh.v1.WakeCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addWakes(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder addWakes(
+        int index, dev.agentmesh.gen.agentmesh.v1.WakeCostSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.addWakes(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder addAllWakes(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WakeCostSummary> values) {
+      copyOnWrite();
+      instance.addAllWakes(values);
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder clearWakes() {
+      copyOnWrite();
+      instance.clearWakes();
+      return this;
+    }
+    /**
+     * <code>repeated .agentmesh.v1.WakeCostSummary wakes = 22 [json_name = "wakes"];</code>
+     */
+    public Builder removeWakes(int index) {
+      copyOnWrite();
+      instance.removeWakes(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -3823,12 +4309,16 @@ public  final class GetCostResponse extends
             "deletedRuns_",
             dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.class,
             "reviewOutcomes_",
+            "tasks_",
+            dev.agentmesh.gen.agentmesh.v1.TaskCostSummary.class,
+            "wakes_",
+            dev.agentmesh.gen.agentmesh.v1.WakeCostSummary.class,
           };
           java.lang.String info =
-              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\f\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\u000e\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
               "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u001b" +
-              "\u0012\u001b\u0013\u001b\u0014\u1009\u0001";
+              "\u0012\u001b\u0013\u001b\u0014\u1009\u0001\u0015\u001b\u0016\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

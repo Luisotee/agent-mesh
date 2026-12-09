@@ -509,4 +509,27 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleBytes();
+
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+   * characters): recorded on the agent, for `mesh cost` and the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 25 [json_name = "items"];</code>
+   * @return The items.
+   */
+  int getItems();
+
+  /**
+   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+   * @return The tierWhy.
+   */
+  java.lang.String getTierWhy();
+  /**
+   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+   * @return The bytes for tierWhy.
+   */
+  com.google.protobuf.ByteString
+      getTierWhyBytes();
 }
