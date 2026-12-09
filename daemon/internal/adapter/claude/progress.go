@@ -166,6 +166,7 @@ func (c *ProgressCache) Read(path string) (Progress, error) {
 	next := &cachedProgress{info: info}
 	if had != nil && os.SameFile(had.info, info) && info.Size() > had.info.Size() && info.Size()-had.done <= maxTodoScan {
 		next.plan, next.done = had.plan, had.done
+		delete(c.files, path) // the replay changes the cached state in place: after an error it is read in full again
 		if err := next.appended(path); err != nil {
 			return Progress{}, err
 		}

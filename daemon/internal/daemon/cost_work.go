@@ -67,7 +67,7 @@ func newWorkTally(r store.Reader, segments map[string][]*costSegment, runID stri
 		for _, a := range agents {
 			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 				w.marks[a.Id] = wakeMarks(a, msgs, byID, runID != "")
-			} else {
+			} else if a.Role == v1.AgentRole_AGENT_ROLE_WORKER { // an asker's or reviewer's questions are no tasks of the study
 				w.marks[a.Id] = taskMarks(a, msgs)
 			}
 		}
@@ -134,7 +134,7 @@ func (w *workTally) add(seg *costSegment, at time.Time, tokens int64, usd float6
 			key, id = marks[i].key, marks[i].id
 		}
 	case len(marks) == 0:
-		return // no task of its own on record (an asker asked in its launch prompt)
+		return // not a worker, or no task of its own on record
 	default:
 		i = max(i, 0) // the first task's message can be stamped just after the first call
 		key, id = marks[i].key, marks[i].id
