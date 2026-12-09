@@ -853,22 +853,28 @@ func (j reviewJob) pinnedModel() string {
 	return ""
 }
 
-// reusableReviewer is the earlier round's own reviewer of a kind (and of a family, when one is given) that a re-review asks again: the agent, the head
+// reusableReviewer is the earlier round's own reviewer of a kind (and of a family, when one is given) that a re-review asks again: the agent (the
+// caller's own in this run, or a stopped one of an earlier run, which resumeReviewer brings over), the head
 // it reviewed, and whether a reviewer of the kind was in that round without answering it (it has not seen the
 // earlier commits, so a fresh one reviews the whole PR).
 func reusableReviewer(r store.Reader, actor *v1.Actor, last *v1.Ask, kind, family string) (reuse *v1.Agent, reviewedAt string, unanswered bool) {
-	if last == nil || last.RunId != actor.RunId {
+	if last == nil {
 		return nil, "", false
 	}
+	sameRun := last.RunId == actor.RunId
 	for _, mem := range last.Members {
 		if mem.Kind != kind || (family != "" && modelFamily(mem.Kind, mem.Model) != family) || mem.AgentId == "" || mem.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
 			continue
 		}
 		if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
-			unanswered = true
+			unanswered = sameRun // an earlier run's silent reviewer: a new one reviews the fix commits, as before
 			continue
 		}
-		if a, err := r.GetAgent(mem.AgentId); err == nil && a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER && a.ParentId == actor.Id {
+		a, err := r.GetAgent(mem.AgentId)
+		if err != nil || a.Role != v1.AgentRole_AGENT_ROLE_REVIEWER {
+			continue
+		}
+		if sameRun && a.ParentId == actor.Id || !sameRun && stopped(a) && a.SessionId != "" {
 			return a, mem.Head, false
 		}
 	}
@@ -935,6 +941,22 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 			note = fmt.Sprintf("%s's worktree stays at %s: %s", reuse.Name, short(spec.stayAt), why)
 		}
 		mu.Unlock()
+		if reuse.RunId != actor.RunId {
+			cur, err := d.resumeReviewer(ctx, actor, j, reuse, reviewTask(spec), reviewAbout(j.pr, reviewedAt))
+			if err == nil {
+				member.AgentId, member.Name, member.How = cur.Id, cur.Name, "resumed"
+				member.Model, member.Effort, member.Tier = orDefault(model, reuse.Model), orDefault(effort, reuse.Effort), reuse.Tier
+				return member, cur, note
+			}
+			// Its run is still open, its conversation is in use, or the host refused it: a new one, saying why.
+			why := err.Error()
+			var ce *connect.Error
+			if errors.As(err, &ce) {
+				why = ce.Message()
+			}
+			return d.freshReviewer(ctx, actor, j, member, fail, false, nil,
+				fmt.Sprintf("%s of run %s could not be resumed (%s): a new %s reviewer instead", reuse.Name, reuse.RunId, firstLine(why), j.kind))
+		}
 		res, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: subMeta(j.meta, "send-"+j.tag), To: reuse.Id,
 			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: reviewTask(spec)}))
 		if err != nil {
@@ -960,7 +982,25 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		}
 		return member, d.view(cur), note
 	}
-	// A fresh one, at the effort its CLI and tier call for unless the caller named one.
+	return d.freshReviewer(ctx, actor, j, member, fail, unanswered, notReused, freshNote)
+}
+
+// resumeReviewer brings an earlier run's reviewer into the caller's run for this round's task: a new agent row in this
+// run on the same conversation and worktree (ResumeAgent's cross-run follow-up).
+func (d *Daemon) resumeReviewer(ctx context.Context, actor *v1.Actor, j reviewJob, old *v1.Agent, task, about string) (*v1.Agent, error) {
+	res, err := d.resumeAgent(ctx, connect.NewRequest(&v1.ResumeAgentRequest{Meta: subMeta(j.meta, "resume-"+j.tag), Agent: old.Id,
+		RunId: actor.RunId, Task: task, About: about}), true)
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.Agent, nil
+}
+
+// freshReviewer starts a new reviewer for a round's slot: at the effort its CLI and tier call for unless the caller
+// named one. notReused, when set, is retired once the new one has started; freshNote says why a new one was wanted.
+func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob, member *v1.AskMember,
+	fail func(string, string) (*v1.AskMember, *v1.Agent, string), unanswered bool, notReused *v1.Agent, freshNote string) (*v1.AskMember, *v1.Agent, string) {
+	r := d.store.Read(ctx)
 	effort := j.effort
 	if effort == "" {
 		var err error
