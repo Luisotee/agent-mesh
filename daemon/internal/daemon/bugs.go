@@ -485,7 +485,7 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	skip := func(why string) (*connect.Response[v1.ReportBugResponse], error) {
 		return connect.NewResponse(&v1.ReportBugResponse{Action: "skipped", Reason: why}), nil
 	}
-	if !d.bugsOn(ctx) {
+	if !m.DryRun && !d.bugsOn(ctx) { // a dry run posts nothing, so the user can read the text before opting in
 		return skip(bugOffReason)
 	}
 	m.Part = strings.ToLower(strings.TrimSpace(m.Part))

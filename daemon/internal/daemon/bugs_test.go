@@ -154,7 +154,9 @@ func startBugs(t *testing.T) *bugWorld {
 	w := startReopen(t, gh.tweak)
 	run := startRun(t, w.device.Mesh, "")
 	lead, asLead := w.root(t, run.Id)
-	return &bugWorld{reopenWorld: w, gh: gh, lead: lead, agent: asLead, run: run}
+	bw := &bugWorld{reopenWorld: w, gh: gh, lead: lead, agent: asLead, run: run}
+	bw.set(t, "bugs.report", true) // opt-in: the tests describe the on path
+	return bw
 }
 
 func (w *bugWorld) report(t *testing.T, req *v1.ReportBugRequest) *v1.ReportBugResponse {
