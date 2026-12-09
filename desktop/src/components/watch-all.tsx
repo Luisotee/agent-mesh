@@ -1,5 +1,5 @@
 import { Columns2, Eye } from 'lucide-react'
-import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { readTranscript } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { SkeletonLines } from '@/components/ui/skeleton'
@@ -15,9 +15,9 @@ import { hueStyle } from '@/hue'
 import type { HostRuntime } from '@/model'
 import type { HostState } from '@/store'
 import { fromTail } from '@/transcript'
-import { tailLines, type TailLine } from '@/watch'
+import { TAIL_EVERY_MS, onTailTick, tailLines, type TailLine } from '@/watch'
 import { AnswerForm } from './messages-panel'
-import { CardFoot, CardProgress, CardStage, CardTitle, StageTint } from './agent-card'
+import { CardFoot, CardProgress, CardStage, CardTitle, StageTint, useOnScreen } from './agent-card'
 
 /**
  * "Watch all": every live agent of the open runs on every host as a tile with its recent conversation, the ones that
@@ -60,25 +60,36 @@ export function WatchAll() {
   )
 }
 
-/** The recent lines of an agent's conversation: read when the tile appears, and again while the agent works or needs the user. */
-function useTail(host: HostRuntime | undefined, agentId: string, state: AgentState): { lines: TailLine[]; error: string; loaded: boolean } {
+/**
+ * The recent lines of an agent's conversation, read only while its tile is on screen: when it comes into view (unless just
+ * read), and on the shared clock while the agent works or needs the user.
+ */
+function useTail(host: HostRuntime | undefined, agentId: string, state: AgentState, seen: boolean): { lines: TailLine[]; error: string; loaded: boolean } {
   const [res, setRes] = useState<{ lines: TailLine[]; error: string; loaded: boolean }>({ lines: [], error: '', loaded: false })
   const busy = state === AgentState.WORKING || state === AgentState.NEEDS_INPUT || state === AgentState.STARTING
+  // The last read that reached the tile: for which agent and state, and when.
+  const last = useRef({ key: '', at: 0 })
   useEffect(() => {
-    if (!host) return
+    if (!host || !seen) return
     let alive = true
+    const key = `${host.info.id}/${agentId}/${busy}`
+    const show = (next: (s: typeof res) => typeof res) => {
+      if (!alive) return
+      last.current = { key, at: Date.now() }
+      setRes(next)
+    }
     const load = () =>
       readTranscript(host.client, agentId, -1n, true).then(
-        (r) => alive && setRes({ lines: tailLines(fromTail(r).entries), error: r.supported ? '' : 'No conversation record for this CLI.', loaded: true }),
-        (e: unknown) => alive && setRes((s) => ({ ...s, error: e instanceof Error ? e.message : String(e), loaded: true })),
+        (r) => show(() => ({ lines: tailLines(fromTail(r).entries), error: r.supported ? '' : 'No conversation record for this CLI.', loaded: true })),
+        (e: unknown) => show((s) => ({ ...s, error: e instanceof Error ? e.message : String(e), loaded: true })),
       )
-    void load()
-    const t = busy ? setInterval(() => void load(), 8_000) : undefined
+    if (last.current.key !== key || Date.now() - last.current.at >= TAIL_EVERY_MS) void load()
+    const stop = busy ? onTailTick(() => void load()) : undefined
     return () => {
       alive = false
-      clearInterval(t)
+      stop?.()
     }
-  }, [host, agentId, busy])
+  }, [host, agentId, busy, seen])
   return res
 }
 
@@ -96,7 +107,8 @@ const GridTile = memo(function GridTile({ tile, host, many }: { tile: Tile; host
   const app = useApp()
   const a = tile.agent
   const workers = useWorkersBusy(tile.hostId, a)
-  const tail = useTail(host, a.id, a.state)
+  const [tileRef, seen] = useOnScreen<HTMLLIElement>()
+  const tail = useTail(host, a.id, a.state, seen)
   // Read from the host's store, so a plan that arrives or a PR that merges moves the tile at once.
   const rows = useStoreOf(host, (s) => s.waiting)
   const runs = useStoreOf(host, (s) => s.runs)
@@ -108,7 +120,7 @@ const GridTile = memo(function GridTile({ tile, host, many }: { tile: Tile; host
   const asks = useMemo(() => joined.filter((w) => w.agent.id === a.id && w.message), [joined, a.id])
   const bucket = bucketOf(a, { waiting, pullRequests: pullRequests ?? {} })
   return (
-    <li aria-label={`${a.name} in the grid`} style={hueStyle(a.repo)} className="relative isolate flex min-h-48 flex-col overflow-hidden rounded-lg border bg-card">
+    <li ref={tileRef} aria-label={`${a.name} in the grid`} style={hueStyle(a.repo)} className="relative isolate flex min-h-48 flex-col overflow-hidden rounded-lg border bg-card">
       <StageTint tile={tile} />
       <header className="flex items-center gap-1.5 border-b px-3 py-2">
         <div className="min-w-0 flex-1"><CardTitle tile={tile} /></div>
