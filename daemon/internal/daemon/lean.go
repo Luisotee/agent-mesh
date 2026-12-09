@@ -144,6 +144,12 @@ func (d *Daemon) claudeList(r store.Reader, repo, key string) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
+	return d.claudeListEntry(r, entry, ok, key)
+}
+
+// claudeListEntry is claudeList with the repo's entry already resolved, so four lists cost one `claude.projects`
+// lookup (and one `mainCheckout` for a worktree) rather than four.
+func (d *Daemon) claudeListEntry(r store.Reader, entry map[string]any, ok bool, key string) ([]string, error) {
 	if ok {
 		if v, ok := entry[key]; ok {
 			return settings.LaunchArgsOf(v)
@@ -159,16 +165,21 @@ func (d *Daemon) leanClaudeLists(r store.Reader, a *v1.Agent) (deny, skills, wor
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 		denyKey = "root_deny_tools"
 	}
-	if deny, err = d.claudeList(r, a.Repo, denyKey); err != nil {
+	entry, ok, err := d.claudeProjectEntry(r, a.Repo)
+	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	if skills, err = d.claudeList(r, a.Repo, "skills_hidden"); err != nil {
+	list := func(key string) ([]string, error) { return d.claudeListEntry(r, entry, ok, key) }
+	if deny, err = list(denyKey); err != nil {
 		return nil, nil, nil, nil, err
 	}
-	if workerSkills, err = d.claudeList(r, a.Repo, "worker_skills_hidden"); err != nil {
+	if skills, err = list("skills_hidden"); err != nil {
 		return nil, nil, nil, nil, err
 	}
-	if plugins, err = d.claudeList(r, a.Repo, "plugins_off"); err != nil {
+	if workerSkills, err = list("worker_skills_hidden"); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	if plugins, err = list("plugins_off"); err != nil {
 		return nil, nil, nil, nil, err
 	}
 	return deny, skills, workerSkills, plugins, nil
