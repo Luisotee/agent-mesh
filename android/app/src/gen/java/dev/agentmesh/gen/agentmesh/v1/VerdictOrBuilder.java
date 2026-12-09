@@ -175,4 +175,15 @@ public interface VerdictOrBuilder extends
    */
   com.google.protobuf.ByteString
       getProfileBytes();
+
+  /**
+   * <pre>
+   * The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+   * decline is overruled (`mesh cost`).
+   * </pre>
+   *
+   * <code>int32 author_declined_blocking = 14 [json_name = "authorDeclinedBlocking"];</code>
+   * @return The authorDeclinedBlocking.
+   */
+  int getAuthorDeclinedBlocking();
 }

@@ -1193,6 +1193,11 @@ func (d *Daemon) RecordVerdict(ctx context.Context, req *connect.Request[v1.Reco
 				for _, old := range ask.Verdicts {
 					if old.Reviewer != mem.Name {
 						kept = append(kept, old)
+					} else if judge != judgeAuthor { // what the author declined outlives its verdict
+						v.AuthorDeclinedBlocking = old.AuthorDeclinedBlocking
+						if old.Judge == judgeAuthor {
+							v.AuthorDeclinedBlocking = old.DeclinedBlocking
+						}
 					}
 				}
 				ask.Verdicts = append(kept, v)

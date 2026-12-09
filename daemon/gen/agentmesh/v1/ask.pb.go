@@ -380,9 +380,12 @@ type Verdict struct {
 	// The effort the reviewer ran at (`mesh cost` and the root's brief show verdicts per model and effort).
 	Effort string `protobuf:"bytes,12,opt,name=effort,proto3" json:"effort,omitempty"`
 	// The profile the reviewer's agent ran on (its own names, or `<kind>-<tier>` for a built-in), if any.
-	Profile       string `protobuf:"bytes,13,opt,name=profile,proto3" json:"profile,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Profile string `protobuf:"bytes,13,opt,name=profile,proto3" json:"profile,omitempty"`
+	// The author's `declined_blocking`, kept when the root's or a user's verdict replaced the author's: how often a
+	// decline is overruled (`mesh cost`).
+	AuthorDeclinedBlocking int32 `protobuf:"varint,14,opt,name=author_declined_blocking,json=authorDeclinedBlocking,proto3" json:"author_declined_blocking,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *Verdict) Reset() {
@@ -504,6 +507,13 @@ func (x *Verdict) GetProfile() string {
 		return x.Profile
 	}
 	return ""
+}
+
+func (x *Verdict) GetAuthorDeclinedBlocking() int32 {
+	if x != nil {
+		return x.AuthorDeclinedBlocking
+	}
+	return 0
 }
 
 // Ask is the record of one `mesh ask` that started or reached agents.
@@ -2303,7 +2313,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\tpeer_repo\x18\f \x01(\tR\bpeerRepo\x12!\n" +
 	"\fupstream_new\x18\r \x01(\x05R\vupstreamNew\x12\x14\n" +
 	"\x05about\x18\x0e \x01(\tR\x05about\x12\x16\n" +
-	"\x06effort\x18\x0f \x01(\tR\x06effort\"\xe8\x02\n" +
+	"\x06effort\x18\x0f \x01(\tR\x06effort\"\xa2\x03\n" +
 	"\aVerdict\x12\x1a\n" +
 	"\breviewer\x18\x01 \x01(\tR\breviewer\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -2318,7 +2328,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	" \x01(\tR\x05judge\x12+\n" +
 	"\x11declined_blocking\x18\v \x01(\x05R\x10declinedBlocking\x12\x16\n" +
 	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
-	"\aprofile\x18\r \x01(\tR\aprofile\"\xe6\x06\n" +
+	"\aprofile\x18\r \x01(\tR\aprofile\x128\n" +
+	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\xe6\x06\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1b\n" +

@@ -1739,6 +1739,53 @@ public  final class GetCostResponse extends
     deletedRuns_.remove(index);
   }
 
+  public static final int REVIEW_OUTCOMES_FIELD_NUMBER = 20;
+  private dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary reviewOutcomes_;
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   */
+  @java.lang.Override
+  public boolean hasReviewOutcomes() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary getReviewOutcomes() {
+    return reviewOutcomes_ == null ? dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary.getDefaultInstance() : reviewOutcomes_;
+  }
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   */
+  private void setReviewOutcomes(dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary value) {
+    java.util.Objects.requireNonNull(value);
+    reviewOutcomes_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeReviewOutcomes(dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary value) {
+    java.util.Objects.requireNonNull(value);
+    if (reviewOutcomes_ != null &&
+        reviewOutcomes_ != dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary.getDefaultInstance()) {
+      reviewOutcomes_ =
+        dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary.newBuilder(reviewOutcomes_).mergeFrom(value).buildPartial();
+    } else {
+      reviewOutcomes_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+   */
+  private void clearReviewOutcomes() {
+    reviewOutcomes_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.GetCostResponse parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3680,6 +3727,53 @@ public  final class GetCostResponse extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+     */
+    @java.lang.Override
+    public boolean hasReviewOutcomes() {
+      return instance.hasReviewOutcomes();
+    }
+    /**
+     * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary getReviewOutcomes() {
+      return instance.getReviewOutcomes();
+    }
+    /**
+     * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+     */
+    public Builder setReviewOutcomes(dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary value) {
+      copyOnWrite();
+      instance.setReviewOutcomes(value);
+      return this;
+      }
+    /**
+     * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+     */
+    public Builder setReviewOutcomes(
+        dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary.Builder builderForValue) {
+      copyOnWrite();
+      instance.setReviewOutcomes(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+     */
+    public Builder mergeReviewOutcomes(dev.agentmesh.gen.agentmesh.v1.ReviewOutcomeSummary value) {
+      copyOnWrite();
+      instance.mergeReviewOutcomes(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ReviewOutcomeSummary review_outcomes = 20 [json_name = "reviewOutcomes"];</code>
+     */
+    public Builder clearReviewOutcomes() {  copyOnWrite();
+      instance.clearReviewOutcomes();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetCostResponse)
   }
   @java.lang.Override
@@ -3728,12 +3822,13 @@ public  final class GetCostResponse extends
             dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary.class,
             "deletedRuns_",
             dev.agentmesh.gen.agentmesh.v1.DeletedRunCost.class,
+            "reviewOutcomes_",
           };
           java.lang.String info =
-              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\f\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\f\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0000\u0004\u001b\u0005\u001b\u0006\u001b\u0007\u001b\b\u001b\t\u1009\u0000" +
               "\n\u001b\u000b\u0004\f\u0002\r\u0002\u000e\u001b\u000f\u001b\u0010\u001b\u0011\u001b" +
-              "\u0012\u001b\u0013\u001b";
+              "\u0012\u001b\u0013\u001b\u0014\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

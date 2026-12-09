@@ -472,6 +472,58 @@ type runWindow struct {
 	authored []authorRound
 	// askerVerdicts are the verdicts on askers' answers to plain questions (kind question asks), kept apart from a review's.
 	askerVerdicts []verdictRecord
+	// outcomes are the review outcome lines of the workers' `done` reports (reviewFooter).
+	outcomes []outcomeRecord
+}
+
+// outcomeRecord is one PR's outcome line in a worker's `done`.
+type outcomeRecord struct {
+	at   time.Time
+	key  string // the worker and the PR: the newest of a key counts
+	line string
+}
+
+// outcomeLines reads the outcome lines reviewFooter added to a `done` body.
+func outcomeLines(m *v1.Message, at time.Time) (out []outcomeRecord) {
+	for _, ln := range strings.Split(m.Body, "\n") {
+		rest, ok := strings.CutPrefix(ln, "[mesh reviews] PR #")
+		if !ok {
+			continue
+		}
+		pr, said, ok := strings.Cut(rest, ": ")
+		if ok && (strings.HasPrefix(said, "SETTLED") || strings.HasPrefix(said, "NEEDS YOU")) {
+			out = append(out, outcomeRecord{at: at, key: m.From.GetId() + " " + pr, line: said})
+		}
+	}
+	return out
+}
+
+// outcomeSummary counts the newest outcome line of each worker and PR; nil with none.
+func outcomeSummary(records []outcomeRecord) *v1.ReviewOutcomeSummary {
+	newest := map[string]outcomeRecord{}
+	for _, rec := range records {
+		if had, ok := newest[rec.key]; !ok || rec.at.After(had.at) {
+			newest[rec.key] = rec
+		}
+	}
+	if len(newest) == 0 {
+		return nil
+	}
+	out := &v1.ReviewOutcomeSummary{}
+	for _, rec := range newest {
+		if strings.HasPrefix(rec.line, "SETTLED") {
+			out.Settled++
+			continue
+		}
+		out.NeedsYou++
+		if strings.Contains(rec.line, "declined by the author") {
+			out.DeclinedBlocking++
+		}
+		if strings.Contains(rec.line, noRoundWord) {
+			out.NoRound++
+		}
+	}
+	return out
 }
 
 func phaseLabel(p v1.AgentPhase) string {
@@ -750,6 +802,13 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			}
 		}
 
+		var outcomes []outcomeRecord
+		for _, ev := range runEvents {
+			if m := ev.GetMessageSent().GetMessage(); m.GetType() == v1.MessageType_MESSAGE_TYPE_DONE {
+				outcomes = append(outcomes, outcomeLines(m, ev.Time.AsTime())...)
+			}
+		}
+
 		for _, ev := range runEvents {
 			ms := ev.GetMessageSent()
 			if ms == nil || ms.Message == nil || ms.Message.Type != v1.MessageType_MESSAGE_TYPE_TASK {
@@ -784,6 +843,7 @@ func (d *Daemon) buildCostSegments(r store.Reader) (map[string][]*costSegment, m
 			verdicts:      verdicts,
 			authored:      authored,
 			askerVerdicts: askerVerdicts,
+			outcomes:      outcomes,
 		}
 		windows[run.Id] = w
 
@@ -1728,6 +1788,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 	var resets int32
 	reviewers := map[string]map[string]string{} // pr -> who -> kind
 	var verdicts, askerVerdicts []*v1.Verdict
+	var outcomes []outcomeRecord
 	var authored []authorRound // the rounds and verdicts of the window, each verdict as it is within it
 
 	for rid, w := range windows {
@@ -1750,6 +1811,11 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 		for _, vr := range w.verdicts {
 			if withinWindow(vr.at, since, until) {
 				verdicts = append(verdicts, vr.verdict)
+			}
+		}
+		for _, o := range w.outcomes {
+			if withinWindow(o.at, since, until) {
+				outcomes = append(outcomes, o)
 			}
 		}
 		for _, vr := range w.askerVerdicts {
@@ -1786,6 +1852,7 @@ func (d *Daemon) GetCost(ctx context.Context, req *connect.Request[v1.GetCostReq
 
 	resp := buildCostReport(scope, tally, tokenTally, reviewed, resets, reviewers, verdicts)
 	resp.Authors = authorRows(authored)
+	resp.ReviewOutcomes = outcomeSummary(outcomes)
 	resp.AskerVerdicts = verdictRows(askerVerdicts)
 	if !IsAgent(actor.GetClass()) || actor.GetClass() == v1.ActorClass_ACTOR_CLASS_ROOT || runID != "" {
 		resp.DeletedRuns = d.deletedRunRows(ctx, runID, since, until)
@@ -2212,6 +2279,14 @@ func verdictRows(verdicts []*v1.Verdict) []*v1.VerdictCostSummary {
 		row.Other += int64(v.Other)
 		row.Disagree += int64(v.Disagree)
 		row.Blocking += int64(v.Blocking)
+		if v.Judge == judgeAuthor {
+			row.Declined += int64(v.DeclinedBlocking)
+		} else if v.AuthorDeclinedBlocking > 0 {
+			row.Declined += int64(v.AuthorDeclinedBlocking)
+			if v.DeclinedBlocking < v.AuthorDeclinedBlocking {
+				row.Overruled++
+			}
+		}
 	}
 	out := make([]*v1.VerdictCostSummary, 0, len(rows))
 	for _, row := range rows {
