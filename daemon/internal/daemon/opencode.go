@@ -39,6 +39,12 @@ type openCodePollState struct {
 	lastMsgStatus string
 	stallChecked  time.Time // the last time a quiet terminal's open reply was looked at for a stall
 	stalledFor    time.Time // the reply's UpdatedAt a stall was last told for: not looked at again until it moves
+	lastUserID    string    // the newest user message of the last good read
+	// awaiting: a limit read off the screen, which the DB may not show yet. limitedUser is the prompt of the limited
+	// turn once known; beforeUser the one of the turn before it, while it isn't.
+	awaiting    bool
+	limitedUser string
+	beforeUser  string
 }
 
 type openCodeEvidenceKey struct {
@@ -416,6 +422,10 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			continue
 		}
 		since, prevMsgID, prevMsgStatus := ps.since, ps.lastMsgID, ps.lastMsgStatus
+		if a.State != v1.AgentState_AGENT_STATE_LIMITED {
+			ps.awaiting = false
+		}
+		lastUser, awaiting, limitedUser, beforeUser := ps.lastUserID, ps.awaiting, ps.limitedUser, ps.beforeUser
 		d.rt.openCode.mu.Unlock()
 
 		var tmStarted time.Time
@@ -473,12 +483,39 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 						}
 						nextMsgStatus = "limited"
 						paneHit = true
+						// Which prompt is the limited one: the open turn's, else a prompt the DB doesn't have yet.
+						awaiting, limitedUser, beforeUser = true, "", lastUser
+						switch {
+						case dbErr == nil && info.Status == "working":
+							limitedUser, beforeUser = info.LastUserID, ""
+						case dbErr == nil:
+							beforeUser = info.LastUserID
+						case prevMsgStatus == "working":
+							limitedUser, beforeUser = lastUser, ""
+						}
 					}
 				}
 			}
 		}
 
-		if !paneHit && dbErr == nil {
+		// A limit read off the screen: the DB's turn counts only once it is the limited one's, and a later prompt (the
+		// human's) is a new turn, not that one's reply.
+		hold := false
+		if awaiting && !paneHit && dbErr == nil {
+			if limitedUser == "" && info.LastUserID != beforeUser {
+				limitedUser = info.LastUserID
+			}
+			switch {
+			case limitedUser == "":
+				hold = true
+			case info.LastUserID != "" && info.LastUserID != limitedUser:
+				awaiting = false
+				prevMsgID, prevMsgStatus = "", ""
+				nextMsgID, nextMsgStatus = "", ""
+			}
+		}
+
+		if !paneHit && !hold && dbErr == nil {
 			switch info.Status {
 			case "working":
 				if a.State == v1.AgentState_AGENT_STATE_LIMITED && info.MessageID == prevMsgID {
@@ -566,6 +603,10 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 				curPS.lastOutput = lastOut
 				curPS.lastMsgID = nextMsgID
 				curPS.lastMsgStatus = nextMsgStatus
+				curPS.awaiting, curPS.limitedUser, curPS.beforeUser = awaiting, limitedUser, beforeUser
+				if info.LastUserID != "" {
+					curPS.lastUserID = info.LastUserID
+				}
 			}
 			d.rt.openCode.mu.Unlock()
 		} else if dbErr != nil && paneHit && applyErr == nil {
@@ -575,6 +616,7 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 			if curPS := d.rt.openCode.polled[a.Id]; curPS != nil && curPS.terminalID == a.TerminalId {
 				curPS.lastMsgStatus = "limited"
 				curPS.lastMsgID = "" // whatever it was, the reply that comes is this turn's
+				curPS.awaiting, curPS.limitedUser, curPS.beforeUser = awaiting, limitedUser, beforeUser
 			}
 			d.rt.openCode.mu.Unlock()
 		}
