@@ -15,6 +15,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:name=".MeshApp"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="agent-mesh"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
