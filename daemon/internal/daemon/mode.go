@@ -323,14 +323,20 @@ func (d *Daemon) writeProjectMode(tx *store.Tx, repo, mode string) error {
 // leanOf is the mode of a (mode, source) pair.
 func leanOf(mode, _ string) string { return mode }
 
-// budgetKinds is the role's CLIs in budget mode: a lookup asker runs on OpenCode (free models) only, so Claude and
-// Go-model quota are never spent on a question; an understanding asker tries agy first.
+// budgetKinds is the role's CLIs in budget mode: a lookup asker tries OpenCode first (its free models, then Go's
+// DeepSeek), then the rest; an understanding asker tries agy first, then Claude. The rest stay in the chain so an
+// ask falls back rather than fails once the cheaper CLIs are out.
 func budgetKinds(role string, kinds []string) []string {
 	switch role {
 	case "asker":
 		var out []string
 		for _, k := range kinds {
 			if k == opencode.Kind {
+				out = append(out, k)
+			}
+		}
+		for _, k := range kinds {
+			if k != opencode.Kind {
 				out = append(out, k)
 			}
 		}
