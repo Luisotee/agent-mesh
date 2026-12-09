@@ -1138,6 +1138,17 @@ service MeshService {
     };
   }
 
+  // Lift a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: a model and
+  // its provider group, or every hold of a kind. A device only, since an agent must not lift its own limit.
+  rpc ClearModelHold(ClearModelHoldRequest) returns (ClearModelHoldResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "clear-hold"
+      summary: "Lift a usage-limit hold now instead of at its reset"
+    };
+  }
+
   // Read or set the mode (`budget`, `balanced` or `quality`) of a run, or of a repo with `repo`.
   rpc SetMode(SetModeRequest) returns (SetModeResponse) {
     option (action) = {
@@ -3643,6 +3654,9 @@ message GetUsageResponse {
   // When Go's meter was read, and how: "live", "cache" or "none: <why>".
   google.protobuf.Timestamp go_fetched_at = 16;
   string go_source = 17;
+  // Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+  // ClearModelHold.
+  repeated ModelHold holds = 18;
 }
 
 // One of OpenCode Go's meter windows.
@@ -3696,6 +3710,33 @@ message SetReserveResponse {
   bool over_reserve = 2;
   int32 quota_stop = 3;
   string summary = 4;
+}
+
+// One model held at a usage limit now, from what a CLI reported.
+message ModelHold {
+  // The agent kind that reported it: "claude", "agy", "opencode" or "copilot".
+  string kind = 1;
+  // The stored model key: a model id, a provider group ("opencode-go/*"), or "*" for every model of the kind.
+  string model = 2;
+  // When it is free again.
+  google.protobuf.Timestamp until = 3;
+  // The line `mesh usage` shows for it.
+  string about = 4;
+}
+
+message ClearModelHoldRequest {
+  RequestMeta meta = 1;
+  // The agent kind: "claude", "agy", "opencode" or "copilot".
+  string kind = 2;
+  // The model to lift (an id, a provider group or "*" for every model of the kind); empty lifts every hold of the kind.
+  string model = 3;
+}
+
+message ClearModelHoldResponse {
+  // The holds this call lifted, each as `mesh usage` showed it.
+  repeated ModelHold released = 1;
+  // The holds still active afterwards.
+  repeated ModelHold holds = 2;
 }
 
 message SetModeRequest {

@@ -41,10 +41,11 @@ type Spec struct {
 	Env     []string // KEY=VALUE; empty means the daemon's own environment
 	Timeout time.Duration
 	// Use is for a CLI that serves (OpenCode 2's `opencode serve`): the probe is the call Use makes to it, not the
-	// process's exit. Use runs once the process has started, and when it returns the process and everything it
-	// started are killed, and Run returns Use's error (the kill is no error). A process that ends first ends Use's
-	// context, and its own error is returned.
-	Use func(ctx context.Context) error
+	// process's exit. Use runs once the process has started and is given the process's pid (its process group and
+	// session too: the probe starts it with Setsid, so e.g. a socket's holder can be checked), and when it returns
+	// the process and everything it started are killed, and Run returns Use's error (the kill is no error). A
+	// process that ends first ends Use's context, and its own error is returned.
+	Use func(ctx context.Context, pid int) error
 }
 
 // Run runs the probe and returns its standard output. It is killed (with everything it started) at the timeout,
@@ -139,7 +140,7 @@ func Run(ctx context.Context, s Spec) ([]byte, error) {
 		defer useCancel()
 		useDone = make(chan error, 1)
 		go func() {
-			err := s.Use(uctx)
+			err := s.Use(uctx, cmd.Process.Pid)
 			useDone <- err
 			mu.Lock()
 			if !reaped {

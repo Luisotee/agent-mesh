@@ -19,8 +19,12 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -29,6 +33,47 @@ import (
 
 // holdAll is the model key of a hold on every model of a kind: an account-wide limit.
 const holdAll = "*"
+
+// holdGroup is the provider group a model belongs to ("opencode-go/*"): a hold on the group holds every model of that
+// provider (its allowance is shared). "" when the model names no provider.
+func holdGroup(model string) string {
+	if i := strings.IndexByte(model, '/'); i > 0 {
+		return model[:i] + "/*"
+	}
+	return ""
+}
+
+// modelHoldLine is the line `mesh usage` shows for an active hold.
+func modelHoldLine(l store.ModelLimit) string {
+	until := l.Until.UTC().Format(time.RFC3339)
+	switch {
+	case l.Kind == opencode.Kind && l.Model == goGroup:
+		return fmt.Sprintf("every OpenCode Go model until %s", until)
+	case l.Kind == claude.Kind && strings.HasPrefix(l.Model, opencodeGoPrefix):
+		return fmt.Sprintf("Claude Code on %s failed the canary until %s", bareGoModel(l.Model), until)
+	case l.Model == holdAll:
+		return fmt.Sprintf("%s every model until %s", l.Kind, until)
+	case l.Kind == opencode.Kind:
+		return fmt.Sprintf("opencode %s until %s", l.Model, until)
+	default:
+		return fmt.Sprintf("%s %s until %s", l.Kind, l.Model, until)
+	}
+}
+
+// activeModelHolds lists every model held at a limit now, of any kind, each with its `mesh usage` line.
+func activeModelHolds(r store.Reader, now time.Time) ([]*v1.ModelHold, error) {
+	limits, err := r.ModelLimits("")
+	if err != nil {
+		return nil, err
+	}
+	var out []*v1.ModelHold
+	for _, l := range limits {
+		if l.Until.After(now) {
+			out = append(out, &v1.ModelHold{Kind: l.Kind, Model: l.Model, Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
+		}
+	}
+	return out, nil
+}
 
 // holdTime is how long a limit that named no reset holds its model.
 func (d *Daemon) holdTime(r store.Reader) time.Duration {
@@ -158,6 +203,55 @@ func (d *Daemon) noteGoLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimite
 		d.goBG(func() { d.goUsage(context.Background(), true, true) })
 	}
 	return nil
+}
+
+// ClearModelHold lifts a usage-limit hold now instead of at its reset, for a limit that turned out not to be one: the
+// named model and its provider group, or every hold of the kind when the model is empty. A device's call: an agent
+// must not lift its own limit.
+func (d *Daemon) ClearModelHold(ctx context.Context, req *connect.Request[v1.ClearModelHoldRequest]) (*connect.Response[v1.ClearModelHoldResponse], error) {
+	m := req.Msg
+	kind := strings.ToLower(strings.TrimSpace(m.Kind))
+	if kind == "" {
+		return nil, invalid("kind is required")
+	}
+	model := strings.TrimSpace(m.Model)
+	out := &v1.ClearModelHoldResponse{}
+	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceClearModelHoldProcedure, out, func(tx *store.Tx) error {
+		now := d.nowTime()
+		out.Released, out.Holds = nil, nil
+		limits, err := tx.ModelLimits(kind)
+		if err != nil {
+			return err
+		}
+		targets := map[string]bool{}
+		if model == "" {
+			for _, l := range limits {
+				targets[l.Model] = true
+			}
+		} else {
+			targets[model] = true
+			if g := holdGroup(model); g != "" {
+				targets[g] = true
+			}
+		}
+		for _, l := range limits {
+			if !targets[l.Model] {
+				continue
+			}
+			if err := tx.DeleteModelLimit(l.Kind, l.Model); err != nil {
+				return err
+			}
+			if l.Until.After(now) {
+				out.Released = append(out.Released, &v1.ModelHold{Kind: l.Kind, Model: l.Model, Until: timestamppb.New(l.Until), About: modelHoldLine(l)})
+			}
+		}
+		out.Holds, err = activeModelHolds(tx.Reader, now)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
 }
 
 // firstFree is the first model of a chain with quota left (not held in SQLite and not under agy's reserve); with

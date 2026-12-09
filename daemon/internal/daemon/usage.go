@@ -1142,6 +1142,10 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			}
 		}
 	}
+	// The same holds as objects, every kind's, which a device may lift with `mesh clear-hold`.
+	if holds, err := activeModelHolds(r, d.nowTime()); err == nil {
+		out.Holds = holds
+	}
 
 	// OpenCode Go's meter and the free models' recent hits.
 	gm, goOK := d.goUsage(ctx, true, refresh)
