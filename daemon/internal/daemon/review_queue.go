@@ -238,8 +238,13 @@ func (d *Daemon) dropQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent, wh
 			return err
 		}
 		cur.QueuedRequest = nil
-		if cur.Status == v1.AskStatus_ASK_STATUS_QUEUED {
+		switch cur.Status {
+		case v1.AskStatus_ASK_STATUS_QUEUED:
 			cur.Status, cur.FinishedAt = v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(tx.Now())
+		case v1.AskStatus_ASK_STATUS_OPEN: // it failed while its members started: settle what it has, now
+			cur.Starting = false
+			_, err = d.finishIfDone(tx, cur) // its message goes to the same caller, who is rung below
+			return err
 		}
 		return tx.PutAsk(cur)
 	})

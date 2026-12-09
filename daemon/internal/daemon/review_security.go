@@ -111,7 +111,7 @@ func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noClaud
 			why = append(why, "the security review by "+m.Name+" has no verdict recorded (it is not a clean one until it does)")
 		}
 	}
-	if len(names) == 0 {
+	if len(names) == 0 && last.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		why = append(why, "no security reviewer could be asked")
 	}
 	return why, fmt.Sprintf("security by %s at %s (%d finding(s): %d agreed, %d other, %d disagreed)",

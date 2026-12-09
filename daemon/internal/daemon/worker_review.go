@@ -803,12 +803,14 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	last := rounds[len(rounds)-1]
 	var why []string
 	collecting := false
+	queued := 0 // like a round still collecting, a queued one waits on the daemon, not on the user
 	var findings, agreed, other, disagreed, declinedBlocking int32
 	steps := 0
 	why = append(why, secWhy...)
 	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
 		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
 			why = append(why, "a round is queued, waiting for room")
+			queued++
 		}
 		if a.Status == v1.AskStatus_ASK_STATUS_OPEN && !collecting {
 			why = append(why, "a round is still collecting its answers")
@@ -882,7 +884,11 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		if last.AnswersPath != "" {
 			out += " Answers: " + filepath.Clean(last.AnswersPath)
 		}
-		if collecting && len(why) == 1 {
+		waiting := queued
+		if collecting {
+			waiting++
+		}
+		if waiting > 0 && len(why) == waiting {
 			return out, "running"
 		}
 		return out, "needs you"

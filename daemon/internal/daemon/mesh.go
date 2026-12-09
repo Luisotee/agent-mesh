@@ -54,13 +54,14 @@ func ClassOf(role v1.AgentRole) v1.ActorClass {
 // restrictedViewer is the agent id whose own text-bearing events are all an actor may read: an asker or a reviewer
 // (read-only, short-lived, and may run on a third-party model, so the run's other messages are not theirs to read:
 // ListMessages withholds them from every agent but the root too), and a worker on a free model, whose provider may
-// keep what it reads. A stream decides this when it starts. Empty: the actor sees the run's events whole.
+// keep what it reads (and one whose row can't be read, so a store error widens nothing). A stream decides this when it
+// starts. Empty: the actor sees the run's events whole.
 func (d *Daemon) restrictedViewer(ctx context.Context, actor *v1.Actor) string {
 	switch actor.GetClass() {
 	case v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER:
 		return actor.Id
 	case v1.ActorClass_ACTOR_CLASS_WORKER:
-		if a, err := d.store.Read(ctx).GetAgent(actor.Id); err == nil && d.freeModel(a.Kind, a.Model) {
+		if a, err := d.store.Read(ctx).GetAgent(actor.Id); err != nil || d.freeModel(a.Kind, a.Model) {
 			return actor.Id
 		}
 	}
