@@ -32,6 +32,7 @@ public  final class AskRequest extends
     profile_ = "";
     question_ = "";
     run_ = "";
+    why_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1515,6 +1516,78 @@ public  final class AskRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     run_ = value.toStringUtf8();
+
+  }
+
+  public static final int WHY_FIELD_NUMBER = 24;
+  private java.lang.String why_;
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @return The why.
+   */
+  @java.lang.Override
+  public java.lang.String getWhy() {
+    return why_;
+  }
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(why_);
+  }
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @param value The why to set.
+   */
+  private void setWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    why_ = value;
+  }
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   */
+  private void clearWhy() {
+
+    why_ = getDefaultInstance().getWhy();
+  }
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @param value The bytes for why to set.
+   */
+  private void setWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    why_ = value.toStringUtf8();
 
   }
 
@@ -3140,6 +3213,80 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 24 [json_name = "why"];</code>
+     * @return The why.
+     */
+    @java.lang.Override
+    public java.lang.String getWhy() {
+      return instance.getWhy();
+    }
+    /**
+     * <pre>
+     * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 24 [json_name = "why"];</code>
+     * @return The bytes for why.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWhyBytes() {
+      return instance.getWhyBytes();
+    }
+    /**
+     * <pre>
+     * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 24 [json_name = "why"];</code>
+     * @param value The why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWhy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 24 [json_name = "why"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWhy() {
+      copyOnWrite();
+      instance.clearWhy();
+      return this;
+    }
+    /**
+     * <pre>
+     * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 24 [json_name = "why"];</code>
+     * @param value The bytes for why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWhyBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -3180,12 +3327,14 @@ public  final class AskRequest extends
             "question_",
             "security_",
             "run_",
+            "why_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
-              "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208";
+              "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208\u0018\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

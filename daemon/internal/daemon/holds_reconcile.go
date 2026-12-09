@@ -180,14 +180,28 @@ func (d *Daemon) reconcileClaudeHolds(ctx context.Context, snap *hook.ClaudeUsag
 		}
 		var spent []bool
 		var resets []time.Time
+		// A snapshot that leaves out a window the hold could be caused by says nothing about it: a missing window
+		// is not an unspent one, so the hold stays (only a window it shows as reset since the reading may lift or
+		// shorten it, #442).
+		missing := false
 		for _, meta := range claudeWindowOrder {
+			if h.Model != holdAll && !claudeWindowApplies(meta.key, h.Model) {
+				continue
+			}
 			w, ok := snap.Windows[meta.key]
-			if !ok || (h.Model != holdAll && !claudeWindowApplies(meta.key, h.Model)) || claudeWindowStale(w, now) {
+			if !ok {
+				missing = true
+				continue
+			}
+			if claudeWindowStale(w, now) {
 				continue
 			}
 			rt, has := parseClaudeReset(w.Resets)
 			sp := w.Used >= claudeSpent || (w.Used >= claudeNearSpent && has && absDur(rt.Sub(h.Until)) <= holdResetSlack)
 			spent, resets = append(spent, sp), append(resets, rt)
+		}
+		if missing {
+			spent, resets = append(spent, true), append(resets, time.Time{})
 		}
 		if v, ok := decide(h, spent, resets, now); ok {
 			verdicts = append(verdicts, v)

@@ -33,6 +33,8 @@ public  final class SpawnAgentRequest extends
     host_ = "";
     group_ = "";
     title_ = "";
+    why_ = "";
+    askerRole_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1689,6 +1691,150 @@ public  final class SpawnAgentRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     title_ = value.toStringUtf8();
+
+  }
+
+  public static final int WHY_FIELD_NUMBER = 25;
+  private java.lang.String why_;
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @return The why.
+   */
+  @java.lang.Override
+  public java.lang.String getWhy() {
+    return why_;
+  }
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(why_);
+  }
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @param value The why to set.
+   */
+  private void setWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    why_ = value;
+  }
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   */
+  private void clearWhy() {
+
+    why_ = getDefaultInstance().getWhy();
+  }
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @param value The bytes for why to set.
+   */
+  private void setWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    why_ = value.toStringUtf8();
+
+  }
+
+  public static final int ASKER_ROLE_FIELD_NUMBER = 26;
+  private java.lang.String askerRole_;
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  @java.lang.Override
+  public java.lang.String getAskerRole() {
+    return askerRole_;
+  }
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAskerRoleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(askerRole_);
+  }
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @param value The askerRole to set.
+   */
+  private void setAskerRole(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    askerRole_ = value;
+  }
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   */
+  private void clearAskerRole() {
+
+    askerRole_ = getDefaultInstance().getAskerRole();
+  }
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @param value The bytes for askerRole to set.
+   */
+  private void setAskerRoleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    askerRole_ = value.toStringUtf8();
 
   }
 
@@ -3496,6 +3642,154 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 25 [json_name = "why"];</code>
+     * @return The why.
+     */
+    @java.lang.Override
+    public java.lang.String getWhy() {
+      return instance.getWhy();
+    }
+    /**
+     * <pre>
+     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 25 [json_name = "why"];</code>
+     * @return The bytes for why.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWhyBytes() {
+      return instance.getWhyBytes();
+    }
+    /**
+     * <pre>
+     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 25 [json_name = "why"];</code>
+     * @param value The why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWhy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 25 [json_name = "why"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWhy() {
+      copyOnWrite();
+      instance.clearWhy();
+      return this;
+    }
+    /**
+     * <pre>
+     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+     * decision. Optional: the daemon never refuses a named pick.
+     * </pre>
+     *
+     * <code>string why = 25 [json_name = "why"];</code>
+     * @param value The bytes for why to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWhyBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+     * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+     * </pre>
+     *
+     * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+     * @return The askerRole.
+     */
+    @java.lang.Override
+    public java.lang.String getAskerRole() {
+      return instance.getAskerRole();
+    }
+    /**
+     * <pre>
+     * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+     * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+     * </pre>
+     *
+     * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+     * @return The bytes for askerRole.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAskerRoleBytes() {
+      return instance.getAskerRoleBytes();
+    }
+    /**
+     * <pre>
+     * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+     * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+     * </pre>
+     *
+     * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+     * @param value The askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRole(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAskerRole(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+     * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+     * </pre>
+     *
+     * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAskerRole() {
+      copyOnWrite();
+      instance.clearAskerRole();
+      return this;
+    }
+    /**
+     * <pre>
+     * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+     * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+     * </pre>
+     *
+     * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+     * @param value The bytes for askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRoleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAskerRoleBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -3537,13 +3831,15 @@ public  final class SpawnAgentRequest extends
             "group_",
             "security_",
             "title_",
+            "why_",
+            "askerRole_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
               "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018" +
-              "\u0208";
+              "\u0208\u0019\u0208\u001a\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -447,4 +447,26 @@ public interface AskRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunBytes();
+
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @return The why.
+   */
+  java.lang.String getWhy();
+  /**
+   * <pre>
+   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 24 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  com.google.protobuf.ByteString
+      getWhyBytes();
 }

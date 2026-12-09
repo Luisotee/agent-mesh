@@ -172,6 +172,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		out = append(out, d.modeLine(r, run.Id)...)
 		mode, _ := d.modeFor(r, run.Id, "")
 		out = append(out, d.paceLines(ctx, mode)...)
+		out = append(out, d.pickLines(ctx, r, run.Id)...)
 		out = append(out, d.routingFacts(r)...)
 		out = append(out, d.profileLines(r)...)
 		out = append(out, d.reviewerRecord(r)...)
@@ -410,6 +411,39 @@ func (d *Daemon) rootCard() string {
 		return "(the root card is not available: " + path + " is unreadable)"
 	}
 	return strings.TrimRight(string(b), " \t\r\n")
+}
+
+// pickLines is the brief's "current picks" table: the model each kind of job would start on now, from the same
+// resolvers a spawn and an ask use (`mesh route`). A job no resolver can fill says why in its place, so the root
+// sees what is missing instead of a stale pick.
+func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []string {
+	mode, _ := d.modeFor(r, runID, "")
+	lean := leanOf(mode, "")
+	type row struct{ label, job, tier, size string }
+	rows := []row{
+		{"asker", "asker", "", ""},
+		{"understand", "understand", "", ""},
+		{"reviewer, small PR", "reviewer", "", "small"},
+		{"reviewer, large PR", "reviewer", "", "large"},
+	}
+	for _, tier := range []string{"light", "mid", "strong"} {
+		rows = append(rows, row{"builder, " + tier, "worker", tier, ""})
+	}
+	out := []string{"current picks (`mesh route`; empty/held models are skipped):"}
+	for _, x := range rows {
+		m := &v1.RouteModelRequest{Job: x.job, Tier: x.tier, Size: x.size}
+		p, err := d.routePick(ctx, r, m, x.job, runID, "", lean)
+		if err != nil {
+			out = append(out, "  "+x.label+": none ("+lineOf(err.Error())+")")
+			continue
+		}
+		line := "  " + x.label + ": " + routePickName(p.Kind, p.Model)
+		if p.Effort != "" {
+			line += " (" + p.Effort + ")"
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 // routingFacts are the host's own facts the root weighs when it routes (settings, not protocol): each CLI's plan

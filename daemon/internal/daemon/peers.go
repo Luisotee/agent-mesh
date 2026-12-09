@@ -1098,7 +1098,7 @@ func (d *Daemon) startPeer(ctx context.Context, actor *v1.Actor, p *v1.Peer, m *
 		agent = d.view(cur)
 		member.AgentId, member.Kind, member.Model, member.Effort = mine.Id, mine.Kind, mine.Model, mine.Effort
 	} else {
-		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, model, effort, storedTier, profRef, session, task)
+		a, missing, err := d.launchPeerAgent(ctx, actor, p, kind, model, effort, storedTier, profRef, session, task, askerRole(m.Question))
 		if err != nil {
 			restore()
 			var ce *connect.Error
@@ -1159,7 +1159,7 @@ func (d *Daemon) dropStoredTask(ctx context.Context, actor *v1.Actor, agentID, m
 // `<peer>-2`, …), in the peer's own worktree, on the kind, model and effort chosen. With a session it resumes that
 // conversation (an earlier run's); without, it starts a fresh one. missing says the conversation was asked for and
 // is gone.
-func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Peer, kind, model, effort, tier, profile, session, task string) (*v1.Agent, bool, error) {
+func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Peer, kind, model, effort, tier, profile, session, task, role string) (*v1.Agent, bool, error) {
 	if d.rt.term == nil {
 		return nil, false, connect.NewError(connect.CodeUnavailable, errors.New("this daemon runs without a terminal host"))
 	}
@@ -1188,7 +1188,8 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	now := d.now()
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: actor.RunId, Name: name, Role: v1.AgentRole_AGENT_ROLE_ASKER, ParentId: actor.Id,
 		Kind: kind, Repo: p.Repo, Worktree: p.Worktree, BaseCommit: p.Seen, Model: model, Effort: effort, Tier: tier, Profile: profile,
-		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
+		AskerRole: role,
+		State:     v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		DenyEdits: true, Peer: true, SessionId: session}
 	if p.About != "" {
 		agent.About, agent.AboutSource = capAbout(p.About), aboutPeer

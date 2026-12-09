@@ -14,18 +14,27 @@ import (
 // `mesh ask --repo` and each asker of `mesh ask --peers` take it, so a question costs free models first and Claude
 // only when they are out. Naming a tier or a model keeps the tier path (`pickIn`).
 
-// askerChoice is the first CLI of `roles.<role>.kinds` (or the one named) that is installed, allowed for the repo
-// and has a model of its list with quota left, at the role's effort (an effort the ask names wins). A CLI that can't
-// take it is skipped and the reason kept, so the error says why none could.
+// askerChoice is askerChoiceIn under the run's or repo's mode.
 func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff string, err error) {
+	return d.askerChoiceIn(ctx, r, role, runID, repo, only, effort, what, skip, "")
+}
+
+// askerChoiceIn is the first CLI of `roles.<role>.kinds` (or the one named) that is installed, allowed for the repo
+// and has a model of its list with quota left, at the role's effort (an effort the ask names wins). A CLI that can't
+// take it is skipped and the reason kept, so the error says why none could. modeOverride shapes the default pick
+// instead of the run's mode (a `mesh route` preview), "" to use it.
+func (d *Daemon) askerChoiceIn(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string, modeOverride string) (kind, model, eff string, err error) {
 	kinds := []string{only}
-	lean := ""
+	lean := modeOverride
+	if lean == "" {
+		lean = leanOf(d.modeFor(r, runID, repo))
+	}
 	if only == "" {
 		if kinds, err = d.settingStrings(r, "roles."+role+".kinds"); err != nil {
 			return "", "", "", err
 		}
 		// The mode (mode.go) shapes the role's default pick only: a named --kind is its own.
-		if lean = leanOf(d.modeFor(r, runID, repo)); lean == modeBudget {
+		if lean == modeBudget {
 			kinds = budgetKinds(role, kinds)
 		}
 	}
@@ -57,9 +66,6 @@ func (d *Daemon) askerChoice(ctx context.Context, r store.Reader, role, runID, r
 			continue
 		}
 		models = d.expandChain(k, models)
-		if lean == modeBudget && role == "asker" && k == opencode.Kind {
-			models = d.keepFree(models)
-		}
 		if freeOff != "" && k == opencode.Kind {
 			if models, serr = d.dropFree(repo, freeOff, models); serr != nil {
 				why = append(why, k+": "+lineOf(serr.Error()))
@@ -120,6 +126,28 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 	return out
 }
 
+// defaultKind is the CLI a spawn or an ask runs on when the caller names none: OpenCode in budget mode (its free
+// models first, then Go's DeepSeek), Claude in balanced and quality. One that is not installed falls to the other,
+// then to the first CLI installed. It never refuses: a host with no CLI fails later, in the adapter, saying what is
+// missing.
+func (d *Daemon) defaultKind(r store.Reader, runID, repo string) string {
+	pref := []string{"claude"}
+	if leanOf(d.modeFor(r, runID, repo)) == modeBudget {
+		pref = []string{opencode.Kind, "claude"}
+	}
+	for _, k := range pref {
+		if d.installed(k) {
+			return k
+		}
+	}
+	for _, k := range settings.AgentKinds {
+		if d.installed(k) {
+			return k
+		}
+	}
+	return "claude"
+}
+
 // askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
 func askerRole(question string) string {
 	if question == "understand" {
@@ -139,7 +167,9 @@ func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo
 	if k, err = askKind(kind, model); err != nil {
 		return "", "", "", err
 	}
-	k = orClaude(k)
+	if k == "" {
+		k = d.defaultKind(r, runID, repo)
+	}
 	d.warmOpenCodeModels(ctx, k)
 	m, e, err = d.pickIn(r, repo, d.freeOffFor(r, k, repo), k, tier, model, effort, what, false)
 	return k, m, e, err

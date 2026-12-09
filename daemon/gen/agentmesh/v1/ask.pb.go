@@ -842,7 +842,10 @@ type AskRequest struct {
 	Question string `protobuf:"bytes,21,opt,name=question,proto3" json:"question,omitempty"`
 	// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
 	// to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
-	Run           string `protobuf:"bytes,23,opt,name=run,proto3" json:"run,omitempty"`
+	Run string `protobuf:"bytes,23,opt,name=run,proto3" json:"run,omitempty"`
+	// One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
+	// decision. Optional: the daemon never refuses a named pick.
+	Why           string `protobuf:"bytes,24,opt,name=why,proto3" json:"why,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1038,6 +1041,13 @@ func (x *AskRequest) GetRun() string {
 	return ""
 }
 
+func (x *AskRequest) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
 type AskResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The ask's record, when it is kept (a round, or one reviewer).
@@ -1049,7 +1059,13 @@ type AskResponse struct {
 	// The rounds hint, for a review.
 	Hint string `protobuf:"bytes,4,opt,name=hint,proto3" json:"hint,omitempty"`
 	// The message that carried the task, for an existing agent.
-	Message       *Message `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	Message *Message `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	// What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+	// Empty when the caller named nothing (the pick is the asker's).
+	DefaultKind   string `protobuf:"bytes,6,opt,name=default_kind,json=defaultKind,proto3" json:"default_kind,omitempty"`
+	DefaultModel  string `protobuf:"bytes,7,opt,name=default_model,json=defaultModel,proto3" json:"default_model,omitempty"`
+	DefaultEffort string `protobuf:"bytes,8,opt,name=default_effort,json=defaultEffort,proto3" json:"default_effort,omitempty"`
+	DefaultReason string `protobuf:"bytes,9,opt,name=default_reason,json=defaultReason,proto3" json:"default_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1117,6 +1133,34 @@ func (x *AskResponse) GetMessage() *Message {
 		return x.Message
 	}
 	return nil
+}
+
+func (x *AskResponse) GetDefaultKind() string {
+	if x != nil {
+		return x.DefaultKind
+	}
+	return ""
+}
+
+func (x *AskResponse) GetDefaultModel() string {
+	if x != nil {
+		return x.DefaultModel
+	}
+	return ""
+}
+
+func (x *AskResponse) GetDefaultEffort() string {
+	if x != nil {
+		return x.DefaultEffort
+	}
+	return ""
+}
+
+func (x *AskResponse) GetDefaultReason() string {
+	if x != nil {
+		return x.DefaultReason
+	}
+	return ""
 }
 
 type RecordVerdictRequest struct {
@@ -2351,7 +2395,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\n" +
 	"relay_step\x18\x19 \x01(\x05R\trelayStep\x12\x19\n" +
 	"\brelay_of\x18\x1a \x01(\tR\arelayOf\x12\x1a\n" +
-	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"\xc4\x04\n" +
+	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"\xd6\x04\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2378,13 +2422,18 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\bcontinue\x18\x13 \x01(\bR\bcontinue\x12\x18\n" +
 	"\aprofile\x18\x14 \x01(\tR\aprofile\x12\x1a\n" +
 	"\bquestion\x18\x15 \x01(\tR\bquestion\x12\x10\n" +
-	"\x03run\x18\x17 \x01(\tR\x03run\"\xba\x01\n" +
+	"\x03run\x18\x17 \x01(\tR\x03run\x12\x10\n" +
+	"\x03why\x18\x18 \x01(\tR\x03why\"\xd0\x02\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +
 	"\x05notes\x18\x03 \x03(\tR\x05notes\x12\x12\n" +
 	"\x04hint\x18\x04 \x01(\tR\x04hint\x12/\n" +
-	"\amessage\x18\x05 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\x94\x02\n" +
+	"\amessage\x18\x05 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12!\n" +
+	"\fdefault_kind\x18\x06 \x01(\tR\vdefaultKind\x12#\n" +
+	"\rdefault_model\x18\a \x01(\tR\fdefaultModel\x12%\n" +
+	"\x0edefault_effort\x18\b \x01(\tR\rdefaultEffort\x12%\n" +
+	"\x0edefault_reason\x18\t \x01(\tR\rdefaultReason\"\x94\x02\n" +
 	"\x14RecordVerdictRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02pr\x18\x02 \x01(\tR\x02pr\x12\x1a\n" +

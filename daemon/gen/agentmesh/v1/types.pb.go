@@ -910,7 +910,11 @@ type Agent struct {
 	// The arms of the measurements (`mesh trials`) this agent was given at spawn: each one sets a launch value (an
 	// auto-compact window, an idle-compaction threshold, an OpenCode compaction point) for the agent's whole life, its
 	// resumes and reopens included (docs/cost-research/compaction.md).
-	Trials        []*TrialArm `protobuf:"bytes,61,rep,name=trials,proto3" json:"trials,omitempty"`
+	Trials []*TrialArm `protobuf:"bytes,61,rep,name=trials,proto3" json:"trials,omitempty"`
+	// The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+	// `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+	// reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+	AskerRole     string `protobuf:"bytes,62,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1370,6 +1374,13 @@ func (x *Agent) GetTrials() []*TrialArm {
 		return x.Trials
 	}
 	return nil
+}
+
+func (x *Agent) GetAskerRole() string {
+	if x != nil {
+		return x.AskerRole
+	}
+	return ""
 }
 
 // One arm of a measurement an agent is in.
@@ -5930,7 +5941,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xca\x10\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xe9\x10\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -6006,7 +6017,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x05title\x18: \x01(\tR\x05title\x12\x1a\n" +
 	"\blanguage\x18; \x01(\tR\blanguage\x12%\n" +
 	"\x0emcp_connectors\x18< \x03(\tR\rmcpConnectors\x12.\n" +
-	"\x06trials\x18= \x03(\v2\x16.agentmesh.v1.TrialArmR\x06trials\"P\n" +
+	"\x06trials\x18= \x03(\v2\x16.agentmesh.v1.TrialArmR\x06trials\x12\x1d\n" +
+	"\n" +
+	"asker_role\x18> \x01(\tR\taskerRole\"P\n" +
 	"\bTrialArm\x12\x14\n" +
 	"\x05trial\x18\x01 \x01(\tR\x05trial\x12\x18\n" +
 	"\astratum\x18\x02 \x01(\tR\astratum\x12\x14\n" +

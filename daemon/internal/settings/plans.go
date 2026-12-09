@@ -21,7 +21,7 @@ func planLeaves() []Leaf {
 			def = opencodePlanNote
 		}
 		ls = append(ls, Leaf{Key: "plans." + k, Label: tierKindNames[k] + " plan", Group: GroupAgents, Type: String, Default: def,
-			Summary: "what this host's " + k + " plan is, for the root to weigh when it routes work (for example \"Max 5x: the big pool\" or \"AI Pro: small, a second family, not volume\"); empty says nothing, and `mesh brief` prints it"})
+			Summary: "what this host's " + k + " plan is, for the root to weigh when it routes work (for example \"Max 5x\" or \"AI Pro, pragma\"); empty says nothing, and `mesh brief` prints it"})
 	}
 	return append(ls, Leaf{Key: "models.strengths", Label: "What each model is good at", Group: GroupAgents, Advanced: true, Type: JSON, Default: shippedStrengths(),
 		Summary: "one line per model, by the name a tier chain uses (`sonnet`, `neon`, `opencode/deepseek-v4.1-flash-free`): what it is good and weak at, printed by `mesh brief` for the models this host's tiers name"})
@@ -36,10 +36,10 @@ func shippedStrengths() map[string]any {
 		"sonnet":                            "within a point of Opus on agent tasks at half the price: the executor; good routine reviews, not the hardest; never medium",
 		"haiku":                             "searches, summaries, mechanical edits; weak in agent loops and at codebase questions; low skips checks",
 		"carbon":                            "agy's strongest and best at multi-step web apps; slow (about 36 minutes a task)",
-		"neon":                              "best value per task and our best reviewer; a Claude model should review its work (it codes against retired APIs and rigs tests)",
-		"hydrogen":                          "a fast, cheap executor between Haiku and Sonnet; weak at frontend; many tokens at xhigh",
+		"neon":                              "Opus-class; best value per task and our best reviewer; a Claude model should review its work (it codes against retired APIs and rigs tests)",
+		"hydrogen":                          "Sonnet-class; a fast, cheap executor; weak at frontend; many tokens at xhigh",
 		"argon":                             "overtaken by Hydrogen and Neon",
-		"opencode-go/deepseek-v4.1-flash":   "the cheap paid OpenCode model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker, so it fits any work it is suited to (not only small work); whether the root picks it over a stronger model depends on the run's budget. Paid from Go's shared allowance (about $0.25 for 128 calls), so use it before the free models. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the allowance far faster and are refused, not even by name, unless added to `opencode.go_models`",
+		"opencode-go/deepseek-v4.1-flash":   "the cheap paid OpenCode model: a good executor for backend and for frontend work that isn't demanding, and a good reviewer and asker, so it fits any work it is suited to (not only small work); whether the root picks it over a stronger model depends on the run's budget. Paid from Go's shared allowance (about $0.25 for 128 calls) and the paid fallback after the free models are spent. The dearer Go models (Kimi, GLM, Qwen Max, MiMo Pro and Haiku on Go) spend the allowance far faster and are refused, not even by name, unless added to `opencode.go_models`",
 		"opencode/deepseek-v4.1-flash-free": "the strongest free model, 200K context, 32K output, never max effort; zero retention; good backend executor, reviewer and asker",
 		"opencode/hy4-flash-free":           "fast, 1M context; weak in long tool loops; good in reviews",
 		"opencode/seaglass-alpha-free":      "1M context, trains on prompts (acceptable here), no benchmarks; good in reviews",
