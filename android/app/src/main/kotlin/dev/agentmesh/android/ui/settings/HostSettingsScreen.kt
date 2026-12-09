@@ -29,6 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import dev.agentmesh.android.derive.displayChord
+import dev.agentmesh.android.derive.sameChord
+import dev.agentmesh.android.derive.settingsSections
+import dev.agentmesh.android.ui.motionItem
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,15 +56,18 @@ import kotlinx.serialization.json.JsonPrimitive
 @Composable
 fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
-    // A key chord (`app.keys.*`) is for a keyboard, and the host's own device edits it there: a phone has none to press.
-    val shown = remember(state.settings) { state.settings.values.filter { !isShortcut(it) } }
+    // A key chord (`app.keys.*`) is set by pressing it: listed only while a hardware keyboard is there to press it on.
+    val keyboard = hasKeyboard()
+    val shown = remember(state.settings, keyboard) { state.settings.values.filter { keyboard || !isShortcut(it) } }
     val hidden = state.settings.size - shown.size
-    val groups = remember(shown) { shown.sortedBy { it.key }.groupBy { groupOf(it.key) }.toSortedMap() }
+    val sections = remember(shown) { settingsSections(shown) }
+    // The groups whose advanced settings are open.
+    var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var editing by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
         TopAppBar(title = { Text("${runtime.host?.name ?: "Host"} settings") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
     }) { pad ->
-        if (groups.isEmpty()) {
+        if (sections.isEmpty()) {
             Text("The host's settings load once it is connected.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(Modifier.inScaffold(pad).fillMaxSize()) {
@@ -75,20 +83,32 @@ fun HostSettingsScreen(runtime: HostRuntime, onPlugins: () -> Unit = {}, onKnowl
                         Text("Your servers and notes agents are told of, and the secrets they may use but never read.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                groups.forEach { (group, list) ->
+                sections.forEach { (group, listed, advanced) ->
                     item(key = "g:$group") { SectionHeader(group) }
-                    items(list, key = { it.key }) { s -> SettingRow(s) { editing = s.key } }
+                    items(listed, key = { it.key }) { s -> SettingRow(s, motionItem()) { editing = s.key } }
+                    if (advanced.isNotEmpty()) {
+                        val open = group in unfolded
+                        item(key = "a:$group") {
+                            Text(
+                                "Advanced (${advanced.size}) ${if (open) "▾" else "▸"}",
+                                motionItem().fillMaxWidth().clickable { unfolded = if (open) unfolded - group else unfolded + group }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp).testTag("advanced-$group"),
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (open) items(advanced, key = { it.key }) { s -> SettingRow(s, motionItem()) { editing = s.key } }
+                    }
                 }
                 if (hidden > 0) item(key = "hidden-keys") {
                     Text(
-                        "$hidden keyboard shortcuts (the desktop's) are not shown here: a phone has no keyboard to press them on. Set them in the desktop app.",
+                        "$hidden keyboard shortcuts (the desktop's) are not shown here: a phone has no keyboard to press them on. Attach one, or set them in the desktop app.",
                         Modifier.padding(16.dp).testTag("hidden-shortcuts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
     }
-    state.settings[editing]?.let { s -> SettingDialog(runtime, s, onClose = { editing = null }) }
+    state.settings[editing]?.let { s -> SettingDialog(runtime, s, state.settings.values, keyboard, onClose = { editing = null }) }
 }
 
 /** A setting whose value is a key chord (`app.keys.*`). */
@@ -97,15 +117,21 @@ fun isShortcut(s: Setting): Boolean = s.schema.type == "shortcut"
 /** What a setting is called: the host's label, or its key for a host that sends none. */
 fun labelOf(s: Setting): String = s.schema.label.ifEmpty { s.key }
 
+/** What else already has a chord, by its label: a composer key and a window shortcut act apart, each clashing only with its own kind. */
+private fun takenBy(all: Collection<Setting>, s: Setting, chord: String): String? =
+    all.firstOrNull { it.key != s.key && it.schema.type == s.schema.type && sameChord(toText(Control.Text, it.value.toJson()), chord) }?.let(::labelOf)
+
 private fun valueText(s: Setting): String {
     val c = controlFor(s.schema.type, s.schema.choicesList)
-    val t = toText(c, s.value.toJson()).replace('\n', ' ')
+    val raw = toText(c, s.value.toJson())
+    if (c is Control.Chord) return if (raw.isEmpty()) "Not bound" else displayChord(raw)
+    val t = raw.replace('\n', ' ')
     return if (t.length > 60) t.take(59) + "…" else t
 }
 
 @Composable
-private fun SettingRow(s: Setting, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+private fun SettingRow(s: Setting, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(labelOf(s), style = MaterialTheme.typography.bodyMedium)
         Text(s.schema.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -116,7 +142,7 @@ private fun SettingRow(s: Setting, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SettingDialog(runtime: HostRuntime, s: Setting, onClose: () -> Unit) {
+private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Setting>, keyboard: Boolean, onClose: () -> Unit) {
     val control = remember(s.key) { controlFor(s.schema.type, s.schema.choicesList) }
     var text by remember(s.key) { mutableStateOf(toText(control, s.value.toJson())) }
     var flag by remember(s.key) { mutableStateOf(s.value.toJson().asBool()) }
@@ -160,6 +186,8 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, onClose: () -> Unit)
                             }
                         }
                     }
+                    is Control.Chord -> if (keyboard) ShortcutRecorder(text, control.bare, { chord -> takenBy(all, s, chord) }, { text = it }, onClose)
+                    else OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true)
                     else -> OutlinedTextField(
                         text, { text = it }, Modifier.fillMaxWidth().padding(top = 12.dp),
                         singleLine = control is Control.Number || control == Control.Text,
@@ -175,7 +203,7 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, onClose: () -> Unit)
                 val value: JsonElement = when (control) {
                     Control.Bool -> JsonPrimitive(flag)
                     is Control.Multi -> kotlinx.serialization.json.JsonArray(control.choices.filter { it in picked }.map(::JsonPrimitive))
-                    is Control.Select -> JsonPrimitive(text)
+                    is Control.Select, is Control.Chord -> JsonPrimitive(text)
                     else -> when (val p = fromText(s.schema.type, control, text)) {
                         is Parsed.Ok -> p.value
                         is Parsed.Bad -> { error = p.error; return@TextButton }
