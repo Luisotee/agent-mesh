@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The desktop mark's three linked nodes (desktop/scripts/make-icons.mjs, a 64-unit drawing: nodes at 20,40 / 44,40 /
+     32,18 of radius 6, links 4 wide), scaled 1.5 about the centre of the 108 dp canvas so all of it sits inside the
+     adaptive icon's safe zone (the middle 66 dp). Also the monochrome layer of the themed icon (only its alpha is used). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:translateX="6"
+        android:translateY="6">
+        <path
+            android:pathData="M20,40L44,40L32,18Z"
+            android:strokeColor="#21222c"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#21222c"
+            android:pathData="M14,40a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM38,40a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM26,18a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z" />
+    </group>
+</vector>
