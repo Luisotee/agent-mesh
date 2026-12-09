@@ -24,6 +24,7 @@ public  final class GetUsageResponse extends
     go_ = emptyProtobufList();
     freeLimits_ = emptyProtobufList();
     goSource_ = "";
+    holds_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int CLAUDE_FIELD_NUMBER = 1;
@@ -1318,6 +1319,155 @@ public  final class GetUsageResponse extends
     checkByteStringIsUtf8(value);
     goSource_ = value.toStringUtf8();
 
+  }
+
+  public static final int HOLDS_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ModelHold> holds_;
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.ModelHold> getHoldsList() {
+    return holds_;
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.ModelHoldOrBuilder> 
+      getHoldsOrBuilderList() {
+    return holds_;
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public int getHoldsCount() {
+    return holds_.size();
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ModelHold getHolds(int index) {
+    return holds_.get(index);
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.ModelHoldOrBuilder getHoldsOrBuilder(
+      int index) {
+    return holds_.get(index);
+  }
+  private void ensureHoldsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ModelHold> tmp = holds_;
+    if (!tmp.isModifiable()) {
+      holds_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  private void setHolds(
+      int index, dev.agentmesh.gen.agentmesh.v1.ModelHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  private void addHolds(dev.agentmesh.gen.agentmesh.v1.ModelHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.add(value);
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  private void addHolds(
+      int index, dev.agentmesh.gen.agentmesh.v1.ModelHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  private void addAllHolds(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ModelHold> values) {
+    ensureHoldsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, holds_);
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  private void clearHolds() {
+    holds_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  private void removeHolds(int index) {
+    ensureHoldsIsMutable();
+    holds_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetUsageResponse parseFrom(
@@ -2782,6 +2932,168 @@ public  final class GetUsageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.ModelHold> getHoldsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getHoldsList());
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public int getHoldsCount() {
+      return instance.getHoldsCount();
+    }/**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ModelHold getHolds(int index) {
+      return instance.getHolds(index);
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder setHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.ModelHold value) {
+      copyOnWrite();
+      instance.setHolds(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder setHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.ModelHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHolds(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(dev.agentmesh.gen.agentmesh.v1.ModelHold value) {
+      copyOnWrite();
+      instance.addHolds(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.ModelHold value) {
+      copyOnWrite();
+      instance.addHolds(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        dev.agentmesh.gen.agentmesh.v1.ModelHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.addHolds(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.ModelHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.addHolds(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder addAllHolds(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ModelHold> values) {
+      copyOnWrite();
+      instance.addAllHolds(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder clearHolds() {
+      copyOnWrite();
+      instance.clearHolds();
+      return this;
+    }
+    /**
+     * <pre>
+     * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+     * ClearModelHold.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+     */
+    public Builder removeHolds(int index) {
+      copyOnWrite();
+      instance.removeHolds(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetUsageResponse)
   }
   @java.lang.Override
@@ -2821,12 +3133,14 @@ public  final class GetUsageResponse extends
             dev.agentmesh.gen.agentmesh.v1.FreeModelLimit.class,
             "goFetchedAt_",
             "goSource_",
+            "holds_",
+            dev.agentmesh.gen.agentmesh.v1.ModelHold.class,
           };
           java.lang.String info =
-              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0007\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\b\u0000\u0001\u1009\u0000\u0002" +
               "\u001b\u0003\u001b\u0004\u0004\u0005\u0004\u0006\u021a\u0007\u0004\b\u0004\t\u0004" +
               "\n\u0007\u000b\u0208\f\u001b\r\u021a\u000e\u001b\u000f\u001b\u0010\u1009\u0001\u0011" +
-              "\u0208";
+              "\u0208\u0012\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

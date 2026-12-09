@@ -311,4 +311,33 @@ public interface GetUsageResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getGoSourceBytes();
+
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.ModelHold> 
+      getHoldsList();
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.ModelHold getHolds(int index);
+  /**
+   * <pre>
+   * Every hold active now, of any kind, each with the line `held` shows for it: a device may lift one with
+   * ClearModelHold.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ModelHold holds = 18 [json_name = "holds"];</code>
+   */
+  int getHoldsCount();
 }

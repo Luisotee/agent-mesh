@@ -329,6 +329,36 @@ func checkModeProjects(v any) error {
 	return nil
 }
 
+// claudeLeanListKeys are the `claude.projects` keys, each the leaf of the same name without `claude.`.
+var claudeLeanListKeys = []string{"deny_tools", "root_deny_tools", "skills_hidden", "worker_skills_hidden", "plugins_off"}
+
+// checkClaudeProjects is the `claude.projects` leaf's check: an object from a non-empty repo to an object of lean
+// list overrides, each a list of strings.
+func checkClaudeProjects(v any) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("claude.projects must be a JSON object from a repo to an object of lean lists")
+	}
+	for repo, x := range m {
+		if strings.TrimSpace(repo) == "" {
+			return fmt.Errorf("claude.projects has an empty repo name")
+		}
+		entry, ok := x.(map[string]any)
+		if !ok {
+			return fmt.Errorf("claude.projects[%q] must be an object of lean lists", repo)
+		}
+		for key, list := range entry {
+			if !slices.Contains(claudeLeanListKeys, key) {
+				return fmt.Errorf("claude.projects[%q] names %q: one of %s", repo, key, strings.Join(claudeLeanListKeys, ", "))
+			}
+			if _, err := LaunchArgsOf(list); err != nil {
+				return fmt.Errorf("claude.projects[%q][%q]: %w", repo, key, err)
+			}
+		}
+	}
+	return nil
+}
+
 // DefaultPreferencesFile is where `preferences.file` points until the user moves it: per user and machine, outside the
 // repo, and not under ~/.config/agent-mesh (that is a link into the installed share folder). An import source only:
 // the user's preferences are the `all` scope of their guidance now.
@@ -879,6 +909,9 @@ func DefaultLeaves() []Leaf {
 			Summary: "keep the skills synced from claude.ai (`anthropic-skills:*`) in a lean Claude agent"},
 		Leaf{Key: "claude.plugins_off", Label: "Plugins turned off", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain(leanPlugins...),
 			Summary: "plugins (by name, any marketplace) a lean Claude agent turns off when the user's settings enable them"},
+		Leaf{Key: "claude.projects", Label: "Lean Claude lists by project", Group: GroupProjects, Advanced: true, Type: JSON, Default: map[string]any{},
+			Summary:  "a repo's own claude.deny_tools, claude.root_deny_tools, claude.skills_hidden, claude.worker_skills_hidden and claude.plugins_off: from a repo (an absolute path, a leading ~, a bare folder name, or a worktree of it) to an object naming any of those leaves without claude., e.g. {\"~/web\": {\"plugins_off\": []}}; a key it names replaces the host's list for that repo, an empty list clears it",
+			Validate: checkClaudeProjects},
 		Leaf{Key: "claude.mcp", Label: "MCP servers a Claude agent loads", Group: GroupAgents, Advanced: true, Type: String, Default: "repo", Choices: []string{"repo", "none", "inherit"},
 			Summary: "MCP servers a lean Claude agent loads besides claude.mcp_keep and the spawn's `mcp`: `repo` = the repo's own (its project entry in ~/.claude.json and its approved .mcp.json), `none`, or `inherit` = whatever the user's config loads"},
 		Leaf{Key: "claude.mcp_keep", Label: "MCP servers always loaded", Group: GroupAgents, Advanced: true, Type: Strings, Default: chain("context7"),

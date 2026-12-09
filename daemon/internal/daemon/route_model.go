@@ -115,7 +115,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		if kind, err = askKind(kind, m.Model); err != nil {
 			return routePick{}, err
 		}
-		model, effort, err := d.pick(r, kind, "", m.Model, m.Effort, "a `mesh route` preview", false)
+		model, effort, err := d.pickIn(r, repo, d.freeOffFor(r, kind, repo), kind, "", m.Model, m.Effort, "a `mesh route` preview", false)
 		if err != nil {
 			return routePick{}, err
 		}
@@ -198,7 +198,7 @@ func (d *Daemon) routeNamed(r store.Reader, m *v1.RouteModelRequest, tier, runID
 	if kind, err = askKind(kind, m.Model); err != nil {
 		return routePick{}, err
 	}
-	model, effort, err := d.pick(r, kind, tier, m.Model, m.Effort, "a `mesh route` preview", false)
+	model, effort, err := d.pickIn(r, m.Repo, d.freeOffFor(r, kind, m.Repo), kind, tier, m.Model, m.Effort, "a `mesh route` preview", false)
 	if err != nil {
 		return routePick{}, err
 	}
