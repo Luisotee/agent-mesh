@@ -33,6 +33,7 @@ public  final class SpawnAgentRequest extends
     host_ = "";
     group_ = "";
     title_ = "";
+    tierWhy_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1689,6 +1690,94 @@ public  final class SpawnAgentRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     title_ = value.toStringUtf8();
+
+  }
+
+  public static final int ITEMS_FIELD_NUMBER = 25;
+  private int items_;
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+   * characters): recorded on the agent, for `mesh cost` and the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 25 [json_name = "items"];</code>
+   * @return The items.
+   */
+  @java.lang.Override
+  public int getItems() {
+    return items_;
+  }
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+   * characters): recorded on the agent, for `mesh cost` and the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 25 [json_name = "items"];</code>
+   * @param value The items to set.
+   */
+  private void setItems(int value) {
+    
+    items_ = value;
+  }
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+   * characters): recorded on the agent, for `mesh cost` and the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 25 [json_name = "items"];</code>
+   */
+  private void clearItems() {
+
+    items_ = 0;
+  }
+
+  public static final int TIER_WHY_FIELD_NUMBER = 26;
+  private java.lang.String tierWhy_;
+  /**
+   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+   * @return The tierWhy.
+   */
+  @java.lang.Override
+  public java.lang.String getTierWhy() {
+    return tierWhy_;
+  }
+  /**
+   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+   * @return The bytes for tierWhy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTierWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tierWhy_);
+  }
+  /**
+   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+   * @param value The tierWhy to set.
+   */
+  private void setTierWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tierWhy_ = value;
+  }
+  /**
+   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+   */
+  private void clearTierWhy() {
+
+    tierWhy_ = getDefaultInstance().getTierWhy();
+  }
+  /**
+   * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+   * @param value The bytes for tierWhy to set.
+   */
+  private void setTierWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tierWhy_ = value.toStringUtf8();
 
   }
 
@@ -3496,6 +3585,98 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+     * characters): recorded on the agent, for `mesh cost` and the task-size study.
+     * </pre>
+     *
+     * <code>int32 items = 25 [json_name = "items"];</code>
+     * @return The items.
+     */
+    @java.lang.Override
+    public int getItems() {
+      return instance.getItems();
+    }
+    /**
+     * <pre>
+     * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+     * characters): recorded on the agent, for `mesh cost` and the task-size study.
+     * </pre>
+     *
+     * <code>int32 items = 25 [json_name = "items"];</code>
+     * @param value The items to set.
+     * @return This builder for chaining.
+     */
+    public Builder setItems(int value) {
+      copyOnWrite();
+      instance.setItems(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How many task items this agent was given (`--items`), and why the root picked its tier (`--tier-why`, at most 200
+     * characters): recorded on the agent, for `mesh cost` and the task-size study.
+     * </pre>
+     *
+     * <code>int32 items = 25 [json_name = "items"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearItems() {
+      copyOnWrite();
+      instance.clearItems();
+      return this;
+    }
+
+    /**
+     * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+     * @return The tierWhy.
+     */
+    @java.lang.Override
+    public java.lang.String getTierWhy() {
+      return instance.getTierWhy();
+    }
+    /**
+     * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+     * @return The bytes for tierWhy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTierWhyBytes() {
+      return instance.getTierWhyBytes();
+    }
+    /**
+     * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+     * @param value The tierWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTierWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTierWhy(value);
+      return this;
+    }
+    /**
+     * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTierWhy() {
+      copyOnWrite();
+      instance.clearTierWhy();
+      return this;
+    }
+    /**
+     * <code>string tier_why = 26 [json_name = "tierWhy"];</code>
+     * @param value The bytes for tierWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTierWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTierWhyBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -3537,13 +3718,15 @@ public  final class SpawnAgentRequest extends
             "group_",
             "security_",
             "title_",
+            "items_",
+            "tierWhy_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0001\u0001\u0018\u0018\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
               "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018" +
-              "\u0208";
+              "\u0208\u0019\u0004\u001a\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

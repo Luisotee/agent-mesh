@@ -6,10 +6,6 @@
 package dev.agentmesh.gen.agentmesh.v1;
 
 /**
- * <pre>
- * What the outcome lines of the workers' `done` reports said about their PRs' reviews (the newest per worker and PR).
- * </pre>
- *
  * Protobuf type {@code agentmesh.v1.ReviewOutcomeSummary}
  */
 @com.google.protobuf.Generated
@@ -223,10 +219,6 @@ public  final class ReviewOutcomeSummary extends
   }
 
   /**
-   * <pre>
-   * What the outcome lines of the workers' `done` reports said about their PRs' reviews (the newest per worker and PR).
-   * </pre>
-   *
    * Protobuf type {@code agentmesh.v1.ReviewOutcomeSummary}
    */
   public static final class Builder extends

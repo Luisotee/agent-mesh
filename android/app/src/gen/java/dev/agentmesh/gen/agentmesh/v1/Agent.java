@@ -51,6 +51,7 @@ public  final class Agent extends
     language_ = "";
     mcpConnectors_ = emptyProtobufList();
     trials_ = emptyProtobufList();
+    tierWhy_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3862,6 +3863,91 @@ public  final class Agent extends
   private void removeTrials(int index) {
     ensureTrialsIsMutable();
     trials_.remove(index);
+  }
+
+  public static final int ITEMS_FIELD_NUMBER = 62;
+  private int items_;
+  /**
+   * <pre>
+   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * </pre>
+   *
+   * <code>int32 items = 62 [json_name = "items"];</code>
+   * @return The items.
+   */
+  @java.lang.Override
+  public int getItems() {
+    return items_;
+  }
+  /**
+   * <pre>
+   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * </pre>
+   *
+   * <code>int32 items = 62 [json_name = "items"];</code>
+   * @param value The items to set.
+   */
+  private void setItems(int value) {
+    
+    items_ = value;
+  }
+  /**
+   * <pre>
+   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * </pre>
+   *
+   * <code>int32 items = 62 [json_name = "items"];</code>
+   */
+  private void clearItems() {
+
+    items_ = 0;
+  }
+
+  public static final int TIER_WHY_FIELD_NUMBER = 63;
+  private java.lang.String tierWhy_;
+  /**
+   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+   * @return The tierWhy.
+   */
+  @java.lang.Override
+  public java.lang.String getTierWhy() {
+    return tierWhy_;
+  }
+  /**
+   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+   * @return The bytes for tierWhy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTierWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tierWhy_);
+  }
+  /**
+   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+   * @param value The tierWhy to set.
+   */
+  private void setTierWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tierWhy_ = value;
+  }
+  /**
+   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+   */
+  private void clearTierWhy() {
+
+    tierWhy_ = getDefaultInstance().getTierWhy();
+  }
+  /**
+   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+   * @param value The bytes for tierWhy to set.
+   */
+  private void setTierWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tierWhy_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -7902,6 +7988,95 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+     * </pre>
+     *
+     * <code>int32 items = 62 [json_name = "items"];</code>
+     * @return The items.
+     */
+    @java.lang.Override
+    public int getItems() {
+      return instance.getItems();
+    }
+    /**
+     * <pre>
+     * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+     * </pre>
+     *
+     * <code>int32 items = 62 [json_name = "items"];</code>
+     * @param value The items to set.
+     * @return This builder for chaining.
+     */
+    public Builder setItems(int value) {
+      copyOnWrite();
+      instance.setItems(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+     * </pre>
+     *
+     * <code>int32 items = 62 [json_name = "items"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearItems() {
+      copyOnWrite();
+      instance.clearItems();
+      return this;
+    }
+
+    /**
+     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+     * @return The tierWhy.
+     */
+    @java.lang.Override
+    public java.lang.String getTierWhy() {
+      return instance.getTierWhy();
+    }
+    /**
+     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+     * @return The bytes for tierWhy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTierWhyBytes() {
+      return instance.getTierWhyBytes();
+    }
+    /**
+     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+     * @param value The tierWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTierWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTierWhy(value);
+      return this;
+    }
+    /**
+     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTierWhy() {
+      copyOnWrite();
+      instance.clearTierWhy();
+      return this;
+    }
+    /**
+     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
+     * @param value The bytes for tierWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTierWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTierWhyBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -7981,16 +8156,18 @@ public  final class Agent extends
             "mcpConnectors_",
             "trials_",
             dev.agentmesh.gen.agentmesh.v1.TrialArm.class,
+            "items_",
+            "tierWhy_",
           };
           java.lang.String info =
-              "\u0000=\u0000\u0001\u0001==\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000?\u0000\u0001\u0001??\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0004?\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
