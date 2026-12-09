@@ -51,7 +51,7 @@ public  final class Agent extends
     language_ = "";
     mcpConnectors_ = emptyProtobufList();
     trials_ = emptyProtobufList();
-    tierWhy_ = "";
+    askerRole_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -3865,14 +3865,91 @@ public  final class Agent extends
     trials_.remove(index);
   }
 
-  public static final int ITEMS_FIELD_NUMBER = 62;
+  public static final int ASKER_ROLE_FIELD_NUMBER = 62;
+  private java.lang.String askerRole_;
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  @java.lang.Override
+  public java.lang.String getAskerRole() {
+    return askerRole_;
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAskerRoleBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(askerRole_);
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @param value The askerRole to set.
+   */
+  private void setAskerRole(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    askerRole_ = value;
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   */
+  private void clearAskerRole() {
+
+    askerRole_ = getDefaultInstance().getAskerRole();
+  }
+  /**
+   * <pre>
+   * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+   * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+   * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+   * </pre>
+   *
+   * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+   * @param value The bytes for askerRole to set.
+   */
+  private void setAskerRoleBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    askerRole_ = value.toStringUtf8();
+
+  }
+
+  public static final int ITEMS_FIELD_NUMBER = 63;
   private int items_;
   /**
    * <pre>
-   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
    * </pre>
    *
-   * <code>int32 items = 62 [json_name = "items"];</code>
+   * <code>int32 items = 63 [json_name = "items"];</code>
    * @return The items.
    */
   @java.lang.Override
@@ -3881,10 +3958,10 @@ public  final class Agent extends
   }
   /**
    * <pre>
-   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
    * </pre>
    *
-   * <code>int32 items = 62 [json_name = "items"];</code>
+   * <code>int32 items = 63 [json_name = "items"];</code>
    * @param value The items to set.
    */
   private void setItems(int value) {
@@ -3893,61 +3970,14 @@ public  final class Agent extends
   }
   /**
    * <pre>
-   * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+   * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
    * </pre>
    *
-   * <code>int32 items = 62 [json_name = "items"];</code>
+   * <code>int32 items = 63 [json_name = "items"];</code>
    */
   private void clearItems() {
 
     items_ = 0;
-  }
-
-  public static final int TIER_WHY_FIELD_NUMBER = 63;
-  private java.lang.String tierWhy_;
-  /**
-   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-   * @return The tierWhy.
-   */
-  @java.lang.Override
-  public java.lang.String getTierWhy() {
-    return tierWhy_;
-  }
-  /**
-   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-   * @return The bytes for tierWhy.
-   */
-  @java.lang.Override
-  public com.google.protobuf.ByteString
-      getTierWhyBytes() {
-    return com.google.protobuf.ByteString.copyFromUtf8(tierWhy_);
-  }
-  /**
-   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-   * @param value The tierWhy to set.
-   */
-  private void setTierWhy(
-      java.lang.String value) {
-    java.util.Objects.requireNonNull(value);
-
-    tierWhy_ = value;
-  }
-  /**
-   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-   */
-  private void clearTierWhy() {
-
-    tierWhy_ = getDefaultInstance().getTierWhy();
-  }
-  /**
-   * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-   * @param value The bytes for tierWhy to set.
-   */
-  private void setTierWhyBytes(
-      com.google.protobuf.ByteString value) {
-    checkByteStringIsUtf8(value);
-    tierWhy_ = value.toStringUtf8();
-
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -7990,10 +8020,89 @@ public  final class Agent extends
 
     /**
      * <pre>
-     * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
      * </pre>
      *
-     * <code>int32 items = 62 [json_name = "items"];</code>
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @return The askerRole.
+     */
+    @java.lang.Override
+    public java.lang.String getAskerRole() {
+      return instance.getAskerRole();
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @return The bytes for askerRole.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAskerRoleBytes() {
+      return instance.getAskerRoleBytes();
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @param value The askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRole(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAskerRole(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAskerRole() {
+      copyOnWrite();
+      instance.clearAskerRole();
+      return this;
+    }
+    /**
+     * <pre>
+     * The role a fresh asker of a plain question answers on: "asker" (a lookup; the free models first,
+     * `roles.asker`) or "understand" (how or why code works: agy, then Claude, `roles.understand`). Empty on a
+     * reviewer, a worker, and an asker asked a named tier or model, which says nothing about its role.
+     * </pre>
+     *
+     * <code>string asker_role = 62 [json_name = "askerRole"];</code>
+     * @param value The bytes for askerRole to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAskerRoleBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAskerRoleBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
+     * </pre>
+     *
+     * <code>int32 items = 63 [json_name = "items"];</code>
      * @return The items.
      */
     @java.lang.Override
@@ -8002,10 +8111,10 @@ public  final class Agent extends
     }
     /**
      * <pre>
-     * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+     * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
      * </pre>
      *
-     * <code>int32 items = 62 [json_name = "items"];</code>
+     * <code>int32 items = 63 [json_name = "items"];</code>
      * @param value The items to set.
      * @return This builder for chaining.
      */
@@ -8016,64 +8125,15 @@ public  final class Agent extends
     }
     /**
      * <pre>
-     * The task items it was given at spawn, and why its tier (`SpawnAgentRequest`); 0 and empty when not said.
+     * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
      * </pre>
      *
-     * <code>int32 items = 62 [json_name = "items"];</code>
+     * <code>int32 items = 63 [json_name = "items"];</code>
      * @return This builder for chaining.
      */
     public Builder clearItems() {
       copyOnWrite();
       instance.clearItems();
-      return this;
-    }
-
-    /**
-     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-     * @return The tierWhy.
-     */
-    @java.lang.Override
-    public java.lang.String getTierWhy() {
-      return instance.getTierWhy();
-    }
-    /**
-     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-     * @return The bytes for tierWhy.
-     */
-    @java.lang.Override
-    public com.google.protobuf.ByteString
-        getTierWhyBytes() {
-      return instance.getTierWhyBytes();
-    }
-    /**
-     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-     * @param value The tierWhy to set.
-     * @return This builder for chaining.
-     */
-    public Builder setTierWhy(
-        java.lang.String value) {
-      copyOnWrite();
-      instance.setTierWhy(value);
-      return this;
-    }
-    /**
-     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-     * @return This builder for chaining.
-     */
-    public Builder clearTierWhy() {
-      copyOnWrite();
-      instance.clearTierWhy();
-      return this;
-    }
-    /**
-     * <code>string tier_why = 63 [json_name = "tierWhy"];</code>
-     * @param value The bytes for tierWhy to set.
-     * @return This builder for chaining.
-     */
-    public Builder setTierWhyBytes(
-        com.google.protobuf.ByteString value) {
-      copyOnWrite();
-      instance.setTierWhyBytes(value);
       return this;
     }
 
@@ -8156,8 +8216,8 @@ public  final class Agent extends
             "mcpConnectors_",
             "trials_",
             dev.agentmesh.gen.agentmesh.v1.TrialArm.class,
+            "askerRole_",
             "items_",
-            "tierWhy_",
           };
           java.lang.String info =
               "\u0000?\u0000\u0001\u0001??\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
@@ -8167,7 +8227,7 @@ public  final class Agent extends
               "\u1009\u0002\u001b\u0208\u001c\u0208\u001d\u0208\u001e\u0007\u001f\u021a \u1009\u0003" +
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
-              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0004?\u0208";
+              "7\u00078\u02089\u0208:\u0208;\u0208<\u021a=\u001b>\u0208?\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

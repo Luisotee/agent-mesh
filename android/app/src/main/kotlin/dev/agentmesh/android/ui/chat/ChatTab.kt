@@ -5,6 +5,14 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
+import androidx.compose.runtime.rememberUpdatedState
+import dev.agentmesh.android.chat.IMAGE_TYPES
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -563,6 +571,7 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun PromptComposer(
     runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
     scope: kotlinx.coroutines.CoroutineScope, attachmentsState: androidx.compose.runtime.MutableState<List<Attached>>,
@@ -599,27 +608,47 @@ private fun PromptComposer(
 
     // ── Files the prompt names ──
     val context = LocalContext.current
-    var attaching by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        if (attaching) return@rememberLauncherForActivityResult
-        attaching = true
+    // How many uploads are under way: a keyboard can insert an image while a picked one is still going.
+    var uploading by remember { mutableIntStateOf(0) }
+    val attaching = uploading > 0
+    val canAttach = why.isEmpty() && attachmentsUnsupported(agent.kind).isEmpty()
+    fun attach(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        uploading++
         error = ""
         scope.launch {
             try {
-                // The read can be a multi-MB document (from a cloud provider: a network fetch): never on the main thread.
-                val picked = withContext(Dispatchers.IO) { readPicked(context, uri) } ?: throw IllegalArgumentException("That file couldn't be read.")
-                val problem = attachProblem(picked.bytes.size.toLong())
-                if (problem.isNotEmpty()) throw IllegalArgumentException(problem)
-                val path = runtime.connectedApi().addAttachment(agent.id, attachName(picked.name, picked.type), picked.bytes)
-                attachmentsState.value = attachmentsState.value + Attached(path, picked.name)
+                for (uri in uris) {
+                    // The read can be a multi-MB document (from a cloud provider: a network fetch): never on the main thread.
+                    val picked = withContext(Dispatchers.IO) { readPicked(context, uri) } ?: throw IllegalArgumentException("That file couldn't be read.")
+                    val problem = attachProblem(picked.bytes.size.toLong())
+                    if (problem.isNotEmpty()) throw IllegalArgumentException(problem)
+                    val path = runtime.connectedApi().addAttachment(agent.id, attachName(picked.name, picked.type), picked.bytes)
+                    if (picked.type in IMAGE_TYPES) withContext(Dispatchers.Default) { Thumbnails.keep(path, picked.bytes) }
+                    attachmentsState.value = attachmentsState.value + Attached(path, picked.name)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = say(e)
             } finally {
-                attaching = false
+                uploading--
             }
+        }
+    }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> attach(listOfNotNull(uri)) }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> attach(listOfNotNull(uri)) }
+    var attachMenu by remember { mutableStateOf(false) }
+    // Images the keyboard inserts or the clipboard pastes into the box are attached, as on the desktop; text goes on to the box.
+    val attachNow by rememberUpdatedState<(List<Uri>) -> Unit> { attach(it) }
+    val receiver = remember {
+        ReceiveContentListener { content ->
+            // A copy that carries words too (a browser's, an editor's) pastes its words, as on the desktop.
+            if (!content.hasMediaType(MediaType.Image) || content.hasMediaType(MediaType.PlainText)) return@ReceiveContentListener content
+            val images = ArrayList<Uri>()
+            val rest = content.consume { item -> item.uri?.also { images.add(it) } != null }
+            attachNow(images)
+            rest
         }
     }
 
@@ -775,8 +804,17 @@ private fun PromptComposer(
         }
         // The composer's bar: attach, the model it runs on, and how full its context is.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            IconButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = why.isEmpty() && !attaching && attachmentsUnsupported(agent.kind).isEmpty(), modifier = Modifier.testTag("attach")) {
-                Icon(Icons.Default.Add, "Attach a file")
+            Box {
+                IconButton(onClick = { attachMenu = true }, enabled = canAttach && !attaching, modifier = Modifier.testTag("attach")) {
+                    Icon(Icons.Default.Add, "Attach a photo or a file")
+                }
+                DropdownMenu(attachMenu, { attachMenu = false }) {
+                    DropdownMenuItem(text = { Text("Photo") }, modifier = Modifier.testTag("attach-photo"), onClick = {
+                        attachMenu = false
+                        photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    })
+                    DropdownMenuItem(text = { Text("File") }, modifier = Modifier.testTag("attach-file"), onClick = { attachMenu = false; files.launch(arrayOf("*/*")) })
+                }
             }
             ModelChip(runtime, agent, canChange = why.isEmpty() && agent.adoptedPid == 0, modifier = Modifier.widthIn(max = 190.dp))
             DictationLanguage(runtime, agent, enabled = why.isEmpty() && connected)
@@ -790,6 +828,7 @@ private fun PromptComposer(
                 attachments.forEach { a ->
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Thumbnail(a.path, Modifier.padding(end = 6.dp))
                             // The name it was picked by; the host's own path is an id (the sent bubble can only show that basename).
                             Text(a.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             IconButton(onClick = { attachmentsState.value = attachmentsState.value.filter { it.path != a.path } }, Modifier.size(32.dp).testTag("detach")) { Icon(Icons.Default.Close, "Remove the file", Modifier.size(16.dp)) }
@@ -810,7 +849,7 @@ private fun PromptComposer(
         // The line round the box takes the project's colour while it is focused. A box that is empty while the agent
         // works has Stop where Send is; typing turns it back into Send, which queues.
         MarkdownField(
-            draft, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp), onKey = onKey,
+            draft, modifier = if (canAttach) Modifier.contentReceiver(receiver) else Modifier, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp), onKey = onKey,
             placeholder = when { why.isNotEmpty() -> ""; working -> (if (nowFirstKind) "Write to the agent: it is sent now; Later waits for its turn." else "Write to the agent: it is sent when it finishes its turn.") + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
             trailing = {
                 // Send (or Stop) first and the mic after it, always there: typing moves nothing.
@@ -869,10 +908,13 @@ private fun RefChips(paths: List<String>, modifier: Modifier = Modifier) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier.testTag("chat-refs")) {
         paths.forEach { path ->
             Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text(
-                    (if (isImagePath(path)) "image: " else "file: ") + attachBase(path),
-                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Thumbnail(path, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp))
+                    Text(
+                        (if (isImagePath(path)) "image: " else "file: ") + attachBase(path),
+                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

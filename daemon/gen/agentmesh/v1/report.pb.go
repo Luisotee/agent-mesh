@@ -2711,6 +2711,205 @@ func (x *ResolveModelResponse) GetProfile() string {
 	return ""
 }
 
+// RouteModel is the same pick a spawn, an ask or a review makes for a job, shown without starting anything: the
+// lead asks the daemon what it would choose, then picks by merit with the default in view.
+type RouteModelRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The job: "asker", "understand", "reviewer", "worker", "frontend" or "backend".
+	Job string `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	// The tier to resolve a worker or reviewer on; empty takes the mode's default for the job.
+	Tier string `protobuf:"bytes,2,opt,name=tier,proto3" json:"tier,omitempty"`
+	// The CLI to constrain the job to, when the caller has one in mind.
+	Kind   string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Model  string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	Effort string `protobuf:"bytes,5,opt,name=effort,proto3" json:"effort,omitempty"`
+	// The repository (a path, or a bare name of a folder of the repos.dir setting): its mode and its free-model
+	// policy apply. Empty uses the caller's run's repo, then the host's mode.
+	Repo string `protobuf:"bytes,6,opt,name=repo,proto3" json:"repo,omitempty"`
+	// For the asker and understand jobs: "lookup" or "understand" (the job decides when empty).
+	Question string `protobuf:"bytes,7,opt,name=question,proto3" json:"question,omitempty"`
+	// The mode to resolve under instead of the repo's or the host's: budget, balanced or quality.
+	Mode string `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
+	// For a reviewer job: the review size (trivial, small, large) and the PR author's kind, kept last.
+	Size          string `protobuf:"bytes,9,opt,name=size,proto3" json:"size,omitempty"`
+	Author        string `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RouteModelRequest) Reset() {
+	*x = RouteModelRequest{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RouteModelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RouteModelRequest) ProtoMessage() {}
+
+func (x *RouteModelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RouteModelRequest.ProtoReflect.Descriptor instead.
+func (*RouteModelRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RouteModelRequest) GetJob() string {
+	if x != nil {
+		return x.Job
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetTier() string {
+	if x != nil {
+		return x.Tier
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetEffort() string {
+	if x != nil {
+		return x.Effort
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetSize() string {
+	if x != nil {
+		return x.Size
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+type RouteModelResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The pick: "<kind>/<model>" (or a bare model for a kindless OpenCode model).
+	Pick string `protobuf:"bytes,1,opt,name=pick,proto3" json:"pick,omitempty"`
+	// One line on why this pick, in the user's terms.
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The chain behind the pick, first choice first, with each model's standing.
+	Chain []*ChainModel `protobuf:"bytes,3,rep,name=chain,proto3" json:"chain,omitempty"`
+	// What the pick is: "role" (roles.<role>), "review" (review.reviewers.<size>), "tier" (tiers.<kind>.<tier>) or
+	// "named" (the caller named it).
+	Basis         string `protobuf:"bytes,4,opt,name=basis,proto3" json:"basis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RouteModelResponse) Reset() {
+	*x = RouteModelResponse{}
+	mi := &file_agentmesh_v1_report_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RouteModelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RouteModelResponse) ProtoMessage() {}
+
+func (x *RouteModelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_report_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RouteModelResponse.ProtoReflect.Descriptor instead.
+func (*RouteModelResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *RouteModelResponse) GetPick() string {
+	if x != nil {
+		return x.Pick
+	}
+	return ""
+}
+
+func (x *RouteModelResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RouteModelResponse) GetChain() []*ChainModel {
+	if x != nil {
+		return x.Chain
+	}
+	return nil
+}
+
+func (x *RouteModelResponse) GetBasis() string {
+	if x != nil {
+		return x.Basis
+	}
+	return ""
+}
+
 type CheckConflictsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Run id to check (defaults to the caller's own run; required for a device).
@@ -2721,7 +2920,7 @@ type CheckConflictsRequest struct {
 
 func (x *CheckConflictsRequest) Reset() {
 	*x = CheckConflictsRequest{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2733,7 +2932,7 @@ func (x *CheckConflictsRequest) String() string {
 func (*CheckConflictsRequest) ProtoMessage() {}
 
 func (x *CheckConflictsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2746,7 +2945,7 @@ func (x *CheckConflictsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckConflictsRequest.ProtoReflect.Descriptor instead.
 func (*CheckConflictsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{25}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CheckConflictsRequest) GetRunId() string {
@@ -2769,7 +2968,7 @@ type BranchConflict struct {
 
 func (x *BranchConflict) Reset() {
 	*x = BranchConflict{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[26]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2781,7 +2980,7 @@ func (x *BranchConflict) String() string {
 func (*BranchConflict) ProtoMessage() {}
 
 func (x *BranchConflict) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[26]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2794,7 +2993,7 @@ func (x *BranchConflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchConflict.ProtoReflect.Descriptor instead.
 func (*BranchConflict) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{26}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *BranchConflict) GetRepo() string {
@@ -2844,7 +3043,7 @@ type CheckConflictsResponse struct {
 
 func (x *CheckConflictsResponse) Reset() {
 	*x = CheckConflictsResponse{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[27]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2856,7 +3055,7 @@ func (x *CheckConflictsResponse) String() string {
 func (*CheckConflictsResponse) ProtoMessage() {}
 
 func (x *CheckConflictsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[27]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2869,7 +3068,7 @@ func (x *CheckConflictsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckConflictsResponse.ProtoReflect.Descriptor instead.
 func (*CheckConflictsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{27}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CheckConflictsResponse) GetCheckedBranches() int32 {
@@ -2912,7 +3111,7 @@ type GetTrialsRequest struct {
 
 func (x *GetTrialsRequest) Reset() {
 	*x = GetTrialsRequest{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[28]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2924,7 +3123,7 @@ func (x *GetTrialsRequest) String() string {
 func (*GetTrialsRequest) ProtoMessage() {}
 
 func (x *GetTrialsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[28]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2937,7 +3136,7 @@ func (x *GetTrialsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrialsRequest.ProtoReflect.Descriptor instead.
 func (*GetTrialsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{28}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetTrialsRequest) GetSince() string {
@@ -2980,7 +3179,7 @@ type TrialEntry struct {
 
 func (x *TrialEntry) Reset() {
 	*x = TrialEntry{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[29]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2992,7 +3191,7 @@ func (x *TrialEntry) String() string {
 func (*TrialEntry) ProtoMessage() {}
 
 func (x *TrialEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[29]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3005,7 +3204,7 @@ func (x *TrialEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrialEntry.ProtoReflect.Descriptor instead.
 func (*TrialEntry) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{29}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *TrialEntry) GetAt() *timestamppb.Timestamp {
@@ -3168,7 +3367,7 @@ type TrialContext struct {
 
 func (x *TrialContext) Reset() {
 	*x = TrialContext{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3180,7 +3379,7 @@ func (x *TrialContext) String() string {
 func (*TrialContext) ProtoMessage() {}
 
 func (x *TrialContext) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[30]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3193,7 +3392,7 @@ func (x *TrialContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrialContext.ProtoReflect.Descriptor instead.
 func (*TrialContext) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{30}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *TrialContext) GetWhen() string {
@@ -3231,7 +3430,7 @@ type TrialSummary struct {
 
 func (x *TrialSummary) Reset() {
 	*x = TrialSummary{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[31]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3243,7 +3442,7 @@ func (x *TrialSummary) String() string {
 func (*TrialSummary) ProtoMessage() {}
 
 func (x *TrialSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[31]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3256,7 +3455,7 @@ func (x *TrialSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrialSummary.ProtoReflect.Descriptor instead.
 func (*TrialSummary) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{31}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *TrialSummary) GetTrial() string {
@@ -3322,7 +3521,7 @@ type TrialUsageSample struct {
 
 func (x *TrialUsageSample) Reset() {
 	*x = TrialUsageSample{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3334,7 +3533,7 @@ func (x *TrialUsageSample) String() string {
 func (*TrialUsageSample) ProtoMessage() {}
 
 func (x *TrialUsageSample) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[32]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3347,7 +3546,7 @@ func (x *TrialUsageSample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrialUsageSample.ProtoReflect.Descriptor instead.
 func (*TrialUsageSample) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{32}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *TrialUsageSample) GetPool() string {
@@ -3391,7 +3590,7 @@ type GetTrialsResponse struct {
 
 func (x *GetTrialsResponse) Reset() {
 	*x = GetTrialsResponse{}
-	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3403,7 +3602,7 @@ func (x *GetTrialsResponse) String() string {
 func (*GetTrialsResponse) ProtoMessage() {}
 
 func (x *GetTrialsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_report_proto_msgTypes[33]
+	mi := &file_agentmesh_v1_report_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3416,7 +3615,7 @@ func (x *GetTrialsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrialsResponse.ProtoReflect.Descriptor instead.
 func (*GetTrialsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{33}
+	return file_agentmesh_v1_report_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetTrialsResponse) GetTrials() []*TrialSummary {
@@ -3710,7 +3909,24 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12.\n" +
 	"\x05chain\x18\x05 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\x12\x18\n" +
-	"\aprofile\x18\x06 \x01(\tR\aprofile\".\n" +
+	"\aprofile\x18\x06 \x01(\tR\aprofile\"\xeb\x01\n" +
+	"\x11RouteModelRequest\x12\x10\n" +
+	"\x03job\x18\x01 \x01(\tR\x03job\x12\x12\n" +
+	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05model\x18\x04 \x01(\tR\x05model\x12\x16\n" +
+	"\x06effort\x18\x05 \x01(\tR\x06effort\x12\x12\n" +
+	"\x04repo\x18\x06 \x01(\tR\x04repo\x12\x1a\n" +
+	"\bquestion\x18\a \x01(\tR\bquestion\x12\x12\n" +
+	"\x04mode\x18\b \x01(\tR\x04mode\x12\x12\n" +
+	"\x04size\x18\t \x01(\tR\x04size\x12\x16\n" +
+	"\x06author\x18\n" +
+	" \x01(\tR\x06author\"\x86\x01\n" +
+	"\x12RouteModelResponse\x12\x12\n" +
+	"\x04pick\x18\x01 \x01(\tR\x04pick\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12.\n" +
+	"\x05chain\x18\x03 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\x12\x14\n" +
+	"\x05basis\x18\x04 \x01(\tR\x05basis\".\n" +
 	"\x15CheckConflictsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x9c\x01\n" +
 	"\x0eBranchConflict\x12\x12\n" +
@@ -3786,7 +4002,7 @@ func file_agentmesh_v1_report_proto_rawDescGZIP() []byte {
 }
 
 var file_agentmesh_v1_report_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_agentmesh_v1_report_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_agentmesh_v1_report_proto_goTypes = []any{
 	(ConflictKind)(0),              // 0: agentmesh.v1.ConflictKind
 	(*GetCostRequest)(nil),         // 1: agentmesh.v1.GetCostRequest
@@ -3814,25 +4030,27 @@ var file_agentmesh_v1_report_proto_goTypes = []any{
 	(*ResolveModelRequest)(nil),    // 23: agentmesh.v1.ResolveModelRequest
 	(*ChainModel)(nil),             // 24: agentmesh.v1.ChainModel
 	(*ResolveModelResponse)(nil),   // 25: agentmesh.v1.ResolveModelResponse
-	(*CheckConflictsRequest)(nil),  // 26: agentmesh.v1.CheckConflictsRequest
-	(*BranchConflict)(nil),         // 27: agentmesh.v1.BranchConflict
-	(*CheckConflictsResponse)(nil), // 28: agentmesh.v1.CheckConflictsResponse
-	(*GetTrialsRequest)(nil),       // 29: agentmesh.v1.GetTrialsRequest
-	(*TrialEntry)(nil),             // 30: agentmesh.v1.TrialEntry
-	(*TrialContext)(nil),           // 31: agentmesh.v1.TrialContext
-	(*TrialSummary)(nil),           // 32: agentmesh.v1.TrialSummary
-	(*TrialUsageSample)(nil),       // 33: agentmesh.v1.TrialUsageSample
-	(*GetTrialsResponse)(nil),      // 34: agentmesh.v1.GetTrialsResponse
-	nil,                            // 35: agentmesh.v1.ReviewCostSummary.ByCliEntry
-	(*timestamppb.Timestamp)(nil),  // 36: google.protobuf.Timestamp
-	(*RequestMeta)(nil),            // 37: agentmesh.v1.RequestMeta
-	(AgentRole)(0),                 // 38: agentmesh.v1.AgentRole
-	(*TrialArm)(nil),               // 39: agentmesh.v1.TrialArm
-	(*Verdict)(nil),                // 40: agentmesh.v1.Verdict
-	(*ContextUsage)(nil),           // 41: agentmesh.v1.ContextUsage
+	(*RouteModelRequest)(nil),      // 26: agentmesh.v1.RouteModelRequest
+	(*RouteModelResponse)(nil),     // 27: agentmesh.v1.RouteModelResponse
+	(*CheckConflictsRequest)(nil),  // 28: agentmesh.v1.CheckConflictsRequest
+	(*BranchConflict)(nil),         // 29: agentmesh.v1.BranchConflict
+	(*CheckConflictsResponse)(nil), // 30: agentmesh.v1.CheckConflictsResponse
+	(*GetTrialsRequest)(nil),       // 31: agentmesh.v1.GetTrialsRequest
+	(*TrialEntry)(nil),             // 32: agentmesh.v1.TrialEntry
+	(*TrialContext)(nil),           // 33: agentmesh.v1.TrialContext
+	(*TrialSummary)(nil),           // 34: agentmesh.v1.TrialSummary
+	(*TrialUsageSample)(nil),       // 35: agentmesh.v1.TrialUsageSample
+	(*GetTrialsResponse)(nil),      // 36: agentmesh.v1.GetTrialsResponse
+	nil,                            // 37: agentmesh.v1.ReviewCostSummary.ByCliEntry
+	(*timestamppb.Timestamp)(nil),  // 38: google.protobuf.Timestamp
+	(*RequestMeta)(nil),            // 39: agentmesh.v1.RequestMeta
+	(AgentRole)(0),                 // 40: agentmesh.v1.AgentRole
+	(*TrialArm)(nil),               // 41: agentmesh.v1.TrialArm
+	(*Verdict)(nil),                // 42: agentmesh.v1.Verdict
+	(*ContextUsage)(nil),           // 43: agentmesh.v1.ContextUsage
 }
 var file_agentmesh_v1_report_proto_depIdxs = []int32{
-	35, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
+	37, // 0: agentmesh.v1.ReviewCostSummary.by_cli:type_name -> agentmesh.v1.ReviewCostSummary.ByCliEntry
 	2,  // 1: agentmesh.v1.GetCostResponse.agents:type_name -> agentmesh.v1.AgentCost
 	3,  // 2: agentmesh.v1.GetCostResponse.kinds:type_name -> agentmesh.v1.KindCost
 	4,  // 3: agentmesh.v1.GetCostResponse.token_kinds:type_name -> agentmesh.v1.TokenKindCost
@@ -3849,36 +4067,37 @@ var file_agentmesh_v1_report_proto_depIdxs = []int32{
 	11, // 14: agentmesh.v1.GetCostResponse.review_outcomes:type_name -> agentmesh.v1.ReviewOutcomeSummary
 	9,  // 15: agentmesh.v1.GetCostResponse.tasks:type_name -> agentmesh.v1.TaskCostSummary
 	10, // 16: agentmesh.v1.GetCostResponse.wakes:type_name -> agentmesh.v1.WakeCostSummary
-	36, // 17: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
-	36, // 18: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
-	36, // 19: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
+	38, // 17: agentmesh.v1.DeletedRunCost.created_at:type_name -> google.protobuf.Timestamp
+	38, // 18: agentmesh.v1.DeletedRunCost.ended_at:type_name -> google.protobuf.Timestamp
+	38, // 19: agentmesh.v1.DeletedRunCost.deleted_at:type_name -> google.protobuf.Timestamp
 	12, // 20: agentmesh.v1.DeletedRunCost.clis:type_name -> agentmesh.v1.CliCost
 	17, // 21: agentmesh.v1.PlanCost.roles:type_name -> agentmesh.v1.RoleCost
-	37, // 22: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	39, // 22: agentmesh.v1.CheckModelsRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	20, // 23: agentmesh.v1.KindModels.listed:type_name -> agentmesh.v1.ModelFamilyEntry
-	36, // 24: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
+	38, // 24: agentmesh.v1.CheckModelsResponse.checked_at:type_name -> google.protobuf.Timestamp
 	21, // 25: agentmesh.v1.CheckModelsResponse.kinds:type_name -> agentmesh.v1.KindModels
 	24, // 26: agentmesh.v1.ResolveModelResponse.chain:type_name -> agentmesh.v1.ChainModel
-	0,  // 27: agentmesh.v1.BranchConflict.kind:type_name -> agentmesh.v1.ConflictKind
-	27, // 28: agentmesh.v1.CheckConflictsResponse.conflicts:type_name -> agentmesh.v1.BranchConflict
-	27, // 29: agentmesh.v1.CheckConflictsResponse.overlaps:type_name -> agentmesh.v1.BranchConflict
-	36, // 30: agentmesh.v1.TrialEntry.at:type_name -> google.protobuf.Timestamp
-	38, // 31: agentmesh.v1.TrialEntry.role:type_name -> agentmesh.v1.AgentRole
-	39, // 32: agentmesh.v1.TrialEntry.assigned:type_name -> agentmesh.v1.TrialArm
-	31, // 33: agentmesh.v1.TrialEntry.context:type_name -> agentmesh.v1.TrialContext
-	40, // 34: agentmesh.v1.TrialEntry.verdict:type_name -> agentmesh.v1.Verdict
-	41, // 35: agentmesh.v1.TrialContext.usage:type_name -> agentmesh.v1.ContextUsage
-	36, // 36: agentmesh.v1.TrialSummary.first_assigned:type_name -> google.protobuf.Timestamp
-	36, // 37: agentmesh.v1.TrialUsageSample.at:type_name -> google.protobuf.Timestamp
-	36, // 38: agentmesh.v1.TrialUsageSample.resets:type_name -> google.protobuf.Timestamp
-	32, // 39: agentmesh.v1.GetTrialsResponse.trials:type_name -> agentmesh.v1.TrialSummary
-	30, // 40: agentmesh.v1.GetTrialsResponse.entries:type_name -> agentmesh.v1.TrialEntry
-	33, // 41: agentmesh.v1.GetTrialsResponse.usage_samples:type_name -> agentmesh.v1.TrialUsageSample
-	42, // [42:42] is the sub-list for method output_type
-	42, // [42:42] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	24, // 27: agentmesh.v1.RouteModelResponse.chain:type_name -> agentmesh.v1.ChainModel
+	0,  // 28: agentmesh.v1.BranchConflict.kind:type_name -> agentmesh.v1.ConflictKind
+	29, // 29: agentmesh.v1.CheckConflictsResponse.conflicts:type_name -> agentmesh.v1.BranchConflict
+	29, // 30: agentmesh.v1.CheckConflictsResponse.overlaps:type_name -> agentmesh.v1.BranchConflict
+	38, // 31: agentmesh.v1.TrialEntry.at:type_name -> google.protobuf.Timestamp
+	40, // 32: agentmesh.v1.TrialEntry.role:type_name -> agentmesh.v1.AgentRole
+	41, // 33: agentmesh.v1.TrialEntry.assigned:type_name -> agentmesh.v1.TrialArm
+	33, // 34: agentmesh.v1.TrialEntry.context:type_name -> agentmesh.v1.TrialContext
+	42, // 35: agentmesh.v1.TrialEntry.verdict:type_name -> agentmesh.v1.Verdict
+	43, // 36: agentmesh.v1.TrialContext.usage:type_name -> agentmesh.v1.ContextUsage
+	38, // 37: agentmesh.v1.TrialSummary.first_assigned:type_name -> google.protobuf.Timestamp
+	38, // 38: agentmesh.v1.TrialUsageSample.at:type_name -> google.protobuf.Timestamp
+	38, // 39: agentmesh.v1.TrialUsageSample.resets:type_name -> google.protobuf.Timestamp
+	34, // 40: agentmesh.v1.GetTrialsResponse.trials:type_name -> agentmesh.v1.TrialSummary
+	32, // 41: agentmesh.v1.GetTrialsResponse.entries:type_name -> agentmesh.v1.TrialEntry
+	35, // 42: agentmesh.v1.GetTrialsResponse.usage_samples:type_name -> agentmesh.v1.TrialUsageSample
+	43, // [43:43] is the sub-list for method output_type
+	43, // [43:43] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_report_proto_init() }
@@ -3889,7 +4108,7 @@ func file_agentmesh_v1_report_proto_init() {
 	file_agentmesh_v1_ask_proto_init()
 	file_agentmesh_v1_context_proto_init()
 	file_agentmesh_v1_types_proto_init()
-	file_agentmesh_v1_report_proto_msgTypes[29].OneofWrappers = []any{
+	file_agentmesh_v1_report_proto_msgTypes[31].OneofWrappers = []any{
 		(*TrialEntry_Assigned)(nil),
 		(*TrialEntry_Context)(nil),
 		(*TrialEntry_SessionId)(nil),
@@ -3902,7 +4121,7 @@ func file_agentmesh_v1_report_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_report_proto_rawDesc), len(file_agentmesh_v1_report_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   35,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
