@@ -134,4 +134,62 @@ public interface AskResponseOrBuilder extends
    * @return The message.
    */
   dev.agentmesh.gen.agentmesh.v1.Message getMessage();
+
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+   * Empty when the caller named nothing (the pick is the asker's).
+   * </pre>
+   *
+   * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+   * @return The defaultKind.
+   */
+  java.lang.String getDefaultKind();
+  /**
+   * <pre>
+   * What the daemon would have picked had the caller named no tier, kind, model or effort, and why (`mesh route`).
+   * Empty when the caller named nothing (the pick is the asker's).
+   * </pre>
+   *
+   * <code>string default_kind = 6 [json_name = "defaultKind"];</code>
+   * @return The bytes for defaultKind.
+   */
+  com.google.protobuf.ByteString
+      getDefaultKindBytes();
+
+  /**
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The defaultModel.
+   */
+  java.lang.String getDefaultModel();
+  /**
+   * <code>string default_model = 7 [json_name = "defaultModel"];</code>
+   * @return The bytes for defaultModel.
+   */
+  com.google.protobuf.ByteString
+      getDefaultModelBytes();
+
+  /**
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The defaultEffort.
+   */
+  java.lang.String getDefaultEffort();
+  /**
+   * <code>string default_effort = 8 [json_name = "defaultEffort"];</code>
+   * @return The bytes for defaultEffort.
+   */
+  com.google.protobuf.ByteString
+      getDefaultEffortBytes();
+
+  /**
+   * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+   * @return The defaultReason.
+   */
+  java.lang.String getDefaultReason();
+  /**
+   * <code>string default_reason = 9 [json_name = "defaultReason"];</code>
+   * @return The bytes for defaultReason.
+   */
+  com.google.protobuf.ByteString
+      getDefaultReasonBytes();
 }

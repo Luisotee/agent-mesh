@@ -1,36 +1,38 @@
 package settings
 
-// AskerKinds are the CLIs a fresh asker may run on, in the order `roles.asker.kinds` tries them by default.
-var AskerKinds = []string{"opencode", "claude"}
+// AskerKinds are the CLIs a fresh asker may run on, in the order `roles.asker.kinds` tries them by default:
+// OpenCode's free models, then its Go models, then agy, then Claude.
+var AskerKinds = []string{"opencode", "agy", "claude"}
 
 // askerDefaults are the shipped models of the asker role (docs/model-routing-research.md, section 6.4): the free
-// models first, at high effort, so a question costs no Claude quota and DeepSeek's cap stays for reviews; Claude's
-// Sonnet is the fallback. A CLI the default kind list leaves out (agy, Copilot) still has a list, for a host that adds
-// it to `roles.asker.kinds`.
+// models first, at high effort, so a question costs no Claude quota and DeepSeek's cap stays for reviews; when
+// they are spent the same CLI's Go DeepSeek takes over, then agy's hydrogen, then Claude's Sonnet. A CLI the
+// default kind list leaves out (Copilot) still has a list, for a host that adds it to `roles.asker.kinds`.
 var askerDefaults = []struct {
 	kind   string
 	models []string
 	effort string
 }{
-	{"opencode", []string{"opencode/hy4-flash-free", "opencode/seaglass-alpha-free", "opencode/deepseek-v4.1-flash-free", "free"}, "high"},
+	{"opencode", []string{"opencode/hy4-flash-free", "opencode/seaglass-alpha-free", "opencode/deepseek-v4.1-flash-free", "free", "opencode-go/deepseek-v4.1-flash"}, "high"},
 	{"claude", []string{"sonnet"}, "medium"},
 	{"agy", []string{"hydrogen"}, "high"},
 	{"copilot", []string{"auto"}, "medium"},
 }
 
-// UnderstandKinds are the CLIs of the `understand` asker role, in the order `roles.understand.kinds` tries them.
-var UnderstandKinds = []string{"claude", "agy"}
+// UnderstandKinds are the CLIs of the `understand` asker role, in the order `roles.understand.kinds` tries them:
+// agy's hydrogen first, then Claude's Sonnet.
+var UnderstandKinds = []string{"agy", "claude"}
 
 // understandDefaults are the shipped models of the understand role: a question about how or why a peer's code works,
-// which a free model answers less well than a lookup. Sonnet at medium, then agy's Neon; the other CLIs copy the
-// asker's lists, for a host that adds them to `roles.understand.kinds`.
+// which a free model answers less well than a lookup. agy's hydrogen at high, then Sonnet at medium; the other CLIs
+// copy the asker's lists, for a host that adds them to `roles.understand.kinds`.
 var understandDefaults = []struct {
 	kind   string
 	models []string
 	effort string
 }{
 	{"claude", []string{"sonnet"}, "medium"},
-	{"agy", []string{"neon"}, "high"},
+	{"agy", []string{"hydrogen"}, "high"},
 	{"opencode", askerDefaults[0].models, "high"},
 	{"copilot", []string{"auto"}, "medium"},
 }

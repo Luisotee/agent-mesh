@@ -78,7 +78,7 @@ func (d *Daemon) leanForCommands(ctx context.Context, a *v1.Agent) (*adapterv1.L
 		return nil, nil
 	}
 	r := d.store.Read(ctx)
-	plugins, err := d.settingStrings(r, "claude.plugins_off")
+	plugins, err := d.claudeList(r, a.Repo, "plugins_off")
 	if err != nil {
 		return nil, err
 	}

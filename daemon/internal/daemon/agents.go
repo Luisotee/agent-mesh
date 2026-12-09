@@ -1253,7 +1253,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		kind, profileTier, profileName = row.Kind, row.Tier, profileRef(row)
 	}
 	if kind == "" {
-		kind = claude.Kind
+		runID := m.RunId
+		if IsAgent(actor.Class) && runID == "" {
+			runID = actor.RunId
+		}
+		kind = d.defaultKindFor(d.store.Read(ctx), runID, m.Repo, m.Model, m.Tier, m.ExecTier)
 	}
 	ad, err := d.rt.adapters.Get(kind)
 	if err != nil {
@@ -1458,7 +1462,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	tier, profileField := spawnTier(m, profileTier, profileName)
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind,
 		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier,
-		Profile: profileField, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
+		Profile: profileField, AskerRole: m.AskerRole, AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
 		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, Security: m.Security,
@@ -1496,6 +1500,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		spawnPlannedHook()
 	}
 	out := &v1.SpawnAgentResponse{}
+	replay := d.spawnReplays(ctx, actor, m.Meta)
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSpawnAgentProcedure, out, func(tx *store.Tx) error {
 		// The run was open when this began: StopRun may have closed it since (the writer serializes the two).
 		if run, err := tx.GetRun(runID); err != nil {
@@ -1567,7 +1572,23 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if role == v1.AgentRole_AGENT_ROLE_ROOT {
 		d.maybeTitleRun(runID, m.Task) // a lead's task names its run, when the run waits for an AI title
 	}
-	return connect.NewResponse(&v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx)}), nil
+	resp := &v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx)}
+	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
+		job, question := "worker", ""
+		switch role {
+		case v1.AgentRole_AGENT_ROLE_ASKER:
+			job, question = orDefault(m.AskerRole, "asker"), ""
+		case v1.AgentRole_AGENT_ROLE_REVIEWER:
+			job = "reviewer"
+		}
+		if k, mo, e, why := d.defaultFor(ctx, d.store.Read(ctx), job, question, tier, "", runID, top); k != "" {
+			resp.DefaultKind, resp.DefaultModel, resp.DefaultEffort, resp.DefaultReason = k, mo, e, why
+		}
+	}
+	if m.Why != "" && !replay {
+		d.recordModelWhy(ctx, actor, resp.Agent, m.Why)
+	}
+	return connect.NewResponse(resp), nil
 }
 
 // planModeFor reports whether the host starts a worker of this CLI in the CLI's own plan mode while it plans

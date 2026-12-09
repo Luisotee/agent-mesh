@@ -90,8 +90,32 @@ func paceLean(used, elapsed float64) string {
 // "under" one). In budget mode only the "ahead" lines are told: a pool with room is not a reason to spend it.
 func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 	now := d.now()
-	var out []string
-	add := func(name string, used, elapsed float64, ahead, under string) {
+	r := d.store.Read(ctx)
+	soonOn := d.settingBool(r, "usage.reset_soon")
+	var soonWindow, soonUnused float64
+	if v, err := d.Setting(r, "usage.reset_soon_window"); err == nil {
+		soonWindow, _ = v.(float64)
+	}
+	if v, err := d.Setting(r, "usage.reset_soon_unused"); err == nil {
+		soonUnused, _ = v.(float64)
+	}
+	var soon, out []string
+	// soonLine is the "use it now" line for a window close to its reset with much of it unused: the expiring
+	// quota is worth spending before it is gone, so these lines come first.
+	soonLine := func(name string, used float64, resets time.Time) string {
+		if !soonOn || soonWindow <= 0 || resets.IsZero() {
+			return ""
+		}
+		left := resets.Sub(now)
+		if left <= 0 || left > time.Duration(soonWindow*float64(time.Second)) || 100-used < soonUnused {
+			return ""
+		}
+		return fmt.Sprintf("%s resets in %s with %.0f%% unused: use it now", name, ago(left), 100-used)
+	}
+	add := func(name string, used, elapsed float64, resets time.Time, ahead, under string) {
+		if s := soonLine(name, used, resets); s != "" {
+			soon = append(soon, s)
+		}
 		line := fmt.Sprintf("%s %.0f%% used, %.0f%% of its window gone: ", name, used, elapsed)
 		switch paceLean(used, elapsed) {
 		case "ahead":
@@ -114,7 +138,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 				if key == "seven_day" {
 					name = "Claude week"
 				}
-				add(name, w.Used, elapsed, "move work to its first non-Claude option", "room to move work up to Claude")
+				add(name, w.Used, elapsed, rt, "it can run out before its reset", "room for more on Claude")
 			}
 		}
 	}
@@ -123,7 +147,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 			if rt, ok := parseAgyReset(row.Resets, at); ok {
 				used := float64(100 - row.Left)
 				elapsed, _ := paceOf(used, rt, windowOf(row.Weekly()), now)
-				add("agy "+row.Group+" "+row.Label, used, elapsed, "move its work to the next option", "room for more on agy")
+				add("agy "+row.Group+" "+row.Label, used, elapsed, rt, "it can run out before its reset", "room for more on agy")
 			}
 		}
 	}
@@ -132,10 +156,10 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 			if w.Status != "" && w.Status != "ok" {
 				continue
 			}
-			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), "move its work to the free models", "room for more on DeepSeek on Go")
+			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, "it is the cheap pool: keep using it", "room for more on DeepSeek on Go")
 		}
 	}
-	return out
+	return append(soon, out...)
 }
 
 // claudePool is a Claude window's pool name; only the five-hour and seven-day windows are pools of their own (the

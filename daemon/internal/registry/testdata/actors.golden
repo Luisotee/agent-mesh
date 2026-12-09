@@ -246,6 +246,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/CheckBreakGlass
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/CheckModels
+  /agentmesh.v1.MeshService/ClearModelHold
   /agentmesh.v1.MeshService/CloseShell
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateSchedule
