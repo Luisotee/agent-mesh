@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 )
 
 // Progress is what a Claude Code session file says of how far an agent is: the todo list it keeps (the TodoWrite tool, or Claude Code's task tools TaskCreate and TaskUpdate) and the
@@ -74,15 +75,24 @@ func planRelevant(line []byte) bool {
 // from the end in chunks, back to the newest TodoWrite or the scan limit, then those lines are replayed in order;
 // nil when there is none.
 func readPlan(path string, chunk int64) ([]PlanItem, error) {
+	plan, _, err := scanPlan(path, chunk)
+	return plan.items(), err
+}
+
+// scanPlan is readPlan's scan: the replayed state, and the offset after the file's last complete line, where a later
+// read of what was appended starts.
+func scanPlan(path string, chunk int64) (planState, int64, error) {
+	var plan planState
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return plan, 0, err
 	}
 	defer f.Close()
 	end, err := f.Seek(0, io.SeekEnd)
 	if err != nil {
-		return nil, err
+		return plan, 0, err
 	}
+	done := int64(-1)
 	var rest []byte
 	var found [][]byte // the lines that can change the plan, newest first
 	floor := end - maxTodoScan
@@ -94,7 +104,10 @@ scan:
 		}
 		buf := make([]byte, end-start)
 		if _, err := f.ReadAt(buf, start); err != nil && err != io.EOF {
-			return nil, err
+			return plan, 0, err
+		}
+		if i := bytes.LastIndexByte(buf, '\n'); i >= 0 && done < 0 {
+			done = start + int64(i) + 1
 		}
 		lines := bytes.Split(append(buf, rest...), []byte("\n"))
 		rest = nil
@@ -114,11 +127,85 @@ scan:
 		}
 		end = start
 	}
-	var plan planState
 	for i := len(found) - 1; i >= 0; i-- {
 		plan.apply(found[i])
 	}
-	return plan.items(), nil
+	return plan, max(done, 0), nil
+}
+
+// ProgressCache is ReadProgress for a file read over and over (the apps poll a working agent's card): an unchanged file
+// costs a stat, and a grown one a read of what was appended, since a session file is only appended to. A file that
+// shrank or was replaced is read in full again. The zero value is ready.
+type ProgressCache struct {
+	mu    sync.Mutex
+	files map[string]*cachedProgress
+}
+
+type cachedProgress struct {
+	info os.FileInfo
+	done int64 // the offset after the last complete line read
+	plan planState
+	p    Progress
+}
+
+// maxCachedProgress bounds the cache: past it, it starts over.
+const maxCachedProgress = 128
+
+// Read is ReadProgress through the cache.
+func (c *ProgressCache) Read(path string) (Progress, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	info, err := os.Stat(path)
+	if err != nil {
+		return Progress{}, err
+	}
+	had := c.files[path]
+	if had != nil && os.SameFile(had.info, info) && had.info.Size() == info.Size() && had.info.ModTime().Equal(info.ModTime()) {
+		return had.p, nil
+	}
+	next := &cachedProgress{info: info}
+	if had != nil && os.SameFile(had.info, info) && info.Size() > had.info.Size() && info.Size()-had.done <= maxTodoScan {
+		next.plan, next.done = had.plan, had.done
+		if err := next.appended(path); err != nil {
+			return Progress{}, err
+		}
+	} else if next.plan, next.done, err = scanPlan(path, 1<<20); err != nil {
+		return Progress{}, err
+	}
+	tokens, have, _, _, err := transcriptUsage(path, 1<<20)
+	if err != nil {
+		return Progress{}, err
+	}
+	if have {
+		next.p.ContextTokens = tokens
+	}
+	next.p.Plan = next.plan.items()
+	if c.files == nil || len(c.files) >= maxCachedProgress {
+		c.files = map[string]*cachedProgress{}
+	}
+	c.files[path] = next
+	return next.p, nil
+}
+
+// appended replays the complete lines added after done.
+func (c *cachedProgress) appended(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	buf := make([]byte, c.info.Size()-c.done)
+	if _, err := f.ReadAt(buf, c.done); err != nil && err != io.EOF {
+		return err
+	}
+	last := bytes.LastIndexByte(buf, '\n')
+	for _, line := range bytes.Split(buf[:last+1], []byte("\n")) {
+		if planRelevant(line) {
+			c.plan.apply(line)
+		}
+	}
+	c.done += int64(last + 1)
+	return nil
 }
 
 type planEntry struct {

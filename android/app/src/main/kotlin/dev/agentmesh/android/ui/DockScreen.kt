@@ -50,6 +50,7 @@ import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.DockHost
 import dev.agentmesh.android.derive.Tile
 import dev.agentmesh.android.derive.dockTilesAcross
+import dev.agentmesh.android.derive.doneLong
 import dev.agentmesh.android.derive.Stage
 import dev.agentmesh.android.derive.TodoBar
 import dev.agentmesh.android.derive.isLead
@@ -224,6 +225,15 @@ fun AllHostsDockScreen(onBack: () -> Unit, onAgent: (hostId: String, agentId: St
     }
     // The card last opened, raised when the user comes back: the dock fills the window, so there is no agent beside it to follow.
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(5_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    // A card that reported done leaves after about a minute (the one last opened stays), as on the desktop's dock.
+    val shown = tiles.filter { !doneLong(it, now) || it.hostId + "/" + it.agent.id == opened }
     val unreachable = states.count { (_, st) -> st.conn !is dev.agentmesh.android.store.ConnState.Ready }
     Scaffold(topBar = {
         TopAppBar(
@@ -236,14 +246,14 @@ fun AllHostsDockScreen(onBack: () -> Unit, onAgent: (hostId: String, agentId: St
                 "$unreachable of ${states.size} hosts not connected: their tiles show what they last said.",
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("dock-unreachable"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (tiles.isEmpty()) {
+            if (shown.isEmpty()) {
                 Text(
                     if (states.isEmpty()) "No hosts yet." else "No live agents on any host. Agents of an open run show here while they work.",
                     Modifier.padding(16.dp).testTag("dock-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(tiles, key = { it.hostId + "/" + it.agent.id }) { t ->
+                items(shown, key = { it.hostId + "/" + it.agent.id }) { t ->
                     val key = t.hostId + "/" + t.agent.id
                     TileCard(
                         t, runtimes[t.hostId],
