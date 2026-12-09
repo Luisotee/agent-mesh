@@ -6,7 +6,7 @@ import "agentmesh/v1/types.proto";
 
 // Agents reporting bugs in agent-mesh itself, as GitHub issues on the project's repository, through the user's own
 // `gh` login. The daemon redacts every field and builds the text from a fixed template; the `bugs.report` setting
-// (on by default) turns both calls off.
+// (opt-in, off by default) gates both calls.
 
 // One issue of the project's tracker.
 message BugIssue {
