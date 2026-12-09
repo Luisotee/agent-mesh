@@ -28,7 +28,7 @@ public  final class HousekeepingItem extends
   private java.lang.String rule_;
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -40,7 +40,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -53,7 +53,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -67,7 +67,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -78,7 +78,7 @@ public  final class HousekeepingItem extends
   }
   /**
    * <pre>
-   * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+   * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
    * </pre>
    *
    * <code>string rule = 1 [json_name = "rule"];</code>
@@ -381,7 +381,7 @@ public  final class HousekeepingItem extends
 
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -393,7 +393,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -406,7 +406,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -421,7 +421,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>
@@ -434,7 +434,7 @@ public  final class HousekeepingItem extends
     }
     /**
      * <pre>
-     * The rule: "worktrees", "orphan_worktrees", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+     * The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
      * </pre>
      *
      * <code>string rule = 1 [json_name = "rule"];</code>

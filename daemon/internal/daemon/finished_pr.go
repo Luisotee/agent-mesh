@@ -24,6 +24,11 @@ import (
 var githubRemoteRE = regexp.MustCompile(`github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?$`)
 
 func (d *Daemon) runGH(ctx context.Context, cwd string, args ...string) ([]byte, error) {
+	return d.runGHWithin(ctx, 15*time.Second, cwd, args...)
+}
+
+// runGHWithin is runGH with its own time limit, for a read that lists a repo's whole history of PRs.
+func (d *Daemon) runGHWithin(ctx context.Context, limit time.Duration, cwd string, args ...string) ([]byte, error) {
 	if d.rt.cfg.Usage != nil && d.rt.cfg.Usage.RunGH != nil {
 		return d.rt.cfg.Usage.RunGH(ctx, cwd, args...)
 	}
@@ -34,7 +39,7 @@ func (d *Daemon) runGH(ctx context.Context, cwd string, args ...string) ([]byte,
 	if err != nil {
 		return nil, err
 	}
-	runCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	runCtx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = cwd
@@ -189,6 +194,7 @@ func (d *Daemon) prepareWorktreeForTask(ctx context.Context, a *v1.Agent, target
 	if targetRunID == "" {
 		targetRunID = a.RunId
 	}
+	d.restoreBranchFromPR(ctx, a)
 	recreated, createdBranch, err := ensureWorktree(ctx, a.Repo, a.Worktree, a.Branch, a.BaseCommit)
 	if err != nil {
 		return nil, err
@@ -288,6 +294,54 @@ func (d *Daemon) prepareWorktreeForTask(ctx context.Context, a *v1.Agent, target
 	prep.taskNote = fmt.Sprintf("Note: PR #%d (%s) for branch %s was %s; your worktree was moved onto new branch %s (from %s).",
 		num, prURL, branch, lowerState, newBranch, baseDesc)
 	return prep, nil
+}
+
+// restoreBranchFromPR makes a worker's branch again at the head of its merged or closed PR when the branch is gone (the branches
+// rule deletes a finished branch while its worker is retired). `ensureWorktree` would make it at the commit the worker started
+// from, and the worker, on a branch the PR's commits are not on, would never be seen to have a finished PR (`prOnBranch`) and
+// so would not be moved to a fresh branch. Best effort: without a record of the PR the old behaviour stands.
+func (d *Daemon) restoreBranchFromPR(ctx context.Context, a *v1.Agent) {
+	if a.Branch == "" || a.Repo == "" {
+		return
+	}
+	if _, err := git(ctx, a.Repo, "show-ref", "--verify", "--quiet", "refs/heads/"+a.Branch); err == nil {
+		return
+	}
+	prs, err := d.store.Read(ctx).AgentPRs(a.Id)
+	if err != nil {
+		return
+	}
+	var best *v1.PullRequest
+	for _, p := range prs {
+		st := strings.ToLower(p.State)
+		if p.HeadRef != a.Branch || p.Head == "" || (st != "merged" && st != "closed") {
+			continue
+		}
+		if best == nil || p.Number > best.Number {
+			best = p
+		}
+	}
+	if best == nil {
+		return
+	}
+	if _, err := git(ctx, a.Repo, "cat-file", "-e", best.Head+"^{commit}"); err != nil {
+		remote := ""
+		for name, slug := range githubRepos(ctx, a.Repo) {
+			if strings.EqualFold(slug, prRepo(best.Url)) {
+				remote = name
+			}
+		}
+		if remote == "" {
+			return
+		}
+		if _, err := git(ctx, a.Repo, "fetch", "--no-tags", remote, fmt.Sprintf("refs/pull/%d/head", best.Number)); err != nil {
+			return
+		}
+		if _, err := git(ctx, a.Repo, "cat-file", "-e", best.Head+"^{commit}"); err != nil {
+			return
+		}
+	}
+	_, _ = git(ctx, a.Repo, "branch", a.Branch, best.Head)
 }
 
 func githubRepos(ctx context.Context, repo string) map[string]string {
