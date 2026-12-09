@@ -526,6 +526,8 @@ func (d *Daemon) judgeTip(ctx context.Context, repo, tip string, prs []ghBranchP
 	}
 	if closed != nil {
 		switch {
+		case closed.ClosedAt.IsZero():
+			return false, fmt.Sprintf("PR #%d was closed without merging, but GitHub gave no date for it: kept", closed.Number)
 		case days <= 0:
 			return false, fmt.Sprintf("PR #%d was closed without merging, and `housekeeping.branch_closed_pr_days` is 0: closed PRs' branches are kept for good", closed.Number)
 		case d.now().Sub(closed.ClosedAt) < time.Duration(days)*24*time.Hour:

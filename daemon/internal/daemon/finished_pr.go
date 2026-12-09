@@ -334,7 +334,7 @@ func (d *Daemon) restoreBranchFromPR(ctx context.Context, a *v1.Agent) {
 		if remote == "" {
 			return
 		}
-		if _, err := git(ctx, a.Repo, "fetch", "--no-tags", remote, fmt.Sprintf("refs/pull/%d/head", best.Number)); err != nil {
+		if _, err := netGit(ctx, a.Repo, time.Minute, "fetch", "--no-tags", remote, fmt.Sprintf("refs/pull/%d/head", best.Number)); err != nil {
 			return
 		}
 		if _, err := git(ctx, a.Repo, "cat-file", "-e", best.Head+"^{commit}"); err != nil {
