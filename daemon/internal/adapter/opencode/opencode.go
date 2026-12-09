@@ -1245,7 +1245,9 @@ type SessionInfo struct {
 	Status    string // "", "working", "idle", "limited", "error"
 	MessageID string
 	// LastRole is the newest message's role ("user" while the reply to it has no row yet).
-	LastRole      string
+	LastRole string
+	// LastUserID is the newest user message's id: which prompt the turn the DB shows answers.
+	LastUserID    string
 	CreatedAt     time.Time
 	CompletedAt   time.Time
 	HasModelReply bool
@@ -1330,6 +1332,9 @@ func InspectSession(dbPath, sessionID, cwd, repo, model string, since, notBefore
 		}
 		if id == "" {
 			id = strconv.FormatInt(createdMs, 10)
+		}
+		if m.Role == "user" {
+			out.LastUserID = id
 		}
 		if m.Role == "assistant" {
 			msgModel := m.ProviderID + "/" + m.ModelID
