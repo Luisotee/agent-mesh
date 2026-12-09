@@ -643,7 +643,8 @@ private fun PromptComposer(
     val attachNow by rememberUpdatedState<(List<Uri>) -> Unit> { attach(it) }
     val receiver = remember {
         ReceiveContentListener { content ->
-            if (!content.hasMediaType(MediaType.Image)) return@ReceiveContentListener content
+            // A copy that carries words too (a browser's, an editor's) pastes its words, as on the desktop.
+            if (!content.hasMediaType(MediaType.Image) || content.hasMediaType(MediaType.PlainText)) return@ReceiveContentListener content
             val images = ArrayList<Uri>()
             val rest = content.consume { item -> item.uri?.also { images.add(it) } != null }
             attachNow(images)
