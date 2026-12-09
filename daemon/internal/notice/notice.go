@@ -84,6 +84,15 @@ var (
 	spaces   = regexp.MustCompile(`\s+`)
 )
 
+// Line is a command or a path on one line, cut as a body is: no Markdown is read out of it.
+func Line(text string) string {
+	flat := strings.Join(strings.Fields(text), " ")
+	if r := []rune(flat); len(r) > maxBody {
+		return string(r[:maxBody-1]) + "…"
+	}
+	return flat
+}
+
 // Brief makes a message body a notification's plain text: the Markdown's own marks dropped (headings, bullets,
 // quotes, fences, paired emphasis and code ticks), cut to 200 characters. A lone `*` or backtick stays: it is
 // the author's own character ("does 2*3 equal 6?").

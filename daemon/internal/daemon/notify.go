@@ -69,6 +69,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		switch ch.To {
 		case v1.AgentState_AGENT_STATE_NEEDS_INPUT:
 			n := at(notice.Input, a.Name+" needs you", "It is stopped at a prompt in its terminal.")
+			if asks := d.perms.asks(a.Id); asks != "" {
+				n.Body = asks
+			}
 			if !mine {
 				// A worker's tool prompt is held for its lead for `permission.wait`: the lead's to answer. What is still
 				// at a prompt after that, or one the daemon never held, is the user's.
@@ -90,6 +93,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 						return
 					}
 					n.ForUser = true
+					if asks := d.perms.asks(id); asks != "" { // the card may have come after the state did
+						n.Body = asks
+					}
 					p.announce(ctx, e, n)
 				})
 				return nil

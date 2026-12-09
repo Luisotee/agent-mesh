@@ -11640,7 +11640,7 @@ type RequestPermissionResponse struct {
 	// The user's answers to an `AskUserQuestion`, by question text: a label, the labels of a multi-select joined with ", ",
 	// or the text the user wrote under "Other". Only for a question.
 	Answers map[string]string `protobuf:"bytes,3,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+	// The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
 	Mode          string `protobuf:"bytes,4,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -11715,7 +11715,7 @@ type DecidePermissionRequest struct {
 	Why string `protobuf:"bytes,4,opt,name=why,proto3" json:"why,omitempty"`
 	// The user's answers to a question prompt (`kind` QUESTION), one for each question, which an allow needs.
 	Answers []*PromptAnswer `protobuf:"bytes,5,rep,name=answers,proto3" json:"answers,omitempty"`
-	// What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+	// What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
 	// Empty leaves the mode to the agent's CLI.
 	Mode          string `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields

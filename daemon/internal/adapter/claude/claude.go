@@ -742,7 +742,7 @@ type PermissionAnswer struct {
 	Decision, Reason string
 	// Answers are the user's answers to an AskUserQuestion, by the question's text.
 	Answers map[string]string
-	// Mode is the permission mode an approved ExitPlanMode goes on in (`default`, `acceptEdits`), or empty to leave it
+	// Mode is the permission mode an approved ExitPlanMode goes on in (`default`, `acceptEdits`, `auto`), or empty to leave it
 	// to Claude.
 	Mode string
 }
