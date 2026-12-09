@@ -20,6 +20,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/copilot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/events"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -52,10 +53,16 @@ func ClassOf(role v1.AgentRole) v1.ActorClass {
 
 // restrictedViewer is the agent id whose own text-bearing events are all an actor may read: an asker or a reviewer
 // (read-only, short-lived, and may run on a third-party model, so the run's other messages are not theirs to read:
-// ListMessages withholds them from every agent but the root too). Empty: the actor sees the run's events whole.
-func restrictedViewer(actor *v1.Actor) string {
-	if actor != nil && (actor.Class == v1.ActorClass_ACTOR_CLASS_ASKER || actor.Class == v1.ActorClass_ACTOR_CLASS_REVIEWER) {
+// ListMessages withholds them from every agent but the root too), and a worker on a free model, whose provider may
+// keep what it reads. A stream decides this when it starts. Empty: the actor sees the run's events whole.
+func (d *Daemon) restrictedViewer(ctx context.Context, actor *v1.Actor) string {
+	switch actor.GetClass() {
+	case v1.ActorClass_ACTOR_CLASS_ASKER, v1.ActorClass_ACTOR_CLASS_REVIEWER:
 		return actor.Id
+	case v1.ActorClass_ACTOR_CLASS_WORKER:
+		if a, err := d.store.Read(ctx).GetAgent(actor.Id); err == nil && d.freeModel(a.Kind, a.Model) {
+			return actor.Id
+		}
 	}
 	return ""
 }
@@ -421,8 +428,9 @@ func (d *Daemon) ListAgents(ctx context.Context, req *connect.Request[v1.ListAge
 	if err != nil {
 		return nil, err
 	}
+	viewer := d.restrictedViewer(ctx, auth.ActorFrom(ctx))
 	for i, a := range agents {
-		agents[i] = d.agentView(a)
+		agents[i] = events.RedactAgent(viewer, d.agentView(a))
 	}
 	return connect.NewResponse(&v1.ListAgentsResponse{Agents: agents}), nil
 }
@@ -437,7 +445,8 @@ func (d *Daemon) GetAgent(ctx context.Context, req *connect.Request[v1.GetAgentR
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.GetAgentResponse{Agent: d.agentView(a), ModelHistory: hist}), nil
+	view := events.RedactAgent(d.restrictedViewer(ctx, auth.ActorFrom(ctx)), d.agentView(a))
+	return connect.NewResponse(&v1.GetAgentResponse{Agent: view, ModelHistory: hist}), nil
 }
 
 // SendMessage stores a message and asks for its doorbell to be rung.
@@ -1059,7 +1068,7 @@ func (d *Daemon) SubscribeEvents(ctx context.Context, req *connect.Request[v1.Su
 			return stream.Send(r)
 		}
 	}
-	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, restrictedViewer(actor), d.stopping, send)
+	return d.bus.ServeFor(sctx, msg, deviceEvents, isDevice, d.restrictedViewer(ctx, actor), d.stopping, send)
 }
 
 // parseWaitUntil reads a wait's `until`: a duration from now (`45m`) or an RFC 3339 time, in the future. It is
