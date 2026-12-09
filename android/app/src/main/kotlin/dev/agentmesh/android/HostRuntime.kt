@@ -473,7 +473,9 @@ class HostRuntime(
      */
     suspend fun approve(agentId: String, askId: String? = null, tier: String = "", kind: String = ""): Message {
         unansweredAsk(agentId, askId)
-        return stored(live().approveAgent(agentId, tier, kind))
+        val m = live().approveAgent(agentId, tier, kind)
+        // A hand-over to another CLI answers with no message: what it told the planner arrives as an event.
+        return if (m.id.isEmpty()) m else stored(m)
     }
 
     /**
