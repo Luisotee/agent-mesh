@@ -158,15 +158,19 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		chain, effort, _ := d.tierChain(r, p.Kind, tier)
 		return routePick{Kind: p.Kind, Model: p.Model, Effort: effort, Tier: tier, Basis: "review", Reason: reason, Chain: chain}, nil
 	default: // worker, frontend, backend
+		// A builder runs the tier it is given: SpawnAgent never applies modeTier to one (only an ask or a
+		// review caps its tier by mode), so the preview must not either.
 		tier := m.Tier
 		if tier == "" {
-			if job == "frontend" {
+			switch {
+			case job == "frontend":
 				tier = "mid" // Sonnet is the web-dev pick (ORCHESTRATE.md)
-			} else {
-				tier = modeTier(lean, "strong")
+			case lean == modeQuality:
+				tier = "strong"
+			default:
+				tier = "mid"
 			}
 		}
-		tier = modeTier(lean, tier)
 		if m.Kind == "" && m.Model == "" && job == "frontend" && d.installed("claude") {
 			m = &v1.RouteModelRequest{Kind: "claude", Effort: m.Effort}
 		}

@@ -226,7 +226,8 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 		kind = d.defaultKind(d.store.Read(ctx), actor.RunId, top)
 	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
-	if !d.spawnReplays(ctx, actor, meta) {
+	fresh := !d.spawnReplays(ctx, actor, meta)
+	if fresh {
 		r := d.store.Read(ctx)
 		if m.Tier == "" && m.Model == "" && m.Profile == "" {
 			only := m.Kind
@@ -257,7 +258,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string) (*
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		out.DefaultKind, out.DefaultModel, out.DefaultEffort, out.DefaultReason = d.defaultFor(ctx, d.store.Read(ctx), askerRole(m.Question), "", "", "", actor.RunId, top)
 	}
-	if m.Why != "" && !d.spawnReplays(ctx, actor, meta) {
+	if m.Why != "" && fresh {
 		d.recordModelWhy(ctx, actor, res.Msg.Agent, m.Why)
 	}
 	return connect.NewResponse(out), nil

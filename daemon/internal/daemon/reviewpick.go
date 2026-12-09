@@ -145,8 +145,8 @@ func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off string, taken 
 	return newPick(kind, m0, false), true
 }
 
-// goDeepSeekFallback is the paid OpenCode model a held free slot falls to: the same CLI and the same family, with
-// Go's shared allowance, so a relay's "DeepSeek free" step does not skip Go for the next slot.
+// goDeepSeekFallback is the paid OpenCode model a held free slot falls to: the same CLI on Go's allowance, so a
+// relay's "DeepSeek free" step does not skip Go for the next slot. The reserve guard still applies to it.
 const goDeepSeekFallback = "opencode-go/deepseek-v4.1-flash"
 
 // pinnedPick is a slot's `kind:model`: the named model, if the host allows it, the repo may use it and it is not held.
@@ -164,7 +164,10 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff string) (r
 	if until, _, err := r.ModelHold(kind, model, now); err == nil && !until.IsZero() {
 		if kind == opencode.Kind && !goModel(kind, model) && d.goAllowed(r, goDeepSeekFallback) {
 			if gu, _, gerr := d.goEntryHold(r, opencode.Kind, goDeepSeekFallback, now); gerr == nil && gu.IsZero() {
-				return newPick(opencode.Kind, goDeepSeekFallback, true), ""
+				lim := d.reserveLimits(r, opencode.Kind)
+				if d.goModelAtReserveCached(goDeepSeekFallback, lim, true) == nil {
+					return newPick(opencode.Kind, goDeepSeekFallback, true), ""
+				}
 			}
 		}
 		return reviewerPick{}, model + " is held until " + until.UTC().Format("2006-01-02T15:04:05Z")

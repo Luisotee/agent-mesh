@@ -1255,7 +1255,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		kind = d.defaultKind(d.store.Read(ctx), runID, m.Repo)
+		kind = d.defaultKindFor(d.store.Read(ctx), runID, m.Repo, m.Model, m.Tier, m.ExecTier)
 	}
 	ad, err := d.rt.adapters.Get(kind)
 	if err != nil {
@@ -1498,6 +1498,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		spawnPlannedHook()
 	}
 	out := &v1.SpawnAgentResponse{}
+	replay := d.spawnReplays(ctx, actor, m.Meta)
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSpawnAgentProcedure, out, func(tx *store.Tx) error {
 		// The run was open when this began: StopRun may have closed it since (the writer serializes the two).
 		if run, err := tx.GetRun(runID); err != nil {
@@ -1582,7 +1583,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			resp.DefaultKind, resp.DefaultModel, resp.DefaultEffort, resp.DefaultReason = k, mo, e, why
 		}
 	}
-	if m.Why != "" && !d.spawnReplays(ctx, actor, m.Meta) {
+	if m.Why != "" && !replay {
 		d.recordModelWhy(ctx, actor, resp.Agent, m.Why)
 	}
 	return connect.NewResponse(resp), nil

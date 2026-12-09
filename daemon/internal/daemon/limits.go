@@ -611,7 +611,13 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		if effort == "" {
 			effort, _ = d.settingString(r, "roles."+role+"."+a.Kind+".effort")
 		}
-		return d.nextFree(r, a.Kind, effort, chain, index(chain, model), false), nil
+		i := index(chain, model)
+		if i < 0 {
+			// The agent was named a model outside its role's chain (`--kind claude --model opus`): it has no
+			// place on that chain, so it must not be moved to its first entry (`sonnet`, `hydrogen`, a free one).
+			return "", nil
+		}
+		return d.nextFree(r, a.Kind, effort, chain, i, false), nil
 	}
 	chain, tierEffort, err := d.tierChain(r, a.Kind, tier)
 	if err != nil {

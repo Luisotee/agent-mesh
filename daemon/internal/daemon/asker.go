@@ -159,6 +159,41 @@ func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string 
 	return "claude"
 }
 
+// defaultKindFor is defaultKind for a spawn that may name a model or a tier: a bare model id (or a tier the
+// default kind does not have, Claude's `top`) keeps the CLI it names instead of failing on the mode's default.
+func (d *Daemon) defaultKindFor(r store.Reader, runID, repo, model string, tiers ...string) string {
+	kind := d.defaultKind(r, runID, repo)
+	if model != "" && !strings.HasPrefix(model, opencodeGoPrefix) {
+		if strings.HasPrefix(model, "opencode/") {
+			return opencode.Kind
+		}
+		return "claude"
+	}
+	hasTiers := func(k string) bool {
+		for _, tier := range tiers {
+			if tier == "" {
+				continue
+			}
+			if _, _, err := d.tierChain(r, k, tier); err != nil {
+				return false
+			}
+		}
+		return true
+	}
+	if len(tiers) == 0 || hasTiers(kind) {
+		return kind
+	}
+	for _, k := range settings.AgentKinds {
+		if k == kind || !d.installed(k) {
+			continue
+		}
+		if hasTiers(k) {
+			return k
+		}
+	}
+	return kind
+}
+
 // askerRole is the role a question type picks: `asker` for a lookup (the default), `understand`.
 func askerRole(question string) string {
 	if question == "understand" {
