@@ -18,7 +18,7 @@ Two ways, the same result. The release install needs no Go.
 Install [minisign](#minisign), then take the archive for your machine from the [Releases](https://github.com/Luisotee/agent-mesh/releases) page. The commands pick `amd64` or `arm64` for you:
 
 ```bash
-V=v0.1.1; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64)
+V=v0.1.2; ARCH=$([ "$(uname -m)" = x86_64 ] && echo amd64 || echo arm64)
 B=https://github.com/Luisotee/agent-mesh/releases/download/$V
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/release/minisign.pub
 curl -fsSLO https://raw.githubusercontent.com/Luisotee/agent-mesh/$V/scripts/install-release.sh
@@ -26,7 +26,7 @@ curl -fsSLO $B/agent-mesh_${V}_linux_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256S
 bash install-release.sh agent-mesh_${V}_linux_$ARCH.tar.gz --pubkey minisign.pub
 ```
 
-`install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". Releases are pre-releases for now.
+`install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". v0.1.0 and v0.1.1 are pre-releases; v0.1.2 is a full release.
 
 **What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zip are **not code-signed** (SmartScreen warns on the first run), and there is no macOS build yet (that needs an Apple certificate and notarization).
 
@@ -76,7 +76,7 @@ Then, in PowerShell, `wsl --shutdown`, and open the distro again. After that, in
 
 ### What `gh` is for
 
-Agents use your `gh` login for what touches GitHub: a worker opens its pull request with it, a reviewer reads one, the project list shows a repo's open pull requests, and a bug in agent-mesh itself is reported through it (redacted; [`configuration.md`](configuration.md#bug-reports); off with `mesh set --key bugs.report --value false`). Without a login the install and the daemon work, and so do read-only questions to an agent in a repo; what breaks is a change that ends in a pull request, a PR review, and the bug reports (nothing is sent or queued). `gh auth login` fixes it.
+Agents use your `gh` login for what touches GitHub: a worker opens its pull request with it, a reviewer reads one, the project list shows a repo's open pull requests, and, only if you opted in, a bug in agent-mesh itself is reported through it (redacted; [`configuration.md`](configuration.md#bug-reports); `mesh set --key bugs.report --value true`). Without a login the install and the daemon work, and so do read-only questions to an agent in a repo; what breaks is a change that ends in a pull request, a PR review, and the bug reports, when on (nothing is sent or queued). `gh auth login` fixes it.
 
 ### First run: the setup agent
 

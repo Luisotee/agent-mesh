@@ -31,7 +31,8 @@ import (
 // one or files a new one, through the user's own `gh` login. The daemon holds the path so that nothing private
 // leaves the host: every agent-written field is redacted (secrets, the host's own names and paths, addresses,
 // URLs) and put into a fixed template, and the calls are limited per host. With no `gh` login nothing is sent and
-// nothing is queued. `bugs.report` (on by default) or DO_NOT_TRACK in the daemon's environment turns it all off.
+// nothing is queued. `bugs.report` is opt-in (off until the user turns it on, the setup agent asks), and DO_NOT_TRACK in the daemon's
+// environment turns it off even then.
 
 const (
 	bugRepo         = "Luisotee/agent-mesh"
@@ -58,7 +59,7 @@ func (d *Daemon) bugsOn(ctx context.Context) bool {
 	}
 	v, err := d.Setting(d.store.Read(ctx), "bugs.report")
 	on, ok := v.(bool)
-	return err != nil || !ok || on // an unreadable setting keeps the default: on
+	return err == nil && ok && on // opt-in: an unreadable setting is off
 }
 
 // ── redaction ──
@@ -442,7 +443,7 @@ func (d *Daemon) bugGHReady(ctx context.Context) string {
 	return ""
 }
 
-const bugOffReason = "bug reports are off on this host (bugs.report)"
+const bugOffReason = "bug reports are off on this host (opt-in: bugs.report); carry on"
 
 // SearchBugs looks for issues in agent-mesh's own tracker.
 func (d *Daemon) SearchBugs(ctx context.Context, req *connect.Request[v1.SearchBugsRequest]) (*connect.Response[v1.SearchBugsResponse], error) {
@@ -484,7 +485,7 @@ func (d *Daemon) ReportBug(ctx context.Context, req *connect.Request[v1.ReportBu
 	skip := func(why string) (*connect.Response[v1.ReportBugResponse], error) {
 		return connect.NewResponse(&v1.ReportBugResponse{Action: "skipped", Reason: why}), nil
 	}
-	if !d.bugsOn(ctx) {
+	if !m.DryRun && !d.bugsOn(ctx) { // a dry run posts nothing, so the user can read the text before opting in
 		return skip(bugOffReason)
 	}
 	m.Part = strings.ToLower(strings.TrimSpace(m.Part))

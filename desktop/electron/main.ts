@@ -339,7 +339,13 @@ if (!app.requestSingleInstanceLock()) {
       platform: process.platform,
       env: process.env,
       nsis: existsSync(path.join(path.dirname(process.execPath), NSIS_UNINSTALLER)),
-      load: async () => (await import('electron-updater')).default.autoUpdater,
+      load: async () => {
+        const updater = (await import('electron-updater')).default.autoUpdater
+        // Every release so far is a GitHub pre-release, which electron-updater skips unless this is on: without it an
+        // installed app (v0.1.1 and older) never sees one.
+        updater.allowPrerelease = true
+        return updater
+      },
       log: (m) => console.warn(m),
       notify: (version) => appShell.notifyUpdate(version),
       // The release key the app ships (electron-builder.json extraResources: release/minisign.pub): no key, no update.
