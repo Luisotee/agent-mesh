@@ -23,6 +23,7 @@ public  final class SendMessageRequest extends
     about_ = "";
     tier_ = "";
     effort_ = "";
+    pr_ = emptyIntList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -698,6 +699,112 @@ public  final class SendMessageRequest extends
     checkByteStringIsUtf8(value);
     effort_ = value.toStringUtf8();
 
+  }
+
+  public static final int PR_FIELD_NUMBER = 12;
+  private com.google.protobuf.Internal.IntList pr_;
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @return A list containing the pr.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.Integer>
+      getPrList() {
+    return pr_;
+  }
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @return The count of pr.
+   */
+  @java.lang.Override
+  public int getPrCount() {
+    return pr_.size();
+  }
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @param index The index of the element to return.
+   * @return The pr at the given index.
+   */
+  @java.lang.Override
+  public int getPr(int index) {
+    return pr_.getInt(index);
+  }
+  private int prMemoizedSerializedSize = -1;
+  private void ensurePrIsMutable() {
+    com.google.protobuf.Internal.IntList tmp = pr_;
+    if (!tmp.isModifiable()) {
+      pr_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @param index The index to set the value at.
+   * @param value The pr to set.
+   */
+  private void setPr(
+      int index, int value) {
+    ensurePrIsMutable();
+    pr_.setInt(index, value);
+  }
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @param value The pr to add.
+   */
+  private void addPr(int value) {
+    ensurePrIsMutable();
+    pr_.addInt(value);
+  }
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @param values The pr to add.
+   */
+  private void addAllPr(
+      java.lang.Iterable<? extends java.lang.Integer> values) {
+    ensurePrIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, pr_);
+  }
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   */
+  private void clearPr() {
+    pr_ = emptyIntList();
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SendMessageRequest parseFrom(
@@ -1494,6 +1601,110 @@ public  final class SendMessageRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+     * the body, so it is recorded as the sender's PR and gets its review outcome line.
+     * </pre>
+     *
+     * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+     * @return A list containing the pr.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.Integer>
+        getPrList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getPrList());
+    }
+    /**
+     * <pre>
+     * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+     * the body, so it is recorded as the sender's PR and gets its review outcome line.
+     * </pre>
+     *
+     * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+     * @return The count of pr.
+     */
+    @java.lang.Override
+    public int getPrCount() {
+      return instance.getPrCount();
+    }
+    /**
+     * <pre>
+     * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+     * the body, so it is recorded as the sender's PR and gets its review outcome line.
+     * </pre>
+     *
+     * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+     * @param index The index of the element to return.
+     * @return The pr at the given index.
+     */
+    @java.lang.Override
+    public int getPr(int index) {
+      return instance.getPr(index);
+    }
+    /**
+     * <pre>
+     * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+     * the body, so it is recorded as the sender's PR and gets its review outcome line.
+     * </pre>
+     *
+     * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+     * @param value The pr to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPr(
+        int index, int value) {
+      copyOnWrite();
+      instance.setPr(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+     * the body, so it is recorded as the sender's PR and gets its review outcome line.
+     * </pre>
+     *
+     * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+     * @param value The pr to add.
+     * @return This builder for chaining.
+     */
+    public Builder addPr(int value) {
+      copyOnWrite();
+      instance.addPr(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+     * the body, so it is recorded as the sender's PR and gets its review outcome line.
+     * </pre>
+     *
+     * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+     * @param values The pr to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllPr(
+        java.lang.Iterable<? extends java.lang.Integer> values) {
+      copyOnWrite();
+      instance.addAllPr(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+     * the body, so it is recorded as the sender's PR and gets its review outcome line.
+     * </pre>
+     *
+     * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPr() {
+      copyOnWrite();
+      instance.clearPr();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageRequest)
   }
   @java.lang.Override
@@ -1522,11 +1733,12 @@ public  final class SendMessageRequest extends
             "plan_",
             "tier_",
             "effort_",
+            "pr_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n" +
-              "\u0208\u000b\u0208";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0001\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n\u0208\u000b" +
+              "\u0208\f\'";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

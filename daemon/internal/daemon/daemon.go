@@ -119,8 +119,9 @@ type Daemon struct {
 	agentmeshv1connect.UnimplementedMeshServiceHandler
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 
-	crossRun    rateLimiter // an agent's messages to other runs, counted (crossrun.go)
-	kwrites     rateLimiter // an agent's writes of the knowledge store, counted (knowledge_agents.go)
+	crossRun    rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
+	kwrites     rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
+	progress    claude.ProgressCache // the todo bars' session files (progress.go)
 	cfg         Config
 	paths       Paths
 	log         *slog.Logger

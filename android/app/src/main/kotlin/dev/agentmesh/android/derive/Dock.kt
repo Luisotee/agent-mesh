@@ -31,9 +31,17 @@ class Tile(
     val facts: StageFacts = StageFacts(),
     /** The repo of its run's lead: a card names its own repo only when it differs. */
     val leadRepo: String? = null,
+    /** When the agent reported done or failed, in the host's clock (ms); 0 with no report. */
+    val reportAt: Long = 0,
 ) {
-    fun withHost(hostId: String, hostName: String, skewMs: Long, workers: Int) = Tile(agent, run, activity, lastSent, hostId, hostName, skewMs, workers, stage, facts, leadRepo)
+    fun withHost(hostId: String, hostName: String, skewMs: Long, workers: Int) = Tile(agent, run, activity, lastSent, hostId, hostName, skewMs, workers, stage, facts, leadRepo, reportAt)
 }
+
+/** A tile whose agent reported done leaves the dock after this long (the desktop's `DONE_LEAVES_MS`). */
+const val DONE_LEAVES_MS = 60_000L
+
+/** Whether a done card has been done long enough to leave the dock. */
+fun doneLong(t: Tile, now: Long): Boolean = t.stage == Stage.Done && t.reportAt > 0 && now + t.skewMs - t.reportAt > DONE_LEAVES_MS
 
 /** How urgent a tile is: what needs the user, then what is on its way to them, then what works, then what is over. */
 private fun Tile.rank() = stage?.rank ?: NO_STAGE_RANK
@@ -99,7 +107,7 @@ fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<
         if (!alive(a) || run?.status == RunStatus.RUN_STATUS_CLOSED) null
         else {
             val facts = StageFacts(ask[a.id], waits[a.id], reports[a.id], helpersOf(a, agents.values), pr = pullRequests[a.id]?.pullRequestsList?.any { it.state == "open" || it.state == "unknown" } == true)
-            Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) a.stateDetail else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId])
+            Tile(a, run, if (a.state == AgentState.AGENT_STATE_WORKING) a.stateDetail else "", lastSent[a.id], stage = stageOf(a, facts), facts = facts, leadRepo = leadRepo[a.runId], reportAt = reports[a.id]?.takeIf { it.hasCreatedAt() }?.createdAt?.toMillis() ?: 0L)
         }
     }
     return tiles.sortedWith(compareBy<Tile> { it.rank() }.thenByDescending { at(it.agent) }.thenBy { it.agent.name })

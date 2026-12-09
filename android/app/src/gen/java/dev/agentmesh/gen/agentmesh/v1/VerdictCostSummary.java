@@ -474,6 +474,85 @@ public  final class VerdictCostSummary extends
 
   }
 
+  public static final int DECLINED_FIELD_NUMBER = 14;
+  private long declined_;
+  /**
+   * <pre>
+   * The blocking findings the PR's author declined, whether or not the root judged them after.
+   * </pre>
+   *
+   * <code>int64 declined = 14 [json_name = "declined"];</code>
+   * @return The declined.
+   */
+  @java.lang.Override
+  public long getDeclined() {
+    return declined_;
+  }
+  /**
+   * <pre>
+   * The blocking findings the PR's author declined, whether or not the root judged them after.
+   * </pre>
+   *
+   * <code>int64 declined = 14 [json_name = "declined"];</code>
+   * @param value The declined to set.
+   */
+  private void setDeclined(long value) {
+    
+    declined_ = value;
+  }
+  /**
+   * <pre>
+   * The blocking findings the PR's author declined, whether or not the root judged them after.
+   * </pre>
+   *
+   * <code>int64 declined = 14 [json_name = "declined"];</code>
+   */
+  private void clearDeclined() {
+
+    declined_ = 0L;
+  }
+
+  public static final int OVERRULED_FIELD_NUMBER = 15;
+  private long overruled_;
+  /**
+   * <pre>
+   * Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+   * declined blocking findings than the author's.
+   * </pre>
+   *
+   * <code>int64 overruled = 15 [json_name = "overruled"];</code>
+   * @return The overruled.
+   */
+  @java.lang.Override
+  public long getOverruled() {
+    return overruled_;
+  }
+  /**
+   * <pre>
+   * Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+   * declined blocking findings than the author's.
+   * </pre>
+   *
+   * <code>int64 overruled = 15 [json_name = "overruled"];</code>
+   * @param value The overruled to set.
+   */
+  private void setOverruled(long value) {
+    
+    overruled_ = value;
+  }
+  /**
+   * <pre>
+   * Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+   * declined blocking findings than the author's.
+   * </pre>
+   *
+   * <code>int64 overruled = 15 [json_name = "overruled"];</code>
+   */
+  private void clearOverruled() {
+
+    overruled_ = 0L;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.VerdictCostSummary parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1051,6 +1130,89 @@ public  final class VerdictCostSummary extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The blocking findings the PR's author declined, whether or not the root judged them after.
+     * </pre>
+     *
+     * <code>int64 declined = 14 [json_name = "declined"];</code>
+     * @return The declined.
+     */
+    @java.lang.Override
+    public long getDeclined() {
+      return instance.getDeclined();
+    }
+    /**
+     * <pre>
+     * The blocking findings the PR's author declined, whether or not the root judged them after.
+     * </pre>
+     *
+     * <code>int64 declined = 14 [json_name = "declined"];</code>
+     * @param value The declined to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDeclined(long value) {
+      copyOnWrite();
+      instance.setDeclined(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The blocking findings the PR's author declined, whether or not the root judged them after.
+     * </pre>
+     *
+     * <code>int64 declined = 14 [json_name = "declined"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDeclined() {
+      copyOnWrite();
+      instance.clearDeclined();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+     * declined blocking findings than the author's.
+     * </pre>
+     *
+     * <code>int64 overruled = 15 [json_name = "overruled"];</code>
+     * @return The overruled.
+     */
+    @java.lang.Override
+    public long getOverruled() {
+      return instance.getOverruled();
+    }
+    /**
+     * <pre>
+     * Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+     * declined blocking findings than the author's.
+     * </pre>
+     *
+     * <code>int64 overruled = 15 [json_name = "overruled"];</code>
+     * @param value The overruled to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOverruled(long value) {
+      copyOnWrite();
+      instance.setOverruled(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Of the reviews with a decline by the author that the root or a user judged after, how many they judged with fewer
+     * declined blocking findings than the author's.
+     * </pre>
+     *
+     * <code>int64 overruled = 15 [json_name = "overruled"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOverruled() {
+      copyOnWrite();
+      instance.clearOverruled();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.VerdictCostSummary)
   }
   @java.lang.Override
@@ -1080,11 +1242,13 @@ public  final class VerdictCostSummary extends
             "hasAgreedPct_",
             "byAuthor_",
             "effort_",
+            "declined_",
+            "overruled_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0000\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0002\u0005\u0002\u0006\u0002\u0007\u0002\b\u0002\t\u0002\n\u0004\u000b\u0007" +
-              "\f\u0002\r\u0208";
+              "\u0000\u000f\u0000\u0000\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0002\u0005\u0002\u0006\u0002\u0007\u0002\b\u0002\t\u0002\n\u0004" +
+              "\u000b\u0007\f\u0002\r\u0208\u000e\u0002\u000f\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

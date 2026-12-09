@@ -1838,6 +1838,44 @@ public  final class SpawnAgentRequest extends
 
   }
 
+  public static final int ITEMS_FIELD_NUMBER = 27;
+  private int items_;
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 27 [json_name = "items"];</code>
+   * @return The items.
+   */
+  @java.lang.Override
+  public int getItems() {
+    return items_;
+  }
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 27 [json_name = "items"];</code>
+   * @param value The items to set.
+   */
+  private void setItems(int value) {
+    
+    items_ = value;
+  }
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 27 [json_name = "items"];</code>
+   */
+  private void clearItems() {
+
+    items_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SpawnAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3790,6 +3828,46 @@ public  final class SpawnAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+     * </pre>
+     *
+     * <code>int32 items = 27 [json_name = "items"];</code>
+     * @return The items.
+     */
+    @java.lang.Override
+    public int getItems() {
+      return instance.getItems();
+    }
+    /**
+     * <pre>
+     * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+     * </pre>
+     *
+     * <code>int32 items = 27 [json_name = "items"];</code>
+     * @param value The items to set.
+     * @return This builder for chaining.
+     */
+    public Builder setItems(int value) {
+      copyOnWrite();
+      instance.setItems(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+     * </pre>
+     *
+     * <code>int32 items = 27 [json_name = "items"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearItems() {
+      copyOnWrite();
+      instance.clearItems();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SpawnAgentRequest)
   }
   @java.lang.Override
@@ -3833,13 +3911,14 @@ public  final class SpawnAgentRequest extends
             "title_",
             "why_",
             "askerRole_",
+            "items_",
           };
           java.lang.String info =
-              "\u0000\u001a\u0000\u0001\u0001\u001a\u001a\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
               "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018" +
-              "\u0208\u0019\u0208\u001a\u0208";
+              "\u0208\u0019\u0208\u001a\u0208\u001b\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

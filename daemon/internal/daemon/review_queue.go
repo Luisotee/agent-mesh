@@ -1,0 +1,274 @@
+package daemon
+
+// The queue of review rounds. A round asked while the host has no room for a reviewer (the agent cap or the memory
+// floor) is stored QUEUED with its request and the call returns; the daemon starts it, as its caller, when room frees,
+// or after `review.wait_room` anyway (its members that can't start then say why). It is in the store, so it survives a
+// restart. A round that was starting when the daemon stopped is taken up again.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// queuedRunKey marks the context of the queue's own start of a round: it neither waits nor queues again.
+type queuedRunKey struct{}
+
+func queuedRun(ctx context.Context) bool { v, _ := ctx.Value(queuedRunKey{}).(bool); return v }
+
+const queuedNote = "queued: no room for a reviewer now (caps.agents or the memory floor). It starts when room frees, and you are told; its answers come as usual. Do not ask it again."
+
+// queuedRoundOf is the queued round of a PR other than the ask `except`.
+func queuedRoundOf(r store.Reader, pr, except string) (*v1.Ask, error) {
+	all, err := r.PRAsks(pr)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range all {
+		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED && a.Id != except {
+			return a, nil
+		}
+	}
+	return nil, nil
+}
+
+func alreadyQueued(a *v1.Ask) error {
+	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+		"a review round of PR #%d is already queued (ask %s by %s): it starts when the host has room", a.PrNumber, a.Id, a.CallerName))
+}
+
+// roomFor reports whether the host has room for a round's first reviewer, `shared` being the agents of it already
+// running. A failure that isn't room counts as room: the start reports it.
+func (d *Daemon) roomFor(r store.Reader, what string, shared []string) bool {
+	err := d.capGuard(r, what, "", shared...)
+	if err == nil {
+		err = d.checkMemoryGuard(r, what)
+	}
+	var ce *connect.Error
+	return !errors.As(err, &ce) || ce.Code() != connect.CodeResourceExhausted
+}
+
+// queueable reports whether a round of this actor with these running reviewers goes to the queue: it needs a new
+// process, there is no room for one, `review.wait_room` is on, and the caller is an agent the daemon can tell.
+func (d *Daemon) queueable(ctx context.Context, actor *v1.Actor, running []string) (bool, error) {
+	need := false
+	var shared []string
+	for _, id := range running {
+		if id == "" {
+			need = true
+		} else {
+			shared = append(shared, id)
+		}
+	}
+	if !need || !IsAgent(actor.Class) {
+		return false, nil
+	}
+	maxWait, err := d.secondsSetting(ctx, "review.wait_room")
+	if err != nil || maxWait <= 0 {
+		return false, err
+	}
+	r := d.store.Read(ctx)
+	if _, err := r.GetAgent(actor.Id); err != nil {
+		return false, nil
+	}
+	return !d.roomFor(r, "a review round", shared), nil
+}
+
+// queueRound stores a round as QUEUED. m has its defaults filled in; its mutation id names the ask the round becomes.
+func (d *Daemon) queueRound(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, ask *v1.Ask, admit func(store.Reader) error) (*connect.Response[v1.AskResponse], error) {
+	m = proto.Clone(m).(*v1.AskRequest)
+	if m.Meta.GetMutationId() == "" {
+		m.Meta = &v1.RequestMeta{MutationId: ids.New("q", 16)}
+		ask.Id = askIDFor(actor, m.Meta)
+	}
+	m.Meta.ExpiresAt = nil // the request was made in time; the round starts later
+	raw, err := proto.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	ask.Status, ask.QueuedRequest, ask.Starting = v1.AskStatus_ASK_STATUS_QUEUED, raw, false
+	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+		if other, err := queuedRoundOf(tx.Reader, ask.Pr, ask.Id); err != nil {
+			return err
+		} else if other != nil {
+			return alreadyQueued(other)
+		}
+		if err := admit(tx.Reader); err != nil {
+			return err
+		}
+		return tx.PutAsk(ask)
+	}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: []string{queuedNote}}), nil
+}
+
+// reviewQueueLoop starts queued rounds, looking every roomPoll.
+func (d *Daemon) reviewQueueLoop(ctx context.Context) {
+	t := time.NewTicker(roomPoll)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			d.startQueuedRounds(ctx)
+		}
+	}
+}
+
+// startQueuedRounds takes the queued rounds oldest first and starts those it can: the first that must still wait for
+// room holds the ones behind it.
+func (d *Daemon) startQueuedRounds(ctx context.Context) {
+	r := d.store.Read(ctx)
+	queued, err := r.QueuedAsks()
+	if err != nil {
+		d.log.Warn("reading the queued review rounds", "err", err)
+		return
+	}
+	if len(queued) == 0 {
+		return
+	}
+	maxWait, err := d.secondsSetting(ctx, "review.wait_room")
+	if err != nil {
+		return
+	}
+	for _, a := range queued {
+		if ctx.Err() != nil {
+			return
+		}
+		r := d.store.Read(ctx)
+		expired := d.now().Sub(a.CreatedAt.AsTime()) >= maxWait
+		caller, err := r.GetAgent(a.CallerId)
+		if err != nil {
+			d.dropQueued(ctx, a, nil, "")
+			continue
+		}
+		if run, err := r.GetRun(a.RunId); err != nil || run.Status == v1.RunStatus_RUN_STATUS_CLOSED {
+			d.dropQueued(ctx, a, nil, "")
+			continue
+		}
+		if stopped(caller) {
+			// A restart leaves a caller stopped for a moment before it is resumed: give up only after the wait.
+			if expired {
+				d.dropQueued(ctx, a, caller, "you were stopped")
+			}
+			continue
+		}
+		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
+			if state := prGone(r, a.Pr); state != "" {
+				d.dropQueued(ctx, a, caller, "the PR is "+state)
+				continue
+			}
+			if !expired && !d.roomFor(r, "a review round", nil) {
+				return
+			}
+		}
+		d.startQueued(ctx, a, caller)
+	}
+}
+
+// prGone is "merged" or "closed" when the PR's record says so, else empty.
+func prGone(r store.Reader, url string) string {
+	rows, err := r.PRsByURL(url)
+	if err != nil {
+		return ""
+	}
+	for _, p := range rows {
+		if p.State == "merged" || p.State == "closed" {
+			return p.State
+		}
+	}
+	return ""
+}
+
+// startQueued runs a queued round's request as its caller and tells the caller how it went.
+func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
+	req := &v1.AskRequest{}
+	if err := proto.Unmarshal(a.QueuedRequest, req); err != nil {
+		d.dropQueued(ctx, a, caller, "its request could not be read")
+		return
+	}
+	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+	actx := context.WithValue(auth.WithActor(ctx, actor), queuedRunKey{}, true)
+	res, err := d.reviewRoundOf(actx, actor, req, a.Body, nil)
+	if ctx.Err() != nil {
+		return // the daemon is stopping: the next one takes it up
+	}
+	if err != nil {
+		var ce *connect.Error
+		why := err.Error()
+		if errors.As(err, &ce) {
+			why = ce.Message()
+		}
+		d.dropQueued(ctx, a, caller, why)
+		return
+	}
+	var names []string
+	for _, mem := range res.Msg.Ask.Members {
+		if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
+			names = append(names, mem.Name)
+		}
+	}
+	text := fmt.Sprintf("[mesh asks %s] your queued review round of PR #%d started (%s): its answers come in one message.", a.Id, a.PrNumber, strings.Join(names, ", "))
+	if len(res.Msg.Notes) > 0 {
+		text += "\n" + strings.Join(res.Msg.Notes, "\n")
+	}
+	d.tellQueued(ctx, caller, text, nil)
+}
+
+// dropQueued gives a queued round up: the ask is finished with nobody asked, and the caller (nil: nobody to tell) is
+// told why.
+func (d *Daemon) dropQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent, why string) {
+	text := fmt.Sprintf("[mesh asks %s] your queued review round of PR #%d did not start: %s.", a.Id, a.PrNumber, strings.TrimRight(why, "."))
+	d.tellQueued(ctx, caller, text, func(tx *store.Tx) error {
+		cur, err := tx.GetAsk(a.Id)
+		if err != nil || len(cur.QueuedRequest) == 0 {
+			return err
+		}
+		cur.QueuedRequest = nil
+		switch cur.Status {
+		case v1.AskStatus_ASK_STATUS_QUEUED:
+			cur.Status, cur.FinishedAt = v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(tx.Now())
+		case v1.AskStatus_ASK_STATUS_OPEN: // it failed while its members started: settle what it has, now
+			cur.Starting = false
+			_, err = d.finishIfDone(tx, cur) // its message goes to the same caller, who is rung below
+			return err
+		}
+		return tx.PutAsk(cur)
+	})
+}
+
+func (d *Daemon) tellQueued(ctx context.Context, caller *v1.Agent, text string, first func(*store.Tx) error) {
+	var ring *v1.Message
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		if first != nil {
+			if err := first(tx); err != nil {
+				return err
+			}
+		}
+		if caller == nil {
+			return nil
+		}
+		var err error
+		ring, err = tellTx(tx, caller, text)
+		return err
+	}); err != nil {
+		d.log.Warn("settling a queued review round", "err", err)
+		return
+	}
+	if ring != nil && d.notify != nil {
+		d.notify(ring.ToId)
+	}
+}

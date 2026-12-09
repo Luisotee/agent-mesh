@@ -2152,7 +2152,9 @@ type SpawnAgentRequest struct {
 	Why string `protobuf:"bytes,25,opt,name=why,proto3" json:"why,omitempty"`
 	// The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
 	// reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
-	AskerRole     string `protobuf:"bytes,26,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
+	AskerRole string `protobuf:"bytes,26,opt,name=asker_role,json=askerRole,proto3" json:"asker_role,omitempty"`
+	// How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+	Items         int32 `protobuf:"varint,27,opt,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2367,6 +2369,13 @@ func (x *SpawnAgentRequest) GetAskerRole() string {
 		return x.AskerRole
 	}
 	return ""
+}
+
+func (x *SpawnAgentRequest) GetItems() int32 {
+	if x != nil {
+		return x.Items
+	}
+	return 0
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -4004,9 +4013,12 @@ type SendMessageRequest struct {
 	// Only for a task from the worker's parent or a device, to a worker (not a root): put it back into planning in the
 	// same conversation. It plans under the deny list, on the tier it names (`tier` is required) at its effort or
 	// `effort`, and `ApproveAgent` moves it to execution as after a first plan. Not with a `Direct task`.
-	Plan          bool   `protobuf:"varint,9,opt,name=plan,proto3" json:"plan,omitempty"`
-	Tier          string `protobuf:"bytes,10,opt,name=tier,proto3" json:"tier,omitempty"`
-	Effort        string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
+	Plan   bool   `protobuf:"varint,9,opt,name=plan,proto3" json:"plan,omitempty"`
+	Tier   string `protobuf:"bytes,10,opt,name=tier,proto3" json:"tier,omitempty"`
+	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
+	// Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+	// the body, so it is recorded as the sender's PR and gets its review outcome line.
+	Pr            []int32 `protobuf:"varint,12,rep,packed,name=pr,proto3" json:"pr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4116,6 +4128,13 @@ func (x *SendMessageRequest) GetEffort() string {
 		return x.Effort
 	}
 	return ""
+}
+
+func (x *SendMessageRequest) GetPr() []int32 {
+	if x != nil {
+		return x.Pr
+	}
+	return nil
 }
 
 type SendMessageResponse struct {
@@ -11898,7 +11917,7 @@ type RequestPermissionResponse struct {
 	// The user's answers to an `AskUserQuestion`, by question text: a label, the labels of a multi-select joined with ", ",
 	// or the text the user wrote under "Other". Only for a question.
 	Answers map[string]string `protobuf:"bytes,3,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+	// The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
 	Mode          string `protobuf:"bytes,4,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -11973,7 +11992,7 @@ type DecidePermissionRequest struct {
 	Why string `protobuf:"bytes,4,opt,name=why,proto3" json:"why,omitempty"`
 	// The user's answers to a question prompt (`kind` QUESTION), one for each question, which an allow needs.
 	Answers []*PromptAnswer `protobuf:"bytes,5,rep,name=answers,proto3" json:"answers,omitempty"`
-	// What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+	// What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
 	// Empty leaves the mode to the agent's CLI.
 	Mode          string `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -13630,7 +13649,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fListRunsRequest\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\"9\n" +
 	"\x10ListRunsResponse\x12%\n" +
-	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xbb\x05\n" +
+	"\x04runs\x18\x01 \x03(\v2\x11.agentmesh.v1.RunR\x04runs\"\xd1\x05\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -13659,7 +13678,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05title\x18\x18 \x01(\tR\x05title\x12\x10\n" +
 	"\x03why\x18\x19 \x01(\tR\x03why\x12\x1d\n" +
 	"\n" +
-	"asker_role\x18\x1a \x01(\tR\taskerRole\" \n" +
+	"asker_role\x18\x1a \x01(\tR\taskerRole\x12\x14\n" +
+	"\x05items\x18\x1b \x01(\x05R\x05items\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
 	"\x04args\x18\x01 \x03(\tR\x04args\"\xf1\x01\n" +
@@ -13762,7 +13782,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\">\n" +
 	"\x11StopAgentResponse\x12)\n" +
-	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\"\xa8\x02\n" +
+	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\"\xb8\x02\n" +
 	"\x12SendMessageRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12-\n" +
@@ -13775,7 +13795,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04plan\x18\t \x01(\bR\x04plan\x12\x12\n" +
 	"\x04tier\x18\n" +
 	" \x01(\tR\x04tier\x12\x16\n" +
-	"\x06effort\x18\v \x01(\tR\x06effort\"\xcc\x01\n" +
+	"\x06effort\x18\v \x01(\tR\x06effort\x12\x0e\n" +
+	"\x02pr\x18\f \x03(\x05R\x02pr\"\xcc\x01\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +

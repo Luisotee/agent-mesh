@@ -81,7 +81,7 @@ func (d *Daemon) securityRequired(r store.Reader, self *v1.Agent, sec []*v1.Ask)
 func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noClaude bool) (why []string, settled string) {
 	if len(sec) == 0 {
 		if required && noClaude {
-			why = append(why, "no Claude: security review not run (this host has no Claude to run it; the PR's own review went on without it)")
+			why = append(why, "security review not run: no Claude on this host (the PR's own review went on without it)")
 		} else if required {
 			why = append(why, fmt.Sprintf("it is security-sensitive and has no security review: `mesh ask --repo %s --review %s --security`", self.Repo, pr))
 		}
@@ -111,7 +111,7 @@ func securityOutcome(self *v1.Agent, pr string, sec []*v1.Ask, required, noClaud
 			why = append(why, "the security review by "+m.Name+" has no verdict recorded (it is not a clean one until it does)")
 		}
 	}
-	if len(names) == 0 {
+	if len(names) == 0 && last.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		why = append(why, "no security reviewer could be asked")
 	}
 	return why, fmt.Sprintf("security by %s at %s (%d finding(s): %d agreed, %d other, %d disagreed)",

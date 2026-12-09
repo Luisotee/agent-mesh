@@ -35,6 +35,7 @@ public  final class Ask extends
     verdicts_ = emptyProtobufList();
     context_ = "";
     relayOf_ = "";
+    queuedRequest_ = com.google.protobuf.ByteString.EMPTY;
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -1481,6 +1482,45 @@ public  final class Ask extends
   private void clearSecurity() {
 
     security_ = false;
+  }
+
+  public static final int QUEUED_REQUEST_FIELD_NUMBER = 28;
+  private com.google.protobuf.ByteString queuedRequest_;
+  /**
+   * <pre>
+   * A queued round's request (an encoded AskRequest), kept until the round has started.
+   * </pre>
+   *
+   * <code>bytes queued_request = 28 [json_name = "queuedRequest"];</code>
+   * @return The queuedRequest.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString getQueuedRequest() {
+    return queuedRequest_;
+  }
+  /**
+   * <pre>
+   * A queued round's request (an encoded AskRequest), kept until the round has started.
+   * </pre>
+   *
+   * <code>bytes queued_request = 28 [json_name = "queuedRequest"];</code>
+   * @param value The queuedRequest to set.
+   */
+  private void setQueuedRequest(com.google.protobuf.ByteString value) {
+    java.util.Objects.requireNonNull(value);
+  
+    queuedRequest_ = value;
+  }
+  /**
+   * <pre>
+   * A queued round's request (an encoded AskRequest), kept until the round has started.
+   * </pre>
+   *
+   * <code>bytes queued_request = 28 [json_name = "queuedRequest"];</code>
+   */
+  private void clearQueuedRequest() {
+
+    queuedRequest_ = getDefaultInstance().getQueuedRequest();
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Ask parseFrom(
@@ -3098,6 +3138,46 @@ public  final class Ask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A queued round's request (an encoded AskRequest), kept until the round has started.
+     * </pre>
+     *
+     * <code>bytes queued_request = 28 [json_name = "queuedRequest"];</code>
+     * @return The queuedRequest.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getQueuedRequest() {
+      return instance.getQueuedRequest();
+    }
+    /**
+     * <pre>
+     * A queued round's request (an encoded AskRequest), kept until the round has started.
+     * </pre>
+     *
+     * <code>bytes queued_request = 28 [json_name = "queuedRequest"];</code>
+     * @param value The queuedRequest to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQueuedRequest(com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setQueuedRequest(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A queued round's request (an encoded AskRequest), kept until the round has started.
+     * </pre>
+     *
+     * <code>bytes queued_request = 28 [json_name = "queuedRequest"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQueuedRequest() {
+      copyOnWrite();
+      instance.clearQueuedRequest();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Ask)
   }
   @java.lang.Override
@@ -3144,13 +3224,14 @@ public  final class Ask extends
             "relayStep_",
             "relayOf_",
             "security_",
+            "queuedRequest_",
           };
           java.lang.String info =
-              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001c\u0000\u0001\u0001\u001c\u001c\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\f\u0006\f\u0007\u0208\b\u0004\t\u0208\n\u0208\u000b" +
               "\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u001b\u0010\u0007\u0011\u0208\u0012\u0004" +
               "\u0013\u001b\u0014\u1009\u0000\u0015\u1009\u0001\u0016\u1009\u0002\u0017\u0007\u0018" +
-              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007";
+              "\u0208\u0019\u0004\u001a\u0208\u001b\u0007\u001c\n";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
