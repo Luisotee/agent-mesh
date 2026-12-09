@@ -571,6 +571,17 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if err := d.workerCeiling(r, actor, m.Meta, pr, m.Size, relay != nil, false); err != nil {
 		return nil, err
 	}
+	if relay == nil {
+		// A retry of the queued request itself gets its queued ask back; any other round of the PR waits for it.
+		if q, err := queuedRoundOf(r, pr.URL, ""); err != nil {
+			return nil, err
+		} else if q != nil && !queuedRun(ctx) {
+			if m.Meta.GetMutationId() != "" && q.Id == askIDFor(actor, m.Meta) {
+				return connect.NewResponse(&v1.AskResponse{Ask: q, Notes: []string{queuedNote}}), nil
+			}
+			return nil, alreadyQueued(q)
+		}
+	}
 	prior, err := roundsOf(r, pr.URL)
 	if err != nil {
 		return nil, err
@@ -638,13 +649,22 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	// A host with no room for the first reviewer: wait for a place (review.wait_room) instead of refusing the round,
 	// before the ask is built (its deadline and answers file count from after the wait), and not for a retry of a
 	// round already stored (it replays, whatever room there is). The reviewers that run are looked at again after it.
+	// A round (not a relay's step, whose caller expects a started one) is queued instead.
 	var waitNote string
+	queue := false
 	if _, err := d.store.Read(ctx).GetAsk(askIDFor(actor, m.Meta)); errors.Is(err, store.ErrNotFound) {
-		if waitNote, err = d.waitForRoom(ctx, running, "a review round"); err != nil {
-			return nil, err
+		if relay == nil {
+			if queue, err = d.queueable(ctx, actor, running); err != nil {
+				return nil, err
+			}
 		}
-		if waitNote != "" {
-			running = runningNow()
+		if !queue {
+			if waitNote, err = d.waitForRoom(ctx, running, "a review round"); err != nil {
+				return nil, err
+			}
+			if waitNote != "" {
+				running = runningNow()
+			}
 		}
 	}
 	now := d.now()
@@ -658,6 +678,11 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		if ask.RelayOf == "" {
 			ask.RelayOf = ask.Id
 		}
+	}
+	if queue {
+		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
+			return d.workerCeiling(r, actor, m.Meta, pr, m.Size, false, false)
+		})
 	}
 	out := &v1.AskResponse{Ask: ask, Notes: notes}
 	if waitNote != "" {
@@ -710,7 +735,11 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	start func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string), hint func(store.Reader, *v1.Ask) string,
 	admit func(store.Reader) error) (*connect.Response[v1.AskResponse], error) {
 	have := map[string]*v1.AskMember{}
-	if prev, err := d.store.Read(ctx).GetAsk(ask.Id); err == nil {
+	prev, err := d.store.Read(ctx).GetAsk(ask.Id)
+	if err == nil && prev.Status == v1.AskStatus_ASK_STATUS_QUEUED && queuedRun(ctx) {
+		ask.QueuedRequest, err = prev.QueuedRequest, store.ErrNotFound // it starts now: the queued row is replaced
+	}
+	if err == nil {
 		if prev.Status != v1.AskStatus_ASK_STATUS_OPEN || !prev.Starting {
 			return nil, d.noReviewer(prev)
 		}
@@ -794,7 +823,7 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		if err != nil {
 			return nil, err
 		}
-		cur.Starting, cur.Status, cur.FinishedAt = false, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(d.now())
+		cur.Starting, cur.Status, cur.FinishedAt, cur.QueuedRequest = false, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(d.now()), nil
 		if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error { return tx.PutAsk(cur) }); err != nil {
 			return nil, err
 		}
@@ -806,7 +835,7 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		if err != nil {
 			return err
 		}
-		cur.Starting = false
+		cur.Starting, cur.QueuedRequest = false, nil
 		out.Ask = cur
 		// Members that answered or settled while the others started finish it now.
 		ring, err = d.finishIfDone(tx, cur)
@@ -1243,7 +1272,7 @@ func (d *Daemon) ListAsks(ctx context.Context, req *connect.Request[v1.ListAsksR
 	}
 	out := &v1.ListAsksResponse{}
 	for _, a := range asks {
-		if runID != "" && a.RunId != runID || req.Msg.OpenOnly && a.Status != v1.AskStatus_ASK_STATUS_OPEN {
+		if runID != "" && a.RunId != runID || req.Msg.OpenOnly && a.Status == v1.AskStatus_ASK_STATUS_FINISHED {
 			continue
 		}
 		out.Asks = append(out.Asks, a)
@@ -1256,7 +1285,8 @@ var roomPoll = 2 * time.Second
 
 // waitForRoom holds a review round while the host has no room for its first reviewer (the agent cap or the memory
 // floor, not the quota: a quota doesn't free in minutes), for at most `review.wait_room`, looking every roomPoll;
-// the caller's request stays open meanwhile, so nothing is stored and nothing survives a restart. A round whose
+// the caller's request stays open meanwhile (a relay step, a device's round; an agent's round is queued instead,
+// review_queue.go). A round whose
 // every slot has a running reviewer to reuse needs no new process and never waits. It returns a note for the
 // caller when it did wait; when the time is up the round goes on to refuse as it always did (the members that can't
 // start say why); a caller that gave up (Canceled) or a daemon that is stopping (Unavailable) ends it. The check
@@ -1280,22 +1310,8 @@ func (d *Daemon) waitForRoom(ctx context.Context, running []string, what string)
 		return "", err
 	}
 	start := d.now()
-	hasRoom := func() (bool, error) {
-		r := d.store.Read(ctx)
-		err := d.capGuard(r, what, "", shared...)
-		if err == nil {
-			err = d.checkMemoryGuard(r, what)
-		}
-		var ce *connect.Error
-		if errors.As(err, &ce) && ce.Code() == connect.CodeResourceExhausted {
-			return false, nil
-		}
-		return true, nil // room, or a failure that isn't room (the start reports it)
-	}
 	for {
-		if ok, err := hasRoom(); err != nil {
-			return "", err
-		} else if ok {
+		if d.roomFor(d.store.Read(ctx), what, shared) {
 			if waited := d.now().Sub(start); waited >= roomPoll/2 {
 				return fmt.Sprintf("waited %s for room for a reviewer (caps.agents or the memory floor; review.wait_room is %s)",
 					waited.Round(time.Second), maxWait), nil

@@ -25,6 +25,8 @@ enum AskStatus {
   ASK_STATUS_OPEN = 1;
   // Every member answered or was settled; the caller was told once.
   ASK_STATUS_FINISHED = 2;
+  // A review round that waits for the host to have room for a reviewer: nobody is asked yet.
+  ASK_STATUS_QUEUED = 3;
 }
 
 enum AskMemberStatus {
@@ -143,6 +145,8 @@ message Ask {
   // It is no round of the PR's (it uses none of `review.rounds.<size>`), and the PR's outcome line stays NEEDS YOU
   // until its findings are judged.
   bool security = 27;
+  // A queued round's request (an encoded AskRequest), kept until the round has started.
+  bytes queued_request = 28;
 }
 
 message AskRequest {

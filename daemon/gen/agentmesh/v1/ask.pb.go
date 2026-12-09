@@ -85,6 +85,8 @@ const (
 	AskStatus_ASK_STATUS_OPEN AskStatus = 1
 	// Every member answered or was settled; the caller was told once.
 	AskStatus_ASK_STATUS_FINISHED AskStatus = 2
+	// A review round that waits for the host to have room for a reviewer: nobody is asked yet.
+	AskStatus_ASK_STATUS_QUEUED AskStatus = 3
 )
 
 // Enum value maps for AskStatus.
@@ -93,11 +95,13 @@ var (
 		0: "ASK_STATUS_UNSPECIFIED",
 		1: "ASK_STATUS_OPEN",
 		2: "ASK_STATUS_FINISHED",
+		3: "ASK_STATUS_QUEUED",
 	}
 	AskStatus_value = map[string]int32{
 		"ASK_STATUS_UNSPECIFIED": 0,
 		"ASK_STATUS_OPEN":        1,
 		"ASK_STATUS_FINISHED":    2,
+		"ASK_STATUS_QUEUED":      3,
 	}
 )
 
@@ -562,7 +566,9 @@ type Ask struct {
 	// A security review of the PR (AskRequest.security): one fresh Claude reviewer on scanners and `/security-review`.
 	// It is no round of the PR's (it uses none of `review.rounds.<size>`), and the PR's outcome line stays NEEDS YOU
 	// until its findings are judged.
-	Security      bool `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
+	Security bool `protobuf:"varint,27,opt,name=security,proto3" json:"security,omitempty"`
+	// A queued round's request (an encoded AskRequest), kept until the round has started.
+	QueuedRequest []byte `protobuf:"bytes,28,opt,name=queued_request,json=queuedRequest,proto3" json:"queued_request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -784,6 +790,13 @@ func (x *Ask) GetSecurity() bool {
 		return x.Security
 	}
 	return false
+}
+
+func (x *Ask) GetQueuedRequest() []byte {
+	if x != nil {
+		return x.QueuedRequest
+	}
+	return nil
 }
 
 type AskRequest struct {
@@ -2329,7 +2342,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x11declined_blocking\x18\v \x01(\x05R\x10declinedBlocking\x12\x16\n" +
 	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
 	"\aprofile\x18\r \x01(\tR\aprofile\x128\n" +
-	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\xe6\x06\n" +
+	"\x18author_declined_blocking\x18\x0e \x01(\x05R\x16authorDeclinedBlocking\"\x8d\a\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1b\n" +
@@ -2362,7 +2375,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\n" +
 	"relay_step\x18\x19 \x01(\x05R\trelayStep\x12\x19\n" +
 	"\brelay_of\x18\x1a \x01(\tR\arelayOf\x12\x1a\n" +
-	"\bsecurity\x18\x1b \x01(\bR\bsecurity\"\xc4\x04\n" +
+	"\bsecurity\x18\x1b \x01(\bR\bsecurity\x12%\n" +
+	"\x0equeued_request\x18\x1c \x01(\fR\rqueuedRequest\"\xc4\x04\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2485,11 +2499,12 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x14ASK_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ASK_KIND_QUESTION\x10\x01\x12\x13\n" +
 	"\x0fASK_KIND_REVIEW\x10\x02\x12\x12\n" +
-	"\x0eASK_KIND_PEERS\x10\x03*U\n" +
+	"\x0eASK_KIND_PEERS\x10\x03*l\n" +
 	"\tAskStatus\x12\x1a\n" +
 	"\x16ASK_STATUS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fASK_STATUS_OPEN\x10\x01\x12\x17\n" +
-	"\x13ASK_STATUS_FINISHED\x10\x02*\xcf\x01\n" +
+	"\x13ASK_STATUS_FINISHED\x10\x02\x12\x15\n" +
+	"\x11ASK_STATUS_QUEUED\x10\x03*\xcf\x01\n" +
 	"\x0fAskMemberStatus\x12!\n" +
 	"\x1dASK_MEMBER_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19ASK_MEMBER_STATUS_PENDING\x10\x01\x12\x1e\n" +
