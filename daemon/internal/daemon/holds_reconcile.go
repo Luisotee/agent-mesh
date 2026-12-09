@@ -190,6 +190,11 @@ func (d *Daemon) reconcileClaudeHolds(ctx context.Context, snap *hook.ClaudeUsag
 			}
 			w, ok := snap.Windows[meta.key]
 			if !ok {
+				// Claude reports the per-family weekly windows only when the family has usage; an absent
+				// one is not applicable, not a gap in the reading (requiring it kept every hold forever).
+				if meta.key != "five_hour" && meta.key != "seven_day" {
+					continue
+				}
 				missing = true
 				continue
 			}

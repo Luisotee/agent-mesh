@@ -417,7 +417,11 @@ func (d *Daemon) rootCard() string {
 // resolvers a spawn and an ask use (`mesh route`). A job no resolver can fill says why in its place, so the root
 // sees what is missing instead of a stale pick.
 func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []string {
-	mode, _ := d.modeFor(r, runID, "")
+	repo := ""
+	if root, err := d.runRoot(r, runID); err == nil && root != nil {
+		repo = root.Repo
+	}
+	mode, _ := d.modeFor(r, runID, repo)
 	lean := leanOf(mode, "")
 	type row struct{ label, job, tier, size string }
 	rows := []row{
@@ -432,7 +436,7 @@ func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []
 	out := []string{"current picks (`mesh route`; empty/held models are skipped):"}
 	for _, x := range rows {
 		m := &v1.RouteModelRequest{Job: x.job, Tier: x.tier, Size: x.size}
-		p, err := d.routePick(ctx, r, m, x.job, runID, "", lean)
+		p, err := d.routePick(ctx, r, m, x.job, runID, repo, lean)
 		if err != nil {
 			out = append(out, "  "+x.label+": none ("+lineOf(err.Error())+")")
 			continue

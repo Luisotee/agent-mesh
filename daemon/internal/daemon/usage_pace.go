@@ -138,7 +138,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 				if key == "seven_day" {
 					name = "Claude week"
 				}
-				add(name, w.Used, elapsed, rt, "move work to its first non-Claude option", "room to move work up to Claude")
+				add(name, w.Used, elapsed, rt, "it can run out before its reset", "room for more on Claude")
 			}
 		}
 	}
@@ -147,7 +147,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 			if rt, ok := parseAgyReset(row.Resets, at); ok {
 				used := float64(100 - row.Left)
 				elapsed, _ := paceOf(used, rt, windowOf(row.Weekly()), now)
-				add("agy "+row.Group+" "+row.Label, used, elapsed, rt, "move its work to the next option", "room for more on agy")
+				add("agy "+row.Group+" "+row.Label, used, elapsed, rt, "it can run out before its reset", "room for more on agy")
 			}
 		}
 	}
@@ -156,7 +156,7 @@ func (d *Daemon) paceLines(ctx context.Context, mode string) []string {
 			if w.Status != "" && w.Status != "ok" {
 				continue
 			}
-			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, "move its work to the free models", "room for more on DeepSeek on Go")
+			add("OpenCode Go "+goWindowLabel(w.Key), w.Percent, goWindowElapsed(w, now), w.ResetsAt, "it is the cheap pool: keep using it", "room for more on DeepSeek on Go")
 		}
 	}
 	return append(soon, out...)
