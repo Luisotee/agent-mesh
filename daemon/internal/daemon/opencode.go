@@ -483,10 +483,11 @@ func (d *Daemon) pollOpenCode(ctx context.Context) {
 						}
 						nextMsgStatus = "limited"
 						paneHit = true
-						// Which prompt is the limited one: the open turn's, else a prompt the DB doesn't have yet.
+						// Which prompt is the limited one: the open turn's or one still without a reply, else a prompt the DB
+						// doesn't have yet.
 						awaiting, limitedUser, beforeUser = true, "", lastUser
 						switch {
-						case dbErr == nil && info.Status == "working":
+						case dbErr == nil && (info.Status == "working" || info.LastRole == "user"):
 							limitedUser, beforeUser = info.LastUserID, ""
 						case dbErr == nil:
 							beforeUser = info.LastUserID
