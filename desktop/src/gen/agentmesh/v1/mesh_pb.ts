@@ -6412,7 +6412,7 @@ export type ProjectPullRequest = Message<"agentmesh.v1.ProjectPullRequest"> & {
   title: string;
 
   /**
-   * The PR's head as `base` of SpawnAgent takes it: its branch, a ref of the repo's remote, or for a PR from a fork
+   * The PR's head as `base` of SpawnAgent takes it: `origin/<branch>` of the repo's remote, or for a PR from a fork
    * (`cross_repository`) `refs/pull/<n>/head`, GitHub's copy of the head that ListProjects fetched. Empty for a fork PR
    * whose head could not be fetched.
    *
