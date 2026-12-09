@@ -49,7 +49,7 @@ Each line links to its doc.
 - **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go from you: [backlog](docs/guide.md#work-through-a-backlog).
 - **Schedules.** Start a run on a cron spec or when a PR opens, CI fails or you deploy: [schedules](docs/guide.md#schedules).
 - **Your own session as the lead.** `mesh adopt` turns your running Claude Code session into a run's lead; leads can message agents of other runs: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
-- **Super projects.** Group several repos into one tree with one agent that has every repo's rules, skills and subagents; start it from a new chat or `mesh spawn --group`: [super projects](docs/guide.md#super-projects-one-agent-across-several-repos).
+- **Super projects.** Group several repos into one tree with one agent across them, loading each repo's rules, skills and subagents where its CLI can; start it from a new chat: [super projects](docs/guide.md#super-projects-one-agent-across-several-repos).
 
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort, and move it on a limit: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
