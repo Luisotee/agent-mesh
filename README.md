@@ -99,7 +99,7 @@ For the others, ✅ was found in the project's repo and ❌ was not found there 
 
 ## Install
 
-The **daemon** runs the agents (Linux or WSL); the **apps** show and steer it. Download from the [v0.1.2 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.2) (a pre-release):
+The **daemon** runs the agents (Linux or WSL); the **apps** show and steer it. Download from the [v0.1.2 release](https://github.com/Luisotee/agent-mesh/releases/tag/v0.1.2):
 
 | You want | Download |
 |---|---|
@@ -146,7 +146,7 @@ A GitHub Copilot CLI adapter exists but stays out of the automatic picks until i
 
 ## Before you try it
 
-- **Linux or WSL only, and a pre-release.** No macOS build and no native Windows daemon; v0.1.2 has rough edges. Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
+- **Linux or WSL only, and early.** No macOS build and no native Windows daemon; v0.1.2 has rough edges (it is a full release, not a pre-release, so an installed v0.1.1 desktop app updates to it by itself). Checksums are signed for every file; the APK also carries the app's own key ([verify](docs/releases.md)).
 - **It spends your subscription:** every worker and reviewer is a full agent session ([how it is kept down](docs/configuration.md#what-it-costs)).
 - **Bug reports are opt-in:** the setup agent asks. If you turn them on (`mesh set --key bugs.report --value true`), a bug in agent-mesh itself is filed here, redacted, under your `gh` login, at most 15 a day; off by default ([what is sent](docs/configuration.md#bug-reports)).
 

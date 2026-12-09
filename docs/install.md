@@ -26,7 +26,7 @@ curl -fsSLO $B/agent-mesh_${V}_linux_$ARCH.tar.gz -O $B/SHA256SUMS -O $B/SHA256S
 bash install-release.sh agent-mesh_${V}_linux_$ARCH.tar.gz --pubkey minisign.pub
 ```
 
-`install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". Releases are pre-releases for now.
+`install-release.sh` verifies the signature over `SHA256SUMS` against the key you pass (`--pubkey`: the key pinned in this repo, never one shipped beside the archive) and this archive's checksum first, then installs the prebuilt tree ([`docs/releases.md`](releases.md)). Without minisign it stops with "minisign is needed to verify the signature". v0.1.0 and v0.1.1 are pre-releases; v0.1.2 is a full release.
 
 **What is signed:** `SHA256SUMS` is signed with the maintainer's minisign key (`release/minisign.pub`) and lists every file of a release, the apps included, so `minisign -Vm SHA256SUMS -p release/minisign.pub` and `sha256sum -c --ignore-missing SHA256SUMS` vouch for any of them. The Android APK is also signed with the app's own release key. The Windows installer and zip are **not code-signed** (SmartScreen warns on the first run), and there is no macOS build yet (that needs an Apple certificate and notarization).
 
