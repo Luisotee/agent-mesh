@@ -15,8 +15,8 @@ import (
 
 // agentWait is what an agent waits on now, for the apps to word an idle state truthfully: "waiting for a message" is only
 // one of six things. First match wins: a background command it started, a dialog on its screen (Claude only, `atDialog`),
-// a wait it declared, an answer to its newest question or plan, a report it sent for its current task, else a message. The apps poll it, so the read of
-// the process table is shared (`shownBackgroundCommand`).
+// a wait it declared, an answer to its newest question or plan, a report it sent for its current task, else a message.
+// The apps poll it, so the read of the process table is shared (`shownBackgroundCommand`).
 func (d *Daemon) agentWait(ctx context.Context, a *v1.Agent) *v1.AgentWait {
 	if cmd, ok := d.shownBackgroundCommand(ctx, a); ok {
 		return &v1.AgentWait{Kind: v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND, Detail: cmd}
