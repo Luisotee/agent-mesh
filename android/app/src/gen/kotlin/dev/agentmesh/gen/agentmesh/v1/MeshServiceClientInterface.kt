@@ -851,6 +851,13 @@ public interface MeshServiceClientInterface {
   public suspend fun resolveModel(request: ResolveModelRequest, headers: Headers = emptyMap()): ResponseMessage<ResolveModelResponse>
 
   /**
+   *  What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+   *  resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
+   *  before choosing by merit (`mesh route`).
+   */
+  public suspend fun routeModel(request: RouteModelRequest, headers: Headers = emptyMap()): ResponseMessage<RouteModelResponse>
+
+  /**
    *  Find which run branches with commits conflict with their base or each other, and which workers share files.
    */
   public suspend fun checkConflicts(request: CheckConflictsRequest, headers: Headers = emptyMap()): ResponseMessage<CheckConflictsResponse>

@@ -749,6 +749,12 @@ func DefaultLeaves() []Leaf {
 				}
 				return nil
 			}},
+		Leaf{Key: "usage.reset_soon", Label: "Point out a quota window about to reset", Group: GroupLimits, Advanced: true, Type: Bool, Default: true,
+			Summary: "when a quota window is within `usage.reset_soon_window` of its reset with at least `usage.reset_soon_unused` percent unused, `mesh brief` and the pace lines rank that pool first and say to use it now; off hides the signal"},
+		Leaf{Key: "usage.reset_soon_window", Label: "A reset this close counts as soon", Group: GroupLimits, Advanced: true, Type: Seconds, Default: 7200.0,
+			Summary: "seconds until a quota window's reset at which it counts as resetting soon (`usage.reset_soon`); 0 turns the signal off"},
+		Leaf{Key: "usage.reset_soon_unused", Label: "And this much of it unused", Group: GroupLimits, Advanced: true, Type: Percent, Default: 60.0,
+			Summary: "percent of a quota window that must be unused for it to be worth using before it resets (`usage.reset_soon`)"},
 		Leaf{Key: "idle_retire", Label: "Retire idle agents after", Group: GroupAgents, Type: Seconds, Default: 300.0,
 			Summary: "seconds an agent idle after its done or failed stays open before it is retired; 0 never retires"},
 		Leaf{Key: "idle_retire.review", Label: "Retire idle reviewers and askers after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 15.0,

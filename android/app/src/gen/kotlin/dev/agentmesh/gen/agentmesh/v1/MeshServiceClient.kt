@@ -2293,6 +2293,23 @@ public class MeshServiceClient(
 
 
   /**
+   *  What the daemon would pick for a job (asker, understand, reviewer, worker, frontend, backend): the same
+   *  resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
+   *  before choosing by merit (`mesh route`).
+   */
+  override suspend fun routeModel(request: RouteModelRequest, headers: Headers): ResponseMessage<RouteModelResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RouteModel",
+      dev.agentmesh.gen.agentmesh.v1.RouteModelRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RouteModelResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Find which run branches with commits conflict with their base or each other, and which workers share files.
    */
   override suspend fun checkConflicts(request: CheckConflictsRequest, headers: Headers): ResponseMessage<CheckConflictsResponse> = client.unary(

@@ -509,4 +509,48 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTitleBytes();
+
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @return The why.
+   */
+  java.lang.String getWhy();
+  /**
+   * <pre>
+   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
+   * decision. Optional: the daemon never refuses a named pick.
+   * </pre>
+   *
+   * <code>string why = 25 [json_name = "why"];</code>
+   * @return The bytes for why.
+   */
+  com.google.protobuf.ByteString
+      getWhyBytes();
+
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @return The askerRole.
+   */
+  java.lang.String getAskerRole();
+  /**
+   * <pre>
+   * The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
+   * reads `roles.&lt;role&gt;.&lt;kind&gt;`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
+   * </pre>
+   *
+   * <code>string asker_role = 26 [json_name = "askerRole"];</code>
+   * @return The bytes for askerRole.
+   */
+  com.google.protobuf.ByteString
+      getAskerRoleBytes();
 }
