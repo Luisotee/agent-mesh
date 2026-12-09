@@ -205,4 +205,36 @@ public interface SendMessageRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEffortBytes();
+
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @return A list containing the pr.
+   */
+  java.util.List<java.lang.Integer> getPrList();
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @return The count of pr.
+   */
+  int getPrCount();
+  /**
+   * <pre>
+   * Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+   * the body, so it is recorded as the sender's PR and gets its review outcome line.
+   * </pre>
+   *
+   * <code>repeated int32 pr = 12 [json_name = "pr"];</code>
+   * @param index The index of the element to return.
+   * @return The pr at the given index.
+   */
+  int getPr(int index);
 }

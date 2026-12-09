@@ -553,9 +553,28 @@ func renderCost(m proto.Message, w io.Writer) {
 			if v.HasAgreedPct {
 				agreed = fmt.Sprintf("%d%%", v.AgreedPct)
 			}
-			rows = append(rows, []string{v.Kind, v.Model, v.Tier, dash(v.Effort), fmt.Sprint(v.Reviews), fmt.Sprint(v.ByAuthor), fmt.Sprint(v.Findings), agreed, fmt.Sprint(v.Blocking)})
+			rows = append(rows, []string{v.Kind, v.Model, v.Tier, dash(v.Effort), fmt.Sprint(v.Reviews), fmt.Sprint(v.ByAuthor), fmt.Sprint(v.Findings), agreed, fmt.Sprint(v.Blocking), fmt.Sprint(v.Declined), fmt.Sprint(v.Overruled)})
 		}
-		printTable(w, []string{"kind", "model", "tier", "effort", "reviews", "by author", "findings", "agreed", "blocking"}, rows)
+		printTable(w, []string{"kind", "model", "tier", "effort", "reviews", "by author", "findings", "agreed", "blocking", "declined", "overruled"}, rows)
+	}
+	if o := r.ReviewOutcomes; o != nil {
+		fmt.Fprintf(w, "\nreview outcomes of the workers' PRs: %d SETTLED, %d NEEDS YOU (%d with a blocking finding declined, %d with no round)\n", o.Settled, o.NeedsYou, o.DeclinedBlocking, o.NoRound)
+	}
+	if len(r.Tasks) > 0 {
+		fmt.Fprintln(w, "\nworkers' tasks, by how each began:")
+		rows := make([][]string, 0, len(r.Tasks))
+		for _, t := range r.Tasks {
+			rows = append(rows, []string{t.Class, fmt.Sprint(t.Tasks), tokensText(t.Tokens), tokensText(t.TokensPerTask), fmt.Sprintf("%.2f", t.Usd)})
+		}
+		printTable(w, []string{"task", "tasks", "tokens", "tokens/task", "API $"}, rows)
+	}
+	if len(r.Wakes) > 0 {
+		fmt.Fprintln(w, "\nroots' turns, by who woke them:")
+		rows := make([][]string, 0, len(r.Wakes))
+		for _, k := range r.Wakes {
+			rows = append(rows, []string{k.Sender, fmt.Sprint(k.Wakes), tokensText(k.Tokens), tokensText(k.TokensPerWake), fmt.Sprintf("%.2f", k.Usd)})
+		}
+		printTable(w, []string{"woken by", "wakes", "tokens", "tokens/wake", "API $"}, rows)
 	}
 	if len(r.AskerVerdicts) > 0 {
 		fmt.Fprintln(w, "\nanswers of askers to plain questions, by the judge's verdict (`mesh verdict --ask`; claims, not review findings):")

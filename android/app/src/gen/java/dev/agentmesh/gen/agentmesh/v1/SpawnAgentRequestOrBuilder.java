@@ -553,4 +553,14 @@ public interface SpawnAgentRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAskerRoleBytes();
+
+  /**
+   * <pre>
+   * How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+   * </pre>
+   *
+   * <code>int32 items = 27 [json_name = "items"];</code>
+   * @return The items.
+   */
+  int getItems();
 }

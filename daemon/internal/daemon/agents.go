@@ -558,6 +558,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 
 func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
+	d.goBG(func() { d.reviewQueueLoop(ctx) })     // review rounds that wait for room (review_queue.go)
 	d.goBG(func() { d.scheduleLoop(ctx) })        // schedules: due cron slots and the host's events (schedules.go)
 	d.goBG(func() { d.sizeLoop(ctx) })            // each pool's tokens per percent, from the readings kept (usage_pace.go)
 	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left
@@ -1471,6 +1472,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	agent.About, agent.AboutSource = spawnAbout(m, role, run)
 	agent.Title = capTitle(m.Title)
+	agent.Items = max(m.Items, 0)
 	// Held until its terminal is recorded: a reopen asked for meanwhile would see no terminal, take the agent
 	// for stopped, and start a second process on its conversation.
 	mu := d.agentLock(agent.Id)

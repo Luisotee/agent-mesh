@@ -109,7 +109,7 @@ public interface DecidePermissionRequestOrBuilder extends
 
   /**
    * <pre>
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    * </pre>
    *
@@ -119,7 +119,7 @@ public interface DecidePermissionRequestOrBuilder extends
   java.lang.String getMode();
   /**
    * <pre>
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    * </pre>
    *

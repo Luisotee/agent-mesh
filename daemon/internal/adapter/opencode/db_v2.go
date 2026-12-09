@@ -141,6 +141,9 @@ func inspectSessionV2(db *sql.DB, sessionID, model string, sinceMs int64, out Se
 		if json.Unmarshal([]byte(raw), &m) != nil {
 			continue
 		}
+		if typ == "user" {
+			out.LastUserID = id
+		}
 		if typ == "assistant" {
 			lastAssistantID = id
 			if mm := m.model(); model == "" || mm == "" || mm == model {

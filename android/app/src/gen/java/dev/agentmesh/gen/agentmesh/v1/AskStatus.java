@@ -31,6 +31,14 @@ public enum AskStatus
    * <code>ASK_STATUS_FINISHED = 2;</code>
    */
   ASK_STATUS_FINISHED(2),
+  /**
+   * <pre>
+   * A review round that waits for the host to have room for a reviewer: nobody is asked yet.
+   * </pre>
+   *
+   * <code>ASK_STATUS_QUEUED = 3;</code>
+   */
+  ASK_STATUS_QUEUED(3),
   UNRECOGNIZED(-1),
   ;
 
@@ -54,6 +62,14 @@ public enum AskStatus
    * <code>ASK_STATUS_FINISHED = 2;</code>
    */
   public static final int ASK_STATUS_FINISHED_VALUE = 2;
+  /**
+   * <pre>
+   * A review round that waits for the host to have room for a reviewer: nobody is asked yet.
+   * </pre>
+   *
+   * <code>ASK_STATUS_QUEUED = 3;</code>
+   */
+  public static final int ASK_STATUS_QUEUED_VALUE = 3;
 
 
   @java.lang.Override
@@ -79,6 +95,7 @@ public enum AskStatus
       case 0: return ASK_STATUS_UNSPECIFIED;
       case 1: return ASK_STATUS_OPEN;
       case 2: return ASK_STATUS_FINISHED;
+      case 3: return ASK_STATUS_QUEUED;
       default: return null;
     }
   }

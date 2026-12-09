@@ -1437,6 +1437,19 @@ func (r Reader) OpenAsks() ([]*v1.Ask, error) {
 		[]any{int32(v1.AskStatus_ASK_STATUS_OPEN)}, func() *v1.Ask { return &v1.Ask{} })
 }
 
+// QueuedAsks lists the review rounds not started yet (queued, or stopped while starting from the queue), oldest first.
+func (r Reader) QueuedAsks() ([]*v1.Ask, error) {
+	all, err := scanAll(r, `SELECT data FROM asks WHERE status IN (?, ?) ORDER BY created_at, id`,
+		[]any{int32(v1.AskStatus_ASK_STATUS_QUEUED), int32(v1.AskStatus_ASK_STATUS_OPEN)}, func() *v1.Ask { return &v1.Ask{} })
+	out := all[:0]
+	for _, a := range all {
+		if len(a.QueuedRequest) > 0 {
+			out = append(out, a)
+		}
+	}
+	return out, err
+}
+
 // RunAsks lists a run's asks, oldest first, or every run's when runID is empty.
 func (r Reader) RunAsks(runID string) ([]*v1.Ask, error) {
 	if runID == "" {

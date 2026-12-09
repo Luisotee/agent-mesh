@@ -412,7 +412,7 @@ public  final class DecidePermissionRequest extends
   private java.lang.String mode_;
   /**
    * <pre>
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    * </pre>
    *
@@ -425,7 +425,7 @@ public  final class DecidePermissionRequest extends
   }
   /**
    * <pre>
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    * </pre>
    *
@@ -439,7 +439,7 @@ public  final class DecidePermissionRequest extends
   }
   /**
    * <pre>
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    * </pre>
    *
@@ -454,7 +454,7 @@ public  final class DecidePermissionRequest extends
   }
   /**
    * <pre>
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    * </pre>
    *
@@ -466,7 +466,7 @@ public  final class DecidePermissionRequest extends
   }
   /**
    * <pre>
-   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+   * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
    * Empty leaves the mode to the agent's CLI.
    * </pre>
    *
@@ -983,7 +983,7 @@ public  final class DecidePermissionRequest extends
 
     /**
      * <pre>
-     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
      * Empty leaves the mode to the agent's CLI.
      * </pre>
      *
@@ -996,7 +996,7 @@ public  final class DecidePermissionRequest extends
     }
     /**
      * <pre>
-     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
      * Empty leaves the mode to the agent's CLI.
      * </pre>
      *
@@ -1010,7 +1010,7 @@ public  final class DecidePermissionRequest extends
     }
     /**
      * <pre>
-     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
      * Empty leaves the mode to the agent's CLI.
      * </pre>
      *
@@ -1026,7 +1026,7 @@ public  final class DecidePermissionRequest extends
     }
     /**
      * <pre>
-     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
      * Empty leaves the mode to the agent's CLI.
      * </pre>
      *
@@ -1040,7 +1040,7 @@ public  final class DecidePermissionRequest extends
     }
     /**
      * <pre>
-     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+     * What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
      * Empty leaves the mode to the agent's CLI.
      * </pre>
      *

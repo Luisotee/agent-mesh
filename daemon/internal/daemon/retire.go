@@ -405,6 +405,15 @@ func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
 	if q, err := r.QueuedPrompts(a.Id); err != nil || len(q) > 0 {
 		return true
 	}
+	if queued, err := r.QueuedAsks(); err != nil {
+		return true
+	} else {
+		for _, k := range queued {
+			if k.CallerId == a.Id {
+				return true
+			}
+		}
+	}
 	if asks, err := r.OpenAsks(); err != nil {
 		return true
 	} else {

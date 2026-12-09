@@ -117,11 +117,11 @@ func buildAnswers(questions []*v1.PromptQuestion, in []*v1.PromptAnswer) (map[st
 	return out, nil
 }
 
-// planMode checks the mode an approved plan goes on in: empty, `default` or `acceptEdits`.
+// planMode checks the mode an approved plan goes on in: empty, `default`, `acceptEdits` or `auto`.
 func planMode(mode string) (string, error) {
 	switch mode {
-	case "", "default", "acceptEdits":
+	case "", "default", "acceptEdits", "auto":
 		return mode, nil
 	}
-	return "", invalid("a plan goes on in `default` or `acceptEdits`, not %q", mode)
+	return "", invalid("a plan goes on in `default`, `acceptEdits` or `auto`, not %q", mode)
 }

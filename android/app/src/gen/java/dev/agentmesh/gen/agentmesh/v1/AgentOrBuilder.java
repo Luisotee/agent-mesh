@@ -1123,4 +1123,14 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAskerRoleBytes();
+
+  /**
+   * <pre>
+   * The task items it was given at spawn (`SpawnAgentRequest.items`); 0 when not said.
+   * </pre>
+   *
+   * <code>int32 items = 63 [json_name = "items"];</code>
+   * @return The items.
+   */
+  int getItems();
 }

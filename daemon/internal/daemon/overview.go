@@ -328,7 +328,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 			return nil, err
 		}
 	}
-	if viewer := restrictedViewer(actor); viewer != "" {
+	if viewer := d.restrictedViewer(ctx, actor); viewer != "" {
 		withholdFromViewer(out, viewer)
 	}
 	return connect.NewResponse(&v1.GetRunOverviewResponse{Overview: out}), nil

@@ -2512,6 +2512,8 @@ message SpawnAgentRequest {
   // The asker role this spawn runs as ("asker" for a lookup, "understand"), kept on the agent so a later fallback
   // reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
   string asker_role = 26;
+  // How many task items this agent was given (`--items`): recorded on the agent, for the task-size study.
+  int32 items = 27;
 }
 
 // LaunchArgs is a list of CLI arguments where "not given" and "none" must differ.
@@ -2765,6 +2767,9 @@ message SendMessageRequest {
   bool plan = 9;
   string tier = 10;
   string effort = 11;
+  // Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
+  // the body, so it is recorded as the sender's PR and gets its review outcome line.
+  repeated int32 pr = 12;
 }
 
 message SendMessageResponse {
@@ -3811,7 +3816,7 @@ message RequestPermissionResponse {
   // The user's answers to an `AskUserQuestion`, by question text: a label, the labels of a multi-select joined with ", ",
   // or the text the user wrote under "Other". Only for a question.
   map<string, string> answers = 3;
-  // The permission mode an approved plan leaves plan mode for (`default` or `acceptEdits`). Only for a plan.
+  // The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
   string mode = 4;
 }
 
@@ -3825,7 +3830,7 @@ message DecidePermissionRequest {
   string why = 4;
   // The user's answers to a question prompt (`kind` QUESTION), one for each question, which an allow needs.
   repeated PromptAnswer answers = 5;
-  // What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit) or `acceptEdits`.
+  // What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
   // Empty leaves the mode to the agent's CLI.
   string mode = 6;
 }

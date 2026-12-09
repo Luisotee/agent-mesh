@@ -354,7 +354,7 @@ func openRound(r store.Reader, pr, except string) (*v1.Ask, error) {
 		return nil, err
 	}
 	for _, a := range all {
-		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Collected && a.Status == v1.AskStatus_ASK_STATUS_OPEN && a.Id != except {
+		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.Collected && a.Status != v1.AskStatus_ASK_STATUS_FINISHED && a.Id != except {
 			return a, nil
 		}
 	}
@@ -376,6 +376,9 @@ func (d *Daemon) workerCeiling(r store.Reader, actor *v1.Actor, meta *v1.Request
 	if open, err := openRound(r, pr.URL, except); err != nil {
 		return err
 	} else if open != nil {
+		if open.Status == v1.AskStatus_ASK_STATUS_QUEUED {
+			return alreadyQueued(open)
+		}
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"a review round of PR #%d is still open (ask %s by %s, until %s at the latest): wait for its answers",
 			pr.Number, open.Id, open.CallerName, open.Deadline.AsTime().UTC().Format("15:04:05Z")))
@@ -443,6 +446,13 @@ func (d *Daemon) openOwnAsk(r store.Reader, a *v1.Agent, now time.Time) bool {
 	asks, err := r.OpenAsks()
 	if err != nil {
 		return false
+	}
+	if queued, err := r.QueuedAsks(); err == nil {
+		for _, k := range queued {
+			if k.CallerId == a.Id {
+				return true
+			}
+		}
 	}
 	for _, k := range asks {
 		if k.Collected && k.CallerId == a.Id && (k.Deadline == nil || now.Before(k.Deadline.AsTime())) {
@@ -793,10 +803,15 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 	last := rounds[len(rounds)-1]
 	var why []string
 	collecting := false
+	queued := 0 // like a round still collecting, a queued one waits on the daemon, not on the user
 	var findings, agreed, other, disagreed, declinedBlocking int32
 	steps := 0
 	why = append(why, secWhy...)
 	for _, a := range append(append([]*v1.Ask{}, rounds...), sec...) {
+		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
+			why = append(why, "a round is queued, waiting for room")
+			queued++
+		}
 		if a.Status == v1.AskStatus_ASK_STATUS_OPEN && !collecting {
 			why = append(why, "a round is still collecting its answers")
 			collecting = true
@@ -847,7 +862,7 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 			why = append(why, m.Name+" answered and has no verdict recorded")
 		}
 	}
-	if asked == 0 {
+	if asked == 0 && last.Status != v1.AskStatus_ASK_STATUS_QUEUED {
 		why = append(why, "no reviewer could be asked")
 	}
 	if d.reviewByOf(r, self) == reviewByRelay || steps > 0 {
@@ -869,7 +884,11 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, number, url strin
 		if last.AnswersPath != "" {
 			out += " Answers: " + filepath.Clean(last.AnswersPath)
 		}
-		if collecting && len(why) == 1 {
+		waiting := queued
+		if collecting {
+			waiting++
+		}
+		if waiting > 0 && len(why) == waiting {
 			return out, "running"
 		}
 		return out, "needs you"

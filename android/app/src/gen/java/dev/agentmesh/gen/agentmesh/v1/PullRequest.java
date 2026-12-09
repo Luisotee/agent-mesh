@@ -860,6 +860,73 @@ public  final class PullRequest extends
 
   }
 
+  public static final int HAND_FILES_FIELD_NUMBER = 16;
+  private int handFiles_;
+  /**
+   * <pre>
+   * The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+   * lines added plus removed, as of `head`. Both 0 while it has not been measured.
+   * </pre>
+   *
+   * <code>int32 hand_files = 16 [json_name = "handFiles"];</code>
+   * @return The handFiles.
+   */
+  @java.lang.Override
+  public int getHandFiles() {
+    return handFiles_;
+  }
+  /**
+   * <pre>
+   * The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+   * lines added plus removed, as of `head`. Both 0 while it has not been measured.
+   * </pre>
+   *
+   * <code>int32 hand_files = 16 [json_name = "handFiles"];</code>
+   * @param value The handFiles to set.
+   */
+  private void setHandFiles(int value) {
+    
+    handFiles_ = value;
+  }
+  /**
+   * <pre>
+   * The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+   * lines added plus removed, as of `head`. Both 0 while it has not been measured.
+   * </pre>
+   *
+   * <code>int32 hand_files = 16 [json_name = "handFiles"];</code>
+   */
+  private void clearHandFiles() {
+
+    handFiles_ = 0;
+  }
+
+  public static final int HAND_LINES_FIELD_NUMBER = 17;
+  private int handLines_;
+  /**
+   * <code>int32 hand_lines = 17 [json_name = "handLines"];</code>
+   * @return The handLines.
+   */
+  @java.lang.Override
+  public int getHandLines() {
+    return handLines_;
+  }
+  /**
+   * <code>int32 hand_lines = 17 [json_name = "handLines"];</code>
+   * @param value The handLines to set.
+   */
+  private void setHandLines(int value) {
+    
+    handLines_ = value;
+  }
+  /**
+   * <code>int32 hand_lines = 17 [json_name = "handLines"];</code>
+   */
+  private void clearHandLines() {
+
+    handLines_ = 0;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.PullRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1827,6 +1894,77 @@ public  final class PullRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+     * lines added plus removed, as of `head`. Both 0 while it has not been measured.
+     * </pre>
+     *
+     * <code>int32 hand_files = 16 [json_name = "handFiles"];</code>
+     * @return The handFiles.
+     */
+    @java.lang.Override
+    public int getHandFiles() {
+      return instance.getHandFiles();
+    }
+    /**
+     * <pre>
+     * The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+     * lines added plus removed, as of `head`. Both 0 while it has not been measured.
+     * </pre>
+     *
+     * <code>int32 hand_files = 16 [json_name = "handFiles"];</code>
+     * @param value The handFiles to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHandFiles(int value) {
+      copyOnWrite();
+      instance.setHandFiles(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+     * lines added plus removed, as of `head`. Both 0 while it has not been measured.
+     * </pre>
+     *
+     * <code>int32 hand_files = 16 [json_name = "handFiles"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHandFiles() {
+      copyOnWrite();
+      instance.clearHandFiles();
+      return this;
+    }
+
+    /**
+     * <code>int32 hand_lines = 17 [json_name = "handLines"];</code>
+     * @return The handLines.
+     */
+    @java.lang.Override
+    public int getHandLines() {
+      return instance.getHandLines();
+    }
+    /**
+     * <code>int32 hand_lines = 17 [json_name = "handLines"];</code>
+     * @param value The handLines to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHandLines(int value) {
+      copyOnWrite();
+      instance.setHandLines(value);
+      return this;
+    }
+    /**
+     * <code>int32 hand_lines = 17 [json_name = "handLines"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHandLines() {
+      copyOnWrite();
+      instance.clearHandLines();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PullRequest)
   }
   @java.lang.Override
@@ -1859,11 +1997,14 @@ public  final class PullRequest extends
             "failingHead_",
             "feedbackResumes_",
             "head_",
+            "handFiles_",
+            "handLines_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0004\u0004\u0208\u0005\u0007\u0006\u0208\u0007\u0208\b\u1009\u0000\t\u0007" +
-              "\n\u0007\u000b\u0208\f\u1009\u0001\r\u0208\u000e\u0004\u000f\u0208";
+              "\n\u0007\u000b\u0208\f\u1009\u0001\r\u0208\u000e\u0004\u000f\u0208\u0010\u0004\u0011" +
+              "\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -39,6 +39,10 @@ message PullRequest {
   // The PR's head commit as GitHub last said (headRefOid); empty until a read gave it. A worker's `done` compares it
   // with the head its last review round covered (the "commits after the last reviewed head" of its outcome line).
   string head = 15;
+  // The size of the change without generated code, lockfiles and golden files (the diff a reviewer gets): files, and
+  // lines added plus removed, as of `head`. Both 0 while it has not been measured.
+  int32 hand_files = 16;
+  int32 hand_lines = 17;
 }
 
 // WorkEvidence is what a worker's branch and worktree show of its work, for a worker with no PR.
