@@ -131,8 +131,19 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 // then to the first CLI installed. It never refuses: a host with no CLI fails later, in the adapter, saying what is
 // missing.
 func (d *Daemon) defaultKind(r store.Reader, runID, repo string) string {
+	return d.defaultKindIn(r, runID, repo, "")
+}
+
+// defaultKindIn is defaultKind with the mode already resolved (a `mesh route --mode` preview), "" to use the
+// run's or repo's.
+func (d *Daemon) defaultKindIn(r store.Reader, runID, repo, mode string) string {
+	lean := leanOf(mode, "")
+	if mode == "" {
+		runMode, _ := d.modeFor(r, runID, repo)
+		lean = leanOf(runMode, "")
+	}
 	pref := []string{"claude"}
-	if leanOf(d.modeFor(r, runID, repo)) == modeBudget {
+	if lean == modeBudget {
 		pref = []string{opencode.Kind, "claude"}
 	}
 	for _, k := range pref {

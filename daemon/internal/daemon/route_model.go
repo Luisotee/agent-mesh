@@ -49,6 +49,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 			repo = root.Repo
 		}
 	}
+	m.Repo = repo
 	out := &v1.RouteModelResponse{}
 	err := d.store.Snapshot(ctx, func(r store.Reader) error {
 		mode, source := m.Mode, "named"
@@ -108,7 +109,11 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		kind := m.Kind
 		if kind == "" {
-			kind = d.defaultKind(r, runID, repo)
+			kind = d.defaultKindIn(r, runID, repo, lean)
+		}
+		var err error
+		if kind, err = askKind(kind, m.Model); err != nil {
+			return routePick{}, err
 		}
 		model, effort, err := d.pick(r, kind, "", m.Model, m.Effort, "a `mesh route` preview", false)
 		if err != nil {
@@ -136,7 +141,7 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 		}
 		tier = modeTier(lean, tier)
 		if m.Kind != "" || m.Model != "" {
-			return d.routeNamed(r, m, tier)
+			return d.routeNamed(r, m, tier, runID, lean)
 		}
 		picks, notes, err := d.pickReviewers(r, "auto", size, tier, reviewerAuthor{Kind: m.Author}, nil, repo, lean)
 		if err != nil {
@@ -162,10 +167,10 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 		}
 		tier = modeTier(lean, tier)
-		if m.Kind == "" && job == "frontend" && d.installed("claude") {
-			m = &v1.RouteModelRequest{Kind: "claude", Model: m.Model, Effort: m.Effort}
+		if m.Kind == "" && m.Model == "" && job == "frontend" && d.installed("claude") {
+			m = &v1.RouteModelRequest{Kind: "claude", Effort: m.Effort}
 		}
-		p, err := d.routeNamed(r, m, tier)
+		p, err := d.routeNamed(r, m, tier, runID, lean)
 		if err != nil {
 			return routePick{}, err
 		}
@@ -180,10 +185,14 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 }
 
 // routeNamed resolves a caller-named kind or model at a tier.
-func (d *Daemon) routeNamed(r store.Reader, m *v1.RouteModelRequest, tier string) (routePick, error) {
+func (d *Daemon) routeNamed(r store.Reader, m *v1.RouteModelRequest, tier, runID, lean string) (routePick, error) {
 	kind := m.Kind
 	if kind == "" {
-		kind = d.defaultKind(r, "", m.Repo)
+		kind = d.defaultKindIn(r, runID, m.Repo, lean)
+	}
+	var err error
+	if kind, err = askKind(kind, m.Model); err != nil {
+		return routePick{}, err
 	}
 	model, effort, err := d.pick(r, kind, tier, m.Model, m.Effort, "a `mesh route` preview", false)
 	if err != nil {
