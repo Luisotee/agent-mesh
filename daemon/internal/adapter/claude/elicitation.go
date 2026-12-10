@@ -134,14 +134,19 @@ func parseElicitationField(name string, raw json.RawMessage) *agentmeshv1.Elicit
 		MinLength   int32           `json:"minLength"`
 		MaxLength   int32           `json:"maxLength"`
 		MinItems    int32           `json:"minItems"`
-		MaxItems    int32           `json:"maxItems"`
-		Items       struct {
+		// Limits the card does not check: a field with one is left to Claude's own dialog, which does.
+		Pattern    *string      `json:"pattern"`
+		ExclMin    *json.Number `json:"exclusiveMinimum"`
+		ExclMax    *json.Number `json:"exclusiveMaximum"`
+		MultipleOf *json.Number `json:"multipleOf"`
+		MaxItems   int32        `json:"maxItems"`
+		Items      struct {
 			Type  string   `json:"type"`
 			Enum  []string `json:"enum"`
-			AnyOf []choice `json:"anyOf"`
+			AnyOf []choice `json:"anyOf"` // the spec's titled multi-select has no `type` here
 		} `json:"items"`
 	}
-	if json.Unmarshal(raw, &s) != nil || strings.TrimSpace(name) == "" {
+	if json.Unmarshal(raw, &s) != nil || strings.TrimSpace(name) == "" || s.Pattern != nil || s.ExclMin != nil || s.ExclMax != nil || s.MultipleOf != nil {
 		return nil
 	}
 	f := &agentmeshv1.ElicitationField{Name: name, Title: s.Title, Description: s.Description, Format: s.Format,
@@ -179,7 +184,7 @@ func parseElicitationField(name string, raw json.RawMessage) *agentmeshv1.Elicit
 		return len(f.Options) > 0
 	}
 	switch {
-	case s.Type == "string" && (len(s.Enum) > 0 || len(s.OneOf) > 0):
+	case (s.Type == "string" || s.Type == "") && (len(s.Enum) > 0 || len(s.OneOf) > 0):
 		f.Type = "enum"
 		if !options(s.Enum, s.EnumNames, s.OneOf) {
 			return nil
@@ -206,7 +211,7 @@ func parseElicitationField(name string, raw json.RawMessage) *agentmeshv1.Elicit
 		if json.Unmarshal(s.Default, &d) == nil && d {
 			f.Defaults = []string{"true"}
 		}
-	case s.Type == "array" && s.Items.Type == "string" && (len(s.Items.Enum) > 0 || len(s.Items.AnyOf) > 0):
+	case s.Type == "array" && (s.Items.Type == "string" || s.Items.Type == "") && (len(s.Items.Enum) > 0 || len(s.Items.AnyOf) > 0):
 		f.Type = "multi_enum"
 		if !options(s.Items.Enum, nil, s.Items.AnyOf) {
 			return nil

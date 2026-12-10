@@ -234,12 +234,13 @@ func (t *permTable) endFor(agentID, tool, summary, toolUseID string) []*pendingP
 	return ended
 }
 
-// endTool ends every prompt of an agent for a tool, whatever it asks (an `Elicitation` is no call: no id, no command).
-func (t *permTable) endTool(agentID, tool string) []*pendingPermission {
+// endElicitation ends the elicitation prompts of an agent that an MCP server asked (an `Elicitation` is no call: no id,
+// no command), or every one of its elicitations when the hook names no server.
+func (t *permTable) endElicitation(agentID, server string) []*pendingPermission {
 	t.mu.Lock()
 	var ended []*pendingPermission
 	for _, p := range t.pending {
-		if p.AgentId == agentID && !p.daemonHeld && p.Tool == tool {
+		if p.AgentId == agentID && !p.daemonHeld && p.Tool == claude.ToolElicitation && (server == "" || p.Elicitation.GetServer() == server) {
 			ended = append(ended, p)
 		}
 	}
@@ -793,7 +794,11 @@ func (d *Daemon) permissionEnded(agentID, event string, payload []byte) {
 		d.endedPermissions(d.perms.endFor(agentID, "", "", ""))
 	case "ElicitationResult":
 		// The dialog was answered at the terminal (an answer given through the hook runs no ElicitationResult hook).
-		d.endedPermissions(d.perms.endTool(agentID, claude.ToolElicitation))
+		var p struct {
+			Server string `json:"mcp_server_name"`
+		}
+		_ = json.Unmarshal(payload, &p)
+		d.endedPermissions(d.perms.endElicitation(agentID, p.Server))
 	case "permission-ended":
 		var p struct {
 			RequestID string `json:"requestID"`
