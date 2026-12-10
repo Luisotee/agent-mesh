@@ -5,7 +5,9 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/cli"
@@ -58,11 +60,14 @@ func runStatusLine(env cli.Env, args []string) int {
 // runHook always exits 0: a hook that fails must not disturb the agent's CLI. Failures go to the state dir's
 // hook.log. With $AGENT_MESH_HOOK_CAPTURE set it also saves each payload there. For a PreToolUse with
 // deny flags, a denial JSON is printed to stdout; otherwise nothing is printed. --check-only checks those flags
-// and reports nothing (a session that isn't the agent's).
+// and reports nothing (a session that isn't the agent's). --own makes the hook of a session that isn't the agent's
+// (its $AGENT_MESH_AGENT is another) exit 0 silently, or with deny flags check them only, as --check-only does.
+// --deny-only prints nothing but a refusal (`{"decision":"deny"…`), so any other output or a failure lets the tool
+// run: agy's hooks, which once did both in sh, now run as they are in any shell.
 func runHook(args []string) int {
 	var kind, state, agent, event string
 	var denyPaths []string
-	var denyPublish, checkOnly bool
+	var denyPublish, checkOnly, own, denyOnly bool
 	rest := args
 	if len(rest) > 0 {
 		kind, rest = rest[0], rest[1:]
@@ -79,6 +84,10 @@ func runHook(args []string) int {
 			denyPublish, rest = true, rest[1:]
 		case rest[0] == "--check-only":
 			checkOnly, rest = true, rest[1:]
+		case rest[0] == "--own":
+			own, rest = true, rest[1:]
+		case rest[0] == "--deny-only":
+			denyOnly, rest = true, rest[1:]
 		default:
 			event, rest = rest[0], rest[1:]
 		}
@@ -87,9 +96,25 @@ func runHook(args []string) int {
 		fmt.Fprintln(os.Stderr, "mesh hook: need <kind> --state <dir> --agent <id> <event>")
 		return 0
 	}
+	if own && os.Getenv("AGENT_MESH_AGENT") != agent {
+		if len(denyPaths) == 0 && !denyPublish {
+			return 0
+		}
+		checkOnly = true
+	}
+	var stdout io.Writer = os.Stdout
+	var held bytes.Buffer
+	if denyOnly {
+		stdout = &held
+		defer func() {
+			if bytes.HasPrefix(held.Bytes(), []byte(`{"decision":"deny"`)) {
+				os.Stdout.Write(held.Bytes())
+			}
+		}()
+	}
 	cwd, _ := os.Getwd()
 	if err := hook.Run(hook.Options{StateDir: state, AgentID: agent, Kind: kind, Event: event,
-		Stdin: os.Stdin, Stdout: os.Stdout, Cwd: cwd, DenyPaths: denyPaths, DenyPublish: denyPublish, CheckOnly: checkOnly,
+		Stdin: os.Stdin, Stdout: stdout, Cwd: cwd, DenyPaths: denyPaths, DenyPublish: denyPublish, CheckOnly: checkOnly,
 		CaptureDir: os.Getenv("AGENT_MESH_HOOK_CAPTURE")}); err != nil {
 		hook.Log(state, "agent %s %s %s: %v", agent, kind, event, err)
 	}

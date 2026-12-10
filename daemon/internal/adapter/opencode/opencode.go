@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1014,7 +1013,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	// closes what its bash patterns can't see, a bare redirect (readonly-guard.js, `readOnlyBash`).
 	if share := env["AGENT_MESH_SHARE"]; !m.Standalone && filepath.IsAbs(share) {
 		guard := func(name string) string {
-			return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(share, "opencode", name))}).String()
+			return fileURL(filepath.Join(share, "opencode", name))
 		}
 		// The mesh plugin reports a turn's end (and a failed one) through `mesh hook opencode` at once, and refuses the
 		// `question` tool: OpenCode has no hooks, and a worker's question is its parent's.

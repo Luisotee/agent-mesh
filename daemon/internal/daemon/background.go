@@ -13,6 +13,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/proc"
+	"github.com/Luisotee/agent-mesh/daemon/internal/shellmatch"
 )
 
 // A Claude agent that ends its turn while a background command runs is waiting on it, declared or not: Claude
@@ -67,7 +68,7 @@ func backgroundCommand(table []proc.Info, pid int) (string, bool) {
 		if id == pid || len(p.Argv) < 3 {
 			continue
 		}
-		switch base := p.Argv[0][strings.LastIndex(p.Argv[0], "/")+1:]; base {
+		switch shellmatch.CommandName(p.Argv[0]) { // `bash`, and on Windows `C:\Program Files\Git\usr\bin\bash.exe`
 		case "bash", "sh", "zsh", "dash":
 			if p.Argv[1] == "-c" && strings.Contains(p.Argv[2], "/shell-snapshots/") {
 				return evalLine(p.Argv[2]), true
@@ -89,7 +90,20 @@ func shellCommand(table []proc.Info, pid int) (string, bool) {
 		if id == pid || len(p.Argv) < 3 {
 			continue
 		}
-		switch p.Argv[0][strings.LastIndex(p.Argv[0], "/")+1:] {
+		switch shellmatch.CommandName(p.Argv[0]) {
+		case "pwsh", "powershell":
+			// OpenCode on Windows with no Git Bash: `pwsh -NoLogo -NoProfile -NonInteractive -Command <command>`.
+			for i := 1; i < len(p.Argv)-1; i++ {
+				if a := strings.ToLower(p.Argv[i]); a == "-c" || a == "-command" || a == "/c" || a == "/command" {
+					return strings.TrimSpace(strings.Join(p.Argv[i+1:], " ")), true
+				}
+			}
+		case "cmd":
+			for i := 1; i < len(p.Argv)-1; i++ {
+				if a := strings.ToLower(p.Argv[i]); a == "/c" || a == "/s/c" {
+					return strings.TrimSpace(strings.Join(p.Argv[i+1:], " ")), true
+				}
+			}
 		case "bash", "sh", "zsh", "dash", "fish", "ksh":
 			// OpenCode starts zsh as `zsh +o nomatch -c <command>`: flags of either sign and the name an `-o`/`+o` takes come first.
 			for i := 1; i < len(p.Argv)-1 && i <= 6; i++ {

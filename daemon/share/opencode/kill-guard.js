@@ -25,8 +25,22 @@ const capturedPs = /(?:\$\(|`)[^)`]*?\bps\b[^)`]*\|\s*(?:grep|awk)\b/
 const pipedLookup = /\b(pgrep|pidof)\b([^;&|)`\n]*)\|[^;&\n]*?(?:\bxargs\b[^;&\n]*\bkill\b|\bwhile\b)/g
 const pipedPs = /\bps\b[^;&|)`\n]*\|\s*(?:grep|awk)\b[^;&\n]*\|[^;&\n]*\bxargs\b[^;&\n]*\bkill\b/
 
+// the same by name on Windows, where OpenCode without Git Bash runs PowerShell or cmd (`shellmatch.MatchPatternKill`):
+// taskkill by image name or filter, Stop-Process (spps, PowerShell's kill) by -Name, a Stop-Process or .Kill() fed by
+// Get-Process, wmic's and Win32_Process's terminate. A kill by PID (`taskkill /PID`, `Stop-Process -Id`) passes.
+const winStart = "(?:^|[;&|(`{\\n]|\\$\\(|\\s)\\s*(?:\\S*[\\\\/])?"
+const winKillers = [
+  new RegExp(winStart + "taskkill(?:\\.exe)?\\b[^;&|\\n]*\\s[/-](?:im|fi)\\b", "i"),
+  new RegExp(winStart + "(?:stop-process|spps|kill)\\b[^;&|\\n]*\\s-(?:n|na|nam|name|processname)\\b(?!:?\\s*\\d+\\b)", "i"),
+  /\b(?:get-process|gps)\b(?![^|;]*-id\b)[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b/i,
+  /\b(?:get-process|gps)\b(?![^;]*-id\b)[^;]*\.kill\(\)/i,
+  /\bwmic(?:\.exe)?\b(?![^;&|\n]*processid)[^;&|\n]*\bprocess\b[^;&|\n]*\b(?:delete|terminate)\b/i,
+  /\bwin32_process\b.*\bterminate\b/i,
+]
+
 const killsByPattern = (command) =>
   killers.test(command) ||
+  winKillers.some((re) => re.test(command)) ||
   (hasKill.test(command) &&
     (capturedPs.test(command) || pipedPs.test(command) || unscopedIn(captured, command) || unscopedIn(pipedLookup, command)))
 
@@ -52,7 +66,8 @@ export const KillGuard = async () => ({
     }
     if (killsByPattern(command)) {
       throw new Error(
-        "agent-mesh: refused, a kill by pattern (pkill, killall, kill of a pgrep/pidof result) signals every process on " +
+        "agent-mesh: refused, a kill by pattern (pkill, killall, kill of a pgrep/pidof result, taskkill /IM, Stop-Process " +
+          "-Name) signals every process on " +
           "this machine that matches, other agents' sessions included. Kill only a process you started and recorded: keep " +
           "its PID when you start it ($!, a pidfile, or setsid and kill its process group), then `kill <pid>`; to find " +
           "your own children use `pgrep -P <pid>`.",

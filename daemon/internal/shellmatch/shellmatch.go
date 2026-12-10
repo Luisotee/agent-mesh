@@ -3,9 +3,10 @@
 package shellmatch
 
 import (
-	"path/filepath"
+	"encoding/base64"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 )
 
 // ghReads are the gh commands a read-only or planning agent may run, by group and verb: reads of the remote
@@ -62,6 +63,27 @@ func matchLine(cmdline string, depth int, final finalMatch) string {
 	if depth > maxShellDepth {
 		return ""
 	}
+	if got := matchPosix(cmdline, depth, final); got != "" {
+		return got
+	}
+	// The same line as PowerShell or cmd read it (an agent on Windows runs them: agy always, Claude and OpenCode
+	// without Git Bash): a backslash is a path separator there, not an escape, and cmd drops a caret
+	// (`g^it push`). Either reading that runs a refused command refuses the line.
+	if win := windowsLine(cmdline); win != cmdline {
+		return matchPosix(win, depth, final)
+	}
+	return ""
+}
+
+// windowsLine is cmdline with backslashes as slashes and cmd's carets dropped (a doubled one is a literal caret).
+func windowsLine(cmdline string) string {
+	if !strings.ContainsAny(cmdline, "\\^") {
+		return cmdline
+	}
+	return strings.NewReplacer("\\", "/", "^^", "^", "^", "").Replace(cmdline)
+}
+
+func matchPosix(cmdline string, depth int, final finalMatch) string {
 	// Also inspect subshells $(...) and `...` (which run inside double quotes too) by turning them into segment
 	// boundaries, and the (…) and { …; } groups outside quotes, so that `grep "(git push)"` stays a read.
 	expanded := strings.NewReplacer("$(", ";", ")", ";", "`", ";").Replace(splitGroups(noRedirectAmp(cmdline)))
@@ -145,7 +167,8 @@ var wrapperValueFlags = map[string]map[string]bool{
 	"timeout": {"-s": true, "-k": true, "--signal": true, "--kill-after": true},
 	"xargs": {"-I": true, "-n": true, "-L": true, "-P": true, "-s": true, "-d": true, "-E": true, "-a": true,
 		"--max-args": true, "--max-procs": true, "--delimiter": true, "--arg-file": true},
-	"env": {"-u": true, "-C": true, "--unset": true, "--chdir": true},
+	"env":  {"-u": true, "-C": true, "--unset": true, "--chdir": true},
+	"call": {}, // cmd's
 }
 
 var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "mksh": true, "ash": true, "busybox": true}
@@ -157,13 +180,45 @@ func matchTokens(tokens []string, depth int, final finalMatch) string {
 			tokens = tokens[1:]
 			continue
 		}
+		if strings.HasPrefix(tokens[0], "$") { // PowerShell's assignment: `$x = git push`, `$x=git push`, `$null = …`
+			if _, val, ok := strings.Cut(tokens[0], "="); ok {
+				if val == "" {
+					tokens = tokens[1:]
+				} else {
+					tokens[0] = val
+				}
+				continue
+			}
+			if len(tokens) > 1 && (tokens[1] == "=" || tokens[1] == "+=") {
+				tokens = tokens[2:]
+				continue
+			}
+		}
 		if n := leadingRedirect(tokens[0]); n > 0 {
 			tokens = tokens[min(n, len(tokens)):]
 			continue
 		}
-		name := filepath.Base(tokens[0])
+		name := CommandName(tokens[0])
 		if name == "eval" {
 			return matchLine(strings.Join(tokens[1:], " "), depth+1, final)
+		}
+		if name == "iex" || name == "invoke-expression" {
+			args := tokens[1:]
+			if len(args) > 0 && isParam(args[0], "command") {
+				args = args[1:]
+			}
+			return matchLine(strings.Join(args, " "), depth+1, final)
+		}
+		if name == "powershell" || name == "pwsh" {
+			return matchPowerShellArgs(tokens[1:], depth, final)
+		}
+		if name == "cmd" {
+			return matchCmdArgs(tokens[1:], depth, final)
+		}
+		if name == "start-process" || name == "saps" || name == "start" {
+			// Start-Process [-FilePath] <file> [-ArgumentList] <a>,<b>, and cmd's start [/b /wait …] ["title"] <command>
+			tokens = startArgs(tokens[1:])
+			continue
 		}
 		if shells[name] {
 			args := tokens[1:]
@@ -229,7 +284,7 @@ func publishFinal(tokens []string, _ bool) string {
 	if len(tokens) < 2 {
 		return ""
 	}
-	cmd := filepath.Base(tokens[0])
+	cmd := CommandName(tokens[0])
 	args := tokens[1:]
 	switch cmd {
 	case "git":
@@ -365,4 +420,167 @@ func shellWords(s string) []string {
 		words = append(words, cur.String())
 	}
 	return words
+}
+
+// CommandName is the command a word runs, as Windows finds it too: the last element of a path with either separator,
+// in lower case (Windows' and PowerShell's names are case-blind) and without an executable extension (`GIT.EXE` is
+// git). A POSIX name is unchanged but for its case, so `Git` reads as git: a refusal errs on the careful side.
+func CommandName(word string) string {
+	name := word
+	if i := strings.LastIndexAny(name, "/\\"); i >= 0 {
+		name = name[i+1:]
+	}
+	name = strings.ToLower(name)
+	for _, ext := range []string{".exe", ".cmd", ".bat", ".com", ".ps1"} {
+		if strings.HasSuffix(name, ext) && len(name) > len(ext) {
+			return name[:len(name)-len(ext)]
+		}
+	}
+	return name
+}
+
+// startParams are Start-Process's own parameters, with whether each takes a value. After the file, a word is taken
+// for one only as a prefix of three letters or more (`-Arg`), so the program's own flags (`-X`, `-f`) stay its own.
+var startParams = map[string]bool{"filepath": true, "argumentlist": true, "workingdirectory": true, "windowstyle": true,
+	"verb": true, "credential": true, "redirectstandardinput": true, "redirectstandardoutput": true,
+	"redirectstandarderror": true, "environment": true, "wait": false, "nonewwindow": false, "passthru": false,
+	"loaduserprofile": false, "usenewenvironment": false}
+
+// startArgs is the command a Start-Process or cmd `start` runs: its leading switches (`/b`, `/wait`, `/d <dir>`, an
+// empty title) and Start-Process's named parameters dropped, and an -ArgumentList's `a,b` split into words.
+func startArgs(words []string) []string {
+	var out []string
+	for i := 0; i < len(words); i++ {
+		w := strings.ToLower(words[i])
+		if len(out) == 0 {
+			if w == "" {
+				continue // cmd start's empty title
+			}
+			if strings.HasPrefix(w, "/") && len(w) > 1 && !strings.Contains(w[1:], "/") && !strings.Contains(w[1:], "\\") {
+				if w == "/d" || w == "/node" || w == "/affinity" {
+					i++
+				}
+				continue
+			}
+		}
+		if strings.HasPrefix(w, "-") && len(w) >= 4 {
+			matched := false
+			for name, value := range startParams {
+				if strings.HasPrefix(name, strings.TrimSuffix(w[1:], ":")) {
+					matched = true
+					if value && name != "filepath" && name != "argumentlist" && i+1 < len(words) {
+						i++
+					}
+					break
+				}
+			}
+			if matched {
+				continue
+			}
+		}
+		for _, part := range strings.Split(words[i], ",") {
+			if part != "" || len(out) == 0 {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
+}
+
+// isParam says whether word is the PowerShell parameter name (`-Command`) or a prefix of it, any case.
+func isParam(word, name string) bool {
+	w := strings.TrimSuffix(strings.ToLower(word), ":")
+	return len(w) > 1 && w[0] == '-' && strings.HasPrefix(name, w[1:])
+}
+
+// psSwitches are powershell.exe's and pwsh's parameters that take no value; every other one but -Command,
+// -EncodedCommand and -File takes the next word.
+var psSwitches = []string{"noprofile", "nologo", "noninteractive", "noexit", "sta", "mta", "help", "login",
+	"interactive", "noprofileloadtime"}
+
+// matchPowerShellArgs reads powershell.exe's and pwsh's arguments: the command of `-Command` (`-c`, `-com`, any
+// prefix), of `-EncodedCommand` (base64 of UTF-16LE: `-e`, `-ec`, `-enc`) or of a leading bare word (powershell.exe
+// runs `powershell git push`). A script file (`-File`) is not looked into, as `sh script.sh` is not.
+func matchPowerShellArgs(args []string, depth int, final finalMatch) string {
+	for i := 0; i < len(args); i++ {
+		t := strings.ToLower(args[i])
+		if !strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "/") {
+			return matchLine(strings.Join(args[i:], " "), depth+1, final)
+		}
+		flag, attached, hasValue := strings.Cut(strings.TrimLeft(t, "-/"), ":")
+		next := func() (string, bool) {
+			if hasValue {
+				return attached, true
+			}
+			if i+1 < len(args) {
+				return strings.Join(args[i+1:], " "), true
+			}
+			return "", false
+		}
+		switch {
+		case flag == "":
+		case flag == "c" || len(flag) >= 3 && strings.HasPrefix("command", flag) || strings.HasPrefix("commandwithargs", flag) && len(flag) > 7:
+			if text, ok := next(); ok {
+				return matchLine(text, depth+1, final)
+			}
+			return ""
+		case flag == "e" || flag == "ec" || len(flag) >= 3 && strings.HasPrefix("encodedcommand", flag):
+			if hasValue {
+				return matchLine(decodeUTF16Base64(attached), depth+1, final)
+			}
+			if i+1 < len(args) {
+				return matchLine(decodeUTF16Base64(args[i+1]), depth+1, final)
+			}
+			return ""
+		case flag == "f" || strings.HasPrefix("file", flag):
+			return ""
+		default:
+			isSwitch := flag == "l" || flag == "i"
+			for _, sw := range psSwitches {
+				if len(flag) >= 3 && strings.HasPrefix(sw, flag) {
+					isSwitch = true
+				}
+			}
+			if !isSwitch && !hasValue {
+				i++ // its value
+			}
+		}
+	}
+	return ""
+}
+
+// matchCmdArgs reads cmd.exe's arguments: the command after `/c` or `/k` (any case, attached or not: `/c"git push"`,
+// `/s/c`), past its other switches (`/s`, `/q`, `/d`, `/v:on`).
+func matchCmdArgs(args []string, depth int, final finalMatch) string {
+	for i, a := range args {
+		if !strings.HasPrefix(a, "/") {
+			return ""
+		}
+		rest := a
+		for strings.HasPrefix(rest, "/") && len(rest) > 1 {
+			rest = rest[1:]
+			if c := rest[0] | 0x20; c == 'c' || c == 'k' {
+				return matchLine(strings.Join(append([]string{rest[1:]}, args[i+1:]...), " "), depth+1, final)
+			}
+			if j := strings.IndexByte(rest, '/'); j >= 0 {
+				rest = rest[j:]
+			} else {
+				rest = ""
+			}
+		}
+	}
+	return ""
+}
+
+// decodeUTF16Base64 decodes -EncodedCommand's value, or returns "".
+func decodeUTF16Base64(s string) string {
+	b, err := base64.StdEncoding.DecodeString(strings.Trim(s, "\"'"))
+	if err != nil || len(b)%2 != 0 {
+		return ""
+	}
+	u := make([]uint16, len(b)/2)
+	for i := range u {
+		u[i] = uint16(b[2*i]) | uint16(b[2*i+1])<<8
+	}
+	return string(utf16.Decode(u))
 }

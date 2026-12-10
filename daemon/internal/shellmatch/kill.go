@@ -1,7 +1,6 @@
 package shellmatch
 
 import (
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -16,7 +15,14 @@ var patternKillers = map[string]bool{"pkill": true, "killall": true, "killall5":
 // A kill of a PID the agent holds (`kill $!`, `kill "$(cat pidfile)"`, `kill -0 …`) and a lookup by parentage,
 // session or group (`pgrep -P <pid>`, which walks one's own children) pass. It reads the line as
 // MatchPublishCommand does, and guards against a mistake, not a determined agent.
+//
+// On Windows the same by name: `taskkill /IM` or `/FI`, `Stop-Process -Name` (`kill -Name`, `spps`), a Stop-Process or
+// `.Kill()` fed by `Get-Process <name>`, `wmic process … delete|terminate` and a `Win32_Process` Terminate; a kill by
+// PID (`taskkill /PID`, `Stop-Process -Id`) passes.
 func MatchPatternKill(cmdline string) string {
+	if windowsLookupKill(cmdline) {
+		return "Stop-Process of a Get-Process result"
+	}
 	switch got := matchLine(cmdline, 0, killFinal); got {
 	case "kill":
 		if capturedLookup(cmdline) || pipedKill(cmdline) {
@@ -29,10 +35,29 @@ func MatchPatternKill(cmdline string) string {
 }
 
 func killFinal(tokens []string, piped bool) string {
-	cmd := filepath.Base(tokens[0])
+	cmd := CommandName(tokens[0])
 	switch {
 	case patternKillers[cmd]:
 		return cmd
+	case cmd == "taskkill":
+		for _, a := range tokens[1:] {
+			if f := strings.ToLower(a); f == "/im" || f == "-im" || f == "/fi" || f == "-fi" {
+				return "taskkill " + strings.ToUpper(f)
+			}
+		}
+		return ""
+	case cmd == "stop-process" || cmd == "spps" || cmd == "kill" && psNamed(tokens[1:]):
+		if psNamed(tokens[1:]) {
+			return "Stop-Process -Name"
+		}
+		return ""
+	case cmd == "wmic":
+		line := strings.ToLower(strings.Join(tokens[1:], " "))
+		if strings.Contains(line, "process") && (strings.Contains(line, "delete") || strings.Contains(line, "terminate")) &&
+			!strings.Contains(line, "processid=") && !strings.Contains(line, "processid =") {
+			return "wmic process terminate"
+		}
+		return ""
 	case cmd == "kill" && len(tokens) > 1 && (tokens[1] == "-0" || tokens[1] == "-l" || tokens[1] == "-L"):
 		return "" // sends no signal
 	case cmd == "kill":
@@ -55,6 +80,36 @@ var (
 	// group id, which other agents share); a value may be attached (`-P1234`, `--parent=1234`)
 	scopeFlagRE = regexp.MustCompile(`(?:^|\s)(?:-[a-zA-Z]*[Psg](?:\s|\d|$)|--(?:parent|session|pgroup)(?:\s|=|$))`)
 )
+
+var (
+	// a Get-Process (gps, ps) whose result reaches a Stop-Process (spps, kill) or a .Kill() in the same line
+	psLookupKillRE = regexp.MustCompile(`(?i)\b(?:get-process|gps)\b[^|;]*\|[^;]*\b(?:stop-process|spps|kill)\b|` +
+		`(?i)\b(?:get-process|gps)\b[^;]*\.kill\(\)|(?i)win32_process\b.*\bterminate\b`)
+)
+
+// windowsLookupKill says whether the line kills what a Get-Process by name found (or terminates Win32_Process
+// instances): `Get-Process node | Stop-Process`, `(Get-Process node).Kill()`, `gps node | kill`. A Get-Process -Id
+// is one's own PID, and passes.
+func windowsLookupKill(line string) bool {
+	m := psLookupKillRE.FindString(line)
+	if m == "" {
+		return false
+	}
+	lower := strings.ToLower(m)
+	return !strings.Contains(lower, "-id ") && !strings.Contains(lower, "-id:") && !strings.Contains(lower, "processid")
+}
+
+// psNamed says whether PowerShell parameters pick processes by name: -Name (or a prefix, `-n`), or -ProcessName.
+func psNamed(args []string) bool {
+	for i, a := range args {
+		w := strings.TrimSuffix(strings.ToLower(a), ":")
+		if len(w) > 1 && w[0] == '-' && (strings.HasPrefix("name", w[1:]) || strings.HasPrefix("processname", w[1:]) && len(w) > 2) {
+			// bash's `kill -n 9 <pid>` names a signal by number
+			return i+1 >= len(args) || strings.Trim(args[i+1], "0123456789") != ""
+		}
+	}
+	return false
+}
 
 func unscoped(name, args string) bool {
 	return name == "pidof" || !scopeFlagRE.MatchString(" "+strings.TrimSpace(args))

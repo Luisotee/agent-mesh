@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -18,6 +19,13 @@ func secretRead(raw []byte, stateDir string) (bool, string) {
 	paths := withStateForms(withHomeForms(append(adapter.SecretPathsOf(stateDir), adapter.SecretGlobsOf(stateDir)...)), stateDir)
 	if len(paths) == 0 {
 		return false, ""
+	}
+	norm := func(s string) string { return s }
+	if windowsPaths {
+		norm = windowsSpelling
+		for i, p := range paths {
+			paths[i] = norm(p)
+		}
 	}
 	var v any
 	if json.Unmarshal(raw, &v) != nil {
@@ -35,7 +43,7 @@ func secretRead(raw []byte, stateDir string) (bool, string) {
 			if key == "prompt" || key == "message" || key == "tool_response" {
 				return
 			}
-			if p := namesPath(t, paths); p != "" {
+			if p := namesPath(norm(t), paths); p != "" {
 				found = p
 			}
 		case []any:
@@ -126,8 +134,12 @@ func withHomeForms(paths []string) []string {
 	}
 	out := slices.Clone(paths)
 	for _, p := range paths {
-		if rest, ok := strings.CutPrefix(p, home+"/"); ok {
+		if rest, ok := strings.CutPrefix(p, home+string(filepath.Separator)); ok {
+			rest = filepath.ToSlash(rest)
 			out = append(out, "~/"+rest, "$HOME/"+rest, "${HOME}/"+rest)
+			if windowsPaths { // windowsSpelling makes $env:USERPROFILE, %USERPROFILE% and ${env:USERPROFILE} this
+				out = append(out, "$USERPROFILE/"+rest)
+			}
 		}
 	}
 	return out
@@ -157,8 +169,30 @@ func underDir(p, dir string) (string, bool) {
 		return "", false
 	}
 	rel, err := filepath.Rel(dir, p)
+	rel = filepath.ToSlash(rel)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, "../") {
 		return "", false
 	}
 	return rel, true
+}
+
+var (
+	psEnvRE  = regexp.MustCompile(`(?i)\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}|\$env:([A-Za-z_][A-Za-z0-9_]*)`)
+	cmdEnvRE = regexp.MustCompile(`%([A-Za-z_][A-Za-z0-9_]*)%`)
+	driveRE  = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_])([a-z]):/`)
+)
+
+// windowsSpelling is a path or a command line in one spelling of Windows' many: forward slashes, `C:/` as Git Bash's
+// `/c/`, PowerShell's `$env:X` and `${env:X}` and cmd's `%X%` as `$X`, and lower case (Windows' paths and variable
+// names are case-blind). Both the denied paths and what a tool is given go through it, so `C:\Users\me\…`,
+// `c:/users/me/…`, `/c/Users/me/…` and `$env:USERPROFILE\…` all meet.
+func windowsSpelling(s string) string {
+	s = strings.ReplaceAll(s, `\`, "/")
+	s = psEnvRE.ReplaceAllStringFunc(s, func(m string) string {
+		g := psEnvRE.FindStringSubmatch(m)
+		return "$" + g[1] + g[2]
+	})
+	s = cmdEnvRE.ReplaceAllString(s, `$$$1`)
+	s = driveRE.ReplaceAllString(s, "$1/$2/")
+	return strings.ToLower(s)
 }
