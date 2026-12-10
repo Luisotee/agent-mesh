@@ -292,9 +292,7 @@ func (d *Daemon) renewLease(ctx context.Context, mintedBy string, m *v1.RenewLea
 		}
 		now := tx.Now()
 		if !now.Before(l.CapAt.AsTime()) {
-			if err := endLease(tx, l, "cap", "reached its 12 h cap"); err != nil {
-				return err
-			}
+			// Not ended here: the refusal rolls the write back. The sweep records the cap.
 			return connect.NewError(connect.CodeResourceExhausted, errors.New("the lease reached its 12 h cap"))
 		}
 		if why := d.leaseDead(tx.Reader, l, now); why != "" {
