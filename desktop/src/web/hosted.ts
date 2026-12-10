@@ -1,5 +1,6 @@
 import type { DesktopApi, HostInfo } from '../../shared/api'
-import { createWebApi, noteSignInError } from './api'
+import { createWebApi } from './api'
+import { codeOf } from './sign-in-link'
 import { deviceName } from './pairing'
 import { meshWasm } from './wasm'
 
@@ -42,15 +43,6 @@ function saveHosts(hosts: RelayHost[]) {
 
 const info = (h: RelayHost): HostInfo => ({ id: h.hostId, name: h.hostName || h.hostId, kind: 'paired', target: h.relayUrl })
 
-/** The sign-in a link holds: a pairing link, or the hosted page's own `#pair=<code>&r=<relay>` (whole or the fragment). */
-function codeOf(link: string): { code: string; relay: string } | undefined {
-  const hash = link.includes('#') ? link.slice(link.indexOf('#') + 1) : link
-  const q = new URLSearchParams(hash)
-  const code = q.get('pair')
-  const relay = q.get('r')
-  return code && relay && !code.startsWith('amp_') ? { code, relay } : undefined
-}
-
 /** The default relay of this build (`VITE_DEFAULT_RELAY`), else the page's own origin (a relay that serves the page). */
 const defaultRelay = (import.meta.env.VITE_DEFAULT_RELAY as string | undefined) || location.origin
 
@@ -73,23 +65,16 @@ export function createHostedApi(): DesktopApi {
     return info(h)
   }
 
-  /** The hosted page opened at `#pair=<code>&r=<relay>` (a phone's QR code): signed in once, and the fragment taken out. */
-  async function redeemFragment() {
-    if (!codeOf(location.hash)) return
-    const link = location.hash
-    history.replaceState(null, '', location.pathname + location.search)
-    try {
-      await redeem(link, deviceName())
-    } catch (e) {
-      noteSignInError(e instanceof Error ? e.message : String(e))
-    }
-  }
+  // The hosted page opened at `#pair=<code>&r=<relay>` (a phone's QR code): taken out of the address at once, and
+  // handed to the sign-in form for the user to confirm, never redeemed on its own (a link from someone else would
+  // sign this browser in to their host).
+  let opened: string | undefined = codeOf(location.hash) ? location.hash : undefined
+  if (opened) history.replaceState(null, '', location.pathname + location.search)
 
   return {
     ...base,
     hosts: {
       async list() {
-        await redeemFragment()
         return loadHosts().map(info)
       },
       async add(h) {
@@ -162,6 +147,14 @@ export function createHostedApi(): DesktopApi {
           sock?.close()
         },
       }
+    },
+    links: {
+      async take() {
+        const link = opened
+        opened = undefined
+        return link ? { link, hostName: '' } : undefined
+      },
+      onOpen: () => () => {},
     },
     browserSignIn: {
       defaultRelay,

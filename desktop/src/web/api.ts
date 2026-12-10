@@ -164,11 +164,6 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
 
 const SIGN_IN_ERROR = 'agent-mesh.web.sign-in-error'
 
-/** Keeps why the link the page was opened with did not sign it in, for the sign-in screen. */
-export function noteSignInError(message: string) {
-  sessionStorage.setItem(SIGN_IN_ERROR, message)
-}
-
 /** Why the link the page was opened with did not sign it in, once; the sign-in screen shows it. */
 export function takeSignInError(): string | undefined {
   const e = sessionStorage.getItem(SIGN_IN_ERROR) ?? undefined

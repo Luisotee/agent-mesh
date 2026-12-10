@@ -89,7 +89,7 @@ export function AddHostDialog({ open: asked, onOpenChange, opened, onClose }: { 
       <DialogContent title="Add a host" description="A host is a machine running meshd, the agent-mesh daemon.">
         {app.api.browserSignIn ? (
           // The hosted web client signs in to another host with a code, through its relay.
-          <HostedSignIn onDone={() => setOpen(false)} />
+          <HostedSignIn opened={opened} onDone={() => setOpen(false)} />
         ) : (
           <>
             {!opened &&

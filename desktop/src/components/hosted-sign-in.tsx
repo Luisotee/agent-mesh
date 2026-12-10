@@ -1,10 +1,12 @@
 import jsQR from 'jsqr'
 import { useEffect, useRef, useState } from 'react'
+import type { OpenedLink } from '../../shared/api'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { useApp } from '@/context'
 import { takeSignInError } from '@/web/api'
+import { codeOf } from '@/web/sign-in-link'
 import { deviceName } from '@/web/pairing'
 import { QrCode } from './qr-code'
 
@@ -16,11 +18,12 @@ const CODE_LIFETIME_MS = 5 * 60 * 1000
  * relay, end to end encrypted, and signs in with a code. Either a phone (or any signed-in app) shows a code that this
  * browser types or scans, or this browser shows a code that the phone scans and approves.
  */
-export function HostedSignIn({ onDone }: { onDone?: () => void }) {
+export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?: OpenedLink }) {
   const app = useApp()
   const signIn = app.api.browserSignIn!
+  const fromLink = opened ? codeOf(opened.link) : undefined
   const [mode, setMode] = useState<'enter' | 'scan' | 'show'>('enter')
-  const [relay, setRelay] = useState(signIn.defaultRelay)
+  const [relay, setRelay] = useState(fromLink?.relay ?? signIn.defaultRelay)
   const [error, setError] = useState(() => takeSignInError() ?? '')
   const [busy, setBusy] = useState(false)
 
@@ -42,6 +45,11 @@ export function HostedSignIn({ onDone }: { onDone?: () => void }) {
       <p className="text-[13px] text-muted-foreground">
         This page reaches your agent-mesh hosts through a relay, encrypted end to end: the relay can't read what passes. Sign in with a code from a device that is already signed in (the phone app's or the desktop app's "Sign in a browser", or <code className="font-mono">mesh pair-browser</code> on the host).
       </p>
+      {fromLink && (
+        <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
+          This page was opened with a sign-in code for the relay {fromLink.relay}. Sign in only if the code came from your own phone or computer just now: a code someone sent you would sign this browser in to their host.
+        </p>
+      )}
       <div role="tablist" className="flex gap-1">
         {(
           [
@@ -55,7 +63,7 @@ export function HostedSignIn({ onDone }: { onDone?: () => void }) {
           </Button>
         ))}
       </div>
-      {mode === 'enter' && <EnterCode busy={busy} onCode={(code) => void add(`#${new URLSearchParams({ pair: code, r: relay })}`)} />}
+      {mode === 'enter' && <EnterCode initial={fromLink?.code} busy={busy} onCode={(code) => void add(`#${new URLSearchParams({ pair: code, r: relay })}`)} />}
       {mode === 'scan' && <ScanCode onText={(text) => void add(text)} onError={setError} />}
       {mode === 'show' && <ShowCode relay={relay} onLink={(link) => void add(link)} onError={setError} />}
       <details className="text-xs text-muted-foreground">
@@ -69,8 +77,8 @@ export function HostedSignIn({ onDone }: { onDone?: () => void }) {
   )
 }
 
-function EnterCode({ busy, onCode }: { busy: boolean; onCode: (code: string) => void }) {
-  const [code, setCode] = useState('')
+function EnterCode({ initial, busy, onCode }: { initial?: string; busy: boolean; onCode: (code: string) => void }) {
+  const [code, setCode] = useState(initial ?? '')
   return (
     <form
       onSubmit={(e) => {

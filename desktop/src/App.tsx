@@ -205,7 +205,7 @@ function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChe
           </p>
         </div>
         {app.api.browserSignIn ? (
-          <HostedSignIn />
+          <HostedSignIn opened={opened} onDone={onDone} />
         ) : web ? (
           <WebSignIn />
         ) : app.api.hosts.fixed ? (
