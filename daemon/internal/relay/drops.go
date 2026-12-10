@@ -2,6 +2,7 @@ package relay
 
 import (
 	"encoding/base64"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -24,9 +25,13 @@ const (
 	DropMaxBytes = 4096
 	// dropsPerHost caps the drops one host has waiting.
 	dropsPerHost = 8
-	// dropsMax caps the drops of every host together, and dropWaitersMax the browsers waiting on one.
-	dropsMax       = 10000
-	dropWaitersMax = 10000
+	// dropsMax caps the drops of every host together. dropWaitersMax caps the browsers waiting on one, and
+	// dropWaitersPerSource those of one source (an IPv4 address or IPv6 /64): a browser waits on one code, so a
+	// few sources can't fill the relay's waits and stop every other browser's sign-in. A waiter is a small struct
+	// and a goroutine.
+	dropsMax             = 10000
+	dropWaitersMax       = 100000
+	dropWaitersPerSource = 4
 	// DropMaxWait is the longest a GET /v1/pair/{id} waits for its drop.
 	DropMaxWait = 25 * time.Second
 )
@@ -48,10 +53,12 @@ type dropStore struct {
 	perHost map[string]int
 	waits   map[string]*dropWait
 	waiters int
+	// bySource counts the waiters of each source key.
+	bySource map[string]int
 }
 
 func newDropStore() *dropStore {
-	return &dropStore{drops: map[string]*drop{}, perHost: map[string]int{}, waits: map[string]*dropWait{}}
+	return &dropStore{drops: map[string]*drop{}, perHost: map[string]int{}, waits: map[string]*dropWait{}, bySource: map[string]int{}}
 }
 
 // validDropID reports whether id is the base64url of 16 bytes, the form pairing.DropID gives.
@@ -149,11 +156,12 @@ func (d *dropStore) take(id string, now time.Time) ([]byte, bool) {
 	return dr.sealed, true
 }
 
-// wait returns a channel closed when a drop for id arrives, and its release; ok is false at the waiters' cap.
-func (d *dropStore) wait(id string) (<-chan struct{}, func(), bool) {
+// wait returns a channel closed when a drop for id arrives, and its release; ok is false at the waiters' cap,
+// the relay's or that of source (the caller's httpSourceKey).
+func (d *dropStore) wait(id, source string) (<-chan struct{}, func(), bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.waiters >= dropWaitersMax {
+	if d.waiters >= dropWaitersMax || d.bySource[source] >= dropWaitersPerSource {
 		return nil, nil, false
 	}
 	w := d.waits[id]
@@ -163,10 +171,14 @@ func (d *dropStore) wait(id string) (<-chan struct{}, func(), bool) {
 	}
 	w.count++
 	d.waiters++
+	d.bySource[source]++
 	release := func() {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		d.waiters--
+		if d.bySource[source]--; d.bySource[source] <= 0 {
+			delete(d.bySource, source)
+		}
 		if w.count--; w.count == 0 && d.waits[id] == w {
 			delete(d.waits, id)
 		}
@@ -176,7 +188,9 @@ func (d *dropStore) wait(id string) (<-chan struct{}, func(), bool) {
 
 // webOriginAllowed reports whether a browser page at origin may use the relay's browser endpoints: one served
 // from the relay's own host, or one that ServerConfig.WebOrigins names (a host pattern such as
-// `web.example.com` or `*.example.com`, or a full origin `https://web.example.com`).
+// `web.example.com` or `*.example.com`, or a full origin `https://web.example.com`). A host pattern admits https
+// pages only, and plain http only on a loopback host, so a page anyone on the path can rewrite isn't admitted by
+// the short form; a full origin pattern says its scheme itself.
 func webOriginAllowed(origin, reqHost string, patterns []string) bool {
 	u, err := url.Parse(origin)
 	if err != nil || u.Host == "" {
@@ -190,6 +204,8 @@ func webOriginAllowed(origin, reqHost string, patterns []string) bool {
 		target := strings.ToLower(u.Host)
 		if strings.Contains(p, "://") {
 			target = strings.ToLower(u.Scheme + "://" + u.Host)
+		} else if !strings.EqualFold(u.Scheme, "https") && !(strings.EqualFold(u.Scheme, "http") && loopbackHost(u.Hostname())) {
+			continue
 		}
 		if ok, _ := path.Match(p, target); ok {
 			return true
@@ -249,7 +265,7 @@ func (s *Server) servePairDrop(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		ch, release, ok := s.drops.wait(id)
+		ch, release, ok := s.drops.wait(id, key)
 		if !ok {
 			w.Header().Set("Retry-After", "5")
 			http.Error(w, "too many browsers waiting", http.StatusTooManyRequests)
@@ -279,4 +295,13 @@ func (s *Server) servePairDrop(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// loopbackHost reports whether host (no port) is localhost or a loopback address.
+func loopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

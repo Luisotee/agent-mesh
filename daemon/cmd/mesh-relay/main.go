@@ -57,7 +57,7 @@ func main() {
 	trustedProxy := flag.String("trusted-proxy", "127.0.0.1/32,::1/128", "comma-separated CIDRs or addresses of reverse proxies in front of --listen whose X-Forwarded-For names the client for the per-source limits (empty: trust none)")
 	noMesh1 := flag.Bool("no-mesh1", false, "refuse the old MESH1 preamble, which sends a client token in the clear (only once every app and daemon speaks MESH2)")
 	maxStreams := flag.Int("max-streams-per-host", 256, "most streams one host may have open through the relay at once, pending dial-backs and spliced ones together, over both client listeners")
-	webOrigin := flag.String("web-origin", "", "comma-separated browser pages, besides one served from this relay's own host, that may use the browser endpoints (/v1/client/connect, /v1/pair/{id}): host patterns (web.example.com, *.example.com) or full origins (https://web.example.com)")
+	webOrigin := flag.String("web-origin", "", "comma-separated browser pages, besides one served from this relay's own host, that may use the browser endpoints (/v1/client/connect, /v1/pair/{id}): host patterns (web.example.com, *.example.com: https pages only, or http on localhost) or full origins (https://web.example.com)")
 	flag.Parse()
 
 	if *genToken {

@@ -24,7 +24,8 @@ public interface PairBrowserRequestOrBuilder extends
   /**
    * <pre>
    * The code a browser shows (`XXXX-XXXX-XXXX-XXXX`, or its `agentmesh://browser?c=…&amp;r=…` link). Empty: the host
-   * makes one for the browser to enter.
+   * makes one for the browser to enter. It gives the browser that shows the code control of this host: approve only
+   * a code shown by a browser you are using now, never one someone sent you.
    * </pre>
    *
    * <code>string code = 2 [json_name = "code"];</code>
@@ -34,7 +35,8 @@ public interface PairBrowserRequestOrBuilder extends
   /**
    * <pre>
    * The code a browser shows (`XXXX-XXXX-XXXX-XXXX`, or its `agentmesh://browser?c=…&amp;r=…` link). Empty: the host
-   * makes one for the browser to enter.
+   * makes one for the browser to enter. It gives the browser that shows the code control of this host: approve only
+   * a code shown by a browser you are using now, never one someone sent you.
    * </pre>
    *
    * <code>string code = 2 [json_name = "code"];</code>
@@ -45,7 +47,7 @@ public interface PairBrowserRequestOrBuilder extends
 
   /**
    * <pre>
-   * Optional label for the browser (the browser may override it when it signs in).
+   * Optional label for the browser, 64 characters at most (the browser may override it when it signs in).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>
@@ -54,7 +56,7 @@ public interface PairBrowserRequestOrBuilder extends
   java.lang.String getName();
   /**
    * <pre>
-   * Optional label for the browser (the browser may override it when it signs in).
+   * Optional label for the browser, 64 characters at most (the browser may override it when it signs in).
    * </pre>
    *
    * <code>string name = 3 [json_name = "name"];</code>

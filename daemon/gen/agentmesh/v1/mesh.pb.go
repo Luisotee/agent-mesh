@@ -9004,9 +9004,10 @@ type PairBrowserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	// The code a browser shows (`XXXX-XXXX-XXXX-XXXX`, or its `agentmesh://browser?c=…&r=…` link). Empty: the host
-	// makes one for the browser to enter.
+	// makes one for the browser to enter. It gives the browser that shows the code control of this host: approve only
+	// a code shown by a browser you are using now, never one someone sent you.
 	Code string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
-	// Optional label for the browser (the browser may override it when it signs in).
+	// Optional label for the browser, 64 characters at most (the browser may override it when it signs in).
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Sign the browser in read-only.
 	ReadOnly      bool `protobuf:"varint,4,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`

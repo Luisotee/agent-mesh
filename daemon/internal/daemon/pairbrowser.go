@@ -3,8 +3,10 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -20,6 +22,9 @@ import (
 
 // browserPairingTTL is how long a browser's sign-in code works: the pairing it seals and the relay's drop of it.
 const browserPairingTTL = 5 * time.Minute
+
+// maxBrowserNameRunes bounds the name a caller gives the browser (it goes into the device list and the notices).
+const maxBrowserNameRunes = 64
 
 // PairBrowser signs a browser in through the relay with a code (docs/relay.md, "Pairing drops"). The host mints an
 // ordinary one-time pairing (its link names this host's relay, its certificate's fingerprint and the new device's
@@ -57,6 +62,9 @@ func (d *Daemon) PairBrowser(ctx context.Context, req *connect.Request[v1.PairBr
 		class = v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE
 	}
 	name := strings.TrimSpace(req.Msg.Name)
+	if utf8.RuneCountInString(name) > maxBrowserNameRunes {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("the browser's name is over %d characters", maxBrowserNameRunes))
+	}
 	if name == "" {
 		name = "browser"
 	}

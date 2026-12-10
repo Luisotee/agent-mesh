@@ -46,6 +46,7 @@ var renderers = map[string]struct {
 	"permission":       {func() proto.Message { return &v1.DecidePermissionResponse{} }, renderPermission},
 	"check":            {func() proto.Message { return &v1.CheckAgentResponse{} }, renderCheck},
 	"pair":             {func() proto.Message { return &v1.CreatePairingResponse{} }, renderPair},
+	"pair-browser":     {func() proto.Message { return &v1.PairBrowserResponse{} }, renderPairBrowser},
 	"ask":              {func() proto.Message { return &v1.AskResponse{} }, renderAsk},
 	"asks":             {func() proto.Message { return &v1.ListAsksResponse{} }, renderAsks},
 	"overview":         {func() proto.Message { return &v1.GetRunOverviewResponse{} }, renderOverview},
@@ -919,6 +920,31 @@ func renderPair(m proto.Message, w io.Writer) {
 	}
 	if p.CertFingerprint != "" {
 		fmt.Fprintf(w, "certificate: %s\n", p.CertFingerprint)
+	}
+	if p.ExpiresAt != nil {
+		fmt.Fprintf(w, "expires: %s\n", p.ExpiresAt.AsTime().UTC().Format("2006-01-02T15:04:05Z"))
+	}
+}
+
+// renderPairBrowser prints a browser's sign-in code with what it grants: whoever enters the code, or the browser
+// that showed it (--code), gets the device's access to this host, so it says so before anything else.
+func renderPairBrowser(m proto.Message, w io.Writer) {
+	p := m.(*v1.PairBrowserResponse)
+	host := p.HostName
+	if host == "" {
+		host = "this host"
+	}
+	fmt.Fprintf(w, "This code signs a browser in to %s with control of it (its agents, terminals and settings; less with --read-only).\n", host)
+	fmt.Fprintf(w, "Use it only for a browser you are using now. If someone else gave you a code to approve, revoke it: mesh devices, then mesh revoke-device.\n\n")
+	fmt.Fprintf(w, "code: %s\n", p.Code)
+	if p.Url != "" {
+		if code, err := qrcode.New(p.Url, qrcode.Medium); err == nil {
+			fmt.Fprint(w, code.ToSmallString(false))
+		}
+		fmt.Fprintf(w, "link: %s\n", p.Url)
+	}
+	if p.RelayUrl != "" {
+		fmt.Fprintf(w, "relay: %s\n", p.RelayUrl)
 	}
 	if p.ExpiresAt != nil {
 		fmt.Fprintf(w, "expires: %s\n", p.ExpiresAt.AsTime().UTC().Format("2006-01-02T15:04:05Z"))

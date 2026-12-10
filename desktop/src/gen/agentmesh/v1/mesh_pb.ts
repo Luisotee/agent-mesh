@@ -4578,14 +4578,15 @@ export type PairBrowserRequest = Message<"agentmesh.v1.PairBrowserRequest"> & {
 
   /**
    * The code a browser shows (`XXXX-XXXX-XXXX-XXXX`, or its `agentmesh://browser?c=…&r=…` link). Empty: the host
-   * makes one for the browser to enter.
+   * makes one for the browser to enter. It gives the browser that shows the code control of this host: approve only
+   * a code shown by a browser you are using now, never one someone sent you.
    *
    * @generated from field: string code = 2;
    */
   code: string;
 
   /**
-   * Optional label for the browser (the browser may override it when it signs in).
+   * Optional label for the browser, 64 characters at most (the browser may override it when it signs in).
    *
    * @generated from field: string name = 3;
    */
