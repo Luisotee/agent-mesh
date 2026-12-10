@@ -734,6 +734,10 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			pc, err := d.dialHost(bg, host, l.Token)
 			if err != nil {
 				d.log.Debug("mirror pull requests", "host", host.Name, "err", err)
+				now := d.now()
+				for _, m := range mirrors {
+					d.prs.finish(m.Id, now, false) // not read: its rows read as stale, never as the last state
+				}
 				return
 			}
 			defer pc.HTTP.CloseIdleConnections()

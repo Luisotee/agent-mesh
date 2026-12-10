@@ -1066,7 +1066,7 @@ func (d *Daemon) mirrorPRs(ctx context.Context, c *remote.Client, h *v1.Host, ru
 				if err := tx.PutAgentPR(n); err != nil { // it keeps the user's hold
 					return err
 				}
-				if o != nil && (n.State == "merged" || n.State == "closed") && o.State != n.State {
+				if (o == nil || o.State != n.State) && (n.State == "merged" || n.State == "closed") {
 					ended[store.PRKey(n.Url)] = n.State
 				}
 				if o == nil || o.State != n.State || o.Checks != n.Checks {
@@ -1112,7 +1112,7 @@ func (d *Daemon) mirrorPRs(ctx context.Context, c *remote.Client, h *v1.Host, ru
 		d.goBG(func() {
 			bg, cancel := d.stopCtx()
 			defer cancel()
-			d.retireReviewersOfPR(bg, runID, url, state)
+			d.retireReviewersOfPR(bg, localRunID, url, state) // the asks are this host's: the local run's id
 		})
 	}
 }
