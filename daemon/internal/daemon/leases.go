@@ -34,7 +34,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/pairing"
-	"github.com/Luisotee/agent-mesh/daemon/internal/relay"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -233,6 +232,17 @@ func (d *Daemon) mintLease(ctx context.Context, mintedBy, mintedByName string, m
 		return c
 	}
 	direct := d.ownDirectURL(ctx)
+	// The lease's relay token is derived from this host's relay client key, as a paired device's is (pairing.go),
+	// so it works on an open relay too. Read before the write: a key that can't be read mints with no relay way.
+	relayURL := strings.TrimSpace(d.cfg.Relay.URL)
+	var relayKey []byte
+	if relayURL != "" {
+		if k, kerr := d.relayClientKey(); kerr == nil {
+			relayKey = k
+		} else {
+			d.log.Warn("lease: no relay token", "err", kerr)
+		}
+	}
 	_, err = d.writeRedacted(ctx, m.Meta, agentmeshv1connect.MeshServiceMintLeaseProcedure, out, func(tx *store.Tx) error {
 		now := tx.Now()
 		capAt := now.Add(leaseCap)
@@ -281,9 +291,9 @@ func (d *Daemon) mintLease(ctx context.Context, mintedBy, mintedByName string, m
 		}
 		out.Lease = l
 		out.Token = tok
-		if d.cfg.Relay.Token != "" {
-			out.RelayClientToken = relay.DeviceToken(d.cfg.Relay.Token, d.daemonID, id)
-			out.RelayUrl, out.RelayTcp = strings.TrimSpace(d.cfg.Relay.URL), d.cfg.Relay.TCP
+		if relayKey != nil {
+			out.RelayClientToken = d.relayDeviceToken(relayKey, relayURL, id)
+			out.RelayUrl, out.RelayTcp = relayURL, d.cfg.Relay.TCP
 		}
 		out.HomeDaemonId, out.HomeName, out.CertFingerprint, out.DirectUrl = d.daemonID, d.hostName, d.certFP, direct
 		return nil
@@ -417,7 +427,7 @@ func (d *Daemon) sweepLeases(ctx context.Context) {
 
 // leaseRelayTokens are the relay client tokens of the live leases: until the cap (a revoke changes the set at once).
 func (d *Daemon) leaseRelayTokens(r store.Reader, now time.Time) []*v1.Lease {
-	if d.cfg.Relay.Token == "" {
+	if strings.TrimSpace(d.cfg.Relay.URL) == "" {
 		return nil
 	}
 	ls, err := r.ListLeases(false)

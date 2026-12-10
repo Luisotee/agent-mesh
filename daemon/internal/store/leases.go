@@ -11,7 +11,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
-// Knowledge leases (migration 0039, lease.proto). On the home: the leases and their record. On the host that placed
+// Knowledge leases (migration 0041, lease.proto). On the home: the leases and their record. On the host that placed
 // a worker on a host it does not own: the leases it renews. No token is ever stored here but its hash (`tokens`).
 
 // leaseLogKeep is how many lines of the lease record are kept: the oldest go first.
