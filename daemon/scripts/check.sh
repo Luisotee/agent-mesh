@@ -41,6 +41,9 @@ step "buf lint"
 
 step "buf breaking"
 base=$(git -C "$repo" rev-parse --verify -q origin/main || git -C "$repo" rev-parse --verify -q main || true)
+# Against the merge base, not main's tip: a branch behind main (or a PR run whose merge ref lags main) must not see what main
+# added since as a deletion.
+[ -n "$base" ] && base=$(git -C "$repo" merge-base HEAD "$base" || echo "$base")
 if [ -n "$base" ] && [ -n "$(git -C "$repo" ls-tree -d "$base" proto)" ]; then
   gitdir=$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd)
   (cd "$repo/proto" && buf breaking --against "$gitdir#ref=$base,subdir=proto")
