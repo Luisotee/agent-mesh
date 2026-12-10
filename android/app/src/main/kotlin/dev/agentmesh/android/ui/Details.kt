@@ -1,7 +1,16 @@
 package dev.agentmesh.android.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -40,7 +49,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * What the chat leaves out, in a bottom sheet: the agent's pull requests (with Hold), its tree with the reviewers and askers,
+ * What the chat leaves out, in a bottom sheet (or, with [panel] on a tablet's wide window, a side panel beside the chat): the agent's pull requests (with Hold), its tree with the reviewers and askers,
  * the run's block (what it does now, its mode, what it cost each subscription), its branch, worktree and conversation, a mesh message to it, and Stop or Retire. A read-only
  * device sees all of it and none of the actions.
  */
@@ -48,7 +57,7 @@ import java.util.Date
 @Composable
 fun DetailsSheet(
     runtime: HostRuntime, agent: Agent, run: Run?, row: LeadRow?, skewMs: Long, canAct: Boolean,
-    onOpen: (Agent) -> Unit, onSend: () -> Unit, onDismiss: () -> Unit,
+    onOpen: (Agent) -> Unit, onSend: () -> Unit, onDismiss: () -> Unit, panel: Boolean = false,
 ) {
     val context = LocalContext.current
     val state by runtime.state.collectAsStateWithLifecycleCompat()
@@ -56,7 +65,7 @@ fun DetailsSheet(
     var action by remember { mutableStateOf<AgentAction?>(null) }
     var options by remember { mutableStateOf(false) }
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val busy = workersBusy(agent, state.agents.values, waits)
@@ -82,7 +91,7 @@ fun DetailsSheet(
             if (canAct) {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onDismiss(); onSend() }, Modifier.fillMaxWidth().testTag("details-send")) { Text("Send a message…") }
+                    OutlinedButton(onClick = { if (!panel) onDismiss(); onSend() }, Modifier.fillMaxWidth().testTag("details-send")) { Text("Send a message…") }
                     OutlinedButton(onClick = { options = true }, enabled = live && agent.adoptedPid == 0, modifier = Modifier.fillMaxWidth().testTag("details-launch")) { Text("Launch options…") }
                     if (live) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (agent.adoptedPid == 0) OutlinedButton(onClick = { action = AgentAction.StopAgent(agent.id, agent.name) }, modifier = Modifier.weight(1f).testTag("details-stop")) { Text("Shut down…") }
@@ -92,6 +101,18 @@ fun DetailsSheet(
             }
         }
     }
+    if (panel) {
+        // Beside the chat: always there until closed, its own scroll, the status bar's room kept.
+        Surface(Modifier.width(SidePanelWidth).fillMaxHeight().testTag("details-panel"), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Details", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(onClick = onDismiss, Modifier.testTag("details-close")) { Icon(Icons.Default.Close, "Close the details") }
+                }
+                Box(Modifier.weight(1f)) { body() }
+            }
+        }
+    } else ModalBottomSheet(onDismissRequest = onDismiss) { body() }
     action?.let { a -> AgentActionDialog(runtime, a) { ok -> action = null; if (ok) onDismiss() } }
     // The agent's own arguments (`Agent.launch_args`): applying restarts it in the same conversation.
     if (options) LaunchOptionsSheet(

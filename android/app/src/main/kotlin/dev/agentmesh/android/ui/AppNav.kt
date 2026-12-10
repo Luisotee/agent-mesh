@@ -23,8 +23,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import kotlinx.coroutines.launch
@@ -80,12 +78,9 @@ object Routes {
     }
 }
 
-/** Below this width the drawer slides over the screen; from it, it stays open beside it. */
-const val WIDE_DP = 840
-
 /**
  * The app's screens, inside one drawer (the projects, what waits on the user, the quota): it slides over home and the
- * agent at a phone's width and stays open beside them from [WIDE_DP]. Opening an agent replaces the one on screen
+ * agent at a phone's width and stays open beside them from the medium width class on (`WindowClass.kt`). Opening an agent replaces the one on screen
  * (`popUpTo` home), so Back from any agent goes home; a notification's agent opens the same way.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,7 +120,8 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     }
     // The drawer is on the screens that are about the work; settings and forms use the whole window.
     val hasDrawer = route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DOCK_ALL
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_DP.dp
+    val layout = rememberWindowLayout()
+    val wide = layout.listBeside
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val model = rememberSidebar()
@@ -182,7 +178,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         BackHandler(enabled = !wide && (drawer.targetValue == DrawerValue.Open || drawer.currentValue == DrawerValue.Open)) { closeDrawer {} }
     }
     if (wide) {
-        PermanentNavigationDrawer(drawerContent = { if (hasDrawer) PermanentDrawerSheet(Modifier.width(320.dp)) { sheet() } }, content = content)
+        PermanentNavigationDrawer(drawerContent = { if (hasDrawer) PermanentDrawerSheet(Modifier.width(layout.drawerWidth)) { sheet() } }, content = content)
     } else {
         // Swipe opens it from home only: elsewhere a horizontal drag belongs to the screen (a terminal, a code block).
         ModalNavigationDrawer(drawerContent = { ModalDrawerSheet { sheet() } }, drawerState = drawer, gesturesEnabled = route == Routes.HOME || drawer.isOpen, content = content)

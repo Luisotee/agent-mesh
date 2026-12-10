@@ -10,7 +10,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,7 +108,11 @@ fun AgentScreen(
     BackHandler(enabled = terminal) { terminal = false }
     val canAct = !screen.readOnly
     val reduced = LocalReducedMotion.current
-    Scaffold(topBar = {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // A tablet in landscape has the room: Details sits beside the chat as a panel instead of covering it.
+    val panel = maxWidth >= SidePanelMinWidth
+    Row(Modifier.fillMaxSize()) {
+    Scaffold(Modifier.weight(1f), topBar = {
         TopAppBar(
             title = {
                 if (agent != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -138,7 +144,7 @@ fun AgentScreen(
                     IconButton(onClick = { terminal = !terminal }, Modifier.testTag("terminal-toggle").semantics { contentDescription = if (terminal) "Show the chat" else "Show the terminal" }) {
                         Text(">_", fontFamily = FontFamily.Monospace, color = if (terminal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                     }
-                    IconButton(onClick = { details = true }, Modifier.testTag("details-open")) { Icon(Icons.Default.MoreVert, "Details") }
+                    IconButton(onClick = { details = if (panel) !details else true }, Modifier.testTag("details-open")) { Icon(Icons.Default.MoreVert, "Details") }
                 }
             },
         )
@@ -151,19 +157,25 @@ fun AgentScreen(
         Column(Modifier.inScaffold(pad).fillMaxSize()) {
             TreeStrip(row, agent, waits = screen.waits, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
             AnimatedContent(
-                terminal, Modifier.weight(1f),
+                terminal, Modifier.weight(1f), contentAlignment = Alignment.TopCenter,
                 transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
                 label = "chat-or-terminal",
             ) { showTerminal ->
                 if (showTerminal) TerminalTab(runtime, agentId, Modifier.fillMaxSize())
-                else ChatTab(runtime, agentId, Modifier.fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments)
+                else ChatTab(runtime, agentId, Modifier.widthIn(max = ReadingWidth).fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments)
             }
         }
-        if (details) DetailsSheetLive(
+        if (details && !panel) DetailsSheetLive(
             runtime, agentId, run, row, screen.clockSkewMs, canAct,
             onOpen = { details = false; onAgent(it.id) }, onSend = { send = true }, onDismiss = { details = false },
         )
         if (send) SendMessageSheet(runtime, agentId) { send = false }
+    }
+    if (details && panel && agent != null) DetailsSheetLive(
+        runtime, agentId, run, screen.row, screen.clockSkewMs, canAct,
+        onOpen = { onAgent(it.id) }, onSend = { send = true }, onDismiss = { details = false }, panel = true,
+    )
+    }
     }
 }
 
@@ -171,11 +183,11 @@ fun AgentScreen(
 @Composable
 private fun DetailsSheetLive(
     runtime: HostRuntime, agentId: String, run: Run?, row: LeadRow?, skewMs: Long, canAct: Boolean,
-    onOpen: (Agent) -> Unit, onSend: () -> Unit, onDismiss: () -> Unit,
+    onOpen: (Agent) -> Unit, onSend: () -> Unit, onDismiss: () -> Unit, panel: Boolean = false,
 ) {
     val initial = remember(runtime, agentId) { runtime.state.value.agents[agentId] }
     val live by remember(runtime, agentId) { runtime.state.map { it.agents[agentId] }.distinctUntilChanged() }
         .collectAsStateWithLifecycleCompat(initial)
     val a = live ?: return
-    DetailsSheet(runtime, a, run, row, skewMs, canAct, onOpen, onSend, onDismiss)
+    DetailsSheet(runtime, a, run, row, skewMs, canAct, onOpen, onSend, onDismiss, panel)
 }
