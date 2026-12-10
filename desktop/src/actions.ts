@@ -303,7 +303,7 @@ export const getUsage = (c: MeshClient, refresh = false) => c.getUsage({ refresh
 export const getCost = (c: MeshClient, scope: { runId: string } | { since: string }, agents = false) => c.getCost({ agents, runId: '', since: '', ...scope })
 
 
-/** A run's mode, or a project's (`repo`): `budget`, `balanced`, `quality`, `inherit`, or empty to read what applies. */
+/** A run's mode, or a project's (`repo`): `standard`, `budget`, `inherit`, or empty to read what applies. */
 export const setMode = (c: MeshClient, scope: { runId: string } | { repo: string }, mode = '') => c.setMode({ meta: meta(), mode, runId: '', repo: '', ...scope })
 /** One run as the user who comes back to it needs it; `sinceSeq` is what the device last saw, so the host counts what happened since. */
 export const getRunOverview = (c: MeshClient, runId: string, sinceSeq = 0n) => c.getRunOverview({ runId, sinceSeq })

@@ -73,13 +73,14 @@ func (d *Daemon) projectMode(r store.Reader, repo string) (mode, entry string) {
 			if s == "" {
 				continue
 			}
-			if !validMode(s) {
-				d.log.Warn("unknown mode; using standard", "mode", s, "repo", k)
+			if !inRepoList([]string{k}, dir) {
 				continue
 			}
-			if s != "" && inRepoList([]string{k}, dir) {
-				return s, k
+			if !validMode(s) {
+				d.log.Warn("unknown mode; using standard", "mode", s, "repo", k)
+				return modeStandard, k
 			}
+			return s, k
 		}
 		return "", ""
 	}
@@ -103,6 +104,7 @@ func (d *Daemon) modeFor(r store.Reader, runID, repo string) (mode, source strin
 			}
 			if run.Mode != "" {
 				d.log.Warn("unknown run mode; using standard", "mode", run.Mode, "run", runID)
+				return modeStandard, "run"
 			}
 		}
 		if repo == "" {
