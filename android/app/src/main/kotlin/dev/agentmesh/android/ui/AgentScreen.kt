@@ -128,7 +128,7 @@ fun AgentScreen(
                             Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         // The model and effort it runs on, short ("Opus 5.5 · high"); an agent on the CLI's default says so.
-                        Text(modelLine(agent), Modifier.testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " · on ${agent.hostName}" else "", Modifier.testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // What it is for (the parent's line, or the daemon's derived one), under its state.
                         if (agent.about.isNotEmpty()) {
                             Text(agent.about, Modifier.testTag("agent-about"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -64,6 +64,7 @@ export function MessageCard({ host, message: m, open }: { host: HostRuntime; mes
         <span className="font-medium">{fromName(m)}</span>
         <span className="text-muted-foreground">to {m.toName || m.toId}</span>
         <span className="flex-1" />
+        {m.queued && <Badge className="border-state-needs text-state-needs">{m.queuedReason || 'waiting for the host'}</Badge>}
         {open && <Badge className="border-state-needs text-state-needs">waiting for you</Badge>}
         <time className="text-muted-foreground">{stamp(m)}</time>
       </header>

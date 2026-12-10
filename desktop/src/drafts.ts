@@ -38,6 +38,8 @@ export interface DraftSend {
   launch?: string[]
   /** The language the user dictates to this agent in (the composer's chip): set on the agent once it exists; empty or unset follows the host's. */
   language?: string
+  /** A paired host's name or id: the worker runs there, in a guest run this run leads; empty: on this host. */
+  host?: string
 }
 
 export const draftTabId = (n: number) => PREFIX + n

@@ -692,6 +692,7 @@ export function createAppModel(api: DesktopApi): AppModel {
           plain,
           base: send.base,
           launch: send.launch,
+          host: d.role === 'worker' ? send.host : undefined,
         })
         if (!res.agent) throw new Error('the host started no agent')
         // A chat in the setup project is the setup agent, which has a run of its own: the one made for this click is empty.

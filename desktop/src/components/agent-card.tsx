@@ -108,6 +108,7 @@ export function CardFoot({ tile, many }: { tile: Tile; many: boolean }) {
     <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
       <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} className="text-[11px]" iconClassName="size-3" />
       {apart && <span className="shrink-0 truncate">· {repoName(a.repo)}</span>}
+      {a.hostName && <span className="shrink-0 truncate" title={`Runs on the paired host ${a.hostName}`}>· on {a.hostName}</span>}
       {many && <span className="shrink-0 truncate">· {tile.hostName}</span>}
     </span>
   )

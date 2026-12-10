@@ -449,7 +449,7 @@ class HostRuntime(
             val role = if (worker) dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_WORKER else dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT
             val slug = if (plain) kind else if (worker) dev.agentmesh.android.derive.draftSlug(msg) else "lead"
             val agent = api.spawn(
-                dev.agentmesh.android.net.SpawnSpec(runId, d.repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group),
+                dev.agentmesh.android.net.SpawnSpec(runId, d.repo, slug, role, kind, c.tier, c.model, c.effort, if (plain) "" else msg, "", plain, c.base, c.launch, d.group, if (worker) c.host else ""),
             ).agent.let { made ->
                 // The chip's choice is stored with the agent once it exists; a refusal leaves the host's default, which the chip shows.
                 if (c.language.isEmpty()) made else runCatching { api.setLanguage(agent = made.id, language = c.language).agent }.getOrNull() ?: made
@@ -465,6 +465,23 @@ class HostRuntime(
             if (run != null && !started) runCatching { api.stopRun(run.id) }
             throw e
         }
+    }
+
+    @Volatile private var hostsAt = 0L
+    @Volatile private var hostsCache: List<dev.agentmesh.gen.agentmesh.v1.Host> = emptyList()
+
+    /**
+     * The hosts paired to this one, cached for a minute: a draft's "runs on" picker reads it. A failed read keeps the
+     * last list, so the picker simply doesn't offer a host.
+     */
+    suspend fun listHosts(): List<dev.agentmesh.gen.agentmesh.v1.Host> {
+        if (System.currentTimeMillis() - hostsAt < 60_000) return hostsCache
+        return runCatching {
+            connectedApi().listHosts().also {
+                hostsCache = it
+                hostsAt = System.currentTimeMillis()
+            }
+        }.getOrDefault(hostsCache)
     }
 
     /** Restarts a live agent with other CLI arguments (`SwitchAgent.launch`), in the same conversation; an empty list clears them. */
