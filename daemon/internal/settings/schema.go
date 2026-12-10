@@ -753,6 +753,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "seconds a declared wait (a `wait` message to the parent) holds off the nudge, at most"},
 		Leaf{Key: "prs.watch_every", Label: "Look at open PRs every", Group: GroupReviews, Advanced: true, Type: Seconds, Default: 300.0,
 			Summary: "seconds between the daemon's looks at the open PRs of the change workers for CI failures and new review comments (`prs.feedback`); 0 stops the watch"},
+		Leaf{Key: "prs.mirror_refresh", Label: "Read a remote worker's PRs every", Group: GroupReviews, Advanced: true, Type: Seconds, Default: 60.0,
+			Summary: "seconds between this host's reads of a paired host's own read of the pull requests of the workers it runs for a run led here, so a mirror shows the state, checks and events that host sees (its GitHub, not this host's); a read that fails keeps the last state marked stale, and 0 stops it"},
 		Leaf{Key: "prs.feedback", Label: "When a PR gets feedback", Group: GroupReviews, Type: String, Default: "notify", Choices: []string{"off", "notify", "resume"},
 			Summary: "what a failing CI or a new review comment on a worker's PR does: off tells no one; notify tells the worker (an info; a retired worker's waits in its inbox) and, if it is retired, its parent in one line; resume also reopens a retired worker with the comments as a task (at most 3 times per PR, and only past the usual resume guards: it spends quota unattended)"},
 		Leaf{Key: "accountability.wait_unseen", Label: "Wait nothing can wake", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 900.0,

@@ -719,6 +719,7 @@ func (d *Daemon) mirrorOnce(ctx context.Context, l remoteRunLink, after *string)
 			d.log.Debug("mirror agent state", "agent", mirror.Id, "err", err)
 		}
 	}
+	d.mirrorPRs(ctx, c, h, l.RunID, local.LocalRunId, byRemote)
 	for {
 		res, err := c.Mesh.ListMessages(ctx, connect.NewRequest(&v1.ListMessagesRequest{
 			RunId: l.RunID, AfterId: *after, Limit: 200}))

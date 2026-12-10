@@ -165,7 +165,7 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
 - ★ A connection log and troubleshooting screen; reconnect on returning to the foreground (P, O).
 - Remote hosts over SSH (P, O).
 - SSH, port forwarding and a remote IDE over the paired connection (`mesh ssh-proxy` as an SSH ProxyCommand that pins the daemon's certificate) (vibe-kanban).
-- ★ A host reaching another host's agents through it (P): built 2026-11-30 as host links (`daemon/README.md`, "Remote hosts"). A pairs B with `mesh pair --for-host`, adds it on A with `mesh host add`, and `mesh spawn --host <host>` starts a worker on B inside a guest run B owns; A keeps a mirror agent (state, reports, forwarding of tasks, messages and stops) and B is the authority. The apps have no host badge or remote-spawn UI yet, and A does not yet mark a mirror unknown after a long outage.
+- ★ A host reaching another host's agents through it (P): built 2026-11-30 as host links (`daemon/README.md`, "Remote hosts"). A pairs B with `mesh pair --for-host`, adds it on A with `mesh host add`, and `mesh spawn --host <host>` starts a worker on B inside a guest run B owns; A keeps a mirror agent (state, reports, PRs, forwarding of tasks, messages and stops) and B is the authority; A reads the mirror's PRs from B's GitHub every `prs.mirror_refresh` and records their changes as the local worker's events, and a long outage reads the mirror as unknown. The apps have no host badge or remote-spawn UI yet.
 - Version gates that ask you to update the host (P, O).
 - Keep the machine awake while agents work (O).
 - A ports panel with forwarding (O).

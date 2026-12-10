@@ -38,6 +38,9 @@ func (d *Daemon) checkText(ctx context.Context, a *v1.Agent) string {
 	if !ownsPRs(a) {
 		return strings.Join(append(out, "no branch of its own to check (only a change worker has one)"), "\n")
 	}
+	if a.RemoteId != "" {
+		return strings.Join(append(out, "its branch and PRs are on the host it runs on: check it there"), "\n")
+	}
 	if a.Repo == "" || a.Branch == "" {
 		return strings.Join(append(out, "no repo or branch recorded"), "\n")
 	}
