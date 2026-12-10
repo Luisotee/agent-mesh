@@ -8,6 +8,8 @@ A second round (2026-11-26) on model tiers per role, the reviewer setup and the 
 
 A third round (2026-12-08, run `rygbwjy`) on when to compact, clear and keep a cache warm, with the trials that settle what it left open, is in [`compaction.md`](compaction.md): it supersedes "Compacting workers earlier", "Claude Code's idle compaction" and the 5m TTL rows below where they disagree.
 
+A fourth round (2026-12-10, run `rw3lqef`) redid the first round's task-size study in tokens rather than API-equivalent dollars, compared rework rounds across the CLIs, and confirmed the compaction rules with 60-day data: [`tokens-2026-12.md`](tokens-2026-12.md).
+
 ## How to use this file
 
 - **Checking an expectation:** re-run the scripts (below) over the week after a change landed, compare with the baseline, and fill the "Actual" column of the ledger. Say what else changed that week: several changes landing together can't be told apart, so note them.
