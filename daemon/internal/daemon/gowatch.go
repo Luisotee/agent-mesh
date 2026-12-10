@@ -200,7 +200,7 @@ func monthlyEqual(a, b map[string]any) bool {
 // `opencode.go_cheap`, every `tiers.opencode.*.model` and `roles.*.*.model`
 // chain, and every `review.reviewers.*` and `review.relay*` slot entry. A
 // change to one of these is loud; so is a newcomer priced at or below
-// DeepSeek.
+// the cheap line.
 func (d *Daemon) goWatchNamed(r store.Reader) map[string]bool {
 	out := map[string]bool{}
 	add := func(m string) {
@@ -266,7 +266,7 @@ func (d *Daemon) goWatchNamed(r store.Reader) map[string]bool {
 	return out
 }
 
-func goWatchCheap(w goWatched) bool { return w.In <= goDeepseekIn && w.Out <= goDeepseekOut }
+func goWatchCheap(w goWatched) bool { return w.In <= goCheapIn && w.Out <= goCheapOut }
 
 // freeGoModel is the Go model a free `opencode/<id>-free` model belongs to, or
 // "": the free variant a review chain adds for `opencode-go/<id>` is
@@ -360,7 +360,7 @@ func sortedGoKeys(a, b map[string]goWatched) []string {
 }
 
 // mergeGoCatalog refreshes the in-memory prices and windows from the Go catalog,
-// so openCodePrice and the cheaper-than-DeepSeek allow-list follow the catalog
+// so openCodePrice and the priced-cheap allow-list follow the catalog
 // even when the OpenCode listing is stale. The reading is also kept as the
 // overlay `warmOpenCodeModels` re-applies after every listing refresh, and the
 // snapshot on disk stays the diff's source.
