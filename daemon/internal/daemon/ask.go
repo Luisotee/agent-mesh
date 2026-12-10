@@ -506,7 +506,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last)}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: kind, Model: m.Model, Effort: effort, Tier: spawnTier, Profile: m.Profile, Base: pr.Head, Task: task, Mcp: mcpNames, About: reviewAbout(pr, last, sec, 0)}))
 	if err != nil {
 		if sec && connect.CodeOf(err) == connect.CodeResourceExhausted {
 			return nil, d.holdSecurityStep(ctx, actor, pr, top, "security review", firstLine(err.Error()), false)
@@ -712,7 +712,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			if p.Profile != "" {
 				tier = p.Tier // and its tier class, instead of the round's
 			}
-			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, relay: relay != nil,
+			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, tag: tag, pr: pr, top: top, level: level, effort: effort, relay: relay != nil, step: relayStepOf(relay),
 				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
 		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
@@ -891,6 +891,7 @@ type reviewJob struct {
 	pin                                                                      bool // the model is passed to the spawn
 	pr                                                                       *prInfo
 	narrow, relay                                                            bool
+	step                                                                     int // a relay step's number, 0 for a round
 	last                                                                     *v1.Ask
 	meta                                                                     *v1.RequestMeta
 }
@@ -992,7 +993,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		}
 		mu.Unlock()
 		if reuse.RunId != actor.RunId {
-			cur, err := d.resumeReviewer(ctx, actor, j, reuse, reviewTask(spec), reviewAbout(j.pr, reviewedAt))
+			cur, err := d.resumeReviewer(ctx, actor, j, reuse, reviewTask(spec), reviewAbout(j.pr, reviewedAt, false, j.step))
 			if err == nil {
 				member.AgentId, member.Name, member.How = cur.Id, cur.Name, "resumed"
 				member.Model, member.Effort, member.Tier = orDefault(model, reuse.Model), orDefault(effort, reuse.Effort), reuse.Tier
@@ -1008,7 +1009,7 @@ func (d *Daemon) startReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 				fmt.Sprintf("%s of run %s could not be resumed (%s): a new %s reviewer instead", reuse.Name, reuse.RunId, firstLine(why), j.kind))
 		}
 		res, err := d.SendMessage(ctx, connect.NewRequest(&v1.SendMessageRequest{Meta: subMeta(j.meta, "send-"+j.tag), To: reuse.Id,
-			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: reviewTask(spec)}))
+			Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: reviewTask(spec), About: reviewAbout(j.pr, reviewedAt, false, j.step)}))
 		if err != nil {
 			return fail(reuse.Name, err.Error())
 		}
@@ -1084,7 +1085,7 @@ func (d *Daemon) freshReviewer(ctx context.Context, actor *v1.Actor, j reviewJob
 		spawnTier = "" // the profile sets the tier class; the host refuses both
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: j.top, Slug: slug,
-		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last)}))
+		Role: v1.AgentRole_AGENT_ROLE_REVIEWER, Kind: j.kind, Model: j.pinnedModel(), Effort: effort, Tier: spawnTier, Profile: j.profile, Base: j.pr.Head, Task: task, About: reviewAbout(j.pr, spec.last, false, j.step)}))
 	if err != nil {
 		var ce *connect.Error
 		msg := err.Error()
@@ -1354,4 +1355,12 @@ func (d *Daemon) waitForRoom(ctx context.Context, running []string, what string)
 			return "", connect.NewError(connect.CodeUnavailable, errors.New("meshd is stopping: the round was not started"))
 		}
 	}
+}
+
+// relayStepOf is a relay job's step number, 0 when the round is no relay's.
+func relayStepOf(relay *relayJob) int {
+	if relay == nil {
+		return 0
+	}
+	return relay.step
 }

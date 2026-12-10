@@ -53,6 +53,8 @@ import dev.agentmesh.android.derive.dockTilesAcross
 import dev.agentmesh.android.derive.doneLong
 import dev.agentmesh.android.derive.Stage
 import dev.agentmesh.android.derive.TodoBar
+import dev.agentmesh.android.derive.isBackground
+import dev.agentmesh.android.derive.backgroundLabel
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.sameRepo
@@ -134,6 +136,8 @@ internal fun TileCard(t: Tile, runtime: HostRuntime?, onClick: () -> Unit, onSta
                 ) {
                     Text(shortName(a), Modifier.testTag("tile-name"), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                // What a background agent is (Asker, Reviewer, Security review, Relay step N), as the desktop's background cards say.
+                if (isBackground(a)) Text(backgroundLabel(a), Modifier.testTag("tile-role"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 if (a.needsInput > 0 || stage == Stage.Needs) NeedsYouPill()
                 if (isLead(a)) Text("\u265B", Modifier.semantics { contentDescription = "Lead" }.testTag("tile-crown"), color = stateColors.needs, style = MaterialTheme.typography.titleSmall)
             }

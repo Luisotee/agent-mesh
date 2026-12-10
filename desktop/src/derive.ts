@@ -87,6 +87,33 @@ export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' 
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 export const isLead = (a: Pick<Agent, 'role' | 'plain'>) => a.role === AgentRole.ROOT && !a.plain
 
+/** A background agent: everything of a run that is neither its lead nor a change worker (an asker, a reviewer, any other role). */
+export const isBackground = (a: Pick<Agent, 'role' | 'plain'>) => !a.plain && a.role !== AgentRole.ROOT && a.role !== AgentRole.WORKER
+
+/**
+ * What a background agent is, in words: Asker, Reviewer, Security review or Relay step N. The daemon writes the fixed opening of
+ * a reviewer's `about` ("Security review of #N", "Relay step K of #N": `reviewAbout` in `about.go`), so the label reads that
+ * opening only, never free text.
+ */
+export function backgroundLabel(a: Pick<Agent, 'role' | 'plain' | 'about'>): string {
+  if (a.role === AgentRole.REVIEWER) {
+    if (a.about.startsWith('Security review of #')) return 'Security review'
+    const relay = /^Relay step (\d+) of #/.exec(a.about)
+    return relay ? `Relay step ${relay[1]}` : 'Reviewer'
+  }
+  return a.role === AgentRole.ASKER ? 'Asker' : 'Agent'
+}
+
+/** What a background agent works on, where its `about` says: "PR #522" for a reviewer, the question for an asker. */
+export function backgroundSubject(a: Pick<Agent, 'role' | 'about'>): string {
+  const about = a.about.trim()
+  if (a.role === AgentRole.REVIEWER) {
+    const pr = /^(?:Security review|Relay step \d+|Review) of (#\d+)(, a later round)?/.exec(about)
+    return pr ? `PR ${pr[1]}${pr[2] ?? ''}` : about
+  }
+  return about.replace(/^Question: /, '')
+}
+
 export const ROLE_LABEL: Record<AgentRole, string> = {
   [AgentRole.UNSPECIFIED]: 'agent',
   [AgentRole.ROOT]: 'lead',
