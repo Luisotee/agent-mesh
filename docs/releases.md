@@ -44,6 +44,7 @@ Each archive is one folder with `bin/{meshd,mesh,mesh-term,mesh-relay}`, `share/
 They live on the maintainer's machine in `~/.config/agent-mesh-release/` (mode 0700, each file 0600), never in a repo, a message or a log:
 
 - `minisign.key`: the minisign secret key, **without a password** (`minisign -G -W`), so an agent can sign a release unattended. The trade-off: anyone who can read that file can sign a release users' installers will accept. Its public half is `release/minisign.pub`, pinned in the repo (`scripts/install-release.sh --pubkey release/minisign.pub`) and copied into each archive as `minisign.pub` for reference only.
+- `cloudflare-pages.env`: the Cloudflare token and account id that `scripts/deploy-pages.sh` publishes the hosted page with ("Publish the page"); the token can edit Pages on that one account and nothing else.
 - `android-release.p12` and `android-keystore.password`: the Android release keystore (PKCS12, alias `agent-mesh`, one password for the store and the key). **Losing it means a new app identity**: Android installs an update only when it is signed with the same key, so every user would have to uninstall and reinstall. Keep a backup off the machine (the knowledge store's secrets: `mesh secret set --kind file --from-file …`, which only the user or a lead may run).
 
 ## Verify
@@ -95,6 +96,19 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 2. Write the release notes from the PR titles since the last tag.
 3. Create the release with every file of the folder: `gh release create v0.2.0 --target <the commit on main> --draft --title v0.2.0 --notes-file notes.md <dir>/*` (add `--prerelease` for one), check the draft's assets, then publish it (`gh release edit v0.2.0 --draft=false`), which creates the tag. Publishing is public. An app of v0.1.2 or later looks at pre-releases too (`allowPrerelease`), so a pre-release updates it. An app of v0.1.1 or older asks GitHub for the latest release, which skips pre-releases, so only a full release (not `--prerelease`) updates it: `v0.1.2` is published as a full release (no `--prerelease`) so that installed v0.1.1 apps update to it, and once an installed app is v0.1.2 or later a release may be a pre-release again. The Android app has no updater: users install the new APK over the old one (same release key, higher `versionCode`).
 4. Run `./install.sh` (or the release install) once on the maintainer machine so the installed daemon and skills match the tag.
-5. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
+5. Publish the hosted page (below), so [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com) runs the released client.
+6. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
+
+## Publish the page
+
+The hosted web client (agent-mesh.luisotee.com) is a static build served by Cloudflare Pages, from Cloudflare's edge, on the free plan: no server of ours carries it, and the relay (`relay.agent-mesh.luisotee.com`) is separate. Each release publishes it from the released commit:
+
+```bash
+scripts/deploy-pages.sh
+```
+
+`scripts/deploy-pages.sh` runs `desktop/scripts/build-hosted.sh` (needs Go and pnpm) and uploads `desktop/dist-hosted` with `wrangler pages deploy` through `npx` (Direct Upload: no Git integration, no remote build; `PAGES_PROJECT` defaults to `agent-mesh`). The token is a Cloudflare API token with **Cloudflare Pages: Edit** on the account and nothing else, in `~/.config/agent-mesh-release/cloudflare-pages.env` beside the release keys (mode 0600; `CLOUDFLARE_API_TOKEN=` and `CLOUDFLARE_ACCOUNT_ID=`, or the same two variables in the environment); the script refuses a file others can read, and never takes the token as an argument. It needs Node 22.12 or newer and a clean tree (the deployment is labelled with `HEAD`), and runs where Node is, not through `mesh secret run`, which executes on the knowledge home. A deploy is atomic and the Pages project keeps the earlier ones: a bad page is rolled back by promoting a previous deployment in the dashboard (Workers & Pages › the project › Deployments), or by running the script again from the last good commit.
+
+The response headers (the Content-Security-Policy, `nosniff`, `no-referrer`, `Cross-Origin-Opener-Policy`, `application/wasm` and the cache rules) live in `desktop/public-web/_headers`, which Vite copies into the build; change them there, in the same commit as `hosted.html`'s `<meta>` policy and the copy in [relay.md](relay.md#browser-clients). The page carries no script or analytics beacon of Cloudflare's or anyone's: the policy allows scripts from the page's own origin only. One-time setup: create the project with the Pages API (`POST /accounts/<id>/pages/projects`, `{"name":"agent-mesh","production_branch":"main"}`, the same token) or in the dashboard, not with `wrangler pages project create`, which in wrangler 4.172 tries a Workers setup instead and leaves files in the checkout; then add the custom domain in the project's settings or by `POST …/projects/agent-mesh/domains`, and point the name's DNS CNAME at the project's `<project>.pages.dev` host (the domain's DNS is in the same Cloudflare account).
 
 A Docker image for the daemon is a later option.
