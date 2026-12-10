@@ -8679,8 +8679,8 @@ export const MeshService: GenService<{
     output: typeof AddHostResponseSchema;
   },
   /**
-   * The hosts paired to this one, newest first, with the last ping's result. A root may list them only once it was
-   * told of the user's knowledge store.
+   * The hosts paired to this one, newest first, with the last ping's result. Any device may list them (the apps pick
+   * where a worker runs), and a root once it was told of the user's knowledge store.
    *
    * @generated from rpc agentmesh.v1.MeshService.ListHosts
    */
