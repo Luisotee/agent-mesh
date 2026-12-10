@@ -834,6 +834,73 @@ public  final class PendingPermission extends
 
   }
 
+  public static final int ELICITATION_FIELD_NUMBER = 15;
+  private dev.agentmesh.gen.agentmesh.v1.ElicitationRequest elicitation_;
+  /**
+   * <pre>
+   * For an elicitation: what the MCP server asks.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+   */
+  @java.lang.Override
+  public boolean hasElicitation() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * For an elicitation: what the MCP server asks.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ElicitationRequest getElicitation() {
+    return elicitation_ == null ? dev.agentmesh.gen.agentmesh.v1.ElicitationRequest.getDefaultInstance() : elicitation_;
+  }
+  /**
+   * <pre>
+   * For an elicitation: what the MCP server asks.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+   */
+  private void setElicitation(dev.agentmesh.gen.agentmesh.v1.ElicitationRequest value) {
+    java.util.Objects.requireNonNull(value);
+    elicitation_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * For an elicitation: what the MCP server asks.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeElicitation(dev.agentmesh.gen.agentmesh.v1.ElicitationRequest value) {
+    java.util.Objects.requireNonNull(value);
+    if (elicitation_ != null &&
+        elicitation_ != dev.agentmesh.gen.agentmesh.v1.ElicitationRequest.getDefaultInstance()) {
+      elicitation_ =
+        dev.agentmesh.gen.agentmesh.v1.ElicitationRequest.newBuilder(elicitation_).mergeFrom(value).buildPartial();
+    } else {
+      elicitation_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * For an elicitation: what the MCP server asks.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+   */
+  private void clearElicitation() {
+    elicitation_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.PendingPermission parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1775,6 +1842,77 @@ public  final class PendingPermission extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For an elicitation: what the MCP server asks.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+     */
+    @java.lang.Override
+    public boolean hasElicitation() {
+      return instance.hasElicitation();
+    }
+    /**
+     * <pre>
+     * For an elicitation: what the MCP server asks.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ElicitationRequest getElicitation() {
+      return instance.getElicitation();
+    }
+    /**
+     * <pre>
+     * For an elicitation: what the MCP server asks.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+     */
+    public Builder setElicitation(dev.agentmesh.gen.agentmesh.v1.ElicitationRequest value) {
+      copyOnWrite();
+      instance.setElicitation(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * For an elicitation: what the MCP server asks.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+     */
+    public Builder setElicitation(
+        dev.agentmesh.gen.agentmesh.v1.ElicitationRequest.Builder builderForValue) {
+      copyOnWrite();
+      instance.setElicitation(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * For an elicitation: what the MCP server asks.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+     */
+    public Builder mergeElicitation(dev.agentmesh.gen.agentmesh.v1.ElicitationRequest value) {
+      copyOnWrite();
+      instance.mergeElicitation(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For an elicitation: what the MCP server asks.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ElicitationRequest elicitation = 15 [json_name = "elicitation"];</code>
+     */
+    public Builder clearElicitation() {  copyOnWrite();
+      instance.clearElicitation();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.PendingPermission)
   }
   @java.lang.Override
@@ -1807,11 +1945,12 @@ public  final class PendingPermission extends
             dev.agentmesh.gen.agentmesh.v1.PromptQuestion.class,
             "plan_",
             "planFile_",
+            "elicitation_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u1009\u0000\t\f\n" +
-              "\u0007\u000b\u0208\f\u001b\r\u0208\u000e\u0208";
+              "\u0007\u000b\u0208\f\u001b\r\u0208\u000e\u0208\u000f\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

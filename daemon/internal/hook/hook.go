@@ -154,6 +154,10 @@ func Run(o Options) error {
 		// Held for the agent's parent: reported to nobody else, and no spool (an answer can't wait for a daemon).
 		return errors.Join(captureErr, requestPermission(o, p, payload))
 	}
+	if o.Kind == claude.Kind && o.Event == "Elicitation" {
+		// An MCP server's request for the user's input, held for the user like a question: answered by printing the action.
+		return errors.Join(captureErr, requestElicitation(o, p, payload))
+	}
 	if o.Kind == agy.Kind && o.Event == "AskQuestion" {
 		// agy's ask_question, held for the agent's user: answered by denying the tool with the answer as the reason.
 		return errors.Join(captureErr, requestAgyQuestion(o, p, payload))
@@ -563,6 +567,25 @@ func requestPermission(o Options, p statedir.Paths, payload []byte) error {
 	}
 	answer := claude.PermissionAnswer{Decision: res.Decision, Reason: res.Reason, Answers: res.Answers, Mode: res.Mode}
 	if out := answer.JSON(in.Tool, in.Input); out != nil && o.Stdout != nil {
+		o.Stdout.Write(out)
+	}
+	return nil
+}
+
+// requestElicitation asks the daemon for the user's answer to an MCP server's `Elicitation` and prints it: `accept`
+// with the form's values, or `decline`. It prints nothing (Claude's own dialog stays for the person at the terminal)
+// when the request is of a shape a card can't draw, nobody answers in time, or the daemon can't be reached.
+func requestElicitation(o Options, p statedir.Paths, payload []byte) error {
+	input, ok := claude.ElicitationInput(payload)
+	if !ok || claude.ParseElicitation(input) == nil {
+		return nil
+	}
+	res, err := askDaemon(o, p, &v1.RequestPermissionRequest{Tool: claude.ToolElicitation, Input: string(input)}, claude.PermissionTimeout)
+	if err != nil || res == nil {
+		return err
+	}
+	action := map[string]string{"allow": "accept", "deny": "decline"}[res.Decision]
+	if out := claude.ElicitationJSON(action, json.RawMessage(res.Content)); out != nil && o.Stdout != nil {
 		o.Stdout.Write(out)
 	}
 	return nil

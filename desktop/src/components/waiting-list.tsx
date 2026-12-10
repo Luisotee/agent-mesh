@@ -107,14 +107,15 @@ function PermissionRow({ host, permission: p }: { host: HostRuntime; permission:
     }
   }
   // A question or a plan is a form: it is answered in the agent's chat, where its card is, not with a button here.
-  const form = p.kind === PermissionKind.QUESTION || p.kind === PermissionKind.PLAN
+  const form = p.kind === PermissionKind.QUESTION || p.kind === PermissionKind.PLAN || p.kind === PermissionKind.ELICITATION
+  const formTitle = p.kind === PermissionKind.PLAN ? 'has a plan for you' : p.kind === PermissionKind.ELICITATION ? `asks for input (${p.elicitation?.server ?? 'an MCP server'})` : 'asks you a question'
   if (form) {
     return (
-      <div aria-label={`${p.agentName} ${p.kind === PermissionKind.PLAN ? 'has a plan for you' : 'asks you a question'}`} className="flex flex-col gap-1.5 rounded-md px-2 py-1.5">
+      <div aria-label={`${p.agentName} ${formTitle}`} className="flex flex-col gap-1.5 rounded-md px-2 py-1.5">
         <button type="button" onClick={() => app.selectAgent(host.info.id, p.agentId, 'chat')} className="flex items-start gap-2 text-left hover:underline">
           <ShieldQuestion className="mt-0.5 size-4 shrink-0 text-state-needs" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate"><span className="font-medium">{p.agentName}</span> {p.kind === PermissionKind.PLAN ? 'has a plan for you' : 'asks you a question'}</span>
+            <span className="block truncate"><span className="font-medium">{p.agentName}</span> {formTitle}</span>
             <span className="block truncate text-xs text-muted-foreground">answer it in its chat</span>
           </span>
         </button>

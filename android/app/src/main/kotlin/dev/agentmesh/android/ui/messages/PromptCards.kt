@@ -29,23 +29,32 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.connectrpc.Code
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.ToolCall
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.derive.FormValues
 import dev.agentmesh.android.derive.Picks
 import dev.agentmesh.android.derive.answersFromResult
 import dev.agentmesh.android.derive.answersOf
+import dev.agentmesh.android.derive.defaultValues
 import dev.agentmesh.android.derive.hasPreviews
 import dev.agentmesh.android.derive.isComplete
+import dev.agentmesh.android.derive.isFilled
 import dev.agentmesh.android.derive.pickOption
 import dev.agentmesh.android.derive.previewOf
+import dev.agentmesh.android.derive.valuesOf
 import dev.agentmesh.android.derive.writeOther
 import dev.agentmesh.android.ui.MonoSmall
 import dev.agentmesh.android.ui.stateColors
+import dev.agentmesh.gen.agentmesh.v1.ElicitationField
+import dev.agentmesh.gen.agentmesh.v1.ElicitationValue
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import dev.agentmesh.gen.agentmesh.v1.PermissionKind
 import dev.agentmesh.gen.agentmesh.v1.PromptAnswer
@@ -55,7 +64,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** What a card does: send the answer, drop the prompt from the list on success, say what went wrong otherwise. */
-private class Decide(val busy: Boolean, val error: String, val gone: Boolean, val send: (decision: String, why: String, answers: List<PromptAnswer>, mode: String) -> Unit)
+private class Decide(val busy: Boolean, val error: String, val gone: Boolean, val run: (String, String, List<PromptAnswer>, String, List<ElicitationValue>) -> Unit) {
+    fun send(decision: String, why: String, answers: List<PromptAnswer>, mode: String, values: List<ElicitationValue> = emptyList()) = run(decision, why, answers, mode, values)
+}
 
 @Composable
 private fun rememberDecide(runtime: HostRuntime, p: PendingPermission): Decide {
@@ -63,13 +74,13 @@ private fun rememberDecide(runtime: HostRuntime, p: PendingPermission): Decide {
     var error by remember(p.id) { mutableStateOf("") }
     var gone by remember(p.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val send: (String, String, List<PromptAnswer>, String) -> Unit = { decision, why, answers, mode ->
+    val send: (String, String, List<PromptAnswer>, String, List<ElicitationValue>) -> Unit = { decision, why, answers, mode, values ->
         if (!busy && !gone) {
             busy = true
             error = ""
             scope.launch {
                 try {
-                    runtime.connectedApi().decidePermission(p.id, decision, why.trim(), answers, mode)
+                    runtime.connectedApi().decidePermission(p.id, decision, why.trim(), answers, mode, values)
                     runtime.noteAnswered(p.id)
                 } catch (e: CancellationException) {
                     throw e
@@ -123,6 +134,7 @@ fun PromptCards(runtime: HostRuntime, prompts: List<PendingPermission>, canAct: 
             when (p.kind) {
                 PermissionKind.PERMISSION_KIND_QUESTION -> QuestionCard(runtime, p, canAct)
                 PermissionKind.PERMISSION_KIND_PLAN -> PlanCard(runtime, p, canAct)
+                PermissionKind.PERMISSION_KIND_ELICITATION -> if (p.hasElicitation()) ElicitationCard(runtime, p, canAct) else ToolCard(runtime, p, canAct)
                 else -> ToolCard(runtime, p, canAct)
             }
         }
@@ -186,6 +198,90 @@ private fun Question(q: PromptQuestion, index: Int, picks: Picks, onPicks: (Pick
                 if (preview.isNotEmpty()) MarkdownText(preview) else Text("No preview for this option.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** An MCP server's `Elicitation`: its form (or the link it wants opened), accepted with the values or declined. */
+@Composable
+private fun ElicitationCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean) {
+    val e = p.elicitation
+    val fields = e.fieldsList
+    var values by remember(p.id) { mutableStateOf<FormValues>(defaultValues(fields)) }
+    val d = rememberDecide(runtime, p)
+    val off = !canAct || d.busy || d.gone
+    val link = e.mode == "url"
+    val uri = LocalUriHandler.current
+    Card(p, if (link) "Link" else "Input") {
+        Column(Modifier.testTag("elicitation-card"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("${e.server} asks" + if (link) " you to open a link" else " for input", style = MaterialTheme.typography.bodyMedium)
+            if (e.message.isNotEmpty()) Text(e.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (link) {
+                Text(e.url, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp), style = MonoSmall)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { if (e.url.startsWith("https://") || e.url.startsWith("http://")) uri.openUri(e.url) }, enabled = !off, modifier = Modifier.testTag("elicitation-open")) { Text("Open link") }
+                    Button(onClick = { d.send("allow", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-done")) { Text("Done") }
+                    TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text("Decline") }
+                }
+            } else {
+                fields.forEach { f -> FormField(f, values[f.name].orEmpty(), { v -> values = values + (f.name to v) }, off) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { d.send("allow", "", emptyList(), "", valuesOf(fields, values)) }, enabled = isFilled(fields, values) && !off, modifier = Modifier.testTag("elicitation-accept")) { Text("Accept") }
+                    TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text("Decline") }
+                }
+            }
+            if (!canAct) Text(READ_ONLY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (d.error.isNotEmpty()) Text(d.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+/** One field of an MCP server's form, by its schema type: text, a number, a checkbox, a choice, or choices. */
+@Composable
+private fun FormField(f: ElicitationField, value: List<String>, onValue: (List<String>) -> Unit, disabled: Boolean) {
+    val one = value.firstOrNull().orEmpty()
+    val title = if (f.required) "${f.title} *" else f.title
+    Column(Modifier.testTag("field-${f.name}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        when (f.type) {
+            "boolean" -> Row(
+                Modifier.fillMaxWidth().clickable(enabled = !disabled) { onValue(listOf(if (one == "true") "false" else "true")) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Checkbox(one == "true", null, enabled = !disabled)
+                Text(title, style = MaterialTheme.typography.bodyMedium)
+            }
+            "enum", "multi_enum" -> {
+                val multi = f.type == "multi_enum"
+                Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                f.optionsList.forEach { o ->
+                    val on = value.contains(o.value)
+                    Row(
+                        Modifier.fillMaxWidth().clickable(enabled = !disabled) {
+                            onValue(if (multi) (if (on) value - o.value else value + o.value) else if (on && !f.required) emptyList() else listOf(o.value))
+                        }.padding(vertical = 2.dp).testTag("choice-${f.name}-${o.value}"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (multi) Checkbox(on, null, enabled = !disabled) else RadioButton(on, null, enabled = !disabled)
+                        Text(o.label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            else -> {
+                val number = f.type == "number" || f.type == "integer"
+                val keyboard = when {
+                    number -> KeyboardOptions(keyboardType = KeyboardType.Number)
+                    f.format == "email" -> KeyboardOptions(keyboardType = KeyboardType.Email)
+                    f.format == "uri" -> KeyboardOptions(keyboardType = KeyboardType.Uri)
+                    else -> KeyboardOptions.Default
+                }
+                OutlinedTextField(
+                    one, { onValue(listOf(it)) }, Modifier.fillMaxWidth().testTag("input-${f.name}"),
+                    enabled = !disabled, singleLine = true, label = { Text(title) }, keyboardOptions = keyboard,
+                    placeholder = if (f.format == "date-time") ({ Text("2026-12-31T09:00:00Z") }) else if (f.format == "date") ({ Text("2026-12-31") }) else null,
+                )
+            }
+        }
+        if (f.description.isNotEmpty()) Text(f.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

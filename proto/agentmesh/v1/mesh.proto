@@ -3807,8 +3807,9 @@ message RequestPermissionRequest {
   string summary = 2;
   // The CLI's id for this tool call: the `tool_use_id` of the chat's tool-call entry, so an app ties the prompt to it.
   string tool_use_id = 3;
-  // The tool's whole input as JSON, sent only for the two tools whose prompt is a form for the user, `AskUserQuestion`
-  // (the questions) and `ExitPlanMode` (the plan): never for a tool that writes or runs something.
+  // The tool's whole input as JSON, sent only for the tools whose prompt is a form for the user, `AskUserQuestion`
+  // (the questions), `ExitPlanMode` (the plan) and `Elicitation` (an MCP server's request: its server, message, mode,
+  // url and requested schema): never for a tool that writes or runs something.
   string input = 4;
 }
 
@@ -3822,6 +3823,9 @@ message RequestPermissionResponse {
   map<string, string> answers = 3;
   // The permission mode an approved plan leaves plan mode for (`default`, `acceptEdits` or `auto`). Only for a plan.
   string mode = 4;
+  // The values an allowed `Elicitation` answers with, as one JSON object keyed by the schema's property names (typed:
+  // a number, a boolean, an array for a multi-select). Empty for a URL-mode request. Only for an elicitation.
+  string content = 5;
 }
 
 message DecidePermissionRequest {
@@ -3837,6 +3841,17 @@ message DecidePermissionRequest {
   // What an approved plan (`kind` PLAN) goes on in: `default` (the agent asks before each edit), `acceptEdits` or `auto`.
   // Empty leaves the mode to the agent's CLI.
   string mode = 6;
+  // The values an elicitation (`kind` ELICITATION) is accepted with (an allow), one for each field the user filled in.
+  repeated ElicitationValue values = 7;
+}
+
+// What the user typed or chose for one field of an MCP server's form (an `Elicitation`). Every value is text: the host
+// reads it by the field's type (a number, `true` or `false`, an option's value), so a client needs no typing of its own.
+message ElicitationValue {
+  // The field's name, as `ElicitationField.name` has it.
+  string name = 1;
+  // One value; the option values chosen for a multi-select; none for a field left empty.
+  repeated string values = 2;
 }
 
 // The user's answer to one question of an `AskUserQuestion`.
@@ -3885,6 +3900,55 @@ message PendingPermission {
   // For a plan: the plan as Markdown, and the file the CLI keeps it in.
   string plan = 13;
   string plan_file = 14;
+  // For an elicitation: what the MCP server asks.
+  ElicitationRequest elicitation = 15;
+}
+
+// An MCP server's request for the user's input, which Claude Code's `Elicitation` hook carries: a form of fields, or a
+// link to open (a sign-in).
+message ElicitationRequest {
+  // The MCP server that asks.
+  string server = 1;
+  // What it says to the user.
+  string message = 2;
+  // `form` or `url`.
+  string mode = 3;
+  // The link to open, for `url` mode: the client opens it in the user's browser, and an allow says it was done.
+  string url = 4;
+  // The form's fields, in the schema's order (`form` mode).
+  repeated ElicitationField fields = 5;
+}
+
+// One field of an elicitation's form (a property of the request's JSON schema).
+message ElicitationField {
+  string name = 1;
+  // What to show for it: the schema's `title`, else the name.
+  string title = 2;
+  string description = 3;
+  // `string`, `number`, `integer`, `boolean`, `enum` (one of the options) or `multi_enum` (any of them).
+  string type = 4;
+  bool required = 5;
+  // The choices of an `enum` or a `multi_enum`.
+  repeated ElicitationOption options = 6;
+  // The schema's default, as text: for a multi_enum the default option values.
+  repeated string defaults = 7;
+  // A string's `format` (`email`, `uri`, `date`, `date-time`), empty when the schema has none.
+  string format = 8;
+  // The schema's limits, which the host checks before it accepts: a number's range (as text, empty: none), a string's
+  // length (0: none), and how many options a multi_enum takes (0: no limit).
+  string minimum = 9;
+  string maximum = 10;
+  int32 min_length = 11;
+  int32 max_length = 12;
+  int32 min_items = 13;
+  int32 max_items = 14;
+}
+
+message ElicitationOption {
+  // What is sent back.
+  string value = 1;
+  // What is shown (the schema's title for it, else the value).
+  string label = 2;
 }
 
 enum PermissionKind {
@@ -3895,6 +3959,9 @@ enum PermissionKind {
   PERMISSION_KIND_QUESTION = 2;
   // An `ExitPlanMode`: approve the plan (allow, with `mode`), or say what to change (deny).
   PERMISSION_KIND_PLAN = 3;
+  // An MCP server's `Elicitation`: fill in its form and accept it (allow, with `values`), or decline it (deny); a link
+  // (`url` mode) is opened by the client and an allow says it was done.
+  PERMISSION_KIND_ELICITATION = 4;
 }
 
 message HoldPullRequestRequest {

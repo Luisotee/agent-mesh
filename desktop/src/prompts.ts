@@ -1,5 +1,5 @@
 import type { PromptQuestion } from './gen/agentmesh/v1/chat_pb'
-import type { PendingPermission } from './gen/agentmesh/v1/mesh_pb'
+import type { ElicitationField, PendingPermission } from './gen/agentmesh/v1/mesh_pb'
 
 /**
  * The prompts the host holds for the user (`ListPermissions`, `for_user`): a question an agent asked with its
@@ -80,3 +80,23 @@ export function answersFromResult(text: string, questions: PromptQuestion[]): Ma
   return out
 }
 
+
+/** What the user typed or chose for each field of an MCP server's form, by field name: one value, or the options of a multi-select. */
+export type FormValues = Record<string, string[]>
+
+/** The form as the server's schema defaults have it: the start of what the user edits (a boolean with no default is `false`). */
+export function defaultValues(fields: ElicitationField[]): FormValues {
+  return Object.fromEntries(fields.map((f) => [f.name, f.defaults.length > 0 ? [...f.defaults] : f.type === 'boolean' ? ['false'] : []]))
+}
+
+const given = (values: FormValues, f: ElicitationField): string[] => (values[f.name] ?? []).filter((v) => v.trim() !== '')
+
+/** Whether every required field has a value: Accept waits for it (the host checks the types and limits and says what is wrong). */
+export const isFilled = (fields: ElicitationField[], values: FormValues): boolean => fields.every((f) => !f.required || given(values, f).length > 0)
+
+/** The values as `DecidePermission` takes them: one for each field given, a field left empty left out. */
+export const valuesOf = (fields: ElicitationField[], values: FormValues) =>
+  fields.flatMap((f) => {
+    const v = given(values, f)
+    return v.length > 0 ? [{ name: f.name, values: v }] : []
+  })
