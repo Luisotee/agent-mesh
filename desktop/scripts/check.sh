@@ -14,8 +14,14 @@ step() { printf '\n== %s\n' "$*"; }
 
 source "$desktop_dir/../scripts/gate-scope.sh"
 gate_skip_unless_needed desktop # a change that cannot break this part ends here, at once
-before=$(mktemp -d)
-trap 'rm -rf "$before"' EXIT
+# Scratch dirs of the gate's own on disk under the caller's TMPDIR (else /var/tmp), not the shared /tmp tmpfs:
+# pnpm and every tool it runs (vite, tsc) then build there instead of filling /tmp. A killed gate leaves nothing behind.
+scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/ck.XXXXXX")
+export TMPDIR="$scratch/tmp" GOTMPDIR="$scratch/gotmp" TEMP="$scratch/tmp" TMP="$scratch/tmp" CLAUDE_CODE_TMPDIR="$scratch/claude"
+mkdir -p "$TMPDIR" "$GOTMPDIR" "$CLAUDE_CODE_TMPDIR"
+before="$scratch/gen"
+mkdir -p "$before"
+trap 'rm -rf "$scratch"' EXIT
 source "$desktop_dir/../scripts/gate-record.sh"
 gate_record_begin desktop # the done marker and, after a pass, the record (scripts/gate-record.sh)
 cd "$desktop_dir"

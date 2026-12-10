@@ -65,6 +65,13 @@ var RunFolders = []string{"plans", "reports", "tasks"}
 // Agent is an agent's own dir: its token for the hook command.
 func (p Paths) Agent(id string) string { return filepath.Join(p.Dir, "agents", id) }
 
+// AgentTemps is where each agent's own temp dir goes: on the disk that holds the state, never /tmp, which is memory on
+// some hosts (tmpsweep.go, the launch's TMPDIR).
+func (p Paths) AgentTemps() string { return filepath.Join(p.Dir, "tmp") }
+
+// AgentTemp is one agent's temp dir: TMPDIR, TEMP, TMP, GOTMPDIR and CLAUDE_CODE_TMPDIR at its launch.
+func (p Paths) AgentTemp(id string) string { return filepath.Join(p.AgentTemps(), id) }
+
 // PeerFences is where a registered peer's checkout keeps what its read-only fences set aside (`ro-fences.json` and
 // `quarantine/`): one record per checkout (key names it), as a checkout is shared by all its askers.
 func (p Paths) PeerFences(key string) string { return filepath.Join(p.Dir, "peer-fences", key) }

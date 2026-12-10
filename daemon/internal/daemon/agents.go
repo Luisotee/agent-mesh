@@ -534,6 +534,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	}
 	if realExit {
 		d.rt.guard.release(owner) // it launched, or failed to, and holds no more of the host's memory
+		d.removeAgentTemp(ctx, owner)
 	}
 	if replaced {
 		// Its reopen goes on (a process that died mid-turn with one pending needn't wait for an IDLE).
@@ -1134,6 +1135,13 @@ func (d *Daemon) agentEnv(a *v1.Agent, token string) map[string]string {
 	if dirs := d.pluginDirs(a.Role == v1.AgentRole_AGENT_ROLE_ROOT); len(dirs) > 0 {
 		env[client.PluginDirsEnv] = strings.Join(dirs, "\n")
 	}
+	// A temp dir of its own on the state's disk: /tmp is memory on some hosts, and a build or a CLI's scratch files
+	// can fill it for every agent at once. `--agent-env` below still wins, so the user may point one elsewhere.
+	if a.Id != "" && !isAdopted(a) {
+		dir := d.paths.AgentTemp(a.Id)
+		env["TMPDIR"], env["TEMP"], env["TMP"] = dir, dir, dir
+		env["GOTMPDIR"], env["CLAUDE_CODE_TMPDIR"] = dir, dir
+	}
 	for k, v := range d.rt.cfg.Env {
 		env[k] = v
 	}
@@ -1696,6 +1704,11 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 	if err := os.MkdirAll(d.paths.Agent(a.Id), 0o700); err != nil {
 		return "", err
 	}
+	if !isAdopted(a) {
+		if err := os.MkdirAll(d.paths.AgentTemp(a.Id), 0o700); err != nil {
+			return "", err
+		}
+	}
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {
 		return "", err
 	}
@@ -1796,6 +1809,9 @@ func (d *Daemon) failLaunch(ctx context.Context, actor *v1.Actor, mutationID str
 		return tx.DeleteAgent(a.Id)
 	})
 	os.RemoveAll(d.paths.Agent(a.Id))
+	if err := removeAllWritable(d.paths.AgentTemp(a.Id)); err != nil {
+		d.log.Warn("removing a failed launch's temp dir", "agent", a.Name, "err", err)
+	}
 	if err != nil {
 		d.log.Error("recording a failed launch", "agent", a.Name, "err", err)
 	}
@@ -1863,6 +1879,9 @@ func (d *Daemon) StopAgent(ctx context.Context, req *connect.Request[v1.StopAgen
 	}
 	if dropped {
 		d.rt.guard.release(a.Id) // the resume it ends would have launched, and no longer will
+		if stopped(a) {
+			d.removeAgentTemp(ctx, a.Id)
+		}
 	}
 	if !stopped(a) && a.TerminalId != "" && d.rt.term != nil {
 		if _, err := d.rt.term.API.KillTerminal(ctx, connect.NewRequest(&termv1.KillTerminalRequest{Id: a.TerminalId})); err != nil &&

@@ -158,6 +158,9 @@ func (d *Daemon) removeDeletedAgentFiles(agents []string) {
 		if err := os.RemoveAll(d.paths.Agent(id)); err != nil {
 			d.log.Warn("removing a deleted agent's folder", "agent", id, "err", err)
 		}
+		if err := removeAllWritable(d.paths.AgentTemp(id)); err != nil {
+			d.log.Warn("removing a deleted agent's temp dir", "agent", id, "err", err)
+		}
 		// Not while a drain of its spool runs: it would apply what is left to an agent that is gone.
 		unlock, lerr := hook.LockSpool(d.paths, id)
 		if err := os.RemoveAll(d.paths.Spool(id)); err != nil {
