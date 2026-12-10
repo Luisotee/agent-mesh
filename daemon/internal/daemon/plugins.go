@@ -77,10 +77,14 @@ func (d *Daemon) plugins() []*plugin.Plugin {
 
 // pluginDirs are the folders an agent's CLI loads as plugins, in the daemon's order (the share first): a
 // plugin is a Claude Code plugin only with its own manifest, and a folder without one has nothing to load.
-// Relative paths are left out: an agent's terminal does not share the daemon's working directory.
-func (d *Daemon) pluginDirs() []string {
+// Relative paths are left out: an agent's terminal does not share the daemon's working directory. A root-only
+// plugin (`root_only` in its manifest) is loaded for a root alone, so a worker's skill listing doesn't carry it.
+func (d *Daemon) pluginDirs(root bool) []string {
 	var out []string
 	for _, p := range d.plugins() {
+		if p.RootOnly && !root {
+			continue
+		}
 		if p.Err != "" || !filepath.IsAbs(p.Dir) || !plugin.HasClaudeManifest(p.Dir) {
 			continue
 		}

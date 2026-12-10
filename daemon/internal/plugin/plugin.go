@@ -61,6 +61,9 @@ type Manifest struct {
 	Kind        string   `json:"kind"`
 	Content     []string `json:"content"`
 	About       string   `json:"about,omitempty"`
+	// RootOnly keeps the plugin out of every agent's launch but a root's (a root-only skill set a lean worker's
+	// listing should not carry: Claude Code's skillOverrides does not reach a plugin's skills).
+	RootOnly bool `json:"root_only,omitempty"`
 }
 
 // Lock is plugin.lock.json: where an installed plugin came from. A built-in plugin has none.
@@ -81,6 +84,7 @@ type Plugin struct {
 	Builtin     bool
 	Content     []string
 	About       string
+	RootOnly    bool
 	Lock        *Lock
 	Err         string
 	Warnings    []string
@@ -98,7 +102,7 @@ func Parse(data []byte) (Manifest, []string, error) {
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err == nil {
-		known := []string{"name", "description", "api", "kind", "content", "about"}
+		known := []string{"name", "description", "api", "kind", "content", "about", "root_only"}
 		var unknown []string
 		for k := range raw {
 			if !slices.Contains(known, k) {
@@ -331,6 +335,7 @@ func Load(dir string, builtin bool) *Plugin {
 		return p
 	}
 	p.Name, p.Description, p.Kind, p.Content, p.About = m.Name, m.Description, m.Kind, m.Content, m.About
+	p.RootOnly = m.RootOnly
 	for _, c := range Unloaded(m) {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("content %q is declared but not loaded yet", c))
 	}

@@ -382,6 +382,9 @@ func TestPlanLaunchWithLeanOffKeepsTheTitleAgentAndTheGenerators(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cfg struct {
+		Skills struct {
+			Paths []string `json:"paths"`
+		} `json:"skills"`
 		Agent        map[string]map[string]any    `json:"agent"`
 		Experimental map[string]any               `json:"experimental"`
 		Permission   map[string]map[string]string `json:"permission"`
@@ -395,10 +398,8 @@ func TestPlanLaunchWithLeanOffKeepsTheTitleAgentAndTheGenerators(t *testing.T) {
 	if cfg.Experimental != nil {
 		t.Errorf("lean off still turned the generators off: %v", cfg.Experimental)
 	}
-	for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
-		if cfg.Permission["skill"][id] != "deny" {
-			t.Errorf("lean off lets a worker use %s: %v", id, cfg.Permission["skill"])
-		}
+	if len(cfg.Skills.Paths) != 1 { // a worker never lists the root-only plugin's skills folder
+		t.Errorf("lean off lets a worker list the root's skills: %v", cfg.Skills.Paths)
 	}
 }
 
@@ -525,7 +526,7 @@ func TestPlanLaunchAddsTheShareSkillsAndTheMCPFile(t *testing.T) {
 	if err := json.Unmarshal([]byte(rootRes.Msg.Env["OPENCODE_CONFIG_CONTENT"]), &rootCfg); err != nil {
 		t.Fatal(err)
 	}
-	if len(rootCfg.Skills.Paths) != 1 {
+	if len(rootCfg.Skills.Paths) != 2 { // the share's skills and the root-only plugin's
 		t.Errorf("a root's skills paths = %v", rootCfg.Skills.Paths)
 	}
 	if len(rootCfg.Permission["skill"]) != 0 {
@@ -888,16 +889,10 @@ func TestPlanLaunchDeniesEveryExternalDirectoryButWhatTheAgentNeeds(t *testing.T
 					t.Errorf("%v: edits in %s are denied: %v", role, d, edit)
 				}
 			}
-			// The delegate-family skills are a root's: a non-root loses them here rather than in its listing, whether
-			// the launch is lean or not (a plain OpenCode chat from the app is a root and keeps them).
-			skill, _ := perm["skill"].(map[string]any)
-			if len(perm) != 3 {
-				t.Errorf("%v: permission = %v, want external_directory, edit and skill", role, perm)
-			}
-			for _, id := range []string{"delegate", "delegate-review", "find-peers", "harvest-peers"} {
-				if skill[id] != "deny" {
-					t.Errorf("%v: %s is not denied: %v", role, id, skill)
-				}
+			// The delegate-family skills are a root's: they live in the root-only plugin's skills folder, which a non-root's
+			// `skills` paths leave out, so there is no skill permission for them (a lean launch's own list aside).
+			if len(perm) != 2 {
+				t.Errorf("%v: permission = %v, want external_directory and edit", role, perm)
 			}
 		}
 	}

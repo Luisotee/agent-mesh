@@ -39,7 +39,7 @@ agent-mesh/install.sh          # builds and starts the daemon, links mesh and th
 
 `install.sh` builds `meshd`, `mesh-term` and `mesh` into `~/.local/lib/agent-mesh`, starts the daemon as a systemd user service (its state is in `~/.local/state/agent-mesh-daemon`), links `mesh` into `~/.local/bin`, and adds the skills and a short rules block to the global files of the CLIs it finds. Re-run it after a `git pull` to upgrade, or to refresh the `PATH` the daemon's units hold. If you had the earlier `bin/mesh` install it replaces its links, and leaves its run state alone. `~/.config/agent-mesh` and `~/.local/lib/agent-mesh/share` are the installer's: keep your own files (a relay token, a Tailscale key) in a folder of your own, such as `~/.config/agent-mesh-relay/`; an upgrade carries over anything it finds there that it didn't ship, and says so. Without the daemon running (`systemctl --user is-active agent-mesh`) the skills can't start a mesh.
 
-Claude Code users can also take the skills from the plugin marketplace (`/plugin marketplace add Luisotee/agent-mesh`; the skills are then namespaced, `/agent-mesh:delegate`); `install.sh` is still needed for the daemon and CLI.
+Claude Code users can also take the skills from the plugin marketplace (`/plugin marketplace add Luisotee/agent-mesh`; the skills are then namespaced, `/agent-mesh-root:delegate`); `install.sh` is still needed for the daemon and CLI.
 
 ### Check that it works
 

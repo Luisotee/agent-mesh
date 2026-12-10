@@ -73,7 +73,7 @@ func TestInstallPluginFromAFolderCopiesItAndListsIt(t *testing.T) {
 	if strings.Join(names, ",") != "agent-mesh,custom" {
 		t.Errorf("listed %v", names)
 	}
-	if dirs := d.pluginDirs(); len(dirs) != 2 {
+	if dirs := d.pluginDirs(true); len(dirs) != 2 {
 		t.Errorf("an installed plugin does not reach an agent: %v", dirs)
 	}
 

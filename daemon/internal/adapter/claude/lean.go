@@ -291,8 +291,9 @@ func LeanMCPConfig(env map[string]string, repo string, untrustedRepo bool, mode 
 }
 
 // meshPluginNames are the names the mesh's own Claude plugin has had: the repo's marketplace plugin (bin/mesh's
-// skills, then the daemon's once it replaced them) and the daemon's share folder before the rename.
-var meshPluginNames = []string{"agent-mesh", "agent-mesh-daemon"}
+// skills, then the daemon's once it replaced them) and the daemon's share folder before the rename, and the
+// root-only plugin (a user's installed copy must not bring its skills to a worker the launch leaves it out of).
+var meshPluginNames = []string{"agent-mesh", "agent-mesh-daemon", "agent-mesh-root"}
 
 // PluginDirs are the plugin folders a launch loads: AGENT_MESH_PLUGIN_DIRS, one absolute path per line with
 // the share first, else the share from AGENT_MESH_SHARE. A folder is a Claude plugin only with its own
